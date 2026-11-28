@@ -75,9 +75,15 @@ export const leadForms = pgTable(
     externalFormId: text('external_form_id').notNull(),
     name: text('name').notNull(),
     mapping: jsonb('mapping').$type<Record<string, string>>().notNull().default({}),
+    // Exact browser Origin values (scheme + host + port). Empty until the snippet step saves at least one.
+    origins: text('origins').array().notNull().default(sql`'{}'::text[]`),
     createdAt: createdAt(),
   },
-  (t) => [unique('lead_forms_integration_form').on(t.integrationId, t.externalFormId)],
+  (t) => [
+    unique('lead_forms_integration_form').on(t.integrationId, t.externalFormId),
+    // Public lookup is by key alone. Platform ids and our 43-char keys are globally unique.
+    unique('lead_forms_external_form_id_unique').on(t.externalFormId),
+  ],
 );
 
 // Internal notes: visible to SHARKX staff only, never to clients.

@@ -35,6 +35,8 @@ export type RouteSpec<
   query?: Q;
   params?: P;
   response: R;
+  /** Overrides Fastify's default body limit for this route only (the CSV upload). */
+  bodyLimit?: number;
   /**
    * Every mutating route declares how many audit rows its handler writes: exactly one ('one'), none ('none'), or a
    * fixed number when one request is several audited mutations (e.g. create client = project.created + user.invited).
@@ -137,6 +139,7 @@ export function defineRoute<
     method: spec.method,
     url: spec.url,
     config,
+    ...(spec.bodyLimit ? { bodyLimit: spec.bodyLimit } : {}),
     handler: async (req, reply) => {
       // 1. who is asking (before anything about the input is revealed)
       let session: ResolvedSession | null = null;

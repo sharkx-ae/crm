@@ -1,9 +1,10 @@
-import { and, isNotNull, lt } from 'drizzle-orm';
+import { and, eq, isNotNull, lt, or } from 'drizzle-orm';
 import { errorLog } from '../../lib/errors/schema.ts';
 import { rateLimits } from '../../lib/rate-limit/schema.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { changeFeed } from '../../lib/tenant/schema.ts';
 import { authTokens, sessions, trustedDevices } from '../../modules/auth/schema.ts';
+import { csvImports } from '../../modules/integrations/csv/schema.ts';
 import { webhookEvents } from '../../modules/webhooks/schema.ts';
 import type { JobHandler } from '../run-job.ts';
 
@@ -17,6 +18,7 @@ export type PruneResult = {
   errorLog: number;
   changeFeed: number;
   webhookEvents: number;
+  csvImports: number;
 };
 
 /**
@@ -72,6 +74,19 @@ export async function prune(now: Date = new Date()): Promise<PruneResult> {
             and(isNotNull(webhookEvents.processedAt), lt(webhookEvents.processedAt, ago(30 * DAY))),
           )
           .returning({ id: webhookEvents.id }),
+      ),
+      // csv_imports_prune: finished rows after 7 days, staged or running rows left for a day.
+      csvImports: await del(
+        tx
+          .delete(csvImports)
+          .where(
+            or(
+              lt(csvImports.finishedAt, ago(7 * DAY)),
+              and(eq(csvImports.status, 'staged'), lt(csvImports.createdAt, ago(DAY))),
+              and(eq(csvImports.status, 'running'), lt(csvImports.createdAt, ago(DAY))),
+            ),
+          )
+          .returning({ id: csvImports.id }),
       ),
     };
   });

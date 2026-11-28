@@ -1,4 +1,5 @@
 // Public API of the leads module. Adapters (Alex: WhatsApp, Meta, Google, website, CSV) call ingestLead only.
+// The CSV job calls ingestLeadTx and skips afterCommit, so a file does not write one bell row per lead.
 export { assertCan } from './access.ts';
 export { exportLeads } from './export.ts';
 export { saveFormMapping } from './forms.ts';

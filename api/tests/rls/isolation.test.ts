@@ -10,6 +10,17 @@ import { expectDenied, type SeededProject, seedWorld, type World } from '../help
 let w: World;
 beforeAll(async () => {
   w = await seedWorld();
+  // Staff SELECT in the matrix expects a committed row. Clients still see none (client_access none).
+  for (const projectId of [w.a.projectId, w.b.projectId]) {
+    await withSystem(projectId, (tx) =>
+      tx.insert(s.csvImports).values({
+        projectId,
+        status: 'staged',
+        headers: ['name'],
+        rows: [['x']],
+      }),
+    );
+  }
 });
 afterAll(() => getPool().end());
 
@@ -172,6 +183,16 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
       .insert(s.automationRules)
       .values({ projectId: p.projectId, trigger: 'lead.created' })
       .onConflictDoNothing(),
+  csv_imports: (tx, p) =>
+    tx
+      .insert(s.csvImports)
+      .values({
+        projectId: p.projectId,
+        status: 'staged',
+        headers: ['name'],
+        rows: [['x']],
+      })
+      .onConflictDoNothing(),
   integrations: (tx, p) =>
     tx
       .insert(s.integrations)
@@ -317,7 +338,7 @@ async function check(actor: Actor, t: Table, op: Op, tg: Target): Promise<void> 
   else expect(n, label).toBe(0);
 }
 
-describe('role × table × operation matrix (the 19 registered tables)', () => {
+describe('role × table × operation matrix (the 20 registered tables)', () => {
   const tables = Object.keys(CLIENT_ACCESS) as Table[];
   describe.each(actorNames)('%s', (name) => {
     it.each(tables)('%s', async (t) => {
@@ -614,5 +635,19 @@ describe('the pool', () => {
       expect(rows[0]?.id).toBeNull();
       expect(rows[0]?.role).toBeNull();
     }
+  });
+});
+
+describe('lead_forms key lookup', () => {
+  it('withSystem(null) can read a form, and app_user with no context cannot', async () => {
+    const seen = await withSystem(null, (tx) =>
+      tx.select({ id: s.leadForms.id }).from(s.leadForms),
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    const none = await getDb().transaction(async (tx) => {
+      await tx.execute(sql.raw('set local role app_user'));
+      return tx.select({ id: s.leadForms.id }).from(s.leadForms);
+    });
+    expect(none).toEqual([]);
   });
 });

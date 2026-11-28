@@ -13,6 +13,7 @@ export * from '../../modules/auth/schema.ts';
 export * from '../../modules/automation/schema.ts';
 export * from '../../modules/contacts/schema.ts';
 export * from '../../modules/conversion/schema.ts';
+export * from '../../modules/integrations/csv/schema.ts';
 export * from '../../modules/integrations/hub/schema.ts';
 export * from '../../modules/leads/schema.ts';
 export * from '../../modules/notifications/schema.ts';

@@ -122,6 +122,12 @@ export const httpPlugin: FastifyPluginAsync<HttpPluginOptions> = async (app, opt
       return reply.code(422).send({ error: { code: 'VALIDATION' } });
     }
     const status = (err as FastifyError).statusCode;
+    // The CSV upload is the only route whose body limit is 5 MiB. Everywhere else a 413 stays a generic 422.
+    if (status === 413 && req.routeOptions.url === '/projects/:projectId/csv-imports') {
+      return reply
+        .code(422)
+        .send({ error: { code: 'VALIDATION', details: { reason: 'file_too_large' } } });
+    }
     if (status !== undefined && status >= 400 && status < 500) {
       // Malformed JSON, unsupported media type, body too large: the caller's problem, nothing to alert on.
       return reply.code(status === 404 ? 404 : 422).send({

@@ -33,7 +33,7 @@ describe('row-level security structure', () => {
       `tables missing from tenant_tables (call app_secure_tenant_table('<t>', '<client_access>') in their migration): ${missing}`,
     ).toEqual([]);
     expect(registry).toEqual(CLIENT_ACCESS);
-    expect(Object.keys(CLIENT_ACCESS)).toHaveLength(19);
+    expect(Object.keys(CLIENT_ACCESS)).toHaveLength(20);
   });
 
   it('every registered table has RLS enabled, forced and the four tenant policies', async () => {

@@ -1,6 +1,7 @@
 import type { PgBoss } from 'pg-boss';
 import type { JobName, JobPayload } from '../contracts/jobs.ts';
 import { queuePolicies } from '../lib/queue/policy.ts';
+import { csvImport } from '../modules/integrations/csv/import-job.ts';
 import { emailSend, emailTag } from './jobs/email.ts';
 import { maintenance } from './jobs/maintenance.ts';
 import { type JobHandler, runJob } from './run-job.ts';
@@ -22,7 +23,7 @@ export const registry: Registry = {
   'automation.timer': {}, // F9
   'task.reminder': {}, // F8
   'email.send': { handler: emailSend, tag: emailTag },
-  'csv.import': {}, // F7
+  'csv.import': { handler: csvImport, tag: () => 'csv' },
   maintenance: { handler: maintenance },
 };
 

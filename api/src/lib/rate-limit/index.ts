@@ -18,6 +18,10 @@ export const rules = {
   tokenUse: { limit: 10, windowSec: 15 * 60 },
   /** Alert emails: one per fingerprint per hour. */
   alert: { limit: 1, windowSec: 60 * 60 },
+  /** Public form posts, counted before the key is looked up. Key: the visitor address. */
+  formIp: { limit: 30, windowSec: 60 },
+  /** Public form posts for one form key. Key: the key (hashed). */
+  formKey: { limit: 60, windowSec: 60 },
 } as const satisfies Record<string, Rule>;
 
 export type RateResult = {

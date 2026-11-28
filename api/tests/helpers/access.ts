@@ -10,6 +10,7 @@ export const CLIENT_ACCESS = {
   tasks: 'none',
   qualification_settings: 'read',
   automation_rules: 'none',
+  csv_imports: 'none',
   integrations: 'write',
   integration_tokens: 'none',
   wa_numbers: 'write',
