@@ -10,10 +10,16 @@ import { renderIntl } from '../../test/render.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { Board } from './board.tsx';
 
-const moveLeadStage = vi.fn(async (_input: unknown) => ({
-  ok: true as const,
-  data: { changed: true },
-}));
+const moveLeadStage = vi.fn(
+  async (
+    _input: unknown,
+  ): Promise<
+    { ok: true; data: { changed: boolean } } | { ok: false; error: { code: string } }
+  > => ({
+    ok: true,
+    data: { changed: true },
+  }),
+);
 vi.mock('../../lib/actions/pipeline.ts', () => ({
   moveLeadStage: (input: unknown) => moveLeadStage(input),
 }));

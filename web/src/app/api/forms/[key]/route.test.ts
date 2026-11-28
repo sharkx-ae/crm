@@ -20,7 +20,7 @@ function formRequest(body: BodyInit | null, extra?: HeadersInit): NextRequest {
     body,
     // Node requires duplex when the body is a stream.
     duplex: 'half',
-  } as RequestInit);
+  } as unknown as NonNullable<ConstructorParameters<typeof NextRequest>[1]>);
 }
 
 describe('public form route', () => {

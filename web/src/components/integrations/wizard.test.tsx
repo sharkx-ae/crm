@@ -30,7 +30,7 @@ vi.mock('./whatsapp-connect.tsx', async () => {
     await vi.importActual<typeof import('./whatsapp-connect.tsx')>('./whatsapp-connect.tsx');
   return {
     ...actual,
-    WhatsAppConnect: (props: Record<string, unknown>) => {
+    WhatsAppConnect: (props: Parameters<typeof actual.WhatsAppConnect>[0]) => {
       Object.assign(connectProps, props);
       return actual.WhatsAppConnect(props);
     },

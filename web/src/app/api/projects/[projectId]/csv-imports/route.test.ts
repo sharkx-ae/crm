@@ -22,7 +22,7 @@ function upload(body: BodyInit | null, extra?: HeadersInit): NextRequest {
     headers: { 'sec-fetch-site': 'same-origin', 'content-type': 'text/plain', ...extra },
     body,
     duplex: 'half',
-  } as RequestInit);
+  } as unknown as NonNullable<ConstructorParameters<typeof NextRequest>[1]>);
 }
 
 describe('csv upload route', () => {
