@@ -49,6 +49,12 @@ const metaGroup = z.object({
   META_APP_SECRET: z.string().min(10).optional(),
   META_WEBHOOK_VERIFY_TOKEN: z.string().min(32).optional(),
 });
+// Google (F6). Optional on every environment, all-or-none, like Meta: unset means the card says "Awaiting access".
+const googleGroup = z.object({
+  GOOGLE_CLIENT_ID: z.string().min(10).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(10).optional(),
+});
+const googleKeys = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as const;
 const metaCommon = z.object({
   META_GRAPH_VERSION: z
     .string()
@@ -81,14 +87,19 @@ function requireKeyring(
   v: {
     APP_ENV: string;
     META_APP_SECRET?: string | undefined;
+    GOOGLE_CLIENT_SECRET?: string | undefined;
     TOKEN_ENC_KEY?: string | undefined;
     TOKEN_ENC_KEYS_OLD?: string | undefined;
   },
   ctx: z.RefinementCtx,
 ): void {
   if (!v.TOKEN_ENC_KEY) {
-    if (v.APP_ENV !== 'local' || v.META_APP_SECRET) {
-      const why = v.META_APP_SECRET ? 'META_APP_SECRET is set' : `APP_ENV=${v.APP_ENV}`;
+    if (v.APP_ENV !== 'local' || v.META_APP_SECRET || v.GOOGLE_CLIENT_SECRET) {
+      const why = v.META_APP_SECRET
+        ? 'META_APP_SECRET is set'
+        : v.GOOGLE_CLIENT_SECRET
+          ? 'GOOGLE_CLIENT_SECRET is set'
+          : `APP_ENV=${v.APP_ENV}`;
       ctx.addIssue({ code: 'custom', path: ['TOKEN_ENC_KEY'], message: `required when ${why}` });
     }
     return;
@@ -112,6 +123,7 @@ export const apiSchema = shared
   .extend(email.shape)
   .extend(crypto.shape)
   .extend(metaGroup.shape)
+  .extend(googleGroup.shape)
   .extend(metaCommon.shape)
   .extend({
     PORT: z.coerce.number().int().positive().default(4000),
@@ -121,6 +133,7 @@ export const apiSchema = shared
   })
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(apiMetaKeys))
+  .superRefine(requireAllOrNone(googleKeys))
   .superRefine(requireKeyring);
 
 export const workerSchema = shared
@@ -128,8 +141,10 @@ export const workerSchema = shared
   .extend(crypto.shape)
   .extend(metaGroup.omit({ META_WEBHOOK_VERIFY_TOKEN: true }).shape)
   .extend({ META_GRAPH_VERSION: metaCommon.shape.META_GRAPH_VERSION })
+  .extend(googleGroup.shape)
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(workerMetaKeys))
+  .superRefine(requireAllOrNone(googleKeys))
   .superRefine(requireKeyring);
 
 export const dbSchema = shared.pick({ DATABASE_URL: true });
@@ -140,7 +155,9 @@ export const integrationEnvSchema = shared
   .extend(crypto.shape)
   .extend(metaGroup.shape)
   .extend(metaCommon.shape)
+  .extend(googleGroup.shape)
   .superRefine(requireAllOrNone(workerMetaKeys))
+  .superRefine(requireAllOrNone(googleKeys))
   .superRefine(requireKeyring);
 
 // What lib/email needs; the api and the worker both send mail.
@@ -231,3 +248,13 @@ export const getSeedEnv = (): z.infer<typeof seedSchema> =>
   cached('seed', () => parseEnv(seedSchema, process.env, 'seed'));
 export const getTestDbUrl = (): string =>
   cached('test', () => parseEnv(testSchema, process.env, 'test').TEST_DATABASE_URL);
+
+/** Google OAuth client (F6), or null when the feature is off (Connect stays disabled, "Awaiting access"). */
+export type GoogleEnv = { clientId: string; clientSecret: string };
+export const googleEnvOf = (
+  e: Partial<Pick<ApiEnv, 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'>>,
+): GoogleEnv | null =>
+  e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
+    ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
+    : null;
+export const getGoogleEnv = (): GoogleEnv | null => googleEnvOf(getIntegrationEnv());

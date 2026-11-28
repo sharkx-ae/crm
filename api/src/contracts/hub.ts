@@ -44,6 +44,8 @@ export const startConnectResponse = z.object({
   integrationId: z.uuid().nullable(),
   steps: z.array(connectStep),
   release: mode,
+  // Meta and Google: where the person signs in (F5/F6). Returned here only; it carries a signed, short-lived state.
+  oauthUrl: z.url().optional(),
   connectEnabled: z.boolean(),
   reasonKey: z.string().nullable(),
   // Present for website only. The key is a capability; this response is the one place it is returned.
@@ -55,6 +57,16 @@ export const startConnectResponse = z.object({
     })
     .optional(),
 });
+
+// F5/F6: the forms a client has connected, with the questions (mapping keys) each one has shown so far.
+export const leadFormRow = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  mapping: z.record(z.string(), z.string()),
+});
+export const leadFormsResponse = z.object({ forms: z.array(leadFormRow) });
+// F6: the one webhook URL and key a client pastes into each Google lead form.
+export const googleWebhookResponse = z.object({ url: z.url(), key: opaqueToken });
 
 export const listChoicesQuery = z.object({ projectId: z.uuid() });
 export const listChoicesResponse = z.object({ choices: z.array(choice) });
@@ -74,4 +86,6 @@ export type ConnectionsResponse = z.infer<typeof connectionsResponse>;
 export type StartConnectRequest = z.infer<typeof startConnectRequest>;
 export type StartConnectResponse = z.infer<typeof startConnectResponse>;
 export type ListChoicesResponse = z.infer<typeof listChoicesResponse>;
+export type LeadFormsResponse = z.infer<typeof leadFormsResponse>;
+export type GoogleWebhookResponse = z.infer<typeof googleWebhookResponse>;
 export type SaveChoicesRequest = z.infer<typeof saveChoicesRequest>;
