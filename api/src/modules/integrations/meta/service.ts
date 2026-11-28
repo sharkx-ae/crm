@@ -196,6 +196,11 @@ export async function metaChoices(
   });
 }
 
+const isUniqueViolation = (err: unknown): boolean => {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === '23505' || e?.cause?.code === '23505';
+};
+
 const defaultTarget = (type: string | null): 'name' | 'email' | 'phone' | 'custom' =>
   type === 'FULL_NAME'
     ? 'name'
@@ -308,13 +313,21 @@ export async function metaSaveChoices(
       } catch (err) {
         if (!(err instanceof GraphError)) throw err; // questions are a convenience: the form still connects
       }
-      await tx.insert(leadForms).values({
-        projectId,
-        integrationId: integration.id,
-        externalFormId: f.id,
-        name: f.name,
-        mapping,
-      });
+      try {
+        await tx.transaction(async (sp) => {
+          await sp.insert(leadForms).values({
+            projectId,
+            integrationId: integration.id,
+            externalFormId: f.id,
+            name: f.name,
+            mapping,
+          });
+        });
+      } catch (err) {
+        // Another client already holds this form: the global unique key refuses it. Nothing about them is revealed.
+        if (isUniqueViolation(err)) return fail('form_taken');
+        throw err;
+      }
     }
     await audit(tx, {
       actor: actorOf(session),
@@ -362,6 +375,20 @@ export type LeadgenOutcome = { ingested: number; skipped: Record<string, number>
 
 const TEST_MARKER = '<test lead: dummy data for';
 /** The Lead Ads Testing Tool fills every answer with a marked dummy value (⚑ confirm on the first real test). */
+/**
+ * Meta writes `created_time` as `2026-11-28T10:00:00+0000` (no colon in the offset), which is not an ISO datetime to
+ * Zod. Parsed here and re-written as UTC; an unreadable value falls back to the webhook's own time, then to now.
+ */
+export function receivedAtOf(graphTime: string | null, webhookSeconds: number | undefined): string {
+  for (const candidate of [
+    graphTime ? Date.parse(graphTime) : Number.NaN,
+    (webhookSeconds ?? Number.NaN) * 1000,
+  ]) {
+    if (Number.isFinite(candidate)) return new Date(candidate).toISOString();
+  }
+  return new Date().toISOString();
+}
+
 export const isTestLead = (fields: { value: string }[]): boolean =>
   fields.length > 0 && fields.every((f) => f.value.toLowerCase().startsWith(TEST_MARKER));
 
@@ -442,8 +469,7 @@ export async function processLeadgen(
         ...(lead.campaign ? { campaign: lead.campaign } : {}),
         answers,
         attribution: { adId: lead.adId ?? v.ad_id },
-        receivedAt:
-          lead.createdTime ?? new Date((v.created_time ?? Date.now() / 1000) * 1000).toISOString(),
+        receivedAt: receivedAtOf(lead.createdTime, v.created_time),
         isTest: isTestLead(lead.fields),
       });
       await withSystem(projectId, (tx) =>
