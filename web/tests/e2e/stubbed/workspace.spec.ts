@@ -108,7 +108,8 @@ test('client users: settings opens on its tab; invite, disable and enable a clie
   await dialog.getByLabel('Full name').fill('Someone Else');
   await dialog.getByLabel('Email').fill('client@example.test');
   await dialog.getByRole('button', { name: 'Send invite' }).click();
-  await expect(dialog.getByText('That email already has an account.')).toBeVisible();
+  // Errors are toasts now (F2a), not inline text.
+  await expect(page.getByText('Already exists', { exact: true }).first()).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 
   dialog = await openDialog(page, 'Invite client user', 'Invite a client user');
@@ -139,7 +140,7 @@ test('business hours: a closing time before opening blocks Save', async ({ page 
   );
   const save = page.getByRole('button', { name: 'Save' });
   await page.getByLabel('Mon closes').fill('08:00');
-  await expect(page.getByText('closing time must be after opening time')).toBeVisible();
+  await expect(page.getByLabel('Mon closes')).toHaveAttribute('aria-invalid', 'true');
   await expect(save).toBeDisabled();
   await page.getByLabel('Mon closes').fill('18:00');
   await save.click();

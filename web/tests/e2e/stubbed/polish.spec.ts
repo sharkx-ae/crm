@@ -53,7 +53,7 @@ for (const size of SIZES) {
       await shot('clients');
 
       await page.goto(at(`/p/${lumiere}/overview`, lang));
-      await expect(page.locator('svg[data-chart="bars"]:visible').first()).toBeVisible();
+      await expect(page.locator('svg[data-chart="days"]:visible').first()).toBeVisible();
       await shot('overview-staff');
 
       await page.goto(at(`/p/${lumiere}/leads?page=2`, lang));
@@ -84,7 +84,7 @@ for (const size of SIZES) {
       // Client.
       await signIn(page, 'client@example.test');
       await page.goto(at(`/p/${lumiere}/overview`, lang));
-      await expect(page.locator('svg[data-chart="bars"]:visible').first()).toBeVisible();
+      await expect(page.locator('svg[data-chart="days"]:visible').first()).toBeVisible();
       await shot('overview-client');
     });
   }

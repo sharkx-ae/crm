@@ -44,11 +44,11 @@ test('staff: five tiles, leads per day with its peak, sources folded into Other'
   await expect(main.getByText(/^\d+\.\d%$/).first()).toBeVisible();
 
   await expect(main.getByRole('heading', { name: 'Leads per day' })).toBeVisible();
-  await expect(main.getByText('Peak 4 on 7 Nov')).toBeVisible();
+  await expect(main.getByText(/Best day: 7 Nov, 4 leads/)).toBeVisible();
   await expect(
     main.getByRole('img', { name: /Leads per day, last 30 days, days in (GST|GMT\+4)/ }),
   ).toBeVisible();
-  await expect(page.locator('svg[data-chart="bars"]:visible path[fill="#e70101"]')).toHaveCount(1);
+  await expect(page.locator('svg[data-chart="days"]:visible path[data-peak]')).toHaveCount(1);
 
   await expect(main.getByRole('heading', { name: 'Leads by source' })).toBeVisible();
   await expect(main.locator('li[data-rank]')).toHaveCount(5);
@@ -64,7 +64,7 @@ test('staff: a client without leads shows dashes and the empty states', async ({
   await expect(main.getByRole('img', { name: 'No data yet' })).toHaveCount(3);
   await expect(main.getByText('Last 30 days', { exact: true }).first()).toBeVisible();
   await expect(main.getByText('No leads in the last 30 days.')).toBeVisible();
-  await expect(page.locator('svg[data-chart="bars"]:visible path')).toHaveCount(0);
+  await expect(page.locator('svg[data-chart="days"]:visible path')).toHaveCount(0);
 });
 
 test('client: six tiles, the waiting card with inline marks, and no agency view', async ({
@@ -132,10 +132,10 @@ for (const size of SIZES) {
 
         await signIn(page, 'admin@example.test');
         await page.goto(at(`/p/${lumiere}/overview`, lang));
-        const plot = page.locator('svg[data-chart="bars"]:visible');
+        const plot = page.locator('svg[data-chart="days"]:visible');
         await expect(plot).toBeVisible();
         // The time axis stays left to right in Arabic too.
-        await expect(plot.locator('xpath=..')).toHaveAttribute('dir', 'ltr');
+        await expect(plot.locator('xpath=ancestor::*[@dir="ltr"]').first()).toBeAttached();
         await shot('staff');
 
         await page.goto(at(`/clients`, lang));
@@ -145,7 +145,7 @@ for (const size of SIZES) {
         await page.context().clearCookies();
         await signIn(page, 'client@example.test');
         await page.goto(at(`/p/${lumiere}/overview`, lang));
-        await expect(page.locator('svg[data-chart="bars"]:visible')).toBeVisible();
+        await expect(page.locator('svg[data-chart="days"]:visible')).toBeVisible();
         await shot('client');
       },
     );
