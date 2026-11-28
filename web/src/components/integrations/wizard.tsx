@@ -254,7 +254,7 @@ function SnippetStep({
   const toast = useErrorToast();
   const { toast: note } = useToast();
   const [origins, setOrigins] = useState(snippet.origins.join('\n'));
-  const script = `<script src="${scriptOrigin}/forms.js" data-form="${snippet.formId}" data-key="${snippet.key}" async></script>`;
+  const script = `<script src="${scriptOrigin}/forms.js" data-key="${snippet.key}" async></script>`;
 
   return (
     <div className="flex flex-col gap-4">

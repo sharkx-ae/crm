@@ -497,14 +497,14 @@ WhatsApp's existing reasons (`qr_only`, `number_taken`, …) stay on `WhatsAppCo
 2. The snippet step shows:
 
 ```html
-<script src="{APP_URL}/forms.js" data-key="{key}" data-capture="utm,gclid,fbclid"></script>
+<script src="{APP_URL}/forms.js" data-key="{key}" async></script>
 ```
 
-`APP_URL` is the web origin. The script reads `document.currentScript.src` to find that origin, so the pasted tag does not hard-code a host inside `forms.js`.
+`APP_URL` is the web origin. The script reads `document.currentScript.src` to find that origin, so the pasted tag does not hard-code a host inside `forms.js`. It does not take a form id. `async` is safe: the script binds every form immediately, again on `DOMContentLoaded`, and when a form is inserted later. It always reads `utm_*`, `gclid` and `fbclid` from the page URL.
 
 3. The user types origins (`https://clinic.example` — the URL parser's origin, default port omitted) and saves. At least one is required. `https` only, except `http` when `APP_ENV=local`. Audit `form.origins_saved`. The integration flips to `status: connected` when the saved list is non-empty. Empty is impossible on this route (`min(1)`).
 4. Rotate replaces `external_form_id`, keeps origins and mapping, audit `form.key_rotated`. The old key then takes the unknown-key path (step 6). One row, not a second form.
-5. `forms.js` on the customer's page: for each `form`, ensure a honeypot `<input name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true">` positioned off-screen with **inline style in the customer's page** (that file is not our Tailwind; physical CSS there is allowed and does not enter `web/src`). On submit, collect fields, read `utm_*`, `gclid`, `fbclid` from the page URL, POST `text/plain` JSON to `{scriptOrigin}/api/forms/{key}`, and **do not** `preventDefault` (the customer's own action still runs). Fire and forget.
+5. `forms.js` on the customer's page: for each `form` (the form's own id is not checked), ensure a honeypot `<input name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true">` positioned off-screen with **inline style in the customer's page** (that file is not our Tailwind; physical CSS there is allowed and does not enter `web/src`). On submit, collect fields, read `utm_*`, `gclid`, `fbclid` from the page URL, POST `text/plain` JSON to `{scriptOrigin}/api/forms/{key}`, and **do not** `preventDefault` (the customer's own action still runs). Fire and forget.
 6. Web `POST /api/forms/:key`:
    - OPTIONS: `204`, `Access-Control-Allow-Origin` echoes the request `Origin` if it is an origin, `Allow-Methods: POST`, `Allow-Headers: content-type`, `Max-Age: 600`, `Vary: Origin`, no credentials. This echo is not the allowlist. The body is empty, so a foreign page learns nothing.
    - POST: read at most 32 KiB. Larger, unreadable, or non-JSON → **204** and stop. Forward the parsed JSON to the api with `x-internal-token`, `x-client-ip` from `clientIp()` (last `x-forwarded-for` hop, already the rule), and `x-request-id`. Whatever the api returns, including 404, 422 and 500, the browser gets **204 empty**. On a 500, `reportError` with `{ route: 'forms' }` and no key, no body.

@@ -112,7 +112,7 @@
     "qrWaiting": "WhatsApp connections are waiting for Meta approval."
   },
   "snippet": {
-    "help": "Paste this script on the site, then list every site address that may send the form.",
+    "help": "Paste this script in the page head or just after the form. It sends every form on the page and leaves the form's own submit alone. Then list every site address that may send the form.",
     "script": "Script",
     "copy": "Copy script",
     "copied": "Script copied",

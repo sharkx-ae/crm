@@ -104,6 +104,41 @@ describe('website form', () => {
     expect(leads[0]?.attribution).toMatchObject({ utm_source: 'ad', gclid: 'g1', fbclid: 'f1' });
   });
 
+  it('stores a website lead from a contact form payload that carries no form id', async () => {
+    const start = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.a.projectId}/integrations/website/connect`,
+      payload: { projectId: w.a.projectId },
+      headers: asSession(manager),
+    });
+    const key = start.json().snippet.key as string;
+    const saved = await app.inject({
+      method: 'PUT',
+      url: `/projects/${w.a.projectId}/forms/origins`,
+      payload: { projectId: w.a.projectId, origins: ['http://clinic.test'] },
+      headers: asSession(manager),
+    });
+    expect(saved.statusCode).toBe(200);
+    const body = {
+      name: 'Ada',
+      email: 'ada@clinic.test',
+      utm_source: 'ad',
+      gclid: 'g1',
+      fbclid: 'f1',
+    };
+    const res = await postForm(
+      key,
+      body,
+      internal({ origin: 'http://clinic.test', 'x-client-ip': freshIp() }),
+    );
+    expect(res.json()).toEqual({ ok: true });
+    const leads = await withSystem(w.a.projectId, (tx) =>
+      tx.select().from(s.leads).where(eq(s.leads.externalId, sha256(JSON.stringify(body)))),
+    );
+    expect(leads).toHaveLength(1);
+    expect(leads[0]?.source).toBe('website');
+  });
+
   it('drops a honeypot, a wrong origin and an unknown key without a lead', async () => {
     const before = await withSystem(w.a.projectId, (tx) =>
       tx.select({ id: s.leads.id }).from(s.leads),
