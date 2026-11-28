@@ -24,7 +24,8 @@ test('manager: sees every client and the staff screens', async ({ page }) => {
   ids.pearl = await projectIdFromHome(page, 'Pearl Derma Clinic');
 
   // R2: every manager sees every seeded client, and the switcher opens any of them.
-  await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(5);
+  // At least the 5 seeded clients (a dev database may hold more).
+  expect(await page.getByRole('link', { name: /^Open / }).count()).toBeGreaterThanOrEqual(5);
   await page.goto(`/p/${ids.pearl}/overview`);
   await page.getByRole('button', { name: /Pearl Derma Clinic/ }).click();
   await expect(page.getByRole('menu')).toBeVisible();
