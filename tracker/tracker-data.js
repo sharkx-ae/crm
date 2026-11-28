@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F10a built, awaiting review; Phase 3 complete",
-"lastActivity":{"time":"2026-11-28T17:40:17.697Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-11-28T18:15:49.133Z","file":"C:/Users/acer/AppData/Local/Temp/claude/ce35ffc2b3111e4b/89a94d70-ae11-42e0-aac2-27b6b40fea44/scratchpad/msgs.mjs"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -41,15 +41,15 @@ window.TRACKER = {
 {"id":"F4.7","name":"Test-lead flag","status":"done","pct":100,"note":"Flag stored; exclusion is checked in F4b, F13, F11a","updated":"2026-11-24T18:51:35.217Z"}
 ]},
 {"id":"F5","name":"Meta Lead Ads","spec":"docs/PRD.md#f5","owner":"A","subs":[
-{"id":"F5.1","name":"OAuth connect, page and form selection","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F5.2","name":"Leadgen webhook and lead retrieval","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F5.3","name":"Token encryption, expiry, reconnect","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F5.4","name":"Dev-mode testing tool and fixtures","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F5.1","name":"OAuth connect, page and form selection","status":"done","pct":100,"note":"Fixture-verified; live needs Meta App Review","updated":"2026-11-28T18:20:34.117Z"},
+{"id":"F5.2","name":"Leadgen webhook and lead retrieval","status":"done","pct":100,"note":"Fixture-verified; live needs Meta App Review","updated":"2026-11-28T18:20:34.312Z"},
+{"id":"F5.3","name":"Token encryption, expiry, reconnect","status":"done","pct":100,"note":"Sealed tokens, expiry warning, reconnect","updated":"2026-11-28T18:20:34.503Z"},
+{"id":"F5.4","name":"Dev-mode testing tool and fixtures","status":"doing","pct":60,"note":"Fixtures done; testing-tool check pending","updated":"2026-11-28T18:20:34.699Z"}
 ]},
 {"id":"F6","name":"Google Ads and YouTube lead forms","spec":"docs/PRD.md#f6","owner":"A","subs":[
-{"id":"F6.1","name":"Google OAuth, account and form selection","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F6.2","name":"Lead-form webhook receiver","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F6.3","name":"Mapping, health, reconnect, fixtures","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F6.1","name":"Google OAuth, account and form selection","status":"doing","pct":80,"note":"Customer ID typed; listing needs developer token","updated":"2026-11-28T18:20:34.877Z"},
+{"id":"F6.2","name":"Lead-form webhook receiver","status":"done","pct":100,"note":"Key-verified webhook; real form pending","updated":"2026-11-28T18:20:35.156Z"},
+{"id":"F6.3","name":"Mapping, health, reconnect, fixtures","status":"doing","pct":90,"note":"Health not yet wired to F14a job","updated":"2026-11-28T18:20:35.336Z"}
 ]},
 {"id":"F7","name":"Website forms and CSV import","spec":"docs/PRD.md#f7","owner":"A","subs":[
 {"id":"F7.1","name":"Snippet and public form endpoint","status":"done","pct":100,"note":"Snippet and public form endpoint","updated":"2026-11-28T06:22:56.843Z"},
@@ -117,13 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-24T19:14:40.515Z","m":"F2.3 doing 50% Home aggregates api matches seed; UI next"},
-{"t":"2026-11-24T19:14:40.587Z","m":"F2.4 doing 50% Create client api: atomic, 2 audit rows"},
-{"t":"2026-11-24T19:32:49.404Z","m":"F2.3 done 100% Clients home: KPI strip, table, search, matches seed"},
-{"t":"2026-11-24T19:32:49.482Z","m":"F2.4 done 100% Add client: 4 fields, atomic create, 2 audit rows"},
-{"t":"2026-11-24T19:32:49.566Z","m":"F2.5 done 100% Team page, settings tabs, business hours"},
-{"t":"2026-11-25T12:54:39.043Z","m":"F10.2 doing 10% Phase 3 started: guard matrix"},
-{"t":"2026-11-25T13:04:35.866Z","m":"F10.2 done 100% Full guard matrix, real-api client e2e"},
 {"t":"2026-11-25T13:04:35.935Z","m":"F10.1 done 100% Client users tab: invite, disable, enable"},
 {"t":"2026-11-25T13:04:36.016Z","m":"F10.3 done 100% Lead and overview projections, allowlist tests"},
 {"t":"2026-11-25T15:28:47.665Z","m":"F4.4 doing 10% Building leads list api"},
@@ -146,6 +139,13 @@ window.TRACKER = {
 {"t":"2026-11-28T16:34:26.815Z","m":"F14.6 done 100% Wizard steps; oauth awaits access"},
 {"t":"2026-11-28T17:51:03.679Z","m":"F1.1 done 100% Railway live; CI paused for billing"},
 {"t":"2026-11-28T17:51:03.846Z","m":"F3.1 done 100% Dev done; real Meta checks pending"},
-{"t":"2026-11-28T17:51:04.006Z","m":"F3.2 done 100% Dev done; real Meta checks pending"}
+{"t":"2026-11-28T17:51:04.006Z","m":"F3.2 done 100% Dev done; real Meta checks pending"},
+{"t":"2026-11-28T18:20:34.117Z","m":"F5.1 done 100% Fixture-verified; live needs Meta App Review"},
+{"t":"2026-11-28T18:20:34.312Z","m":"F5.2 done 100% Fixture-verified; live needs Meta App Review"},
+{"t":"2026-11-28T18:20:34.503Z","m":"F5.3 done 100% Sealed tokens, expiry warning, reconnect"},
+{"t":"2026-11-28T18:20:34.699Z","m":"F5.4 doing 60% Fixtures done; testing-tool check pending"},
+{"t":"2026-11-28T18:20:34.877Z","m":"F6.1 doing 80% Customer ID typed; listing needs developer token"},
+{"t":"2026-11-28T18:20:35.156Z","m":"F6.2 done 100% Key-verified webhook; real form pending"},
+{"t":"2026-11-28T18:20:35.336Z","m":"F6.3 doing 90% Health not yet wired to F14a job"}
 ]
 };
