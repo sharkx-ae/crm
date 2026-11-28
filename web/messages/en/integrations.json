@@ -82,7 +82,8 @@
     "csv": "CSV import"
   },
   "reason": {
-    "awaiting": "Awaiting access. Connect stays off until the platform approves SharkX."
+    "awaiting": "Awaiting access. Connect stays off until the platform approves SharkX.",
+    "platform_role": "You need to be an admin on that platform (Facebook Page, Google Ads, or Snapchat organization) before this connection can finish."
   },
   "connections": {
     "needs": "Needs attention",
@@ -134,7 +135,7 @@
     "rows": "{n} rows",
     "start": "Start import",
     "starting": "Starting...",
-    "summary": "Created {created}, joined {merged}, skipped {skipped}, already in {already}.",
+    "summary": "Created {created}, joined {merged}, and skipped {skipped}.",
     "skipLine": "Row {row} skipped: no phone or email.",
     "failed": "The import did not finish.",
     "running": "Importing..."

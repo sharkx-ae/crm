@@ -1,12 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CsvImportResponse, CsvStageResponse } from '../../contracts/csv.ts';
 import type { FormSnippetResponse } from '../../contracts/forms.ts';
 import type { ConnectStep, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
 import type { MappingTarget } from '../../contracts/leads.ts';
 import type { WaNumber } from '../../contracts/whatsapp.ts';
+import type { ActionError } from '../../lib/action.ts';
 import {
   readCsvImport,
   rotateFormKey,
@@ -26,6 +27,20 @@ import { useErrorToast } from '../ui/use-error-toast.ts';
 import { WhatsAppConnect } from './whatsapp-connect.tsx';
 
 type Meta = { appId: string; configId: string; graphVersion: string };
+
+/** A reserved connect refusal. No adapter returns it yet; the sentence is here so the wizard does not grow a second path later. */
+export function useIntegrationError() {
+  const generic = useErrorToast();
+  const { toast } = useToast();
+  const t = useTranslations('integrations');
+  return (error: ActionError) => {
+    if (error.details?.reason === 'platform_role') {
+      toast(t('reason.platform_role'), { tone: 'error' });
+      return;
+    }
+    generic(error);
+  };
+}
 
 export function ConnectWizard({
   open,
@@ -54,9 +69,18 @@ export function ConnectWizard({
   initialIndex?: number;
 }) {
   const t = useTranslations('integrations');
-  const toast = useErrorToast();
+  const toast = useIntegrationError();
   const { toast: note } = useToast();
   const router = useRouter();
+  const alive = useRef(true);
+  const openRef = useRef(open);
+  openRef.current = open;
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const steps = initialSteps ?? started?.steps ?? [];
   const [index, setIndex] = useState(initialIndex);
   const [snippet, setSnippet] = useState<FormSnippetResponse | null>(
@@ -164,16 +188,23 @@ export function ConnectWizard({
                       }
                       setSummary(res.data);
                       let latest = res.data;
-                      for (
-                        let n = 0;
-                        n < 8 && (latest.status === 'running' || latest.status === 'staged');
-                        n += 1
+                      let delay = 400;
+                      while (
+                        alive.current &&
+                        openRef.current &&
+                        (latest.status === 'running' || latest.status === 'staged')
                       ) {
-                        await new Promise((r) => setTimeout(r, 400));
+                        await new Promise((resolve) => setTimeout(resolve, delay));
+                        if (!alive.current || !openRef.current) return;
                         const again = await readCsvImport({ projectId, uploadId: stage.uploadId });
-                        if (!again.ok) break;
+                        if (!again.ok) {
+                          toast(again.error);
+                          setSummary({ ...latest, status: 'failed' });
+                          return;
+                        }
                         latest = again.data;
                         setSummary(latest);
+                        delay = Math.min(3000, Math.round(delay * 1.5));
                       }
                       router.refresh();
                     },
@@ -251,7 +282,7 @@ function SnippetStep({
   onRotated: (next: FormSnippetResponse) => void;
 }) {
   const t = useTranslations('integrations');
-  const toast = useErrorToast();
+  const toast = useIntegrationError();
   const { toast: note } = useToast();
   const [origins, setOrigins] = useState(snippet.origins.join('\n'));
   const script = `<script src="${scriptOrigin}/forms.js" data-key="${snippet.key}" async></script>`;

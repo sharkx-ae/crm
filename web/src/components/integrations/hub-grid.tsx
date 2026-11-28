@@ -10,9 +10,8 @@ import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
-import { useErrorToast } from '../ui/use-error-toast.ts';
 import { PlatformIcon } from './platform-icon.tsx';
-import { ConnectWizard } from './wizard.tsx';
+import { ConnectWizard, useIntegrationError } from './wizard.tsx';
 
 const HEALTH: Record<HealthState, ChipTone> = {
   connected: 'ok',
@@ -40,7 +39,7 @@ export function HubGrid({
 }) {
   const t = useTranslations('integrations');
   const format = useProjectFormat();
-  const toast = useErrorToast();
+  const toast = useIntegrationError();
   const [open, setOpen] = useState<HubPlatform | null>(null);
   const [started, setStarted] = useState<StartConnectResponse | null>(null);
   const primary = cards.findIndex((card) => card.connectEnabled);
@@ -89,7 +88,7 @@ export function HubGrid({
                     });
                   }}
                 >
-                  {card.status === 'connected' ? t('hub.reconnect') : t('hub.connect')}
+                  {card.status === 'not_connected' ? t('hub.connect') : t('hub.reconnect')}
                 </Button>
               </div>
             </Card>

@@ -1,14 +1,41 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import integrations from '../../../messages/en/integrations.json';
 import leads from '../../../messages/en/leads.json';
 import fixture from '../../../tests/fixtures/hub/all-steps.json';
 import type { ConnectStep } from '../../contracts/hub.ts';
+import { readCsvImport, saveOrigins, startCsvImport } from '../../lib/actions/hub.ts';
 import { renderIntl } from '../../test/render.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { ConnectWizard } from './wizard.tsx';
 
+const scriptProps: { nonce?: string; onReady?: () => void } = {};
+const connectProps: Record<string, unknown> = {};
+
+vi.mock('next/script', () => ({
+  default: (props: { nonce?: string; onReady?: () => void }) => {
+    scriptProps.nonce = props.nonce;
+    scriptProps.onReady = props.onReady;
+    useEffect(() => {
+      props.onReady?.();
+    }, [props.onReady]);
+    return null;
+  },
+}));
+vi.mock('../../lib/actions/whatsapp.ts', () => ({ connectWhatsApp: vi.fn() }));
+vi.mock('./whatsapp-connect.tsx', async () => {
+  const actual =
+    await vi.importActual<typeof import('./whatsapp-connect.tsx')>('./whatsapp-connect.tsx');
+  return {
+    ...actual,
+    WhatsAppConnect: (props: Record<string, unknown>) => {
+      Object.assign(connectProps, props);
+      return actual.WhatsAppConnect(props);
+    },
+  };
+});
 vi.mock('../../lib/i18n/navigation.ts', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../../lib/actions/hub.ts', () => ({
   startConnect: vi.fn(),
@@ -89,6 +116,159 @@ describe('connect wizard', () => {
     expect(value).toContain(`data-key="${key}"`);
     expect(value).not.toContain('data-form');
     expect(screen.getByText(/every form/)).toBeTruthy();
+  });
+
+  it('keeps reading a CSV import until it finishes', async () => {
+    const uploadId = '44444444-4444-4444-8444-444444444444';
+    const summary = { created: 2, merged: 1, skipped: 3, already: 4 };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              uploadId,
+              headers: ['name'],
+              sample: ['Ada'],
+              suggested: { name: 'name' },
+              rowCount: 1,
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+    vi.mocked(startCsvImport).mockResolvedValue({
+      ok: true,
+      data: {
+        uploadId,
+        status: 'running',
+        rowCount: 1,
+        summary: { created: 0, merged: 0, skipped: 0, already: 0 },
+        skips: [],
+      },
+    });
+    let reads = 0;
+    vi.mocked(readCsvImport).mockImplementation(async () => {
+      reads += 1;
+      const done = reads >= 13;
+      return {
+        ok: true,
+        data: {
+          uploadId,
+          status: done ? 'done' : 'running',
+          rowCount: 1,
+          summary: done ? summary : { created: 0, merged: 0, skipped: 0, already: 0 },
+          skips: [],
+        },
+      };
+    });
+    renderIntl(
+      <ToastProvider>
+        <ConnectWizard
+          open
+          onOpenChange={vi.fn()}
+          projectId={P}
+          platform="csv"
+          meta={null}
+          scriptOrigin="https://app.sharkx.test"
+          numbers={[]}
+          initialSteps={[
+            { kind: 'upload', labelKey: 'wizard.step.upload' },
+            { kind: 'mapping', labelKey: 'wizard.step.mapping' },
+          ]}
+        />
+      </ToastProvider>,
+      { extra: { integrations, leads } },
+    );
+    fireEvent.change(screen.getByLabelText(integrations.csv.file), {
+      target: { files: [new File(['name\nAda'], 'leads.csv', { type: 'text/csv' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: integrations.csv.upload }));
+    await screen.findByRole('button', { name: integrations.csv.start });
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: integrations.csv.start }));
+        await vi.advanceTimersByTimeAsync(40_000);
+      });
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+    expect(screen.getByText('Created 2, joined 1, and skipped 3.')).toBeTruthy();
+  });
+
+  it('shows the platform-role sentence when a step is refused', async () => {
+    vi.mocked(saveOrigins).mockResolvedValue({
+      ok: false,
+      error: { code: 'FORBIDDEN', details: { reason: 'platform_role' } },
+    });
+    renderIntl(
+      <ToastProvider>
+        <ConnectWizard
+          open
+          onOpenChange={vi.fn()}
+          projectId={P}
+          platform="website"
+          meta={null}
+          scriptOrigin="https://app.sharkx.test"
+          numbers={[]}
+          initialSteps={[{ kind: 'snippet', labelKey: 'wizard.step.snippet' }]}
+          started={{
+            platform: 'website',
+            integrationId: '22222222-2222-4222-8222-222222222222',
+            steps: [{ kind: 'snippet', labelKey: 'wizard.step.snippet' }],
+            release: 'live',
+            connectEnabled: true,
+            reasonKey: null,
+            snippet: {
+              formId: '33333333-3333-4333-8333-333333333333',
+              key: 'b'.repeat(43),
+              origins: ['https://clinic.test'],
+            },
+          }}
+        />
+      </ToastProvider>,
+      { extra: { integrations, leads } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: integrations.snippet.save }));
+    expect(
+      await screen.findByText(
+        'You need to be an admin on that platform (Facebook Page, Google Ads, or Snapchat organization) before this connection can finish.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('mounts WhatsApp connect on the QR step when Meta is configured', async () => {
+    const fb = { init: vi.fn(), login: vi.fn() };
+    Object.assign(window, { FB: fb });
+    renderIntl(
+      <ToastProvider>
+        <ConnectWizard
+          open
+          onOpenChange={vi.fn()}
+          projectId={P}
+          platform="whatsapp"
+          meta={{ appId: '123', configId: '456', graphVersion: 'v27.0' }}
+          nonce="nonce-1"
+          scriptOrigin="https://app.sharkx.test"
+          numbers={[]}
+          initialSteps={[{ kind: 'qr', labelKey: 'wizard.step.qr' }]}
+        />
+      </ToastProvider>,
+      { extra: { integrations, leads } },
+    );
+    expect(await screen.findByRole('button', { name: integrations.whatsapp.connect })).toBeTruthy();
+    expect(connectProps).toMatchObject({
+      projectId: P,
+      appId: '123',
+      configId: '456',
+      graphVersion: 'v27.0',
+      nonce: 'nonce-1',
+    });
+    expect(typeof connectProps.onConnected).toBe('function');
+    expect(scriptProps.nonce).toBe('nonce-1');
+    expect(fb.init).toHaveBeenCalledWith({ appId: '123', xfbml: false, version: 'v27.0' });
   });
 
   it('an oauth close returns to the first step', () => {
