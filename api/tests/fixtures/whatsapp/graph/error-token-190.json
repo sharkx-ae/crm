@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "FIXTURE: the access token could not be decrypted or has expired",
+    "type": "OAuthException",
+    "code": 190,
+    "fbtrace_id": "AFIXTURETRACE3"
+  }
+}

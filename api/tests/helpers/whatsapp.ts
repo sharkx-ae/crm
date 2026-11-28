@@ -44,3 +44,44 @@ export const freshBody = (): Buffer =>
       ],
     }),
   );
+
+// ---- F3b fixtures ----------------------------------------------------------------------------------------------------
+// Hand-built webhooks use fixed ids: business number 1 (WABA 1) and 2 (WABA 2), customers `97150000000<n>` (all valid UAE
+// mobiles), and wamids that start with `wamid.F3B_`. A test retargets them so parallel tests never share a global key
+// (`wa_numbers.phone_number_id`, `wa_messages.wa_message_id`).
+export const WA_FIXTURE = {
+  waba1: '100000000000001',
+  waba2: '100000000000002',
+  phoneNumberId1: '110000000000001',
+  phoneNumberId2: '110000000000002',
+  business1: '971500000100',
+  business2: '971500000200',
+  /** E.164 of customer n (1..9) in the fixtures. */
+  customer: (n: number): string => `+97150000000${n}`,
+} as const;
+
+export type FixtureTargets = {
+  /** Put between `wamid.F3B_` and the fixture's own id; the same nonce keeps related fixtures consistent. */
+  nonce?: string;
+  waba1?: string;
+  waba2?: string;
+  phoneNumberId1?: string;
+  phoneNumberId2?: string;
+};
+
+/** A hand-built webhook as raw bytes (sign these), with the ids replaced by the targets. */
+export function waFixture(name: string, t: FixtureTargets = {}): Buffer {
+  let s = webhookFixture(name).toString('utf8');
+  const swap = (from: string, to: string | undefined) => {
+    if (to) s = s.replaceAll(from, to);
+  };
+  swap(WA_FIXTURE.waba1, t.waba1);
+  swap(WA_FIXTURE.waba2, t.waba2);
+  swap(WA_FIXTURE.phoneNumberId1, t.phoneNumberId1);
+  swap(WA_FIXTURE.phoneNumberId2, t.phoneNumberId2);
+  if (t.nonce) s = s.replaceAll('wamid.F3B_', `wamid.F3B_${t.nonce}_`);
+  return Buffer.from(s, 'utf8');
+}
+
+export const waFixtureJson = <T = unknown>(name: string, t: FixtureTargets = {}): T =>
+  JSON.parse(waFixture(name, t).toString('utf8')) as T;

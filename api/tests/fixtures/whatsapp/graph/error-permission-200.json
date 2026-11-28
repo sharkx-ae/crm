@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "FIXTURE: permissions error",
+    "type": "OAuthException",
+    "code": 200,
+    "fbtrace_id": "AFIXTURETRACE4"
+  }
+}

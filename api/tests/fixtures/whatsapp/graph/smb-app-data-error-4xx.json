@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "FIXTURE: invented error, the real code for a repeated request is unknown",
+    "type": "OAuthException",
+    "code": 131000,
+    "fbtrace_id": "AFIXTURETRACE2"
+  }
+}
