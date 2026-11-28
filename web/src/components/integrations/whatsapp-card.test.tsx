@@ -193,7 +193,7 @@ describe('numbers list', () => {
     const headers = within(table)
       .getAllByRole('columnheader')
       .map((h) => h.textContent);
-    expect(headers).toEqual(['Number', 'Label', 'Chat history', 'Connected']);
+    expect(headers).toEqual(['Number', 'Label', 'Chat history', 'Status', 'Connected']);
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(4);
     expect(rows[0]?.textContent).toContain('Not started');
@@ -209,6 +209,48 @@ describe('numbers list', () => {
         .getByText('+15550100001')
         .getAttribute('dir'),
     ).toBe('ltr');
+  });
+
+  it('shows a health pill and a secondary Reconnect that opens the QR flow', async () => {
+    const { login } = setup({
+      numbers: [
+        number({
+          health: 'needs_attention',
+          healthReason: 'inactivity',
+          needsReconnect: true,
+        }),
+        number({
+          phoneE164: '+15550100002',
+          health: 'connected',
+          syncState: 'declined',
+          syncPct: 0,
+        }),
+      ],
+    });
+    const table = screen.getByRole('table', { name: 'WhatsApp numbers' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows[0]?.textContent).toContain('Needs attention');
+    expect(rows[0]?.textContent).toContain('The Business app was not opened for about 14 days');
+    expect(rows[1]?.textContent).toContain('History not shared');
+    expect(rows[1]?.textContent).not.toContain('Needs attention');
+    expect(screen.getAllByText('Connected')).toHaveLength(1);
+
+    const reconnect = screen.getByRole('button', { name: 'Reconnect' });
+    expect(reconnect.className).toContain('border-sx-black');
+    expect(reconnect.className).not.toContain('bg-sx-red');
+    expect(
+      screen.getByText(
+        'Disconnect the number in the WhatsApp Business app first (Settings -> Account -> Business Platform), then connect again.',
+      ),
+    ).toBeTruthy();
+    const red = screen
+      .getAllByRole('button')
+      .filter((b) => b.className.includes('bg-sx-red') && !b.className.includes('bg-sx-red-soft'));
+    expect(red).toHaveLength(1);
+
+    await waitFor(() => expect(connectButton()).toHaveProperty('disabled', false));
+    fireEvent.click(reconnect);
+    expect(login).toHaveBeenCalledTimes(1);
   });
 });
 

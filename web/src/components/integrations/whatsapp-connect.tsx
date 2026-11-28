@@ -63,6 +63,7 @@ export function WhatsAppConnect({
   graphVersion,
   nonce,
   onConnected,
+  registerStart,
 }: {
   projectId: string;
   appId: string;
@@ -71,6 +72,8 @@ export function WhatsAppConnect({
   /** The page's CSP nonce: with 'strict-dynamic' only a nonce-carrying script may load the SDK. */
   nonce?: string;
   onConnected?: (numbers: WaNumber[]) => void;
+  /** Lets a secondary Reconnect button open this same QR flow. */
+  registerStart?: (start: (() => void) | null) => void;
 }) {
   const t = useTranslations('integrations.whatsapp');
   const router = useRouter();
@@ -218,6 +221,12 @@ export function WhatsAppConnect({
       },
     );
   };
+  const startRef = useRef(start);
+  startRef.current = start;
+  useEffect(() => {
+    registerStart?.(() => startRef.current());
+    return () => registerStart?.(null);
+  }, [registerStart]);
 
   return (
     <div className="flex flex-col gap-3">

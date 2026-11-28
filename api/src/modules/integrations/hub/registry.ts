@@ -1,9 +1,11 @@
 import type { ConnectStep, HubPlatform } from '../../../contracts/hub.ts';
+import { whatsappHealth, whatsappRefresh } from '../../whatsapp/index.ts';
 import { csvDescriptor } from '../csv/index.ts';
 import { websiteDescriptor } from '../website/index.ts';
 
 // Fixed order is the tie-break after health (broken first). The badge is this table, never integrations.mode.
 // Meta, Google, TikTok, LinkedIn and Snapchat are not checked against a live account in this pass.
+// `health` is a cheap database read (safe often). `refresh` calls the platform (WhatsApp: about once an hour).
 
 /** Which platforms have their credentials on this environment. */
 export type Configured = { meta: boolean; google: boolean };
@@ -15,6 +17,10 @@ export type Adapter = {
   /** False means Connect stays disabled and startConnect writes nothing. */
   connectEnabled: (on: Configured) => boolean;
   reasonKey: string | null;
+  /** Present when this platform can report health. WhatsApp takes `{ projectId, integrationId }`. */
+  health?: typeof whatsappHealth;
+  /** Graph probe, about once an hour. WhatsApp takes `{ projectId, integrationId }`. */
+  refresh?: typeof whatsappRefresh;
 };
 
 const awaiting = (platform: HubPlatform, labelKey: string): Adapter => ({
@@ -44,6 +50,8 @@ export const adapters: readonly Adapter[] = [
     steps: [{ kind: 'qr', labelKey: 'wizard.step.qr' }],
     connectEnabled: (on) => on.meta,
     reasonKey: 'awaiting',
+    health: whatsappHealth,
+    refresh: whatsappRefresh,
   },
   // F5/F6: sign in, choose, check the fields. `fixture` until Meta App Review and the first real Google lead (plan §0);
   // flipping to `live` is this one value.

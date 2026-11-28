@@ -259,6 +259,7 @@ describe('connect wizard', () => {
       { extra: { integrations, leads } },
     );
     expect(await screen.findByRole('button', { name: integrations.whatsapp.connect })).toBeTruthy();
+    expect(screen.getByText(integrations.wizard.qrHistory)).toBeTruthy();
     expect(connectProps).toMatchObject({
       projectId: P,
       appId: '123',

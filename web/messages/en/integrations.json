@@ -16,6 +16,7 @@
       "label": "Label",
       "sync": "Chat history",
       "connected": "Connected",
+      "status": "Status",
       "empty": "No WhatsApp number connected yet",
       "emptyBody": "Connect the number your team uses in the WhatsApp Business app."
     },
@@ -23,8 +24,32 @@
       "none": "Not started",
       "syncing": "Syncing {pct}%",
       "done": "Done",
-      "missed": "Reconnect needed"
+      "missed": "Reconnect needed",
+      "declined": "History not shared"
     },
+    "health": {
+      "connected": "Connected",
+      "needs_attention": "Needs attention",
+      "broken": "Broken",
+      "not_connected": "Not connected"
+    },
+    "healthReason": {
+      "disconnected": "Disconnected from the Business app",
+      "re_registered": "Registered again on another device",
+      "number_changed": "The number was changed",
+      "downgraded": "Moved off the Business app",
+      "inactivity": "The Business app was not opened for about 14 days",
+      "companion_inactivity": "A linked device was inactive for about 30 days",
+      "offboarded": "Offboarded from the connection",
+      "restricted": "Restricted by WhatsApp",
+      "deleted": "The account was deleted",
+      "token_rejected": "The connection was rejected",
+      "token_expired": "The connection expired",
+      "token_expiring": "The connection expires soon",
+      "permission_removed": "A permission was removed"
+    },
+    "reconnect": "Reconnect",
+    "reconnectHint": "Disconnect the number in the WhatsApp Business app first (Settings -> Account -> Business Platform), then connect again.",
     "signupErrors": {
       "appVersion": "Update the WhatsApp Business app to the latest version, then try again.",
       "notEligible": "This number cannot be connected yet. Keep using it in the WhatsApp Business app for a few more days, then try again.",
@@ -120,7 +145,8 @@
     },
     "oauthBody": "This connector is waiting for platform access. Nothing is sent from here.",
     "selectEmpty": "There is nothing to choose for this connector yet.",
-    "qrWaiting": "WhatsApp connections are waiting for Meta approval."
+    "qrWaiting": "WhatsApp connections are waiting for Meta approval.",
+    "qrHistory": "Choose to share your chat history when the app asks."
   },
   "snippet": {
     "help": "Paste this script in the page head or just after the form. It sends every form on the page and leaves the form's own submit alone. Then list every site address that may send the form.",

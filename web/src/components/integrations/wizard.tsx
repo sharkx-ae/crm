@@ -156,24 +156,27 @@ export function ConnectWizard({
             />
           ) : null}
           {step.kind === 'qr' ? (
-            meta ? (
-              <div className="flex flex-col gap-4">
-                <WhatsAppConnect
-                  projectId={projectId}
-                  appId={meta.appId}
-                  configId={meta.configId}
-                  graphVersion={meta.graphVersion}
-                  nonce={nonce}
-                  onConnected={(next) => {
-                    setLinked(next);
-                    router.refresh();
-                  }}
-                />
-                <NumberList numbers={linked} />
-              </div>
-            ) : (
-              <p className="text-sx-muted">{t('wizard.qrWaiting')}</p>
-            )
+            <div className="flex flex-col gap-4">
+              <p className="text-start text-sx-muted">{t('wizard.qrHistory')}</p>
+              {meta ? (
+                <div className="flex flex-col gap-4">
+                  <WhatsAppConnect
+                    projectId={projectId}
+                    appId={meta.appId}
+                    configId={meta.configId}
+                    graphVersion={meta.graphVersion}
+                    nonce={nonce}
+                    onConnected={(next) => {
+                      setLinked(next);
+                      router.refresh();
+                    }}
+                  />
+                  <NumberList numbers={linked} />
+                </div>
+              ) : (
+                <p className="text-sx-muted">{t('wizard.qrWaiting')}</p>
+              )}
+            </div>
           ) : null}
           {step.kind === 'snippet' && snippet ? (
             <SnippetStep

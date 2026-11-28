@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useCallback, useRef } from 'react';
 import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
@@ -31,6 +32,10 @@ export function WhatsAppCard({
 }) {
   const t = useTranslations('integrations.whatsapp');
   const ready = connect.ready && meta !== null;
+  const qrStart = useRef<(() => void) | null>(null);
+  const registerStart = useCallback((fn: (() => void) | null) => {
+    qrStart.current = fn;
+  }, []);
 
   return (
     <div className="flex flex-col gap-4">
@@ -48,6 +53,7 @@ export function WhatsAppCard({
               configId={meta.configId}
               graphVersion={meta.graphVersion}
               nonce={nonce}
+              registerStart={registerStart}
             />
           ) : (
             <div className="flex flex-col gap-3">
@@ -61,7 +67,11 @@ export function WhatsAppCard({
           )}
         </div>
       </Card>
-      <WaNumberList numbers={numbers} timeZone={timeZone} />
+      <WaNumberList
+        numbers={numbers}
+        timeZone={timeZone}
+        onReconnect={ready ? () => qrStart.current?.() : undefined}
+      />
     </div>
   );
 }
