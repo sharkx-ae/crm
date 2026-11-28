@@ -1,4 +1,4 @@
-import { pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, pk, tstz, updatedAt } from '../../../db/schema/columns.ts';
 import { healthEnum, modeEnum } from '../../../db/schema/enums.ts';
 import { projectRef } from '../../../db/schema/refs.ts';
@@ -36,5 +36,9 @@ export const integrationTokens = pgTable(
     expiresAt: tstz('expires_at'),
     createdAt: createdAt(),
   },
-  (t) => [unique('integration_tokens_integration_account').on(t.integrationId, t.accountRef)],
+  (t) => [
+    unique('integration_tokens_integration_account').on(t.integrationId, t.accountRef),
+    // F6: the Google webhook key is found by its hash (account_ref = webhook:<sha256>) with no project known yet.
+    index('integration_tokens_account_ref_idx').on(t.accountRef),
+  ],
 );
