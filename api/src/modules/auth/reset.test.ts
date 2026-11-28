@@ -97,7 +97,7 @@ describe('request', () => {
     const token = await resetMail(u.email);
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const msg = mail.sent.find((m) => m.to === u.email && m.template === 'reset');
-    expect(msg?.text).toContain(`/en/reset/${token}`);
+    expect(msg?.text).toContain(`/reset/${token}`);
     expect((await auditFor(u.id)).filter((r) => r.action === 'auth.reset_requested')).toHaveLength(
       1,
     );

@@ -11,6 +11,7 @@ import { type Action, can } from '../../contracts/session.ts';
 import { sendEmail } from '../../lib/email/index.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
+import { appLink } from '../../lib/links.ts';
 import { hit, rateKey, rules } from '../../lib/rate-limit/index.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { projectMembers } from '../../lib/tenant/schema.ts';
@@ -63,7 +64,7 @@ function assertCan(session: ResolvedSession, want: { action: Action; projectId?:
 }
 
 const inviteLink = (appUrl: string, locale: string, token: string) =>
-  `${appUrl.replace(/\/$/, '')}/${locale}/accept-invite/${token}`;
+  appLink(appUrl, locale, `/accept-invite/${token}`);
 
 /**
  * The invite itself, inside the caller's transaction (a system transaction scoped to the project for a client

@@ -10,6 +10,7 @@ import { DUMMY_HASH, hashPassword, needsRehash, verifyPassword } from '../../lib
 import { sendEmail } from '../../lib/email/index.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
+import { appLink } from '../../lib/links.ts';
 import { hit, rateKey, release, rules } from '../../lib/rate-limit/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { projectMembers } from '../../lib/tenant/schema.ts';
@@ -325,7 +326,7 @@ export async function requestReset(
         template: 'reset',
         locale: user.locale,
         data: {
-          link: `${o.appUrl.replace(/\/$/, '')}/${user.locale}/reset/${token}`,
+          link: appLink(o.appUrl, user.locale, `/reset/${token}`),
           expiresInMinutes: RESET_TTL_MS / 60_000,
         },
       }),
