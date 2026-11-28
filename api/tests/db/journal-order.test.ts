@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -25,6 +25,25 @@ describe('migration journal', () => {
         cur && prev && cur.when > prev.when,
         `${cur?.tag} when ${cur?.when} after ${prev?.tag}`,
       ).toBe(true);
+    }
+  });
+
+  // drizzle-kit diffs against the latest snapshot: a missing one makes the next db:generate re-emit an old migration.
+  it('has a meta snapshot for every journal entry', () => {
+    for (const e of journal.entries) {
+      const file = `src/db/migrations/meta/${String(e.idx).padStart(4, '0')}_snapshot.json`;
+      expect(existsSync(file), `${e.tag} is missing ${file}`).toBe(true);
+    }
+  });
+
+  // F3b: a migration older than the latest stored one is silently skipped by drizzle (it bit 0007 once).
+  it('0009 is later than 0008 and every earlier entry', () => {
+    const e0009 = journal.entries.find((e) => e.tag.startsWith('0009_'));
+    expect(e0009, 'journal has a 0009 entry').toBeTruthy();
+    expect(e0009?.idx).toBe(9);
+    expect(e0009?.when).toBeGreaterThan(1795805727868);
+    for (const e of journal.entries.filter((x) => x.idx < 9)) {
+      expect(e0009?.when, `after ${e.tag}`).toBeGreaterThan(e.when);
     }
   });
 });

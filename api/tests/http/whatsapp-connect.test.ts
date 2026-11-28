@@ -194,7 +194,17 @@ describe('POST /projects/:projectId/whatsapp/connect', () => {
       expect(res.body).not.toContain(secret);
     }
     expect(Object.keys(numbers[0]).sort()).toEqual(
-      ['id', 'label', 'onboardedAt', 'phoneE164', 'syncPct', 'syncState'].sort(),
+      [
+        'health',
+        'healthReason',
+        'id',
+        'label',
+        'needsReconnect',
+        'onboardedAt',
+        'phoneE164',
+        'syncPct',
+        'syncState',
+      ].sort(),
     );
 
     const after = await state(w.a.projectId);
@@ -630,9 +640,58 @@ describe('GET /projects/:projectId/whatsapp/numbers', () => {
     }
     for (const row of numbers) {
       expect(Object.keys(row).sort()).toEqual(
-        ['id', 'label', 'onboardedAt', 'phoneE164', 'syncPct', 'syncState'].sort(),
+        [
+          'health',
+          'healthReason',
+          'id',
+          'label',
+          'needsReconnect',
+          'onboardedAt',
+          'phoneE164',
+          'syncPct',
+          'syncState',
+        ].sort(),
       );
     }
+  });
+
+  it('a freshly connected number is connected; a number in trouble or with a missed sync says Reconnect', async () => {
+    const sc = fresh();
+    stubGraph(sc);
+    const connected = await connect(app, staffToken, w.a.projectId, body(sc));
+    const id = connected.json().numbers[0].id as string;
+    const read = async () =>
+      (await list(app, staffToken, w.a.projectId))
+        .json()
+        .numbers.find((n: { id: string }) => n.id === id);
+    expect(await read()).toMatchObject({
+      health: 'connected',
+      healthReason: null,
+      needsReconnect: false,
+    });
+
+    await raw.query(
+      `update wa_numbers set health = 'needs_attention', health_reason = 'inactivity' where id = $1`,
+      [id],
+    );
+    expect(await read()).toMatchObject({
+      health: 'needs_attention',
+      healthReason: 'inactivity',
+      needsReconnect: true,
+    });
+
+    await raw.query(
+      `update wa_numbers set health = 'connected', health_reason = null, sync_state = 'missed' where id = $1`,
+      [id],
+    );
+    expect(await read()).toMatchObject({
+      health: 'connected',
+      needsReconnect: true,
+      syncState: 'missed',
+    });
+
+    await raw.query(`update wa_numbers set sync_state = 'declined' where id = $1`, [id]);
+    expect(await read()).toMatchObject({ needsReconnect: false, syncState: 'declined' });
   });
 
   it('a client sees its own numbers only, and 404 for another client', async () => {

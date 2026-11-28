@@ -71,6 +71,8 @@ const system = (project: () => string | null): Actor => ({
     if (op === 'select' && t === 'projects') return true; // projects_list: cron loops
     // lead_forms_key_read: withSystem(null) may select a form by key before the project is known.
     if (op === 'select' && t === 'lead_forms' && project() === null) return true;
+    // wa_numbers_route (F3b): withSystem(null) may select numbers to route a webhook; writes stay project-scoped.
+    if (op === 'select' && t === 'wa_numbers' && project() === null) return true;
     const p = project();
     return p !== null && p === (target === 'a' ? w.a.projectId : w.b.projectId);
   },
@@ -114,7 +116,7 @@ function actorOf(name: (typeof actorNames)[number]): Actor {
       return nobody(as(randomUUID(), 'client'), true);
     case 'noContextUser':
       return nobody(bare('app_user'), true);
-    case 'noContextSystem': // like system(null): nothing but the projects list
+    case 'noContextSystem': // like system(null): the projects list and the two routing reads
       return system(() => null);
   }
 }

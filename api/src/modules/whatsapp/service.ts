@@ -1,5 +1,10 @@
 import { and, asc, eq, or } from 'drizzle-orm';
-import type { WaConnectRequest, WaNumber, WaNumbersResponse } from '../../contracts/whatsapp.ts';
+import {
+  type WaConnectRequest,
+  type WaNumber,
+  type WaNumbersResponse,
+  waHealthReason,
+} from '../../contracts/whatsapp.ts';
 import { type Keyring, parseKeyring, sealToken } from '../../lib/crypto/index.ts';
 import { type ApiEnv, type MetaEnv, metaEnvOf } from '../../lib/env.ts';
 import { AppError } from '../../lib/errors/index.ts';
@@ -104,10 +109,10 @@ const toWaNumber = (r: NumberRow): WaNumber => ({
   syncState: r.syncState,
   syncPct: r.syncPct,
   onboardedAt: r.onboardedAt.toISOString(),
-  // The health columns arrive with the F3b migration; until then every number reads as connected.
-  health: 'connected',
-  healthReason: null,
-  needsReconnect: r.syncState === 'missed',
+  health: r.health,
+  // A code the contract does not know (a newer deploy wrote it) reads as no reason rather than failing the list.
+  healthReason: waHealthReason.safeParse(r.healthReason).data ?? null,
+  needsReconnect: r.health !== 'connected' || r.syncState === 'missed',
 });
 
 /** A project that does not exist (or is not visible to this user) is a 404, before anything is sent to Meta. */

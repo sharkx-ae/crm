@@ -1,6 +1,13 @@
+import { sql } from 'drizzle-orm';
 import { index, integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, pk, tstz } from '../../db/schema/columns.ts';
-import { directionEnum, msgTypeEnum, originEnum, waSyncStateEnum } from '../../db/schema/enums.ts';
+import {
+  directionEnum,
+  healthEnum,
+  msgTypeEnum,
+  originEnum,
+  waSyncStateEnum,
+} from '../../db/schema/enums.ts';
 import { projectRef } from '../../db/schema/refs.ts';
 import { contacts } from '../contacts/schema.ts';
 
@@ -20,6 +27,17 @@ export const waNumbers = pgTable(
     syncPct: integer('sync_pct').notNull().default(0),
     // Meta allows the history sync only within 24 h of onboarding; a reconnect restarts the clock (created_at does not).
     onboardedAt: tstz('onboarded_at').notNull().defaultNow(),
+    // F3b: health of this one number (a client can hold several; one must not drag the others down). The hub's
+    // integrations.status for WhatsApp is the worst of its numbers. `health_reason` is a waHealthReason code.
+    health: healthEnum('health').notNull().default('connected'),
+    healthReason: text('health_reason'),
+    healthAt: tstz('health_at'),
+    // F3b history sync bookkeeping: `attempt` = a request started, `contacts`/`history` = Meta accepted it, `last_chunk` =
+    // the latest history webhook processed (the stall clock).
+    syncContactsAt: tstz('sync_contacts_at'),
+    syncHistoryAt: tstz('sync_history_at'),
+    syncAttemptAt: tstz('sync_attempt_at'),
+    syncLastChunkAt: tstz('sync_last_chunk_at'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -40,11 +58,18 @@ export const waConversations = pgTable(
       .notNull()
       .references(() => contacts.id, { onDelete: 'cascade' }),
     lastMessageAt: tstz('last_message_at'),
+    // F3b: newest inbound / outbound message time (message ts, not arrival time). Answers "unread" and "no reply" without
+    // scanning wa_messages.
+    lastInboundAt: tstz('last_inbound_at'),
+    lastOutboundAt: tstz('last_outbound_at'),
     createdAt: createdAt(),
   },
   (t) => [
     unique('wa_conversations_number_contact').on(t.numberId, t.contactId),
     index('wa_conversations_project_last_idx').on(t.projectId, t.lastMessageAt),
+    index('wa_conversations_unreplied_idx')
+      .on(t.projectId, t.lastInboundAt)
+      .where(sql`${t.lastOutboundAt} is null or ${t.lastInboundAt} > ${t.lastOutboundAt}`),
   ],
 );
 

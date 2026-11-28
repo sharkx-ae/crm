@@ -139,6 +139,17 @@ describe('row-level security structure', () => {
     }
   });
 
+  // F3b: the only cross-project read of wa_numbers is the system-role routing policy (no tenant policy is widened).
+  it('wa_numbers has the four tenant policies plus only the system routing read', async () => {
+    const { rows } = await client.query<{ policyname: string; cmd: string; roles: string[] }>(
+      `select policyname::text, cmd, roles::text[] as roles from pg_policies
+       where tablename = 'wa_numbers' and policyname not like 'tenant\\_%'`,
+    );
+    expect(rows).toEqual([
+      { policyname: 'wa_numbers_route', cmd: 'SELECT', roles: ['app_system'] },
+    ]);
+  });
+
   it('there can be only one super admin', async () => {
     const { rows } = await client.query<{ indexdef: string }>(
       `select indexdef from pg_indexes where indexname = 'users_one_super_admin'`,

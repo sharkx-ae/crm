@@ -38,13 +38,63 @@ describe('wa_numbers routing keys', () => {
     expect(theirs).toEqual([]);
   });
 
-  it("the system role for A cannot see B's numbers (no routing read before F3b's policy)", async () => {
+  it("the system role for A still cannot see B's numbers", async () => {
     const seen = await withSystem(w.a.projectId, (tx) =>
       tx.select().from(s.waNumbers).where(eq(s.waNumbers.phoneNumberId, bNumber.phoneNumberId)),
     );
     expect(seen).toEqual([]);
-    const none = await withSystem(null, (tx) => tx.select().from(s.waNumbers));
-    expect(none).toEqual([]);
+  });
+
+  // F3b: routing a webhook to its client is a read before any project is known (policy wa_numbers_route).
+  it('the system role with no project can read numbers (routing) but never change them', async () => {
+    const routed = await withSystem(null, (tx) =>
+      tx
+        .select({ id: s.waNumbers.id, project: s.waNumbers.projectId })
+        .from(s.waNumbers)
+        .where(eq(s.waNumbers.phoneNumberId, bNumber.phoneNumberId)),
+    );
+    expect(routed).toHaveLength(1);
+    expect(routed[0]?.project).toBe(w.b.projectId);
+
+    const updated = await withSystem(null, (tx) =>
+      tx
+        .update(s.waNumbers)
+        .set({ label: 'hijacked' })
+        .where(eq(s.waNumbers.phoneNumberId, bNumber.phoneNumberId))
+        .returning({ id: s.waNumbers.id }),
+    );
+    expect(updated).toEqual([]);
+    const deleted = await withSystem(null, (tx) =>
+      tx
+        .delete(s.waNumbers)
+        .where(eq(s.waNumbers.phoneNumberId, bNumber.phoneNumberId))
+        .returning({ id: s.waNumbers.id }),
+    );
+    expect(deleted).toEqual([]);
+    await expectDenied(
+      withSystem(null, (tx) =>
+        tx.insert(s.waNumbers).values({
+          projectId: w.b.projectId,
+          phoneE164: `+9717${Math.floor(1e7 + Math.random() * 9e7)}`,
+          phoneNumberId: `pn-${randomUUID()}`,
+          wabaId: `waba-${randomUUID()}`,
+        }),
+      ),
+    );
+    const after = await withSystem(w.b.projectId, (tx) =>
+      tx
+        .select({ label: s.waNumbers.label })
+        .from(s.waNumbers)
+        .where(eq(s.waNumbers.phoneNumberId, bNumber.phoneNumberId)),
+    );
+    expect(after[0]?.label).not.toBe('hijacked');
+  });
+
+  it('the routing policy does not widen app_user: a client session still sees none of the other number', async () => {
+    const client = await withTenant({ userId: w.clientA, role: 'client' }, (tx) =>
+      tx.select().from(s.waNumbers).where(eq(s.waNumbers.phoneNumberId, bNumber.phoneNumberId)),
+    );
+    expect(client).toEqual([]);
   });
 
   it("the unique constraint still rejects A's insert of B's phone_number_id, even though A cannot see the row", async () => {
