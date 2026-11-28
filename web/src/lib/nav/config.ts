@@ -22,6 +22,9 @@ const READY: ReadonlySet<RouteKey> = new Set<RouteKey>([
   'leads',
   'contacts',
   'settings',
+  'integrations',
+  'connections',
+  'pipeline',
 ]);
 
 const item = (key: RouteKey, icon: IconName, labelKey = `nav.${key}`): NavItem => ({
@@ -50,13 +53,15 @@ const staffProject: NavGroup[] = [
 export const NAV: Record<Role, RoleNav> = {
   super_admin: {
     agency: [
-      { labelKey: 'group.agency', items: [item('clients', 'home')] },
+      { labelKey: 'group.agency', items: [item('clients', 'home'), item('connections', 'link')] },
       { labelKey: 'group.admin', items: [item('team', 'user'), item('audit', 'shield')] },
     ],
     project: staffProject,
   },
   manager: {
-    agency: [{ labelKey: 'group.agency', items: [item('clients', 'home')] }],
+    agency: [
+      { labelKey: 'group.agency', items: [item('clients', 'home'), item('connections', 'link')] },
+    ],
     project: staffProject,
   },
   client: {

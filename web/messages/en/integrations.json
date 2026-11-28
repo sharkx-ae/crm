@@ -51,5 +51,92 @@
       "number_taken": "This number is already connected to another client in SharkX. Disconnect it there first.",
       "generic": "WhatsApp could not finish the connection. Try again in a few minutes."
     }
+  },
+  "hub": {
+    "cards": "Connectors",
+    "connect": "Connect",
+    "reconnect": "Reconnect",
+    "lastData": "Last lead {when}",
+    "noData": "No leads yet",
+    "account": "Account"
+  },
+  "release": {
+    "live": "Live",
+    "fixture": "Fixture-verified",
+    "awaiting": "Awaiting access"
+  },
+  "health": {
+    "connected": "Connected",
+    "needs_attention": "Needs attention",
+    "broken": "Broken",
+    "not_connected": "Not connected"
+  },
+  "platform": {
+    "whatsapp": "WhatsApp",
+    "meta": "Meta Lead Ads",
+    "google": "Google",
+    "tiktok": "TikTok",
+    "linkedin": "LinkedIn",
+    "snapchat": "Snapchat",
+    "website": "Website form",
+    "csv": "CSV import"
+  },
+  "reason": {
+    "awaiting": "Awaiting access. Connect stays off until the platform approves SharkX."
+  },
+  "connections": {
+    "needs": "Needs attention",
+    "all": "All connections",
+    "empty": "Nothing needs attention",
+    "emptyBody": "Every connector is quiet. Open all connections to see the rest.",
+    "table": "Connections",
+    "client": "Client",
+    "connector": "Connector",
+    "health": "Health",
+    "badge": "Release"
+  },
+  "wizard": {
+    "title": "Connect {platform}",
+    "close": "Close",
+    "back": "Back",
+    "step": {
+      "oauth": "Sign in",
+      "select": "Choose an account",
+      "mapping": "Check the columns",
+      "qr": "Scan the QR code",
+      "snippet": "Install the form",
+      "upload": "Upload a file"
+    },
+    "oauthBody": "This connector is waiting for platform access. Nothing is sent from here.",
+    "selectEmpty": "There is nothing to choose for this connector yet.",
+    "qrWaiting": "WhatsApp connections are waiting for Meta approval."
+  },
+  "snippet": {
+    "help": "Paste this script on the site, then list every site address that may send the form.",
+    "script": "Script",
+    "copy": "Copy script",
+    "copied": "Script copied",
+    "origins": "Site addresses",
+    "originsHint": "One address per line, including https://. On this computer, http:// is allowed.",
+    "save": "Save addresses",
+    "saving": "Saving...",
+    "saved": "Site addresses saved",
+    "rotate": "New form key",
+    "rotating": "Creating...",
+    "rotated": "The form key changed. Copy the script again.",
+    "needOrigin": "Add at least one site address."
+  },
+  "csv": {
+    "help": "Choose a CSV file. The first row is the column names. Nothing is imported until you start it.",
+    "file": "CSV file",
+    "upload": "Upload",
+    "uploading": "Uploading...",
+    "rows": "{n} rows",
+    "start": "Start import",
+    "starting": "Starting...",
+    "summary": "Created {created}, joined {merged}, skipped {skipped}, already in {already}.",
+    "skipLine": "Row {row} skipped: no phone or email.",
+    "failed": "The import did not finish.",
+    "running": "Importing..."
   }
 }

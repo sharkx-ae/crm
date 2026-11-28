@@ -1,15 +1,15 @@
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
-import { WhatsAppCard } from '../../../../../../components/integrations/whatsapp-card.tsx';
+import { HubGrid } from '../../../../../../components/integrations/hub-grid.tsx';
+import { getHub } from '../../../../../../lib/data/hub.ts';
 import { getProject } from '../../../../../../lib/data/projects.ts';
 import { getWaNumbers } from '../../../../../../lib/data/whatsapp.ts';
-import { getMetaWebEnv } from '../../../../../../lib/env.ts';
+import { getMetaWebEnv, getWebEnv } from '../../../../../../lib/env.ts';
 import { guardRoute } from '../../../../../../lib/nav/guard.ts';
 
-// Integrations (F3a, TEMPORARY): the WhatsApp connect card and the connected numbers. F14b replaces this page with the
-// hub card and the generic wizard. The proxy relaxes the CSP for the Facebook SDK on this path only; the SDK script
-// carries the request's nonce (read from `x-nonce`, which the proxy sets), as 'strict-dynamic' requires.
+// Integrations hub (F14b). Replaces the temporary WhatsApp-only page. The Facebook SDK CSP still applies on this
+// path only, because the wizard's qr step mounts WhatsAppConnect here.
 export default async function IntegrationsPage({
   params,
 }: {
@@ -18,21 +18,22 @@ export default async function IntegrationsPage({
   const { locale, projectId } = await params;
   setRequestLocale(locale);
   await guardRoute('integrations', projectId);
-  const [project, wa, requestHeaders] = await Promise.all([
+  const [project, hub, wa, requestHeaders] = await Promise.all([
     getProject(projectId),
+    getHub(projectId),
     getWaNumbers(projectId),
     headers(),
   ]);
   if (!project) notFound();
 
   return (
-    <WhatsAppCard
+    <HubGrid
       projectId={projectId}
-      numbers={wa.numbers}
-      connect={wa.connect}
+      cards={hub.cards}
+      numbers={wa}
       meta={getMetaWebEnv()}
       nonce={requestHeaders.get('x-nonce') ?? undefined}
-      timeZone={project.timezone}
+      scriptOrigin={getWebEnv().APP_URL.replace(/\/$/, '')}
     />
   );
 }

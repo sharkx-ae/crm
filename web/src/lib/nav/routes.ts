@@ -14,6 +14,7 @@ export type RouteKey =
   | 'tasks'
   | 'reports'
   | 'integrations'
+  | 'connections'
   | 'settings';
 
 const ALL: readonly Role[] = ['super_admin', 'manager', 'client'];
@@ -31,6 +32,7 @@ export const ROUTES: Record<
   inbox: { roles: ALL, action: 'chat.read', perProject: true },
   reports: { roles: ALL, action: 'report.read', perProject: true },
   integrations: { roles: ALL, action: 'integration.manage', perProject: true },
+  connections: { roles: STAFF, action: 'agency.read', perProject: false },
   contacts: { roles: STAFF, action: 'contact.read', perProject: true },
   pipeline: { roles: STAFF, action: 'pipeline.manage', perProject: true },
   tasks: { roles: STAFF, action: 'task.manage', perProject: true },

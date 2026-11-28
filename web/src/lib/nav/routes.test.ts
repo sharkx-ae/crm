@@ -24,12 +24,13 @@ const MATRIX: Record<RouteKey, Expect> = {
   inbox: { superAdmin: true, manager: true, clientOwn: true },
   reports: { superAdmin: true, manager: true, clientOwn: true },
   integrations: { superAdmin: true, manager: true, clientOwn: true },
+  connections: { superAdmin: true, manager: true, clientOwn: false },
   contacts: { superAdmin: true, manager: true, clientOwn: false },
   pipeline: { superAdmin: true, manager: true, clientOwn: false },
   tasks: { superAdmin: true, manager: true, clientOwn: false },
   settings: { superAdmin: true, manager: true, clientOwn: false },
 };
-const isProject = (key: RouteKey) => !['clients', 'team', 'audit'].includes(key);
+const isProject = (key: RouteKey) => !['clients', 'team', 'audit', 'connections'].includes(key);
 
 describe('canViewRoute', () => {
   it('the matrix covers every route key', () => {
@@ -99,12 +100,26 @@ describe('nav config', () => {
   it('shows ready items only (F2a: clients, overview; F2b: team, settings; F4b: leads, contacts)', () => {
     const keys = (role: Role, mode: 'agency' | 'project') =>
       visibleNav(role, mode).flatMap((g) => g.items.map((i) => i.key));
-    expect(keys('super_admin', 'agency')).toEqual(['clients', 'team']);
-    expect(keys('manager', 'agency')).toEqual(['clients']);
+    expect(keys('super_admin', 'agency')).toEqual(['clients', 'connections', 'team']);
+    expect(keys('manager', 'agency')).toEqual(['clients', 'connections']);
     expect(keys('client', 'agency')).toEqual([]);
-    expect(keys('super_admin', 'project')).toEqual(['overview', 'leads', 'contacts', 'settings']);
-    expect(keys('manager', 'project')).toEqual(['overview', 'leads', 'contacts', 'settings']);
-    expect(keys('client', 'project')).toEqual(['overview', 'leads']);
+    expect(keys('super_admin', 'project')).toEqual([
+      'overview',
+      'leads',
+      'contacts',
+      'pipeline',
+      'integrations',
+      'settings',
+    ]);
+    expect(keys('manager', 'project')).toEqual([
+      'overview',
+      'leads',
+      'contacts',
+      'pipeline',
+      'integrations',
+      'settings',
+    ]);
+    expect(keys('client', 'project')).toEqual(['overview', 'leads', 'integrations']);
   });
 
   it('the client nav is its five areas with the client wording', () => {

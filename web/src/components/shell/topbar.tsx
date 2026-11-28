@@ -12,6 +12,7 @@ import { IconButton } from '../ui/button.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Menu, MenuItem, MenuLabel } from '../ui/menu.tsx';
 import { useToast } from '../ui/toast.tsx';
+import { Bell } from './bell.tsx';
 import { ClientBlock, ProjectSwitcher } from './project-switcher.tsx';
 import { useShell } from './shell-context.tsx';
 
@@ -128,6 +129,7 @@ export function Topbar({
       <div className="min-w-0 flex-1">
         {me.role === 'client' ? <ClientBlock /> : <ProjectSwitcher projectId={projectId} />}
       </div>
+      <Bell projectId={projectId} />
       <LanguageMenu />
       <MeBlock />
     </header>
