@@ -115,3 +115,7 @@ export type SessionStage = z.infer<typeof sessionStage>;
 // list's natural order (newest first).
 export const sortDir = z.enum(['asc', 'desc']);
 export type SortDir = z.infer<typeof sortDir>;
+
+// Single-language switch (R2). false = English only, URLs carry no locale prefix (/clients). true = the locale is back
+// in the URL (/en/clients). Shared so web routes and api email links never disagree. See docs/specs/R2 §6.
+export const LOCALE_IN_URL = false;
