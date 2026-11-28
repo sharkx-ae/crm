@@ -14,6 +14,7 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 ## 1 Session and permissions
 - `Session { userId: uuid, role: super_admin|manager|client, projectIds: uuid[], locale: en|ar|fr, stage: active|pending_2fa }`
 - `can(session, action, projectId?) → boolean`. Super admin and manager: every project. Client: only `projectIds` (one client). `pending_2fa` → always false.
+- There is no per-manager client assignment and none is planned: `projects` has no manager column and `project_members` holds client users only. A manager's `projectIds` is always `[]` and is never consulted for staff.
 - Roles do not nest: each action lists its allowed roles (`actionRoles` in `api/src/contracts/session.ts`, replacing `actionMinRole`).
 - `can()` lives in the contracts (pure, no imports but types), so web (UX: hide, refuse early) and api (enforcement) run the same table. A client asking about another client's project gets 404, not 403.
 - **Contracts 2.0.0** (breaking vs 1.0.0): `role` = super_admin|manager|client; `changeKind` loses `link`; `actionMinRole` replaced by `actionRoles` + `can()`. Additive: `auth.ts` (sign-in, code, reset, invite, user shapes), `audit.ts` (query, entry, page, `knownAuditActions`), `errorBody`, `email`, `password`, `opaqueToken`, `emailTemplate`. Each module appends its own audit actions in an additive `contracts:` commit.

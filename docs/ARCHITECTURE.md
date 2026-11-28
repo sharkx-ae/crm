@@ -65,7 +65,7 @@ scripts/  tracker/       tracker CLI and dashboard · contracts sync script
 
 ## 4 Data model and RLS
 Tenant = `project` (client). Every tenant table has `project_id uuid not null`.
-- **Access:** users (role: super_admin | manager | client), sessions, auth_tokens (invite|reset|email_code; hashed, expiry, attempts), project_members (client users only: one row per client user; super admin and managers see every project and have no rows), audit_log (append-only), rate_limits.
+- **Access:** users (role: super_admin | manager | client), sessions, auth_tokens (invite|reset|email_code; hashed, expiry, attempts), project_members (client users only: one row per client user; super admin and managers see every project and have no rows. Staff rows in `project_members` are a bug: nothing reads them and the RLS policies do not join them), audit_log (append-only), rate_limits.
 - **Core:** projects (timezone, business_hours), pipeline_stages, contacts (unique project_id + phone_e164), leads (status new|mql|sql|not_qualified, reason, stage_id, owner_id, source, campaign, form_id, answers jsonb, is_test, external_id), lead_events (timeline), notes, tasks.
 - **Integrations:** integrations (status, account, last_data_at), integration_tokens (AES-GCM), lead_forms (mapping jsonb), webhook_events (payload, processed_at).
 - **WhatsApp:** wa_numbers, wa_conversations, wa_messages (direction; origin customer|app|history).

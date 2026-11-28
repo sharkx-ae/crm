@@ -377,6 +377,20 @@ describe('what a client never sees', () => {
     });
   });
 
+  it('a manager reads exactly what the super admin reads, in both projects (no per-manager scoping)', async () => {
+    const tables = (Object.keys(CLIENT_ACCESS) as Table[]).filter(
+      (t) => t !== 'integration_tokens',
+    );
+    for (const tg of ['a', 'b'] as const) {
+      const id = target(tg).projectId;
+      for (const t of tables) {
+        const sa = await as(w.superAdmin, 'super_admin')((tx) => countOf(tx, t, id));
+        const mg = await as(w.manager, 'manager')((tx) => countOf(tx, t, id));
+        expect(mg, `${t} project ${tg.toUpperCase()}`).toBe(sa);
+      }
+    }
+  });
+
   it('change_feed: a client never sees task rows', async () => {
     const kinds = async (userId: string, role: 'client' | 'manager') =>
       withTenant({ userId, role }, async (tx) => {

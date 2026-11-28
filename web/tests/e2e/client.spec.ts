@@ -23,6 +23,14 @@ test('manager: sees every client and the staff screens', async ({ page }) => {
   ids.lumiere = await projectIdFromHome(page, 'Lumière Aesthetics');
   ids.pearl = await projectIdFromHome(page, 'Pearl Derma Clinic');
 
+  // R2: every manager sees every seeded client, and the switcher opens any of them.
+  await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(5);
+  await page.goto(`/p/${ids.pearl}/overview`);
+  await page.getByRole('button', { name: /Pearl Derma Clinic/ }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Lumière Aesthetics/ })).toBeVisible();
+  await page.goto('/clients');
+
   for (const id of [ids.lumiere, ids.pearl]) {
     await page.goto(`/p/${id}/settings/hours`);
     await expect(page.getByRole('heading', { name: 'Business hours' })).toBeVisible();

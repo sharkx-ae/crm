@@ -55,3 +55,30 @@ describe('can()', () => {
     }
   });
 });
+
+describe('can(): staff are never scoped to a project (R2)', () => {
+  const RANDOM = '33333333-3333-4333-8333-333333333333';
+  const staff: Role[] = ['manager', 'super_admin'];
+
+  it.each(staff)(
+    '%s: every action it holds is allowed for any project id, with projectIds empty',
+    (r) => {
+      for (const a of actions) {
+        if (!(actionRoles[a] as readonly Role[]).includes(r)) continue;
+        expect(can({ role: r, stage: 'active', projectIds: [] }, a, RANDOM), `${r} ${a}`).toBe(
+          true,
+        );
+      }
+    },
+  );
+
+  it.each(staff)('%s: projectIds is irrelevant on every action', (r) => {
+    for (const a of actions) {
+      const base = can({ role: r, stage: 'active', projectIds: [] }, a, RANDOM);
+      for (const projectIds of [[OWN], [OWN, OTHER], [RANDOM]]) {
+        expect(can({ role: r, stage: 'active', projectIds }, a, RANDOM), `${r} ${a}`).toBe(base);
+        expect(can({ role: r, stage: 'active', projectIds }, a, OTHER), `${r} ${a}`).toBe(base);
+      }
+    }
+  });
+});
