@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getWebEnv } from '../../../../lib/env.ts';
+import { readCapped } from '../../../../lib/read-capped.ts';
 import { clientIp } from '../../../../lib/security.ts';
 
 // Public form intake (F7). Always 204: a rejected post is indistinguishable from an accepted one.
@@ -19,6 +20,7 @@ function cors(origin: string | null): Headers {
     headers.set('access-control-allow-origin', origin);
     headers.set('access-control-allow-methods', 'POST, OPTIONS');
     headers.set('access-control-allow-headers', 'content-type');
+    headers.set('access-control-max-age', '600');
     headers.set('vary', 'origin');
   }
   return headers;
@@ -39,8 +41,9 @@ export async function POST(
   const origin = request.headers.get('origin');
   const { key } = await context.params;
   if (!KEY.test(key)) return quiet(origin);
-  const raw = await request.text();
-  if (raw.length === 0 || raw.length > MAX) return quiet(origin);
+  const capped = await readCapped(request, MAX);
+  if (!capped.ok || capped.text.length === 0) return quiet(origin);
+  const raw = capped.text;
 
   const env = getWebEnv();
   const ip = clientIp(request.headers);

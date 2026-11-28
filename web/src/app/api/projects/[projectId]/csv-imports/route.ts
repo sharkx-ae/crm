@@ -3,6 +3,7 @@ import { csvStageResponse } from '../../../../../contracts/csv.ts';
 import { apiCall } from '../../../../../lib/api/client.ts';
 import { ApiError } from '../../../../../lib/api/error.ts';
 import { getWebEnv } from '../../../../../lib/env.ts';
+import { readCapped } from '../../../../../lib/read-capped.ts';
 import { assertSameOrigin } from '../../../../../lib/security.ts';
 
 // CSV upload (F7). The file is text, up to 5 MiB, and is not a Server Action (those stop at 1 MiB).
@@ -22,8 +23,9 @@ export async function POST(
     return NextResponse.json({ error: { code: 'FORBIDDEN' } }, { status });
   }
   const { projectId } = await context.params;
-  const raw = await request.text();
-  if (raw.length === 0 || raw.length > MAX) {
+  const capped = await readCapped(request, MAX);
+  const raw = capped.ok ? capped.text : '';
+  if (!capped.ok || raw.length === 0 || raw.length > MAX) {
     return NextResponse.json(
       { error: { code: 'VALIDATION', details: { reason: 'file_too_large' } } },
       { status: 422 },
