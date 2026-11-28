@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app.ts';
 import { getPool } from '../../src/db/index.ts';
 import { openToken, parseKeyring } from '../../src/lib/crypto/index.ts';
@@ -10,6 +10,27 @@ import { rawClient, seedWorld, type World } from '../helpers/db.ts';
 import { testEnv } from '../helpers/env.ts';
 import { asSession, internal, seedUser, signIn, signInSuperAdmin } from '../helpers/http.ts';
 import { graphFixture, metaTestEnv, TEST_APP_ID, TEST_ENC_KEY } from '../helpers/whatsapp.ts';
+
+type Sent = { name: string; data: unknown; key: string | undefined; numberVisible: boolean };
+const sent: Sent[] = [];
+let enqueueFails = false;
+// Records every queued job, and whether the number row was already committed when it was queued (never inside the transaction).
+const enqueue = vi.fn(
+  async (name: string, data: { numberId?: string }, opts?: { singletonKey?: string }) => {
+    const visible = data.numberId
+      ? Number(
+          (
+            await raw.query<{ n: string }>('select count(*) as n from wa_numbers where id = $1', [
+              data.numberId,
+            ])
+          ).rows[0]?.n,
+        ) === 1
+      : false;
+    sent.push({ name, data, key: opts?.singletonKey, numberVisible: visible });
+    if (enqueueFails) throw new Error('queue down');
+    return 'job-1';
+  },
+);
 
 const mail = memoryTransport();
 const raw = rawClient();
@@ -24,7 +45,7 @@ let clientB: { token: string };
 beforeAll(async () => {
   await raw.connect();
   setEmailTransport(mail);
-  app = await buildApp(metaTestEnv());
+  app = await buildApp(metaTestEnv(), { enqueue: enqueue as never });
   off = await buildApp(testEnv());
   limited = await buildApp(metaTestEnv({ META_ONBOARDING_LIMITED: 'true' }));
   await Promise.all([app.ready(), off.ready(), limited.ready()]);
@@ -729,5 +750,72 @@ describe('GET /projects/:projectId/whatsapp/numbers', () => {
       ready: true,
       limited: true,
     });
+  });
+});
+
+describe('the history sync after connect (F3b)', () => {
+  it('queues wa.history.sync after the commit, keyed by the number and its onboarding time', async () => {
+    const sc = fresh();
+    stubGraph(sc);
+    sent.length = 0;
+    const res = await connect(app, staffToken, w.a.projectId, body(sc));
+    expect(res.statusCode).toBe(200);
+    const num = res.json().numbers[0] as { id: string; onboardedAt: string };
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      name: 'wa.history.sync',
+      data: { numberId: num.id },
+      numberVisible: true, // the row was committed and visible to another connection when the job was queued
+    });
+    expect(sent[0]?.key).toBe(`${num.id}:${new Date(num.onboardedAt).getTime()}`);
+    expect(JSON.stringify(sent)).not.toContain(TOKEN); // no secret in a job payload
+  });
+
+  it('a queue that is down does not fail the connect: the number is stored and the watchdog starts the sync later', async () => {
+    const sc = fresh();
+    stubGraph(sc);
+    enqueueFails = true;
+    try {
+      const res = await connect(app, staffToken, w.a.projectId, body(sc));
+      expect(res.statusCode).toBe(200);
+      expect(res.json().numbers).toHaveLength(1);
+    } finally {
+      enqueueFails = false;
+    }
+  });
+
+  it('reconnecting resets health, sync state and request markers, restarts the clock and queues a new sync', async () => {
+    const sc = fresh();
+    stubGraph(sc);
+    const first = await connect(app, staffToken, w.a.projectId, body(sc));
+    const id = first.json().numbers[0].id as string;
+    await raw.query(
+      `update wa_numbers set health = 'needs_attention', health_reason = 'inactivity', sync_state = 'missed', sync_pct = 40,
+         sync_contacts_at = now(), sync_history_at = now(), sync_attempt_at = now(), sync_last_chunk_at = now() where id = $1`,
+      [id],
+    );
+    sent.length = 0;
+    stubGraph(sc);
+    const again = await connect(app, staffToken, w.a.projectId, body(sc));
+    expect(again.statusCode).toBe(200);
+    expect(again.json().numbers[0]).toMatchObject({
+      id,
+      health: 'connected',
+      healthReason: null,
+      syncState: 'none',
+      syncPct: 0,
+      needsReconnect: false,
+    });
+    const row = (await raw.query('select * from wa_numbers where id = $1', [id])).rows[0];
+    for (const k of [
+      'sync_contacts_at',
+      'sync_history_at',
+      'sync_attempt_at',
+      'sync_last_chunk_at',
+    ]) {
+      expect(row[k], k).toBeNull();
+    }
+    expect(sent.map((x) => x.name)).toEqual(['wa.history.sync']);
+    expect(sent[0]?.data).toEqual({ numberId: id });
   });
 });

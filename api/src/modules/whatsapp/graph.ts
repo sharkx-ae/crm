@@ -225,3 +225,51 @@ export async function subscribeApp(c: GraphConfig, token: string, wabaId: string
   const out = await call(successResponse, url, { method: 'POST', headers: bearer(token) });
   if (!out.success) throw new GraphError('rejected', { status: 200 });
 }
+
+// ---- 5. Coexistence history sync request (F3b) --------------------------------------------------------------------------
+
+const smbSyncResponse = z.object({ request_id: z.string().optional() });
+
+/**
+ * `POST /<phone_number_id>/smb_app_data` with `{ messaging_product: 'whatsapp', sync_type }`: asks Meta to push the Business app's
+ * contacts (`smb_app_state_sync`) or chat history (`history`) as webhooks. The answer only says the request was accepted.
+ * Allowed once per step, within 24 h of onboarding. Not a message send: nothing is delivered to a customer. Fixture-verified
+ * only (ledger A8): the error for a repeated request is not documented.
+ */
+export async function requestSmbSync(
+  c: GraphConfig,
+  token: string,
+  phoneNumberId: string,
+  syncType: 'smb_app_state_sync' | 'history',
+): Promise<{ requestId: string | null }> {
+  const url = withToken(c, token, `${encodeURIComponent(phoneNumberId)}/smb_app_data`);
+  const out = await call(smbSyncResponse, url, {
+    method: 'POST',
+    headers: { ...bearer(token), 'content-type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', sync_type: syncType }),
+  });
+  return { requestId: out.request_id ?? null };
+}
+
+// ---- 6. is the number still on the Business app (F3b health probe) --------------------------------------------------------
+
+const phoneNumberResponse = z.object({
+  id: z.string(),
+  is_on_biz_app: z.boolean().optional(),
+  platform_type: z.string().optional(),
+});
+
+export type GraphPhoneNumberState = { isOnBizApp: boolean; platformType: string | null };
+
+/** `GET /<phone_number_id>?fields=id,is_on_biz_app,platform_type`. */
+export async function getPhoneNumber(
+  c: GraphConfig,
+  token: string,
+  phoneNumberId: string,
+): Promise<GraphPhoneNumberState> {
+  const url = withToken(c, token, encodeURIComponent(phoneNumberId), {
+    fields: 'id,is_on_biz_app,platform_type',
+  });
+  const out = await call(phoneNumberResponse, url, { method: 'GET', headers: bearer(token) });
+  return { isOnBizApp: out.is_on_biz_app === true, platformType: out.platform_type ?? null };
+}

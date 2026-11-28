@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { waNumbers } from './schema.ts';
 
@@ -41,5 +41,24 @@ export async function routeByPhoneNumberId(phoneNumberId: string): Promise<Route
 export async function routeByWaba(wabaId: string): Promise<RoutedNumber[]> {
   return withSystem(null, (tx) =>
     tx.select(columns).from(waNumbers).where(eq(waNumbers.wabaId, wabaId)),
+  );
+}
+
+/** One number by its own id (the sync job's payload names a number, not a client). */
+export async function routeById(numberId: string): Promise<RoutedNumber | null> {
+  const rows = await withSystem(null, (tx) =>
+    tx.select(columns).from(waNumbers).where(eq(waNumbers.id, numberId)).limit(1),
+  );
+  return rows[0] ?? null;
+}
+
+/** Numbers whose history sync has not finished (`none` or `syncing`): the watchdog's work list. */
+export async function routeUnsynced(limit = 500): Promise<RoutedNumber[]> {
+  return withSystem(null, (tx) =>
+    tx
+      .select(columns)
+      .from(waNumbers)
+      .where(inArray(waNumbers.syncState, ['none', 'syncing']))
+      .limit(limit),
   );
 }

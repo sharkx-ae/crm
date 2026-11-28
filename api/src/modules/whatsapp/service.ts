@@ -9,6 +9,7 @@ import { type Keyring, parseKeyring, sealToken } from '../../lib/crypto/index.ts
 import { type ApiEnv, type MetaEnv, metaEnvOf } from '../../lib/env.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
+import { enqueue as defaultEnqueue } from '../../lib/queue/index.ts';
 import { emitChange, withSystem, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
@@ -129,6 +130,7 @@ export async function connectWhatsApp(
   input: WaConnectRequest,
   cfg: WaConfig,
   log: Log,
+  enqueue: typeof defaultEnqueue = defaultEnqueue,
 ): Promise<{ numbers: WaNumber[] }> {
   await assertProject(session, projectId);
 
@@ -193,8 +195,9 @@ export async function connectWhatsApp(
 
   // 7. One transaction, as the system role for this project: `app_user` has no privilege on integration_tokens at all.
   //    The route already ran can('integration.manage', projectId); the audit row carries the real actor.
+  let stored: { numbers: WaNumber[]; sync: { numberId: string; onboardedAtMs: number } };
   try {
-    return await withSystem(projectId, async (tx) => {
+    stored = await withSystem(projectId, async (tx) => {
       const [integration] = await tx
         .insert(integrations)
         .values({
@@ -253,7 +256,19 @@ export async function connectWhatsApp(
           ),
         );
       const existing = mine.find((r) => r.phoneNumberId === number.id) ?? mine[0];
-      const fresh = { syncState: 'none' as const, syncPct: 0, onboardedAt: new Date() };
+      // A reconnect restarts everything, like `onboarded_at`: health, history-sync state and the request markers (F3b §7.1).
+      const fresh = {
+        syncState: 'none' as const,
+        syncPct: 0,
+        onboardedAt: new Date(),
+        health: 'connected' as const,
+        healthReason: null,
+        healthAt: new Date(),
+        syncContactsAt: null,
+        syncHistoryAt: null,
+        syncAttemptAt: null,
+        syncLastChunkAt: null,
+      };
       const [row] = existing
         ? await tx
             .update(waNumbers)
@@ -288,7 +303,10 @@ export async function connectWhatsApp(
         meta: { platform: 'whatsapp', numberIds: [row.id], reconnect: existing !== undefined },
       });
       await emitChange(tx, 'health', projectId, integration.id); // the hub and the bell refresh
-      return { numbers: [toWaNumber(row)] };
+      return {
+        numbers: [toWaNumber(row)],
+        sync: { numberId: row.id, onboardedAtMs: row.onboardedAt.getTime() },
+      };
     });
   } catch (err) {
     // phone_number_id or phone_e164 already belongs to another client. Nothing about that client is revealed.
@@ -301,6 +319,22 @@ export async function connectWhatsApp(
     }
     throw err;
   }
+
+  // After the commit (never inside the transaction): ask for the history sync. A failed enqueue does not fail the connect;
+  // the watchdog (meta.sweep) starts the sync within five minutes.
+  try {
+    await enqueue(
+      'wa.history.sync',
+      { numberId: stored.sync.numberId },
+      { singletonKey: `${stored.sync.numberId}:${stored.sync.onboardedAtMs}` },
+    );
+  } catch {
+    log.warn(
+      { route: 'whatsapp.connect', step: 'enqueue', reason: 'sync_not_queued' },
+      'whatsapp connect: history sync not queued',
+    );
+  }
+  return { numbers: stored.numbers };
 }
 
 /** The project's numbers, newest connection last. A client user only gets its own project (the route guard says 404 otherwise). */

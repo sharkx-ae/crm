@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getPool } from '../../db/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { projects } from '../projects/schema.ts';
-import { routeByPhoneNumberId, routeByWaba } from './route-number.ts';
+import { routeById, routeByPhoneNumberId, routeByWaba, routeUnsynced } from './route-number.ts';
 import { waNumbers } from './schema.ts';
 
 afterAll(() => getPool().end());
@@ -69,5 +70,30 @@ describe('route-number', () => {
     expect(routed.map((r) => r.phoneNumberId).sort()).toEqual([...a.phoneNumberIds].sort());
     expect(new Set(routed.map((r) => r.projectId))).toEqual(new Set([a.projectId]));
     expect(await routeByWaba(`waba-${randomUUID()}`)).toEqual([]);
+  });
+
+  it('finds one number by its own id, and none for an unknown id', async () => {
+    const a = await client(`waba-${randomUUID()}`, 1);
+    const [pnid] = a.phoneNumberIds;
+    const byPnid = (await routeByPhoneNumberId(pnid ?? ''))[0];
+    const byId = await routeById(byPnid?.numberId ?? '');
+    expect(byId).toEqual(byPnid);
+    expect(await routeById(randomUUID())).toBeNull();
+  });
+
+  it('lists the numbers whose history sync is not finished, and not the finished ones', async () => {
+    const a = await client(`waba-${randomUUID()}`, 2);
+    const [p1, p2] = a.phoneNumberIds;
+    const first = (await routeByPhoneNumberId(p1 ?? ''))[0];
+    const second = (await routeByPhoneNumberId(p2 ?? ''))[0];
+    await withSystem(a.projectId, (tx) =>
+      tx
+        .update(waNumbers)
+        .set({ syncState: 'done' })
+        .where(eq(waNumbers.id, second?.numberId ?? '')),
+    );
+    const ids = (await routeUnsynced()).map((r) => r.numberId);
+    expect(ids).toContain(first?.numberId);
+    expect(ids).not.toContain(second?.numberId);
   });
 });

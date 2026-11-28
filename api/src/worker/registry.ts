@@ -5,6 +5,7 @@ import { csvImport } from '../modules/integrations/csv/import-job.ts';
 import { emailSend, emailTag } from './jobs/email.ts';
 import { maintenance } from './jobs/maintenance.ts';
 import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
+import { waHistorySync, waHistorySyncTag } from './jobs/wa-history-sync.ts';
 import { webhookProcess, webhookTag } from './jobs/webhook-process.ts';
 import { type JobHandler, runJob } from './run-job.ts';
 
@@ -19,7 +20,7 @@ export type Registry = { [N in JobName]: Entry<N> };
 
 export const registry: Registry = {
   'webhook.process': { handler: webhookProcess, tag: webhookTag }, // one dispatcher: Lead Ads and Google (F5/F6), WhatsApp (F3b)
-  'wa.history.sync': {}, // F3e
+  'wa.history.sync': { handler: waHistorySync, tag: waHistorySyncTag },
   'meta.sweep': { handler: metaSweep, tag: metaSweepTag },
   'conversion.send': {}, // F11a
   'integration.health': {}, // F14a

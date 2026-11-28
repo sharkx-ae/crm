@@ -113,6 +113,7 @@ describe('the queue registry', () => {
       'email.send',
       'maintenance',
       'meta.sweep',
+      'wa.history.sync',
       'webhook.process',
     ]);
     const queues = (await boss.getQueues()).map((q) => q.name);

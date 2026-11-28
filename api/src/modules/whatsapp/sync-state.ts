@@ -29,7 +29,8 @@ export type SyncPatch = {
   /** Request markers (§7.9). */
   contactsAcceptedAt?: Date;
   historyAcceptedAt?: Date;
-  attemptAt?: Date;
+  /** A request is about to go out (a date), or Meta definitely refused it (the earlier value: not a repeat any more). */
+  attemptAt?: Date | null;
 };
 
 /**
@@ -61,7 +62,7 @@ export async function setSyncState(
   if (patch.chunk) set.syncLastChunkAt = new Date();
   if (patch.contactsAcceptedAt) set.syncContactsAt = patch.contactsAcceptedAt;
   if (patch.historyAcceptedAt) set.syncHistoryAt = patch.historyAcceptedAt;
-  if (patch.attemptAt) set.syncAttemptAt = patch.attemptAt;
+  if (patch.attemptAt !== undefined) set.syncAttemptAt = patch.attemptAt;
   if (Object.keys(set).length > 0) {
     await tx.update(waNumbers).set(set).where(eq(waNumbers.id, numberId));
   }

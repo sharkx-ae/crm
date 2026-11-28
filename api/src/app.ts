@@ -49,7 +49,7 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(leadRoutes);
   await app.register(contactRoutes);
   await app.register(reportRoutes);
-  await app.register(whatsappRoutes, { env });
+  await app.register(whatsappRoutes, { env, enqueue: deps.enqueue });
   await app.register(formRoutes, { env });
   await app.register(csvRoutes, { enqueue: deps.enqueue });
   await app.register(hubRoutes, { env });
