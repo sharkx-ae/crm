@@ -1,0 +1,31 @@
+{
+  "board": {
+    "label": "Pipeline",
+    "empty": "No leads in this stage",
+    "more": "+{n} more",
+    "unnamed": "Unnamed lead",
+    "unassigned": "Unassigned",
+    "moveTo": "Move to",
+    "moved": "Moved to {stage}. Status unchanged.",
+    "grab": "Drag {name}, or press the arrow toward the next stage"
+  },
+  "stages": {
+    "help": "Stages are the columns of the pipeline. A lead's status stays as it is when it moves.",
+    "add": "Add stage",
+    "adding": "Adding...",
+    "name": "Stage name",
+    "added": "Stage added",
+    "rename": "Rename",
+    "renamed": "Stage renamed",
+    "up": "Move {name} earlier",
+    "down": "Move {name} later",
+    "reordered": "Stage order saved",
+    "delete": "Delete {name}",
+    "deleted": "Stage deleted",
+    "moveLabel": "Move its leads to",
+    "confirmDelete": "Delete stage",
+    "last": "Keep at least one stage.",
+    "cap": "This client already has the maximum of 20 stages.",
+    "taken": "A stage with this name already exists."
+  }
+}

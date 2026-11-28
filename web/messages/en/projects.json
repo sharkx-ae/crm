@@ -50,7 +50,8 @@
     "tabsLabel": "Client settings",
     "tab": {
       "clientUsers": "Client users",
-      "hours": "Business hours"
+      "hours": "Business hours",
+      "stages": "Stages"
     }
   },
   "hours": {
