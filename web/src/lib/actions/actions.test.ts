@@ -49,7 +49,7 @@ describe('server actions', () => {
 // Signed-in actions must declare the can() action they need (S3: every action calls can() first). Sign-in, reset and
 // accept-invite (auth 'none') and code/logout (auth 'pending') have no role yet. Acting on oneself is the only
 // other exception, and it is named here so adding one is a visible decision.
-const SELF_ONLY = ['updateMe'];
+const SELF_ONLY = ['updateMe', 'markNotificationsRead'];
 
 describe('server action authorisation', () => {
   it.each(serverFiles)('%s: every signed-in action declares its can() action', (file) => {
