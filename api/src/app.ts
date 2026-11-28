@@ -10,10 +10,16 @@ import type { enqueue } from './lib/queue/index.ts';
 import { auditRoutes } from './modules/audit/index.ts';
 import { authRoutes, resolveSession } from './modules/auth/index.ts';
 import { contactRoutes } from './modules/contacts/index.ts';
+import { csvRoutes } from './modules/integrations/csv/index.ts';
+import { hubRoutes } from './modules/integrations/hub/index.ts';
+import { websiteRoutes } from './modules/integrations/website/index.ts';
 import { leadRoutes } from './modules/leads/index.ts';
+import { notificationRoutes } from './modules/notifications/index.ts';
+import { pipelineRoutes } from './modules/pipeline/index.ts';
 import { projectRoutes } from './modules/projects/index.ts';
 import { reportRoutes } from './modules/reports/index.ts';
 import { whatsappRoutes } from './modules/whatsapp/index.ts';
+import { formRoutes } from './routes/forms.ts';
 import { healthRoutes } from './routes/health.ts';
 import { metaWebhookRoutes } from './routes/webhooks/meta.ts';
 
@@ -40,6 +46,12 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(contactRoutes);
   await app.register(reportRoutes);
   await app.register(whatsappRoutes, { env });
+  await app.register(formRoutes, { env });
+  await app.register(csvRoutes, { enqueue: deps.enqueue });
+  await app.register(hubRoutes, { env });
+  await app.register(websiteRoutes, { env });
+  await app.register(notificationRoutes);
+  await app.register(pipelineRoutes);
   return app;
 }
 

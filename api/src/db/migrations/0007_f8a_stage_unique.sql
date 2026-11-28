@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "pipeline_stages_project_name_lower" ON "pipeline_stages" USING btree ("project_id",lower("name"));--> statement-breakpoint
+ALTER TABLE "pipeline_stages" ADD CONSTRAINT "pipeline_stages_project_position_unique" UNIQUE("project_id","position");
