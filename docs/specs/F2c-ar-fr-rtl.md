@@ -1,4 +1,6 @@
 # F2c · Arabic and French strings, RTL QA
+
+> Parked 2026-11-28: the UI ships English only (R2). Spec kept; AR/FR strings and RTL QA come back with ENABLED_LOCALES = ALL_LOCALES and LOCALE_IN_URL = true. The D18 string freeze is English-only.
 Owner: B (John) · full stack (web + api + db + tests) · Days 22–22 · Release none (hardening) · Tracker: F2.6 · PRD: [F2](../PRD.md#f2)
 
 ## Goal
