@@ -52,13 +52,13 @@ window.TRACKER = {
 {"id":"F6.3","name":"Mapping, health, reconnect, fixtures","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
 ]},
 {"id":"F7","name":"Website forms and CSV import","spec":"docs/PRD.md#f7","owner":"A","subs":[
-{"id":"F7.1","name":"Snippet and public form endpoint","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F7.2","name":"Spam guard, origin allowlist, attribution capture","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F7.3","name":"CSV import with mapping and dedupe","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F7.1","name":"Snippet and public form endpoint","status":"done","pct":100,"note":"Snippet and public form endpoint","updated":"2026-11-28T06:22:56.843Z"},
+{"id":"F7.2","name":"Spam guard, origin allowlist, attribution capture","status":"done","pct":100,"note":"Spam guard and attribution stored","updated":"2026-11-28T06:22:56.983Z"},
+{"id":"F7.3","name":"CSV import with mapping and dedupe","status":"done","pct":100,"note":"CSV mapping import and dedupe","updated":"2026-11-28T06:22:57.125Z"}
 ]},
 {"id":"F8","name":"Pipeline and tasks","spec":"docs/PRD.md#f8","owner":"B","subs":[
-{"id":"F8.1","name":"Custom stage editor","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F8.2","name":"Kanban board","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F8.1","name":"Custom stage editor","status":"done","pct":100,"note":"Stage editor in client settings","updated":"2026-11-28T06:22:57.266Z"},
+{"id":"F8.2","name":"Kanban board","status":"done","pct":100,"note":"Kanban drag and keyboard move","updated":"2026-11-28T06:22:57.386Z"},
 {"id":"F8.3","name":"Tasks","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F8.4","name":"Reminders","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F8.5","name":"Overdue follow-ups feed","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
@@ -99,11 +99,11 @@ window.TRACKER = {
 ]},
 {"id":"F14","name":"Integrations hub and live updates","spec":"docs/PRD.md#f14","owner":"A","subs":[
 {"id":"F14.1","name":"Health model and 5-minute checks","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.2","name":"Hub UI and cross-client table","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.3","name":"Reconnect and test lead","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.4","name":"Polling events endpoint and bell","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F14.2","name":"Hub UI and cross-client table","status":"doing","pct":80,"note":"Hub cards and connections table","updated":"2026-11-28T06:22:57.511Z"},
+{"id":"F14.3","name":"Reconnect and test lead","status":"doing","pct":70,"note":"Reconnect wizard; no live test lead","updated":"2026-11-28T06:22:57.637Z"},
+{"id":"F14.4","name":"Polling events endpoint and bell","status":"doing","pct":80,"note":"Bell poll; events route stays F14a","updated":"2026-11-28T06:22:57.765Z"},
 {"id":"F14.5","name":"Alert emails","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.6","name":"Generic connect wizard UI","status":"todo","pct":0,"note":"","updated":"2026-11-19T08:56:36.393Z"}
+{"id":"F14.6","name":"Generic connect wizard UI","status":"doing","pct":90,"note":"Six wizard steps; oauth awaits access","updated":"2026-11-28T06:22:57.918Z"}
 ]},
 {"id":"F15","name":"Testing, deploy and handover","spec":"docs/PRD.md#f15","owner":"A+B","subs":[
 {"id":"F15.1","name":"CI/CD and staging deploy","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -117,15 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-24T13:40:48.978Z","m":"F2.1 doing 45% Tokens, base components, overlays done; shell next"},
-{"t":"2026-11-24T13:40:49.256Z","m":"F2.2 doing 70% RTL-safe components, direction provider done; AR strings later"},
-{"t":"2026-11-24T15:14:38.261Z","m":"F2.1 doing 85% Shell, nav guard, switcher, projects api done; auth restyle next"},
-{"t":"2026-11-24T15:14:38.347Z","m":"F2.2 doing 90% Language menu saves locale; AR/FR strings in F2c"},
-{"t":"2026-11-24T17:30:37.002Z","m":"F2.1 done 100% Shell, guards, projects api, auth restyle, e2e done"},
-{"t":"2026-11-24T17:30:37.087Z","m":"F2.2 doing 90% Saved locale applied at sign-in; AR/FR strings in F2c"},
-{"t":"2026-11-24T17:32:39.440Z","m":"F2.2 done 100% Framework, RTL, saved locale done; strings are F2.6"},
-{"t":"2026-11-24T18:23:09.931Z","m":"F4.1 doing 10% Phase 1 started: phone normalisation"},
-{"t":"2026-11-24T18:29:29.386Z","m":"F4.1 done 100% ingestLead: E.164, dedupe, merge, idempotent, 24 tests"},
 {"t":"2026-11-24T18:29:29.587Z","m":"F4.3 done 100% Round-robin cursor per client, active managers only"},
 {"t":"2026-11-24T18:29:29.837Z","m":"F4.7 doing 60% is_test stored; no assign or notify; reports later"},
 {"t":"2026-11-24T18:40:29.049Z","m":"F4.2 done 100% saveFormMapping route, action, MappingStep component"},
@@ -146,6 +137,15 @@ window.TRACKER = {
 {"t":"2026-11-25T15:57:45.444Z","m":"F4.4 doing 40% Leads api done: list, status, assign, export"},
 {"t":"2026-11-25T16:55:29.739Z","m":"F4.5 done 100% Drawer, marking, owner, timeline, client view done"},
 {"t":"2026-11-25T17:21:03.957Z","m":"F4.6 done 100% Contacts list and profile done"},
-{"t":"2026-11-25T17:45:17.175Z","m":"F4.4 done 100% Leads screen, filters, export done"}
+{"t":"2026-11-25T17:45:17.175Z","m":"F4.4 done 100% Leads screen, filters, export done"},
+{"t":"2026-11-28T06:22:56.843Z","m":"F7.1 done 100% Snippet and public form endpoint"},
+{"t":"2026-11-28T06:22:56.983Z","m":"F7.2 done 100% Spam guard and attribution stored"},
+{"t":"2026-11-28T06:22:57.125Z","m":"F7.3 done 100% CSV mapping import and dedupe"},
+{"t":"2026-11-28T06:22:57.266Z","m":"F8.1 done 100% Stage editor in client settings"},
+{"t":"2026-11-28T06:22:57.386Z","m":"F8.2 done 100% Kanban drag and keyboard move"},
+{"t":"2026-11-28T06:22:57.511Z","m":"F14.2 doing 80% Hub cards and connections table"},
+{"t":"2026-11-28T06:22:57.637Z","m":"F14.3 doing 70% Reconnect wizard; no live test lead"},
+{"t":"2026-11-28T06:22:57.765Z","m":"F14.4 doing 80% Bell poll; events route stays F14a"},
+{"t":"2026-11-28T06:22:57.918Z","m":"F14.6 doing 90% Six wizard steps; oauth awaits access"}
 ]
 };

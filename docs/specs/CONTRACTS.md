@@ -61,7 +61,8 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | contacts | project_id, name?, phone_e164?, email?; unique(project_id, phone_e164) | B |
 | leads | project_id, contact_id, source, external_id?, form_id?, campaign?, answers jsonb, attribution jsonb, status, status_seq, reason?, stage_id, owner_id?, is_test, first_reply_at?; unique(project_id, source, external_id) | B |
 | lead_events | project_id, lead_id, kind, data jsonb, actor_kind, actor_id?, at | B |
-| lead_forms | project_id, integration_id, external_form_id, name, mapping jsonb | B |
+| lead_forms | project_id, integration_id, external_form_id, name, mapping jsonb, origins text[] | B |
+| csv_imports | project_id, status, headers, mapping, rows, cursor, summary, error | B |
 | notes, tasks | lead_id, author_id, text · lead_id?, assignee_id, title, due_at, done_at? | B |
 | qualification_settings | project_id, mql_definition, sql_definition, reasons text[] | B |
 | automation_rules | project_id, trigger, conditions jsonb, actions jsonb, enabled, run_count | B |
@@ -93,17 +94,18 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | maintenance | {} (cron daily) | worker (A) | A |
 
 ## 6 HTTP routes
-- **api public** (owner A): `GET|POST /webhooks/meta` (WhatsApp + Lead Ads; GET = verify-token handshake, POST = `X-Hub-Signature-256` over the raw body, 401 and nothing stored on a bad one; both 404 while the Meta variables are unset) · `POST /webhooks/{google,tiktok,linkedin,snapchat}` · `POST /forms/:key` (rate-limited) · `GET /oauth/:platform/callback` · `GET /health` → `{ status, service, version, checks: { db, queue, integrations }, lastWebhookAt }`
+- **api public** (owner A): `GET|POST /webhooks/meta` (WhatsApp + Lead Ads; GET = verify-token handshake, POST = `X-Hub-Signature-256` over the raw body, 401 and nothing stored on a bad one; both 404 while the Meta variables are unset) · `POST /webhooks/{google,tiktok,linkedin,snapchat}` · `GET /oauth/:platform/callback` · `GET /health` → `{ status, service, version, checks: { db, queue, integrations }, lastWebhookAt }`
+- **api anon, only through web** (owner A): `POST /forms/:key` is `access: anon` (internal token required, so a direct call is 404). The browser posts to web `POST /api/forms/:key`, which always answers 204 and forwards the raw body. Rejections and successes are the same `{ ok: true }` on the api.
 - **api internal** (called only by web, user session token forwarded): one route group per module; shapes in `api/src/contracts`. Every non-public route requires `x-internal-token` = `INTERNAL_API_TOKEN` (a wrong or missing token answers 404) and is registered through `defineRoute` with an access level (`anon` | `pending` | `session`), a `can()` action and an `audit` declaration. Web also sends `x-session-token`, `x-client-ip` (trusted only after the token check) and `x-request-id`. Every error is `errorBody` `{ error: { code, details?, retryAfterSec? } }`.
   - Auth (owner A): `POST /auth/login` · `POST /auth/code/verify` · `POST /auth/code/send` · `POST /auth/logout` · `GET|PATCH /me` · `POST /auth/reset/request` · `POST /auth/reset/confirm` · `POST /auth/invite/inspect` (a POST so a raw token never sits in an api URL) · `POST /auth/invite/accept`.
   - Users (owner A, called by John's F2b and F10a screens): `POST /users/invite` (manager: `user.manage`; client user: `clientuser.manage` on its project) · `GET /users?kind=manager|client[&projectId]` · `POST /users/:id/status`.
   - WhatsApp (owner A, F3a; `integration.manage` on the project, so a client user connects its own numbers): `GET /projects/:projectId/whatsapp/numbers` → `waNumbersResponse` · `POST /projects/:projectId/whatsapp/connect` (`waConnectRequest`, one `integration.connected` audit row) → `waConnectResponse`. Failures are `INTEGRATION_ERROR` 502 or `CONFLICT` 409 with `details.reason` ∈ `not_configured, qr_only, code_expired, waba_mismatch, no_number, subscribe_failed, graph_unavailable, number_taken`; the web maps each to a plain-words message (`integrations.whatsapp.reasons.*`).
   - Audit (owner A, viewer is F1e by John): `GET /audit` (`audit.read`, super admin only; filters userId, action, projectId, from, to; keyset cursor).
-- **web BFF** (owner B unless noted): `GET /api/events?since=<cursor>` → `{ cursor, changes: [{ kind: changeKind, projectId, id }] }` (proxies the api) · `GET /api/health` (web + api + db) · `GET /api/export/[kind]` (kind: leads; scoped to the caller's role and projects; excludes is_test)
+- **web BFF** (owner B unless noted): `GET /api/events?since=<cursor>` → `{ cursor, changes: [{ kind: changeKind, projectId, id }] }` (proxies the api) · `GET /api/health` (web + api + db) · `GET /api/export/[kind]` (kind: leads; scoped to the caller's role and projects; excludes is_test) · `POST /api/forms/[key]` (always 204; no session) · `GET /api/notifications` (bell poll, 30 s) · `POST /api/projects/[projectId]/csv-imports` (raw CSV text, 5 MiB)
 
 ## 7 Errors
 `AppError(code, status)`: UNAUTHENTICATED 401, FORBIDDEN 403, NOT_FOUND 404, CONFLICT 409, VALIDATION 422, RATE_LIMITED 429, INTEGRATION_ERROR 502, INTERNAL 500. Message keys `errors.<code>` in every locale.
 
 ## 8 Fixtures
-- `tests/fixtures/<platform>/*.json`: recorded webhook/API payloads (Alex). John's UI uses them before integrations land.
+- `tests/fixtures/<platform>/*.json`: recorded webhook/API payloads (Alex). John's UI uses them before integrations land. Hub, website and CSV fixtures under `web/tests/fixtures/hub` and `api/tests/fixtures` that are not labeled as recordings are hand-built.
 - Seed set (John, F4a): mockup's 5 clients, ~64 leads, chats; a super admin, two managers, one client user per client.
