@@ -1,0 +1,715 @@
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getPool } from '../../src/db/index.ts';
+import { setEmailTransport } from '../../src/lib/email/index.ts';
+import { routeSpecs } from '../../src/lib/http/route.ts';
+import { expectClientSafe } from '../helpers/client-safe.ts';
+import { rawClient, seedWorld, type World } from '../helpers/db.ts';
+import { asSession, buildTestApp, internal, type Mail, seedUser, signIn } from '../helpers/http.ts';
+
+// Release 1: a client user of project A, on every registered api route.
+// A foreign project answers 404 with the same body as an unknown id, and the body never carries B's ids.
+// A staff-only action on A's own project answers 403. The closing test fails if a route is added and not listed.
+
+const NOT_FOUND = { error: { code: 'NOT_FOUND' } };
+const FORBIDDEN = { error: { code: 'FORBIDDEN' } };
+const UNKNOWN = '00000000-0000-4000-8000-000000000000';
+const HOURS = [1, 2, 3, 4, 5, 6, 7].map((day) => ({
+  day,
+  open: day <= 5,
+  from: '09:00',
+  to: '18:00',
+}));
+
+let app: FastifyInstance;
+let mail: Mail;
+let w: World;
+let token: string;
+let formA: string;
+let formB: string;
+const touched = new Set<string>();
+const db = rawClient();
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+
+beforeAll(async () => {
+  ({ app, mail } = await buildTestApp());
+  await db.connect();
+  w = await seedWorld();
+  const client = await seedUser({ role: 'client', projectId: w.a.projectId });
+  token = (await signIn(app, mail, client.email)).token;
+  const forms = await db.query<{ id: string; project_id: string }>(
+    'select id, project_id from lead_forms where project_id = any($1)',
+    [[w.a.projectId, w.b.projectId]],
+  );
+  formA = forms.rows.find((r) => r.project_id === w.a.projectId)?.id as string;
+  formB = forms.rows.find((r) => r.project_id === w.b.projectId)?.id as string;
+});
+
+afterAll(async () => {
+  await app.close();
+  await db.end();
+  setEmailTransport(undefined);
+  await getPool().end();
+});
+
+function call(key: string, method: Method, url: string, payload?: object, session = token) {
+  touched.add(key);
+  return app.inject({
+    method,
+    url,
+    headers: asSession(session),
+    payload,
+  });
+}
+
+/** 404, identical to an unknown id, and none of B's row ids. */
+async function expectHidden(key: string, method: Method, url: string, payload?: object) {
+  const res = await call(key, method, url, payload);
+  expect(res.statusCode, key).toBe(404);
+  expect(res.json(), key).toEqual(NOT_FOUND);
+  expect(res.body, key).not.toContain(w.b.leadId);
+  expect(res.body, key).not.toContain(w.b.contactId);
+  return res;
+}
+
+async function expectForbidden(key: string, method: Method, url: string, payload?: object) {
+  const res = await call(key, method, url, payload);
+  expect(res.statusCode, key).toBe(403);
+  expect(res.json(), key).toEqual(FORBIDDEN);
+  expect(res.body, key).not.toContain(w.b.leadId);
+  return res;
+}
+
+describe('client of A, every route', () => {
+  it('GET /health is public and carries no tenant data', async () => {
+    touched.add('GET /health');
+    const res = await app.inject({ method: 'GET', url: '/health' });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain(w.a.projectId);
+    expect(res.body).not.toContain(w.b.projectId);
+    expect(res.json().checks.integrations).toEqual({});
+  });
+
+  it('GET /me and the project switcher are A only', async () => {
+    const me = await call('GET /me', 'GET', '/me');
+    expect(me.statusCode).toBe(200);
+    expect(me.json()).toMatchObject({ role: 'client', projectIds: [w.a.projectId] });
+
+    const options = await call('GET /projects/options', 'GET', '/projects/options');
+    expect(options.statusCode).toBe(200);
+    expect(options.json().options.map((o: { id: string }) => o.id)).toEqual([w.a.projectId]);
+  });
+
+  it('GET /projects/:id is 200 for A and 404 for B, same body as an unknown id', async () => {
+    expect((await call('GET /projects/:id', 'GET', `/projects/${w.a.projectId}`)).statusCode).toBe(
+      200,
+    );
+    const foreign = await expectHidden('GET /projects/:id', 'GET', `/projects/${w.b.projectId}`);
+    const unknown = await app.inject({
+      method: 'GET',
+      url: `/projects/${UNKNOWN}`,
+      headers: asSession(token),
+    });
+    expect(foreign.json()).toEqual(unknown.json());
+  });
+
+  it('clients home and create are staff-only (403) and do not create', async () => {
+    await expectForbidden('GET /projects', 'GET', '/projects');
+    const before = await db.query('select count(*)::int n from projects');
+    await expectForbidden('POST /projects', 'POST', '/projects', {
+      name: `Sneaky ${w.a.projectId.slice(0, 8)}`,
+      city: 'Dubai',
+      industry: 'Dental',
+      firstUser: { email: 'sneaky-r1@test.local' },
+    });
+    const after = await db.query('select count(*)::int n from projects');
+    expect(after.rows[0].n).toBe(before.rows[0].n);
+  });
+
+  it('settings: 403 on A, 404 on B, and B is unchanged', async () => {
+    const before = await db.query('select timezone from projects where id = $1', [w.b.projectId]);
+    await expectForbidden(
+      'PATCH /projects/:id/settings',
+      'PATCH',
+      `/projects/${w.a.projectId}/settings`,
+      {
+        projectId: w.a.projectId,
+        timezone: 'Africa/Casablanca',
+        businessHours: HOURS,
+      },
+    );
+    await expectHidden(
+      'PATCH /projects/:id/settings',
+      'PATCH',
+      `/projects/${w.b.projectId}/settings`,
+      {
+        projectId: w.b.projectId,
+        timezone: 'Africa/Casablanca',
+        businessHours: HOURS,
+      },
+    );
+    const after = await db.query('select timezone from projects where id = $1', [w.b.projectId]);
+    expect(after.rows).toEqual(before.rows);
+  });
+
+  it('users: 403 on A, 404 on B, and a user id of B reveals nothing', async () => {
+    await expectForbidden('GET /users', 'GET', `/users?kind=client&projectId=${w.a.projectId}`);
+    await expectHidden('GET /users', 'GET', `/users?kind=client&projectId=${w.b.projectId}`);
+    await expectForbidden('GET /users', 'GET', '/users?kind=manager');
+    await expectForbidden('POST /users/invite', 'POST', '/users/invite', {
+      kind: 'client',
+      projectId: w.a.projectId,
+      email: 'invite-a-r1@test.local',
+      name: 'A',
+    });
+    await expectHidden('POST /users/invite', 'POST', '/users/invite', {
+      kind: 'client',
+      projectId: w.b.projectId,
+      email: 'invite-b-r1@test.local',
+      name: 'B',
+    });
+    await expectForbidden('POST /users/invite', 'POST', '/users/invite', {
+      kind: 'manager',
+      email: 'invite-m-r1@test.local',
+      name: 'M',
+    });
+    // The route gate is clientuser.manage with no project id, so a client is 403 before the id is read.
+    const status = await call('POST /users/:id/status', 'POST', `/users/${w.clientB}/status`, {
+      status: 'disabled',
+    });
+    expect(status.statusCode).toBe(403);
+    expect(status.json()).toEqual(FORBIDDEN);
+    expect(status.body).not.toContain(w.b.projectId);
+    const still = await db.query('select status from users where id = $1', [w.clientB]);
+    expect(still.rows[0].status).toBe('active');
+  });
+
+  it('leads, export, assign and mark: A is client-safe, B is 404 either way the ids are combined', async () => {
+    const list = await call('GET /leads', 'GET', `/leads?projectId=${w.a.projectId}`);
+    expect(list.statusCode).toBe(200);
+    expect(list.json().view).toBe('client');
+    expectClientSafe(list.body);
+    expect(list.body).not.toContain(w.b.leadId);
+    await expectHidden('GET /leads', 'GET', `/leads?projectId=${w.b.projectId}`);
+
+    const own = await call(
+      'GET /leads/:id',
+      'GET',
+      `/leads/${w.a.leadId}?projectId=${w.a.projectId}`,
+    );
+    expect(own.statusCode).toBe(200);
+    expect(own.json().view).toBe('client');
+    expectClientSafe(own.body);
+    await expectHidden('GET /leads/:id', 'GET', `/leads/${w.b.leadId}?projectId=${w.b.projectId}`);
+    await expectHidden('GET /leads/:id', 'GET', `/leads/${w.b.leadId}?projectId=${w.a.projectId}`);
+
+    await expectHidden('POST /leads/:id/status', 'POST', `/leads/${w.b.leadId}/status`, {
+      projectId: w.b.projectId,
+      to: 'mql',
+    });
+    await expectHidden('POST /leads/:id/status', 'POST', `/leads/${w.b.leadId}/status`, {
+      projectId: w.a.projectId,
+      to: 'mql',
+    });
+    const marked = await db.query('select status from leads where id = $1', [w.b.leadId]);
+    expect(marked.rows[0].status).toBe('new');
+
+    const exported = await call('POST /leads/export', 'POST', '/leads/export', {
+      projectId: w.a.projectId,
+      tab: 'all',
+    });
+    expect(exported.statusCode).toBe(200);
+    expect(exported.json().view).toBe('client');
+    expectClientSafe(exported.body);
+    for (const row of exported.json().rows as unknown[]) {
+      expect(row).not.toHaveProperty('ownerName');
+    }
+    await expectHidden('POST /leads/export', 'POST', '/leads/export', {
+      projectId: w.b.projectId,
+      tab: 'all',
+    });
+
+    await expectForbidden('POST /leads/:id/assign', 'POST', `/leads/${w.a.leadId}/assign`, {
+      projectId: w.a.projectId,
+      ownerId: null,
+    });
+    await expectHidden('POST /leads/:id/assign', 'POST', `/leads/${w.b.leadId}/assign`, {
+      projectId: w.b.projectId,
+      ownerId: null,
+    });
+  });
+
+  it('form mapping and contacts: 404 for B, and B’s mapping is untouched', async () => {
+    const before = await db.query('select mapping from lead_forms where id = $1', [formB]);
+    await expectHidden('PUT /lead-forms/:id/mapping', 'PUT', `/lead-forms/${formB}/mapping`, {
+      projectId: w.b.projectId,
+      mapping: { Mobile: 'phone' },
+    });
+    await expectHidden('PUT /lead-forms/:id/mapping', 'PUT', `/lead-forms/${formB}/mapping`, {
+      projectId: w.a.projectId,
+      mapping: { Mobile: 'phone' },
+    });
+    const after = await db.query('select mapping from lead_forms where id = $1', [formB]);
+    expect(after.rows).toEqual(before.rows);
+    expect(formA).toBeTruthy();
+
+    await expectForbidden('GET /contacts', 'GET', `/contacts?projectId=${w.a.projectId}`);
+    await expectHidden('GET /contacts', 'GET', `/contacts?projectId=${w.b.projectId}`);
+    await expectForbidden(
+      'GET /contacts/:id',
+      'GET',
+      `/contacts/${w.a.contactId}?projectId=${w.a.projectId}`,
+    );
+    await expectHidden(
+      'GET /contacts/:id',
+      'GET',
+      `/contacts/${w.b.contactId}?projectId=${w.b.projectId}`,
+    );
+    // Staff-only action on A's own project: 403 before the id is read, same body as an unknown id.
+    const mixed = await call(
+      'GET /contacts/:id',
+      'GET',
+      `/contacts/${w.b.contactId}?projectId=${w.a.projectId}`,
+    );
+    const randomId = await call(
+      'GET /contacts/:id',
+      'GET',
+      `/contacts/${UNKNOWN}?projectId=${w.a.projectId}`,
+    );
+    expect(mixed.statusCode).toBe(403);
+    expect(mixed.json()).toEqual(randomId.json());
+    expect(mixed.body).not.toContain(w.b.contactId);
+  });
+
+  it('overview is client-safe for A and 404 for B; audit is 403', async () => {
+    const own = await call(
+      'GET /reports/overview',
+      'GET',
+      `/reports/overview?projectId=${w.a.projectId}`,
+    );
+    expect(own.statusCode).toBe(200);
+    expect(own.json().view).toBe('client');
+    expectClientSafe(own.body);
+    expect(own.body).not.toContain(w.b.leadId);
+    await expectHidden(
+      'GET /reports/overview',
+      'GET',
+      `/reports/overview?projectId=${w.b.projectId}`,
+    );
+    await expectForbidden('GET /audit', 'GET', '/audit');
+  });
+
+  it("WhatsApp (F3a): A's own numbers and connect work for A, B's are hidden, the Meta webhook is closed here", async () => {
+    const own = await call(
+      'GET /projects/:projectId/whatsapp/numbers',
+      'GET',
+      `/projects/${w.a.projectId}/whatsapp/numbers`,
+    );
+    expect(own.statusCode).toBe(200);
+    expect(own.body).not.toContain(w.b.projectId);
+    const foreign = await expectHidden(
+      'GET /projects/:projectId/whatsapp/numbers',
+      'GET',
+      `/projects/${w.b.projectId}/whatsapp/numbers`,
+    );
+    const unknown = await app.inject({
+      method: 'GET',
+      url: `/projects/${UNKNOWN}/whatsapp/numbers`,
+      headers: asSession(token),
+    });
+    expect(foreign.json()).toEqual(unknown.json());
+
+    const connect = {
+      code: 'c',
+      event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+      messagingAccountIds: ['1'],
+      phoneNumberId: '2',
+      isOnBizApp: true,
+    };
+    await expectHidden(
+      'POST /projects/:projectId/whatsapp/connect',
+      'POST',
+      `/projects/${w.b.projectId}/whatsapp/connect`,
+      connect,
+    );
+    // On A it is allowed for a client user; this test app has no Meta settings, so it stops at `not_configured`.
+    const mine = await call(
+      'POST /projects/:projectId/whatsapp/connect',
+      'POST',
+      `/projects/${w.a.projectId}/whatsapp/connect`,
+      connect,
+    );
+    expect(mine.statusCode).toBe(502);
+    expect(mine.json().error.details.reason).toBe('not_configured');
+    expect(mine.body).not.toContain(w.b.projectId);
+
+    // The public Meta callback is 404 while Meta is not configured, whoever asks.
+    touched.add('GET /webhooks/meta');
+    touched.add('POST /webhooks/meta');
+    const handshake = await app.inject({ method: 'GET', url: '/webhooks/meta?hub.mode=subscribe' });
+    expect(handshake.statusCode).toBe(404);
+    const delivery = await app.inject({
+      method: 'POST',
+      url: '/webhooks/meta',
+      headers: { 'content-type': 'application/json' },
+      payload: '{}',
+    });
+    expect(delivery.statusCode).toBe(404);
+  });
+
+  it('POST /forms/:key is outside the client matrix', async () => {
+    // The browser posts to web, which always answers 204. On the api the route is `anon`:
+    // it takes a form key, not a session or a project id, so a client of A is not a caller
+    // the matrix can describe. Without the internal token it is the same 404 as a missing route.
+    touched.add('POST /forms/:key');
+    const closed = await app.inject({
+      method: 'POST',
+      url: '/forms/not-a-client-key',
+      headers: { 'content-type': 'application/json' },
+      payload: '{}',
+    });
+    expect(closed.statusCode).toBe(404);
+    expect(closed.json()).toEqual(NOT_FOUND);
+    expect(closed.body).not.toContain(w.b.projectId);
+    expect(closed.body).not.toContain(w.b.leadId);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/forms/not-a-client-key',
+      headers: { ...internal(), 'content-type': 'application/json' },
+      payload: '{}',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true });
+    expect(res.body).not.toContain(w.a.projectId);
+    expect(res.body).not.toContain(w.b.projectId);
+    expect(res.body).not.toContain(w.b.leadId);
+    expect(res.body).not.toContain(w.b.contactId);
+  });
+
+  it('csv, hub and wizard: B matches an unknown project, and the agency list is staff-only', async () => {
+    const csv = 'name,phone\nAda,971500000000';
+    const stage = async (projectId: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/csv-imports`,
+        headers: { ...asSession(token), 'content-type': 'text/csv' },
+        payload: csv,
+      });
+    touched.add('POST /projects/:projectId/csv-imports');
+    const staged = await stage(w.b.projectId);
+    const stagedUnknown = await stage(UNKNOWN);
+    expect(staged.statusCode).toBe(404);
+    expect(staged.json()).toEqual(NOT_FOUND);
+    expect(staged.json()).toEqual(stagedUnknown.json());
+    expect(staged.body).not.toContain(w.b.leadId);
+    expect(staged.body).not.toContain(w.b.contactId);
+    expect(staged.body).not.toContain(w.b.projectId);
+
+    const mapping = { name: 'name' };
+    await expectHidden(
+      'POST /projects/:projectId/csv-imports/:uploadId/start',
+      'POST',
+      `/projects/${w.b.projectId}/csv-imports/${UNKNOWN}/start`,
+      { projectId: w.b.projectId, mapping },
+    );
+    const startUnknown = await app.inject({
+      method: 'POST',
+      url: `/projects/${UNKNOWN}/csv-imports/${UNKNOWN}/start`,
+      headers: asSession(token),
+      payload: { projectId: UNKNOWN, mapping },
+    });
+    expect(startUnknown.statusCode).toBe(404);
+    expect(startUnknown.json()).toEqual(NOT_FOUND);
+
+    await expectHidden(
+      'GET /projects/:projectId/csv-imports/:uploadId',
+      'GET',
+      `/projects/${w.b.projectId}/csv-imports/${UNKNOWN}`,
+    );
+    const readUnknown = await app.inject({
+      method: 'GET',
+      url: `/projects/${UNKNOWN}/csv-imports/${UNKNOWN}`,
+      headers: asSession(token),
+    });
+    expect(readUnknown.json()).toEqual(NOT_FOUND);
+
+    const hub = await call(
+      'GET /projects/:projectId/integrations',
+      'GET',
+      `/projects/${w.a.projectId}/integrations`,
+    );
+    expect(hub.statusCode).toBe(200);
+    expect(hub.body).not.toContain(w.b.projectId);
+    const hubForeign = await expectHidden(
+      'GET /projects/:projectId/integrations',
+      'GET',
+      `/projects/${w.b.projectId}/integrations`,
+    );
+    const hubUnknown = await app.inject({
+      method: 'GET',
+      url: `/projects/${UNKNOWN}/integrations`,
+      headers: asSession(token),
+    });
+    expect(hubForeign.json()).toEqual(hubUnknown.json());
+
+    // agency.read has no project id, so a client is 403 before any project is read.
+    await expectForbidden('GET /connections', 'GET', '/connections?attention=needs');
+
+    const connect = { projectId: w.b.projectId };
+    await expectHidden(
+      'POST /projects/:projectId/integrations/:platform/connect',
+      'POST',
+      `/projects/${w.b.projectId}/integrations/website/connect`,
+      connect,
+    );
+    const connectUnknown = await app.inject({
+      method: 'POST',
+      url: `/projects/${UNKNOWN}/integrations/website/connect`,
+      headers: asSession(token),
+      payload: { projectId: UNKNOWN },
+    });
+    expect(connectUnknown.json()).toEqual(NOT_FOUND);
+
+    await expectHidden(
+      'GET /projects/:projectId/integrations/:platform/choices',
+      'GET',
+      `/projects/${w.b.projectId}/integrations/website/choices`,
+    );
+    const choicesUnknown = await app.inject({
+      method: 'GET',
+      url: `/projects/${UNKNOWN}/integrations/website/choices`,
+      headers: asSession(token),
+    });
+    expect(choicesUnknown.json()).toEqual(NOT_FOUND);
+
+    await expectHidden(
+      'PUT /projects/:projectId/integrations/:platform/choices',
+      'PUT',
+      `/projects/${w.b.projectId}/integrations/website/choices`,
+      { projectId: w.b.projectId, ids: [] },
+    );
+    const saveUnknown = await app.inject({
+      method: 'PUT',
+      url: `/projects/${UNKNOWN}/integrations/website/choices`,
+      headers: asSession(token),
+      payload: { projectId: UNKNOWN, ids: [] },
+    });
+    expect(saveUnknown.json()).toEqual(NOT_FOUND);
+
+    await expectHidden(
+      'PUT /projects/:projectId/forms/origins',
+      'PUT',
+      `/projects/${w.b.projectId}/forms/origins`,
+      { projectId: w.b.projectId, origins: ['https://client.example'] },
+    );
+    const originsUnknown = await app.inject({
+      method: 'PUT',
+      url: `/projects/${UNKNOWN}/forms/origins`,
+      headers: asSession(token),
+      payload: { projectId: UNKNOWN, origins: ['https://client.example'] },
+    });
+    expect(originsUnknown.json()).toEqual(NOT_FOUND);
+
+    await expectHidden(
+      'POST /projects/:projectId/forms/rotate',
+      'POST',
+      `/projects/${w.b.projectId}/forms/rotate`,
+      { projectId: w.b.projectId },
+    );
+    const rotateUnknown = await app.inject({
+      method: 'POST',
+      url: `/projects/${UNKNOWN}/forms/rotate`,
+      headers: asSession(token),
+      payload: { projectId: UNKNOWN },
+    });
+    expect(rotateUnknown.json()).toEqual(NOT_FOUND);
+  });
+
+  it('notifications: A is the caller’s own rows, B matches an unknown project', async () => {
+    const own = await call(
+      'GET /notifications',
+      'GET',
+      `/notifications?projectId=${w.a.projectId}`,
+    );
+    expect(own.statusCode).toBe(200);
+    expect(own.body).not.toContain(w.b.projectId);
+    expect(own.body).not.toContain(w.b.leadId);
+    const foreign = await expectHidden(
+      'GET /notifications',
+      'GET',
+      `/notifications?projectId=${w.b.projectId}`,
+    );
+    const unknown = await app.inject({
+      method: 'GET',
+      url: `/notifications?projectId=${UNKNOWN}`,
+      headers: asSession(token),
+    });
+    expect(foreign.json()).toEqual(unknown.json());
+
+    await expectHidden('POST /notifications/read', 'POST', '/notifications/read', {
+      projectId: w.b.projectId,
+    });
+    const readUnknown = await app.inject({
+      method: 'POST',
+      url: '/notifications/read',
+      headers: asSession(token),
+      payload: { projectId: UNKNOWN },
+    });
+    expect(readUnknown.statusCode).toBe(404);
+    expect(readUnknown.json()).toEqual(NOT_FOUND);
+  });
+
+  it('stages, board and lead move are staff-only on A and hidden on B', async () => {
+    await expectForbidden(
+      'GET /projects/:projectId/stages',
+      'GET',
+      `/projects/${w.a.projectId}/stages`,
+    );
+    await expectForbidden(
+      'POST /projects/:projectId/stages',
+      'POST',
+      `/projects/${w.a.projectId}/stages`,
+      {
+        projectId: w.a.projectId,
+        name: 'Sneaky',
+      },
+    );
+    await expectForbidden(
+      'PUT /projects/:projectId/stages/order',
+      'PUT',
+      `/projects/${w.a.projectId}/stages/order`,
+      { projectId: w.a.projectId, ids: [UNKNOWN] },
+    );
+    await expectForbidden(
+      'PATCH /projects/:projectId/stages/:id',
+      'PATCH',
+      `/projects/${w.a.projectId}/stages/${UNKNOWN}`,
+      { projectId: w.a.projectId, name: 'Sneaky' },
+    );
+    await expectForbidden(
+      'DELETE /projects/:projectId/stages/:id',
+      'DELETE',
+      `/projects/${w.a.projectId}/stages/${UNKNOWN}`,
+      { projectId: w.a.projectId },
+    );
+    await expectForbidden(
+      'POST /projects/:projectId/leads/:leadId/stage',
+      'POST',
+      `/projects/${w.a.projectId}/leads/${w.a.leadId}/stage`,
+      { projectId: w.a.projectId, stageId: UNKNOWN },
+    );
+    await expectForbidden(
+      'GET /projects/:projectId/pipeline',
+      'GET',
+      `/projects/${w.a.projectId}/pipeline`,
+    );
+
+    const hidden: [string, Method, string, object?][] = [
+      ['GET /projects/:projectId/stages', 'GET', `/projects/${w.b.projectId}/stages`],
+      [
+        'POST /projects/:projectId/stages',
+        'POST',
+        `/projects/${w.b.projectId}/stages`,
+        { projectId: w.b.projectId, name: 'Sneaky' },
+      ],
+      [
+        'PUT /projects/:projectId/stages/order',
+        'PUT',
+        `/projects/${w.b.projectId}/stages/order`,
+        { projectId: w.b.projectId, ids: [UNKNOWN] },
+      ],
+      [
+        'PATCH /projects/:projectId/stages/:id',
+        'PATCH',
+        `/projects/${w.b.projectId}/stages/${UNKNOWN}`,
+        { projectId: w.b.projectId, name: 'Sneaky' },
+      ],
+      [
+        'DELETE /projects/:projectId/stages/:id',
+        'DELETE',
+        `/projects/${w.b.projectId}/stages/${UNKNOWN}`,
+        { projectId: w.b.projectId },
+      ],
+      [
+        'POST /projects/:projectId/leads/:leadId/stage',
+        'POST',
+        `/projects/${w.b.projectId}/leads/${w.b.leadId}/stage`,
+        { projectId: w.b.projectId, stageId: UNKNOWN },
+      ],
+      ['GET /projects/:projectId/pipeline', 'GET', `/projects/${w.b.projectId}/pipeline`],
+    ];
+    for (const [key, method, url, payload] of hidden) {
+      const foreign = await expectHidden(key, method, url, payload);
+      const unknownUrl = url.replaceAll(w.b.projectId, UNKNOWN).replaceAll(w.b.leadId, UNKNOWN);
+      const unknownPayload = payload
+        ? JSON.parse(JSON.stringify(payload).replaceAll(w.b.projectId, UNKNOWN))
+        : undefined;
+      const unknown = await app.inject({
+        method,
+        url: unknownUrl,
+        headers: asSession(token),
+        payload: unknownPayload,
+      });
+      expect(unknown.statusCode, key).toBe(404);
+      expect(foreign.json(), key).toEqual(unknown.json());
+    }
+  });
+
+  it('anon and pending routes are registered and do not accept this active session as a code step', async () => {
+    const badToken = 'A'.repeat(43);
+    const anon: [string, Method, string, object][] = [
+      [
+        'POST /auth/reset/request',
+        'POST',
+        '/auth/reset/request',
+        { email: 'nobody-r1@test.local' },
+      ],
+      [
+        'POST /auth/reset/confirm',
+        'POST',
+        '/auth/reset/confirm',
+        { token: badToken, password: 'short' },
+      ],
+      ['POST /auth/invite/inspect', 'POST', '/auth/invite/inspect', { token: badToken }],
+      [
+        'POST /auth/invite/accept',
+        'POST',
+        '/auth/invite/accept',
+        { token: badToken, password: 'short' },
+      ],
+    ];
+    for (const [key, method, url, payload] of anon) {
+      const res = await call(key, method, url, payload);
+      // reset/request is always 200. The others reject a short password (422) or a forged token (404).
+      expect(res.statusCode, key).toBe(
+        key.endsWith('request') ? 200 : key.endsWith('inspect') ? 404 : 422,
+      );
+      expect(res.body, key).not.toContain(w.b.leadId);
+      expect(res.body, key).not.toContain(w.b.projectId);
+    }
+    // Login is already exercised by signIn.
+    touched.add('POST /auth/login');
+
+    const verify = await call('POST /auth/code/verify', 'POST', '/auth/code/verify', {
+      code: '000000',
+    });
+    expect(verify.statusCode).toBe(401);
+    const resend = await call('POST /auth/code/send', 'POST', '/auth/code/send', {});
+    expect(resend.statusCode).toBe(401);
+
+    const me = await call('PATCH /me', 'PATCH', '/me', { locale: 'en' });
+    expect(me.statusCode).toBe(200);
+    expect(me.json().projectIds).toEqual([w.a.projectId]);
+
+    const out = await call('POST /auth/logout', 'POST', '/auth/logout', {});
+    expect(out.statusCode).toBe(200);
+  });
+
+  it('every registered route was requested', () => {
+    const missing = [...routeSpecs.keys()].filter((key) => !touched.has(key));
+    expect(missing, 'add a case for each new route').toEqual([]);
+    expect(routeSpecs.size).toBeGreaterThan(20);
+  });
+});
