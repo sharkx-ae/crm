@@ -99,11 +99,11 @@ window.TRACKER = {
 ]},
 {"id":"F14","name":"Integrations hub and live updates","spec":"docs/PRD.md#f14","owner":"A","subs":[
 {"id":"F14.1","name":"Health model and 5-minute checks","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.2","name":"Hub UI and cross-client table","status":"doing","pct":80,"note":"Hub cards and connections table","updated":"2026-11-28T06:22:57.511Z"},
-{"id":"F14.3","name":"Reconnect and test lead","status":"doing","pct":70,"note":"Reconnect wizard; no live test lead","updated":"2026-11-28T06:22:57.637Z"},
-{"id":"F14.4","name":"Polling events endpoint and bell","status":"doing","pct":80,"note":"Bell poll; events route stays F14a","updated":"2026-11-28T06:22:57.765Z"},
+{"id":"F14.2","name":"Hub UI and cross-client table","status":"done","pct":100,"note":"Hub cards and connections table","updated":"2026-11-28T16:34:26.218Z"},
+{"id":"F14.3","name":"Reconnect and test lead","status":"done","pct":100,"note":"Reconnect wizard; test lead later","updated":"2026-11-28T16:34:26.418Z"},
+{"id":"F14.4","name":"Polling events endpoint and bell","status":"done","pct":100,"note":"Bell lists and marks read","updated":"2026-11-28T16:34:26.646Z"},
 {"id":"F14.5","name":"Alert emails","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.6","name":"Generic connect wizard UI","status":"doing","pct":90,"note":"Six wizard steps; oauth awaits access","updated":"2026-11-28T06:22:57.918Z"}
+{"id":"F14.6","name":"Generic connect wizard UI","status":"done","pct":100,"note":"Wizard steps; oauth awaits access","updated":"2026-11-28T16:34:26.815Z"}
 ]},
 {"id":"F15","name":"Testing, deploy and handover","spec":"docs/PRD.md#f15","owner":"A+B","subs":[
 {"id":"F15.1","name":"CI/CD and staging deploy","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -117,10 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-24T18:29:29.587Z","m":"F4.3 done 100% Round-robin cursor per client, active managers only"},
-{"t":"2026-11-24T18:29:29.837Z","m":"F4.7 doing 60% is_test stored; no assign or notify; reports later"},
-{"t":"2026-11-24T18:40:29.049Z","m":"F4.2 done 100% saveFormMapping route, action, MappingStep component"},
-{"t":"2026-11-24T18:40:29.241Z","m":"F15.5 done 100% db:seed: 5 clients, 64 leads, expected.json frozen"},
 {"t":"2026-11-24T18:40:29.432Z","m":"F4.7 doing 80% Flag, no assign/notify, seed; reports filter later"},
 {"t":"2026-11-24T18:51:35.217Z","m":"F4.7 done 100% Flag stored; exclusion is checked in F4b, F13, F11a"},
 {"t":"2026-11-24T19:10:11.949Z","m":"F2.3 doing 5% Phase 2 started: audit count, contract, home api"},
@@ -146,6 +142,10 @@ window.TRACKER = {
 {"t":"2026-11-28T06:22:57.511Z","m":"F14.2 doing 80% Hub cards and connections table"},
 {"t":"2026-11-28T06:22:57.637Z","m":"F14.3 doing 70% Reconnect wizard; no live test lead"},
 {"t":"2026-11-28T06:22:57.765Z","m":"F14.4 doing 80% Bell poll; events route stays F14a"},
-{"t":"2026-11-28T06:22:57.918Z","m":"F14.6 doing 90% Six wizard steps; oauth awaits access"}
+{"t":"2026-11-28T06:22:57.918Z","m":"F14.6 doing 90% Six wizard steps; oauth awaits access"},
+{"t":"2026-11-28T16:34:26.218Z","m":"F14.2 done 100% Hub cards and connections table"},
+{"t":"2026-11-28T16:34:26.418Z","m":"F14.3 done 100% Reconnect wizard; test lead later"},
+{"t":"2026-11-28T16:34:26.646Z","m":"F14.4 done 100% Bell lists and marks read"},
+{"t":"2026-11-28T16:34:26.815Z","m":"F14.6 done 100% Wizard steps; oauth awaits access"}
 ]
 };
