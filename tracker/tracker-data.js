@@ -92,10 +92,10 @@ window.TRACKER = {
 {"id":"F12.5","name":"Business-hours timers","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
 ]},
 {"id":"F13","name":"Reports and agency dashboard","spec":"docs/PRD.md#f13","owner":"B","subs":[
-{"id":"F13.1","name":"Overview KPIs and charts","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F13.1","name":"Overview KPIs and charts","status":"done","pct":100,"note":"Overview KPIs, SVG charts, waiting card, e2e green","updated":"2026-11-29T06:25:27.875Z"},
 {"id":"F13.2","name":"Reports: funnel, source, campaign, agents","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F13.3","name":"Report CSV export","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F13.4","name":"Agency-wide view","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F13.4","name":"Agency-wide view","status":"done","pct":100,"note":"Agency view with zone labels, permissions tested","updated":"2026-11-29T06:25:27.974Z"}
 ]},
 {"id":"F14","name":"Integrations hub and live updates","spec":"docs/PRD.md#f14","owner":"A","subs":[
 {"id":"F14.1","name":"Health model and 5-minute checks","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -117,8 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-25T15:57:45.444Z","m":"F4.4 doing 40% Leads api done: list, status, assign, export"},
-{"t":"2026-11-25T16:55:29.739Z","m":"F4.5 done 100% Drawer, marking, owner, timeline, client view done"},
 {"t":"2026-11-25T17:21:03.957Z","m":"F4.6 done 100% Contacts list and profile done"},
 {"t":"2026-11-25T17:45:17.175Z","m":"F4.4 done 100% Leads screen, filters, export done"},
 {"t":"2026-11-28T06:22:56.843Z","m":"F7.1 done 100% Snippet and public form endpoint"},
@@ -146,6 +144,8 @@ window.TRACKER = {
 {"t":"2026-11-28T18:20:35.336Z","m":"F6.3 doing 90% Health not yet wired to F14a job"},
 {"t":"2026-11-29T05:58:11.125Z","m":"F5.4 done 100% Fixtures done; live testing-tool check waits for Meta"},
 {"t":"2026-11-29T05:58:11.261Z","m":"F6.1 done 100% Customer ID typed; listing needs developer token"},
-{"t":"2026-11-29T05:58:11.437Z","m":"F6.3 done 100% Health built; F14a job not wired yet"}
+{"t":"2026-11-29T05:58:11.437Z","m":"F6.3 done 100% Health built; F14a job not wired yet"},
+{"t":"2026-11-29T06:25:27.875Z","m":"F13.1 done 100% Overview KPIs, SVG charts, waiting card, e2e green"},
+{"t":"2026-11-29T06:25:27.974Z","m":"F13.4 done 100% Agency view with zone labels, permissions tested"}
 ]
 };
