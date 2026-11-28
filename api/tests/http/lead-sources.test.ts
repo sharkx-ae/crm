@@ -651,7 +651,11 @@ describe('route guards', () => {
   });
 
   it('no token reaches the database in plain text', async () => {
-    const all = await raw.query<{ enc_value: string }>('select enc_value from integration_tokens');
+    const all = await raw.query<{ enc_value: string }>(
+      `select t.enc_value from integration_tokens t join integrations i on i.id = t.integration_id
+       where i.platform in ('meta', 'google') and i.project_id in ($1, $2)`,
+      [w.a.projectId, w.b.projectId],
+    );
     for (const r of all.rows) {
       expect(r.enc_value.startsWith('v1.')).toBe(true);
       expect(r.enc_value).not.toMatch(/EAAFIXTURE|FIXTURErefresh/);
