@@ -10,11 +10,12 @@
   var fields = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid'];
 
   function bind(form) {
+    var hp;
     if (form.getAttribute('data-sharkx-bound') === '1') return;
     if (form.getAttribute('data-sharkx') !== formId && form.id !== formId) return;
     form.setAttribute('data-sharkx-bound', '1');
     if (!form.querySelector('[name="company_website"]')) {
-      var hp = document.createElement('input');
+      hp = document.createElement('input');
       hp.type = 'text';
       hp.name = 'company_website';
       hp.tabIndex = -1;
