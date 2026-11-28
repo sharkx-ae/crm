@@ -32,7 +32,7 @@ export type ApiDeps = {
   ip?: string;
 };
 
-export type ApiInit = { method?: string; body?: unknown; timeoutMs?: number };
+export type ApiInit = { method?: string; body?: unknown; text?: string; timeoutMs?: number };
 
 /** The transport, free of Next so it can be tested: headers, JSON, typed errors. */
 export async function callApi<S extends z.ZodType>(
@@ -48,14 +48,20 @@ export async function callApi<S extends z.ZodType>(
   if (deps.sessionToken) headers['x-session-token'] = deps.sessionToken;
   if (deps.deviceToken) headers['x-device-token'] = deps.deviceToken;
   if (deps.ip) headers['x-client-ip'] = deps.ip;
-  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  if (init.text !== undefined) headers['content-type'] = 'text/plain; charset=utf-8';
+  else if (init.body !== undefined) headers['content-type'] = 'application/json';
 
   let res: Response;
   try {
     res = await deps.fetch(new URL(path, deps.apiUrl), {
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body:
+        init.text !== undefined
+          ? init.text
+          : init.body === undefined
+            ? undefined
+            : JSON.stringify(init.body),
       cache: 'no-store',
       signal: AbortSignal.timeout(init.timeoutMs ?? 15_000),
     });
