@@ -16,9 +16,19 @@ import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
 import { assertCan } from '../../leads/index.ts';
 import { projects } from '../../projects/schema.ts';
+import type { ConnectConfig } from '../connect/config.ts';
 import { startCsv } from '../csv/service.ts';
+import { googleSaveAccount, googleStart } from '../google/service.ts';
+import { metaChoices, metaSaveChoices, metaStart } from '../meta/service.ts';
 import { startWebsite } from '../website/service.ts';
-import { type Adapter, adapterByPlatform, adapters, healthRank, platformRank } from './registry.ts';
+import {
+  type Adapter,
+  adapterByPlatform,
+  adapters,
+  type Configured,
+  healthRank,
+  platformRank,
+} from './registry.ts';
 import { integrations } from './schema.ts';
 
 type IntegrationRow = typeof integrations.$inferSelect;
@@ -26,9 +36,9 @@ type IntegrationRow = typeof integrations.$inferSelect;
 function cardOf(
   adapter: Adapter,
   row: IntegrationRow | undefined,
-  metaConfigured: boolean,
+  configured: Configured,
 ): HubCard {
-  const enabled = adapter.connectEnabled(metaConfigured);
+  const enabled = adapter.connectEnabled(configured);
   return {
     platform: adapter.platform,
     release: adapter.release,
@@ -54,14 +64,14 @@ function byHealth<T extends { status: HubCard['status']; platform: HubPlatform }
 export async function listHub(
   session: ResolvedSession,
   projectId: string,
-  metaConfigured: boolean,
+  configured: Configured,
 ): Promise<HubResponse> {
   assertCan(session, 'integration.manage', projectId);
   return withTenant(session, async (tx) => {
     const rows = await tx.select().from(integrations).where(eq(integrations.projectId, projectId));
     const byPlatform = new Map(rows.map((r) => [r.platform, r]));
     const cards = adapters.map((adapter) =>
-      cardOf(adapter, byPlatform.get(adapter.platform), metaConfigured),
+      cardOf(adapter, byPlatform.get(adapter.platform), configured),
     );
     cards.sort(byHealth);
     return { cards };
@@ -71,7 +81,7 @@ export async function listHub(
 export async function listConnections(
   session: ResolvedSession,
   attention: 'needs' | 'all',
-  metaConfigured: boolean,
+  configured: Configured,
 ): Promise<ConnectionsResponse> {
   if (!can(session, 'agency.read')) throw new AppError('FORBIDDEN');
   return withTenant(session, async (tx) => {
@@ -81,7 +91,7 @@ export async function listConnections(
     const out: ConnectionRow[] = [];
     for (const client of clients) {
       for (const adapter of adapters) {
-        const card = cardOf(adapter, byKey.get(`${client.id}:${adapter.platform}`), metaConfigured);
+        const card = cardOf(adapter, byKey.get(`${client.id}:${adapter.platform}`), configured);
         if (
           attention === 'needs' &&
           card.status !== 'broken' &&
@@ -101,12 +111,13 @@ export async function startConnect(
   session: ResolvedSession,
   projectId: string,
   platform: HubPlatform,
-  metaConfigured: boolean,
+  configured: Configured,
+  cfg: ConnectConfig,
 ): Promise<StartConnectResponse> {
   assertCan(session, 'integration.manage', projectId);
   const adapter = adapterByPlatform.get(platform);
   if (!adapter) throw new AppError('VALIDATION', { details: { reason: 'platform' } });
-  if (!adapter.connectEnabled(metaConfigured)) {
+  if (!adapter.connectEnabled(configured)) {
     throw new AppError('VALIDATION', { details: { reason: adapter.reasonKey ?? 'awaiting' } });
   }
 
@@ -138,6 +149,32 @@ export async function startConnect(
     };
   }
 
+  if (platform === 'meta' || platform === 'google') {
+    const started =
+      platform === 'meta'
+        ? await metaStart(session, projectId, cfg)
+        : await googleStart(session, projectId, cfg);
+    await withTenant(session, (tx) =>
+      audit(tx, {
+        actor: actorOf(session),
+        action: 'integration.connect_started',
+        projectId,
+        entity: 'integration',
+        entityId: started.integrationId,
+        meta: { platform },
+      }),
+    );
+    return {
+      platform,
+      integrationId: started.integrationId,
+      steps: adapter.steps,
+      release: adapter.release,
+      connectEnabled: true,
+      reasonKey: null,
+      oauthUrl: started.oauthUrl,
+    };
+  }
+
   // WhatsApp. The QR step's existing route writes the row and the token; this call does not.
   return withTenant(session, async (tx) => {
     const [hit] = await tx
@@ -163,11 +200,26 @@ export async function startConnect(
   });
 }
 
-export function listChoices(): ListChoicesResponse {
+/** Meta: Pages, then the chosen Page's lead forms. Google has no pick-list without the Ads API (plan D-G1). */
+export async function listChoices(
+  projectId: string,
+  platform: HubPlatform,
+  cfg: ConnectConfig,
+): Promise<ListChoicesResponse> {
+  if (platform === 'meta') return metaChoices(projectId, cfg);
+  if (platform === 'google') return { choices: [] };
   return { choices: [] };
 }
 
-/** No adapter has a select step this pass. Thrown before any audit row. */
-export function saveChoices(): never {
+/** One audit row (`integration.choices_saved`) written by the adapter, before anything is saved elsewhere. */
+export async function saveChoices(
+  session: ResolvedSession,
+  projectId: string,
+  platform: HubPlatform,
+  ids: string[],
+  cfg: ConnectConfig,
+): Promise<void> {
+  if (platform === 'meta') return metaSaveChoices(session, projectId, ids, cfg);
+  if (platform === 'google') return googleSaveAccount(session, projectId, ids);
   throw new AppError('VALIDATION', { details: { reason: 'no_select_step' } });
 }

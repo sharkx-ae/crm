@@ -5,12 +5,15 @@ import { websiteDescriptor } from '../website/index.ts';
 // Fixed order is the tie-break after health (broken first). The badge is this table, never integrations.mode.
 // Meta, Google, TikTok, LinkedIn and Snapchat are not checked against a live account in this pass.
 
+/** Which platforms have their credentials on this environment. */
+export type Configured = { meta: boolean; google: boolean };
+
 export type Adapter = {
   platform: HubPlatform;
   release: 'live' | 'fixture' | 'awaiting';
   steps: ConnectStep[];
   /** False means Connect stays disabled and startConnect writes nothing. */
-  connectEnabled: (metaConfigured: boolean) => boolean;
+  connectEnabled: (on: Configured) => boolean;
   reasonKey: string | null;
 };
 
@@ -22,16 +25,30 @@ const awaiting = (platform: HubPlatform, labelKey: string): Adapter => ({
   reasonKey: 'awaiting',
 });
 
+const oauthAdapter = (platform: HubPlatform, enabled: (on: Configured) => boolean): Adapter => ({
+  platform,
+  release: 'fixture',
+  steps: [
+    { kind: 'oauth', labelKey: 'wizard.step.oauth' },
+    { kind: 'select', labelKey: 'wizard.step.select' },
+    { kind: 'mapping', labelKey: 'wizard.step.mapping' },
+  ],
+  connectEnabled: enabled,
+  reasonKey: 'awaiting',
+});
+
 export const adapters: readonly Adapter[] = [
   {
     platform: 'whatsapp',
     release: 'fixture',
     steps: [{ kind: 'qr', labelKey: 'wizard.step.qr' }],
-    connectEnabled: (meta) => meta,
+    connectEnabled: (on) => on.meta,
     reasonKey: 'awaiting',
   },
-  awaiting('meta', 'wizard.step.oauth'),
-  awaiting('google', 'wizard.step.oauth'),
+  // F5/F6: sign in, choose, check the fields. `fixture` until Meta App Review and the first real Google lead (plan §0);
+  // flipping to `live` is this one value.
+  oauthAdapter('meta', (on) => on.meta),
+  oauthAdapter('google', (on) => on.google),
   awaiting('tiktok', 'wizard.step.oauth'),
   awaiting('linkedin', 'wizard.step.oauth'),
   awaiting('snapchat', 'wizard.step.oauth'),

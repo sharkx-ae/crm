@@ -4,6 +4,7 @@ import { queuePolicies } from '../lib/queue/policy.ts';
 import { csvImport } from '../modules/integrations/csv/import-job.ts';
 import { emailSend, emailTag } from './jobs/email.ts';
 import { maintenance } from './jobs/maintenance.ts';
+import { webhookProcess, webhookTag } from './jobs/webhook-process.ts';
 import { type JobHandler, runJob } from './run-job.ts';
 
 // Every queue in CONTRACTS §5 with its retry policy (lib/queue/policy.ts). A queue without a `handler` still exists, so
@@ -16,7 +17,7 @@ export type Entry<N extends JobName> = {
 export type Registry = { [N in JobName]: Entry<N> };
 
 export const registry: Registry = {
-  'webhook.process': {}, // F3b
+  'webhook.process': { handler: webhookProcess, tag: webhookTag }, // F5/F6 here; F3b adds WhatsApp to the dispatcher
   'wa.history.sync': {}, // F3e
   'conversion.send': {}, // F11a
   'integration.health': {}, // F14a

@@ -21,6 +21,8 @@ import { reportRoutes } from './modules/reports/index.ts';
 import { whatsappRoutes } from './modules/whatsapp/index.ts';
 import { formRoutes } from './routes/forms.ts';
 import { healthRoutes } from './routes/health.ts';
+import { oauthRoutes } from './routes/oauth.ts';
+import { googleWebhookRoutes } from './routes/webhooks/google.ts';
 import { metaWebhookRoutes } from './routes/webhooks/meta.ts';
 
 export type AppDeps = {
@@ -39,6 +41,8 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   });
   await app.register(healthRoutes, { env });
   await app.register(metaWebhookRoutes, { env, enqueue: deps.enqueue });
+  await app.register(googleWebhookRoutes, { env, enqueue: deps.enqueue });
+  await app.register(oauthRoutes, { env });
   await app.register(authRoutes, { env });
   await app.register(auditRoutes);
   await app.register(projectRoutes, { env });

@@ -130,6 +130,8 @@ export const apiSchema = shared
     APP_URL: z.url(), // web app URL, used in email links and CORS-free redirects
     // Shared secret between web and api: every non-public route requires it (x-internal-token).
     INTERNAL_API_TOKEN: z.string().min(32),
+    // Public URL of this api, for OAuth redirect URIs (F5/F6): <it>/oauth/<platform>/callback. Local default: http://localhost:PORT.
+    API_PUBLIC_URL: z.url().optional(),
   })
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(apiMetaKeys))

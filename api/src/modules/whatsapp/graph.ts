@@ -60,13 +60,13 @@ const errorBody = z.object({
   }),
 });
 
-const base = (c: GraphConfig) => `https://graph.facebook.com/${c.graphVersion}`;
+export const base = (c: GraphConfig) => `https://graph.facebook.com/${c.graphVersion}`;
 
 /** `HMAC-SHA256(app secret, access token)` in hex: Meta's proof that a call comes from our server. */
 export const appSecretProof = (c: GraphConfig, token: string): string =>
   hmacSha256(c.appSecret, token).toString('hex');
 
-async function call<T extends z.ZodType>(
+export async function call<T extends z.ZodType>(
   schema: T,
   url: string,
   init: { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string },
@@ -99,7 +99,7 @@ async function call<T extends z.ZodType>(
 }
 
 /** Calls made with the customer's business token: Bearer + `appsecret_proof` (the "Require app secret" setting is on). */
-function withToken(
+export function withToken(
   c: GraphConfig,
   token: string,
   path: string,
@@ -108,7 +108,7 @@ function withToken(
   const q = new URLSearchParams({ ...query, appsecret_proof: appSecretProof(c, token) });
   return `${base(c)}/${path}?${q.toString()}`;
 }
-const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
 // ---- 1. code -> business token -----------------------------------------------------------------------------------
 
