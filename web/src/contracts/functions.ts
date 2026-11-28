@@ -62,7 +62,8 @@ export const recordMessageInput = z.object({
 export const recordMessageResult = z.object({
   messageId: z.uuid(),
   duplicate: z.boolean(),
-  leadId: z.uuid(),
+  // Null for history imports and for a business-first chat: neither creates a lead (F3b plan Q1, Q2).
+  leadId: z.uuid().nullable(),
 });
 
 export const statusChanged = z.object({

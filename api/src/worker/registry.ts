@@ -19,6 +19,7 @@ export type Registry = { [N in JobName]: Entry<N> };
 export const registry: Registry = {
   'webhook.process': { handler: webhookProcess, tag: webhookTag }, // F5/F6 here; F3b adds WhatsApp to the dispatcher
   'wa.history.sync': {}, // F3e
+  'meta.sweep': {}, // F3b
   'conversion.send': {}, // F11a
   'integration.health': {}, // F14a
   'automation.timer': {}, // F9

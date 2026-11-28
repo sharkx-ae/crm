@@ -2,6 +2,7 @@ import type { Locale } from '../../../contracts/common.ts';
 import type { EmailTemplate } from '../../../contracts/jobs.ts';
 import * as alert from './alert.ts';
 import * as code from './code.ts';
+import * as connectionIssue from './connection-issue.ts';
 import * as invite from './invite.ts';
 import type { Rendered } from './layout.ts';
 import * as reset from './reset.ts';
@@ -22,5 +23,7 @@ export function renderTemplate(template: EmailTemplate, locale: Locale, data: un
       return reset.render(locale, reset.schema.parse(data));
     case 'alert':
       return alert.render(locale, alert.schema.parse(data));
+    case 'connection_issue':
+      return connectionIssue.render(locale, connectionIssue.schema.parse(data));
   }
 }

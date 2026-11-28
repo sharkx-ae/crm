@@ -37,6 +37,9 @@ const number = (over: Record<string, unknown> = {}) => ({
   syncState: 'none' as const,
   syncPct: 0,
   onboardedAt: '2026-11-26T10:00:00.000Z',
+  health: 'connected' as const,
+  healthReason: null,
+  needsReconnect: false,
   ...over,
 });
 

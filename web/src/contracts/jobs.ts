@@ -3,12 +3,15 @@ import { z } from 'zod';
 import { locale } from './common.ts';
 
 // Later templates (task_due, connection_issue…) are added by their owners as new enum values.
-export const emailTemplate = z.enum(['invite', 'code', 'reset', 'alert']);
+export const emailTemplate = z.enum(['invite', 'code', 'reset', 'alert', 'connection_issue']);
 
 // CONTRACTS §5: pg-boss job name → payload.
 export const jobs = {
   'webhook.process': z.object({ webhookEventId: z.uuid() }),
+  // `cursor` is reserved and unused: Meta pushes history as webhooks, there is no cursor to resume from (F3b Q8).
   'wa.history.sync': z.object({ numberId: z.uuid(), cursor: z.string().optional() }),
+  // Cron every 5 minutes (worker): re-queues stuck webhook rows and runs the history-sync watchdog (F3b D2).
+  'meta.sweep': z.object({}),
   'conversion.send': z.object({ conversionEventId: z.uuid() }),
   'integration.health': z.object({}),
   'automation.timer': z.object({

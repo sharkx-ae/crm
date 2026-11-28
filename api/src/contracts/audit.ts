@@ -36,6 +36,8 @@ export const knownAuditActions = [
   'stage.deleted',
   'lead.stage_changed',
   'notification.read',
+  'wa_number.sync_changed',
+  'wa_number.health_changed',
 ] as const;
 
 export const auditQuery = z.object({

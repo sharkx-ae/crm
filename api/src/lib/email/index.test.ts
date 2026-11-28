@@ -35,6 +35,12 @@ const samples = {
     message: 'job failed after 5 attempts',
     appEnv: 'staging',
   },
+  connection_issue: {
+    projectName: 'Acme Real Estate',
+    state: 'needs_attention',
+    reasonKey: 'inactivity',
+    reconnectUrlPath: '/p/11111111-1111-4111-8111-111111111111/integrations',
+  },
 } as const;
 
 describe('templates', () => {

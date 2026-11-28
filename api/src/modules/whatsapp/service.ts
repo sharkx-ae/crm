@@ -104,6 +104,10 @@ const toWaNumber = (r: NumberRow): WaNumber => ({
   syncState: r.syncState,
   syncPct: r.syncPct,
   onboardedAt: r.onboardedAt.toISOString(),
+  // The health columns arrive with the F3b migration; until then every number reads as connected.
+  health: 'connected',
+  healthReason: null,
+  needsReconnect: r.syncState === 'missed',
 });
 
 /** A project that does not exist (or is not visible to this user) is a 404, before anything is sent to Meta. */
