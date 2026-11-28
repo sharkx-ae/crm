@@ -61,12 +61,39 @@ export async function listStages(
   return withTenant(session, async (tx) => ({ stages: await loadStages(tx, projectId) }));
 }
 
+function uniqueViolation(err: unknown): { constraint?: string } | null {
+  if (!err || typeof err !== 'object') return null;
+  const row = err as { code?: string; constraint?: string; cause?: unknown };
+  if (row.code === '23505') return row;
+  return uniqueViolation(row.cause);
+}
+
 export async function createStage(
   session: ResolvedSession,
   projectId: string,
   name: string,
 ): Promise<Stage> {
   assertCan(session, 'pipeline.manage', projectId);
+  // Two adds can read the same max position. Retry the loser of pipeline_stages_project_position_unique.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      return await insertStage(session, projectId, name);
+    } catch (err) {
+      const unique = uniqueViolation(err);
+      if (!unique || attempt === 4) throw err;
+      if (unique.constraint?.includes('name')) {
+        throw new AppError('CONFLICT', { details: { reason: 'name_taken' } });
+      }
+    }
+  }
+  throw new AppError('INTERNAL');
+}
+
+async function insertStage(
+  session: ResolvedSession,
+  projectId: string,
+  name: string,
+): Promise<Stage> {
   return withTenant(session, async (tx) => {
     const existing = await loadStages(tx, projectId);
     if (existing.length >= STAGE_CAP) {
