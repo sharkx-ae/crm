@@ -1,1 +1,9 @@
-{ "id": "200000000000001", "questions": [ { "key": "full_name", "label": "Full name", "type": "FULL_NAME" }, { "key": "phone_number", "label": "Phone", "type": "PHONE" }, { "key": "email", "label": "Email", "type": "EMAIL" }, { "key": "treatment", "label": "Which treatment?", "type": "CUSTOM" } ] }
+{
+  "id": "200000000000001",
+  "questions": [
+    { "key": "full_name", "label": "Full name", "type": "FULL_NAME" },
+    { "key": "phone_number", "label": "Phone", "type": "PHONE" },
+    { "key": "email", "label": "Email", "type": "EMAIL" },
+    { "key": "treatment", "label": "Which treatment?", "type": "CUSTOM" }
+  ]
+}

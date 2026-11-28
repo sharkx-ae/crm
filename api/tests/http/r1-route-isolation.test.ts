@@ -498,6 +498,35 @@ describe('client of A, every route', () => {
     });
     expect(saveUnknown.json()).toEqual(NOT_FOUND);
 
+    // F5/F6: the connected forms and the Google webhook link belong to one client; another client's are hidden.
+    await expectHidden(
+      'GET /projects/:projectId/integrations/:platform/forms',
+      'GET',
+      `/projects/${w.b.projectId}/integrations/meta/forms`,
+    );
+    await expectHidden(
+      'GET /projects/:projectId/integrations/google/webhook',
+      'GET',
+      `/projects/${w.b.projectId}/integrations/google/webhook`,
+    );
+
+    // The OAuth callback and the Google webhook are public: the only thing they trust is a signed state or a key.
+    touched.add('GET /oauth/:platform/callback');
+    const forged = await app.inject({
+      method: 'GET',
+      url: '/oauth/meta/callback?code=x&state=forged',
+    });
+    expect(forged.statusCode).toBe(302);
+    expect(forged.headers.location).toContain('error=denied');
+    touched.add('POST /webhooks/google');
+    const google = await app.inject({
+      method: 'POST',
+      url: '/webhooks/google',
+      headers: { 'content-type': 'application/json' },
+      payload: '{}',
+    });
+    expect(google.statusCode).toBe(404); // Google is not configured on this app
+
     await expectHidden(
       'PUT /projects/:projectId/forms/origins',
       'PUT',

@@ -102,7 +102,7 @@ describe('the queue registry', () => {
   it('creates every queue in pg-boss and schedules the crons that have a handler', async () => {
     const boss = await newBoss();
     const working = await registerQueues(boss, quiet);
-    expect(working.sort()).toEqual(['csv.import', 'email.send', 'maintenance']);
+    expect(working.sort()).toEqual(['csv.import', 'email.send', 'maintenance', 'webhook.process']);
     const queues = (await boss.getQueues()).map((q) => q.name);
     for (const name of Object.keys(queuePolicies)) expect(queues, name).toContain(name);
     const schedules = (await boss.getSchedules()).map((s) => s.name);
