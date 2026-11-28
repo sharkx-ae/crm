@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BoardColumn } from '../../contracts/pipeline.ts';
 import { moveLeadStage } from '../../lib/actions/pipeline.ts';
 import { Link } from '../../lib/i18n/navigation.ts';
@@ -19,17 +19,25 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
   const tStatus = useTranslations('common.status');
   const toast = useErrorToast();
   const [live, setLive] = useState('');
+  const [board, setBoard] = useState(columns);
   const drag = useRef<{ id: string; from: string; x: number; y: number; armed: boolean } | null>(
     null,
   );
 
+  useEffect(() => {
+    setBoard(columns);
+  }, [columns]);
+
   const move = (leadId: string, stageId: string, stageName: string) => {
+    const snapshot = board;
+    setBoard(relocate(board, leadId, stageId));
+    setLive(t('moved', { stage: stageName }));
     void moveLeadStage({ projectId, leadId, stageId }).then((res) => {
       if (!res.ok) {
+        setBoard(snapshot);
+        setLive('');
         toast(res.error);
-        return;
       }
-      setLive(t('moved', { stage: stageName }));
     });
   };
 
@@ -39,7 +47,7 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
         {live}
       </div>
       <section className="flex gap-4 overflow-x-auto pb-2" aria-label={t('label')}>
-        {columns.map((column, index) => {
+        {board.map((column, index) => {
           const more = column.total - column.cards.length;
           return (
             <section
@@ -90,14 +98,14 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
                             if (!current?.armed) return;
                             const target = columnAt(e.clientX, e.clientY);
                             if (!target || target === current.from) return;
-                            const next = columns.find((c) => c.stage.id === target);
+                            const next = board.find((c) => c.stage.id === target);
                             if (next) move(card.id, next.stage.id, next.stage.name);
                           }}
                           onKeyDown={(e) => {
                             const rtl = document.documentElement.dir === 'rtl';
                             const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
                             if (e.key !== forward) return;
-                            const next = columns[index + 1];
+                            const next = board[index + 1];
                             if (!next) return;
                             e.preventDefault();
                             move(card.id, next.stage.id, next.stage.name);
@@ -128,7 +136,7 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
                             </button>
                           }
                         >
-                          {columns
+                          {board
                             .filter((c) => c.stage.id !== column.stage.id)
                             .map((c) => (
                               <MenuItem
@@ -152,6 +160,25 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
         })}
       </section>
     </div>
+  );
+}
+
+function relocate(columns: BoardColumn[], leadId: string, stageId: string): BoardColumn[] {
+  let moving: BoardColumn['cards'][number] | undefined;
+  const without = columns.map((column) => {
+    const cards = column.cards.filter((card) => {
+      if (card.id !== leadId) return true;
+      moving = card;
+      return false;
+    });
+    return { ...column, cards, total: column.total - (column.cards.length - cards.length) };
+  });
+  if (!moving) return columns;
+  const card = moving;
+  return without.map((column) =>
+    column.stage.id === stageId
+      ? { ...column, cards: [...column.cards, card], total: column.total + 1 }
+      : column,
   );
 }
 

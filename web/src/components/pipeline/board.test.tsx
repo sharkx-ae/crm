@@ -45,10 +45,25 @@ const columns: BoardColumn[] = [
   },
 ];
 
-function renderBoard(locale: 'en' | 'ar' = 'en') {
+const won: BoardColumn = {
+  stage: { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', name: 'Won', position: 3 },
+  total: 0,
+  cards: [],
+};
+
+function columnId(name: RegExp): string | null {
+  return (
+    screen
+      .getByRole('button', { name })
+      .closest('[data-stage-id]')
+      ?.getAttribute('data-stage-id') ?? null
+  );
+}
+
+function renderBoard(locale: 'en' | 'ar' = 'en', cols: BoardColumn[] = columns) {
   return renderIntl(
     <ToastProvider>
-      <Board projectId={P} columns={columns} />
+      <Board projectId={P} columns={cols} />
     </ToastProvider>,
     { locale, extra: { pipeline, common, leads } },
   );
@@ -69,12 +84,86 @@ describe('pipeline board', () => {
     });
   });
 
-  it('mirrors the arrow in RTL', () => {
+  it('mirrors the arrow in RTL and keeps the first stage first in the row', () => {
     moveLeadStage.mockClear();
     renderBoard('ar');
     fireEvent.keyDown(screen.getByRole('button', { name: /Layla/ }), { key: 'ArrowLeft' });
     expect(moveLeadStage).toHaveBeenCalledOnce();
     fireEvent.keyDown(screen.getByRole('button', { name: /Layla/ }), { key: 'ArrowRight' });
     expect(moveLeadStage).toHaveBeenCalledOnce();
+    const ids = [...document.querySelectorAll('[data-stage-id]')].map((node) =>
+      node.getAttribute('data-stage-id'),
+    );
+    expect(ids).toEqual([columns[0]?.stage.id, columns[1]?.stage.id]);
+    expect(document.querySelector('[aria-label="Pipeline"]')?.className).not.toContain(
+      'flex-row-reverse',
+    );
+  });
+
+  it('moves the card with the keyboard, then one more column on the next arrow', async () => {
+    moveLeadStage.mockClear();
+    const cols = [...columns, won];
+    renderBoard('en', cols);
+    const grab = () => screen.getByRole('button', { name: /Layla/ });
+    fireEvent.keyDown(grab(), { key: 'ArrowRight' });
+    await waitFor(() => {
+      expect(columnId(/Layla/)).toBe(cols[1]?.stage.id);
+      expect(screen.getByText('Moved to Visit. Status unchanged.')).toBeTruthy();
+    });
+    fireEvent.keyDown(grab(), { key: 'ArrowRight' });
+    await waitFor(() => {
+      expect(columnId(/Layla/)).toBe(won.stage.id);
+      expect(screen.getByText('Moved to Won. Status unchanged.')).toBeTruthy();
+    });
+    expect(moveLeadStage).toHaveBeenCalledTimes(2);
+    expect(moveLeadStage).toHaveBeenLastCalledWith({
+      projectId: P,
+      leadId: columns[0]?.cards[0]?.id,
+      stageId: won.stage.id,
+    });
+  });
+
+  it('drops the card on another column', async () => {
+    moveLeadStage.mockClear();
+    renderBoard('en');
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function rectOf(this: HTMLElement) {
+        const id = this.getAttribute('data-stage-id');
+        const left = id === columns[1]?.stage.id ? 100 : 0;
+        return {
+          x: left,
+          y: 0,
+          left,
+          right: left + 100,
+          top: 0,
+          bottom: 80,
+          width: 100,
+          height: 80,
+          toJSON() {
+            return {};
+          },
+        } as DOMRect;
+      });
+    const grab = screen.getByRole('button', { name: /Layla/ });
+    fireEvent.pointerDown(grab, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(grab, { clientX: 30, clientY: 10, pointerId: 1 });
+    fireEvent.pointerUp(grab, { clientX: 150, clientY: 10, pointerId: 1 });
+    await waitFor(() => {
+      expect(columnId(/Layla/)).toBe(columns[1]?.stage.id);
+    });
+    rect.mockRestore();
+  });
+
+  it('puts the card back when the move fails', async () => {
+    moveLeadStage.mockReset();
+    moveLeadStage.mockResolvedValue({ ok: false, error: { code: 'CONFLICT' } });
+    renderBoard('en');
+    fireEvent.keyDown(screen.getByRole('button', { name: /Layla/ }), { key: 'ArrowRight' });
+    await waitFor(() => {
+      expect(columnId(/Layla/)).toBe(columns[0]?.stage.id);
+    });
+    expect(screen.queryByText('Moved to Visit. Status unchanged.')).toBeNull();
+    moveLeadStage.mockResolvedValue({ ok: true, data: { changed: true } });
   });
 });
