@@ -1,9 +1,13 @@
 'use server';
 
 import { z } from 'zod';
+import { okResponse } from '../../contracts/auth.ts';
 import { csvImportResponse, csvStartRequest } from '../../contracts/csv.ts';
 import { formSnippetResponse, saveOriginsRequest } from '../../contracts/forms.ts';
 import {
+  googleWebhookResponse,
+  leadFormsResponse,
+  listChoicesResponse,
   type StartConnectResponse,
   startConnectRequest,
   startConnectResponse,
@@ -73,4 +77,43 @@ export const startCsvImport = defineAction(
       },
     );
   },
+);
+
+// F5/F6: the select and mapping steps of the Meta and Google wizards. The api re-checks everything (integration.manage,
+// the client's own project); a Meta or Google refusal comes back as INTEGRATION_ERROR with `details.reason`.
+const leadSource = z.object({ projectId: z.uuid(), platform: z.enum(['meta', 'google']) });
+const manage = (i: { projectId: string }) => ({
+  action: 'integration.manage' as const,
+  projectId: i.projectId,
+});
+
+export const listChoices = defineAction({ input: leadSource, action: manage }, async ({ input }) =>
+  apiCall(
+    listChoicesResponse,
+    `/projects/${input.projectId}/integrations/${input.platform}/choices`,
+  ),
+);
+
+export const saveChoices = defineAction(
+  {
+    input: leadSource.extend({ ids: z.array(z.string().min(1).max(64)).max(50) }),
+    action: manage,
+  },
+  async ({ input }) =>
+    apiCall(okResponse, `/projects/${input.projectId}/integrations/${input.platform}/choices`, {
+      method: 'PUT',
+      body: { projectId: input.projectId, ids: input.ids },
+    }),
+);
+
+export const listConnectedForms = defineAction(
+  { input: leadSource, action: manage },
+  async ({ input }) =>
+    apiCall(leadFormsResponse, `/projects/${input.projectId}/integrations/${input.platform}/forms`),
+);
+
+export const readGoogleWebhook = defineAction(
+  { input: z.object({ projectId: z.uuid() }), action: manage },
+  async ({ input }) =>
+    apiCall(googleWebhookResponse, `/projects/${input.projectId}/integrations/google/webhook`),
 );

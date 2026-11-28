@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HealthState } from '../../contracts/common.ts';
 import type { HubCard, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
 import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
@@ -10,6 +10,8 @@ import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
+import { useToast } from '../ui/toast.tsx';
+import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
 import { PlatformIcon } from './platform-icon.tsx';
 import { ConnectWizard, useIntegrationError } from './wizard.tsx';
 
@@ -29,6 +31,8 @@ export function HubGrid({
   meta,
   nonce,
   scriptOrigin,
+  resume = null,
+  error = null,
 }: {
   projectId: string;
   cards: HubCard[];
@@ -36,12 +40,24 @@ export function HubGrid({
   meta: Meta | null;
   nonce?: string;
   scriptOrigin: string;
+  /** Back from Facebook or Google sign-in: reopen that wizard at its choose step. */
+  resume?: LeadSource | null;
+  /** Why the sign-in did not finish (`?error=` from the callback). */
+  error?: string | null;
 }) {
   const t = useTranslations('integrations');
   const format = useProjectFormat();
   const toast = useIntegrationError();
-  const [open, setOpen] = useState<HubPlatform | null>(null);
+  const { toast: note } = useToast();
+  const [open, setOpen] = useState<HubPlatform | null>(resume);
+  const [resumed, setResumed] = useState(resume !== null);
   const [started, setStarted] = useState<StartConnectResponse | null>(null);
+  const shownError = useRef<string | null>(null);
+  useEffect(() => {
+    if (!error || shownError.current === error) return;
+    shownError.current = error; // once per arriving url, whatever re-renders follow
+    note(t.has(`reason.${error}`) ? t(`reason.${error}`) : t('source.failed'), { tone: 'error' });
+  }, [error, note, t]);
   const primary = cards.findIndex((card) => card.connectEnabled);
 
   return (
@@ -102,6 +118,7 @@ export function HubGrid({
             if (!next) {
               setOpen(null);
               setStarted(null);
+              setResumed(false);
             }
           }}
           projectId={projectId}
@@ -111,6 +128,7 @@ export function HubGrid({
           scriptOrigin={scriptOrigin}
           numbers={numbers.numbers}
           started={started}
+          {...(resumed ? { initialSteps: [...LEAD_SOURCE_STEPS], initialIndex: 1 } : {})}
         />
       ) : null}
     </>

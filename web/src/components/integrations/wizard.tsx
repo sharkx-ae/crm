@@ -24,18 +24,34 @@ import { Modal } from '../ui/modal.tsx';
 import { Table, Td, Th } from '../ui/table.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
+import { LeadSourceMapping, LeadSourceOauth, LeadSourceSelect } from './lead-source-steps.tsx';
 import { WhatsAppConnect } from './whatsapp-connect.tsx';
 
 type Meta = { appId: string; configId: string; graphVersion: string };
 
-/** A reserved connect refusal. No adapter returns it yet; the sentence is here so the wizard does not grow a second path later. */
+/** The plain-words reasons a connect can be refused (api `details.reason`); anything else is the generic error toast. */
+const REASONS = new Set([
+  'platform_role',
+  'not_configured',
+  'denied',
+  'code_expired',
+  'page_role_missing',
+  'no_pages',
+  'subscribe_failed',
+  'form_taken',
+  'graph_unavailable',
+  'invalid_customer',
+  'google_unavailable',
+]);
+
 export function useIntegrationError() {
   const generic = useErrorToast();
   const { toast } = useToast();
   const t = useTranslations('integrations');
   return (error: ActionError) => {
-    if (error.details?.reason === 'platform_role') {
-      toast(t('reason.platform_role'), { tone: 'error' });
+    const reason = error.details?.reason;
+    if (typeof reason === 'string' && REASONS.has(reason)) {
+      toast(t(`reason.${reason}`), { tone: 'error' });
       return;
     }
     generic(error);
@@ -92,6 +108,7 @@ export function ConnectWizard({
   const [busy, setBusy] = useState(false);
   const [linked, setLinked] = useState(numbers);
 
+  const leadSource = platform === 'meta' || platform === 'google' ? platform : null;
   const step = steps[index];
   const close = () => {
     if (step?.kind === 'oauth' && index !== 0) {
@@ -111,9 +128,32 @@ export function ConnectWizard({
       {step ? (
         <div className="flex flex-col gap-4">
           <p className="font-label text-sx-black">{t(`wizard.step.${step.kind}`)}</p>
-          {step.kind === 'oauth' ? <OauthStep onClose={close} /> : null}
+          {step.kind === 'oauth' ? (
+            leadSource ? (
+              <LeadSourceOauth platform={leadSource} oauthUrl={started?.oauthUrl} />
+            ) : (
+              <OauthStep onClose={close} />
+            )
+          ) : null}
           {step.kind === 'select' ? (
-            <p className="text-sx-muted">{t('wizard.selectEmpty')}</p>
+            leadSource ? (
+              <LeadSourceSelect
+                projectId={projectId}
+                platform={leadSource}
+                onError={toast}
+                onDone={() => setIndex((i) => Math.min(i + 1, steps.length - 1))}
+              />
+            ) : (
+              <p className="text-sx-muted">{t('wizard.selectEmpty')}</p>
+            )
+          ) : null}
+          {step.kind === 'mapping' && leadSource ? (
+            <LeadSourceMapping
+              projectId={projectId}
+              platform={leadSource}
+              onError={toast}
+              onDone={() => onOpenChange(false)}
+            />
           ) : null}
           {step.kind === 'qr' ? (
             meta ? (
@@ -165,7 +205,7 @@ export function ConnectWizard({
               }}
             />
           ) : null}
-          {step.kind === 'mapping' && stage ? (
+          {step.kind === 'mapping' && !leadSource && stage ? (
             <div className="flex flex-col gap-4">
               <p className="text-sx-muted">{t('csv.rows', { n: stage.rowCount })}</p>
               <MappingStep

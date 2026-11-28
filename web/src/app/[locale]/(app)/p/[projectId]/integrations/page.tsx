@@ -12,10 +12,13 @@ import { guardRoute } from '../../../../../../lib/nav/guard.ts';
 // path only, because the wizard's qr step mounts WhatsAppConnect here.
 export default async function IntegrationsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; projectId: string }>;
+  searchParams: Promise<{ connected?: string; error?: string }>;
 }) {
   const { locale, projectId } = await params;
+  const { connected, error } = await searchParams;
   setRequestLocale(locale);
   await guardRoute('integrations', projectId);
   const [project, hub, wa, requestHeaders] = await Promise.all([
@@ -34,6 +37,8 @@ export default async function IntegrationsPage({
       meta={getMetaWebEnv()}
       nonce={requestHeaders.get('x-nonce') ?? undefined}
       scriptOrigin={getWebEnv().APP_URL.replace(/\/$/, '')}
+      resume={connected === 'meta' || connected === 'google' ? connected : null}
+      error={error ?? null}
     />
   );
 }

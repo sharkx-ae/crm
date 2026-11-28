@@ -83,7 +83,17 @@
   },
   "reason": {
     "awaiting": "Awaiting access. Connect stays off until the platform approves SharkX.",
-    "platform_role": "You need to be an admin on that platform (Facebook Page, Google Ads, or Snapchat organization) before this connection can finish."
+    "platform_role": "You need to be an admin on that platform (Facebook Page, Google Ads, or Snapchat organization) before this connection can finish.",
+    "not_configured": "This connection is not set up on this environment yet. Ask the SharkX team.",
+    "denied": "Sign-in was cancelled, so nothing was connected.",
+    "code_expired": "The sign-in expired before it finished. Try again.",
+    "page_role_missing": "You need to be an admin of that Facebook Page to connect it.",
+    "no_pages": "That Facebook account has no Page to connect.",
+    "subscribe_failed": "Facebook did not accept the Page. Try again in a moment.",
+    "form_taken": "That form is already connected to another client.",
+    "graph_unavailable": "Facebook did not answer. Try again in a moment.",
+    "invalid_customer": "A Google Ads customer ID has 10 digits, for example 123-456-7890.",
+    "google_unavailable": "Google did not answer. Try again in a moment."
   },
   "connections": {
     "needs": "Needs attention",
@@ -139,5 +149,35 @@
     "skipLine": "Row {row} skipped: no phone or email.",
     "failed": "The import did not finish.",
     "running": "Importing..."
+  },
+  "source": {
+    "loading": "Loading...",
+    "failed": "The connection did not finish. Try again.",
+    "saved": "Saved",
+    "save": "Save",
+    "next": "Next",
+    "pages": "Choose the Facebook Page",
+    "forms": "Choose the lead forms to import",
+    "noPages": "No Page was found for that account.",
+    "noForms": "This Page has no active lead forms yet.",
+    "oauth": {
+      "meta": "Sign in with the Facebook account that manages the client's Page. SharkX only reads the leads of the forms you choose.",
+      "google": "Sign in with the Google account that manages the client's Google Ads. Google then sends each lead to a link you set up next.",
+      "button": "Continue to {platform}"
+    },
+    "google": {
+      "customer": "Google Ads customer ID",
+      "customerHint": "10 digits, shown at the top of Google Ads",
+      "how": "In Google Ads, open each lead form, choose webhook delivery, and paste this link and key. Press Send test data to see the first lead here.",
+      "url": "Webhook URL",
+      "key": "Webhook key",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "mapping": {
+      "none": "Forms appear here after their first lead.",
+      "save": "Save fields",
+      "saved": "Fields saved"
+    }
   }
 }
