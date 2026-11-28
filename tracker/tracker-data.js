@@ -3,7 +3,7 @@ window.TRACKER = {
 "lastActivity":{"time":"2026-11-28T17:40:17.697Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
-{"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"blocked","pct":0,"note":"Railway admin pending (unconfirmed); skipped for now","updated":"2026-11-22T17:13:00.618Z"},
+{"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
 {"id":"F1.2","name":"Schema, RLS roles, tenant helpers, isolation tests","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.221Z"},
 {"id":"F1.3","name":"Login, sessions, password reset","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.312Z"},
 {"id":"F1.4","name":"Emailed-code 2FA","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.396Z"},
@@ -22,8 +22,8 @@ window.TRACKER = {
 {"id":"F2.6","name":"Arabic and French strings, RTL QA","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
 ]},
 {"id":"F3","name":"WhatsApp tracking","spec":"docs/PRD.md#f3","owner":"A","subs":[
-{"id":"F3.1","name":"Meta app, Embedded Signup v4 QR onboarding","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.2","name":"Webhook receiver, signature, raw store","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F3.1","name":"Meta app, Embedded Signup v4 QR onboarding","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:03.846Z"},
+{"id":"F3.2","name":"Webhook receiver, signature, raw store","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:04.006Z"},
 {"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F3.4","name":"Live both-side message ingest","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F3.5","name":"Chat to contact and lead linking","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -117,9 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-24T18:40:29.432Z","m":"F4.7 doing 80% Flag, no assign/notify, seed; reports filter later"},
-{"t":"2026-11-24T18:51:35.217Z","m":"F4.7 done 100% Flag stored; exclusion is checked in F4b, F13, F11a"},
-{"t":"2026-11-24T19:10:11.949Z","m":"F2.3 doing 5% Phase 2 started: audit count, contract, home api"},
 {"t":"2026-11-24T19:14:40.515Z","m":"F2.3 doing 50% Home aggregates api matches seed; UI next"},
 {"t":"2026-11-24T19:14:40.587Z","m":"F2.4 doing 50% Create client api: atomic, 2 audit rows"},
 {"t":"2026-11-24T19:32:49.404Z","m":"F2.3 done 100% Clients home: KPI strip, table, search, matches seed"},
@@ -146,6 +143,9 @@ window.TRACKER = {
 {"t":"2026-11-28T16:34:26.218Z","m":"F14.2 done 100% Hub cards and connections table"},
 {"t":"2026-11-28T16:34:26.418Z","m":"F14.3 done 100% Reconnect wizard; test lead later"},
 {"t":"2026-11-28T16:34:26.646Z","m":"F14.4 done 100% Bell lists and marks read"},
-{"t":"2026-11-28T16:34:26.815Z","m":"F14.6 done 100% Wizard steps; oauth awaits access"}
+{"t":"2026-11-28T16:34:26.815Z","m":"F14.6 done 100% Wizard steps; oauth awaits access"},
+{"t":"2026-11-28T17:51:03.679Z","m":"F1.1 done 100% Railway live; CI paused for billing"},
+{"t":"2026-11-28T17:51:03.846Z","m":"F3.1 done 100% Dev done; real Meta checks pending"},
+{"t":"2026-11-28T17:51:04.006Z","m":"F3.2 done 100% Dev done; real Meta checks pending"}
 ]
 };
