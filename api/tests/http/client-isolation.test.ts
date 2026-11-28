@@ -56,7 +56,7 @@ beforeAll(async () => {
   const byName = (n: string) => ids.rows.find((r) => r.name === n)?.id as string;
   lumiere = byName('Lumière Aesthetics');
   pearl = byName('Pearl Derma Clinic');
-  const signed = await signIn(app, mail, 'lina@lumiere.test', SEED_PASSWORD);
+  const signed = await signIn(app, mail, 'lina.haddad@sharkx.ae', SEED_PASSWORD);
   lina = { token: signed.token, userId: signed.me.userId };
 });
 afterAll(async () => {

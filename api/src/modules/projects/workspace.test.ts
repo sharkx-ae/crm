@@ -91,9 +91,8 @@ describe('clients home (GET /projects)', () => {
     }
   });
 
-  it("'new today' starts at each client's own midnight (Dubai vs Casablanca)", async () => {
-    // 21:30 UTC: already tomorrow in Dubai (01:30), still today in Casablanca (22:30). Nova's leads of the day
-    // count; a query that used one zone for every client would show 0 for Nova (or 2+ for the Dubai clients).
+  it("new today follows each client's time zone", async () => {
+    // 21:30 UTC is 01:30 the next day in Dubai, so the previous day's leads have rolled off.
     const late = new Date(NOW.getTime() + 11.5 * 3_600_000);
     const want = summarise(buildSeed(NOW), late);
     const home = await projectsHome(staff, undefined, late);
@@ -102,8 +101,8 @@ describe('clients home (GET /projects)', () => {
         want[c.key]?.newToday,
       );
     }
-    expect(want.nov?.newToday).toBeGreaterThan(0);
     expect(want.lum?.newToday).toBe(0);
+    expect(CLIENTS.every((c) => c.timezone === 'Asia/Dubai')).toBe(true);
   });
 
   it('totals add up, count connections to fix, and ignore the search', async () => {
@@ -117,11 +116,11 @@ describe('clients home (GET /projects)', () => {
       overdue: sumOf('overdueTasks'),
       toFix: 3,
     });
-    const byName = await projectsHome(staff, 'casa', NOW);
-    expect(byName.rows.map((r) => r.name)).toEqual(['Nova Skin Casablanca']);
+    const byName = await projectsHome(staff, 'nova', NOW);
+    expect(byName.rows.map((r) => r.name)).toEqual(['Nova Skin']);
     expect((await projectsHome(staff, 'no such client', NOW)).rows).toEqual([]);
-    const byCity = await projectsHome(staff, 'morocco', NOW);
-    expect(byCity.rows.map((r) => r.name)).toEqual(['Nova Skin Casablanca']);
+    const byCity = await projectsHome(staff, 'business bay', NOW);
+    expect(byCity.rows.map((r) => r.name)).toEqual(['Nova Skin']);
     expect(byCity.totals).toEqual(all.totals);
   });
 
@@ -297,7 +296,7 @@ describe('create client (POST /projects)', () => {
       'POST',
       '/projects',
       superToken,
-      body('Rollback Clinic', 'lina@lumiere.test'),
+      body('Rollback Clinic', 'lina.haddad@sharkx.ae'),
     );
     expect(res.statusCode).toBe(409);
     expect(Number((await db.query('select count(*) n from projects')).rows[0].n)).toBe(before);

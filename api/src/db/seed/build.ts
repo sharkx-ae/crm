@@ -38,21 +38,21 @@ function generator(start = 7) {
   return { rnd, pick };
 }
 
-const emailOf = (name: string, i: number) =>
-  `${name
+const emailOf = (name: string, i: number) => {
+  const local = name
     .normalize('NFD')
     .replace(/[^\x20-\x7e]/g, '')
     .toLowerCase()
     .replace(/[^a-z ]/g, '')
     .trim()
     .split(/\s+/)
-    .join('.')}.${i}@mail.test`;
+    .join('.');
+  // The two hidden test leads share one display name, so they keep a number. Everyone else is first.last@sharkx.ae.
+  return name === 'Test lead' ? `test.lead.${i}@sharkx.ae` : `${local}@sharkx.ae`;
+};
 
-/** Valid mobiles, unique per client: UAE +97150 + 7 digits, Morocco +2126 + 8 digits. */
-const phoneOf = (client: SeedClient, ci: number, i: number) =>
-  client.city === 'Morocco'
-    ? `+2126${61000000 + ci * 10007 + i * 101}`
-    : `+97150${1000000 + ci * 100003 + i * 1013}`;
+/** Valid Dubai mobiles, unique per client: +97150 and 7 digits. */
+const phoneOf = (ci: number, i: number) => `+97150${1000000 + ci * 100003 + i * 1013}`;
 
 export function buildSeed(now: Date): SeedPlan {
   const { rnd, pick } = generator();
@@ -114,7 +114,7 @@ export function buildSeed(now: Date): SeedPlan {
 
       leads.push({
         name,
-        phoneE164: phoneOf(client, ci, i),
+        phoneE164: phoneOf(ci, i),
         email: emailOf(name, ci * 100 + i),
         source,
         campaign,
@@ -152,7 +152,12 @@ export function buildSeed(now: Date): SeedPlan {
 
 /** The calendar day of an instant in a time zone (YYYY-MM-DD), for "new today" in the client's own zone. */
 const localDay = (d: Date, timeZone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
 
 /** `YYYY-MM-DD` shifted by whole days (calendar arithmetic, no time zone involved). */
 const addDays = (day: string, n: number) =>
@@ -214,7 +219,9 @@ export function summarise(plan: SeedPlan, now: Date) {
         {
           leads: leads.length,
           testLeads: leads.length - real.length,
-          newToday: real.filter((l) => localDay(l.createdAt, client.timezone) === localDay(now, client.timezone)).length,
+          newToday: real.filter(
+            (l) => localDay(l.createdAt, client.timezone) === localDay(now, client.timezone),
+          ).length,
           byStatus: Object.fromEntries(
             (['new', 'mql', 'sql', 'not_qualified'] as const).map((s) => [
               s,

@@ -6,7 +6,7 @@ import { verifyPassword } from '../lib/crypto/index.ts';
 import { ingestLead } from '../modules/leads/index.ts';
 import { getPool } from './index.ts';
 import { buildSeed, summarise } from './seed/build.ts';
-import { CLIENTS } from './seed/data.ts';
+import { CLIENTS, MANAGERS } from './seed/data.ts';
 import { SeedRefused, seed } from './seed.ts';
 
 // tests/fixtures/seed/expected.json holds the per-client numbers for a frozen `now`, checked by hand once. Later specs
@@ -41,18 +41,19 @@ describe('buildSeed (pure)', () => {
     for (const c of plan.clients) {
       const phones = c.leads.map((l) => l.phoneE164);
       expect(new Set(phones).size).toBe(phones.length);
-      for (const p of phones) expect(p).toMatch(/^\+(9715|2126)\d{8}$/);
+      for (const p of phones) expect(p).toMatch(/^\+9715\d{8}$/);
     }
-    expect(leads.every((l) => l.email.endsWith('@mail.test'))).toBe(true);
+    expect(new Set(leads.map((l) => l.email)).size).toBe(leads.length);
+    expect(leads.every((l) => l.email.endsWith('@sharkx.ae'))).toBe(true);
     expect(leads.filter((l) => l.isTest).every((l) => l.ownerIndex === null)).toBe(true);
   });
 });
 
 describe('seed (database)', () => {
-  it('refuses outside local and staging', async () => {
-    await expect(seed({ appEnv: 'production', password: PASSWORD })).rejects.toBeInstanceOf(
-      SeedRefused,
-    );
+  it('refuses an unknown environment and allows production', async () => {
+    await expect(seed({ appEnv: 'qa', password: PASSWORD })).rejects.toBeInstanceOf(SeedRefused);
+    const r = await seed({ appEnv: 'production', password: PASSWORD, reset: true, now: NOW });
+    expect(r.clients).toBe(5);
   });
 
   it('loads the numbers in expected.json', async () => {
@@ -121,12 +122,13 @@ describe('seed (database)', () => {
       status: string;
       pw_hash: string | null;
     }>(
-      "select email, role, status, pw_hash from users where email like '%.test' and role <> 'super_admin'",
+      "select email, role, status, pw_hash from users where email = any($1::text[]) and role <> 'super_admin'",
+      [[...MANAGERS.map((m) => m.email), ...CLIENTS.map((c) => c.user.email)]],
     );
-    const lina = rows.find((r) => r.email === 'lina@lumiere.test');
+    const lina = rows.find((r) => r.email === 'lina.haddad@sharkx.ae');
     expect(lina?.role).toBe('client');
     expect(await verifyPassword(PASSWORD, lina?.pw_hash as string)).toBe(true);
-    expect(rows.find((r) => r.email === 'yara.nassar@sharkx.test')).toMatchObject({
+    expect(rows.find((r) => r.email === 'yara.nassar@sharkx.ae')).toMatchObject({
       status: 'invited',
       pw_hash: null,
     });
@@ -145,7 +147,7 @@ describe('seed (database)', () => {
     expect(Number((await db.query('select count(*) n from projects')).rows[0].n)).toBe(5);
   });
 
-  it('--reset keeps real staff (non-.test emails) and the super admin', async () => {
+  it('--reset keeps real staff and the super admin', async () => {
     const real = await seedUser({ role: 'manager', email: `staff-${Date.now()}@sharkx.example` });
     await seed({ appEnv: 'local', password: PASSWORD, reset: true, now: NOW });
     const { rows } = await db.query('select id from users where id = $1', [real.id]);
@@ -160,7 +162,7 @@ describe('seed (database)', () => {
     expect(r).toEqual({ clients: 5, leads: 64, managers: 4, clientUsers: 5 });
     expect(
       Number(
-        (await db.query("select count(*) n from users where email = 'aisha.rahman@sharkx.test'"))
+        (await db.query("select count(*) n from users where email = 'aisha.rahman@sharkx.ae'"))
           .rows[0].n,
       ),
     ).toBe(1);

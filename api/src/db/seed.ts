@@ -1,10 +1,10 @@
-// `pnpm db:seed [--reset]` (F4a S5): demo data from the mockup for every screen. Local and staging only.
-// Refuses in production, refuses when clients exist unless --reset, never creates a super admin (auth:seed-admin does).
-// --reset deletes every client (and, by cascade, its leads, chats and tasks) and the seed's own users (`.test` emails).
-// Real staff on staging (any other email) and the super admin are kept. Seeded users that already exist (a run that
+// `pnpm db:seed [--reset]` (F4a S5): demo data from the mockup for every screen.
+// Refuses an unknown APP_ENV, refuses when clients exist unless --reset, never creates a super admin (auth:seed-admin does).
+// --reset deletes every client (and, by cascade, its leads, chats and tasks) and the seed's own logins (the addresses in
+// seed/data.ts). Any other person, including the super admin, is kept. Seeded users that already exist (a run that
 // failed half-way, or clients deleted by hand) are updated in place, so a re-run never fails on a duplicate email.
 import { parseArgs } from 'node:util';
-import { and, eq, like, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { hashPassword } from '../lib/crypto/index.ts';
 import { getSeedEnv } from '../lib/env.ts';
 import { withSystem } from '../lib/tenant/index.ts';
@@ -33,8 +33,10 @@ export async function seed(o: {
   reset?: boolean;
   now?: Date;
 }): Promise<SeedResult> {
-  if (o.appEnv !== 'local' && o.appEnv !== 'staging') {
-    throw new SeedRefused(`db:seed runs only when APP_ENV is local or staging (got ${o.appEnv})`);
+  if (o.appEnv !== 'local' && o.appEnv !== 'staging' && o.appEnv !== 'production') {
+    throw new SeedRefused(
+      `db:seed runs only when APP_ENV is local, staging, or production (got ${o.appEnv})`,
+    );
   }
   const now = o.now ?? new Date();
   const plan = buildSeed(now);
@@ -94,9 +96,9 @@ async function wipe(projectIds: string[]): Promise<void> {
   for (const id of projectIds) {
     await withSystem(id, (tx) => tx.delete(projects).where(eq(projects.id, id)));
   }
-  // Only the seed's own people: every seeded email is on a `.test` domain (seed/data.ts).
+  const seedEmails = [...MANAGERS.map((m) => m.email), ...CLIENTS.map((c) => c.user.email)];
   await withSystem(null, (tx) =>
-    tx.delete(users).where(and(ne(users.role, 'super_admin'), like(users.email, '%.test'))),
+    tx.delete(users).where(and(ne(users.role, 'super_admin'), inArray(users.email, seedEmails))),
   );
 }
 

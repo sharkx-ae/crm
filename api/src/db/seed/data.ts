@@ -1,13 +1,13 @@
 // Demo content for `pnpm db:seed` (F4a S5, web plan §5.2), taken from the mockup (docs/inputs/sharkx-crm-mockup.html).
-// Every email uses the reserved `.test` domain, so a dev sign-in code can never reach a real inbox.
+// Sign-in addresses are normal mailboxes on sharkx.ae. A code arrives only if that mailbox or a catch-all exists.
 import type { HealthState, Source } from '../../contracts/common.ts';
 
 export type SeedClient = {
   key: string;
   name: string;
-  city: 'Dubai' | 'Abu Dhabi' | 'Morocco';
+  city: 'Jumeirah' | 'Dubai Marina' | 'Business Bay' | 'Jumeirah Village Circle' | 'City Walk';
   industry: string;
-  timezone: 'Asia/Dubai' | 'Africa/Casablanca';
+  timezone: 'Asia/Dubai';
   color: string;
   leadCount: number;
   numbers: { label: string; phone: string }[];
@@ -36,7 +36,7 @@ export const CLIENTS: SeedClient[] = [
   {
     key: 'lum',
     name: 'Lumière Aesthetics',
-    city: 'Dubai',
+    city: 'Jumeirah',
     industry: 'Aesthetic clinic',
     timezone: 'Asia/Dubai',
     color: '#e70101',
@@ -57,7 +57,7 @@ export const CLIENTS: SeedClient[] = [
       ['Weekday morning', 'Weekday evening', 'Saturday', 'Sunday'],
     ],
     sources: AESTHETIC,
-    user: { name: 'Dr. Lina Haddad', email: 'lina@lumiere.test' },
+    user: { name: 'Dr. Lina Haddad', email: 'lina.haddad@sharkx.ae' },
     inbound: [
       'Hi, is the Botox offer still available?',
       'How much is lip filler for 1 ml?',
@@ -73,7 +73,7 @@ export const CLIENTS: SeedClient[] = [
   {
     key: 'prl',
     name: 'Pearl Derma Clinic',
-    city: 'Abu Dhabi',
+    city: 'Dubai Marina',
     industry: 'Aesthetic clinic',
     timezone: 'Asia/Dubai',
     color: '#1c0f0f',
@@ -86,7 +86,7 @@ export const CLIENTS: SeedClient[] = [
       ['Al Reem', 'Khalifa City'],
     ],
     sources: AESTHETIC,
-    user: { name: 'Dr. Hessa Al Neyadi', email: 'hessa@pearlderma.test' },
+    user: { name: 'Dr. Hessa Al Neyadi', email: 'hessa.alneyadi@sharkx.ae' },
     inbound: [
       'How many laser sessions do I need?',
       'Is the Al Reem branch open on Friday?',
@@ -99,38 +99,38 @@ export const CLIENTS: SeedClient[] = [
   },
   {
     key: 'nov',
-    name: 'Nova Skin Casablanca',
-    city: 'Morocco',
+    name: 'Nova Skin',
+    city: 'Business Bay',
     industry: 'Aesthetic clinic',
-    timezone: 'Africa/Casablanca',
+    timezone: 'Asia/Dubai',
     color: '#776f6f',
     leadCount: 12,
     numbers: [
-      { label: 'Clinique', phone: '+212 6 61 23 45 78' },
-      { label: 'Instagram line', phone: '+212 6 70 11 22 33' },
+      { label: 'Clinic', phone: '+971 4 421 7780' },
+      { label: 'Instagram line', phone: '+971 50 662 1144' },
     ],
-    campaigns: ['Injections Maroc', 'Peeling Automne', 'Mésothérapie Search'],
-    questions: ['Soin souhaité', 'Créneau'],
+    campaigns: ['Botox Business Bay', 'Autumn Peel', 'Mesotherapy Search'],
+    questions: ['Which treatment?', 'Preferred time'],
     answers: [
-      ['Botox', 'Acide hyaluronique', 'Peeling', 'Mésothérapie'],
-      ['Matin', 'Après-midi', 'Samedi'],
+      ['Botox', 'Lip filler', 'Peel', 'Mesotherapy'],
+      ['Morning', 'Afternoon', 'Saturday'],
     ],
     sources: AESTHETIC,
-    user: { name: 'Dr. Salma Benjelloun', email: 'salma@novaskin.test' },
+    user: { name: 'Dr. Salma Al Hashimi', email: 'salma.alhashimi@sharkx.ae' },
     inbound: [
-      'Bonjour, quel est le prix du Botox ?',
-      'Vous avez un créneau samedi ?',
-      'Merci, je confirme pour demain.',
+      'Hi, what is the price for Botox?',
+      'Do you have a Saturday slot?',
+      'Thanks, I confirm for tomorrow.',
     ],
     outbound: [
-      'Bonjour ! Le Botox commence à 2 500 MAD. Souhaitez-vous un rendez-vous ?',
-      'Oui, samedi 11 h est disponible.',
+      'Hello. Botox starts at AED 900. Would you like an appointment?',
+      'Yes, Saturday at 11 am is free.',
     ],
   },
   {
     key: 'fal',
     name: 'Falcon Properties',
-    city: 'Dubai',
+    city: 'Jumeirah Village Circle',
     industry: 'Real estate SME',
     timezone: 'Asia/Dubai',
     color: '#f16767',
@@ -143,7 +143,7 @@ export const CLIENTS: SeedClient[] = [
       ['Studio', '1', '2', '3+'],
     ],
     sources: REAL_ESTATE,
-    user: { name: 'Khaled Mansour', email: 'khaled@falcon.test' },
+    user: { name: 'Khaled Mansour', email: 'khaled.mansour@sharkx.ae' },
     inbound: [
       'Is the 1BR in JVC still available?',
       'What is the service charge?',
@@ -157,7 +157,7 @@ export const CLIENTS: SeedClient[] = [
   {
     key: 'oas',
     name: 'Oasis Fit Studio',
-    city: 'Abu Dhabi',
+    city: 'City Walk',
     industry: 'Fitness SME',
     timezone: 'Asia/Dubai',
     color: '#a49f9f',
@@ -170,7 +170,7 @@ export const CLIENTS: SeedClient[] = [
       ['Lose weight', 'Build strength', 'Mobility'],
     ],
     sources: AESTHETIC,
-    user: { name: 'Dana Whitfield', email: 'dana@oasisfit.test' },
+    user: { name: 'Dana Whitfield', email: 'dana.whitfield@sharkx.ae' },
     inbound: [
       'Is the trial week really free?',
       'What time are reformer classes?',
@@ -185,10 +185,10 @@ export const CLIENTS: SeedClient[] = [
 
 /** SHARKX managers. The super admin already exists (`pnpm auth:seed-admin`); the seed never creates one. */
 export const MANAGERS: { name: string; email: string; status: 'active' | 'invited' }[] = [
-  { name: 'Aisha Rahman', email: 'aisha.rahman@sharkx.test', status: 'active' },
-  { name: 'Rami Haddad', email: 'rami.haddad@sharkx.test', status: 'active' },
-  { name: 'Sana Idrissi', email: 'sana.idrissi@sharkx.test', status: 'active' },
-  { name: 'Yara Nassar', email: 'yara.nassar@sharkx.test', status: 'invited' },
+  { name: 'Aisha Rahman', email: 'aisha.rahman@sharkx.ae', status: 'active' },
+  { name: 'Rami Haddad', email: 'rami.haddad@sharkx.ae', status: 'active' },
+  { name: 'Sana Idrissi', email: 'sana.idrissi@sharkx.ae', status: 'active' },
+  { name: 'Yara Nassar', email: 'yara.nassar@sharkx.ae', status: 'invited' },
 ];
 
 export const NAMES = [
@@ -197,31 +197,63 @@ export const NAMES = [
   'Layla Khoury',
   'Rahul Mehta',
   'Sara Benali',
-  'Youssef El Amrani',
-  'Fatima Zahra Idrissi',
   'Hind Al Suwaidi',
   'Karim Nasser',
-  'Nadia Chraibi',
   'James Carter',
   'Priya Nair',
   'Mariam Al Falasi',
-  'Imane Tazi',
   'Khalid Al Rashid',
   'Sofia Rossi',
-  'Amal Bennis',
   'Hassan Ali',
   'Noura Al Ketbi',
-  'Mehdi Alaoui',
   'Elena Petrova',
   'Zainab Hussain',
   'Tariq Aziz',
-  'Salma Ouazzani',
   'Daniel Smith',
   'Reem Abdullah',
-  'Yasmine Berrada',
   'Ahmed Saleh',
-  'Chloé Martin',
+  'Chloe Martin',
   'Faisal Al Nuaimi',
+  'Fatima Al Bastaki',
+  'Rashid Al Blooshi',
+  'Huda Al Shamsi',
+  'Omar Al Zarooni',
+  'Maitha Al Qasimi',
+  'Saeed Al Muhairi',
+  'Amna Al Ali',
+  'Hamad Al Marri',
+  'Latifa Al Hashimi',
+  'Mansoor Al Ali',
+  'Ali Al Balooshi',
+  'Maryam Al Zaabi',
+  'Yousif Al Hammadi',
+  'Ayesha Khan',
+  'Rohan Kapoor',
+  'Ananya Sharma',
+  'David Okonkwo',
+  'Grace Mensah',
+  'Lucas Ferreira',
+  'Anna Kowalski',
+  'Mehmet Yilmaz',
+  'Noor Al Hashmi',
+  'Sultan Al Abbar',
+  'Hessa Al Mazrouei',
+  'Majid Al Farsi',
+  'Shamsa Al Nuaimi',
+  'Abdullah Al Romaithi',
+  'Fatema Al Shehhi',
+  'Ibrahim Darwish',
+  'Rania Nasr',
+  'Jad Khoury',
+  'Maya Haddad',
+  'Farid Mansour',
+  'Leila Barakat',
+  'Samir Qureshi',
+  'Nadia Farooq',
+  'Peter Lang',
+  'Helena Berg',
+  'Yusuf Rahman',
+  'Maha Al Dhaheri',
 ];
 
 export const STAGES = ['New', 'Contacted', 'Qualified', 'Visit booked', 'Won', 'Lost'];

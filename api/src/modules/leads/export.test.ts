@@ -33,7 +33,7 @@ beforeAll(async () => {
   app = built.app;
   const { rows } = await db.query<{ id: string; name: string }>('select id, name from projects');
   for (const c of CLIENTS) project[c.key] = rows.find((r) => r.name === c.name)?.id as string;
-  aisha = (await db.query("select id from users where email = 'aisha.rahman@sharkx.test'")).rows[0]
+  aisha = (await db.query("select id from users where email = 'aisha.rahman@sharkx.ae'")).rows[0]
     .id;
   managerToken = (await signIn(app, built.mail, (await seedUser({ role: 'manager' })).email)).token;
   clientToken = (

@@ -40,7 +40,7 @@ beforeAll(async () => {
   const { rows } = await db.query<{ id: string; name: string }>('select id, name from projects');
   for (const c of CLIENTS) project[c.key] = rows.find((r) => r.name === c.name)?.id as string;
   const managers = await db.query<{ id: string; email: string }>(
-    "select id, email from users where email like '%@sharkx.test'",
+    "select id, email from users where role = 'manager' and email like '%@sharkx.ae'",
   );
   for (const m of managers.rows) manager[m.email.split('.')[0] as string] = m.id;
   managerToken = (await signIn(app, built.mail, (await seedUser({ role: 'manager' })).email)).token;

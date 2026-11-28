@@ -18,7 +18,7 @@ async function projectIdFromHome(page: Page, name: string): Promise<string> {
 }
 
 test('manager: sees every client and the staff screens', async ({ page }) => {
-  await signInReal(page, 'aisha.rahman@sharkx.test', password as string);
+  await signInReal(page, 'aisha.rahman@sharkx.ae', password as string);
   await expect(page).toHaveURL(/\/clients$/);
   ids.lumiere = await projectIdFromHome(page, 'Lumière Aesthetics');
   ids.pearl = await projectIdFromHome(page, 'Pearl Derma Clinic');
@@ -45,7 +45,7 @@ test('client user: lands on its own client; foreign and staff-only URLs are not 
   page,
 }) => {
   test.skip(!ids.lumiere || !ids.pearl, 'the manager test finds the seeded client ids');
-  await signInReal(page, 'lina@lumiere.test', password as string);
+  await signInReal(page, 'lina.haddad@sharkx.ae', password as string);
   await expect(page).toHaveURL(new RegExp(`/p/${ids.lumiere}/overview$`));
 
   // The top bar names the client (no switcher); the rail shows only the client's areas.
