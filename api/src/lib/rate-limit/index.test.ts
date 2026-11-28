@@ -85,6 +85,8 @@ describe('rate limits', () => {
       reset: { limit: 3, windowSec: 3600 },
       tokenUse: { limit: 10, windowSec: 900 },
       alert: { limit: 1, windowSec: 3600 },
+      formIp: { limit: 30, windowSec: 60 },
+      formKey: { limit: 60, windowSec: 60 },
     });
   });
 });

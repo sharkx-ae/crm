@@ -69,6 +69,8 @@ const system = (project: () => string | null): Actor => ({
   run: (fn) => withSystem(project(), fn),
   allowed: (t, op, target) => {
     if (op === 'select' && t === 'projects') return true; // projects_list: cron loops
+    // lead_forms_key_read: withSystem(null) may select a form by key before the project is known.
+    if (op === 'select' && t === 'lead_forms' && project() === null) return true;
     const p = project();
     return p !== null && p === (target === 'a' ? w.a.projectId : w.b.projectId);
   },

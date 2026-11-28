@@ -18,7 +18,8 @@ export const csvRoutes: FastifyPluginAsync<{ enqueue?: typeof defaultEnqueue }> 
   const send = opts.enqueue ?? defaultEnqueue;
 
   await app.register(async (scope) => {
-    scope.removeContentTypeParser('application/json');
+    // Leave the JSON parser in place. A JSON body is rejected as a CSV only after the
+    // session check; removing it turned that request into a 422 before authentication.
     scope.addContentTypeParser(
       ['text/plain', 'text/csv', 'application/octet-stream'],
       { parseAs: 'string', bodyLimit: MAX_CSV },
