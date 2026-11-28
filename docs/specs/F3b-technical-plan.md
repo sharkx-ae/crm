@@ -64,6 +64,20 @@ Sources: the **Coexistence onboarding page** and the **`account_update` referenc
 | A14 | New identity model: threads and contacts can carry `user_id` (BSUID) / `username` and **omit the phone** | Coexistence page. Such items are skipped (`no_phone`) in v1 (§13 R3) |
 | A15 | Ordering between history, echoes and live messages for one message is **unspecified**; `history_context` and `chunk_order` give nothing across webhooks | Coexistence page says nothing → idempotent any-order merge (§5.4) |
 
+**T4 re-check, 28 Nov 2026 (Coexistence and `account_update` pages re-read by delegated readers, still field-level, not verbatim; nothing here is verified against real Meta).** Differences from the ledger above, all built in:
+
+| ID | Finding | Effect |
+|---|---|---|
+| A5 | The media follow-up is **not** wrapped in `history[]`/`threads[]`: it is `field: history` with `value.messages[]` directly (items `from, id, timestamp, type: image, image {caption, mime_type, sha256, id}`). Only for messages from the last two weeks. Whether its `id` equals the placeholder wamid is **still unknown** | `parseHistoryChange` returns `{ entries, loose }`: `loose` = direct `messages[]`, merged by wamid. Fixture `history-media-followup` rebuilt in that shape |
+| A13 | History direction: `from` is the business number or the customer; `from_user_id` appears only on customer-sent messages; `to` only on echoes | Rule stays "`from` digits equal the thread id → inbound"; `from_user_id` present also counts as inbound (not used to override) |
+| A7 | `smb_app_state_sync` contact also carries `user_id`, `parent_user_id`, `username`; `full_name`/`first_name` are omitted on `remove`. No JSON example on the page | Parser tolerant of all of these |
+| A9 | `disconnection_info.initiated_by` ∈ `SYSTEM`, `USER` (fixtures said `BUSINESS`: fixed). `disconnection_info` sits in `value` next to `waba_info`. In Meta's partner examples **`entry.id` is not the WABA** (`waba_info.waba_id` differs): the account to route by is `waba_info.waba_id` when present, else `entry.id` | `parseAccountUpdate` returns both candidates; routing tries `waba_info.waba_id` first, then `entry.id`. Fixture `account-update-partner-removed-entry-differs` |
+| A9 | `ACCOUNT_RESTRICTION` carries `restriction_info[]`, `ACCOUNT_VIOLATION` `violation_info`, `DISABLED_UPDATE` `ban_info {waba_ban_state: DISABLE\|REINSTATE\|SCHEDULE_FOR_DISABLE, waba_ban_date}`; `ACCOUNT_OFFBOARDED` / `ACCOUNT_RECONNECTED` / `ACCOUNT_DELETED` have no `waba_info`. Extra events exist (`AD_ACCOUNT_LINKED`, `PARTNER_APP_INSTALLED`, `CALLING_*`, …): all ignored | **Refinement of §7.8:** `DISABLED_UPDATE` with `waba_ban_state = REINSTATE` is a **recovery** (clears `restricted`), not an alert; `DISABLE` / `SCHEDULE_FOR_DISABLE` / missing state stay `restricted` as planned. Needs your OK only if you object; it is a one-line mapping |
+| A8 | Confirmed: one request per `sync_type`, success body `{messaging_product, request_id}`, "you can only perform this step once", 24 h. **No error code for a repeat is documented** | R7 unchanged |
+| A6 | The declined error also has `error_data.details`; it is the only history error code on the page | unchanged |
+| edit/revoke | Confirmed: `field messages`, `type: edit` (`edit.original_message_id`, `edit.message`) and `type: revoke` (`revoke.original_message_id`) | Q6 unchanged (ignored in v1) |
+| history phases | `phase` 0 = day 0–1, 1 = day 1–90, 2 = day 90–180; `progress 100` = complete; chunks may arrive out of order | unchanged |
+
 Every parser is Zod `safeParse` per item with `.passthrough()`; an item that does not parse is **skipped and counted**, never thrown, never logged with content.
 
 ---

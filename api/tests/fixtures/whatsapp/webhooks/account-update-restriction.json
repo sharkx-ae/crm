@@ -1,1 +1,1 @@
-{"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"account_update","value":{"event":"ACCOUNT_RESTRICTION"}}]}]}
+{"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"account_update","value":{"event":"ACCOUNT_RESTRICTION","restriction_info":[{"restriction_type":"RESTRICTED_BIZ_INITIATED_MESSAGING","expiration":1780100000},{"restriction_type":"RESTRICTED_ADD_PHONE_NUMBER_ACTION","expiration":1780100000}]}}]}]}
