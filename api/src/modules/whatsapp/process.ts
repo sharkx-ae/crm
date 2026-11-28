@@ -1,12 +1,15 @@
 import type { RecordMessageInput } from '../../contracts/functions.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
+import type { enqueue as defaultEnqueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import type { ObjectContext, ObjectResult } from '../webhooks/dispatch.ts';
+import { applyHealthTransitions, mapAccountEvent } from './health.ts';
 import { processHistoryChange } from './history.ts';
 import {
   type Counts,
   type NormalizedMessage,
   type ParsedMessages,
+  parseAccountUpdate,
   parseEchoesChange,
   parseEnvelope,
   parseHistoryChange,
@@ -16,7 +19,7 @@ import {
   type WaChange,
 } from './payload.ts';
 import { type RecordOutcome, recordMessageTx } from './record-message.ts';
-import { type RoutedNumber, routeByPhoneNumberId } from './route-number.ts';
+import { type RoutedNumber, routeByPhoneNumberId, routeByWaba } from './route-number.ts';
 import { applyStateSync } from './state-sync.ts';
 
 // F3b (plan §5.2): the `whatsapp_business_account` handler of `webhook.process`. One stored row → its changes → one
@@ -29,6 +32,8 @@ import { applyStateSync } from './state-sync.ts';
 export type ProcessHooks = ObjectContext & {
   /** Test seam: replaces the recorder, to prove a failing unit leaves the earlier ones committed. */
   record?: typeof recordMessageTx;
+  /** Test seam: where the connection-issue emails are queued. */
+  enqueue?: typeof defaultEnqueue;
 };
 
 const safeName = (s: string): string =>
@@ -164,7 +169,53 @@ export async function processWhatsappPayload(
         }
         break;
       }
-      // Account health is built in a later step (T10); until then it is counted.
+      case 'account_update': {
+        const parsed = parseAccountUpdate(change.wabaId, change.value);
+        if (!parsed) {
+          bump('ignored_account_update');
+          break;
+        }
+        const target = mapAccountEvent(parsed);
+        if (target.kind === 'none') {
+          bump(`ignored_account_update_${safeName(parsed.event)}`);
+          break;
+        }
+        // The account is waba_info.waba_id when the event has one, else the entry id (ledger A9).
+        let numbers: RoutedNumber[] = [];
+        for (const candidate of parsed.wabaCandidates) {
+          numbers = await routeByWaba(candidate);
+          if (numbers.length > 0) break;
+        }
+        if (numbers.length === 0) {
+          errors.add('unknown_waba');
+          bump('unknown_waba');
+          break;
+        }
+        const clients = [...new Set(numbers.map((n) => n.projectId))];
+        const only = clients[0];
+        if (clients.length > 1 || !only) {
+          // One account spread over several clients: writing to any of them could be wrong. Nothing is written.
+          errors.add('ambiguous_waba');
+          bump('ambiguous_waba');
+          await reportError({
+            source: 'job',
+            fingerprint: 'wa.health:ambiguous_waba',
+            message: 'a WhatsApp account event matched numbers of more than one client',
+            context: { clients: clients.length },
+          });
+          break;
+        }
+        const res = await applyHealthTransitions(
+          only,
+          numbers.map((n) => n.numberId),
+          target,
+          hooks.enqueue,
+        );
+        projectIds.add(only);
+        bump('health_changed', res.changed);
+        await hooks.heartbeat();
+        break;
+      }
       default:
         bump(`ignored_${safeName(change.field)}`);
     }
