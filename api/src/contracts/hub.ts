@@ -1,0 +1,77 @@
+import { z } from 'zod';
+import { healthState, iso, mode, opaqueToken } from './common.ts';
+import { choice } from './functions.ts';
+
+// F14b hub and wizard (plan §2.2). The badge (`release`) comes from the adapter registry, never from
+// integrations.mode. YouTube is not a card: its lead forms are described on the Google card.
+export const hubPlatform = z.enum([
+  'whatsapp',
+  'meta',
+  'google',
+  'tiktok',
+  'linkedin',
+  'snapchat',
+  'website',
+  'csv',
+]);
+export const stepKind = z.enum(['oauth', 'select', 'mapping', 'qr', 'snippet', 'upload']);
+export const connectStep = z.object({ kind: stepKind, labelKey: z.string().min(1).max(80) });
+
+export const hubCard = z.object({
+  platform: hubPlatform,
+  release: mode,
+  status: healthState,
+  accountLabel: z.string().nullable(),
+  lastDataAt: iso.nullable(),
+  note: z.string().nullable(),
+  connectEnabled: z.boolean(),
+  reasonKey: z.string().nullable(),
+});
+export const hubResponse = z.object({ cards: z.array(hubCard) });
+
+export const connectionsQuery = z.object({
+  attention: z.enum(['needs', 'all']).default('needs'),
+});
+export const connectionRow = hubCard.extend({
+  projectId: z.uuid(),
+  projectName: z.string(),
+});
+export const connectionsResponse = z.object({ rows: z.array(connectionRow) });
+
+export const startConnectRequest = z.object({ platform: hubPlatform, projectId: z.uuid() });
+export const startConnectResponse = z.object({
+  platform: hubPlatform,
+  integrationId: z.uuid().nullable(),
+  steps: z.array(connectStep),
+  release: mode,
+  connectEnabled: z.boolean(),
+  reasonKey: z.string().nullable(),
+  // Present for website only. The key is a capability; this response is the one place it is returned.
+  snippet: z
+    .object({
+      formId: z.uuid(),
+      key: opaqueToken,
+      origins: z.array(z.string()),
+    })
+    .optional(),
+});
+
+export const listChoicesQuery = z.object({ projectId: z.uuid() });
+export const listChoicesResponse = z.object({ choices: z.array(choice) });
+export const saveChoicesRequest = z.object({
+  projectId: z.uuid(),
+  ids: z.array(z.string().min(1).max(64)).max(50),
+});
+
+export type HubPlatform = z.infer<typeof hubPlatform>;
+export type StepKind = z.infer<typeof stepKind>;
+export type ConnectStep = z.infer<typeof connectStep>;
+export type HubCard = z.infer<typeof hubCard>;
+export type HubResponse = z.infer<typeof hubResponse>;
+export type ConnectionsQuery = z.infer<typeof connectionsQuery>;
+export type ConnectionRow = z.infer<typeof connectionRow>;
+export type ConnectionsResponse = z.infer<typeof connectionsResponse>;
+export type StartConnectRequest = z.infer<typeof startConnectRequest>;
+export type StartConnectResponse = z.infer<typeof startConnectResponse>;
+export type ListChoicesResponse = z.infer<typeof listChoicesResponse>;
+export type SaveChoicesRequest = z.infer<typeof saveChoicesRequest>;

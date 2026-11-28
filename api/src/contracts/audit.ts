@@ -23,6 +23,17 @@ export const knownAuditActions = [
   'lead.exported',
   'form.mapping_saved',
   'integration.connected',
+  'integration.connect_started',
+  'form.key_rotated',
+  'form.origins_saved',
+  'csv.staged',
+  'csv.import_started',
+  'stage.created',
+  'stage.renamed',
+  'stage.reordered',
+  'stage.deleted',
+  'lead.stage_changed',
+  'notification.read',
 ] as const;
 
 export const auditQuery = z.object({
