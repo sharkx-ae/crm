@@ -33,23 +33,46 @@ async function csp(path: string): Promise<{ csp: string | null; coop: string | n
 }
 
 describe('proxy CSP', () => {
-  it('adds the Facebook SDK hosts on /<locale>/p/<id>/integrations', async () => {
-    for (const locale of ['en', 'ar', 'fr']) {
-      const r = await csp(`/${locale}/p/${P}/integrations`);
-      expect(r.csp, locale).toContain('https://connect.facebook.net');
-      expect(r.csp, locale).toContain('frame-src https://www.facebook.com');
-      expect(r.csp, locale).toContain("'strict-dynamic'");
+  it('adds the Facebook SDK hosts on /p/<id>/integrations', async () => {
+    const r = await csp(`/p/${P}/integrations`);
+    expect(r.csp).toContain('https://connect.facebook.net');
+    expect(r.csp).toContain('frame-src https://www.facebook.com');
+    expect(r.csp).toContain("'strict-dynamic'");
+  });
+
+  it('308-redirects an old /en/ link to the unprefixed path, keeping the query', async () => {
+    const { default: proxy } = await import('./proxy.ts');
+    const res = proxy(
+      new NextRequest(`http://localhost:3000/en/p/${P}/integrations?x=1`, {
+        headers: { cookie: 'sharkx_session=abc' },
+      }),
+    );
+    expect(res.status).toBe(308);
+    expect(new URL(res.headers.get('location') ?? '').pathname).toBe(`/p/${P}/integrations`);
+    expect(new URL(res.headers.get('location') ?? '').search).toBe('?x=1');
+  });
+
+  it('gives /ar and /fr no Facebook CSP and no redirect (they fall through to 404)', async () => {
+    const { default: proxy } = await import('./proxy.ts');
+    for (const lang of ['ar', 'fr']) {
+      const res = proxy(
+        new NextRequest(`http://localhost:3000/${lang}/p/${P}/integrations`, {
+          headers: { cookie: 'sharkx_session=abc' },
+        }),
+      );
+      expect(res.status, lang).not.toBe(308);
+      expect(res.headers.get('content-security-policy'), lang).not.toMatch(/facebook|frame-src/);
     }
   });
 
   it('keeps the strict policy everywhere else', async () => {
     for (const path of [
-      `/en/p/${P}/overview`,
-      `/en/p/${P}/leads`,
-      `/en/p/${P}/integrations/whatsapp`,
-      '/en/clients',
-      '/en/login',
-      '/en',
+      `/p/${P}/overview`,
+      `/p/${P}/leads`,
+      `/p/${P}/integrations/whatsapp`,
+      '/clients',
+      '/login',
+      '/',
     ]) {
       const r = await csp(path);
       expect(r.csp, path).toBeTruthy();
@@ -66,8 +89,8 @@ describe('proxy CSP', () => {
   });
 
   it('uses a different nonce per request and never sets Cross-Origin-Opener-Policy', async () => {
-    const a = await csp(`/en/p/${P}/integrations`);
-    const b = await csp(`/en/p/${P}/integrations`);
+    const a = await csp(`/p/${P}/integrations`);
+    const b = await csp(`/p/${P}/integrations`);
     expect(a.csp).not.toBe(b.csp);
     expect(a.coop).toBeNull();
     expect(b.coop).toBeNull();

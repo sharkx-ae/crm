@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { StatusPanel } from '../../components/auth/status-panel.tsx';
+import { withLocale } from '../../lib/i18n/paths.ts';
 
 // The same page for "does not exist" and "not yours": a client must not learn which.
 export default async function NotFound() {
@@ -9,7 +10,7 @@ export default async function NotFound() {
       fullPage
       title={t('title')}
       body={t('body')}
-      cta={{ href: `/${locale}`, label: t('cta') }}
+      cta={{ href: withLocale('/', locale), label: t('cta') }}
     />
   );
 }

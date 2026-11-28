@@ -92,6 +92,12 @@ describe('buildCsp', () => {
 
 describe('isMetaPath', () => {
   const locales = ['en', 'ar', 'fr'];
+  it('accepts unprefixed paths in single-language mode', () => {
+    expect(isMetaPath('/p/123/integrations', ['en'])).toBe(true);
+    expect(isMetaPath('/p/123/leads', ['en'])).toBe(false);
+    expect(isMetaPath('/clients', ['en'])).toBe(false);
+  });
+
   it('is true for the integrations page of a project, with or without a locale or trailing slash', () => {
     for (const p of [
       '/en/p/123/integrations',
@@ -148,6 +154,13 @@ describe('sessionCookieName', () => {
 
 describe('classifyPath', () => {
   const locales = ['en', 'ar', 'fr'];
+  it('classifies unprefixed paths', () => {
+    expect(classifyPath('/login', ['en'])).toEqual({ locale: null, kind: 'auth' });
+    expect(classifyPath('/accept-invite/tok', ['en']).kind).toBe('auth');
+    expect(classifyPath('/clients', ['en'])).toEqual({ locale: null, kind: 'protected' });
+    expect(classifyPath('/p/123/leads', ['en']).kind).toBe('protected');
+  });
+
   it('marks the sign-in, code, reset and invite pages as auth, with their locale', () => {
     for (const p of [
       '/en/login',

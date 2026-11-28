@@ -5,7 +5,7 @@ import { useTransition } from 'react';
 import type { Locale } from '../../contracts/common.ts';
 import { logout, updateMe } from '../../lib/actions/auth.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
-import { routing } from '../../lib/i18n/routing.ts';
+import { MULTI_LANGUAGE, routing } from '../../lib/i18n/routing.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
 import { IconButton } from '../ui/button.tsx';
@@ -130,7 +130,7 @@ export function Topbar({
         {me.role === 'client' ? <ClientBlock /> : <ProjectSwitcher projectId={projectId} />}
       </div>
       <Bell projectId={projectId} />
-      <LanguageMenu />
+      {MULTI_LANGUAGE ? <LanguageMenu /> : null}
       <MeBlock />
     </header>
   );

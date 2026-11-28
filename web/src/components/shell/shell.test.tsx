@@ -5,6 +5,7 @@ import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import errors from '../../../messages/en/errors.json';
 import type { ProjectOption } from '../../contracts/projects.ts';
+import { MULTI_LANGUAGE } from '../../lib/i18n/routing.ts';
 import { renderIntl } from '../../test/render.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { AppShell } from './app-shell.tsx';
@@ -138,17 +139,25 @@ describe('AppShell', () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it('choosing a language saves it and reopens the same page in that language', async () => {
-    nav.pathname = `/p/${A}/overview`;
+  it('has no language button while the app is English only', () => {
     renderShell(SUPER);
-    await userEvent.click(screen.getByRole('button', { name: 'Language' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'العربية' }));
-    await vi.waitFor(() => expect(nav.replace).toHaveBeenCalled());
-    expect(actions.updateMe).toHaveBeenCalledWith({ locale: 'ar' });
-    expect(nav.replace).toHaveBeenCalledWith(`/p/${A}/overview`, { locale: 'ar' });
+    expect(screen.queryByRole('button', { name: 'Language' })).toBeNull();
   });
 
-  it('the language switch keeps the query string', async () => {
+  it.skipIf(!MULTI_LANGUAGE)(
+    'choosing a language saves it and reopens the same page in that language',
+    async () => {
+      nav.pathname = `/p/${A}/overview`;
+      renderShell(SUPER);
+      await userEvent.click(screen.getByRole('button', { name: 'Language' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'العربية' }));
+      await vi.waitFor(() => expect(nav.replace).toHaveBeenCalled());
+      expect(actions.updateMe).toHaveBeenCalledWith({ locale: 'ar' });
+      expect(nav.replace).toHaveBeenCalledWith(`/p/${A}/overview`, { locale: 'ar' });
+    },
+  );
+
+  it.skipIf(!MULTI_LANGUAGE)('the language switch keeps the query string', async () => {
     window.history.replaceState(null, '', '/en/clients?new=1');
     renderShell(SUPER);
     await userEvent.click(screen.getByRole('button', { name: 'Language' }));
@@ -158,14 +167,17 @@ describe('AppShell', () => {
     );
   });
 
-  it('if saving the language fails, the page stays and says why', async () => {
-    actions.updateMe.mockResolvedValueOnce({ ok: false, error: { code: 'INTERNAL' } });
-    renderShell(SUPER);
-    await userEvent.click(screen.getByRole('button', { name: 'Language' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'العربية' }));
-    expect(await screen.findByText('Something went wrong on our side. Try again.')).toBeTruthy();
-    expect(nav.replace).not.toHaveBeenCalled();
-  });
+  it.skipIf(!MULTI_LANGUAGE)(
+    'if saving the language fails, the page stays and says why',
+    async () => {
+      actions.updateMe.mockResolvedValueOnce({ ok: false, error: { code: 'INTERNAL' } });
+      renderShell(SUPER);
+      await userEvent.click(screen.getByRole('button', { name: 'Language' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'العربية' }));
+      expect(await screen.findByText('Something went wrong on our side. Try again.')).toBeTruthy();
+      expect(nav.replace).not.toHaveBeenCalled();
+    },
+  );
 
   it('sign out calls logout', async () => {
     renderShell(SUPER);

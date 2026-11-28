@@ -20,6 +20,7 @@ import {
 import { defineAction } from '../action.ts';
 import { apiCall } from '../api/client.ts';
 import { ApiError } from '../api/error.ts';
+import { withLocale } from '../i18n/paths.ts';
 import {
   clearDeviceCookie,
   clearSessionCookie,
@@ -54,7 +55,7 @@ export const login = defineAction(
       redirect(landingPath(res.me, res.me.locale));
     }
     if (device) await clearDeviceCookie();
-    redirect(`/${locale}/code`);
+    redirect(withLocale(`/code`, locale));
   },
 );
 
@@ -87,7 +88,7 @@ export const logout = defineAction({ input: empty, auth: 'pending' }, async ({ l
     if (!(err instanceof ApiError && err.code === 'UNAUTHENTICATED')) throw err;
   }
   await clearSessionCookie();
-  redirect(`/${locale}/login`);
+  redirect(withLocale(`/login`, locale));
 });
 
 /** The language switch (F2a); the caller navigates to the new locale path afterwards. */
@@ -106,7 +107,7 @@ export const acceptInvite = defineAction(
       session: 'none',
     });
     await setSessionCookie(res.sessionToken, res.expiresAt);
-    redirect(`/${locale}/code`);
+    redirect(withLocale(`/code`, locale));
   },
 );
 
@@ -127,11 +128,11 @@ export const resetPassword = defineAction(
       });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'NOT_FOUND') {
-        redirect(`/${locale}/reset/${input.token}?expired=1`);
+        redirect(withLocale(`/reset/${input.token}?expired=1`, locale));
       }
       throw err;
     }
     await clearSessionCookie(); // every session was revoked, this browser's included
-    redirect(`/${locale}/login?reset=1`);
+    redirect(withLocale(`/login?reset=1`, locale));
   },
 );

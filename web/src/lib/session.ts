@@ -6,6 +6,7 @@ import { type Me, meResponse } from '../contracts/auth.ts';
 import { apiCall } from './api/client.ts';
 import { ApiError } from './api/error.ts';
 import { getWebEnv } from './env.ts';
+import { withLocale } from './i18n/paths.ts';
 import { deviceCookieName, sessionCookieName } from './security.ts';
 
 // The browser holds one opaque cookie; everything about the user comes from the api (GET /me).
@@ -20,9 +21,11 @@ export const getSessionCookieName = (): string => sessionCookieName(getWebEnv().
 export function landingPath(me: Pick<Me, 'role' | 'projectIds'>, locale: string): string {
   if (me.role === 'client') {
     const projectId = me.projectIds[0];
-    return projectId ? `/${locale}/p/${projectId}/overview` : `/${locale}/login`;
+    return projectId
+      ? withLocale(`/p/${projectId}/overview`, locale)
+      : withLocale(`/login`, locale);
   }
-  return `/${locale}/clients`;
+  return withLocale(`/clients`, locale);
 }
 
 /**
@@ -44,8 +47,8 @@ export const getSession = cache(async (): Promise<Me | null> => {
 export async function requireSession(opts: { allowPending?: boolean } = {}): Promise<Me> {
   const me = await getSession();
   const locale = await getLocale();
-  if (!me) redirect(`/${locale}/login`);
-  if (me.stage === 'pending_2fa' && !opts.allowPending) redirect(`/${locale}/code`);
+  if (!me) redirect(withLocale(`/login`, locale));
+  if (me.stage === 'pending_2fa' && !opts.allowPending) redirect(withLocale(`/code`, locale));
   return me;
 }
 

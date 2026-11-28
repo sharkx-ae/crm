@@ -3,7 +3,9 @@
 // resolves it with the api (requireSession), which is the real check.
 import { NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
+import { LOCALE_IN_URL } from './contracts/common.ts';
 import { getWebEnv } from './lib/env.ts';
+import { withLocale } from './lib/i18n/paths.ts';
 import { routing } from './lib/i18n/routing.ts';
 import { buildCsp, classifyPath, isMetaPath, sessionCookieName } from './lib/security.ts';
 
@@ -13,9 +15,20 @@ export default function proxy(request: NextRequest) {
   const env = getWebEnv();
   const { locale, kind } = classifyPath(request.nextUrl.pathname, routing.locales);
 
+  // Old prefixed links (bookmarks, invite and reset emails already sent) keep working; /ar and /fr are not
+  // locales any more, so they fall through to 404 — which is what single-language mode means.
+  if (!LOCALE_IN_URL) {
+    const [first, ...rest] = request.nextUrl.pathname.split('/').filter(Boolean);
+    if (first === routing.defaultLocale) {
+      const target = request.nextUrl.clone();
+      target.pathname = `/${rest.join('/')}`;
+      return NextResponse.redirect(target, 308);
+    }
+  }
+
   if (kind === 'protected' && !request.cookies.has(sessionCookieName(env.APP_ENV))) {
     const target = request.nextUrl.clone();
-    target.pathname = `/${locale ?? routing.defaultLocale}/login`;
+    target.pathname = withLocale('/login', locale ?? routing.defaultLocale);
     target.search = '';
     return NextResponse.redirect(target);
   }
