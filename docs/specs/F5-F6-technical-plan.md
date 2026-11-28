@@ -49,7 +49,7 @@ All additive. After it: `node scripts/sync-contracts.mjs`.
 
 ## 3 · Shared by both features (build once, first)
 
-### 3.1 Data (no new table, one tiny migration at most)
+### 3.1 Data (no new table, no migration)
 
 | Need | Where | Note |
 |---|---|---|
@@ -57,7 +57,7 @@ All additive. After it: `node scripts/sync-contracts.mjs`.
 | Meta Page token, one per Page | `integration_tokens`, `account_ref` = Page id, `enc_value` sealed, `expires_at` | exists |
 | Google refresh token | `integration_tokens`, `account_ref` = `oauth`, sealed | exists |
 | The forms a client chose | `lead_forms (integration_id, external_form_id, name, mapping)` | exists; `external_form_id` is globally unique, which Meta and Google ids are |
-| Google webhook key (shown to the client's Google Ads admin) | `integration_tokens`, `account_ref` = `webhook:<sha256 of key>`, sealed key so reconnect can show it again | lookup is by `account_ref` alone, so add a plain index on `integration_tokens(account_ref)`. **One migration, Alex's lane, generated after `git pull --rebase`** |
+| Google webhook key (shown to the client's Google Ads admin) | the sealed key in `integration_tokens` (`account_ref` = `webhook-key`) so it can be shown again; its **hash** in one `lead_forms` row per connection (`external_form_id` = `gk:<sha256>`), which is how the public webhook finds the client | **No migration.** `integration_tokens` is readable per project only, so a lookup by key alone cannot use it; `lead_forms` already has the public key-lookup policy (F7). The key row is never listed as a form |
 
 RLS is unchanged: `integration_tokens` stays system-only, `lead_forms` stays client-writable on its own client. No new tenant table, so no new `client_access` row.
 
@@ -111,7 +111,7 @@ Meta facts below are from Meta's public docs as I know them; **items marked ⚑ 
 **Receiver:** unchanged (F3a). It verifies the signature, stores, queues, answers 200.
 **Processing (`processLeadgen`, in the worker):**
 1. For each `entry[].changes[]` with `field = 'leadgen'`: read `leadgen_id`, `page_id`, `form_id`, `ad_id`, `created_time`.
-2. Route: `lead_forms.external_form_id = form_id` → `project_id`; fall back to the Page's `integration_tokens.account_ref = page_id`. No match (form not chosen) → mark the event processed with `error = 'unrouted'` (one `error_log` fingerprint per Page, not per lead).
+2. Route: `lead_forms.external_form_id = form_id` → `project_id`; no fallback by Page (the token table cannot be read before the project is known). No match (form not chosen) → mark the event processed with `error = 'unrouted'` (one `error_log` fingerprint per Page, not per lead).
 3. Retrieve: `GET /{leadgen_id}?fields=created_time,ad_id,adset_id,campaign_id,campaign_name,form_id,field_data,is_organic` with the Page token (`openToken`). Time-out 10 s.
 4. Map `field_data[{name, values[]}]` to `answers` (`values` joined with `, `); call `ingestLead({ projectId, source: 'meta', externalId: leadgen_id, formId: form_id, campaign: campaign_name, answers, attribution: { adId: ad_id }, receivedAt: created_time, isTest })` inside `withSystem(projectId)`.
 5. Set `integrations.last_data_at`; `emitChange` is already done by `ingestLead`.
@@ -167,7 +167,7 @@ Google gives a **push** webhook with a shared key and no retrieval call, so ther
 
 **Route:** `POST /webhooks/google` (public, owner Alex's `routes/webhooks`; John writes the module). JSON only, 1 MiB.
 **Order (house rule):** read raw body → **verify the key** → store raw event → 200 → queue.
-1. Parse just enough to read `google_key` ⚑ from the body (Google puts the key in the payload, not in a header). Compute `sha256(key)` and look up `integration_tokens.account_ref = 'webhook:<hash>'` (constant-time compare on the sealed key not needed: lookup is by hash).
+1. Parse just enough to read `google_key` ⚑ from the body (Google puts the key in the payload, not in a header). Compute `sha256(key)` and look up the `lead_forms` row with `external_form_id = 'gk:<hash>'` (lookup is by hash, so no secret comparison is needed).
 2. No key, wrong key → **401, nothing stored**, counted in the same rejected-request throttle as the Meta webhook (20 per address per 10 min, then 429 before the body is read).
 3. Found → `storeWebhook('google', raw, payload)` with `external_id = sha256:<hex of body>`; set `webhook_events.project_id` from the integration; enqueue `webhook.process` with `singletonKey = webhookEventId`; answer 200 (an empty body).
 4. A queue failure answers 500 so Google retries; a duplicate already processed is not queued again (same rule as F3a).
@@ -244,7 +244,7 @@ Transitions are bell + alert-email events by F14a (no PII: platform, client name
 
 | Step | What | Owner | Phase |
 |---|---|---|---|
-| 1 | `contracts:` commit (§2) + index migration (§3.1) | Alex | 1 |
+| 1 | `contracts:` commit (§2) | Alex | 1 |
 | 2 | Webhook dispatcher + OAuth callback + `state` (§3.2–§3.4) | Alex | 1 |
 | 3 | Google S1–S3 on fixtures (D13) | John | 1 |
 | 4 | Meta S1–S4 on fixtures and the testing tool (D15–16) | Alex | 1 |
@@ -259,3 +259,20 @@ Ad spend and campaign management; Click-to-WhatsApp tags; Google Ads offline con
 ## 12 · Things I could not confirm from the repo (⚑ summary)
 
 Exact Graph error codes for a deleted lead and a revoked token; the exact scope list Meta requires today; whether Page tokens from a long-lived user token still never expire; the testing-tool dummy-value marker; where Google puts `google_key` and the exact payload field names. Each is flagged inline and must be checked against the platform's current docs on the day the step is built, as F3a did, and the fixture recorded from the real response.
+
+## 13 · As built (2026-11-28, phase 1)
+
+What shipped, and where it differs from the plan above.
+
+| Plan | As built |
+|---|---|
+| Index migration on `integration_tokens(account_ref)` | **Dropped.** The Google key hash lives in a `lead_forms` row (`gk:<sha256>`), which the public lookup policy already allows (§3.1). No migration |
+| Route a Meta lead by form, fall back to Page | Form only: `integration_tokens` cannot be read before the project is known |
+| Page token sealed alone | Sealed together with the Page name (`{t, n}`), so the hub can show the name; only the token is secret |
+| `LeadSource` `ads_role_missing` reason | Not produced: without the Ads API there is no call that can tell. Google admin rights show up when the person adds the webhook in Google Ads |
+| Mapping defaults from the form's questions | Meta: questions are fetched when a form is saved. Google: the form and its columns appear with the first lead, and new columns are added as custom answers |
+| Webhook dispatcher | `worker/jobs/webhook-process.ts`. A WhatsApp delivery (`object: whatsapp_business_account`) is **left unprocessed** for F3b to claim; nothing else about WhatsApp changed |
+| Health | `metaHealth` and `googleHealth` exist and are tested; the `integration.health` job (F14a) does not call them yet |
+| Meta `created_time` | Found while testing: Meta writes `+0000`, which Zod's datetime refuses. Normalised in `receivedAtOf` |
+
+Phase 2 is unchanged: App Review and a real ad for Meta, a real lead form per type for Google, then `release: 'live'` in `hub/registry.ts`.
