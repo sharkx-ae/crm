@@ -64,13 +64,6 @@
       "when": 1795805727868,
       "tag": "0008_f8a_stage_unique",
       "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1795888835722,
-      "tag": "0009_jazzy_roland_deschain",
-      "breakpoints": true
     }
   ]
 }

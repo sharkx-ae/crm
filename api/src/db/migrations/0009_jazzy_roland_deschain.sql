@@ -1,1 +1,0 @@
-CREATE INDEX "integration_tokens_account_ref_idx" ON "integration_tokens" USING btree ("account_ref");
