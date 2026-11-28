@@ -2,18 +2,22 @@ import type { RecordMessageInput } from '../../contracts/functions.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import type { ObjectContext, ObjectResult } from '../webhooks/dispatch.ts';
+import { processHistoryChange } from './history.ts';
 import {
   type Counts,
   type NormalizedMessage,
   type ParsedMessages,
   parseEchoesChange,
   parseEnvelope,
+  parseHistoryChange,
   parseMessagesChange,
+  parseStateSync,
   phoneNumberIdOf,
   type WaChange,
 } from './payload.ts';
 import { type RecordOutcome, recordMessageTx } from './record-message.ts';
 import { type RoutedNumber, routeByPhoneNumberId } from './route-number.ts';
+import { applyStateSync } from './state-sync.ts';
 
 // F3b (plan §5.2): the `whatsapp_business_account` handler of `webhook.process`. One stored row → its changes → one
 // transaction per unit (a message), each idempotent on the WhatsApp message id, so a retry re-runs the whole row and
@@ -125,7 +129,9 @@ export async function processWhatsappPayload(
     const ctx = { receivedAt: hooks.receivedAt };
     switch (change.field) {
       case 'messages':
-      case 'smb_message_echoes': {
+      case 'smb_message_echoes':
+      case 'history':
+      case 'smb_app_state_sync': {
         const number = await route(change);
         if (!number) {
           errors.add('unknown_number');
@@ -134,12 +140,31 @@ export async function processWhatsappPayload(
         }
         if (change.field === 'messages') {
           await messages(number, parseMessagesChange(change.value, ctx), 'messages', 'customer');
-        } else {
+        } else if (change.field === 'smb_message_echoes') {
           await messages(number, parseEchoesChange(change.value, ctx), 'echoes', 'app');
+        } else if (change.field === 'history') {
+          const parsed = parseHistoryChange(change.value, ctx);
+          merge('history', parsed.ignored);
+          skipped += Object.values(parsed.skipped).reduce((a, b) => a + b, 0);
+          const out = await processHistoryChange(number, parsed, {
+            record,
+            heartbeat: hooks.heartbeat,
+          });
+          if (out.projectId) projectIds.add(out.projectId);
+          for (const e of out.errors) errors.add(e);
+          for (const [k, v] of Object.entries(out.counts)) bump(k, v);
+          skipped += out.skipped;
+        } else {
+          const parsed = parseStateSync(change.value);
+          merge('state_sync', parsed.ignored);
+          skipped += Object.values(parsed.skipped).reduce((a, b) => a + b, 0);
+          const out = await applyStateSync(number, parsed, hooks.heartbeat);
+          if (out.projectId) projectIds.add(out.projectId);
+          for (const [k, v] of Object.entries(out.counts)) bump(k, v);
         }
         break;
       }
-      // History, contact names and account health are built in later steps (T8, T10); until then they are counted.
+      // Account health is built in a later step (T10); until then it is counted.
       default:
         bump(`ignored_${safeName(change.field)}`);
     }
