@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app.ts';
@@ -142,10 +142,7 @@ describe('website form', () => {
     expect(leads[0]?.source).toBe('website');
   });
 
-  it('drops a honeypot, a wrong origin and an unknown key without a lead', async () => {
-    const before = await withSystem(w.a.projectId, (tx) =>
-      tx.select({ id: s.leads.id }).from(s.leads),
-    );
+  it('keeps a real company_website and drops only the snippet honeypot', async () => {
     const start = await app.inject({
       method: 'POST',
       url: `/projects/${w.a.projectId}/integrations/website/connect`,
@@ -153,17 +150,46 @@ describe('website form', () => {
       headers: asSession(manager),
     });
     const key = start.json().snippet.key as string;
-    const ip = freshIp();
-    const headers = internal({ origin: 'http://other.test', 'x-client-ip': ip });
+    const real = {
+      name: 'Ada',
+      email: 'ada-site@clinic.test',
+      company_website: 'https://ada.example',
+    };
+    const kept = await postForm(
+      key,
+      real,
+      internal({ origin: 'http://clinic.test', 'x-client-ip': freshIp() }),
+    );
+    expect(kept.json()).toEqual({ ok: true });
+    const leads = await withSystem(w.a.projectId, (tx) =>
+      tx
+        .select()
+        .from(s.leads)
+        .where(eq(s.leads.externalId, sha256(JSON.stringify(real)))),
+    );
+    expect(leads).toHaveLength(1);
+    expect(leads[0]?.answers).toMatchObject({ company_website: 'https://ada.example' });
+    const hubRow = await withSystem(w.a.projectId, (tx) =>
+      tx
+        .select({ lastDataAt: s.integrations.lastDataAt })
+        .from(s.integrations)
+        .where(eq(s.integrations.platform, 'website')),
+    );
+    expect(hubRow[0]?.lastDataAt).toBeInstanceOf(Date);
+
+    const before = await withSystem(w.a.projectId, (tx) =>
+      tx.select({ id: s.leads.id }).from(s.leads),
+    );
+    const headers = internal({ origin: 'http://other.test', 'x-client-ip': freshIp() });
     expect(
       (
         await postForm(
           key,
-          { name: 'X', company_website: 'spam' },
+          { name: 'Spam', sharkx_hp: 'http://spam.example' },
           { ...headers, origin: 'http://clinic.test' },
         )
-      ).statusCode,
-    ).toBe(200);
+      ).json(),
+    ).toEqual({ ok: true });
     expect((await postForm(key, { name: 'Y' }, headers)).statusCode).toBe(200);
     expect((await postForm('no-such-key', { name: 'Z' }, headers)).statusCode).toBe(200);
     const direct = await app.inject({
@@ -179,6 +205,9 @@ describe('website form', () => {
   });
 
   it('the 31st post from one address stores nothing', async () => {
+    // The limiter is a fixed window and allows a second burst across the boundary. Stay inside one window.
+    const remain = 60_000 - (Date.now() % 60_000);
+    if (remain < 15_000) await new Promise((resolve) => setTimeout(resolve, remain + 50));
     const start = await app.inject({
       method: 'POST',
       url: `/projects/${w.b.projectId}/integrations/website/connect`,
@@ -408,6 +437,18 @@ describe('hub and bell', () => {
     const kinds = (list.json().items as { kind: string }[]).map((i) => i.kind);
     expect(kinds).not.toContain('task_due');
     expect(kinds).toContain('new_lead');
+    const pending = await withSystem(w.a.projectId, (tx) =>
+      tx
+        .select({ id: s.notifications.id })
+        .from(s.notifications)
+        .where(
+          and(
+            eq(s.notifications.userId, clientId),
+            isNull(s.notifications.readAt),
+            inArray(s.notifications.kind, ['connection_issue', 'new_lead', 'new_message']),
+          ),
+        ),
+    );
     const marked = await app.inject({
       method: 'POST',
       url: '/notifications/read',
@@ -415,7 +456,15 @@ describe('hub and bell', () => {
       headers: asSession(client),
     });
     expect(marked.statusCode).toBe(200);
-    expect(marked.json().marked).toBeGreaterThanOrEqual(1);
+    expect(marked.json().marked).toBe(pending.length);
+    const untouched = await withSystem(w.a.projectId, (tx) =>
+      tx
+        .select({ readAt: s.notifications.readAt })
+        .from(s.notifications)
+        .where(eq(s.notifications.userId, other.id)),
+    );
+    expect(untouched.length).toBeGreaterThan(0);
+    expect(untouched.every((row) => row.readAt === null)).toBe(true);
   });
 });
 
@@ -464,6 +513,46 @@ describe('stages and the board', () => {
     const second = changes[1];
     expect(second && (second.data as { fromStageId: string }).fromStageId).toBe(visit);
 
+    const onto = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.a.projectId}/leads/${w.a.leadId}/stage`,
+      payload: { projectId: w.a.projectId, stageId: visit },
+      headers: asSession(manager),
+    });
+    expect(onto.json().changed).toBe(true);
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/projects/${w.a.projectId}/stages/${visit}`,
+      payload: { projectId: w.a.projectId, moveTo: w.a.stageId },
+      headers: asSession(manager),
+    });
+    expect(removed.statusCode).toBe(200);
+    const parked = await withSystem(w.a.projectId, (tx) =>
+      tx.select({ stageId: s.leads.stageId }).from(s.leads).where(eq(s.leads.id, w.a.leadId)),
+    );
+    expect(parked[0]?.stageId).toBe(w.a.stageId);
+    const orphans = await withSystem(w.a.projectId, (tx) =>
+      tx.select({ id: s.leads.id }).from(s.leads).where(isNull(s.leads.stageId)),
+    );
+    expect(orphans).toHaveLength(0);
+    const via = await withSystem(w.a.projectId, (tx) =>
+      tx
+        .select({ data: s.leadEvents.data })
+        .from(s.leadEvents)
+        .where(eq(s.leadEvents.leadId, w.a.leadId)),
+    );
+    expect(via.some((event) => (event.data as { via?: string }).via === 'stage_deleted')).toBe(
+      true,
+    );
+    const last = await app.inject({
+      method: 'DELETE',
+      url: `/projects/${w.a.projectId}/stages/${w.a.stageId}`,
+      payload: { projectId: w.a.projectId },
+      headers: asSession(manager),
+    });
+    expect(last.statusCode).toBe(409);
+    expect(last.json().error.details.reason).toBe('last_stage');
+
     const denied = await app.inject({
       method: 'GET',
       url: `/projects/${w.a.projectId}/stages`,
@@ -484,5 +573,99 @@ describe('stages and the board', () => {
       headers: asSession(client),
     });
     expect(move.statusCode).toBe(403);
+  });
+
+  it('adds two stages at the same time with different positions', async () => {
+    const [alpha, beta] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: `/projects/${w.b.projectId}/stages`,
+        payload: { projectId: w.b.projectId, name: 'Alpha' },
+        headers: asSession(manager),
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/projects/${w.b.projectId}/stages`,
+        payload: { projectId: w.b.projectId, name: 'Beta' },
+        headers: asSession(manager),
+      }),
+    ]);
+    expect(alpha.statusCode).toBe(200);
+    expect(beta.statusCode).toBe(200);
+    expect(alpha.json().position).not.toBe(beta.json().position);
+  });
+});
+
+describe('a client of A does not see project B', () => {
+  const foreign = () => w.b.projectId;
+
+  it('gets 404 on the new route groups', async () => {
+    const projectId = foreign();
+    const calls: Promise<{ statusCode: number }>[] = [
+      app.inject({
+        method: 'GET',
+        url: `/projects/${projectId}/stages`,
+        headers: asSession(client),
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/stages`,
+        payload: { projectId, name: 'Nope' },
+        headers: asSession(client),
+      }),
+      app.inject({
+        method: 'GET',
+        url: `/projects/${projectId}/pipeline`,
+        headers: asSession(client),
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/leads/${w.b.leadId}/stage`,
+        payload: { projectId, stageId: w.b.stageId },
+        headers: asSession(client),
+      }),
+      app.inject({
+        method: 'GET',
+        url: `/projects/${projectId}/integrations`,
+        headers: asSession(client),
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/integrations/website/connect`,
+        payload: { projectId },
+        headers: asSession(client),
+      }),
+      app.inject({
+        method: 'PUT',
+        url: `/projects/${projectId}/forms/origins`,
+        payload: { projectId, origins: ['https://clinic.example'] },
+        headers: asSession(client),
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/forms/rotate`,
+        payload: { projectId },
+        headers: asSession(client),
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/csv-imports`,
+        payload: 'name,phone\nAda,+971501110009\n',
+        headers: { ...asSession(client), 'content-type': 'text/csv' },
+      }),
+      app.inject({
+        method: 'GET',
+        url: `/notifications?projectId=${projectId}`,
+        headers: asSession(client),
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/notifications/read',
+        payload: { projectId },
+        headers: asSession(client),
+      }),
+    ];
+    const results = await Promise.all(calls);
+    for (const res of results) expect(res.statusCode).toBe(404);
   });
 });

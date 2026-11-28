@@ -75,6 +75,7 @@ function expectLeadPost(posts: Post[]): void {
   expect(JSON.parse(post.body)).toMatchObject({
     email: 'ada@clinic.test',
     name: 'Ada',
+    company_website: 'https://ada.example',
     utm_source: 'ad',
     utm_medium: 'cpc',
     gclid: 'g1',
@@ -85,6 +86,7 @@ function expectLeadPost(posts: Post[]): void {
 const FORM = `<form id="contact" action="/thanks">
   <input name="name" value="Ada">
   <input name="email" value="ada@clinic.test">
+  <input name="company_website" value="https://ada.example">
   <button type="submit">Send</button>
 </form>`;
 
@@ -122,10 +124,32 @@ describe('website snippet', () => {
     const email = dom.window.document.createElement('input');
     email.name = 'email';
     email.value = 'ada@clinic.test';
-    form.append(name, email);
+    const site = dom.window.document.createElement('input');
+    site.name = 'company_website';
+    site.value = 'https://ada.example';
+    form.append(name, email, site);
     dom.window.document.body.append(form);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(await submit(form)).toBe(true);
     expectLeadPost(posts);
+  });
+
+  it('sends a filled snippet honeypot and keeps the page company_website field', async () => {
+    const { dom, posts } = await openPage(
+      `<!doctype html><html><body>${FORM}${SCRIPT}</body></html>`,
+    );
+    const form = dom.window.document.querySelector('#contact');
+    if (!(form instanceof dom.window.HTMLFormElement)) throw new Error('missing form');
+    const hp = form.querySelector('[data-sharkx-hp="1"]');
+    if (!(hp instanceof dom.window.HTMLInputElement)) throw new Error('missing honeypot');
+    expect(hp.name).toBe('sharkx_hp');
+    hp.value = 'bot';
+    expect(await submit(form)).toBe(true);
+    const post = posts[0];
+    if (!post) throw new Error('missing post');
+    expect(JSON.parse(post.body)).toMatchObject({
+      company_website: 'https://ada.example',
+      sharkx_hp: 'bot',
+    });
   });
 });
