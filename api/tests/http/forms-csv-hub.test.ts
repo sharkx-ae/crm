@@ -133,7 +133,10 @@ describe('website form', () => {
     );
     expect(res.json()).toEqual({ ok: true });
     const leads = await withSystem(w.a.projectId, (tx) =>
-      tx.select().from(s.leads).where(eq(s.leads.externalId, sha256(JSON.stringify(body)))),
+      tx
+        .select()
+        .from(s.leads)
+        .where(eq(s.leads.externalId, sha256(JSON.stringify(body)))),
     );
     expect(leads).toHaveLength(1);
     expect(leads[0]?.source).toBe('website');
@@ -295,6 +298,40 @@ describe('csv import', () => {
     expect(leadsAfter).toHaveLength(leadsBefore.length);
     const again = await withSystem(w.a.projectId, (tx) => tx.select().from(csvImports));
     expect(again.length).toBe(before + 1);
+  });
+
+  it('lets a client of the project stage and start an import without receiving rows', async () => {
+    const file = 'name,phone\nAda,+971501110001\nSECRET-ROW-CELL,+971501110002\n';
+    const staged = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.a.projectId}/csv-imports`,
+      payload: file,
+      headers: { ...asSession(client), 'content-type': 'text/csv' },
+    });
+    expect(staged.statusCode).toBe(200);
+    const stage = staged.json();
+    expect(stage.rowCount).toBe(2);
+    expect(stage.rows).toBeUndefined();
+    expect(JSON.stringify(stage)).not.toContain('SECRET-ROW-CELL');
+
+    const started = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.a.projectId}/csv-imports/${stage.uploadId}/start`,
+      payload: { projectId: w.a.projectId, mapping: { name: 'name', phone: 'phone' } },
+      headers: asSession(client),
+    });
+    expect(started.statusCode).toBe(200);
+    expect(started.json().status).toBe('running');
+    expect(started.json().rows).toBeUndefined();
+    expect(JSON.stringify(started.json())).not.toContain('SECRET-ROW-CELL');
+
+    const foreign = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.b.projectId}/csv-imports`,
+      payload: file,
+      headers: { ...asSession(client), 'content-type': 'text/csv' },
+    });
+    expect(foreign.statusCode).toBe(404);
   });
 });
 

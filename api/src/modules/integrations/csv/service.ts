@@ -95,7 +95,9 @@ export async function stageCsv(
   assertCan(session, 'integration.manage', projectId);
   const parsed = parseCsv(raw);
   const suggested = suggestMapping(parsed.headers);
-  return withTenant(session, async (tx) => {
+  // csv_imports is client_access none. A client may import (integration.manage) but withTenant
+  // cannot write this table. withSystem after the check; the response never includes the rows.
+  return withSystem(projectId, async (tx) => {
     const [row] = await tx
       .insert(csvImports)
       .values({
@@ -133,7 +135,8 @@ export async function beginCsv(
   enqueue: typeof enqueueFn,
 ): Promise<CsvImportResponse> {
   assertCan(session, 'integration.manage', projectId);
-  const response = await withTenant(session, async (tx) => {
+  // Same as stageCsv: the client is allowed to start, and the table is staff-or-system only.
+  const response = await withSystem(projectId, async (tx) => {
     const [row] = await tx
       .select()
       .from(csvImports)
