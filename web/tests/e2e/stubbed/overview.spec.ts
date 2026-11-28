@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { FIXTURE } from '../support/fixtures.ts';
+import { at, localeEnabled } from '../support/locales.ts';
 
 // F13a on the stubbed api: the staff and client Overview, the empty client, the agency view's zone labels, and the
 // 1440/360 EN/AR screenshots.
@@ -11,7 +12,7 @@ const SIZES = [
 ] as const;
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/en/login');
+  await page.goto('/login');
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(FIXTURE.password);
   await page.locator('form button[type="submit"]').click();
@@ -26,7 +27,7 @@ test('staff: five tiles, leads per day with its peak, sources folded into Other'
   page,
 }) => {
   await signIn(page, 'admin@example.test');
-  await page.goto(`/en/p/${lumiere}/overview`);
+  await page.goto(`/p/${lumiere}/overview`);
   const main = page.locator('main');
   for (const label of [
     'Leads (30 days)',
@@ -58,7 +59,7 @@ test('staff: five tiles, leads per day with its peak, sources folded into Other'
 
 test('staff: a client without leads shows dashes and the empty states', async ({ page }) => {
   await signIn(page, 'admin@example.test');
-  await page.goto(`/en/p/${pearl}/overview`);
+  await page.goto(`/p/${pearl}/overview`);
   const main = page.locator('main');
   await expect(main.getByRole('img', { name: 'No data yet' })).toHaveCount(3);
   await expect(main.getByText('Last 30 days', { exact: true }).first()).toBeVisible();
@@ -70,7 +71,7 @@ test('client: six tiles, the waiting card with inline marks, and no agency view'
   page,
 }) => {
   await signIn(page, 'client@example.test');
-  await expect(page).toHaveURL(new RegExp(`/en/p/${lumiere}/overview$`));
+  await expect(page).toHaveURL(new RegExp(`/p/${lumiere}/overview$`));
   const main = page.locator('main');
   await expect(main.getByText('Waiting for review', { exact: true }).first()).toBeVisible();
 
@@ -99,13 +100,13 @@ test('client: six tiles, the waiting card with inline marks, and no agency view'
   await expect(page).toHaveURL(/\/leads\?tab=unreviewed&lead=/);
   await expect(page.getByRole('dialog')).toBeVisible();
 
-  await page.goto('/en/clients');
+  await page.goto('/clients');
   await expect(page.getByRole('heading', { name: 'We could not find that page' })).toBeVisible();
 });
 
 test("agency view: each client's time zone is labelled", async ({ page }) => {
   await signIn(page, 'admin@example.test');
-  await page.goto('/en/clients');
+  await page.goto('/clients');
   // Scoped to each client's own row: other specs add clients to the shared fake api, some in the same city.
   await expect(page.getByRole('link', { name: 'Open Lumière Aesthetics' })).toContainText(
     'Dubai, Aesthetic clinic · GST',
@@ -117,33 +118,36 @@ test("agency view: each client's time zone is labelled", async ({ page }) => {
 
 for (const size of SIZES) {
   for (const lang of ['en', 'ar'] as const) {
-    test(`overview screens ${size.name} ${lang}`, async ({ page }) => {
-      await page.setViewportSize({ width: size.width, height: size.height });
-      const shot = async (screen: string) => {
-        expect(await noSideScroll(page)).toBe(true);
-        await page.screenshot({
-          path: `test-results/screens/f13a-${screen}-${size.name}-${lang}.png`,
-          fullPage: true,
-        });
-      };
+    (localeEnabled(lang) ? test : test.skip)(
+      `overview screens ${size.name} ${lang}`,
+      async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        const shot = async (screen: string) => {
+          expect(await noSideScroll(page)).toBe(true);
+          await page.screenshot({
+            path: `test-results/screens/f13a-${screen}-${size.name}-${lang}.png`,
+            fullPage: true,
+          });
+        };
 
-      await signIn(page, 'admin@example.test');
-      await page.goto(`/${lang}/p/${lumiere}/overview`);
-      const plot = page.locator('svg[data-chart="bars"]:visible');
-      await expect(plot).toBeVisible();
-      // The time axis stays left to right in Arabic too.
-      await expect(plot.locator('xpath=..')).toHaveAttribute('dir', 'ltr');
-      await shot('staff');
+        await signIn(page, 'admin@example.test');
+        await page.goto(at(`/p/${lumiere}/overview`, lang));
+        const plot = page.locator('svg[data-chart="bars"]:visible');
+        await expect(plot).toBeVisible();
+        // The time axis stays left to right in Arabic too.
+        await expect(plot.locator('xpath=..')).toHaveAttribute('dir', 'ltr');
+        await shot('staff');
 
-      await page.goto(`/${lang}/clients`);
-      await expect(page.getByRole('table')).toBeVisible();
-      await shot('agency');
+        await page.goto(at(`/clients`, lang));
+        await expect(page.getByRole('table')).toBeVisible();
+        await shot('agency');
 
-      await page.context().clearCookies();
-      await signIn(page, 'client@example.test');
-      await page.goto(`/${lang}/p/${lumiere}/overview`);
-      await expect(page.locator('svg[data-chart="bars"]:visible')).toBeVisible();
-      await shot('client');
-    });
+        await page.context().clearCookies();
+        await signIn(page, 'client@example.test');
+        await page.goto(at(`/p/${lumiere}/overview`, lang));
+        await expect(page.locator('svg[data-chart="bars"]:visible')).toBeVisible();
+        await shot('client');
+      },
+    );
   }
 }

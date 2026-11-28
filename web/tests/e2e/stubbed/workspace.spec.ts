@@ -5,11 +5,11 @@ import { FIXTURE } from '../support/fixtures.ts';
 const { lumiere } = FIXTURE.ids;
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/en/login');
+  await page.goto('/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(FIXTURE.password);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page).toHaveURL(/\/en\/code$/);
+  await expect(page).toHaveURL(/\/code$/);
   await page.getByLabel('Digit 1 of 6').fill(FIXTURE.code);
   await expect(page).not.toHaveURL(/\/code$/);
 }
@@ -32,7 +32,7 @@ test('clients home: KPI strip, one row per client, search, row opens the client'
   page,
 }) => {
   await signIn(page, 'admin@example.test');
-  await expect(page).toHaveURL(/\/en\/clients$/);
+  await expect(page).toHaveURL(/\/clients$/);
   await expect(page.getByText('Connections to fix')).toBeVisible();
   const table = page.getByRole('table', { name: 'Clients' });
   await expect(table.getByRole('link', { name: 'Open Lumière Aesthetics' })).toBeVisible();
@@ -46,7 +46,7 @@ test('clients home: KPI strip, one row per client, search, row opens the client'
 
   await page.getByPlaceholder('Find a client').fill('');
   await page.getByRole('link', { name: 'Open Lumière Aesthetics' }).click();
-  await expect(page).toHaveURL(new RegExp(`/en/p/${lumiere}/overview$`));
+  await expect(page).toHaveURL(new RegExp(`/p/${lumiere}/overview$`));
 });
 
 test('add client: the mockup four fields, and the button waits for them', async ({ page }) => {
@@ -69,20 +69,20 @@ test('add client: the mockup four fields, and the button waits for them', async 
 
 test('a manager has no Add client and no Team item', async ({ page }) => {
   await signIn(page, 'manager-fr@example.test');
-  await page.goto('/en/clients');
+  await page.goto('/clients');
   await expect(page.getByRole('table', { name: 'Clients' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add client' })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
     'Clients',
   ]);
-  await page.goto('/en/team');
+  await page.goto('/team');
   await expect(page.getByRole('heading', { name: 'We could not find that page' })).toBeVisible();
 });
 
 test('team lists the managers with an invite button', async ({ page }) => {
   await signIn(page, 'admin@example.test');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Team' }).click();
-  await expect(page).toHaveURL(/\/en\/team$/);
+  await expect(page).toHaveURL(/\/team$/);
   await expect(page.getByRole('table', { name: 'Users' }).getByText('Rami Haddad')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Invite manager' })).toBeVisible();
 });
@@ -93,8 +93,8 @@ test('client users: settings opens on its tab; invite, disable and enable a clie
   // A fresh email each run: the fake api keeps who it invited.
   const email = `reception-${Date.now().toString(36)}@lumiere.test`;
   await signIn(page, 'manager-fr@example.test');
-  await page.goto(`/en/p/${lumiere}/settings`);
-  await expect(page).toHaveURL(new RegExp(`/en/p/${lumiere}/settings/client-users$`));
+  await page.goto(`/p/${lumiere}/settings`);
+  await expect(page).toHaveURL(new RegExp(`/p/${lumiere}/settings/client-users$`));
   await expect(page.getByRole('link', { name: 'Client users' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -129,10 +129,10 @@ test('client users: settings opens on its tab; invite, disable and enable a clie
 
 test('business hours: a closing time before opening blocks Save', async ({ page }) => {
   await signIn(page, 'admin@example.test');
-  await page.goto(`/en/p/${lumiere}/settings`);
-  await expect(page).toHaveURL(new RegExp(`/en/p/${lumiere}/settings/client-users$`));
+  await page.goto(`/p/${lumiere}/settings`);
+  await expect(page).toHaveURL(new RegExp(`/p/${lumiere}/settings/client-users$`));
   await page.getByRole('link', { name: 'Business hours' }).click();
-  await expect(page).toHaveURL(new RegExp(`/en/p/${lumiere}/settings/hours$`));
+  await expect(page).toHaveURL(new RegExp(`/p/${lumiere}/settings/hours$`));
   await expect(page.getByRole('link', { name: 'Business hours' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -152,7 +152,7 @@ test.describe('360 px', () => {
   test('clients home and hours have no horizontal page scroll', async ({ page }) => {
     await signIn(page, 'admin@example.test');
     expect(await noSideScroll(page)).toBe(true);
-    await page.goto(`/en/p/${lumiere}/settings/hours`);
+    await page.goto(`/p/${lumiere}/settings/hours`);
     await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
   });
@@ -168,7 +168,7 @@ test('a new client shows in the switcher straight away, without a reload', async
   await dialog.getByLabel('Industry').fill('Dental clinic');
   await dialog.getByLabel('Email').fill('owner@marina.test');
   await dialog.getByRole('button', { name: 'Create client' }).click();
-  await expect(page).toHaveURL(/\/en\/p\/[0-9a-f-]{36}\/overview$/);
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/overview$/);
   // The switcher names the open client, and its menu lists the new one: no page reload happened in between.
   const switcher = page.getByRole('button', { name: new RegExp(name) });
   await expect(switcher).toBeVisible();
@@ -179,6 +179,6 @@ test('a new client shows in the switcher straight away, without a reload', async
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Overview' })
     .click();
-  await page.goto('/en/clients');
+  await page.goto('/clients');
   await expect(page.getByRole('link', { name: `Open ${name}` })).toBeVisible();
 });

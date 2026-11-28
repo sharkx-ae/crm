@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { FIXTURE } from '../support/fixtures.ts';
+import { at, localeEnabled } from '../support/locales.ts';
 
 // UI polish review set (before/after): login, code, Clients home, Overview (staff and client), Leads page 2,
 // Contacts, an open Select, and a visible toast; 1440 and 360, EN and AR. Saved to
@@ -12,7 +13,7 @@ const SIZES = [
 ] as const;
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/en/login');
+  await page.goto('/login');
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(FIXTURE.password);
   await page.locator('form button[type="submit"]').click();
@@ -22,7 +23,7 @@ async function signIn(page: Page, email: string) {
 
 for (const size of SIZES) {
   for (const lang of ['en', 'ar'] as const) {
-    test(`polish ${size.name} ${lang}`, async ({ page }) => {
+    (localeEnabled(lang) ? test : test.skip)(`polish ${size.name} ${lang}`, async ({ page }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: size.width, height: size.height });
       const shot = async (screen: string) => {
@@ -36,26 +37,26 @@ for (const size of SIZES) {
       };
 
       // Auth screens.
-      await page.goto(`/${lang}/login`);
+      await page.goto(at(`/login`, lang));
       await shot('login');
       await page.locator('#email').fill('client@example.test');
       await page.locator('#password').fill(FIXTURE.password);
       await page.locator('form button[type="submit"]').click();
-      await expect(page).toHaveURL(new RegExp(`/${lang}/code$`));
+      await expect(page).toHaveURL(new RegExp(at(`/code$`, lang)));
       await shot('code');
       await page.context().clearCookies();
 
       // Staff.
       await signIn(page, 'admin@example.test');
-      await page.goto(`/${lang}/clients`);
+      await page.goto(at(`/clients`, lang));
       await expect(page.getByRole('table')).toBeVisible();
       await shot('clients');
 
-      await page.goto(`/${lang}/p/${lumiere}/overview`);
+      await page.goto(at(`/p/${lumiere}/overview`, lang));
       await expect(page.locator('svg[data-chart="bars"]:visible').first()).toBeVisible();
       await shot('overview-staff');
 
-      await page.goto(`/${lang}/p/${lumiere}/leads?page=2`);
+      await page.goto(at(`/p/${lumiere}/leads?page=2`, lang));
       await expect(page.getByRole('table')).toBeVisible();
       await shot('leads-page2');
 
@@ -68,13 +69,13 @@ for (const size of SIZES) {
       await shot('select-open');
       await page.keyboard.press('Escape');
 
-      await page.goto(`/${lang}/p/${lumiere}/contacts`);
+      await page.goto(at(`/p/${lumiere}/contacts`, lang));
       await expect(page.getByRole('table')).toBeVisible();
       await shot('contacts');
 
       // A toast: a contact id that does not exist raises "no longer available".
       await page.goto(
-        `/${lang}/p/${lumiere}/contacts?contact=d1000000-0000-4000-8000-0000000000ff`,
+        at(`/p/${lumiere}/contacts?contact=d1000000-0000-4000-8000-0000000000ff`, lang),
       );
       await expect(page.locator('[role="status"]').first()).toBeVisible();
       await shot('toast');
@@ -82,7 +83,7 @@ for (const size of SIZES) {
 
       // Client.
       await signIn(page, 'client@example.test');
-      await page.goto(`/${lang}/p/${lumiere}/overview`);
+      await page.goto(at(`/p/${lumiere}/overview`, lang));
       await expect(page.locator('svg[data-chart="bars"]:visible').first()).toBeVisible();
       await shot('overview-client');
     });

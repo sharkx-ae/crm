@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { FIXTURE, LEAD_COUNT } from '../support/fixtures.ts';
+import { at, localeEnabled } from '../support/locales.ts';
 
 // F4b on the stubbed api: staff and client leads, the drawer, export, contacts, and the EN/AR screenshots.
 const { lumiere, sara } = FIXTURE.ids;
@@ -10,7 +11,7 @@ const SIZES = [
 ] as const;
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/en/login');
+  await page.goto('/login');
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(FIXTURE.password);
   await page.locator('form button[type="submit"]').click();
@@ -37,7 +38,7 @@ const noPageScroll = (page: Page) =>
 test('staff: filters, drawer, mark, assign, export and contacts', async ({ page }) => {
   test.setTimeout(60_000);
   await signIn(page, 'admin@example.test');
-  await page.goto(`/en/p/${lumiere}/leads`);
+  await page.goto(`/p/${lumiere}/leads`);
   await expect(page.getByRole('table', { name: 'Leads' })).toBeVisible();
 
   // Tabs carry the counts. All is first for staff, and 64 is the whole fixture.
@@ -111,7 +112,7 @@ test('staff: filters, drawer, mark, assign, export and contacts', async ({ page 
   await page.getByRole('option', { name: 'Rami Haddad' }).click();
   await expect(page.getByText('Assigned to Rami Haddad.', { exact: true })).toBeVisible();
 
-  await page.goto(`/en/p/${lumiere}/contacts`);
+  await page.goto(`/p/${lumiere}/contacts`);
   await expect(page.getByRole('table', { name: 'Contacts' })).toBeVisible();
   await page.getByRole('link', { name: 'Open Sara Al Noor' }).click();
   const contact = page.getByRole('dialog', { name: 'Sara Al Noor' });
@@ -127,7 +128,7 @@ test('staff: leads paging, page size, reload, filter reset, a page past the end,
 }) => {
   test.setTimeout(60_000);
   await signIn(page, 'admin@example.test');
-  await page.goto(`/en/p/${lumiere}/leads`);
+  await page.goto(`/p/${lumiere}/leads`);
   await range(page, '1–20 of 64');
   const nav = page.getByRole('navigation', { name: 'Pagination' });
   // Previous is dimmed on the first page; the current page is marked; compact numbers show 1 … 4.
@@ -173,19 +174,19 @@ test('staff: leads paging, page size, reload, filter reset, a page past the end,
   await expect(page).not.toHaveURL(/page=/);
 
   // A page past the end shows the last page and fixes the address.
-  await page.goto(`/en/p/${lumiere}/leads?page=99`);
+  await page.goto(`/p/${lumiere}/leads?page=99`);
   await expect(page).toHaveURL(/page=4/);
   await range(page, '61–64 of 64');
 
   // An old ?limit= link is ignored: the default page of 20.
-  await page.goto(`/en/p/${lumiere}/leads?limit=40`);
+  await page.goto(`/p/${lumiere}/leads?limit=40`);
   await range(page, '1–20 of 64');
 });
 
 test('staff: contacts paging and the search toolbar inside the card', async ({ page }) => {
   test.setTimeout(60_000);
   await signIn(page, 'admin@example.test');
-  await page.goto(`/en/p/${lumiere}/contacts`);
+  await page.goto(`/p/${lumiere}/contacts`);
   await expect(page.getByRole('table', { name: 'Contacts' })).toBeVisible();
   // The search is the toolbar of the flush card, not a box above it.
   const card = page
@@ -214,7 +215,7 @@ test('staff: contacts paging and the search toolbar inside the card', async ({ p
   await expect(page).not.toHaveURL(/page=/);
   await range(page, '1–10 of 28');
 
-  await page.goto(`/en/p/${lumiere}/contacts?page=99`);
+  await page.goto(`/p/${lumiere}/contacts?page=99`);
   await expect(page).toHaveURL(/page=2/);
   await range(page, '21–30 of 30');
 });
@@ -223,7 +224,7 @@ test('client: waiting tab first, inline mark, no staff chrome, contacts not foun
   page,
 }) => {
   await signIn(page, 'client@example.test');
-  await page.goto(`/en/p/${lumiere}/leads`);
+  await page.goto(`/p/${lumiere}/leads`);
   await expect(page.getByText(/leads waiting for your review/)).toBeVisible();
   await expect(page.getByRole('tab').first()).toHaveAccessibleName(/Waiting for review/);
   await expect(page.getByLabel('Owner')).toHaveCount(0);
@@ -245,68 +246,74 @@ test('client: waiting tab first, inline mark, no staff chrome, contacts not foun
   await expect(drawer.getByRole('heading', { name: 'Owner' })).toHaveCount(0);
   await expect(drawer.getByRole('heading', { name: 'Timeline' })).toHaveCount(0);
 
-  await page.goto(`/en/p/${lumiere}/contacts`);
+  await page.goto(`/p/${lumiere}/contacts`);
   await expect(page.getByRole('heading', { name: 'We could not find that page' })).toBeVisible();
 });
 
 for (const size of SIZES) {
   for (const lang of ['en', 'ar'] as const) {
-    test(`staff screens ${size.name} ${lang}`, async ({ page }) => {
-      await page.setViewportSize({ width: size.width, height: size.height });
-      await signIn(page, 'admin@example.test');
-      const shot = async (screen: string) => {
-        expect(await noPageScroll(page)).toBe(true);
-        await page.screenshot({
-          path: `test-results/screens/f4b-${screen}-${size.name}-${lang}.png`,
-        });
-      };
+    (localeEnabled(lang) ? test : test.skip)(
+      `staff screens ${size.name} ${lang}`,
+      async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await signIn(page, 'admin@example.test');
+        const shot = async (screen: string) => {
+          expect(await noPageScroll(page)).toBe(true);
+          await page.screenshot({
+            path: `test-results/screens/f4b-${screen}-${size.name}-${lang}.png`,
+          });
+        };
 
-      await page.goto(`/${lang}/p/${lumiere}/leads`);
-      await expect(page.getByRole('table', { name: 'Leads' })).toBeVisible();
-      await shot('leads');
+        await page.goto(at(`/p/${lumiere}/leads`, lang));
+        await expect(page.getByRole('table', { name: 'Leads' })).toBeVisible();
+        await shot('leads');
 
-      await page.goto(`/${lang}/p/${lumiere}/leads?lead=${sara}`);
-      const drawer = page.getByRole('dialog', { name: 'Sara Al Noor' });
-      await expect(drawer).toBeVisible();
-      if (size.width === 1440) {
-        const box = await drawer.boundingBox();
-        if (lang === 'ar') {
-          expect(box?.x ?? 999).toBeLessThan(8);
-          expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThan(size.width - 100);
-        } else {
-          expect(box?.x ?? 0).toBeGreaterThan(size.width - 530);
+        await page.goto(at(`/p/${lumiere}/leads?lead=${sara}`, lang));
+        const drawer = page.getByRole('dialog', { name: 'Sara Al Noor' });
+        await expect(drawer).toBeVisible();
+        if (size.width === 1440) {
+          const box = await drawer.boundingBox();
+          if (lang === 'ar') {
+            expect(box?.x ?? 999).toBeLessThan(8);
+            expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThan(size.width - 100);
+          } else {
+            expect(box?.x ?? 0).toBeGreaterThan(size.width - 530);
+          }
         }
-      }
-      await shot('drawer');
+        await shot('drawer');
 
-      await page.goto(`/${lang}/p/${lumiere}/contacts`);
-      await expect(page.getByRole('table', { name: 'Contacts' })).toBeVisible();
-      await shot('contacts');
-    });
+        await page.goto(at(`/p/${lumiere}/contacts`, lang));
+        await expect(page.getByRole('table', { name: 'Contacts' })).toBeVisible();
+        await shot('contacts');
+      },
+    );
 
-    test(`client screens ${size.name} ${lang}`, async ({ page }) => {
-      await page.setViewportSize({ width: size.width, height: size.height });
-      await signIn(page, 'client@example.test');
-      const shot = async (screen: string) => {
-        expect(await noPageScroll(page)).toBe(true);
-        await page.screenshot({
-          path: `test-results/screens/f4b-client-${screen}-${size.name}-${lang}.png`,
-        });
-      };
+    (localeEnabled(lang) ? test : test.skip)(
+      `client screens ${size.name} ${lang}`,
+      async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await signIn(page, 'client@example.test');
+        const shot = async (screen: string) => {
+          expect(await noPageScroll(page)).toBe(true);
+          await page.screenshot({
+            path: `test-results/screens/f4b-client-${screen}-${size.name}-${lang}.png`,
+          });
+        };
 
-      await page.goto(`/${lang}/p/${lumiere}/leads`);
-      await expect(page.getByText(/leads waiting for your review/)).toBeVisible();
-      await shot('leads');
+        await page.goto(at(`/p/${lumiere}/leads`, lang));
+        await expect(page.getByText(/leads waiting for your review/)).toBeVisible();
+        await shot('leads');
 
-      await page.goto(`/${lang}/p/${lumiere}/leads?lead=${sara}`);
-      const drawer = page.getByRole('dialog', { name: 'Sara Al Noor' });
-      await expect(drawer).toBeVisible();
-      await expect(drawer.getByRole('heading', { name: 'Timeline' })).toHaveCount(0);
-      if (size.width === 1440 && lang === 'ar') {
-        const box = await drawer.boundingBox();
-        expect(box?.x ?? 999).toBeLessThan(8);
-      }
-      await shot('drawer');
-    });
+        await page.goto(at(`/p/${lumiere}/leads?lead=${sara}`, lang));
+        const drawer = page.getByRole('dialog', { name: 'Sara Al Noor' });
+        await expect(drawer).toBeVisible();
+        await expect(drawer.getByRole('heading', { name: 'Timeline' })).toHaveCount(0);
+        if (size.width === 1440 && lang === 'ar') {
+          const box = await drawer.boundingBox();
+          expect(box?.x ?? 999).toBeLessThan(8);
+        }
+        await shot('drawer');
+      },
+    );
   }
 }
