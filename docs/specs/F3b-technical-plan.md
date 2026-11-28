@@ -7,7 +7,11 @@ Rules this plan keeps: no new dependency (Node `crypto`, `fetch`, existing `libp
 
 ---
 
-## NEEDS USER ANSWER (recommendation first; none blocks T0 to T4)
+## DECIDED 28 Nov 2026: every recommendation below was accepted by the user (Q1 to Q9). Build exactly as recommended.
+
+Q9 status: F14b, F7 and F8a are already on `origin/master` (local `master` equals it as of 28 Nov); the sentence "12 commits ahead" in the header is out of date. The missing `0008_snapshot.json` check in T0 still applies.
+
+## Questions that were open (recommendation first; none blocks T0 to T4)
 
 | # | Question | Recommendation | Rejected alternative |
 |---|---|---|---|
