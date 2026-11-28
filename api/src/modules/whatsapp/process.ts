@@ -1,0 +1,151 @@
+import type { RecordMessageInput } from '../../contracts/functions.ts';
+import { AppError, reportError } from '../../lib/errors/index.ts';
+import { withSystem } from '../../lib/tenant/index.ts';
+import type { ObjectContext, ObjectResult } from '../webhooks/dispatch.ts';
+import {
+  type Counts,
+  type NormalizedMessage,
+  type ParsedMessages,
+  parseEchoesChange,
+  parseEnvelope,
+  parseMessagesChange,
+  phoneNumberIdOf,
+  type WaChange,
+} from './payload.ts';
+import { type RecordOutcome, recordMessageTx } from './record-message.ts';
+import { type RoutedNumber, routeByPhoneNumberId } from './route-number.ts';
+
+// F3b (plan §5.2): the `whatsapp_business_account` handler of `webhook.process`. One stored row → its changes → one
+// transaction per unit (a message), each idempotent on the WhatsApp message id, so a retry re-runs the whole row and
+// finished units count as duplicates. Routing is per change (one POST can carry several numbers): messages, echoes,
+// history and state sync by `metadata.phone_number_id`. Nothing is created for an unknown number.
+//
+// Nothing here logs or returns a phone number, a name or a message body: only reason codes and integer counts.
+
+export type ProcessHooks = ObjectContext & {
+  /** Test seam: replaces the recorder, to prove a failing unit leaves the earlier ones committed. */
+  record?: typeof recordMessageTx;
+};
+
+const safeName = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z_]/g, '')
+    .slice(0, 40) || 'field';
+
+export async function processWhatsappPayload(
+  payload: unknown,
+  hooks: ProcessHooks,
+): Promise<ObjectResult> {
+  const record = hooks.record ?? recordMessageTx;
+  const env = parseEnvelope(payload);
+  if (!env.ok) return { projectIds: [], errors: ['bad_envelope'], counts: {} };
+
+  const projectIds = new Set<string>();
+  const errors = new Set<string>();
+  const counts: Counts = {};
+  const bump = (key: string, n = 1): void => {
+    if (n > 0) counts[key] = (counts[key] ?? 0) + n;
+  };
+  const merge = (into: string, from: Counts): void => {
+    for (const [k, v] of Object.entries(from)) bump(`${into}_${k}`, v);
+  };
+  let skipped = env.skippedEntries;
+  const cache = new Map<string, RoutedNumber | null>();
+
+  async function route(change: WaChange): Promise<RoutedNumber | null> {
+    const id = phoneNumberIdOf(change.value);
+    if (!id) return null;
+    if (!cache.has(id)) cache.set(id, (await routeByPhoneNumberId(id))[0] ?? null);
+    return cache.get(id) ?? null;
+  }
+
+  /** One message = one transaction. The lease is extended after each, and the new-lead bell goes out after the commit. */
+  async function unit(
+    number: RoutedNumber,
+    m: NormalizedMessage,
+    origin: RecordMessageInput['origin'],
+  ): Promise<void> {
+    let out: RecordOutcome;
+    try {
+      out = await withSystem(number.projectId, (tx) =>
+        record(
+          tx,
+          {
+            projectId: number.projectId,
+            numberId: number.numberId,
+            waMessageId: m.waMessageId,
+            direction: m.direction,
+            customerPhone: m.customerPhone,
+            ts: m.ts,
+            type: m.type,
+            text: m.text ?? undefined,
+            origin,
+          },
+          { contactName: m.contactName },
+        ),
+      );
+    } catch (err) {
+      // The number or client vanished between routing and writing, or the item is not a valid message: skip it. Anything
+      // else (the database) aborts the row so the queue retries it.
+      if (err instanceof AppError && (err.code === 'NOT_FOUND' || err.code === 'VALIDATION')) {
+        skipped++;
+        return;
+      }
+      throw err;
+    }
+    projectIds.add(number.projectId);
+    if (out.collision) bump('collision');
+    else if (out.inserted) bump('messages_new');
+    else bump('messages_duplicate');
+    // A failed notification never undoes a stored message: it is reported (codes only) and the row goes on.
+    await out.afterCommit().catch((err: unknown) =>
+      reportError({
+        source: 'job',
+        fingerprint: 'webhook.process:notify',
+        message: err instanceof Error ? `${err.name}: ${err.message}` : 'notify failed',
+        context: { projectId: number.projectId },
+      }),
+    );
+    await hooks.heartbeat();
+  }
+
+  async function messages(
+    number: RoutedNumber,
+    parsed: ParsedMessages,
+    name: string,
+    origin: RecordMessageInput['origin'],
+  ): Promise<void> {
+    merge(name, parsed.ignored);
+    skipped += Object.values(parsed.skipped).reduce((a, b) => a + b, 0);
+    for (const m of parsed.messages) await unit(number, m, origin);
+  }
+
+  for (const change of env.changes) {
+    const ctx = { receivedAt: hooks.receivedAt };
+    switch (change.field) {
+      case 'messages':
+      case 'smb_message_echoes': {
+        const number = await route(change);
+        if (!number) {
+          errors.add('unknown_number');
+          bump('unknown_number');
+          break;
+        }
+        if (change.field === 'messages') {
+          await messages(number, parseMessagesChange(change.value, ctx), 'messages', 'customer');
+        } else {
+          await messages(number, parseEchoesChange(change.value, ctx), 'echoes', 'app');
+        }
+        break;
+      }
+      // History, contact names and account health are built in later steps (T8, T10); until then they are counted.
+      default:
+        bump(`ignored_${safeName(change.field)}`);
+    }
+  }
+
+  if (skipped > 0) errors.add(`skipped_items:${skipped}`);
+  if ((counts.collision ?? 0) > 0) errors.add(`collision:${counts.collision}`);
+  return { projectIds: [...projectIds], errors: [...errors], counts };
+}

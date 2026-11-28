@@ -17,7 +17,7 @@ export type Entry<N extends JobName> = {
 export type Registry = { [N in JobName]: Entry<N> };
 
 export const registry: Registry = {
-  'webhook.process': { handler: webhookProcess, tag: webhookTag }, // F5/F6 here; F3b adds WhatsApp to the dispatcher
+  'webhook.process': { handler: webhookProcess, tag: webhookTag }, // one dispatcher: Lead Ads and Google (F5/F6), WhatsApp (F3b)
   'wa.history.sync': {}, // F3e
   'meta.sweep': {}, // F3b
   'conversion.send': {}, // F11a

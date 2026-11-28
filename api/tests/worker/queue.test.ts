@@ -97,6 +97,12 @@ describe('the queue registry', () => {
     });
     expect(queuePolicies['csv.import']).toMatchObject({ retryLimit: 0 });
     expect(queuePolicies.maintenance).toMatchObject({ retryLimit: 0, cron: '0 3 * * *' });
+    // F3b: a history row can run long, so its job outlives pg-boss's default 15 minutes.
+    expect(queuePolicies['webhook.process']).toMatchObject({
+      retryLimit: 5,
+      expireInSeconds: 1800,
+    });
+    expect(queuePolicies['meta.sweep']).toMatchObject({ retryLimit: 0, cron: '*/5 * * * *' });
   });
 
   it('creates every queue in pg-boss and schedules the crons that have a handler', async () => {
