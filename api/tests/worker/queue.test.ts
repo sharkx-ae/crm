@@ -108,11 +108,18 @@ describe('the queue registry', () => {
   it('creates every queue in pg-boss and schedules the crons that have a handler', async () => {
     const boss = await newBoss();
     const working = await registerQueues(boss, quiet);
-    expect(working.sort()).toEqual(['csv.import', 'email.send', 'maintenance', 'webhook.process']);
+    expect(working.sort()).toEqual([
+      'csv.import',
+      'email.send',
+      'maintenance',
+      'meta.sweep',
+      'webhook.process',
+    ]);
     const queues = (await boss.getQueues()).map((q) => q.name);
     for (const name of Object.keys(queuePolicies)) expect(queues, name).toContain(name);
     const schedules = (await boss.getSchedules()).map((s) => s.name);
     expect(schedules).toContain('maintenance');
+    expect(schedules).toContain('meta.sweep');
     expect(schedules).not.toContain('integration.health'); // no handler yet (F14a)
     await boss.stop({ graceful: true, close: true });
   });
