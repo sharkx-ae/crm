@@ -9,6 +9,7 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 - Change 2026-11-25 (additive, F4b decision D8): `leads.ts` adds `projectScope` (`{ projectId }`, the query of `GET /leads/:id` and `GET /contacts/:id`) and `owners` (`{ id, name, active }`) on the staff `leadsPage`; `contacts.ts` adds `contactsQuery` (`projectId, q?, limit`).
 - Change 2026-11-26 (UI polish, replaces F4b decision D3 "Show 20 more"): `common.ts` adds `PAGE_SIZES`, `pageNumber` and `pageSize`; `leadsQuery` and `contactsQuery` gain `page` (1-based, default 1) and `limit` becomes the page size, one of 10, 20, 50, 100 (default 20; anything else is `VALIDATION`). `total` stays on both pages. The export is unchanged (whole filtered set).
 - Change 2026-11-27 (additive, F3a): `common.ts` adds `waSyncState` (`none|syncing|done|missed`, moved out of `db/schema/enums.ts`, which now reads it from the contract); new `whatsapp.ts` (`metaId`, `waSignupEvent`, `waConnectRequest`, `waNumber`, `waNumbersResponse`, `waConnectResponse`); `knownAuditActions` += `integration.connected` (one row per connect; `entity: integration`; `meta: { platform, numberIds, reconnect }`, no phone numbers or Meta ids). DB (migration 0005): `wa_numbers.phone_number_id` and `waba_id` NOT NULL (`phone_number_id` unique), `wa_numbers.onboarded_at`, `integration_tokens.account_ref` NOT NULL with unique `(integration_id, account_ref)`.
+- Change 2026-11-28 (additive, F3b, commit `e983ae5`; tell John before pushing): `waSyncState` adds `declined`. `recordMessage` returns `leadId` nullable — null for a history import and for a business-first chat; only `origin: customer` with no open lead calls `ingestLead`. `origin` is the mode (`customer` live inbound, `app` a message sent from the Business app, `history` backfill). `waNumber` gains `health`, `healthReason`, `needsReconnect`; new strict inbox shapes `waChatSummary`, `waChatMessage`, `waChatsPage`, `waThreadPage` (no owner, stage, notes, wamid or WABA id). `knownAuditActions` += `wa_number.sync_changed`, `wa_number.health_changed` (system actor; meta is ids and from/to/reason, never a phone). `jobs.ts` adds `meta.sweep` (`{}`); `wa.history.sync` keeps optional `cursor`, reserved and unused. Adapter `health` and `refresh` take `{ projectId, integrationId }`. DB (migration 0009): see §3.
 - Notation: `?` = optional, `uuid`, `iso` = ISO-8601 UTC string, `e164` = `+9715…`.
 
 ## 1 Session and permissions
@@ -50,9 +51,9 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | rate_limits, error_log | key/window/count · fingerprint, message, context | A |
 | integrations | project_id, platform, status (health), mode, account_label, last_data_at, note | A |
 | integration_tokens | integration_id, account_ref (WABA id), enc_value, key_id, expires_at; unique(integration_id, account_ref) | A |
-| webhook_events | provider, external_id (unique pair), project_id?, payload jsonb, processed_at, error | A |
-| wa_numbers | project_id, phone_e164 (unique), label, phone_number_id (unique, webhook routing key), waba_id, onboarded_at, sync_state none/syncing/done/missed, sync_pct | A |
-| wa_conversations | project_id, number_id, contact_id, last_message_at | A |
+| webhook_events | provider, external_id (unique pair), project_id?, payload jsonb, processed_at, error, claimed_at (lease), swept_at, sweep_count (default 0) | A |
+| wa_numbers | project_id, phone_e164 (unique), label, phone_number_id (unique, webhook routing key), waba_id, onboarded_at, sync_state none/syncing/done/missed/declined, sync_pct, health (default connected), health_reason, health_at, sync_contacts_at, sync_history_at, sync_attempt_at, sync_last_chunk_at | A |
+| wa_conversations | project_id, number_id, contact_id, last_message_at, last_inbound_at, last_outbound_at | A |
 | wa_messages | project_id, conversation_id, wa_message_id (unique), direction, origin, type, text?, ts | A |
 | conversion_mappings | project_id, status, meta_event, google_event, enabled | A |
 | conversion_events | project_id, lead_id, status, status_seq, platform meta/google, state, attempts, last_error, sent_at; unique(lead_id, status_seq, platform) | A |
@@ -73,19 +74,20 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 - **`ingestLead(input) → { leadId, contactId, created, merged }`** (owner B; called by A adapters inside `withSystem(projectId)`)
   - input: `projectId, source, externalId?, formId?, campaign?, name?, phone?, email?, answers: {question: answer}, attribution?: {fbclid?, gclid?, utm_source?, utm_medium?, utm_campaign?, utm_term?, utm_content?, adId?}, receivedAt: iso, isTest?`
   - Idempotent on `(projectId, source, externalId)`. Writes lead_events, audit_log, change_feed in one transaction.
-- **`recordMessage(input) → { messageId, duplicate, leadId }`** (owner A; calls `ingestLead` with source whatsapp for unknown numbers)
-  - input: `projectId, numberId, waMessageId, direction, customerPhone: e164, ts: iso, type: msgType, text?, origin`
+- **`recordMessage(input) → { messageId, duplicate, leadId }`** (owner A). `leadId` is null for a history import and for a business-first chat. Only `origin: customer` with no open lead calls `ingestLead` (source whatsapp).
+  - input: `projectId, numberId, waMessageId, direction, customerPhone: e164, ts: iso, type: msgType, text?, origin` where `origin` is the mode: `customer` (live inbound), `app` (sent from the Business app), `history` (backfill). History never creates a lead.
 - **`changeStatus(leadId, to, reason?, by) → statusChanged`** (owner B). `statusChanged = { leadId, projectId, from, to, statusSeq, reason?, by: {kind: actorKind, id?}, at }`. Same transaction: lead_events + audit_log + one `conversion_events` row (state pending) per enabled mapping + change_feed. Not qualified requires `reason`. `by.kind` is `client` when the actor has the client role (id = userId), `user` for staff.
 - **`emitChange(kind, projectId, refId)`** (owner A, `lib/tenant`): inserts change_feed in the caller's transaction.
 - **`notify({ projectId, userIds | role, kind, refId, email? })`** (owner B, notifications): creates notifications rows; `email` true for alert kinds.
-- **Adapter** (owner A, `modules/integrations/<platform>`): `{ platform, connectDescriptor: { steps: [{ kind: oauth|select|mapping|qr|snippet|upload, labelKey }] }, handleWebhook?(request), poll?(integrationId), health(integrationId) → { status: health, note? }, refresh?(integrationId) }`
+- **Adapter** (owner A, `modules/integrations/<platform>`): `{ platform, connectDescriptor: { steps: [{ kind: oauth|select|mapping|qr|snippet|upload, labelKey }] }, handleWebhook?(request), poll?(integrationId), health?({ projectId, integrationId }) → { status: health, note? }, refresh?({ projectId, integrationId }) → { status: health, note? } }`. WhatsApp's `health` is a database read (worst number, plus token expiry). `refresh` is the Graph probe, about once an hour, and it skips when `mode` is not `live` or there is no token. Both take the project id because the integration row is tenant-scoped.
 - **Wizard actions** (A, consumed by B's wizard): `startConnect(platform, projectId) → redirectUrl | qrSession`, `listChoices(integrationId) → [{id, label, kind: account|page|form|number}]`, `saveChoices(integrationId, ids[])`. Mapping is saved via B's `saveFormMapping(formId, mapping)`.
 
 ## 5 Jobs (pg-boss; producer → consumer owner)
 | Job | Payload | Producer | Consumer |
 |---|---|---|---|
-| webhook.process | { webhookEventId } | webhook routes (A) | A |
-| wa.history.sync | { numberId, cursor? } | WhatsApp onboarding (A) | A |
+| webhook.process | { webhookEventId } | webhook routes (A) | A. Skips a row already processed. A retry that pg-boss drops is recovered by `meta.sweep`. |
+| wa.history.sync | { numberId, cursor? } | WhatsApp connect, after commit (A) | A. `cursor` is reserved and unused: Meta pushes the chunks after one request. The 24 h limit is on sending that request, not on the chunks finishing. |
+| meta.sweep | {} (cron every 5 min) | worker (A) | A. Re-queues unprocessed Meta webhook rows and watches stalled history syncs. |
 | conversion.send | { conversionEventId } | changeStatus (B) | A |
 | integration.health | {} (cron 5 min) | worker (A) | A |
 | automation.timer | { ruleId, leadId, kind: no_reply\|unreviewed } | leads/automation (B) | B |

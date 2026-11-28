@@ -467,6 +467,8 @@ export function whatsappRefresh(integrationId: string, deps?: { now?: Date }): P
 ```
 F14a's cron: `status = await adapter.health(id)`, write `integrations.status/note` only if changed, `emitChange('health')`, `notify` (already done by `applyHealthEvent` for WhatsApp; F14a must not double-notify: it notifies only when `health()` changed the status itself, i.e. for the token-expiry case; documented in the F14a spec note T13).
 
+Implemented (deviation from the snippet above, T13): both functions take `{ projectId, integrationId }`, because an integration is a tenant row. `whatsappHealth` does not write `integrations.status`.
+
 ### 7.7 Probe error mapping (`whatsappRefresh`, A11: guesses)
 | Graph result | New health | reason |
 |---|---|---|
@@ -627,7 +629,15 @@ listNumbersWithHealth(session, projectId) → waNumber[]   // existing listWaNum
 | T13 | `docs: F3b contracts, sync design, spec deviations` (CONTRACTS change line + §3/§4/§5, ARCHITECTURE §5 jobs table and §7 WhatsApp paragraph, F3b spec: cursor wording (Q8), 24 h meaning, history creates no leads; F14a spec note on double-notify; `worker/registry.ts` stale `F3e` comment fixed) | code complete: `track.js F3.3 --pct 90`, `F3.4 --pct 90`, `F3.5 --status done --pct 100` (fixture-verified), `F3.8 --pct 90 --note "live parts need real connect"` |
 | T14 | manual first real connect (§10) → `recorded-*` fixtures + assumptions ledger updated | spec acceptance bullets 1, 2, 4 on real Meta; then `--status done --pct 100` for F3.3, F3.4, F3.8 |
 
-Acceptance mapping (spec bullets → steps): history once, groups excluded, interrupted resumes, missed shows Reconnect needed → T8, T9, T11; both sides live, duplicates never duplicate → T5, T6; unknown number creates contact + lead, known attaches to open lead → T5; disconnect / lost permission / ~14-day inactivity → Needs attention + email + reconnect path → T10, T11. "After this spec: record screencasts and App Review" is a Meta task, not code.
+Acceptance mapping (spec bullets → steps), ticked 28 Nov 2026 on fixtures only. Nothing here was checked against a real Meta account. The hub label stays "Fixture-verified".
+
+- [x] Unknown number creates contact + lead; a known number attaches to the open lead; history and a business-first chat create no lead (T5). F3.5 done.
+- [x] Both sides live, and a duplicate delivery does not duplicate the message (T5, T6). Real traffic is T14.
+- [x] History once, groups excluded, a crashed request retries, a missed request window shows Reconnect (T8, T9, T11). The "cursor stored" wording is withdrawn (Q8). Real 6-month import is T14.
+- [x] Disconnect, lost permission or inactivity → Needs attention, one alert email, reconnect path (T10, T11). A real disconnect is T14.
+- [x] `worker/registry.ts` no longer says `F3e`. The slots were filled when the F3b handlers were registered; the stale comment was already gone at T13.
+
+"After this spec: record screencasts and App Review" is a Meta task, not code. T14 (plan §10) is not started.
 
 Estimated size: **15 steps** (T0 to T14), 13 code/doc commits plus pre-flight and the manual run; about 2 working days of code at Claude Code speed (D10 to D11) if Q9 is settled and nothing else blocks; T14 waits for Meta access and a test phone.
 

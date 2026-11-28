@@ -11,6 +11,7 @@ Every connection's health is known within minutes, screens update within seconds
 
 ## Data model / API / job changes
 - `integration.health` cron: each adapter's `health()` → integrations.status/note; changes → `emitChange('health')` + `notify(connection_issue)`.
+- WhatsApp (F3b): `health` and `refresh` take `{ projectId, integrationId }`, not a bare integration id, because the row is tenant-scoped. Call `refresh` about once an hour, not on the 5-minute cron. `whatsappHealth` only reads (worst number, plus token expiry within 7 days) and does not write `integrations.status` and does not notify. `whatsappRefresh` and an `account_update` already write the health change, the feed row and the connection alert. When the cron writes a status, notify only if `health()` itself changed it (the token-expiry case). Do not send a second alert for a change WhatsApp already notified.
 - `GET /api/events?since=` over change_feed, RLS-scoped (CONTRACTS §6); the client role receives only kinds lead, message, health, notification for its own client; `maintenance` prunes change_feed.
 - `notify(connection_issue)` also reaches the affected client's users (bell + email, no personal data).
 - `/api/health` final version (db, queue, integrations, lastWebhookAt).
