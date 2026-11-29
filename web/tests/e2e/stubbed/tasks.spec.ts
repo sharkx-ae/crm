@@ -49,6 +49,6 @@ test('staff: task from a lead, in the Tasks list, marked done', async ({ page })
 test('a client user has no Tasks: no nav item and the page is not found', async ({ page }) => {
   await signIn(page, 'client@example.test');
   await expect(page.getByRole('link', { name: 'Tasks', exact: true })).toHaveCount(0);
-  const res = await page.goto(`/p/${lumiere}/tasks`);
-  expect(res?.status()).toBe(404);
+  await page.goto(`/p/${lumiere}/tasks`);
+  await expect(page.getByRole('heading', { name: 'We could not find that page' })).toBeVisible();
 });
