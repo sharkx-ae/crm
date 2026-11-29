@@ -45,6 +45,7 @@
     "mapping disabled": "Mapping switched off",
     "lead_missing": "Lead no longer exists",
     "attempts_exhausted": "Gave up after the last attempt",
+    "event_too_old": "Too old for Meta (over 7 days)",
     "network": "Meta did not answer",
     "unexpected": "Unexpected error",
     "other": "Meta refused it ({code})"

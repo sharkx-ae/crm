@@ -26,6 +26,7 @@ const KNOWN_ERRORS = new Set([
   'mapping disabled',
   'lead_missing',
   'attempts_exhausted',
+  'event_too_old',
   'network',
   'unexpected',
 ]);
