@@ -51,7 +51,8 @@
     "tab": {
       "clientUsers": "Client users",
       "hours": "Business hours",
-      "stages": "Stages"
+      "stages": "Stages",
+      "qualification": "Lead qualification"
     }
   },
   "hours": {

@@ -40,6 +40,11 @@ import {
   projectsHomeResponse,
   updateProjectSettingsRequest,
 } from '../../../src/contracts/projects.ts';
+import {
+  type QualificationSettings,
+  qualificationResponse,
+  saveQualificationRequest,
+} from '../../../src/contracts/qualification.ts';
 import { overviewResponse } from '../../../src/contracts/reports.ts';
 import {
   createTaskRequest,
@@ -55,6 +60,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type User = (typeof FIXTURE.users)[number];
 const fakeTasks: Task[] = [];
+/** Lead qualification per client: saved by the settings screen, read by the lead drawer and the mark check. */
+const DEFAULT_QUALIFICATION: QualificationSettings = {
+  mqlDefinition: 'A lead who asked for a consultation.',
+  sqlDefinition: 'A lead who booked a visit.',
+  reasons: ['Budget', 'Wrong service', 'Duplicate'],
+};
+const qualifications = new Map<string, QualificationSettings>();
+const qualificationOf = (projectId: string) =>
+  qualifications.get(projectId) ?? DEFAULT_QUALIFICATION;
 type Session = { user: User; stage: 'pending_2fa' | 'active'; locale: Locale };
 const sessions = new Map<string, Session>();
 /** Trusted-device tokens → the email they belong to (spec F1c-remember-device). */
@@ -302,12 +316,27 @@ const server = createServer(async (req, res) => {
     Object.assign(p, { timezone: parsed.data.timezone, businessHours: parsed.data.businessHours });
     return ok(res, projectDetail, p);
   }
+  // Settings → Lead qualification (staff): validated with the contract, kept per client.
+  const qualificationRoute = /^(GET|PUT) \/projects\/([^/]+)\/qualification$/.exec(route);
+  if (qualificationRoute) {
+    const projectId = qualificationRoute[2] ?? '';
+    if (session.user.role === 'client') {
+      return fail(
+        res,
+        session.user.projectIds.includes(projectId) ? 403 : 404,
+        session.user.projectIds.includes(projectId) ? 'FORBIDDEN' : 'NOT_FOUND',
+      );
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    if (qualificationRoute[1] === 'GET')
+      return ok(res, qualificationResponse, qualificationOf(projectId));
+    const parsed = saveQualificationRequest.safeParse(await readJson(req));
+    if (!parsed.success || parsed.data.projectId !== projectId) return fail(res, 422, 'VALIDATION');
+    const { projectId: _id, ...saved } = parsed.data;
+    qualifications.set(projectId, saved);
+    return ok(res, qualificationResponse, saved);
+  }
   // Leads and contacts (F4b). Every success body is parsed with its contract before it is sent.
-  const QUALIFICATION = {
-    mqlDefinition: 'A lead who asked for a consultation.',
-    sqlDefinition: 'A lead who booked a visit.',
-    reasons: ['Budget', 'Wrong service', 'Duplicate'],
-  };
   const seeProject = (projectId: string) => {
     if (!FIXTURE.projects.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
     if (session.user.role === 'client' && !session.user.projectIds.includes(projectId))
@@ -467,7 +496,8 @@ const server = createServer(async (req, res) => {
     if (!lead) return fail(res, 404, 'NOT_FOUND');
     if (
       parsed.data.to === 'not_qualified' &&
-      (!parsed.data.reason || !QUALIFICATION.reasons.includes(parsed.data.reason))
+      (!parsed.data.reason ||
+        !qualificationOf(parsed.data.projectId).reasons.includes(parsed.data.reason))
     ) {
       return fail(res, 422, 'VALIDATION');
     }
@@ -572,13 +602,13 @@ const server = createServer(async (req, res) => {
       return ok(res, leadDetail, {
         view: 'client',
         lead: clientRow(lead),
-        qualification: QUALIFICATION,
+        qualification: qualificationOf(lead.projectId),
       });
     }
     return ok(res, leadDetail, {
       view: 'staff',
       lead: staffRow(lead),
-      qualification: QUALIFICATION,
+      qualification: qualificationOf(lead.projectId),
       whatsappState: 'none',
       owners: [{ id: FIXTURE.ids.rami, name: 'Rami Haddad' }],
       tasks: tasksOf(lead.projectId, lead.id),
