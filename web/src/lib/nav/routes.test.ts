@@ -97,7 +97,7 @@ describe('nav config', () => {
     }
   });
 
-  it('shows ready items only (F2a: clients, overview; F2b: team, settings; F4b: leads, contacts)', () => {
+  it('shows ready items only (F2a: clients, overview; F2b: team, settings; F4b: leads, contacts; F3c: inbox)', () => {
     const keys = (role: Role, mode: 'agency' | 'project') =>
       visibleNav(role, mode).flatMap((g) => g.items.map((i) => i.key));
     expect(keys('super_admin', 'agency')).toEqual(['clients', 'connections', 'team']);
@@ -105,6 +105,7 @@ describe('nav config', () => {
     expect(keys('client', 'agency')).toEqual([]);
     expect(keys('super_admin', 'project')).toEqual([
       'overview',
+      'inbox',
       'leads',
       'contacts',
       'pipeline',
@@ -114,6 +115,7 @@ describe('nav config', () => {
     ]);
     expect(keys('manager', 'project')).toEqual([
       'overview',
+      'inbox',
       'leads',
       'contacts',
       'pipeline',
@@ -121,7 +123,7 @@ describe('nav config', () => {
       'integrations',
       'settings',
     ]);
-    expect(keys('client', 'project')).toEqual(['overview', 'leads', 'integrations']);
+    expect(keys('client', 'project')).toEqual(['overview', 'leads', 'inbox', 'integrations']);
   });
 
   it('the client nav is its five areas with the client wording', () => {

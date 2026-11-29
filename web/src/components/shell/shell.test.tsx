@@ -84,6 +84,7 @@ describe('AppShell', () => {
     renderShell(SUPER);
     expect(railLinks()).toEqual([
       'Overview',
+      'Inbox',
       'Leads',
       'Contacts',
       'Pipeline',
@@ -124,7 +125,7 @@ describe('AppShell', () => {
     renderShell(CLIENT, [OPTIONS[0] as ProjectOption]);
     expect(screen.queryByRole('button', { name: /Lumière Aesthetics/ })).toBeNull();
     expect(screen.getByText('Client dashboard')).toBeTruthy();
-    expect(railLinks()).toEqual(['Overview', 'Leads', 'Connectors']);
+    expect(railLinks()).toEqual(['Overview', 'Leads', 'WhatsApp', 'Connectors']);
   });
 
   it('the menu button opens and closes the rail; Escape closes it and returns focus', async () => {

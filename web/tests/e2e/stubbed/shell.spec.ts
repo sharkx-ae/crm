@@ -27,7 +27,12 @@ test('client user: lands on its overview, sees only its own areas, gets not-foun
   await expect(page).toHaveURL(new RegExp(`/p/${lumiere}/overview$`));
   const rail = page.getByRole('navigation', { name: 'Main' });
   // Leads is ready (F4b). Contacts stays staff-only, so it is not in this rail.
-  await expect(rail.getByRole('link')).toHaveText(['Overview', 'Leads']);
+  await expect(rail.getByRole('link')).toHaveText([
+    'Overview',
+    'Leads',
+    'WhatsApp',
+    'Connectors',
+  ]);
   await expect(page.getByText('Client dashboard')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Overview' })).toHaveAttribute(
     'aria-current',

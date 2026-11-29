@@ -225,12 +225,18 @@ test('client: waiting tab first, inline mark, no staff chrome, contacts not foun
 }) => {
   await signIn(page, 'client@example.test');
   await page.goto(`/p/${lumiere}/leads`);
-  await expect(page.getByText(/leads waiting for your review/)).toBeVisible();
+  await expect(page.locator('#main').getByText(/leads waiting for your review/)).toBeVisible();
   await expect(page.getByRole('tab').first()).toHaveAccessibleName(/Waiting for review/);
   await expect(page.getByLabel('Owner')).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: 'Owner' })).toHaveCount(0);
   const rail = page.getByRole('navigation', { name: 'Main' });
-  await expect(rail.getByRole('link')).toHaveText(['Overview', 'Leads']);
+  // F3c: client WhatsApp (inbox) is READY; Connectors stays from integrations.
+  await expect(rail.getByRole('link')).toHaveText([
+    'Overview',
+    'Leads',
+    'WhatsApp',
+    'Connectors',
+  ]);
   await expect(rail.getByRole('link', { name: 'Contacts' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Mark Hadi New as MQL' }).click();
@@ -301,7 +307,7 @@ for (const size of SIZES) {
         };
 
         await page.goto(at(`/p/${lumiere}/leads`, lang));
-        await expect(page.getByText(/leads waiting for your review/)).toBeVisible();
+        await expect(page.locator('#main').getByText(/leads waiting for your review/)).toBeVisible();
         await shot('leads');
 
         await page.goto(at(`/p/${lumiere}/leads?lead=${sara}`, lang));

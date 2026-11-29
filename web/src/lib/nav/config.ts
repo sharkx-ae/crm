@@ -19,6 +19,7 @@ const READY: ReadonlySet<RouteKey> = new Set<RouteKey>([
   'clients',
   'team',
   'overview',
+  'inbox',
   'leads',
   'contacts',
   'settings',
