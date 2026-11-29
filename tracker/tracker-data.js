@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F10a built, awaiting review; Phase 3 complete",
-"lastActivity":{"time":"2026-11-29T05:58:27.071Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-11-29T06:36:14.559Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -24,12 +24,12 @@ window.TRACKER = {
 {"id":"F3","name":"WhatsApp tracking","spec":"docs/PRD.md#f3","owner":"A","subs":[
 {"id":"F3.1","name":"Meta app, Embedded Signup v4 QR onboarding","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:03.846Z"},
 {"id":"F3.2","name":"Webhook receiver, signature, raw store","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:04.006Z"},
-{"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.4","name":"Live both-side message ingest","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.5","name":"Chat to contact and lead linking","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"doing","pct":90,"note":"built and fixture-tested; real connect pending","updated":"2026-11-29T06:40:31.873Z"},
+{"id":"F3.4","name":"Live both-side message ingest","status":"doing","pct":90,"note":"built and fixture-tested; real connect pending","updated":"2026-11-29T06:40:31.944Z"},
+{"id":"F3.5","name":"Chat to contact and lead linking","status":"done","pct":100,"note":"linking built, fixture-verified","updated":"2026-11-29T06:40:32.022Z"},
 {"id":"F3.6","name":"Inbox UI (list, thread, details)","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F3.7","name":"Assign chats and internal notes","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.8","name":"Number health and inactivity alerts","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F3.8","name":"Number health and inactivity alerts","status":"doing","pct":90,"note":"built and fixture-tested; real connect pending","updated":"2026-11-29T06:40:32.124Z"}
 ]},
 {"id":"F4","name":"Lead engine and contacts","spec":"docs/PRD.md#f4","owner":"B","subs":[
 {"id":"F4.1","name":"ingestLead, phone normalisation, dedupe","status":"done","pct":100,"note":"ingestLead: E.164, dedupe, merge, idempotent, 24 tests","updated":"2026-11-24T18:29:29.386Z"},
@@ -117,10 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-25T17:21:03.957Z","m":"F4.6 done 100% Contacts list and profile done"},
-{"t":"2026-11-25T17:45:17.175Z","m":"F4.4 done 100% Leads screen, filters, export done"},
-{"t":"2026-11-28T06:22:56.843Z","m":"F7.1 done 100% Snippet and public form endpoint"},
-{"t":"2026-11-28T06:22:56.983Z","m":"F7.2 done 100% Spam guard and attribution stored"},
 {"t":"2026-11-28T06:22:57.125Z","m":"F7.3 done 100% CSV mapping import and dedupe"},
 {"t":"2026-11-28T06:22:57.266Z","m":"F8.1 done 100% Stage editor in client settings"},
 {"t":"2026-11-28T06:22:57.386Z","m":"F8.2 done 100% Kanban drag and keyboard move"},
@@ -146,6 +142,10 @@ window.TRACKER = {
 {"t":"2026-11-29T05:58:11.261Z","m":"F6.1 done 100% Customer ID typed; listing needs developer token"},
 {"t":"2026-11-29T05:58:11.437Z","m":"F6.3 done 100% Health built; F14a job not wired yet"},
 {"t":"2026-11-29T06:25:27.875Z","m":"F13.1 done 100% Overview KPIs, SVG charts, waiting card, e2e green"},
-{"t":"2026-11-29T06:25:27.974Z","m":"F13.4 done 100% Agency view with zone labels, permissions tested"}
+{"t":"2026-11-29T06:25:27.974Z","m":"F13.4 done 100% Agency view with zone labels, permissions tested"},
+{"t":"2026-11-29T06:40:31.873Z","m":"F3.3 doing 90% built and fixture-tested; real connect pending"},
+{"t":"2026-11-29T06:40:31.944Z","m":"F3.4 doing 90% built and fixture-tested; real connect pending"},
+{"t":"2026-11-29T06:40:32.022Z","m":"F3.5 done 100% linking built, fixture-verified"},
+{"t":"2026-11-29T06:40:32.124Z","m":"F3.8 doing 90% built and fixture-tested; real connect pending"}
 ]
 };
