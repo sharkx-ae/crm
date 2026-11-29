@@ -88,7 +88,8 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | webhook.process | { webhookEventId } | webhook routes (A) | A. Skips a row already processed. A retry that pg-boss drops is recovered by `meta.sweep`. |
 | wa.history.sync | { numberId, cursor? } | WhatsApp connect, after commit (A) | A. `cursor` is reserved and unused: Meta pushes the chunks after one request. The 24 h limit is on sending that request, not on the chunks finishing. |
 | meta.sweep | {} (cron every 5 min) | worker (A) | A. Re-queues unprocessed Meta webhook rows and watches stalled history syncs. |
-| conversion.send | { conversionEventId } | changeStatus (B) | A |
+| conversion.send | { conversionEventId, projectId } | markLead after commit, and `conversion.sweep` (F11a) | A |
+| conversion.sweep | {} (cron every minute) | worker (A) | A. Re-queues pending Meta rows older than 30 s and retrying rows silent for 30 min. |
 | integration.health | {} (cron 5 min) | worker (A) | A |
 | automation.timer | { ruleId, leadId, kind: no_reply\|unreviewed } | leads/automation (B) | B |
 | task.reminder | { taskId, projectId } | tasks (B) | B |

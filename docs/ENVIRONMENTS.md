@@ -56,7 +56,7 @@ One table for the `master` → `main` release that carries release 2 (F3a, F3b, 
 | `SEED_PASSWORD` | staging only | | | for `pnpm db:seed`; never in production |
 | `RAILWAY_GIT_COMMIT_SHA` | auto | auto | auto | set by Railway |
 
-Not read by any service yet (do not set): `META_CAPI_TEST_EVENT_CODE`, `TIKTOK_*` (placeholders in `api/.env.example`, F9/F11), `LEADS_URL` (web schema only, unused).
+Optional, api and worker (F11a): `META_CAPI_TEST_EVENT_CODE`, honoured only when `APP_ENV=staging`, never on production. Not read by any service yet (do not set): `TIKTOK_*` (placeholders in `api/.env.example`, F9/F11), `LEADS_URL` (web schema only, unused).
 
 **What this release changes in the running system**
 - **Six database migrations (0005 to 0010)** run when the api boots (`migrations applied` in the log): WhatsApp routing keys and sync/health columns, trusted devices, website forms and CSV imports, the stage uniqueness rule, pending contact names. Back up the production database first (or confirm Railway's backup) and never run `db:migrate` from a laptop. They only add tables, columns and indexes, except 0005, which sets `NOT NULL` on `wa_numbers.phone_number_id`, `wa_numbers.waba_id` and `integration_tokens.account_ref`: it fails if production already holds rows with those empty (run `select count(*) from wa_numbers where phone_number_id is null or waba_id is null` and the same for `integration_tokens.account_ref` first). Check the api log, then web `/api/health`.
