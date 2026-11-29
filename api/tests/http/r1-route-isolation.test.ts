@@ -686,6 +686,49 @@ describe('client of A, every route', () => {
     }
   });
 
+  it('tasks are staff-only: 403 on A, hidden on B, and no task text ever reaches the client', async () => {
+    const body = (id: string) => ({
+      projectId: id,
+      title: 'Sneaky',
+      assigneeId: UNKNOWN,
+      due: '2030-01-01T09:00',
+    });
+    const routes = (id: string): [string, Method, string, object?][] => [
+      ['GET /projects/:projectId/tasks', 'GET', `/projects/${id}/tasks`],
+      ['POST /projects/:projectId/tasks', 'POST', `/projects/${id}/tasks`, body(id)],
+      [
+        'PATCH /projects/:projectId/tasks/:id',
+        'PATCH',
+        `/projects/${id}/tasks/${UNKNOWN}`,
+        { projectId: id, title: 'Sneaky' },
+      ],
+      [
+        'POST /projects/:projectId/tasks/:id/done',
+        'POST',
+        `/projects/${id}/tasks/${UNKNOWN}/done`,
+        { projectId: id },
+      ],
+    ];
+    for (const [key, method, url, payload] of routes(w.a.projectId)) {
+      const res = await expectForbidden(key, method, url, payload);
+      expect(res.body, key).not.toContain('Call back');
+    }
+    for (const [key, method, url, payload] of routes(w.b.projectId)) {
+      const foreign = await expectHidden(key, method, url, payload);
+      const unknownPayload = payload
+        ? JSON.parse(JSON.stringify(payload).replaceAll(w.b.projectId, UNKNOWN))
+        : undefined;
+      const unknown = await app.inject({
+        method,
+        url: url.replaceAll(w.b.projectId, UNKNOWN),
+        headers: asSession(token),
+        payload: unknownPayload,
+      });
+      expect(unknown.statusCode, key).toBe(404);
+      expect(foreign.json(), key).toEqual(unknown.json());
+    }
+  });
+
   it('anon and pending routes are registered and do not accept this active session as a code step', async () => {
     const badToken = 'A'.repeat(43);
     const anon: [string, Method, string, object][] = [
