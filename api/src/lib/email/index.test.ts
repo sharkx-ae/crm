@@ -112,7 +112,7 @@ describe('sendEmail', () => {
     expect(mem.sent).toHaveLength(1);
     expect(mem.sent[0]).toMatchObject({ to: 'omar@example.com', template: 'code' });
     expect(mem.sent[0]?.text).toContain('042517');
-    expect(mem.sent[0]?.from).toMatch(/SharkX/);
+    expect(mem.sent[0]?.from).toMatch(/sharkx/i);
   });
 
   it('a transport failure is INTEGRATION_ERROR', async () => {

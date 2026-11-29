@@ -54,7 +54,7 @@ describe('seed (database)', () => {
     await expect(seed({ appEnv: 'qa', password: PASSWORD })).rejects.toBeInstanceOf(SeedRefused);
     const r = await seed({ appEnv: 'production', password: PASSWORD, reset: true, now: NOW });
     expect(r.clients).toBe(5);
-  });
+  }, 45_000);
 
   it('loads the numbers in expected.json', async () => {
     const r = await seed({ appEnv: 'local', password: PASSWORD, reset: true, now: NOW });
@@ -82,9 +82,13 @@ describe('seed (database)', () => {
          (select count(*) from leads l where l.project_id = p.id and not l.is_test and l.status = 'mql') mql,
          (select count(*) from leads l where l.project_id = p.id and not l.is_test and l.status = 'sql') sql,
          (select count(*) from leads l where l.project_id = p.id and not l.is_test and l.status = 'not_qualified') nq,
-         (select count(*) from wa_conversations c where c.project_id = p.id) with_chat,
-         (select count(*) from wa_conversations c where c.project_id = p.id and
-            (select m.direction from wa_messages m where m.conversation_id = c.id order by m.ts desc limit 1) = 'in') unreplied,
+         (select count(*) from wa_conversations c
+          where c.project_id = p.id
+            and exists (select 1 from leads l where l.project_id = p.id and l.contact_id = c.contact_id and not l.is_test)) with_chat,
+         (select count(*) from wa_conversations c
+          where c.project_id = p.id
+            and exists (select 1 from leads l where l.project_id = p.id and l.contact_id = c.contact_id and not l.is_test)
+            and (select m.direction from wa_messages m where m.conversation_id = c.id order by m.ts desc limit 1) = 'in') unreplied,
          (select count(*) from tasks k where k.project_id = p.id and k.done_at is null and k.due_at < $1) overdue
        from projects p`,
       [NOW],

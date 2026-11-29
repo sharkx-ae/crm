@@ -90,4 +90,41 @@ describe('inbox more route', () => {
       json.error.details.issues.some((issue: { path: string }) => issue.path === 'conversationId'),
     ).toBe(true);
   });
+
+  it('passes the older-message cursor as before to the thread api', async () => {
+    vi.mocked(apiCall).mockResolvedValue({
+      chat: {
+        conversationId: CHAT,
+        numberId: PROJECT,
+        numberLabel: 'Main',
+        contactId: PROJECT,
+        contactName: 'Ada',
+        contactPhone: '+971501111111',
+        contactPhoneDisplay: '+971 50 111 1111',
+        lastMessageAt: '2026-06-01T00:00:00.000Z',
+        lastInboundAt: '2026-06-01T00:00:00.000Z',
+        lastOutboundAt: null,
+        lastPreview: 'hi',
+        lastType: 'text',
+        lead: null,
+        numberHealth: 'connected',
+        unreadCount: 1,
+      },
+      messages: [],
+      nextCursor: null,
+    });
+    const res = await more(
+      post(`http://localhost:3000/api/projects/${PROJECT}/inbox/more`, {
+        kind: 'messages',
+        conversationId: CHAT,
+        cursor: 'abc123',
+      }),
+      ctx,
+    );
+    expect(res.status).toBe(200);
+    expect(vi.mocked(apiCall)).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.stringContaining(`/projects/${PROJECT}/inbox/chats/${CHAT}/messages?before=abc123`),
+    );
+  });
 });

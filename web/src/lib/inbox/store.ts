@@ -77,6 +77,19 @@ function mergeThread(existing: WaChatMessage[], newestFirst: WaChatMessage[]): W
   return [...existing, ...fresh.reverse()];
 }
 
+function applyRead(summary: InboxSummary | null, chat: InboxChat | undefined): InboxSummary | null {
+  if (!summary || !chat || chat.unreadCount <= 0) return summary;
+  return {
+    ...summary,
+    unreadChats: Math.max(0, summary.unreadChats - 1),
+    numbers: summary.numbers.map((number) =>
+      number.id === chat.numberId
+        ? { ...number, unreadChats: Math.max(0, number.unreadChats - 1) }
+        : number,
+    ),
+  };
+}
+
 export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
   if (event.type === 'view') {
     const tab = event.tab ?? state.tab;
@@ -97,8 +110,10 @@ export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
   }
 
   if (event.type === 'read') {
+    const current = state.chats.find((c) => c.conversationId === event.conversationId);
     return {
       ...state,
+      summary: applyRead(state.summary, current),
       chats: state.chats.map((c) =>
         c.conversationId === event.conversationId ? { ...c, unreadCount: 0 } : c,
       ),

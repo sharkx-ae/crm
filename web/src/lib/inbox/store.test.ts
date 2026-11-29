@@ -127,9 +127,33 @@ describe('inbox store', () => {
     });
     expect(older.messages.map((m) => m.id)).toEqual([A, B]);
     const read = inboxReducer(
-      { ...older, chats: [chat(A, T2, 3)] },
+      {
+        ...older,
+        summary: {
+          numbers: [
+            {
+              id: A,
+              phoneE164: '+971501111111',
+              label: 'Main',
+              syncState: 'none',
+              syncPct: 0,
+              onboardedAt: T2,
+              health: 'connected',
+              healthReason: null,
+              needsReconnect: false,
+              unreadChats: 2,
+            },
+          ],
+          unreadChats: 2,
+          totalChats: 1,
+          servedAt: T2,
+        },
+        chats: [chat(A, T2, 3)],
+      },
       { type: 'read', conversationId: A },
     );
     expect(read.chats[0]?.unreadCount).toBe(0);
+    expect(read.summary?.unreadChats).toBe(1);
+    expect(read.summary?.numbers[0]?.unreadChats).toBe(1);
   });
 });

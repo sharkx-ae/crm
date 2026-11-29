@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { waMessages, waNumbers } from '../../modules/whatsapp/schema.ts';
+import { contacts } from '../../modules/contacts/schema.ts';
+import { waConversations, waMessages, waNumbers } from '../../modules/whatsapp/schema.ts';
 import type { Tx } from '../index.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -10,6 +12,7 @@ export async function seedInbox(
   input: { projectId: string; numberIds: string[]; now: Date },
 ): Promise<void> {
   const onboardedAt = new Date(input.now.getTime() - 45 * DAY);
+  const numberId = input.numberIds[0];
   if (input.numberIds.length > 0) {
     const ids = sql.join(
       input.numberIds.map((id) => sql`${id}::uuid`),
@@ -31,6 +34,7 @@ export async function seedInbox(
           where m.conversation_id = c.id and m.direction = 'out'
         )
     where c.project_id = ${input.projectId}::uuid`);
+  if (!numberId) return;
 
   const phone = brokenPhone(input.projectId);
   await tx.insert(waNumbers).values({
@@ -43,23 +47,21 @@ export async function seedInbox(
     onboardedAt,
   });
 
-  const [chat] = (
-    await tx.execute<{ id: string; earliest: Date | string }>(sql`
-      select c.id, (select min(m.ts) from wa_messages m where m.conversation_id = c.id) as earliest
-      from wa_conversations c
-      where c.project_id = ${input.projectId}::uuid
-      order by c.created_at, c.id
-      limit 1`)
-  ).rows;
-  if (!chat?.earliest) return;
-
-  const start = new Date(chat.earliest).getTime();
+  const contactId = randomUUID();
+  const conversationId = randomUUID();
+  const start = input.now.getTime() - 120 * DAY;
+  await tx.insert(contacts).values({
+    id: contactId,
+    projectId: input.projectId,
+    name: 'Inbox demo thread',
+    phoneE164: `+97152${String(start % 10_000_000).padStart(7, '0')}`,
+  });
   const rows = Array.from({ length: 60 }, (_, i) => {
     const arabic = i === 0;
     const image = i === 1;
     return {
       projectId: input.projectId,
-      conversationId: chat.id,
+      conversationId,
       waMessageId: `seed-inbox-${input.projectId}-${i}`,
       direction: 'in' as const,
       origin: 'history' as const,
@@ -67,6 +69,16 @@ export async function seedInbox(
       text: arabic ? 'مرحبا، أريد موعداً' : image ? null : `Earlier note ${i}`,
       ts: new Date(start - (i + 1) * 60_000),
     };
+  });
+  const lastMessageAt = rows.at(0)?.ts ?? null;
+  await tx.insert(waConversations).values({
+    id: conversationId,
+    projectId: input.projectId,
+    numberId,
+    contactId,
+    lastMessageAt,
+    lastInboundAt: lastMessageAt,
+    lastOutboundAt: null,
   });
   await tx.insert(waMessages).values(rows);
 }

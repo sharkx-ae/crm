@@ -59,7 +59,7 @@ export async function runMore(projectId: string, body: InboxMoreBody): Promise<I
     return inboxPollResponse.parse({ servedAt: new Date().toISOString(), chats });
   }
   const thread = await getInboxThread(projectId, body.conversationId as string, {
-    cursor: body.cursor,
+    before: body.cursor,
   });
   return inboxPollResponse.parse({
     servedAt: new Date().toISOString(),

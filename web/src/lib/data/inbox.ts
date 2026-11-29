@@ -15,6 +15,7 @@ export type InboxListQuery = {
   numberId?: string;
   q?: string;
   cursor?: string;
+  before?: string;
   limit?: number;
 };
 
@@ -23,7 +24,8 @@ function queryString(query: InboxListQuery, cursorKey: 'cursor' | 'before'): str
   if (query.tab) params.set('tab', query.tab);
   if (query.numberId) params.set('numberId', query.numberId);
   if (query.q) params.set('q', query.q);
-  if (query.cursor) params.set(cursorKey, query.cursor);
+  const cursor = cursorKey === 'before' ? query.before : query.cursor;
+  if (cursor) params.set(cursorKey, cursor);
   if (query.limit) params.set('limit', String(query.limit));
   const text = params.toString();
   return text ? `?${text}` : '';
