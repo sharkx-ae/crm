@@ -22,6 +22,14 @@ export const rules = {
   formIp: { limit: 30, windowSec: 60 },
   /** Public form posts for one form key. Key: the key (hashed). */
   formKey: { limit: 60, windowSec: 60 },
+  /** Inbox summary, once per poll. Key: the user. */
+  inboxPoll: { limit: 60, windowSec: 60 },
+  /** Older chat or message pages. Key: the user. */
+  inboxPage: { limit: 120, windowSec: 60 },
+  /** Chat search. Key: the user. */
+  inboxSearch: { limit: 30, windowSec: 60 },
+  /** Mark a chat read. Key: the user. */
+  inboxRead: { limit: 120, windowSec: 60 },
 } as const satisfies Record<string, Rule>;
 
 export type RateResult = {

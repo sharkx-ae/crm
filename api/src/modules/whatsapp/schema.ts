@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { createdAt, pk, tstz } from '../../db/schema/columns.ts';
+import { createdAt, pk, tstz, updatedAt } from '../../db/schema/columns.ts';
 import {
   directionEnum,
   healthEnum,
@@ -9,6 +9,7 @@ import {
   waSyncStateEnum,
 } from '../../db/schema/enums.ts';
 import { projectRef } from '../../db/schema/refs.ts';
+import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
 
 export const waNumbers = pgTable(
@@ -106,4 +107,22 @@ export const waPendingNames = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique('wa_pending_names_project_phone').on(t.projectId, t.phoneE164)],
+);
+
+/** Per user, per conversation: this person has read everything up to last_read_at. */
+export const waConversationReads = pgTable(
+  'wa_conversation_reads',
+  {
+    id: pk(),
+    projectId: projectRef(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => waConversations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lastReadAt: tstz('last_read_at').notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique('wa_conversation_reads_conversation_user').on(t.conversationId, t.userId)],
 );

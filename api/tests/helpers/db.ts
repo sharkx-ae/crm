@@ -118,6 +118,12 @@ export async function seedProject(clientId: string, staffId: string): Promise<Se
       phoneE164: `+9715${digits(8)}`,
       name: 'Remembered',
     });
+    await tx.insert(s.waConversationReads).values({
+      projectId,
+      conversationId: conversation.id,
+      userId: clientId,
+      lastReadAt: new Date(),
+    });
     await tx.insert(s.qualificationSettings).values({ projectId });
     await tx.insert(s.automationRules).values({ projectId, trigger: 'lead.created' });
     await tx.insert(s.conversionMappings).values({ projectId, status: 'mql' });

@@ -78,6 +78,13 @@
       "when": 1795932219517,
       "tag": "0010_f3b_wa_pending_names",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795938066282,
+      "tag": "0011_f3c_wa_conversation_reads",
+      "breakpoints": true
     }
   ]
 }

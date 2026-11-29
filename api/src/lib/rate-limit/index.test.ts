@@ -87,6 +87,10 @@ describe('rate limits', () => {
       alert: { limit: 1, windowSec: 3600 },
       formIp: { limit: 30, windowSec: 60 },
       formKey: { limit: 60, windowSec: 60 },
+      inboxPoll: { limit: 60, windowSec: 60 },
+      inboxPage: { limit: 120, windowSec: 60 },
+      inboxSearch: { limit: 30, windowSec: 60 },
+      inboxRead: { limit: 120, windowSec: 60 },
     });
   });
 });
