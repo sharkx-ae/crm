@@ -37,6 +37,8 @@ export const conversionEvents = pgTable(
     attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),
     sentAt: tstz('sent_at'),
+    // Start of the latest send attempt: lets the sweep tell a lost retry from one in normal backoff (F11a).
+    lastAttemptAt: tstz('last_attempt_at'),
     createdAt: createdAt(),
   },
   (t) => [
