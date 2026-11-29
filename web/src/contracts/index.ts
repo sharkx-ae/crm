@@ -16,6 +16,7 @@ export * from './jobs.ts';
 export * from './leads.ts';
 export * from './notifications.ts';
 export * from './pipeline.ts';
+export * from './qualification.ts';
 export * from './projects.ts';
 export * from './reports.ts';
 export * from './session.ts';
