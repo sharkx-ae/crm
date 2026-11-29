@@ -8,7 +8,7 @@ Rules this plan keeps: web (BFF, no DB) → api → service → db; browser neve
 
 ---
 
-## BUILD STATUS (updated 29 Nov 2026, after the T1 to T9 review)
+## BUILD STATUS (updated 30 Nov 2026, after T10–T15 review fixes)
 
 | Step | State | Commit |
 |---|---|---|
@@ -21,21 +21,21 @@ Rules this plan keeps: web (BFF, no DB) → api → service → db; browser neve
 | T7 routes and isolation tests | done | `f284ebd` |
 | T8 demo seed | done; review fix: the demo thread is its own history-only chat and no longer touches lead chats (it moved the Overview median) | `52a12fd`, `eae3e96`, fix `F3c: review fixes` |
 | T9 data layer, BFF poll routes, store, poll hook | done; review fixes: mark-read now also lowers the summary unread count and the number chip; older thread pages send `before=` | `07d34d8`, fix `F3c: review fixes` |
-| T10 page, list pane, tabs, chips, search | **not built** | — |
-| T11 thread pane | **not built** | — |
-| T12 details pane, stacked views | **not built** | — |
-| T13 e2e and screenshots | **not built** | — |
-| T14 notes writer (F3.7) | **skipped** (Q2: not now); F3.7 stays at 60% | — |
-| T15 docs | this section is the first part; the rest waits for the UI | — |
+| T10 page, list pane, tabs, chips, search | done (uncommitted); review fix: RSC snapshot + listLoading skeleton; search tooShort/broad | — |
+| T11 thread pane | done (uncommitted); review fix: per-conversation mark-read; load-earlier IO stable | — |
+| T12 details pane, stacked views | done (uncommitted) | — |
+| T13 e2e and screenshots | done; stubbed inbox **3 passed / 1 skipped (AR off)** after UUID + snapshot fixes (uncommitted) | — |
+| T14 notes writer (F3.7) | done; `GET/POST /leads/:id/notes`, sanitize, `rules.leadNote`, drawer section, expanded proofs (uncommitted) | — |
+| T15 docs | done; CONTRACTS / ARCHITECTURE / F3c spec / F14a note; review.md updated (uncommitted) | — |
 | T16 manual run on a real connect | open | — |
 
-**Answers used:** Q1 `audit: 'none'`; Q2 skip T14 for now; Q3 F3c owns the list and thread queries; Q4 baseline `GREATEST(marker, onboarded_at)`; Q5 bounded `ILIKE` (the 10k plan test is in the tree); Q6 Alex builds the whole feature.
+**Answers used:** Q1 `audit: 'none'`; Q2 build T14 here (staff notes in lead drawer); Q3 F3c owns the list and thread queries; Q4 baseline `GREATEST(marker, onboarded_at)`; Q5 bounded `ILIKE` (the 10k plan test is in the tree); Q6 Alex builds the whole feature.
 
-**Verified:** `node scripts/verify.mjs --all` passed on the fixed tree. **Not verified:** any real WhatsApp chat, the inbox UI (not built), and the Playwright flows.
+**Verified:** `node scripts/verify.mjs --all` (api **1520** + web **925**/3 skipped); stubbed `inbox.spec.ts` 3 passed / 1 skipped; tracker F3.6/F3.7 at 100. **Not verified:** any real WhatsApp chat (T16 / §13); Arabic while AR is off; F1e audit viewer UI (api `auditPage` for `lead.note_added` proved).
 
-**Review fixes (one commit):** seed no longer mutates lead chats; store decrements the summary unread counts on mark-read; BFF thread paging sends `before=`; an email test compares case-insensitively (the env brand name differs locally); the seed golden counts lead-backed conversations only.
+**Review fixes (working tree, not committed):** store/workspace snapshot sync; valid fixture UUIDs + fake-api load parse; notes sanitize/rate/PII proofs; search UX; mark-read D4 tests; biome on touched files. Kept D4 mark-read behaviour.
 
-**Next:** T10 (read the brand skill first), then T11 to T13, then T15 and the tracker (`F3.6` to 100). The tracker is not touched yet for F3c beyond T0 and T7.
+**Next:** commit T10–T15 (John wiring in its own commits), then T16 when a real connect is available.
 
 ---
 
