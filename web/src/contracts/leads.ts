@@ -11,6 +11,7 @@ import {
   sortDir,
   source,
 } from './common.ts';
+import { assigneeChoice, task } from './tasks.ts';
 
 // F4a/F4b shapes (web plan §3.4, §4.1, §4.4). Responses carry a `view` so a client-role
 // shape is always the strict allowlist and a new endpoint cannot forget the projection.
@@ -90,6 +91,9 @@ export const leadDetail = z.discriminatedUnion('view', [
     qualification,
     whatsappState: z.enum(['none', 'replied', 'unreplied']),
     owners: z.array(z.object({ id: z.uuid(), name: z.string() })),
+    // F8b: this lead's open and done tasks, and who a task can be assigned to. Staff only.
+    tasks: z.array(task),
+    assignees: z.array(assigneeChoice),
     timeline: z.array(
       z.object({
         id: z.uuid(),

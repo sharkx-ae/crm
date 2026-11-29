@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { locale } from './common.ts';
 
 // Later templates (task_due, connection_issue…) are added by their owners as new enum values.
-export const emailTemplate = z.enum(['invite', 'code', 'reset', 'alert', 'connection_issue']);
+export const emailTemplate = z.enum(['invite', 'code', 'reset', 'alert', 'connection_issue', 'task_due']);
 
 // CONTRACTS §5: pg-boss job name → payload.
 export const jobs = {

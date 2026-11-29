@@ -38,6 +38,9 @@ export const knownAuditActions = [
   'notification.read',
   'wa_number.sync_changed',
   'wa_number.health_changed',
+  'task.created',
+  'task.updated',
+  'task.completed',
 ] as const;
 
 export const auditQuery = z.object({
