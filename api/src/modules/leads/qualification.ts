@@ -1,9 +1,11 @@
 import { eq } from 'drizzle-orm';
 import type { QualificationSettings } from '../../contracts/qualification.ts';
+import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { type Tx, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
+import { projects } from '../projects/schema.ts';
 import { assertCan } from './access.ts';
 import { qualificationSettings } from './schema.ts';
 
@@ -32,13 +34,25 @@ export async function qualificationOf(tx: Tx, projectId: string): Promise<Qualif
   return row ?? { mqlDefinition: '', sqlDefinition: '', reasons: [...DEFAULT_REASONS] };
 }
 
+/** A staff session passes can() for any project id, so an unknown one must end as 404 here, not as a foreign-key error. */
+async function assertProject(tx: Tx, projectId: string): Promise<void> {
+  const [row] = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(eq(projects.id, projectId));
+  if (!row) throw new AppError('NOT_FOUND');
+}
+
 /** Settings → Lead qualification (F10b). Staff only: `qualification.manage`, checked here and on the route. */
 export async function getQualification(
   session: ResolvedSession,
   projectId: string,
 ): Promise<QualificationSettings> {
   assertCan(session, 'qualification.manage', projectId);
-  return withTenant(session, (tx) => qualificationOf(tx, projectId));
+  return withTenant(session, async (tx) => {
+    await assertProject(tx, projectId);
+    return qualificationOf(tx, projectId);
+  });
 }
 
 /**
@@ -52,6 +66,7 @@ export async function saveQualification(
 ): Promise<QualificationSettings> {
   assertCan(session, 'qualification.manage', projectId);
   return withTenant(session, async (tx) => {
+    await assertProject(tx, projectId);
     const before = await qualificationOf(tx, projectId);
     const values = {
       mqlDefinition: input.mqlDefinition,

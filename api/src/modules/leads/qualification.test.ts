@@ -226,3 +226,58 @@ describe('what the client sees after a save', () => {
     expect(again.statusCode).toBe(422);
   });
 });
+
+describe('review edge cases', () => {
+  it('a staff save for a project that does not exist is 404, not a 500', async () => {
+    const unknown = '00000000-0000-4000-8000-000000000000';
+    expect((await put(unknown, valid(unknown))).statusCode).toBe(404);
+    expect((await get(unknown)).statusCode).toBe(404);
+  });
+
+  it('an XSS-looking reason and a formula-looking definition are stored as plain text', async () => {
+    const p = project.prl as string;
+    const xss = '<img src=x onerror=alert(1)>';
+    const res = await put(
+      p,
+      valid(p, { mqlDefinition: '=HYPERLINK("x")', reasons: [xss, '=1+1'] }),
+    );
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await get(p)).json()).toMatchObject({
+      mqlDefinition: '=HYPERLINK("x")',
+      reasons: [xss, '=1+1'],
+    });
+  });
+
+  it('two saves at once: both succeed, the stored list is one of them whole', async () => {
+    const p = project.prl as string;
+    const a = ['A1', 'A2', 'A3'];
+    const b = ['B1', 'B2'];
+    const [ra, rb] = await Promise.all([
+      put(p, valid(p, { reasons: a })),
+      put(p, valid(p, { reasons: b })),
+    ]);
+    expect([ra.statusCode, rb.statusCode]).toEqual([200, 200]);
+    const stored = (await get(p)).json().reasons;
+    expect([a, b]).toContainEqual(stored);
+    expect(
+      (await db.query('select 1 from qualification_settings where project_id = $1', [p])).rowCount,
+    ).toBe(1);
+  });
+
+  it("a client user of A cannot export B's leads (404, nothing written)", async () => {
+    const before = Number(
+      (await db.query("select count(*) n from audit_log where action = 'lead.exported'")).rows[0].n,
+    );
+    const res = await app.inject({
+      method: 'POST',
+      url: '/leads/export',
+      headers: asSession(clientToken),
+      payload: { projectId: project.prl, tab: 'all' },
+    });
+    expect(res.statusCode).toBe(404);
+    const after = Number(
+      (await db.query("select count(*) n from audit_log where action = 'lead.exported'")).rows[0].n,
+    );
+    expect(after).toBe(before);
+  });
+});

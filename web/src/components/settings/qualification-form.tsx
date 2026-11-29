@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import {
   QUALIFICATION_DEFINITION_MAX_LENGTH,
   QUALIFICATION_REASON_MAX_LENGTH,
@@ -35,6 +35,9 @@ export function QualificationForm({
   const [reasons, setReasons] = useState(initial.reasons);
   const [draft, setDraft] = useState('');
   const [pending, start] = useTransition();
+  const draftBox = useRef<HTMLDivElement>(null);
+  // The clicked button disappears (Remove) or becomes disabled (Add): keep the keyboard user in the form.
+  const focusDraft = () => draftBox.current?.querySelector('input')?.focus();
 
   const add = () => {
     const next = draft.trim();
@@ -49,6 +52,7 @@ export function QualificationForm({
     }
     setReasons([...reasons, next]);
     setDraft('');
+    focusDraft();
   };
 
   const remove = (name: string) => {
@@ -57,6 +61,7 @@ export function QualificationForm({
       return;
     }
     setReasons(reasons.filter((r) => r !== name));
+    focusDraft();
   };
 
   const save = (e: React.FormEvent) => {
@@ -127,7 +132,7 @@ export function QualificationForm({
             ))}
           </ul>
           <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-0 flex-1">
+            <div ref={draftBox} className="min-w-0 flex-1">
               <Field label={t('reasonName')}>
                 <Input
                   value={draft}

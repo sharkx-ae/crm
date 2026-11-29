@@ -74,3 +74,30 @@ describe('QualificationForm', () => {
     expect(items()).toHaveLength(1);
   });
 });
+
+describe('QualificationForm review', () => {
+  it('keeps focus in the form after removing or adding a reason (the clicked button goes away or is disabled)', async () => {
+    view();
+    const input = screen.getByLabelText('Add a reason');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove No budget' }));
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    (input as HTMLInputElement).blur();
+    fireEvent.change(input, { target: { value: 'Too far' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(document.activeElement).toBe(input));
+  });
+
+  it('shows an XSS-looking reason as text, never as markup', () => {
+    renderIntl(
+      <ToastProvider>
+        <QualificationForm
+          projectId={P}
+          initial={{ ...initial, reasons: ['<img src=x onerror=alert(1)>'] }}
+        />
+      </ToastProvider>,
+      { extra: { qualification } },
+    );
+    expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
+    expect(document.querySelector('img')).toBeNull();
+  });
+});
