@@ -6,6 +6,7 @@ import { routing } from './routing.ts';
 // One catalog per module: messages/<locale>/<module>.json. Add the module name here when its file exists.
 // Messages are namespaced by module: t('common.hello') or getTranslations('common').
 export const MESSAGE_MODULES = [
+  'legal',
   'common',
   'ui',
   'shell',

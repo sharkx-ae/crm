@@ -1,0 +1,221 @@
+{
+  "common": {
+    "logoAlt": "SHARKX",
+    "navLabel": "Legal",
+    "privacy": "Privacy policy",
+    "terms": "Terms of service",
+    "signIn": "Sign in",
+    "onThisPage": "On this page",
+    "updated": "Last updated {date}",
+    "footer": "© 2026 SHARKX L.L.C-FZ · Dubai, United Arab Emirates",
+    "website": "sharkx.ae",
+    "contactLine": "Questions: {email}"
+  },
+  "privacy": {
+    "metaTitle": "Privacy policy",
+    "title": "Privacy policy",
+    "date": "29 November 2026",
+    "lead": "This policy explains what personal data the SharkX portal at tech.sharkx.ae handles, why, who sees it, how long we keep it, and how you can ask us to correct or delete it.",
+    "sections": {
+      "who": {
+        "h": "Who we are and what this policy covers",
+        "p1": "The portal is a customer relationship management (CRM) tool run by SHARKX L.L.C-FZ (\"SharkX\", \"we\"), a marketing agency in Dubai, United Arab Emirates. SharkX and its clients use it to collect leads from ads and forms, follow them up, and record whether they qualified.",
+        "p2": "The portal is private. It is not open to the public: only people invited by SharkX can sign in, and a client's users see only that client's data.",
+        "p3": "We play two roles. For the people who use the portal (SharkX staff and each client's invited users) we decide how their account data is used, so we are the controller. For the leads, contacts and chat history of a client's own customers we act on the client's instructions as a processor: the client decides why that data is collected, and SharkX handles it for the client under their agreement."
+      },
+      "does": {
+        "h": "What the portal does",
+        "p1": "The portal helps a client's team see and follow up the people who ask about its services. It does this through the connections a client chooses to make:",
+        "l1": "WhatsApp: a client's WhatsApp Business app number is linked by the number's owner scanning a QR code in the app. The portal then records the chats on that number (including up to six months of history the owner approves) so the team can read them next to the lead.",
+        "l2": "Meta Lead Ads: when someone submits a Facebook or Instagram lead form of the client, the portal receives the answers.",
+        "l3": "Google lead forms, website forms and file imports: the same, for leads from Google Ads, the client's own website forms, or a CSV file the client uploads.",
+        "l4": "Follow-up: assigning a lead to a team member, notes, tasks and reminders, pipeline stages, and marking leads as MQL, SQL or not qualified.",
+        "p2": "The portal only reads. It never sends a WhatsApp message, never posts on a social account, and never creates or changes ads."
+      },
+      "data": {
+        "h": "The data we handle",
+        "p1": "People who use the portal (SharkX staff and clients' users):",
+        "l1": "Name, work email address, role, preferred language and the client they belong to.",
+        "l2": "A password, stored only as a salted one-way hash, and the six-digit sign-in codes we email you (also stored hashed and valid for 10 minutes).",
+        "l3": "Sign-in sessions and, if you choose \"trust this device\", a device token (both stored only as hashes).",
+        "l4": "An audit trail of important actions (who changed what, and when), without message text or contact details.",
+        "p2": "A client's customers (leads and contacts):",
+        "l5": "Name, phone number and email address, when they give them or when WhatsApp provides them.",
+        "l6": "Answers to a lead form, the campaign or form it came from, its source, status and qualification.",
+        "l7": "WhatsApp messages on a linked number: the text, the time, the direction (received or sent from the app) and, for images, audio and documents, only a label of the type. We do not download or store the media itself.",
+        "l8": "Internal notes, tasks and the stage a lead is in, written by the client's team.",
+        "p3": "Connections and technical data:",
+        "l9": "The access tokens that let the portal read a client's Meta and Google data. They are stored encrypted (AES-256-GCM) and are never shown.",
+        "l10": "Identifiers of the connected WhatsApp number, Facebook Page and ad forms.",
+        "l11": "Short-lived technical records for security and reliability, such as the incoming notification from Meta or Google, error records and request counts used to block abuse. They can include an IP address and are deleted on the schedule below."
+      },
+      "sources": {
+        "h": "Where the data comes from",
+        "p1": "From you, when you are invited and when you use the portal. From the platforms a client connects: WhatsApp, Meta (Facebook and Instagram Lead Ads) and Google. From the client's own website forms and files it uploads. We do not buy contact lists and we do not collect data from sources the client has not connected."
+      },
+      "why": {
+        "h": "Why we use it",
+        "l1": "To run the portal for our clients: show leads and chats, assign and follow them up, send reminders and show reports.",
+        "l2": "To keep accounts and data secure: sign-in, two-step verification, access control, abuse protection and an audit trail.",
+        "l3": "To send the emails the service needs: invitations, sign-in codes, password resets, reminders and alerts about a broken connection.",
+        "l4": "To meet legal obligations and to handle requests and disputes.",
+        "p1": "We do not sell personal data. We do not use it to advertise SharkX or to build advertising profiles, and we do not share one client's data with another client."
+      },
+      "platforms": {
+        "h": "Meta and Google data",
+        "p1": "Data we receive from Meta (the WhatsApp Business Platform and Lead Ads) and from Google is used only to provide the portal's features to the client that connected it. We do not transfer it to others, sell it, or use it for unrelated advertising or to build profiles.",
+        "p2": "SharkX's use of information received from Google APIs adheres to the Google API Services User Data Policy, including its Limited Use requirements.",
+        "p3": "A client can disconnect a WhatsApp number, Page or account at any time, from the platform itself or by asking us. After that the portal stops receiving new data from it."
+      },
+      "sharing": {
+        "h": "Who we share data with",
+        "p1": "Only as needed to run the portal:",
+        "l1": "The client the data belongs to. Its invited users see its own leads and chats, and nobody else's.",
+        "l2": "SharkX staff with an account (super administrator and account managers), to run and support the portal.",
+        "l3": "Railway, which hosts the portal and its database in the Netherlands (Europe West, Amsterdam).",
+        "l4": "Resend, which delivers our emails.",
+        "l5": "Meta and Google, for the connections a client chooses to make.",
+        "l6": "Authorities, when the law requires it.",
+        "p2": "These providers handle data only for us, under agreements that restrict how they use it."
+      },
+      "transfers": {
+        "h": "Where data is stored and transferred",
+        "p1": "The database and servers are in Amsterdam, the Netherlands. SharkX staff in the United Arab Emirates, Morocco and Colombia may access the portal to support clients. When personal data is moved between countries we rely on appropriate safeguards, such as standard contractual clauses, as required by the law that applies."
+      },
+      "cookies": {
+        "h": "Cookies",
+        "p1": "The portal sets only the cookies it needs to work, and no advertising or analytics cookies:",
+        "l1": "Session cookie (__Host-sharkx_session): keeps you signed in. It is removed when you sign out, expires after 12 hours without activity, and lasts at most 7 days.",
+        "l2": "Device cookie (__Host-sharkx_device): only if you tick \"Don't ask for a code on this device for 30 days\". It lasts up to 30 days. You can remove it at any time by clearing your browser data.",
+        "p2": "When a client connects WhatsApp, the portal opens Meta's own sign-in window. Meta may set its own cookies there, under Meta's policies."
+      },
+      "security": {
+        "h": "How we protect data",
+        "l1": "All traffic is encrypted in transit.",
+        "l2": "Passwords are hashed. Sign-in needs the password and a code emailed to you.",
+        "l3": "Platform access tokens are encrypted at rest.",
+        "l4": "Each client's data is separated at the database level: a client user can only ever read its own client.",
+        "l5": "Access is by role, and important actions are recorded in an audit trail.",
+        "l6": "We keep message text, phone numbers and tokens out of our logs and alerts.",
+        "p1": "No system is perfectly secure. If a breach affects personal data we will tell the affected clients without undue delay, as the law requires."
+      },
+      "retention": {
+        "h": "How long we keep data",
+        "l1": "Account data: while the account is active, and removed on request when the person leaves.",
+        "l2": "A client's leads, contacts, chats, notes and tasks: while the client's engagement with SharkX lasts. After it ends we delete the data, or return it to the client, within 90 days of the client's written request.",
+        "l3": "Sign-in sessions and trusted devices: until they expire. Sign-in codes and reset links: until they are used or expire.",
+        "l4": "Error records: 90 days. Raw incoming notifications from Meta and Google: removed 30 days after they are processed. Uploaded CSV files: removed 7 days after the import ends. Abuse-protection counters: about one day.",
+        "l5": "The audit trail: kept while the client relationship lasts and as long as needed for security and legal reasons.",
+        "l6": "Backups: copies roll off on the hosting provider's schedule after the live data is deleted.",
+        "p1": "We may keep data longer where the law requires it."
+      },
+      "deletion": {
+        "h": "Your rights and how to delete your data",
+        "p1": "Depending on where you live you can ask to access your data, correct it, delete it, restrict or object to its use, receive a copy, or withdraw consent you gave. People in the European Economic Area have these rights under the GDPR, residents of the UAE under local data protection law, and California residents have the right to know, delete and opt out of any sale (we do not sell personal data).",
+        "p2": "If you are one of a client's customers (for example you wrote to a client on WhatsApp or filled in its lead form), that client decides what happens to your data and is the best first contact. You can also write to us and we will pass your request to the client or act on its instructions.",
+        "p3": "To ask us to delete your data, or to use any other right:",
+        "l1": "Email {email} with the subject \"Privacy Request\".",
+        "l2": "Tell us who you are and which business you dealt with, and give the phone number or email address the data is under, so we can find it. If you are a portal user, write from your account email.",
+        "l3": "We will confirm it is you, answer within 30 days, and tell you what we deleted. Deletion removes the contact, its leads, chat messages, notes and tasks in the portal.",
+        "p4": "We may keep what the law requires us to keep, and security records that do not identify you beyond what is needed. You can also complain to your data protection authority."
+      },
+      "children": {
+        "h": "Children",
+        "p1": "The portal is for businesses and their staff. It is not intended for anyone under 18 and we do not knowingly collect data from children."
+      },
+      "changes": {
+        "h": "Changes to this policy",
+        "p1": "We will update the date above when this policy changes, and tell portal users by email or in the portal when a change is important."
+      },
+      "contact": {
+        "h": "Contact",
+        "p1": "SHARKX L.L.C-FZ, Dubai, United Arab Emirates. Email {email} with the subject \"Privacy Request\", or call +971 50 176 7100. Our website is sharkx.ae."
+      }
+    }
+  },
+  "terms": {
+    "metaTitle": "Terms of service",
+    "title": "Terms of service",
+    "date": "29 November 2026",
+    "lead": "These terms govern the use of the SharkX portal at tech.sharkx.ae. They sit next to the agreement a client has with SharkX, and the Privacy policy explains how data is handled.",
+    "sections": {
+      "agreement": {
+        "h": "Who these terms are between",
+        "p1": "The portal is provided by SHARKX L.L.C-FZ (\"SharkX\") to its clients and to its own team. By signing in you accept these terms, for yourself and, if you act for a business, for that business (\"the client\").",
+        "p2": "If SharkX and the client have a signed agreement or statement of work, that agreement applies first where it differs from these terms."
+      },
+      "access": {
+        "h": "Access and accounts",
+        "l1": "Access is by invitation only. An account belongs to one person and, for a client user, to one client.",
+        "l2": "Keep your password and sign-in codes secret. Do not share an account. You are responsible for what is done with your account.",
+        "l3": "Tell us straight away at {email} if you think an account or a connected account has been misused.",
+        "l4": "Give us accurate information and keep it up to date."
+      },
+      "service": {
+        "h": "What the portal is",
+        "p1": "The portal collects leads from the client's connected sources, shows them with their conversations, lets the team follow them up, and lets the client mark them as qualified or not. It can also report results back to the advertising platforms the client chooses.",
+        "p2": "The portal only reads WhatsApp conversations. It does not send WhatsApp messages, post on social accounts or run ads.",
+        "p3": "We may improve, change or retire features. We will try to give notice of changes that matter."
+      },
+      "client": {
+        "h": "The client's data and responsibilities",
+        "p1": "The client owns its data. SharkX handles it on the client's behalf, as described in the Privacy policy and the client's agreement.",
+        "p2": "The client confirms and is responsible for these things:",
+        "l1": "It owns, or is authorised to manage, every WhatsApp number, Facebook Page, ad account and website it connects.",
+        "l2": "It has the right to collect and process the personal data of its customers through the portal, has told them that their messages and form answers are recorded and handled in this way, and has a lawful basis for doing so.",
+        "l3": "It follows the rules of the platforms it connects, including the WhatsApp Business, Meta and Google terms and policies, and applicable law on marketing and messaging.",
+        "l4": "It makes sure its own users act within these terms."
+      },
+      "use": {
+        "h": "Acceptable use",
+        "p1": "You must not:",
+        "l1": "Try to read data that is not yours, including another client's, or bypass access controls.",
+        "l2": "Probe, scan, overload or disrupt the portal, or introduce malicious code.",
+        "l3": "Copy, reverse engineer or resell the portal.",
+        "l4": "Use the portal, or the data in it, for anything unlawful, deceptive or abusive, or in breach of a connected platform's rules.",
+        "l5": "Use automated tools to extract data except through features we provide."
+      },
+      "platforms": {
+        "h": "Connected platforms",
+        "p1": "The portal depends on services we do not control, such as WhatsApp, Meta, Google and their approval processes. They may change, limit or withdraw access, and we are not responsible for their decisions or downtime. Any fees charged by those platforms are the client's."
+      },
+      "ip": {
+        "h": "Ownership",
+        "p1": "SharkX owns the portal, its software, design and the SHARKX name and brand. During the client's engagement the client may use the portal for its own business. Nothing in these terms transfers ownership of the portal, and the client keeps ownership of its data."
+      },
+      "privacy": {
+        "h": "Privacy and confidentiality",
+        "p1": "We handle personal data as set out in the Privacy policy. Each side keeps the other's non-public information confidential and uses it only for the engagement, unless the law requires disclosure."
+      },
+      "availability": {
+        "h": "Availability and support",
+        "p1": "We aim to keep the portal available and secure and will carry out maintenance when needed. Unless the client's agreement says otherwise we do not promise uninterrupted service or a particular uptime."
+      },
+      "termination": {
+        "h": "Suspension and ending",
+        "p1": "We may suspend or end access if these terms are broken, if security requires it, or when the client's engagement ends. A client or user may stop using the portal at any time, and the client may ask us to disconnect its accounts.",
+        "p2": "When an engagement ends we delete or return the client's data as described in the Privacy policy. Terms that by their nature should continue, such as ownership, confidentiality and liability, continue after access ends."
+      },
+      "liability": {
+        "h": "Disclaimers and liability",
+        "p1": "To the extent the law allows, the portal is provided \"as is\" and SharkX is not liable for indirect or consequential loss, loss of profit or data, or for problems caused by connected platforms or by use contrary to these terms. SharkX's total liability is limited as set out in the client's agreement with SharkX.",
+        "p2": "Nothing in these terms limits liability that cannot be limited by law."
+      },
+      "law": {
+        "h": "Governing law",
+        "p1": "These terms are governed by the laws of the Emirate of Dubai and the federal laws of the United Arab Emirates applicable there, and the courts of Dubai have jurisdiction, unless the client's agreement with SharkX says otherwise."
+      },
+      "changes": {
+        "h": "Changes to these terms",
+        "p1": "We may update these terms. We will change the date above and, for important changes, tell users by email or in the portal. Using the portal after a change means you accept it."
+      },
+      "contact": {
+        "h": "Contact",
+        "p1": "SHARKX L.L.C-FZ, Dubai, United Arab Emirates. Email {email}, or call +971 50 176 7100. Our website is sharkx.ae."
+      }
+    }
+  },
+  "contact": {
+    "email": "hello@sharkx.ae"
+  }
+}
