@@ -6,6 +6,7 @@ import * as connectionIssue from './connection-issue.ts';
 import * as invite from './invite.ts';
 import type { Rendered } from './layout.ts';
 import * as reset from './reset.ts';
+import * as taskDue from './task-due.ts';
 
 export type { Rendered };
 
@@ -25,5 +26,7 @@ export function renderTemplate(template: EmailTemplate, locale: Locale, data: un
       return alert.render(locale, alert.schema.parse(data));
     case 'connection_issue':
       return connectionIssue.render(locale, connectionIssue.schema.parse(data));
+    case 'task_due':
+      return taskDue.render(locale, taskDue.schema.parse(data));
   }
 }

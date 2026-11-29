@@ -143,6 +143,7 @@ export const workerSchema = shared
   .extend(crypto.shape)
   .extend(metaGroup.omit({ META_WEBHOOK_VERIFY_TOKEN: true }).shape)
   .extend({ META_GRAPH_VERSION: metaCommon.shape.META_GRAPH_VERSION })
+  .extend({ APP_URL: z.url().optional() }) // reminder emails link to the web app; the task.reminder job fails loudly without it
   .extend(googleGroup.shape)
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(workerMetaKeys))

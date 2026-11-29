@@ -2,6 +2,7 @@ import type { PgBoss } from 'pg-boss';
 import type { JobName, JobPayload } from '../contracts/jobs.ts';
 import { queuePolicies } from '../lib/queue/policy.ts';
 import { csvImport } from '../modules/integrations/csv/import-job.ts';
+import { processReminder } from '../modules/tasks/index.ts';
 import { emailSend, emailTag } from './jobs/email.ts';
 import { maintenance } from './jobs/maintenance.ts';
 import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
@@ -25,7 +26,7 @@ export const registry: Registry = {
   'conversion.send': {}, // F11a
   'integration.health': {}, // F14a
   'automation.timer': {}, // F9
-  'task.reminder': {}, // F8
+  'task.reminder': { handler: (data) => processReminder(data).then(() => undefined), tag: () => 'reminder' }, // F8b
   'email.send': { handler: emailSend, tag: emailTag },
   'csv.import': { handler: csvImport, tag: () => 'csv' },
   maintenance: { handler: maintenance },

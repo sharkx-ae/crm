@@ -8,6 +8,7 @@ import { contacts } from '../contacts/schema.ts';
 import { waConversations, waMessages } from '../whatsapp/schema.ts';
 import { assertCan } from './access.ts';
 import { leadContactJoin, leadOwnerJoin, leadRowColumns, projectLead } from './projection.ts';
+import { assigneeChoices, leadTasks } from '../tasks/index.ts';
 import { qualificationOf } from './qualification.ts';
 import { leadEvents, leads } from './schema.ts';
 
@@ -52,6 +53,8 @@ export async function getLead(
         .from(users)
         .where(and(eq(users.role, 'manager'), eq(users.status, 'active')))
         .orderBy(asc(users.name), asc(users.id)),
+      tasks: await leadTasks(tx, projectId, id),
+      assignees: await assigneeChoices(tx),
       timeline: await timeline(tx, projectId, id),
     };
   });

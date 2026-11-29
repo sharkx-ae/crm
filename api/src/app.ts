@@ -18,6 +18,7 @@ import { notificationRoutes } from './modules/notifications/index.ts';
 import { pipelineRoutes } from './modules/pipeline/index.ts';
 import { projectRoutes } from './modules/projects/index.ts';
 import { reportRoutes } from './modules/reports/index.ts';
+import { taskRoutes } from './modules/tasks/index.ts';
 import { whatsappRoutes } from './modules/whatsapp/index.ts';
 import { formRoutes } from './routes/forms.ts';
 import { healthRoutes } from './routes/health.ts';
@@ -56,6 +57,7 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(websiteRoutes, { env });
   await app.register(notificationRoutes);
   await app.register(pipelineRoutes);
+  await app.register(taskRoutes);
   return app;
 }
 
