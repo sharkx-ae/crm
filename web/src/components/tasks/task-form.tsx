@@ -2,8 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { AssigneeChoice } from '../../contracts/tasks.ts';
-import { createTask } from '../../lib/actions/tasks.ts';
+import type { AssigneeChoice, Task } from '../../contracts/tasks.ts';
+import { createTask, updateTask } from '../../lib/actions/tasks.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
 import { Button } from '../ui/button.tsx';
 import { Field } from '../ui/field.tsx';
@@ -14,7 +14,8 @@ import { useToast } from '../ui/toast.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
 
 /**
- * New task (from the Tasks list, or from a lead's drawer when `leadId` is set). The due time is a wall-clock time in
+ * New task (from the Tasks list, or from a lead's drawer when `leadId` is set), or edit one when `task` is given
+ * (mount it with a `key` so the fields start from that task). The due time is a wall-clock time in
  * the CLIENT's zone: the field sends exactly what was typed and the api turns it into the instant.
  */
 export function TaskForm({
@@ -24,6 +25,7 @@ export function TaskForm({
   leadId,
   assignees,
   timezone,
+  task,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -31,23 +33,39 @@ export function TaskForm({
   leadId?: string;
   assignees: readonly AssigneeChoice[];
   timezone: string;
+  task?: Task;
 }) {
   const t = useTranslations('tasks.form');
   const tToast = useTranslations('tasks.toast');
   const fail = useErrorToast();
   const { toast } = useToast();
   const router = useRouter();
-  const [title, setTitle] = useState('');
-  const [assigneeId, setAssigneeId] = useState('');
-  const [due, setDue] = useState('');
+  const [title, setTitle] = useState(task?.title ?? '');
+  const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? '');
+  const [due, setDue] = useState(task?.due ?? '');
   const [busy, setBusy] = useState(false);
 
-  const ready = title.trim().length > 0 && assigneeId !== '' && due !== '';
+  const ready = title.trim().length > 0 && due !== '' && (task !== undefined || assigneeId !== '');
 
   const submit = async () => {
     if (!ready || busy) return;
     setBusy(true);
-    const res = await createTask({ projectId, leadId, title: title.trim(), assigneeId, due });
+    // Edit sends only what changed; nothing changed just closes.
+    const changed = task
+      ? {
+          ...(title.trim() !== task.title && { title: title.trim() }),
+          ...(assigneeId !== '' && assigneeId !== task.assigneeId && { assigneeId }),
+          ...(due !== task.due && { due }),
+        }
+      : null;
+    if (task && changed && Object.keys(changed).length === 0) {
+      setBusy(false);
+      onOpenChange(false);
+      return;
+    }
+    const res = task
+      ? await updateTask({ projectId, id: task.id, ...changed })
+      : await createTask({ projectId, leadId, title: title.trim(), assigneeId, due });
     setBusy(false);
     if (!res.ok) {
       if (res.error.details?.reason === 'assignee') {
@@ -57,10 +75,12 @@ export function TaskForm({
       fail(res.error);
       return;
     }
-    toast(tToast('created'));
-    setTitle('');
-    setAssigneeId('');
-    setDue('');
+    toast(tToast(task ? 'updated' : 'created'));
+    if (!task) {
+      setTitle('');
+      setAssigneeId('');
+      setDue('');
+    }
     onOpenChange(false);
     router.refresh();
   };
@@ -69,13 +89,13 @@ export function TaskForm({
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title={t('title')}
-      description={leadId ? t('forLead') : undefined}
+      title={task ? t('editTitle') : t('title')}
+      description={leadId && !task ? t('forLead') : undefined}
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>{t('cancel')}</Button>
           <Button variant="primary" loading={busy} disabled={!ready} onClick={submit}>
-            {busy ? t('saving') : t('save')}
+            {busy ? t('saving') : task ? t('saveEdit') : t('save')}
           </Button>
         </>
       }

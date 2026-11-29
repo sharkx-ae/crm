@@ -14,6 +14,7 @@ import { EmptyState } from '../ui/empty-state.tsx';
 import { PageActions } from '../ui/page-actions.tsx';
 import { Table, Td, Th } from '../ui/table.tsx';
 import { Tabs, TabsList, TabsPanel, TabsTrigger } from '../ui/tabs.tsx';
+import { EditTask } from './task-edit-button.tsx';
 import { TaskForm } from './task-form.tsx';
 import { MarkDone } from './task-row-action.tsx';
 
@@ -110,7 +111,15 @@ export function TasksScreen({
                   </Td>
                   {status === 'open' ? (
                     <Td>
-                      <MarkDone projectId={projectId} taskId={task.id} title={task.title} />
+                      <span className="inline-flex gap-2">
+                        <MarkDone projectId={projectId} taskId={task.id} title={task.title} />
+                        <EditTask
+                          projectId={projectId}
+                          task={task}
+                          assignees={data.assignees}
+                          timezone={data.timezone}
+                        />
+                      </span>
                     </Td>
                   ) : null}
                 </tr>

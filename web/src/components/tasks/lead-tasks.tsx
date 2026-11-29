@@ -9,6 +9,7 @@ import { useProject } from '../shell/project-context.tsx';
 import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
 import { Chip } from '../ui/chip.tsx';
+import { EditTask } from './task-edit-button.tsx';
 import { TaskForm } from './task-form.tsx';
 import { MarkDone } from './task-row-action.tsx';
 
@@ -64,12 +65,20 @@ export function LeadTasks({
                 </p>
               </div>
               {task.doneAt ? null : (
-                <MarkDone
-                  projectId={projectId}
-                  taskId={task.id}
-                  title={task.title}
-                  onBusy={setWorking}
-                />
+                <span className="inline-flex gap-2">
+                  <MarkDone
+                    projectId={projectId}
+                    taskId={task.id}
+                    title={task.title}
+                    onBusy={setWorking}
+                  />
+                  <EditTask
+                    projectId={projectId}
+                    task={task}
+                    assignees={assignees}
+                    timezone={timezone}
+                  />
+                </span>
               )}
             </li>
           ))}

@@ -46,6 +46,7 @@ import {
   type Task,
   task as taskShape,
   tasksResponse,
+  updateTaskRequest,
 } from '../../../src/contracts/tasks.ts';
 import { FIXTURE, type FixtureLead } from './fixtures.ts';
 
@@ -503,6 +504,20 @@ const server = createServer(async (req, res) => {
   const ASSIGNEES = [{ id: FIXTURE.ids.rami, name: 'Rami Haddad' }];
   const tasksOf = (projectId: string, leadId?: string) =>
     fakeTasks.filter((k) => k.projectId === projectId && (!leadId || k.leadId === leadId));
+  const taskPatch = /^PATCH \/projects\/([^/]+)\/tasks\/([^/]+)$/.exec(route);
+  if (taskPatch) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    const found = fakeTasks.find((k) => k.id === taskPatch[2] && k.projectId === taskPatch[1]);
+    if (!found) return fail(res, 404, 'NOT_FOUND');
+    const parsed = updateTaskRequest.safeParse(await readJson(req));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    if (parsed.data.title) found.title = parsed.data.title;
+    if (parsed.data.due) {
+      found.due = parsed.data.due;
+      found.dueAt = new Date(`${parsed.data.due}:00.000Z`).toISOString();
+    }
+    return ok(res, taskShape, found);
+  }
   const tasksRoute = /^(GET|POST) \/projects\/([^/]+)\/tasks(?:\/([^/]+)\/done)?$/.exec(route);
   if (tasksRoute) {
     if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');

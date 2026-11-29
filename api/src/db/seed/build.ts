@@ -152,12 +152,7 @@ export function buildSeed(now: Date): SeedPlan {
 
 /** The calendar day of an instant in a time zone (YYYY-MM-DD), for "new today" in the client's own zone. */
 const localDay = (d: Date, timeZone: string) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(d);
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
 /** `YYYY-MM-DD` shifted by whole days (calendar arithmetic, no time zone involved). */
 const addDays = (day: string, n: number) =>
@@ -219,9 +214,7 @@ export function summarise(plan: SeedPlan, now: Date) {
         {
           leads: leads.length,
           testLeads: leads.length - real.length,
-          newToday: real.filter(
-            (l) => localDay(l.createdAt, client.timezone) === localDay(now, client.timezone),
-          ).length,
+          newToday: real.filter((l) => localDay(l.createdAt, client.timezone) === localDay(now, client.timezone)).length,
           byStatus: Object.fromEntries(
             (['new', 'mql', 'sql', 'not_qualified'] as const).map((s) => [
               s,

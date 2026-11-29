@@ -37,6 +37,14 @@ test('staff: task from a lead, in the Tasks list, marked done', async ({ page })
   const row = table.getByRole('row').filter({ hasText: 'Call Sara about the consultation' });
   await expect(row).toContainText('Sara Al Noor');
   await expect(row).toContainText('Rami Haddad');
+  // Edit the due time and title, then finish it.
+  await row.getByRole('button', { name: /Edit:/ }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit task' });
+  await expect(edit.getByLabel('Due')).toHaveValue('2030-01-01T09:30');
+  await edit.getByLabel('Due').fill('2030-02-02T10:00');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Task updated').first()).toBeVisible();
+  await expect(row).toContainText('2 Feb 2030');
   await row.getByRole('button', { name: /Mark done/ }).click();
   await expect(page.getByText('Task marked done').first()).toBeVisible();
   await expect(page.getByText('Call Sara about the consultation')).toHaveCount(0);

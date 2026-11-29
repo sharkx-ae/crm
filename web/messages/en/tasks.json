@@ -21,11 +21,14 @@
     "overdue": "Overdue",
     "doneAt": "Done {when}",
     "markDone": "Mark done",
+    "edit": "Edit",
+    "editFor": "Edit: {title}",
     "markDoneFor": "Mark done: {title}",
     "zone": "Times are in {zone}."
   },
   "form": {
     "title": "New task",
+    "editTitle": "Edit task",
     "forLead": "Follow-up for this lead.",
     "name": "Task",
     "namePlaceholder": "Call back about the quote",
@@ -34,11 +37,13 @@
     "due": "Due",
     "dueHint": "In the client's time zone ({zone}).",
     "save": "Create task",
-    "saving": "Creating...",
+    "saveEdit": "Save changes",
+    "saving": "Saving...",
     "cancel": "Cancel"
   },
   "toast": {
     "created": "Task created",
+    "updated": "Task updated",
     "done": "Task marked done",
     "assignee": "That person can no longer take tasks. Choose someone else."
   },
