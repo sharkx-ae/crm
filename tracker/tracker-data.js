@@ -27,7 +27,7 @@ window.TRACKER = {
 {"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.892Z"},
 {"id":"F3.4","name":"Live both-side message ingest","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.976Z"},
 {"id":"F3.5","name":"Chat to contact and lead linking","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:29.146Z"},
-{"id":"F3.6","name":"Inbox UI (list, thread, details)","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F3.6","name":"Inbox UI (list, thread, details)","status":"doing","pct":40,"note":"inbox api, store done; UI T10-T13 pending","updated":"2026-11-29T15:00:01.151Z"},
 {"id":"F3.7","name":"Assign chats and internal notes","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F3.8","name":"Number health and inactivity alerts","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:29.055Z"}
 ]},
@@ -117,11 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-28T16:34:26.218Z","m":"F14.2 done 100% Hub cards and connections table"},
-{"t":"2026-11-28T16:34:26.418Z","m":"F14.3 done 100% Reconnect wizard; test lead later"},
-{"t":"2026-11-28T16:34:26.646Z","m":"F14.4 done 100% Bell lists and marks read"},
-{"t":"2026-11-28T16:34:26.815Z","m":"F14.6 done 100% Wizard steps; oauth awaits access"},
-{"t":"2026-11-28T17:51:03.679Z","m":"F1.1 done 100% Railway live; CI paused for billing"},
 {"t":"2026-11-28T17:51:03.846Z","m":"F3.1 done 100% Dev done; real Meta checks pending"},
 {"t":"2026-11-28T17:51:04.006Z","m":"F3.2 done 100% Dev done; real Meta checks pending"},
 {"t":"2026-11-28T18:20:34.117Z","m":"F5.1 done 100% Fixture-verified; live needs Meta App Review"},
@@ -150,6 +145,7 @@ window.TRACKER = {
 {"t":"2026-11-29T13:56:49.613Z","m":"F10.4 doing 80% mark/export verified, rollback test added"},
 {"t":"2026-11-29T14:09:49.264Z","m":"F10.4 done 100% mark tests re-run, rollback test added"},
 {"t":"2026-11-29T14:09:49.347Z","m":"F10.5 done 100% client export tests re-run, green"},
-{"t":"2026-11-29T14:09:49.684Z","m":"F10.6 done 100% settings tab, routes, tests, e2e green"}
+{"t":"2026-11-29T14:09:49.684Z","m":"F10.6 done 100% settings tab, routes, tests, e2e green"},
+{"t":"2026-11-29T15:00:01.151Z","m":"F3.6 doing 40% inbox api, store done; UI T10-T13 pending"}
 ]
 };
