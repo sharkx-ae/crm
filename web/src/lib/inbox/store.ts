@@ -7,6 +7,11 @@ import type {
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import type { InboxPollResponse } from './poll-schema.ts';
 
+/** Stable key for the list filter (tab + number chip + search). Polls for another key are ignored. */
+export function inboxViewKey(tab: 'all' | 'unread', numberId: string | null, q: string): string {
+  return `${tab}|${numberId ?? ''}|${q}`;
+}
+
 export type InboxState = {
   servedAt: string | null;
   summary: InboxSummary | null;
@@ -17,6 +22,9 @@ export type InboxState = {
   openId: string | null;
   messages: WaChatMessage[];
   threadGone: boolean;
+  /** True while the list is waiting for a snapshot after a tab/chip/search change. */
+  listLoading: boolean;
+  viewKey: string;
 };
 
 export const initialInboxState: InboxState = {
@@ -29,10 +37,12 @@ export const initialInboxState: InboxState = {
   openId: null,
   messages: [],
   threadGone: false,
+  listLoading: false,
+  viewKey: inboxViewKey('all', null, ''),
 };
 
 export type InboxEvent =
-  | { type: 'snapshot'; payload: InboxPollResponse }
+  | { type: 'snapshot'; payload: InboxPollResponse; forView?: string }
   | { type: 'older-chats'; page: InboxChatsPage }
   | { type: 'older-messages'; page: InboxThreadPage }
   | { type: 'read'; conversationId: string }
@@ -96,16 +106,20 @@ export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
     const numberId = event.numberId === undefined ? state.numberId : event.numberId;
     const q = event.q ?? state.q;
     const openId = event.openId === undefined ? state.openId : event.openId;
-    const changed = tab !== state.tab || numberId !== state.numberId || q !== state.q;
+    const viewKey = inboxViewKey(tab, numberId, q);
+    const listChanged = viewKey !== state.viewKey;
     return {
       ...state,
       tab,
       numberId,
       q,
       openId,
+      viewKey,
       messages: openId === state.openId ? state.messages : [],
       threadGone: openId === state.openId ? state.threadGone : false,
-      chats: changed ? [] : state.chats,
+      // Clear stale rows and show a loading skeleton until the matching snapshot arrives.
+      chats: listChanged ? [] : state.chats,
+      listLoading: listChanged ? true : state.listLoading,
     };
   }
 
@@ -133,9 +147,13 @@ export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
   }
 
   const payload = event.payload;
+  // A poll/response for a previous tab/chip/search must not overwrite the current view.
+  if (event.forView !== undefined && event.forView !== state.viewKey) return state;
   if (state.servedAt && payload.servedAt < state.servedAt) return state;
   const sticky = state.tab === 'unread' ? state.openId : null;
-  const chats = payload.chats ? mergeChats(state.chats, payload.chats.chats, sticky) : state.chats;
+  const chats = payload.chats
+    ? mergeChats(state.listLoading ? [] : state.chats, payload.chats.chats, sticky)
+    : state.chats;
   const messages = payload.thread
     ? mergeThread(state.messages, payload.thread.messages)
     : payload.threadGone
@@ -148,5 +166,6 @@ export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
     chats,
     messages,
     threadGone: payload.threadGone ?? false,
+    listLoading: payload.chats ? false : state.listLoading,
   };
 }

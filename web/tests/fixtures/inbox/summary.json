@@ -1,0 +1,31 @@
+{
+  "numbers": [
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "phoneE164": "+971501111111",
+      "label": "Main",
+      "syncState": "done",
+      "syncPct": 100,
+      "onboardedAt": "2026-01-01T00:00:00.000Z",
+      "health": "connected",
+      "healthReason": null,
+      "needsReconnect": false,
+      "unreadChats": 2
+    },
+    {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "phoneE164": "+971502222222",
+      "label": "Sales",
+      "syncState": "syncing",
+      "syncPct": 40,
+      "onboardedAt": "2026-02-01T00:00:00.000Z",
+      "health": "needs_attention",
+      "healthReason": "disconnected",
+      "needsReconnect": true,
+      "unreadChats": 1
+    }
+  ],
+  "unreadChats": 3,
+  "totalChats": 5,
+  "servedAt": "2026-06-15T12:00:00.000Z"
+}

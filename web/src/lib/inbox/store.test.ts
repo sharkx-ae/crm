@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import type { InboxChat } from '../../contracts/inbox.ts';
+import type { InboxChat, InboxSummary } from '../../contracts/inbox.ts';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
-import { inboxReducer, initialInboxState } from './store.ts';
+import { inboxReducer, inboxViewKey, initialInboxState } from './store.ts';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const C = '33333333-3333-4333-8333-333333333333';
+const NUM = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const NUM2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const T1 = '2026-06-01T00:00:00.000Z';
 const T2 = '2026-06-02T00:00:00.000Z';
 const T3 = '2026-06-03T00:00:00.000Z';
 
-function chat(id: string, at: string, unread = 1): InboxChat {
+function chat(id: string, at: string, unread = 1, numberId = NUM): InboxChat {
   return {
     conversationId: id,
-    numberId: A,
+    numberId,
     numberLabel: 'Main',
     contactId: id,
     contactName: 'Ada',
@@ -32,6 +34,28 @@ function chat(id: string, at: string, unread = 1): InboxChat {
 
 function message(id: string, ts: string): WaChatMessage {
   return { id, direction: 'in', origin: 'customer', type: 'text', text: 'hi', ts };
+}
+
+function summary(unreadChats: number): InboxSummary {
+  return {
+    numbers: [
+      {
+        id: NUM,
+        phoneE164: '+971501111111',
+        label: 'Main',
+        syncState: 'none',
+        syncPct: 0,
+        onboardedAt: T2,
+        health: 'connected',
+        healthReason: null,
+        needsReconnect: false,
+        unreadChats,
+      },
+    ],
+    unreadChats,
+    totalChats: 5,
+    servedAt: T2,
+  };
 }
 
 describe('inbox store', () => {
@@ -70,6 +94,7 @@ describe('inbox store', () => {
       ...initialInboxState,
       tab: 'unread' as const,
       openId: A,
+      viewKey: inboxViewKey('unread', null, ''),
       chats: [chat(A, T2), chat(B, T1)],
     };
     const stuck = inboxReducer(open, {
@@ -79,7 +104,120 @@ describe('inbox store', () => {
     expect(stuck.chats.map((c) => c.conversationId)).toEqual([B, A]);
     const cleared = inboxReducer(stuck, { type: 'view', tab: 'all' });
     expect(cleared.chats).toEqual([]);
+    expect(cleared.listLoading).toBe(true);
     expect(cleared.openId).toBe(A);
+  });
+
+  it('Unread tab snapshot shows the unread rows (not an empty caught-up state)', () => {
+    const all = inboxReducer(initialInboxState, {
+      type: 'snapshot',
+      payload: {
+        servedAt: T1,
+        summary: summary(3),
+        chats: {
+          chats: [chat(A, T2, 1), chat(B, T1, 0), chat(C, T1, 2)],
+          nextCursor: null,
+        },
+      },
+    });
+    const loading = inboxReducer(all, { type: 'view', tab: 'unread' });
+    expect(loading.listLoading).toBe(true);
+    expect(loading.chats).toEqual([]);
+    const unreadRows = [chat(A, T2, 1), chat(C, T1, 2)];
+    const filled = inboxReducer(loading, {
+      type: 'snapshot',
+      forView: inboxViewKey('unread', null, ''),
+      payload: {
+        servedAt: T2,
+        summary: summary(3),
+        chats: { chats: unreadRows, nextCursor: null },
+      },
+    });
+    expect(filled.listLoading).toBe(false);
+    expect(filled.chats).toHaveLength(2);
+    expect(filled.chats.map((c) => c.conversationId)).toEqual([A, C]);
+    expect(filled.summary?.unreadChats).toBe(3);
+  });
+
+  it('chip click filters via a matching snapshot', () => {
+    const start = inboxReducer(initialInboxState, {
+      type: 'snapshot',
+      payload: {
+        servedAt: T1,
+        chats: {
+          chats: [chat(A, T2, 1, NUM), chat(B, T1, 1, NUM2)],
+          nextCursor: null,
+        },
+      },
+    });
+    const loading = inboxReducer(start, { type: 'view', numberId: NUM2 });
+    expect(loading.listLoading).toBe(true);
+    const filtered = inboxReducer(loading, {
+      type: 'snapshot',
+      forView: inboxViewKey('all', NUM2, ''),
+      payload: {
+        servedAt: T2,
+        chats: { chats: [chat(B, T1, 1, NUM2)], nextCursor: null },
+      },
+    });
+    expect(filtered.chats.map((c) => c.conversationId)).toEqual([B]);
+    expect(filtered.listLoading).toBe(false);
+  });
+
+  it('rapid tab switches: only the latest viewKey snapshot wins', () => {
+    let state = inboxReducer(initialInboxState, {
+      type: 'snapshot',
+      payload: {
+        servedAt: T1,
+        chats: { chats: [chat(A, T1)], nextCursor: null },
+      },
+    });
+    state = inboxReducer(state, { type: 'view', tab: 'unread' });
+    const unreadKey = state.viewKey;
+    state = inboxReducer(state, { type: 'view', tab: 'all' });
+    const allKey = state.viewKey;
+    // Late unread response must not overwrite all.
+    state = inboxReducer(state, {
+      type: 'snapshot',
+      forView: unreadKey,
+      payload: {
+        servedAt: T2,
+        chats: { chats: [chat(B, T2, 2)], nextCursor: null },
+      },
+    });
+    expect(state.chats).toEqual([]);
+    expect(state.listLoading).toBe(true);
+    state = inboxReducer(state, {
+      type: 'snapshot',
+      forView: allKey,
+      payload: {
+        servedAt: T3,
+        chats: { chats: [chat(A, T3), chat(C, T2)], nextCursor: null },
+      },
+    });
+    expect(state.listLoading).toBe(false);
+    expect(state.chats.map((c) => c.conversationId)).toEqual([A, C]);
+  });
+
+  it('ignores a poll for an old view key', () => {
+    const current = inboxReducer(
+      {
+        ...initialInboxState,
+        tab: 'unread',
+        viewKey: inboxViewKey('unread', null, ''),
+        listLoading: true,
+      },
+      {
+        type: 'snapshot',
+        forView: inboxViewKey('all', null, ''),
+        payload: {
+          servedAt: T2,
+          chats: { chats: [chat(A, T2)], nextCursor: null },
+        },
+      },
+    );
+    expect(current.chats).toEqual([]);
+    expect(current.listLoading).toBe(true);
   });
 
   it('appends live messages and reloads when a poll overlaps nothing', () => {
@@ -129,25 +267,7 @@ describe('inbox store', () => {
     const read = inboxReducer(
       {
         ...older,
-        summary: {
-          numbers: [
-            {
-              id: A,
-              phoneE164: '+971501111111',
-              label: 'Main',
-              syncState: 'none',
-              syncPct: 0,
-              onboardedAt: T2,
-              health: 'connected',
-              healthReason: null,
-              needsReconnect: false,
-              unreadChats: 2,
-            },
-          ],
-          unreadChats: 2,
-          totalChats: 1,
-          servedAt: T2,
-        },
+        summary: summary(2),
         chats: [chat(A, T2, 3)],
       },
       { type: 'read', conversationId: A },

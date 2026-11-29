@@ -1,0 +1,78 @@
+{
+  "tabs": {
+    "unread": "Unread",
+    "all": "All",
+    "label": "Chat list"
+  },
+  "numbers": {
+    "all": "All numbers",
+    "label": "WhatsApp numbers",
+    "health": "Number status: {health}"
+  },
+  "search": {
+    "label": "Search chats",
+    "placeholder": "Search chats",
+    "clear": "Clear",
+    "tooShort": "Type at least 2 characters to search.",
+    "broad": "That search took too long. Try a longer word."
+  },
+  "list": {
+    "empty": "No chats yet. Chats appear here as messages arrive.",
+    "emptyUnread": "You're all caught up.",
+    "noMatch": "No chats match. Clear the search or choose another number.",
+    "loadMore": "Load more",
+    "loading": "Loading chats",
+    "you": "You: {preview}",
+    "unreadCount": "{n} unread messages"
+  },
+  "thread": {
+    "select": "Select a chat",
+    "back": "Back",
+    "details": "Details",
+    "loadEarlier": "Load earlier messages",
+    "start": "Start of conversation",
+    "region": "Conversation with {name}",
+    "readOnly": "Read only. Reply in the WhatsApp Business app.",
+    "sentFromApp": "Sent from the WhatsApp Business app",
+    "newMessages": "{n} new messages"
+  },
+  "type": {
+    "image": "Photo",
+    "audio": "Voice message",
+    "video": "Video",
+    "document": "Document",
+    "sticker": "Sticker",
+    "location": "Location",
+    "other": "Unsupported message"
+  },
+  "media": {
+    "openInApp": "Open it in the WhatsApp Business app."
+  },
+  "details": {
+    "title": "Lead details",
+    "qualification": "Qualification",
+    "noLead": "No open lead yet. A new message from this contact opens one.",
+    "openLead": "Open lead"
+  },
+  "banner": {
+    "syncing": "Importing chat history for {number}: {pct}%. Chats appear as they arrive.",
+    "missed": "Reconnect needed for {number}. The history import window passed.",
+    "declined": "History not shared for {number}. New messages still appear.",
+    "more": "and {n} more",
+    "fix": "Fix connection",
+    "thread": "This chat is on a number that needs attention."
+  },
+  "empty": {
+    "noNumber": {
+      "title": "No WhatsApp number connected yet",
+      "body": "Connect the number your team uses in the WhatsApp Business app.",
+      "cta": "Connect a WhatsApp number"
+    },
+    "noChats": "No chats yet. Chats appear here as messages arrive."
+  },
+  "error": {
+    "refresh": "Can't refresh. Retrying…",
+    "retrying": "Can't refresh. Waiting to retry…",
+    "gone": "That chat is no longer available."
+  }
+}

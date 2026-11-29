@@ -1,0 +1,56 @@
+{
+  "chats": [
+    {
+      "conversationId": "11111111-1111-4111-8111-111111111111",
+      "numberId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "numberLabel": "Main",
+      "contactId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "contactName": "Ada Lovelace",
+      "contactPhone": "+971503333333",
+      "contactPhoneDisplay": "+971 50 333 3333",
+      "lastMessageAt": "2026-06-15T11:00:00.000Z",
+      "lastInboundAt": "2026-06-15T11:00:00.000Z",
+      "lastOutboundAt": "2026-06-14T10:00:00.000Z",
+      "lastPreview": "Looking for a consult",
+      "lastType": "text",
+      "lead": { "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "status": "new" },
+      "numberHealth": "connected",
+      "unreadCount": 2
+    },
+    {
+      "conversationId": "22222222-2222-4222-8222-222222222222",
+      "numberId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "numberLabel": "Main",
+      "contactId": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      "contactName": null,
+      "contactPhone": "+971504444444",
+      "contactPhoneDisplay": "+971 50 444 4444",
+      "lastMessageAt": "2026-06-14T09:00:00.000Z",
+      "lastInboundAt": "2026-06-13T09:00:00.000Z",
+      "lastOutboundAt": "2026-06-14T09:00:00.000Z",
+      "lastPreview": "See you Thursday",
+      "lastType": "text",
+      "lead": null,
+      "numberHealth": "connected",
+      "unreadCount": 0
+    },
+    {
+      "conversationId": "33333333-3333-4333-8333-333333333333",
+      "numberId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "numberLabel": "Sales",
+      "contactId": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+      "contactName": "Media chat",
+      "contactPhone": "+971505555555",
+      "contactPhoneDisplay": "+971 50 555 5555",
+      "lastMessageAt": "2026-06-13T08:00:00.000Z",
+      "lastInboundAt": "2026-06-13T08:00:00.000Z",
+      "lastOutboundAt": null,
+      "lastPreview": null,
+      "lastType": "image",
+      "lead": { "id": "99999999-9999-4999-8999-999999999999", "status": "mql" },
+      "numberHealth": "needs_attention",
+      "unreadCount": 120
+    }
+  ],
+  "nextCursor": null
+}
