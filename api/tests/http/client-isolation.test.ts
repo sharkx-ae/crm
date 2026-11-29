@@ -309,6 +309,46 @@ describe('F13a overview: a client user of A', () => {
     expect(rows).toEqual([]);
   });
 
+  it("reads Lumière's inbox only; a Pearl conversation is 404", async () => {
+    const { seedInboxChat } = await import('../helpers/inbox-seed.ts');
+    const numberOf = async (projectId: string) =>
+      (
+        await db.query<{ id: string }>('select id from wa_numbers where project_id = $1 limit 1', [
+          projectId,
+        ])
+      ).rows[0]?.id as string;
+    const own = await seedInboxChat(db, lumiere, await numberOf(lumiere), {
+      name: 'Lumière chat',
+      messages: [
+        { direction: 'in', origin: 'customer', type: 'text', text: 'hello', ts: new Date() },
+      ],
+    });
+    const pearlChat = await seedInboxChat(db, pearl, await numberOf(pearl), {
+      name: 'Pearl chat',
+      messages: [
+        { direction: 'in', origin: 'customer', type: 'text', text: 'hidden', ts: new Date() },
+      ],
+    });
+    const list = await call('GET', `/projects/${lumiere}/inbox/chats`, lina.token);
+    expect(list.statusCode).toBe(200);
+    expect(list.body).toContain(own.conversationId);
+    expect(list.body).not.toContain(pearlChat.conversationId);
+    expect(list.body).not.toContain(pearlChat.phone);
+    expectClientSafe(list.body);
+    const staffList = await call('GET', `/projects/${lumiere}/inbox/chats`, managerToken);
+    expect(staffList.statusCode).toBe(200);
+    expectClientSafe(staffList.body);
+    for (const projectId of [pearl, lumiere]) {
+      const res = await call(
+        'GET',
+        `/projects/${projectId}/inbox/chats/${pearlChat.conversationId}/messages`,
+        lina.token,
+      );
+      expect(res.statusCode, projectId).toBe(404);
+      expect(res.body).not.toContain(pearlChat.phone);
+    }
+  });
+
   it("staff read every client's Overview (staff shape)", async () => {
     for (const projectId of [lumiere, pearl]) {
       const res = await call('GET', `/reports/overview?projectId=${projectId}`, managerToken);

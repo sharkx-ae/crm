@@ -91,9 +91,16 @@ describe('WhatsApp boundaries', () => {
   });
 
   it('never posts to the WhatsApp messages endpoint', () => {
+    // The inbox GET url ends in `/messages`. That is a CRM read, not Graph's send call.
+    // inbox-boundaries.test.ts asserts the inbox registers no send route.
     const hits = files('src/modules/whatsapp')
       .map(rel)
-      .filter((f) => !f.endsWith('.test.ts') && /\/messages\b/.test(read(f)));
+      .filter(
+        (f) =>
+          !f.endsWith('.test.ts') &&
+          !f.startsWith('src/modules/whatsapp/inbox/') &&
+          /\/messages\b/.test(read(f)),
+      );
     expect(hits).toEqual([]);
   });
 

@@ -8,6 +8,7 @@ import {
 import type { ApiEnv } from '../../lib/env.ts';
 import { defineRoute } from '../../lib/http/route.ts';
 import type { enqueue as defaultEnqueue } from '../../lib/queue/index.ts';
+import { registerInboxRoutes } from './inbox/routes.ts';
 import { connectWhatsApp, listWaNumbers, waConfigOf } from './service.ts';
 
 const params = z.object({ projectId: z.uuid() });
@@ -19,6 +20,7 @@ export const whatsappRoutes: FastifyPluginAsync<{
   enqueue?: typeof defaultEnqueue;
 }> = async (app, { env, enqueue }) => {
   const cfg = waConfigOf(env);
+  registerInboxRoutes(app);
 
   defineRoute(
     app,

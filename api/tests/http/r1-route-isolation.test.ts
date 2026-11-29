@@ -358,6 +358,108 @@ describe('client of A, every route', () => {
     expect(delivery.statusCode).toBe(404);
   });
 
+  it("inbox: A's chats are readable, B's conversation is the same 404 as an unknown id", async () => {
+    const { seedInboxChat } = await import('../helpers/inbox-seed.ts');
+    const insertNumber = async (projectId: string) => {
+      const id = (
+        await db.query<{ id: string }>(
+          `insert into wa_numbers (project_id, phone_e164, phone_number_id, waba_id, label)
+           values ($1, $2, $3, $4, 'Inbox') returning id`,
+          [
+            projectId,
+            `+9715${Math.floor(10000000 + Math.random() * 89999999)}`,
+            `pn-${projectId}`,
+            `waba-${projectId}`,
+          ],
+        )
+      ).rows[0]?.id as string;
+      return id;
+    };
+    const chatA = await seedInboxChat(db, w.a.projectId, await insertNumber(w.a.projectId), {
+      name: 'A chat',
+      messages: [
+        { direction: 'in', origin: 'customer', type: 'text', text: 'hello', ts: new Date() },
+      ],
+    });
+    const chatB = await seedInboxChat(db, w.b.projectId, await insertNumber(w.b.projectId), {
+      name: 'B chat',
+      messages: [
+        { direction: 'in', origin: 'customer', type: 'text', text: 'hidden', ts: new Date() },
+      ],
+    });
+
+    const summary = await call(
+      'GET /projects/:projectId/inbox/summary',
+      'GET',
+      `/projects/${w.a.projectId}/inbox/summary`,
+    );
+    expect(summary.statusCode).toBe(200);
+    expectClientSafe(summary.body);
+    expect(summary.body).not.toContain(chatB.conversationId);
+    expect(summary.body).not.toContain(chatB.phone);
+    const foreignSummary = await expectHidden(
+      'GET /projects/:projectId/inbox/summary',
+      'GET',
+      `/projects/${w.b.projectId}/inbox/summary`,
+    );
+    const unknownSummary = await app.inject({
+      method: 'GET',
+      url: `/projects/${UNKNOWN}/inbox/summary`,
+      headers: asSession(token),
+    });
+    expect(foreignSummary.json()).toEqual(unknownSummary.json());
+
+    const chats = await call(
+      'GET /projects/:projectId/inbox/chats',
+      'GET',
+      `/projects/${w.a.projectId}/inbox/chats`,
+    );
+    expect(chats.statusCode).toBe(200);
+    expect(chats.body).toContain(chatA.conversationId);
+    expect(chats.body).not.toContain(chatB.conversationId);
+    expect(chats.body).not.toContain(chatB.phone);
+    expectClientSafe(chats.body);
+    await expectHidden(
+      'GET /projects/:projectId/inbox/chats',
+      'GET',
+      `/projects/${w.b.projectId}/inbox/chats`,
+    );
+
+    const thread = await call(
+      'GET /projects/:projectId/inbox/chats/:conversationId/messages',
+      'GET',
+      `/projects/${w.a.projectId}/inbox/chats/${chatA.conversationId}/messages`,
+    );
+    expect(thread.statusCode).toBe(200);
+    expectClientSafe(thread.body);
+    const mixed = await expectHidden(
+      'GET /projects/:projectId/inbox/chats/:conversationId/messages',
+      'GET',
+      `/projects/${w.a.projectId}/inbox/chats/${chatB.conversationId}/messages`,
+    );
+    const unknownThread = await app.inject({
+      method: 'GET',
+      url: `/projects/${w.a.projectId}/inbox/chats/${UNKNOWN}/messages`,
+      headers: asSession(token),
+    });
+    expect(mixed.json()).toEqual(unknownThread.json());
+    expect(mixed.body).not.toContain(chatB.phone);
+
+    const read = await call(
+      'POST /projects/:projectId/inbox/chats/:conversationId/read',
+      'POST',
+      `/projects/${w.a.projectId}/inbox/chats/${chatA.conversationId}/read`,
+      { readUpTo: new Date().toISOString() },
+    );
+    expect(read.statusCode).toBe(200);
+    await expectHidden(
+      'POST /projects/:projectId/inbox/chats/:conversationId/read',
+      'POST',
+      `/projects/${w.a.projectId}/inbox/chats/${chatB.conversationId}/read`,
+      { readUpTo: new Date().toISOString() },
+    );
+  });
+
   it('POST /forms/:key is outside the client matrix', async () => {
     // The browser posts to web, which always answers 204. On the api the route is `anon`:
     // it takes a form key, not a session or a project id, so a client of A is not a caller
