@@ -276,3 +276,5 @@ What shipped, and where it differs from the plan above.
 | Meta `created_time` | Found while testing: Meta writes `+0000`, which Zod's datetime refuses. Normalised in `receivedAtOf` |
 
 Phase 2 is unchanged: App Review and a real ad for Meta, a real lead form per type for Google, then `release: 'live'` in `hub/registry.ts`.
+
+**Review fixes (same day).** The OAuth return now goes to the **web** app (`<APP_URL>/api/oauth/<platform>/callback`), which checks an httpOnly cookie set when the person pressed Connect, then calls `POST /oauth/:platform/complete` on the api with the person's session; the api accepts only a signed state that names that same user and a project they may manage. A bad item in a Meta delivery is skipped and counted (`item_error`) without losing the rest; Graph throttling retries; Google form ids are stored as `google:<id>`. The deploy steps are in `docs/ENVIRONMENTS.md` ("Release checklist: F5 and F6").
