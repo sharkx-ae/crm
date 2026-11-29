@@ -78,6 +78,8 @@ export const LEAD_COUNT = 64;
 const SARA = leadId(LEAD_COUNT);
 const HADI = leadId(LEAD_COUNT - 1);
 const GOOGLE_ONLY = leadId(LEAD_COUNT - 2);
+/** Dedicated new lead for inbox mark-MQL (not Sara/Hadi — those belong to leads e2e). */
+const INBOX_MARK = leadId(2);
 /** Rank 21 newest first: the first row of page 2 at the default size. */
 const PAGE_TWO = leadId(LEAD_COUNT - 20);
 const NOOR = leadId(10);
@@ -143,6 +145,10 @@ Object.assign(named(HADI), {
   status: 'new' as const,
   ownerId: RAMI,
   ownerName: 'Rami Haddad',
+});
+Object.assign(named(INBOX_MARK), {
+  name: 'Inbox Mark Target',
+  status: 'new' as const,
 });
 Object.assign(named(GOOGLE_ONLY), {
   name: 'Google Only',
@@ -223,6 +229,121 @@ const overview = {
   },
 };
 
+// Inbox (F3c): two numbers, three chats. Ada's open lead is a filler "new" row so inbox mark-MQL
+// does not steal Sara/Hadi from the leads e2e assertions (shared fake-api across workers).
+const WA_MAIN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const WA_SALES = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const CONV_ADA = '11111111-1111-4111-8111-111111111111';
+const CONV_PHONE = '22222222-2222-4222-8222-222222222222';
+const CONV_MEDIA = '33333333-3333-4333-8333-333333333333';
+
+const inboxNumbers = [
+  {
+    id: WA_MAIN,
+    phoneE164: '+971501111111',
+    label: 'Main',
+    syncState: 'done' as const,
+    syncPct: 100,
+    onboardedAt: '2026-01-01T00:00:00.000Z',
+    health: 'connected' as const,
+    healthReason: null,
+    needsReconnect: false,
+    unreadChats: 2,
+  },
+  {
+    id: WA_SALES,
+    phoneE164: '+971502222222',
+    label: 'Sales',
+    syncState: 'syncing' as const,
+    syncPct: 40,
+    onboardedAt: '2026-02-01T00:00:00.000Z',
+    health: 'needs_attention' as const,
+    healthReason: 'disconnected' as const,
+    needsReconnect: true,
+    unreadChats: 1,
+  },
+];
+
+const inboxChats = [
+  {
+    conversationId: CONV_ADA,
+    numberId: WA_MAIN,
+    numberLabel: 'Main',
+    contactId: SARA_CONTACT,
+    contactName: 'Ada Lovelace',
+    contactPhone: '+971503333333',
+    contactPhoneDisplay: '+971 50 333 3333',
+    lastMessageAt: '2026-06-15T11:00:00.000Z',
+    lastInboundAt: '2026-06-15T11:00:00.000Z',
+    lastOutboundAt: '2026-06-14T10:00:00.000Z',
+    lastPreview: 'Looking for a consult',
+    lastType: 'text' as const,
+    lead: { id: INBOX_MARK, status: 'new' as const },
+    numberHealth: 'connected' as const,
+    unreadCount: 2,
+  },
+  {
+    conversationId: CONV_PHONE,
+    numberId: WA_MAIN,
+    numberLabel: 'Main',
+    contactId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    contactName: null,
+    contactPhone: '+971504444444',
+    contactPhoneDisplay: '+971 50 444 4444',
+    lastMessageAt: '2026-06-14T09:00:00.000Z',
+    lastInboundAt: '2026-06-13T09:00:00.000Z',
+    lastOutboundAt: '2026-06-14T09:00:00.000Z',
+    lastPreview: 'See you Thursday',
+    lastType: 'text' as const,
+    lead: null,
+    numberHealth: 'connected' as const,
+    unreadCount: 0,
+  },
+  {
+    conversationId: CONV_MEDIA,
+    numberId: WA_SALES,
+    numberLabel: 'Sales',
+    contactId: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+    contactName: 'Media chat',
+    contactPhone: '+971505555555',
+    contactPhoneDisplay: '+971 50 555 5555',
+    lastMessageAt: '2026-06-13T08:00:00.000Z',
+    lastInboundAt: '2026-06-13T08:00:00.000Z',
+    lastOutboundAt: null,
+    lastPreview: null,
+    lastType: 'image' as const,
+    lead: { id: NOOR, status: 'sql' as const },
+    numberHealth: 'needs_attention' as const,
+    unreadCount: 1,
+  },
+];
+
+/** Deterministic RFC-4122 v4-style UUID (version 4, variant 8). */
+const msgId = (n: number) => `a1000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+
+const msg = (
+  n: number,
+  over: { direction?: 'in' | 'out'; text?: string; type?: 'text' | 'image' },
+) => ({
+  id: msgId(n),
+  direction: over.direction ?? ('in' as const),
+  origin: (over.direction === 'out' ? 'app' : 'customer') as 'app' | 'customer',
+  type: over.type ?? ('text' as const),
+  text: over.text ?? `Message ${n}`,
+  ts: new Date(Date.parse('2026-06-15T10:00:00.000Z') + n * 60_000).toISOString(),
+});
+
+// Newest-first page (api order). Older page for "Load earlier".
+const inboxThreadNewest = [
+  msg(5, { direction: 'in', text: 'Looking for a consult' }),
+  msg(4, { direction: 'out', text: 'We can do Thursday' }),
+  msg(3, { direction: 'in', text: 'Any availability?' }),
+];
+const inboxThreadOlder = [
+  msg(2, { direction: 'in', text: 'Hello' }),
+  msg(1, { direction: 'out', text: 'Welcome to SharkX' }),
+];
+
 export const FIXTURE = {
   password: 'Correct-horse-1234',
   code: '123456',
@@ -231,6 +352,12 @@ export const FIXTURE = {
   leads,
   contacts,
   overview,
+  inbox: {
+    numbers: inboxNumbers,
+    chats: inboxChats,
+    threadNewest: inboxThreadNewest,
+    threadOlder: inboxThreadOlder,
+  },
   ids: {
     lumiere: LUMIERE,
     pearl: PEARL,
@@ -241,5 +368,8 @@ export const FIXTURE = {
     pageTwo: PAGE_TWO,
     noor: NOOR,
     saraContact: SARA_CONTACT,
+    convAda: CONV_ADA,
+    waMain: WA_MAIN,
+    waSales: WA_SALES,
   },
 };

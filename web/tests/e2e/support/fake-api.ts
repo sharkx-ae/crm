@@ -21,6 +21,12 @@ import {
 import type { Locale } from '../../../src/contracts/common.ts';
 import { contactProfile, contactsPage, contactsQuery } from '../../../src/contracts/contacts.ts';
 import {
+  inboxChatsPage,
+  inboxSummary,
+  inboxThreadPage,
+  markChatReadResponse,
+} from '../../../src/contracts/inbox.ts';
+import {
   assignLeadRequest,
   assignLeadResponse,
   leadDetail,
@@ -55,6 +61,25 @@ import {
   updateTaskRequest,
 } from '../../../src/contracts/tasks.ts';
 import { FIXTURE, type FixtureLead } from './fixtures.ts';
+
+// Fail loudly at module load if inbox fixtures drift from the contract (invalid UUIDs, etc.).
+inboxSummary.parse({
+  numbers: FIXTURE.inbox.numbers,
+  unreadChats: FIXTURE.inbox.numbers.reduce((n, x) => n + x.unreadChats, 0),
+  totalChats: FIXTURE.inbox.chats.length,
+  servedAt: '2026-06-15T12:00:00.000Z',
+});
+inboxChatsPage.parse({ chats: FIXTURE.inbox.chats, nextCursor: null });
+inboxThreadPage.parse({
+  chat: FIXTURE.inbox.chats[0],
+  messages: FIXTURE.inbox.threadNewest,
+  nextCursor: 'older-page',
+});
+inboxThreadPage.parse({
+  chat: FIXTURE.inbox.chats[0],
+  messages: FIXTURE.inbox.threadOlder,
+  nextCursor: null,
+});
 
 const port = Number(process.argv[2] ?? 4200);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -555,6 +580,12 @@ const server = createServer(async (req, res) => {
     }
     lead.status = parsed.data.to;
     lead.reason = parsed.data.to === 'not_qualified' ? (parsed.data.reason ?? null) : null;
+    for (const chat of FIXTURE.inbox.chats) {
+      const linked = chat.lead;
+      if (linked?.id === lead.id) {
+        chat.lead = { id: lead.id, status: lead.status as typeof linked.status };
+      }
+    }
     return ok(res, markLeadResponse, {
       view: session.user.role === 'client' ? 'client' : 'staff',
       lead: rowFor(lead),
@@ -749,6 +780,80 @@ const server = createServer(async (req, res) => {
       chats: [],
       notes: [],
       statusChanges: [],
+    });
+  }
+
+  // Inbox (F3c): same shapes for staff and client; client of another project gets 404.
+  const inboxSummaryRoute = /^GET \/projects\/([^/]+)\/inbox\/summary$/.exec(route);
+  if (inboxSummaryRoute) {
+    const projectId = inboxSummaryRoute[1] ?? '';
+    if (!UUID.test(projectId)) return fail(res, 422, 'VALIDATION');
+    if (!visible.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    return ok(res, inboxSummary, {
+      numbers: FIXTURE.inbox.numbers,
+      unreadChats: FIXTURE.inbox.numbers.reduce((n, x) => n + x.unreadChats, 0),
+      totalChats: FIXTURE.inbox.chats.length,
+      servedAt: new Date().toISOString(),
+    });
+  }
+
+  const inboxChatsRoute = /^GET \/projects\/([^/]+)\/inbox\/chats$/.exec(route);
+  if (inboxChatsRoute) {
+    const projectId = inboxChatsRoute[1] ?? '';
+    if (!UUID.test(projectId)) return fail(res, 422, 'VALIDATION');
+    if (!visible.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const tab = url.searchParams.get('tab') ?? 'all';
+    const numberId = url.searchParams.get('numberId');
+    const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+    let rows = [...FIXTURE.inbox.chats];
+    if (tab === 'unread') rows = rows.filter((c) => c.unreadCount > 0);
+    if (numberId) rows = rows.filter((c) => c.numberId === numberId);
+    if (q.length >= 2) {
+      rows = rows.filter(
+        (c) =>
+          (c.contactName ?? '').toLowerCase().includes(q) ||
+          c.contactPhone.includes(q) ||
+          (c.lastPreview ?? '').toLowerCase().includes(q),
+      );
+    }
+    return ok(res, inboxChatsPage, { chats: rows, nextCursor: null });
+  }
+
+  const inboxThreadRoute = /^GET \/projects\/([^/]+)\/inbox\/chats\/([^/]+)\/messages$/.exec(route);
+  if (inboxThreadRoute) {
+    const projectId = inboxThreadRoute[1] ?? '';
+    const conversationId = inboxThreadRoute[2] ?? '';
+    if (!UUID.test(projectId) || !UUID.test(conversationId)) return fail(res, 422, 'VALIDATION');
+    if (!visible.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const chat = FIXTURE.inbox.chats.find((c) => c.conversationId === conversationId);
+    if (!chat) return fail(res, 404, 'NOT_FOUND');
+    const before = url.searchParams.get('before');
+    if (before) {
+      return ok(res, inboxThreadPage, {
+        chat,
+        messages: FIXTURE.inbox.threadOlder,
+        nextCursor: null,
+      });
+    }
+    return ok(res, inboxThreadPage, {
+      chat,
+      messages: FIXTURE.inbox.threadNewest,
+      nextCursor: 'older-page',
+    });
+  }
+
+  const inboxReadRoute = /^POST \/projects\/([^/]+)\/inbox\/chats\/([^/]+)\/read$/.exec(route);
+  if (inboxReadRoute) {
+    const projectId = inboxReadRoute[1] ?? '';
+    const conversationId = inboxReadRoute[2] ?? '';
+    if (!UUID.test(projectId) || !UUID.test(conversationId)) return fail(res, 422, 'VALIDATION');
+    if (!visible.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const chat = FIXTURE.inbox.chats.find((c) => c.conversationId === conversationId);
+    if (!chat) return fail(res, 404, 'NOT_FOUND');
+    const body = await readJson(req);
+    chat.unreadCount = 0;
+    return ok(res, markChatReadResponse, {
+      readUpTo: typeof body.readUpTo === 'string' ? body.readUpTo : new Date().toISOString(),
     });
   }
 
