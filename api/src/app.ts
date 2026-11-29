@@ -13,6 +13,7 @@ import { contactRoutes } from './modules/contacts/index.ts';
 import { csvRoutes } from './modules/integrations/csv/index.ts';
 import { hubRoutes } from './modules/integrations/hub/index.ts';
 import { websiteRoutes } from './modules/integrations/website/index.ts';
+import { conversionRoutes } from './modules/conversion/index.ts';
 import { leadRoutes } from './modules/leads/index.ts';
 import { notificationRoutes } from './modules/notifications/index.ts';
 import { pipelineRoutes } from './modules/pipeline/index.ts';
@@ -48,6 +49,7 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(auditRoutes);
   await app.register(projectRoutes, { env });
   await app.register(leadRoutes);
+  await app.register(conversionRoutes);
   await app.register(contactRoutes);
   await app.register(reportRoutes);
   await app.register(whatsappRoutes, { env, enqueue: deps.enqueue });

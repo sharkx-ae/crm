@@ -20,6 +20,7 @@ export const queuePolicies: Record<JobName, QueuePolicy> = {
   // F3b sweep: re-queues stuck webhook rows and runs the history-sync watchdog. The worker schedules it once it has a handler.
   'meta.sweep': { retryLimit: 0, cron: '*/5 * * * *' },
   'conversion.send': { retryLimit: 8, retryDelay: 10, retryBackoff: true },
+  'conversion.sweep': { retryLimit: 0, cron: '* * * * *' },
   'integration.health': { retryLimit: 0, cron: '*/5 * * * *' },
   'automation.timer': { retryLimit: 3 },
   'task.reminder': { retryLimit: 3 },

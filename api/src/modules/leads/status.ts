@@ -7,6 +7,7 @@ import type { ResolvedSession } from '../../lib/http/route.ts';
 import { emitChange, type Tx, withSystem, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/index.ts';
+import { enqueuePendingConversions } from '../conversion/index.ts';
 import { conversionEvents, conversionMappings } from '../conversion/schema.ts';
 import { assertCan } from './access.ts';
 import { findLeadRecord } from './detail.ts';
@@ -150,6 +151,7 @@ export async function markLead(
   session: ResolvedSession,
   id: string,
   body: MarkLeadRequest,
+  afterCommit: typeof enqueuePendingConversions = enqueuePendingConversions,
 ): Promise<MarkLeadResponse> {
   const { projectId } = body;
   assertCan(session, 'lead.mark', projectId);
@@ -168,12 +170,18 @@ export async function markLead(
 
   const actor = actorOf(session);
   const by: By = { kind: actor.kind === 'client' ? 'client' : 'user', id: session.userId };
-  return withSystem(projectId, async (tx) => {
+  const { response, queued } = await withSystem(projectId, async (tx) => {
     const outcome = await changeStatus(tx, id, body.to, reason, by);
     const record = await findLeadRecord(tx, projectId, id);
     if (!record) throw new AppError('NOT_FOUND');
     const one = projectLead(session, record);
     if (!one) throw new AppError('NOT_FOUND');
-    return { ...one, outboxQueued: outcome.noop ? 0 : outcome.outboxQueued };
+    return {
+      response: { ...one, outboxQueued: outcome.noop ? 0 : outcome.outboxQueued },
+      queued: outcome.noop ? null : outcome.statusSeq,
+    };
   });
+  // After commit (D9): hand the new pending rows to the sender. A miss is recovered by the minute sweep (F11a).
+  if (queued !== null) await afterCommit(projectId, id, queued);
+  return response;
 }

@@ -3,6 +3,8 @@ import type { JobName, JobPayload } from '../contracts/jobs.ts';
 import { queuePolicies } from '../lib/queue/policy.ts';
 import { csvImport } from '../modules/integrations/csv/import-job.ts';
 import { processReminder } from '../modules/tasks/index.ts';
+import { conversionSend, conversionTag } from './jobs/conversion-send.ts';
+import { conversionSweep, conversionSweepTag } from './jobs/conversion-sweep.ts';
 import { emailSend, emailTag } from './jobs/email.ts';
 import { maintenance } from './jobs/maintenance.ts';
 import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
@@ -23,7 +25,8 @@ export const registry: Registry = {
   'webhook.process': { handler: webhookProcess, tag: webhookTag }, // one dispatcher: Lead Ads and Google (F5/F6), WhatsApp (F3b)
   'wa.history.sync': { handler: waHistorySync, tag: waHistorySyncTag },
   'meta.sweep': { handler: metaSweep, tag: metaSweepTag },
-  'conversion.send': {}, // F11a
+  'conversion.send': { handler: conversionSend, tag: conversionTag }, // F11a: Meta; the Google sender is F11b
+  'conversion.sweep': { handler: conversionSweep, tag: conversionSweepTag }, // F11a, cron every minute
   'integration.health': {}, // F14a
   'automation.timer': {}, // F9
   'task.reminder': {
