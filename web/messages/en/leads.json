@@ -55,6 +55,15 @@
     "matchBody": "Try another tab or clear the search.",
     "clear": "Clear filters"
   },
+  "notes": {
+    "title": "Internal notes",
+    "label": "New note",
+    "placeholder": "Add a note for the SharkX team",
+    "add": "Add note",
+    "added": "Note added",
+    "empty": "No notes yet.",
+    "unknownAuthor": "Someone"
+  },
   "drawer": {
     "received": "{client} · received {ago}",
     "qualification": "Qualification",

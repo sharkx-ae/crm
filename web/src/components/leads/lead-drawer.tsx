@@ -7,10 +7,11 @@ import { ltrIsolate } from '../../lib/bidi.ts';
 import { cx } from '../../lib/cx.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { useProject } from '../shell/project-context.tsx';
+import { LeadTasks } from '../tasks/lead-tasks.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { Drawer } from '../ui/drawer.tsx';
-import { LeadTasks } from '../tasks/lead-tasks.tsx';
+import { LeadNotes } from './lead-notes.tsx';
 import { StatusChip } from './leads-table.tsx';
 import { MarkControl } from './mark-control.tsx';
 import { OwnerSelect } from './owner-select.tsx';
@@ -168,6 +169,9 @@ export function LeadDrawer({
               ownerName={detail.lead.ownerName}
               owners={detail.owners}
             />
+          </Section>
+          <Section title={t('notes.title')}>
+            <LeadNotes projectId={projectId} leadId={lead.id} />
           </Section>
           <Section title={tTasks('drawer.title')}>
             <LeadTasks
