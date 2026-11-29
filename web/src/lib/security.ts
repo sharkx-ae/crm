@@ -92,20 +92,27 @@ export function assertSameOrigin(
 
 /** Pages reachable without a session. Everything else under a locale needs the session cookie (the proxy guard). */
 const PUBLIC_SEGMENTS = new Set(['login', 'code', 'reset', 'accept-invite']);
+/** The policy pages: readable by anyone, signed in or not, and they carry no token, so the referrer rule is the normal one. */
+const LEGAL_SEGMENTS = new Set(['privacy', 'terms']);
 
 /**
  * Splits `/en/login` into its locale and what kind of page it is. `auth` pages carry tokens in their path, so they
- * get `Referrer-Policy: no-referrer`; `protected` ones redirect to /login when there is no session cookie.
+ * get `Referrer-Policy: no-referrer`; `public` ones (privacy, terms) are open to everyone; `protected` ones redirect to /login
+ * when there is no session cookie.
  */
 export function classifyPath(
   pathname: string,
   locales: readonly string[],
-): { locale: string | null; kind: 'auth' | 'protected' } {
+): { locale: string | null; kind: 'auth' | 'public' | 'protected' } {
   const [first = '', second = ''] = pathname.split('/').filter(Boolean);
   const hasLocale = locales.includes(first);
   const segment = hasLocale ? second : first;
   return {
     locale: hasLocale ? first : null,
-    kind: PUBLIC_SEGMENTS.has(segment) ? 'auth' : 'protected',
+    kind: PUBLIC_SEGMENTS.has(segment)
+      ? 'auth'
+      : LEGAL_SEGMENTS.has(segment)
+        ? 'public'
+        : 'protected',
   };
 }
