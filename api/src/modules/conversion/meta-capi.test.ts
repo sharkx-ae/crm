@@ -141,7 +141,7 @@ describe('the request', () => {
     );
     expect(call?.url).not.toContain(TOKEN);
     expect(call?.headers.authorization).toBe(`Bearer ${TOKEN}`);
-    expect((call?.body as { data: unknown[] }).data).toHaveLength(1);
+    expect((call?.body as { data: unknown[] } | undefined)?.data).toHaveLength(1);
   });
 });
 

@@ -132,7 +132,8 @@ describe('PUT /projects/:id/conversion/meta-dataset', () => {
     });
 
   it('seals the token, never returns it, and writes exactly one audit row', async () => {
-    const q = "select count(*)::int n, string_agg(meta::text, ' ') m from audit_log where action = 'conversion.dataset_saved'";
+    const q =
+      "select count(*)::int n, string_agg(meta::text, ' ') m from audit_log where action = 'conversion.dataset_saved'";
     const before = await db.query(q);
     const res = await put(manager);
     expect(res.statusCode).toBe(200);
