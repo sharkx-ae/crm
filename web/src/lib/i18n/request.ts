@@ -22,6 +22,7 @@ export const MESSAGE_MODULES = [
   'tasks',
   'qualification',
   'conversion',
+  'inbox',
 ] as const;
 
 // The modules the browser receives (NextIntlClientProvider). Add one when a client component starts using it.
@@ -40,6 +41,7 @@ export const CLIENT_MODULES = [
   'pipeline',
   'tasks',
   'qualification',
+  'inbox',
 ] as const;
 
 export default getRequestConfig(async ({ requestLocale }) => {
