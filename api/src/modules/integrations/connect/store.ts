@@ -14,7 +14,7 @@ export type IntegrationRow = typeof integrations.$inferSelect;
 export async function findIntegration(
   tx: Tx,
   projectId: string,
-  platform: 'meta' | 'google',
+  platform: 'meta' | 'google' | 'meta_capi',
 ): Promise<IntegrationRow | undefined> {
   const [row] = await tx
     .select()
@@ -27,7 +27,7 @@ export async function findIntegration(
 export async function ensureIntegration(
   tx: Tx,
   projectId: string,
-  platform: 'meta' | 'google',
+  platform: 'meta' | 'google' | 'meta_capi',
   mode: IntegrationRow['mode'],
 ): Promise<IntegrationRow> {
   const existing = await findIntegration(tx, projectId, platform);

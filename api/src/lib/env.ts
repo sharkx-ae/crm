@@ -150,6 +150,14 @@ export const workerSchema = shared
   .superRefine(requireAllOrNone(googleKeys))
   .superRefine(requireKeyring);
 
+// Meta Conversions API test events (F11a). Honoured on staging only: the sender ignores it everywhere else.
+export const conversionEnvSchema = shared.pick({ APP_ENV: true }).extend({
+  META_CAPI_TEST_EVENT_CODE: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/)
+    .optional(),
+});
+
 export const dbSchema = shared.pick({ DATABASE_URL: true });
 
 // What the Meta integration and token sealing need; the api and the worker both read these variables.
@@ -246,6 +254,14 @@ export const getCryptoEnv = (): Keyring | null =>
     const e = getIntegrationEnv();
     return e.TOKEN_ENC_KEY ? parseKeyring(e.TOKEN_ENC_KEY, e.TOKEN_ENC_KEYS_OLD) : null;
   });
+
+/** The test event code to send: only on staging, never on production or local. */
+export const capiTestCodeOf = (e: z.infer<typeof conversionEnvSchema>): string | undefined =>
+  e.APP_ENV === 'staging' ? e.META_CAPI_TEST_EVENT_CODE : undefined;
+export const getCapiTestEventCode = (): string | undefined =>
+  cached('conversion', () =>
+    capiTestCodeOf(parseEnv(conversionEnvSchema, process.env, 'conversion')),
+  );
 
 export const getSeedEnv = (): z.infer<typeof seedSchema> =>
   cached('seed', () => parseEnv(seedSchema, process.env, 'seed'));
