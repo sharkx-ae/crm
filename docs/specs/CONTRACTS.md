@@ -91,7 +91,7 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | conversion.send | { conversionEventId } | changeStatus (B) | A |
 | integration.health | {} (cron 5 min) | worker (A) | A |
 | automation.timer | { ruleId, leadId, kind: no_reply\|unreviewed } | leads/automation (B) | B |
-| task.reminder | { taskId } | tasks (B) | B |
+| task.reminder | { taskId, projectId } | tasks (B) | B |
 | email.send | { to, template, locale, data } | any | A |
 | csv.import | { projectId, uploadId, mapping } | CSV modal (B UI → A action) | A |
 | maintenance | {} (cron daily) | worker (A) | A |

@@ -19,7 +19,7 @@ export const jobs = {
     leadId: z.uuid(),
     kind: z.enum(['no_reply', 'unreviewed']),
   }),
-  'task.reminder': z.object({ taskId: z.uuid() }),
+  'task.reminder': z.object({ taskId: z.uuid(), projectId: z.uuid() }),
   'email.send': z.object({
     to: z.email(),
     template: emailTemplate,

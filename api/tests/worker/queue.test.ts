@@ -144,7 +144,7 @@ describe('producer', () => {
 
   it('a repeated send with the same singletonKey is a no-op', async () => {
     const key = `dedupe-${randomUUID()}`;
-    const payload = { taskId: randomUUID() };
+    const payload = { taskId: randomUUID(), projectId: randomUUID() };
     const first = await enqueue('task.reminder', payload, { singletonKey: key });
     const second = await enqueue('task.reminder', payload, { singletonKey: key });
     expect(first).toBeTruthy();
