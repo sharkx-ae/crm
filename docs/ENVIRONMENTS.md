@@ -31,6 +31,41 @@
 - Meta app settings: turn "Require app secret" on.
 - **Before the release that contains F3a (deploy-blocking):** `TOKEN_ENC_KEY` is required on `api` and `worker` on staging and production even when no Meta variable is set. Without it both services refuse to boot (`Invalid … environment`). Set a fresh `k1:<base64 of 32 bytes>` on each (different per environment) and check that no value in the old plain-base64 format (no `k1:` prefix) is already there: it is rejected too. Staging and production keep `META_*` unset until the Meta app is ready (webhook 404, connect shows "Awaiting access").
 
+## Release 2: every variable, per service
+One table for the `master` → `main` release that carries release 2 (F3a, F3b, F4, F5, F6, F7, F8, F10a, F13a, F14b, R1, R2). "Req" = the service refuses to boot or the feature is broken without it. "Opt" = unset is safe (the platform card says "Awaiting access"). Production and staging use **different** values for every secret.
+
+| Variable | api | worker | web | Notes |
+|---|---|---|---|---|
+| `NODE_ENV` = `production`, `APP_ENV`, `LOG_LEVEL` | Req | Req | Req | `APP_ENV` must be `production` on the production services (`local` writes mail to disk) |
+| `DATABASE_URL` | Req | Req | | `${{Postgres.DATABASE_URL}}` |
+| `PORT` = `8080` | Req | | Req | worker has no port |
+| `APP_URL` | Req | Req | Req | public web URL, `https://`, no trailing slash. Worker needs it since F8b (task reminder emails link to it; the reminder job fails and alerts without it) |
+| `API_URL` | | | Req | `http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8080` |
+| `INTERNAL_API_TOKEN` | Req | | Req | 32+ chars, the same on api and web |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `ALERT_EMAIL` | Req | Req | | required outside local; worker sends alerts, reminders and connection emails |
+| `TOKEN_ENC_KEY` | Req | Req | | `k1:<base64 32 bytes>`; the same on api and worker; different per environment |
+| `TOKEN_ENC_KEYS_OLD` | Opt | Opt | | only after a rotation |
+| `API_PUBLIC_URL` | Opt | | | public api URL (Google webhook link shown to clients, Meta callback). Set it when Meta or Google is turned on |
+| `META_APP_ID` | Opt | Opt | Opt | api + worker: with `META_APP_SECRET`; web: with `META_ES_CONFIG_ID` |
+| `META_APP_SECRET` | Opt | Opt | | secret |
+| `META_WEBHOOK_VERIFY_TOKEN` | Opt | | | api only; all three `META_*` on the api are all-or-none |
+| `META_GRAPH_VERSION` | Opt | Opt | Opt | `v27.0`, identical everywhere |
+| `META_ES_CONFIG_ID` | | | Opt | WhatsApp Embedded Signup; stays unset until the configuration exists |
+| `META_ONBOARDING_LIMITED` | Opt | | | `true` until Meta verification is done |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Opt | Opt | | both or neither |
+| `SEED_PASSWORD` | staging only | | | for `pnpm db:seed`; never in production |
+| `RAILWAY_GIT_COMMIT_SHA` | auto | auto | auto | set by Railway |
+
+Not read by any service yet (do not set): `META_CAPI_TEST_EVENT_CODE`, `TIKTOK_*` (placeholders in `api/.env.example`, F9/F11), `LEADS_URL` (web schema only, unused).
+
+**What this release changes in the running system**
+- **Six database migrations (0005 to 0010)** run when the api boots (`migrations applied` in the log): WhatsApp routing keys and sync/health columns, trusted devices, website forms and CSV imports, the stage uniqueness rule, pending contact names. Back up the production database first (or confirm Railway's backup) and never run `db:migrate` from a laptop. They only add tables, columns and indexes, except 0005, which sets `NOT NULL` on `wa_numbers.phone_number_id`, `wa_numbers.waba_id` and `integration_tokens.account_ref`: it fails if production already holds rows with those empty (run `select count(*) from wa_numbers where phone_number_id is null or waba_id is null` and the same for `integration_tokens.account_ref` first). Check the api log, then web `/api/health`.
+- **The worker now does real work:** `webhook.process` (WhatsApp, Meta Lead Ads, Google), `wa.history.sync`, `meta.sweep` (cron every 5 minutes), `task.reminder`, plus `email.send` and `csv.import`. A worker that is down means no incoming WhatsApp messages or leads are processed and no reminders go out (webhook rows are stored, then picked up when it is back). Watch the `worker` service logs after the deploy for `queues registered`.
+- **First boot with the Meta variables unset is fine:** webhook answers 404, WhatsApp, Meta and Google cards say "Awaiting access". Turning each platform on is the Meta and Google checklists in this file and `docs/specs/F3a-meta-setup-log.md`.
+- **Single language:** the language switcher is off and URLs have no locale prefix (R2); email links are built the same way.
+
+**Release gate:** staging boots from `master` with the table above (Meta and Google unset), web `/api/health` is ok, one real sign-in with a code email works, the worker log shows the queues registered; then open the `master` → `main` PR.
+
 ## Where secrets live
 - Railway variables, per environment and per service. This is the only source for staging/production.
 - GitHub Actions: CI uses dummy, non-secret values in `ci.yml`. Repository secrets only if CI ever needs a real one.
@@ -67,8 +102,8 @@
 4. Deploy triggers: **staging**: branch `master`, automatic deploys on, "Wait for CI" **off while GitHub CI is paused** (turn it on again when CI is re-enabled in `.github/workflows/ci.yml`). **production**: branch `main`, automatic deploys **off**; after the `master` → `main` release PR is merged, deploy that commit by hand.
 5. Variables (set separately in each environment):
    - Templates with every variable: `api/.env.production.example` and `web/.env.production.example` (never read by the app; the values live in Railway). Use real values: no `<placeholder>` text, no quotes. A wrong `APP_ENV` is dangerous (`local` writes emails to disk and uses non-secure cookies).
-   - `api`: `NODE_ENV=production`, `APP_ENV`, `LOG_LEVEL=info`, `PORT=8080`, `APP_URL` (web URL with `https://`), `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `INTERNAL_API_TOKEN` (same value as web), `RESEND_API_KEY`, `EMAIL_FROM`, `ALERT_EMAIL` (the three email variables are required outside local; without a real key no sign-in code or invite is sent). Staging only: `SEED_PASSWORD` for `pnpm db:seed` (demo users' password); never set it in production.
-   - `worker`: `NODE_ENV=production`, `APP_ENV`, `LOG_LEVEL=info`, `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `RESEND_API_KEY`, `EMAIL_FROM`, `ALERT_EMAIL`, `APP_URL` (same as the api; task reminder emails link to it)
+   - `api`: `NODE_ENV=production`, `APP_ENV`, `LOG_LEVEL=info`, `PORT=8080`, `APP_URL` (web URL with `https://`), `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `INTERNAL_API_TOKEN` (same value as web), `RESEND_API_KEY`, `EMAIL_FROM`, `ALERT_EMAIL` (the three email variables are required outside local; without a real key no sign-in code or invite is sent), **`TOKEN_ENC_KEY`** (required, see the Meta section: without it api and worker do not boot). Optional, set when a platform is turned on: `API_PUBLIC_URL`, the `META_*` and `GOOGLE_*` groups ([release 2 matrix](#release-2-every-variable-per-service)). Staging only: `SEED_PASSWORD` for `pnpm db:seed` (demo users' password); never set it in production.
+   - `worker`: `NODE_ENV=production`, `APP_ENV`, `LOG_LEVEL=info`, `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `RESEND_API_KEY`, `EMAIL_FROM`, `ALERT_EMAIL`, `APP_URL` (same as the api; task reminder emails link to it), **`TOKEN_ENC_KEY`** (the same value as the api; required). Optional: the `META_*` (minus the verify token) and `GOOGLE_*` groups, same values as the api
    - `web`: `NODE_ENV=production`, `APP_ENV`, `APP_URL`, `PORT=8080`, `API_URL=http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8080`, `INTERNAL_API_TOKEN` (the same random value as the api, new per environment)
 6. Networking: generate public domains for `web` and `api` (api is public only for webhooks/OAuth/forms). No public domain for `worker`. Custom domains when SHARKX gives DNS access.
 7. First deploy: check api logs show `migrations applied`, then open web `/api/health` → `"status":"ok"`.
@@ -79,7 +114,7 @@
 Plan: [F5-F6-technical-plan](specs/F5-F6-technical-plan.md). **The release is safe to deploy with none of this done**: every new variable is optional, there is **no migration**, and with the variables unset the Meta and Google cards say "Awaiting access" and Connect stays off. Do the steps below to turn each platform on. Staging keeps the Meta and Google variables unset (Meta allows one callback URL per app, and the F3a decision is that platform checks run in production).
 
 **What the release changes in the running system**
-- A `webhook.process` handler now runs in the **worker** (Lead Ads and Google deliveries). WhatsApp deliveries are still left unprocessed for F3b.
+- A `webhook.process` handler runs in the **worker** (Lead Ads, Google and, since F3b, WhatsApp deliveries).
 - New routes: `api` `POST /webhooks/google` (public, key-checked), `POST /oauth/:platform/complete` (session) and `GET|PUT /projects/:id/integrations/:platform/{choices,forms}`, `GET .../google/webhook`; `web` `GET /api/oauth/:platform/callback`.
 - The OAuth redirect URI is on the **web** app, not the api: `<APP_URL>/api/oauth/meta/callback` and `<APP_URL>/api/oauth/google/callback`. `APP_URL` on the api must be the public `https://` web URL.
 
