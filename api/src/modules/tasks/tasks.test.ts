@@ -63,10 +63,12 @@ const rows = async <T>(sql: string, args: unknown[]) => (await db.query(sql, arg
 const jobStates = async (taskId: string) =>
   (
     await rows<{ state: string }>(
-      "select state from pgboss.job where name = 'task.reminder' and data->>'taskId' = $1 order by state",
+      "select state from pgboss.job where name = 'task.reminder' and data->>'taskId' = $1",
       [taskId],
     )
-  ).map((r) => r.state);
+  )
+    .map((r) => r.state)
+    .sort();
 const auditCount = async (taskId: string, action: string) =>
   Number(
     (

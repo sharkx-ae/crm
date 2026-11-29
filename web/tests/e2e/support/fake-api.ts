@@ -499,6 +499,49 @@ const server = createServer(async (req, res) => {
     return ok(res, assignLeadResponse, { lead: staffRow(lead) });
   }
 
+  // Tasks (F8b, staff only): an in-memory list. A client user never gets one.
+  const ASSIGNEES = [{ id: FIXTURE.ids.rami, name: 'Rami Haddad' }];
+  const tasksOf = (projectId: string, leadId?: string) =>
+    fakeTasks.filter((k) => k.projectId === projectId && (!leadId || k.leadId === leadId));
+  const tasksRoute = /^(GET|POST) \/projects\/([^/]+)\/tasks(?:\/([^/]+)\/done)?$/.exec(route);
+  if (tasksRoute) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    const projectId = tasksRoute[2] ?? '';
+    const denied = seeProject(projectId);
+    if (denied) return denied;
+    const zone = FIXTURE.projects.find((x) => x.id === projectId)?.timezone ?? 'Asia/Dubai';
+    if (tasksRoute[3]) {
+      const found = fakeTasks.find((k) => k.id === tasksRoute[3] && k.projectId === projectId);
+      if (!found) return fail(res, 404, 'NOT_FOUND');
+      found.doneAt ??= new Date().toISOString();
+      return ok(res, taskShape, found);
+    }
+    if (tasksRoute[1] === 'GET') {
+      const want = url.searchParams.get('status') ?? 'open';
+      const rows = tasksOf(projectId).filter((k) => (want === 'done' ? k.doneAt : !k.doneAt));
+      return ok(res, tasksResponse, { tasks: rows, assignees: ASSIGNEES, timezone: zone });
+    }
+    const parsed = createTaskRequest.safeParse(await readJson(req));
+    if (!parsed.success || parsed.data.projectId !== projectId) return fail(res, 422, 'VALIDATION');
+    const lead = FIXTURE.leads.find((l) => l.id === parsed.data.leadId);
+    const created: Task = {
+      id: randomUUID(),
+      projectId,
+      leadId: parsed.data.leadId ?? null,
+      leadName: lead?.name ?? null,
+      title: parsed.data.title,
+      dueAt: new Date(`${parsed.data.due}:00.000Z`).toISOString(),
+      due: parsed.data.due,
+      doneAt: null,
+      assigneeId: parsed.data.assigneeId,
+      assigneeName: 'Rami Haddad',
+      overdue: false,
+      createdAt: new Date().toISOString(),
+    };
+    fakeTasks.push(created);
+    return ok(res, taskShape, created);
+  }
+
   const oneLead = /^GET \/leads\/([^/]+)$/.exec(route);
   if (oneLead) {
     if (!UUID.test(oneLead[1] ?? '')) return fail(res, 422, 'VALIDATION');

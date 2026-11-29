@@ -113,6 +113,7 @@ describe('the queue registry', () => {
       'email.send',
       'maintenance',
       'meta.sweep',
+      'task.reminder',
       'wa.history.sync',
       'webhook.process',
     ]);
