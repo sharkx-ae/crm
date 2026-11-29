@@ -78,11 +78,11 @@ window.TRACKER = {
 {"id":"F10.6","name":"Link and qualification settings","status":"done","pct":100,"note":"settings tab, routes, tests, e2e green","updated":"2026-11-29T14:09:49.684Z"}
 ]},
 {"id":"F11","name":"Conversion feedback","spec":"docs/PRD.md#f11","owner":"A","subs":[
-{"id":"F11.1","name":"Outbox and send job with retries","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F11.2","name":"Meta Conversions API sender","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F11.1","name":"Outbox and send job with retries","status":"done","pct":100,"note":"outbox, queue, retries, alert verified","updated":"2026-11-29T19:49:26.374Z"},
+{"id":"F11.2","name":"Meta Conversions API sender","status":"doing","pct":85,"note":"fixture-verified; real Meta pending","updated":"2026-11-29T19:49:34.684Z"},
 {"id":"F11.3","name":"Google Data Manager sender","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F11.4","name":"Mapping table and toggles","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F11.5","name":"Event log and failure alerts","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F11.5","name":"Event log and failure alerts","status":"done","pct":100,"note":"event log screen and alert verified","updated":"2026-11-29T19:49:34.899Z"}
 ]},
 {"id":"F12","name":"Routing and automation","spec":"docs/PRD.md#f12","owner":"B","subs":[
 {"id":"F12.1","name":"Rule model and engine","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -117,9 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-28T17:51:03.846Z","m":"F3.1 done 100% Dev done; real Meta checks pending"},
-{"t":"2026-11-28T17:51:04.006Z","m":"F3.2 done 100% Dev done; real Meta checks pending"},
-{"t":"2026-11-28T18:20:34.117Z","m":"F5.1 done 100% Fixture-verified; live needs Meta App Review"},
 {"t":"2026-11-28T18:20:34.312Z","m":"F5.2 done 100% Fixture-verified; live needs Meta App Review"},
 {"t":"2026-11-28T18:20:34.503Z","m":"F5.3 done 100% Sealed tokens, expiry warning, reconnect"},
 {"t":"2026-11-28T18:20:34.699Z","m":"F5.4 doing 60% Fixtures done; testing-tool check pending"},
@@ -146,6 +143,9 @@ window.TRACKER = {
 {"t":"2026-11-29T14:09:49.264Z","m":"F10.4 done 100% mark tests re-run, rollback test added"},
 {"t":"2026-11-29T14:09:49.347Z","m":"F10.5 done 100% client export tests re-run, green"},
 {"t":"2026-11-29T14:09:49.684Z","m":"F10.6 done 100% settings tab, routes, tests, e2e green"},
-{"t":"2026-11-29T15:00:01.151Z","m":"F3.6 doing 40% inbox api, store done; UI T10-T13 pending"}
+{"t":"2026-11-29T15:00:01.151Z","m":"F3.6 doing 40% inbox api, store done; UI T10-T13 pending"},
+{"t":"2026-11-29T19:49:26.374Z","m":"F11.1 done 100% outbox, queue, retries, alert verified"},
+{"t":"2026-11-29T19:49:34.684Z","m":"F11.2 doing 85% fixture-verified; real Meta pending"},
+{"t":"2026-11-29T19:49:34.899Z","m":"F11.5 done 100% event log screen and alert verified"}
 ]
 };
