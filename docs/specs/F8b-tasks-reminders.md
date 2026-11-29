@@ -5,8 +5,8 @@ Owner: B (John) · full stack (web + api + db + tests) · Days 15–15 · Releas
 Follow-ups become tasks with due dates, reminders fire on time, and overdue work is visible.
 
 ## Acceptance criteria
-- [ ] Tasks: create from a lead, assignee, due date, done; Tasks list per client.
-- [ ] Reminders at due time via bell + email; overdue tasks feed the agency view (F13).
+- [x] Tasks: create from a lead, assignee, due date, done; Tasks list per client.
+- [x] Reminders at due time via bell + email; overdue tasks feed the agency view (F13).
 
 ## Data model / API / job changes
 - tasks CRUD (`task.manage`); `task.reminder` delayed job at due_at → `notify(task_due, email)`.

@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F10a built, awaiting review; Phase 3 complete",
-"lastActivity":{"time":"2026-11-29T06:36:14.559Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-11-29T07:41:02.772Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -59,9 +59,9 @@ window.TRACKER = {
 {"id":"F8","name":"Pipeline and tasks","spec":"docs/PRD.md#f8","owner":"B","subs":[
 {"id":"F8.1","name":"Custom stage editor","status":"done","pct":100,"note":"Stage editor in client settings","updated":"2026-11-28T06:22:57.266Z"},
 {"id":"F8.2","name":"Kanban board","status":"done","pct":100,"note":"Kanban drag and keyboard move","updated":"2026-11-28T06:22:57.386Z"},
-{"id":"F8.3","name":"Tasks","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F8.4","name":"Reminders","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F8.5","name":"Overdue follow-ups feed","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F8.3","name":"Tasks","status":"done","pct":100,"note":"tasks list, drawer, create, edit, done shipped","updated":"2026-11-29T07:40:57.247Z"},
+{"id":"F8.4","name":"Reminders","status":"done","pct":100,"note":"reminder job, fake-clock tests pass","updated":"2026-11-29T07:40:57.351Z"},
+{"id":"F8.5","name":"Overdue follow-ups feed","status":"done","pct":100,"note":"overdue counts feed Clients home","updated":"2026-11-29T07:40:57.466Z"}
 ]},
 {"id":"F9","name":"TikTok, LinkedIn, Snapchat","spec":"docs/PRD.md#f9","owner":"A","subs":[
 {"id":"F9.1","name":"Adapter interface and connect descriptors","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -117,9 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-28T06:22:57.125Z","m":"F7.3 done 100% CSV mapping import and dedupe"},
-{"t":"2026-11-28T06:22:57.266Z","m":"F8.1 done 100% Stage editor in client settings"},
-{"t":"2026-11-28T06:22:57.386Z","m":"F8.2 done 100% Kanban drag and keyboard move"},
 {"t":"2026-11-28T06:22:57.511Z","m":"F14.2 doing 80% Hub cards and connections table"},
 {"t":"2026-11-28T06:22:57.637Z","m":"F14.3 doing 70% Reconnect wizard; no live test lead"},
 {"t":"2026-11-28T06:22:57.765Z","m":"F14.4 doing 80% Bell poll; events route stays F14a"},
@@ -146,6 +143,9 @@ window.TRACKER = {
 {"t":"2026-11-29T06:40:31.873Z","m":"F3.3 doing 90% built and fixture-tested; real connect pending"},
 {"t":"2026-11-29T06:40:31.944Z","m":"F3.4 doing 90% built and fixture-tested; real connect pending"},
 {"t":"2026-11-29T06:40:32.022Z","m":"F3.5 done 100% linking built, fixture-verified"},
-{"t":"2026-11-29T06:40:32.124Z","m":"F3.8 doing 90% built and fixture-tested; real connect pending"}
+{"t":"2026-11-29T06:40:32.124Z","m":"F3.8 doing 90% built and fixture-tested; real connect pending"},
+{"t":"2026-11-29T07:40:57.247Z","m":"F8.3 done 100% tasks list, drawer, create, edit, done shipped"},
+{"t":"2026-11-29T07:40:57.351Z","m":"F8.4 done 100% reminder job, fake-clock tests pass"},
+{"t":"2026-11-29T07:40:57.466Z","m":"F8.5 done 100% overdue counts feed Clients home"}
 ]
 };
