@@ -686,6 +686,36 @@ describe('client of A, every route', () => {
     }
   });
 
+  it('qualification settings are staff-only: 403 on A, hidden on B', async () => {
+    const body = (id: string) => ({
+      projectId: id,
+      mqlDefinition: 'Sneaky',
+      sqlDefinition: 'Sneaky',
+      reasons: ['Sneaky'],
+    });
+    const routes = (id: string): [string, Method, string, object?][] => [
+      ['GET /projects/:projectId/qualification', 'GET', `/projects/${id}/qualification`],
+      ['PUT /projects/:projectId/qualification', 'PUT', `/projects/${id}/qualification`, body(id)],
+    ];
+    for (const [key, method, url, payload] of routes(w.a.projectId)) {
+      await expectForbidden(key, method, url, payload);
+    }
+    for (const [key, method, url, payload] of routes(w.b.projectId)) {
+      const foreign = await expectHidden(key, method, url, payload);
+      const unknownPayload = payload
+        ? JSON.parse(JSON.stringify(payload).replaceAll(w.b.projectId, UNKNOWN))
+        : undefined;
+      const unknown = await app.inject({
+        method,
+        url: url.replaceAll(w.b.projectId, UNKNOWN),
+        headers: asSession(token),
+        payload: unknownPayload,
+      });
+      expect(unknown.statusCode, key).toBe(404);
+      expect(foreign.json(), key).toEqual(unknown.json());
+    }
+  });
+
   it('tasks are staff-only: 403 on A, hidden on B, and no task text ever reaches the client', async () => {
     const body = (id: string) => ({
       projectId: id,
