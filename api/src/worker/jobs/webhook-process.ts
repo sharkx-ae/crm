@@ -7,8 +7,8 @@ import { processGoogleLead } from '../../modules/integrations/google/service.ts'
 import { isLeadgenPayload, processLeadgen } from '../../modules/integrations/meta/service.ts';
 import {
   objectHandlers,
-  type RowOutcome,
   processWebhookRow,
+  type RowOutcome,
   registerObjectHandler,
 } from '../../modules/webhooks/index.ts';
 import { webhookEvents } from '../../modules/webhooks/schema.ts';

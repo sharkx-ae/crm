@@ -753,15 +753,24 @@ describe('webhook.process dispatcher', () => {
     expect((await processed(id))?.processedAt).not.toBeNull();
   });
 
-  it('leaves a WhatsApp delivery unprocessed for F3b', async () => {
+  it('hands a WhatsApp delivery to the WhatsApp processor, never to Lead Ads or Google', async () => {
     const leadgen = vi.fn(async () => ({ note: null }));
-    const run = makeWebhookProcess({ leadgen, google: vi.fn(async () => ({ note: null })) });
+    const google = vi.fn(async () => ({ note: null }));
+    const whatsapp = vi.fn(async () => ({
+      status: 'processed' as const,
+      error: null,
+      counts: {},
+    }));
+    const run = makeWebhookProcess({ leadgen, google }, whatsapp);
     const id = await stored('meta', `sha256:${Date.now()}-b`, {
       object: 'whatsapp_business_account',
       entry: [],
     });
     await run({ webhookEventId: id }, { id: 'j', retryCount: 0 });
+    expect(whatsapp).toHaveBeenCalledWith(id);
     expect(leadgen).not.toHaveBeenCalled();
+    expect(google).not.toHaveBeenCalled();
+    // The WhatsApp processor owns `processed_at` (lease and finalise): the dispatcher itself does not set it.
     expect((await processed(id))?.processedAt).toBeNull();
   });
 
