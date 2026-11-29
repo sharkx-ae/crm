@@ -62,9 +62,13 @@ describe('inbox demo seed', () => {
       'select last_inbound_at, last_outbound_at from wa_conversations where project_id = $1',
       [projectId],
     );
-    expect(conv.rows[0]?.last_inbound_at).toBeTruthy();
-    expect(conv.rows[0]?.last_outbound_at).toBeTruthy();
-    expect(new Date(conv.rows[0]?.last_inbound_at ?? 0).getTime()).toBeGreaterThan(
+    // The fixture chat has both directions; the seeded demo thread is its own history-only chat.
+    expect(conv.rows).toHaveLength(2);
+    const withReply = conv.rows.filter((c) => c.last_outbound_at !== null);
+    expect(withReply).toHaveLength(1);
+    expect(conv.rows.every((c) => c.last_inbound_at !== null)).toBe(true);
+    const fixtureChat = withReply[0];
+    expect(new Date(fixtureChat?.last_inbound_at ?? 0).getTime()).toBeGreaterThan(
       new Date(live?.onboarded_at ?? 0).getTime(),
     );
 
