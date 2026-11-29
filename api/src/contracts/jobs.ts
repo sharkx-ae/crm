@@ -11,7 +11,10 @@ export const jobs = {
   'wa.history.sync': z.object({ numberId: z.uuid(), cursor: z.string().optional() }),
   // Cron every 5 minutes (worker): re-queues stuck webhook rows and runs the history-sync watchdog (F3b D2).
   'meta.sweep': z.object({}),
-  'conversion.send': z.object({ conversionEventId: z.uuid() }),
+  // `projectId` lets the worker open the row under RLS (a row is visible only inside withSystem(projectId)).
+  'conversion.send': z.object({ conversionEventId: z.uuid(), projectId: z.uuid() }),
+  // Cron every minute (worker): re-queues pending/retrying conversion rows whose job was lost (F11a).
+  'conversion.sweep': z.object({}),
   'integration.health': z.object({}),
   'automation.timer': z.object({
     ruleId: z.uuid(),

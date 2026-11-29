@@ -43,6 +43,8 @@ export const knownAuditActions = [
   'task.updated',
   'task.completed',
   'qualification.saved',
+  'conversion.dataset_saved',
+  'conversion.retried',
 ] as const;
 
 export const auditQuery = z.object({

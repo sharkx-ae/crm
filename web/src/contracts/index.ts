@@ -7,6 +7,7 @@ export * from './audit.ts';
 export * from './auth.ts';
 export * from './common.ts';
 export * from './contacts.ts';
+export * from './conversion.ts';
 export * from './csv.ts';
 export * from './forms.ts';
 export * from './functions.ts';
