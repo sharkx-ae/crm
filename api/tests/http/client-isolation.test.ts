@@ -146,6 +146,22 @@ describe('a client user of A, in the database (withTenant)', () => {
     });
   });
 
+  it('never reads conversion events or mappings, not even its own (client_access none, F11a)', async () => {
+    const lead = await db.query('select id from leads where project_id = $1 limit 1', [lumiere]);
+    await db.query(
+      "insert into conversion_events (project_id, lead_id, status, status_seq, platform) values ($1,$2,'mql',9001,'meta') on conflict do nothing",
+      [lumiere, lead.rows[0].id],
+    );
+    await db.query(
+      "insert into conversion_mappings (project_id, status, meta_event) values ($1,'mql','Lead') on conflict do nothing",
+      [lumiere],
+    );
+    await asLina(async (tx) => {
+      expect(await tx.select().from(s.conversionEvents)).toHaveLength(0);
+      expect(await tx.select().from(s.conversionMappings)).toHaveLength(0);
+    });
+  });
+
   it('reads its own leads, but never stages, tasks, notes or lead events (staff-only tables)', async () => {
     await asLina(async (tx) => {
       expect((await tx.select().from(s.leads)).length).toBeGreaterThan(0);

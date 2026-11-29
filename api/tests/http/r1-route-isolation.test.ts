@@ -818,6 +818,33 @@ describe('client of A, every route', () => {
     }
   });
 
+  it('conversion feedback is staff-only: 403 on A, hidden on B', async () => {
+    const body = { datasetId: '555000111222', accessToken: 'EAAFAKE-sneaky-token-0123456789' };
+    const routes = (id: string): [string, Method, string, object?][] => [
+      ['GET /projects/:projectId/conversion-events', 'GET', `/projects/${id}/conversion-events`],
+      [
+        'PUT /projects/:projectId/conversion/meta-dataset',
+        'PUT',
+        `/projects/${id}/conversion/meta-dataset`,
+        body,
+      ],
+    ];
+    for (const [key, method, url, payload] of routes(w.a.projectId)) {
+      await expectForbidden(key, method, url, payload);
+    }
+    for (const [key, method, url, payload] of routes(w.b.projectId)) {
+      const foreign = await expectHidden(key, method, url, payload);
+      const unknown = await app.inject({
+        method,
+        url: url.replaceAll(w.b.projectId, UNKNOWN),
+        headers: asSession(token),
+        payload,
+      });
+      expect(unknown.statusCode, key).toBe(404);
+      expect(foreign.json(), key).toEqual(unknown.json());
+    }
+  });
+
   it('tasks are staff-only: 403 on A, hidden on B, and no task text ever reaches the client', async () => {
     const body = (id: string) => ({
       projectId: id,
