@@ -91,6 +91,7 @@ describe('rate limits', () => {
       inboxPage: { limit: 120, windowSec: 60 },
       inboxSearch: { limit: 30, windowSec: 60 },
       inboxRead: { limit: 120, windowSec: 60 },
+      leadNote: { limit: 30, windowSec: 60 },
     });
   });
 });

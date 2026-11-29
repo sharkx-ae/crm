@@ -30,6 +30,8 @@ export const rules = {
   inboxSearch: { limit: 30, windowSec: 60 },
   /** Mark a chat read. Key: the user. */
   inboxRead: { limit: 120, windowSec: 60 },
+  /** Internal lead notes (staff write). Key: the user. */
+  leadNote: { limit: 30, windowSec: 60 },
 } as const satisfies Record<string, Rule>;
 
 export type RateResult = {

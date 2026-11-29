@@ -2,11 +2,14 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { okResponse } from '../../contracts/auth.ts';
 import {
+  addNoteRequest,
+  addNoteResponse,
   assignLeadRequest,
   assignLeadResponse,
   leadDetail,
   leadExportRequest,
   leadExportRows,
+  leadNotesResponse,
   leadsPage,
   leadsQuery,
   markLeadRequest,
@@ -22,6 +25,7 @@ import { getLead } from './detail.ts';
 import { exportLeads } from './export.ts';
 import { saveFormMapping } from './forms.ts';
 import { listLeads } from './list.ts';
+import { addLeadNote, listLeadNotes } from './notes.ts';
 import { getQualification, saveQualification } from './qualification.ts';
 import { markLead } from './status.ts';
 
@@ -115,6 +119,36 @@ export const leadRoutes: FastifyPluginAsync = async (app) => {
       audit: 'one',
     },
     async ({ params, body, session }) => saveFormMapping(session, params.id, body),
+  );
+
+  // F3c T14: internal notes in the lead drawer (staff only; chat.note). Text never in audit.
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/leads/:id/notes',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      query: projectScope,
+      action: ({ query }) => ({ action: 'chat.note', projectId: query.projectId }),
+      response: leadNotesResponse,
+    },
+    async ({ params, query, session }) => listLeadNotes(session, params.id, query.projectId),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/leads/:id/notes',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      body: addNoteRequest,
+      action: ({ body }) => ({ action: 'chat.note', projectId: body.projectId }),
+      response: addNoteResponse,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => addLeadNote(session, params.id, body),
   );
 
   // F10b. Settings → Lead qualification, SHARKX staff only.

@@ -8,6 +8,7 @@ export { saveFormMapping } from './forms.ts';
 export { type IngestOutcome, ingestLead, ingestLeadTx } from './ingest.ts';
 export { listLeads } from './list.ts';
 export { applyMapping } from './mapping.ts';
+export { addLeadNote, listLeadNotes } from './notes.ts';
 export { normalisePhone } from './phone.ts';
 export {
   clientLeadKeys,

@@ -238,6 +238,26 @@ describe('client of A, every route', () => {
       projectId: w.b.projectId,
       ownerId: null,
     });
+
+    // F3c T14 notes: client → 403; B's lead → 404.
+    await expectForbidden(
+      'GET /leads/:id/notes',
+      'GET',
+      `/leads/${w.a.leadId}/notes?projectId=${w.a.projectId}`,
+    );
+    await expectHidden(
+      'GET /leads/:id/notes',
+      'GET',
+      `/leads/${w.b.leadId}/notes?projectId=${w.b.projectId}`,
+    );
+    await expectForbidden('POST /leads/:id/notes', 'POST', `/leads/${w.a.leadId}/notes`, {
+      projectId: w.a.projectId,
+      text: 'nope',
+    });
+    await expectHidden('POST /leads/:id/notes', 'POST', `/leads/${w.b.leadId}/notes`, {
+      projectId: w.b.projectId,
+      text: 'nope',
+    });
   });
 
   it('form mapping and contacts: 404 for B, and B’s mapping is untouched', async () => {
