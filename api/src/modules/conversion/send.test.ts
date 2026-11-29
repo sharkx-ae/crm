@@ -24,6 +24,8 @@ const deps = (o: { retryCount?: number; testEventCode?: string; now?: () => Date
   capi: { graphVersion: 'v27.0', appSecret: 'fake-app-secret-123' },
   ring,
   retryCount: 0,
+  // Pinned: rows are created 2026-11-01, and a row older than 7 days now ends as failed (event_too_old).
+  now: () => new Date('2026-11-02T10:00:00Z'),
   ...o,
 });
 
@@ -137,7 +139,7 @@ describe('a pending row', () => {
     });
     const meta = fakeMeta([answers.success]);
     setGraphFetch(meta.fetch);
-    const at = new Date('2026-11-29T12:00:00Z');
+    const at = new Date('2026-11-02T12:00:00Z');
     const out = await send(c, deps({ testEventCode: 'TEST12345', now: () => at }));
     expect(out.result).toBe('sent');
     expect(meta.calls).toHaveLength(1);

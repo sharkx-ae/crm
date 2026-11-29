@@ -21,6 +21,8 @@ const log = createLogger('info', { service: 'worker' });
 
 /** pg-boss retries (`retryLimit`) plus the first run. A swept job restarts pg-boss's counter, so the row keeps its own. */
 export const MAX_ATTEMPTS = queuePolicies['conversion.send'].retryLimit + 1;
+/** Meta refuses an event_time older than 7 days: such a row ends as failed here, with a readable reason, unsent. */
+export const MAX_EVENT_AGE_MS = 7 * 24 * 3_600_000;
 
 export type SendDeps = {
   capi: CapiConfig;
@@ -129,6 +131,11 @@ async function run(
   const dataset = await datasetOf(tx, projectId, deps.ring);
   if (!dataset) return skip('no dataset');
 
+  if (now.getTime() - row.createdAt.getTime() > MAX_EVENT_AGE_MS) {
+    await finish('failed', 'event_too_old');
+    return { result: 'failed', reason: 'event_too_old' };
+  }
+
   const event = buildEvent({
     eventName: mapping.metaEvent,
     eventId: row.id,
@@ -154,13 +161,14 @@ async function run(
       await finish('failed', c.code, { attempts });
       return { result: 'failed', reason: c.code };
     }
-    if (
-      deps.retryCount >= queuePolicies['conversion.send'].retryLimit ||
-      attempts >= MAX_ATTEMPTS
-    ) {
-      // Last attempt: failed here; runJob reports it (one rate-limited alert) when this job rethrows.
+    const lastRun = deps.retryCount >= queuePolicies['conversion.send'].retryLimit;
+    if (lastRun || attempts >= MAX_ATTEMPTS) {
       await finish('failed', c.code, { attempts });
-      return { result: 'retry', reason: c.code, error: err };
+      // pg-boss's last run: rethrow, runJob reports it (one rate-limited alert). Otherwise the row ran out of attempts
+      // across swept jobs: runJob would not alert (retryCount is low), so this handler does, and the job ends here.
+      return lastRun
+        ? { result: 'retry', reason: c.code, error: err }
+        : { result: 'failed', reason: 'attempts_exhausted' };
     }
     await tx
       .update(conversionEvents)

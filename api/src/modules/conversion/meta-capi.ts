@@ -88,7 +88,9 @@ export function buildEvent(o: {
   };
 }
 
-const eventsResponse = z.object({ events_received: z.number().optional() }).passthrough();
+// Meta always answers a 2xx with `events_received`. A 2xx without it, or with 0, did not record our event: not a success
+// (the retry is safe, event_id de-duplicates).
+const eventsResponse = z.object({ events_received: z.number().int().min(1) }).passthrough();
 
 /** One event to `POST /{dataset}/events`. Resolves on 2xx; throws `GraphError` otherwise. */
 export async function postEvent(
