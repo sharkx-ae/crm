@@ -24,12 +24,12 @@ window.TRACKER = {
 {"id":"F3","name":"WhatsApp tracking","spec":"docs/PRD.md#f3","owner":"A","subs":[
 {"id":"F3.1","name":"Meta app, Embedded Signup v4 QR onboarding","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:03.846Z"},
 {"id":"F3.2","name":"Webhook receiver, signature, raw store","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:04.006Z"},
-{"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"doing","pct":90,"note":"built and fixture-tested; real connect pending","updated":"2026-11-29T06:40:31.873Z"},
-{"id":"F3.4","name":"Live both-side message ingest","status":"doing","pct":90,"note":"built and fixture-tested; real connect pending","updated":"2026-11-29T06:40:31.944Z"},
-{"id":"F3.5","name":"Chat to contact and lead linking","status":"done","pct":100,"note":"linking built, fixture-verified","updated":"2026-11-29T06:40:32.022Z"},
+{"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.892Z"},
+{"id":"F3.4","name":"Live both-side message ingest","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.976Z"},
+{"id":"F3.5","name":"Chat to contact and lead linking","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:29.146Z"},
 {"id":"F3.6","name":"Inbox UI (list, thread, details)","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F3.7","name":"Assign chats and internal notes","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.8","name":"Number health and inactivity alerts","status":"doing","pct":90,"note":"built and fixture-tested; real connect pending","updated":"2026-11-29T06:40:32.124Z"}
+{"id":"F3.8","name":"Number health and inactivity alerts","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:29.055Z"}
 ]},
 {"id":"F4","name":"Lead engine and contacts","spec":"docs/PRD.md#f4","owner":"B","subs":[
 {"id":"F4.1","name":"ingestLead, phone normalisation, dedupe","status":"done","pct":100,"note":"ingestLead: E.164, dedupe, merge, idempotent, 24 tests","updated":"2026-11-24T18:29:29.386Z"},
@@ -140,6 +140,10 @@ window.TRACKER = {
 {"t":"2026-11-29T06:40:31.944Z","m":"F3.4 doing 90% built and fixture-tested; real connect pending"},
 {"t":"2026-11-29T06:40:32.022Z","m":"F3.5 done 100% linking built, fixture-verified"},
 {"t":"2026-11-29T06:40:32.124Z","m":"F3.8 doing 90% built and fixture-tested; real connect pending"},
+{"t":"2026-11-29T07:14:28.892Z","m":"F3.3 done 100% Dev done; real Meta checks pending"},
+{"t":"2026-11-29T07:14:28.976Z","m":"F3.4 done 100% Dev done; real Meta checks pending"},
+{"t":"2026-11-29T07:14:29.055Z","m":"F3.8 done 100% Dev done; real Meta checks pending"},
+{"t":"2026-11-29T07:14:29.146Z","m":"F3.5 done 100% Dev done; real Meta checks pending"},
 {"t":"2026-11-29T07:40:57.247Z","m":"F8.3 done 100% tasks list, drawer, create, edit, done shipped"},
 {"t":"2026-11-29T07:40:57.351Z","m":"F8.4 done 100% reminder job, fake-clock tests pass"},
 {"t":"2026-11-29T07:40:57.466Z","m":"F8.5 done 100% overdue counts feed Clients home"},
