@@ -20,6 +20,7 @@ export const knownAuditActions = [
   'lead.merged',
   'lead.status_changed',
   'lead.assigned',
+  'lead.note_added',
   'lead.exported',
   'form.mapping_saved',
   'integration.connected',
