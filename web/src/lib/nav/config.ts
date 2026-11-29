@@ -25,6 +25,7 @@ const READY: ReadonlySet<RouteKey> = new Set<RouteKey>([
   'integrations',
   'connections',
   'pipeline',
+  'tasks',
 ]);
 
 const item = (key: RouteKey, icon: IconName, labelKey = `nav.${key}`): NavItem => ({

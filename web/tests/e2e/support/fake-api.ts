@@ -41,12 +41,19 @@ import {
   updateProjectSettingsRequest,
 } from '../../../src/contracts/projects.ts';
 import { overviewResponse } from '../../../src/contracts/reports.ts';
+import {
+  createTaskRequest,
+  type Task,
+  task as taskShape,
+  tasksResponse,
+} from '../../../src/contracts/tasks.ts';
 import { FIXTURE, type FixtureLead } from './fixtures.ts';
 
 const port = Number(process.argv[2] ?? 4200);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type User = (typeof FIXTURE.users)[number];
+const fakeTasks: Task[] = [];
 type Session = { user: User; stage: 'pending_2fa' | 'active'; locale: Locale };
 const sessions = new Map<string, Session>();
 /** Trusted-device tokens → the email they belong to (spec F1c-remember-device). */
@@ -516,6 +523,8 @@ const server = createServer(async (req, res) => {
       qualification: QUALIFICATION,
       whatsappState: 'none',
       owners: [{ id: FIXTURE.ids.rami, name: 'Rami Haddad' }],
+      tasks: tasksOf(lead.projectId, lead.id),
+      assignees: ASSIGNEES,
       timeline: [
         {
           id: `b${lead.id.slice(1)}`,

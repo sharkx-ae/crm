@@ -26,7 +26,10 @@ export const registry: Registry = {
   'conversion.send': {}, // F11a
   'integration.health': {}, // F14a
   'automation.timer': {}, // F9
-  'task.reminder': { handler: (data) => processReminder(data).then(() => undefined), tag: () => 'reminder' }, // F8b
+  'task.reminder': {
+    handler: (data) => processReminder(data).then(() => undefined),
+    tag: () => 'reminder',
+  }, // F8b
   'email.send': { handler: emailSend, tag: emailTag },
   'csv.import': { handler: csvImport, tag: () => 'csv' },
   maintenance: { handler: maintenance },

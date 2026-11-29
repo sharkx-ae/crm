@@ -10,6 +10,7 @@ import { useProject } from '../shell/project-context.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { Drawer } from '../ui/drawer.tsx';
+import { LeadTasks } from '../tasks/lead-tasks.tsx';
 import { StatusChip } from './leads-table.tsx';
 import { MarkControl } from './mark-control.tsx';
 import { OwnerSelect } from './owner-select.tsx';
@@ -67,6 +68,7 @@ export function LeadDrawer({
   onClose: () => void;
 }) {
   const t = useTranslations('leads');
+  const tTasks = useTranslations('tasks');
   const tSource = useTranslations('common.source');
   const format = useProjectFormat();
   const project = useProject();
@@ -165,6 +167,14 @@ export function LeadDrawer({
               ownerId={detail.lead.ownerId}
               ownerName={detail.lead.ownerName}
               owners={detail.owners}
+            />
+          </Section>
+          <Section title={tTasks('drawer.title')}>
+            <LeadTasks
+              projectId={projectId}
+              leadId={lead.id}
+              tasks={detail.tasks}
+              assignees={detail.assignees}
             />
           </Section>
           <Section title={t('drawer.timeline')}>

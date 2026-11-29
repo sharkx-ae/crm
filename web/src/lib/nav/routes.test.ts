@@ -108,6 +108,7 @@ describe('nav config', () => {
       'leads',
       'contacts',
       'pipeline',
+      'tasks',
       'integrations',
       'settings',
     ]);
@@ -116,6 +117,7 @@ describe('nav config', () => {
       'leads',
       'contacts',
       'pipeline',
+      'tasks',
       'integrations',
       'settings',
     ]);
