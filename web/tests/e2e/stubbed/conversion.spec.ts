@@ -26,10 +26,11 @@ test('staff sees the log with a sent, a failed and a skipped row; the client doe
     'page',
   );
   const table = page.getByRole('table', { name: 'Conversion events' });
+  const body = table.locator('tbody');
   await expect(table.getByRole('row')).toHaveCount(4); // header + 3
-  await expect(table.getByText('Sent', { exact: true })).toBeVisible();
-  await expect(table.getByText('Failed', { exact: true })).toBeVisible();
-  await expect(table.getByText('Skipped', { exact: true })).toBeVisible();
+  await expect(body.getByText('Sent', { exact: true })).toBeVisible();
+  await expect(body.getByText('Failed', { exact: true })).toBeVisible();
+  await expect(body.getByText('Skipped', { exact: true })).toBeVisible();
   await expect(table.getByText('Meta refused it (http_400_code_100)')).toBeVisible();
   await expect(table.getByText('No Meta dataset set up')).toBeVisible();
   // Read-only: nothing to press in the table.
