@@ -1,10 +1,10 @@
-import { and, asc, eq, like, not } from 'drizzle-orm';
+import { and, asc, eq, isNull, like, not } from 'drizzle-orm';
 import { z } from 'zod';
 import type { LeadFormsResponse } from '../../../contracts/hub.ts';
+import { can } from '../../../contracts/session.ts';
 import { randomToken, sha256 } from '../../../lib/crypto/index.ts';
 import { AppError } from '../../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../../lib/http/route.ts';
-import { appLink } from '../../../lib/links.ts';
 import { emitChange, withSystem, withTenant } from '../../../lib/tenant/index.ts';
 import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
@@ -12,7 +12,14 @@ import { ingestLead } from '../../leads/index.ts';
 import { leadForms } from '../../leads/schema.ts';
 import { storeWebhook } from '../../webhooks/index.ts';
 import { webhookEvents } from '../../webhooks/schema.ts';
-import { type ConnectConfig, type ConnectReason, redirectUriOf } from '../connect/config.ts';
+import {
+  type CallbackResult,
+  type ConnectConfig,
+  type ConnectReason,
+  callbackFail,
+  callbackOk,
+  redirectUriOf,
+} from '../connect/config.ts';
 import { signState, verifyState } from '../connect/state.ts';
 import { ensureIntegration, findIntegration, getToken, putToken } from '../connect/store.ts';
 import { integrations } from '../hub/schema.ts';
@@ -30,6 +37,11 @@ const fail = (reason: ConnectReason): never => {
 /** One lead_forms row per connection holds the webhook key's hash: the public lookup is by key alone (no project yet). */
 const KEY_PREFIX = 'gk:';
 export const keyRowId = (key: string): string => `${KEY_PREFIX}${sha256(key)}`;
+/**
+ * Google form ids are stored as `google:<id>`: `lead_forms.external_form_id` is unique across clients and platforms, so a
+ * key holder can never claim an id that belongs to a Meta form (or the other way round).
+ */
+export const googleFormId = (id: string): string => `google:${id}`;
 const KEY_REF = 'webhook-key';
 const OAUTH_REF = 'oauth';
 
@@ -63,16 +75,16 @@ export async function googleStart(
 /** The OAuth callback: returns the web URL to send the browser to. A failure is `?error=<reason>`, nothing stored. */
 export async function googleCallback(
   cfg: ConnectConfig,
+  session: ResolvedSession,
   q: { code?: string | undefined; state?: string | undefined; error?: string | undefined },
   log: Log,
-): Promise<string> {
-  const back = (projectId: string, params: Record<string, string>) =>
-    `${appLink(cfg.appUrl, 'en', `/p/${projectId}/integrations`)}?${new URLSearchParams(params).toString()}`;
+): Promise<CallbackResult> {
   const claim = q.state ? verifyState(cfg.stateSecret, q.state, 'google') : null;
-  if (!claim) return `${appLink(cfg.appUrl, 'en', '/clients')}?error=denied`;
+  if (!claim || claim.userId !== session.userId) return callbackFail(null, 'denied');
   const { projectId, userId } = claim;
-  if (q.error || !q.code) return back(projectId, { error: 'denied' });
-  if (!cfg.google || !cfg.ring) return back(projectId, { error: 'not_configured' });
+  if (!can(session, 'integration.manage', projectId)) return callbackFail(null, 'denied');
+  if (q.error || !q.code) return callbackFail(projectId, 'denied');
+  if (!cfg.google || !cfg.ring) return callbackFail(projectId, 'not_configured');
   const ring = cfg.ring;
 
   try {
@@ -133,14 +145,14 @@ export async function googleCallback(
       });
       await emitChange(tx, 'health', projectId, integration.id);
     });
-    return back(projectId, { connected: 'google' });
+    return callbackOk(projectId);
   } catch (err) {
     const reason: ConnectReason =
       err instanceof GoogleError && err.kind !== 'unavailable'
         ? 'code_expired'
         : 'google_unavailable';
     log.warn({ route: 'oauth.google.callback', reason }, 'google connect failed');
-    return back(projectId, { error: reason });
+    return callbackFail(projectId, reason);
   }
 }
 
@@ -241,14 +253,13 @@ export async function acceptGoogleWebhook(raw: Buffer): Promise<AcceptedGoogle |
   });
   if (!route) return null;
   const stored = await storeWebhook('google', raw, payload);
-  if (!stored.duplicate) {
-    await withSystem(null, (tx) =>
-      tx
-        .update(webhookEvents)
-        .set({ projectId: route.projectId })
-        .where(eq(webhookEvents.id, stored.id)),
-    );
-  }
+  // Also for a duplicate: if an earlier attempt stored the row and stopped before this step, the retry repairs it.
+  await withSystem(null, (tx) =>
+    tx
+      .update(webhookEvents)
+      .set({ projectId: route.projectId })
+      .where(and(eq(webhookEvents.id, stored.id), isNull(webhookEvents.projectId))),
+  );
   return stored;
 }
 
@@ -278,14 +289,20 @@ const targetOf = (columnId: string | undefined): 'name' | 'email' | 'phone' | 'c
         ? 'phone'
         : 'custom';
 
+const isUniqueViolation = (err: unknown): boolean => {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === '23505' || e?.cause?.code === '23505';
+};
+
 /** One stored delivery → one lead. The form is created on its first lead (no Ads API to list it), with a default mapping. */
 export async function processGoogleLead(event: {
   payload: unknown;
   projectId: string | null;
-}): Promise<{ ingested: boolean }> {
+}): Promise<{ ingested: boolean; reason?: string }> {
   if (!event.projectId) throw new AppError('NOT_FOUND');
   const projectId = event.projectId;
   const lead = googleLead.parse(event.payload);
+  const formKey = googleFormId(lead.form_id);
   const columns = lead.user_column_data
     .map((c) => ({
       key: c.column_name ?? c.column_id ?? '',
@@ -297,18 +314,23 @@ export async function processGoogleLead(event: {
   const integrationId = await withSystem(projectId, async (tx) => {
     const integration = await findIntegration(tx, projectId, 'google');
     if (!integration) return null;
-    const [form] = await tx
-      .select()
-      .from(leadForms)
-      .where(eq(leadForms.externalFormId, lead.form_id));
+    const [form] = await tx.select().from(leadForms).where(eq(leadForms.externalFormId, formKey));
     if (!form) {
-      await tx.insert(leadForms).values({
-        projectId,
-        integrationId: integration.id,
-        externalFormId: lead.form_id,
-        name: `Google form ${lead.form_id.slice(-4)}`,
-        mapping: Object.fromEntries(columns.map((c) => [c.key, targetOf(c.id)])),
-      });
+      try {
+        await tx.transaction(async (sp) => {
+          await sp.insert(leadForms).values({
+            projectId,
+            integrationId: integration.id,
+            externalFormId: formKey,
+            name: `Google form ${lead.form_id.slice(-4)}`,
+            mapping: Object.fromEntries(columns.map((c) => [c.key, targetOf(c.id)])),
+          });
+        });
+      } catch (err) {
+        // Another client holds this id (hidden from here by RLS): permanent, so recorded and not retried.
+        if (isUniqueViolation(err)) return 'form_taken' as const;
+        throw err;
+      }
     } else if (form.integrationId === integration.id) {
       // New questions since the last lead are added as custom answers; saved choices are never overwritten.
       const added = columns.filter((c) => !(c.key in form.mapping));
@@ -326,7 +348,8 @@ export async function processGoogleLead(event: {
     }
     return integration.id;
   });
-  if (!integrationId) return { ingested: false };
+  if (!integrationId) return { ingested: false, reason: 'no_integration' };
+  if (integrationId === 'form_taken') return { ingested: false, reason: 'form_taken' };
 
   const answers: Record<string, string> = {};
   for (const c of columns) if (c.value.trim() !== '') answers[c.key] = c.value;
@@ -334,7 +357,7 @@ export async function processGoogleLead(event: {
     projectId,
     source: 'google',
     externalId: lead.lead_id,
-    formId: lead.form_id,
+    formId: formKey,
     ...(lead.campaign_id ? { campaign: lead.campaign_id } : {}),
     answers,
     ...(lead.gcl_id ? { attribution: { gclid: lead.gcl_id } } : {}),

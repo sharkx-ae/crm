@@ -68,6 +68,19 @@ export const leadFormsResponse = z.object({ forms: z.array(leadFormRow) });
 // F6: the one webhook URL and key a client pastes into each Google lead form.
 export const googleWebhookResponse = z.object({ url: z.url(), key: opaqueToken });
 
+// F5/F6: the web app forwards what the platform sent back to the browser (the OAuth callback lives on web, so it can
+// check the browser's own cookie and session). `reason` is a plain-words key (`integrations.reason.<reason>`).
+export const oauthCompleteRequest = z.object({
+  code: z.string().max(4096).optional(),
+  state: z.string().max(2048).optional(),
+  error: z.string().max(200).optional(),
+});
+export const oauthCompleteResponse = z.object({
+  projectId: z.uuid().nullable(),
+  connected: z.boolean(),
+  reason: z.string().nullable(),
+});
+
 export const listChoicesQuery = z.object({ projectId: z.uuid() });
 export const listChoicesResponse = z.object({ choices: z.array(choice) });
 export const saveChoicesRequest = z.object({

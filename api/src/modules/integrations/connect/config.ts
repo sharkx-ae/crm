@@ -31,8 +31,26 @@ export function connectConfigOf(env: ApiEnv): ConnectConfig {
   };
 }
 
+/** The platform sends the browser back to the web app (a route that checks the browser's own cookie and session). */
 export const redirectUriOf = (cfg: ConnectConfig, platform: 'meta' | 'google'): string =>
-  `${cfg.apiUrl}/oauth/${platform}/callback`;
+  `${cfg.appUrl}/api/oauth/${platform}/callback`;
+
+/** What the OAuth callback tells the web app: where to land and why a connect failed. */
+export type CallbackResult = {
+  projectId: string | null;
+  connected: boolean;
+  reason: string | null;
+};
+export const callbackOk = (projectId: string): CallbackResult => ({
+  projectId,
+  connected: true,
+  reason: null,
+});
+export const callbackFail = (projectId: string | null, reason: string): CallbackResult => ({
+  projectId,
+  connected: false,
+  reason,
+});
 
 /** Failure reasons shown in plain words (`integrations.reason.<reason>`); the same set for both platforms. */
 export type ConnectReason =

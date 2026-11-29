@@ -1,5 +1,6 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { okResponse } from '../../contracts/auth.ts';
 import { csvImportResponse, csvStartRequest } from '../../contracts/csv.ts';
@@ -14,18 +15,40 @@ import {
 } from '../../contracts/hub.ts';
 import { defineAction } from '../action.ts';
 import { apiCall } from '../api/client.ts';
+import { getWebEnv } from '../env.ts';
+import {
+  OAUTH_COOKIE,
+  OAUTH_COOKIE_TTL_SEC,
+  oauthPlatform,
+  stateOfOauthUrl,
+} from '../oauth-cookie.ts';
 
 export const startConnect = defineAction(
   {
     input: startConnectRequest,
     action: (i) => ({ action: 'integration.manage', projectId: i.projectId }),
   },
-  async ({ input }): Promise<StartConnectResponse> =>
-    apiCall(
+  async ({ input }): Promise<StartConnectResponse> => {
+    const started = await apiCall(
       startConnectResponse,
       `/projects/${input.projectId}/integrations/${input.platform}/connect`,
       { method: 'POST', body: { projectId: input.projectId } },
-    ),
+    );
+    // Meta and Google: remember, in this browser only, the signed state of the sign-in it is about to open. The
+    // callback route completes the connect only for a browser that still holds it.
+    const platform = oauthPlatform(input.platform);
+    const state = started.oauthUrl ? stateOfOauthUrl(started.oauthUrl) : null;
+    if (platform && state) {
+      (await cookies()).set(OAUTH_COOKIE(platform), state, {
+        httpOnly: true,
+        sameSite: 'lax', // sent on the top-level redirect back from Facebook or Google
+        secure: getWebEnv().APP_URL.startsWith('https:'),
+        path: '/api/oauth',
+        maxAge: OAUTH_COOKIE_TTL_SEC,
+      });
+    }
+    return started;
+  },
 );
 
 export const saveOrigins = defineAction(

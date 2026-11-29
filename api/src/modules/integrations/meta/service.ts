@@ -1,15 +1,22 @@
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Choice } from '../../../contracts/functions.ts';
+import { can } from '../../../contracts/session.ts';
 import { AppError } from '../../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../../lib/http/route.ts';
-import { appLink } from '../../../lib/links.ts';
 import { emitChange, withSystem } from '../../../lib/tenant/index.ts';
 import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
 import { ingestLead } from '../../leads/index.ts';
 import { leadForms } from '../../leads/schema.ts';
-import { type ConnectConfig, type ConnectReason, redirectUriOf } from '../connect/config.ts';
+import {
+  type CallbackResult,
+  type ConnectConfig,
+  type ConnectReason,
+  callbackFail,
+  callbackOk,
+  redirectUriOf,
+} from '../connect/config.ts';
 import { signState, verifyState } from '../connect/state.ts';
 import { ensureIntegration, findIntegration, getToken, putToken } from '../connect/store.ts';
 import { integrations, integrationTokens } from '../hub/schema.ts';
@@ -86,40 +93,43 @@ export async function metaStart(
 }
 
 /**
- * Step 2, the OAuth callback. Returns the web URL to send the browser to. Never throws: a failure is a redirect with
- * `?error=<reason>` and nothing stored. The code, tokens and state never reach a log or an audit row.
+ * Step 2, the OAuth callback (forwarded by the web app, see routes/oauth.ts). Never throws: a failure is a `reason` and
+ * nothing stored. The state must name this same signed-in user and a project they may manage. The code, tokens and
+ * state never reach a log or an audit row.
  */
 export async function metaCallback(
   cfg: ConnectConfig,
+  session: ResolvedSession,
   q: { code?: string | undefined; state?: string | undefined; error?: string | undefined },
   log: Log,
-): Promise<string> {
-  const back = (projectId: string, params: Record<string, string>) =>
-    `${appLink(cfg.appUrl, 'en', `/p/${projectId}/integrations`)}?${new URLSearchParams(params).toString()}`;
+): Promise<CallbackResult> {
   const claim = q.state ? verifyState(cfg.stateSecret, q.state, 'meta') : null;
-  if (!claim) return `${appLink(cfg.appUrl, 'en', '/clients')}?error=denied`;
+  if (!claim || claim.userId !== session.userId) return callbackFail(null, 'denied');
   const { projectId, userId } = claim;
-  if (q.error || !q.code) return back(projectId, { error: 'denied' });
-  if (!cfg.meta || !cfg.ring) return back(projectId, { error: 'not_configured' });
+  if (!can(session, 'integration.manage', projectId)) return callbackFail(null, 'denied');
+  if (q.error || !q.code) return callbackFail(projectId, 'denied');
+  if (!cfg.meta || !cfg.ring) return callbackFail(projectId, 'not_configured');
   const ring = cfg.ring;
   const gc = gcOf(cfg);
 
   try {
     const userToken = await exchangeLoginCode(gc, q.code, redirectUriOf(cfg, 'meta'));
     const pages = await listPages(gc, userToken);
-    if (pages.length === 0) return back(projectId, { error: 'no_pages' });
+    if (pages.length === 0) return callbackFail(projectId, 'no_pages');
     const expiry = await tokenExpiry(gc, userToken);
 
-    await withSystem(projectId, async (tx) => {
+    const outcome = await withSystem(projectId, async (tx) => {
       const integration = await ensureIntegration(tx, projectId, 'meta', 'fixture');
+      // Reconnect = the Page was already chosen. Before that, a second sign-in simply starts over with the new list.
+      const reconnect = integration.status !== 'not_connected';
       const have = await tx
         .select({ ref: integrationTokens.accountRef })
         .from(integrationTokens)
         .where(eq(integrationTokens.integrationId, integration.id));
       const known = new Set(have.map((h) => h.ref));
-      const reconnect = integration.status !== 'not_connected' || known.size > 0;
-      // First connect: keep every Page the person can use until one is chosen. Reconnect: refresh only the Pages
-      // already chosen, so the choice (and every form mapping) survives.
+      // Reconnect refreshes only the chosen Page, so the choice and every form mapping survive. If this person can no
+      // longer use that Page there is nothing to refresh: the connection must not be reported as healthy.
+      if (reconnect && !pages.some((p) => known.has(p.id))) return 'page_missing' as const;
       const keep = reconnect ? pages.filter((p) => known.has(p.id)) : pages;
       for (const p of keep) {
         await putToken(tx, ring, {
@@ -130,7 +140,7 @@ export async function metaCallback(
           expiresAt: expiry.expiresAt,
         });
       }
-      if (reconnect && integration.status !== 'not_connected') {
+      if (reconnect) {
         await tx
           .update(integrations)
           .set({ status: 'connected', note: null, updatedAt: new Date() })
@@ -145,13 +155,14 @@ export async function metaCallback(
         meta: { platform: 'meta', pages: keep.length },
       });
       await emitChange(tx, 'health', projectId, integration.id);
+      return 'ok' as const;
     });
-    return back(projectId, { connected: 'meta' });
+    return outcome === 'ok' ? callbackOk(projectId) : callbackFail(projectId, 'page_role_missing');
   } catch (err) {
     const rejected = err instanceof GraphError && err.kind === 'rejected';
     const reason: ConnectReason = rejected ? 'code_expired' : 'graph_unavailable';
     log.warn({ route: 'oauth.meta.callback', reason }, 'meta connect failed');
-    return back(projectId, { error: reason });
+    return callbackFail(projectId, reason);
   }
 }
 
@@ -371,6 +382,18 @@ export const isLeadgenPayload = (payload: unknown): boolean =>
   payload !== null &&
   (payload as { object?: unknown }).object === 'page';
 
+/** Graph throttling (app, user, page and lead-retrieval limits): worth a retry, never a lost lead. */
+const RATE_LIMIT_CODES = new Set([4, 17, 32, 613]);
+
+/**
+ * A problem with one item that no retry can fix (an unreadable stored token, a lead the ingest refuses). Anything else
+ * (database, network, queue) is transient and still throws, so the whole delivery is retried and nothing is lost.
+ */
+const isPermanent = (err: unknown): boolean =>
+  err instanceof z.ZodError ||
+  err instanceof SyntaxError ||
+  (err instanceof AppError && err.code === 'VALIDATION');
+
 export type LeadgenOutcome = { ingested: number; skipped: Record<string, number> };
 
 const TEST_MARKER = '<test lead: dummy data for';
@@ -413,72 +436,98 @@ export async function processLeadgen(
     for (const change of entry.changes) {
       if (change.field !== 'leadgen') continue;
       const v = change.value;
-      if (!v.form_id) {
-        skip('no_form');
-        continue;
-      }
-      const route = await withSystem(null, async (tx) => {
-        const [row] = await tx
-          .select({ projectId: leadForms.projectId, integrationId: leadForms.integrationId })
-          .from(leadForms)
-          .where(eq(leadForms.externalFormId, v.form_id as string));
-        return row;
-      });
-      if (!route) {
-        skip('unrouted');
-        continue;
-      }
-      const { projectId, integrationId } = route;
-      const page = await withSystem(projectId, async (tx) => {
-        const rows = await tx
-          .select({ ref: integrationTokens.accountRef })
-          .from(integrationTokens)
-          .where(eq(integrationTokens.integrationId, integrationId));
-        const ref = (v.page_id && rows.find((r) => r.ref === v.page_id)?.ref) ?? rows[0]?.ref;
-        if (!ref) return null;
-        const tok = await getToken(tx, ring, { projectId, integrationId, accountRef: ref });
-        return tok ? openPage(tok.value) : null;
-      });
-      if (!page) {
-        skip('no_token');
-        continue;
-      }
-
-      let lead: Awaited<ReturnType<typeof retrieveLead>>;
       try {
-        lead = await retrieveLead(gc, page.token, v.leadgen_id);
-      } catch (err) {
-        if (!(err instanceof GraphError) || err.kind === 'unavailable') throw err;
-        if (err.code === 190) {
-          await markBroken(projectId, integrationId, 'page_access');
-          skip('page_access');
-        } else {
-          log.warn({ route: 'meta.leadgen', code: err.code }, 'meta lead not retrievable');
-          skip('lead_gone');
+        if (!v.form_id) {
+          skip('no_form');
+          continue;
         }
-        continue;
-      }
+        const found = await withSystem(null, async (tx) => {
+          const [row] = await tx
+            .select({ projectId: leadForms.projectId, integrationId: leadForms.integrationId })
+            .from(leadForms)
+            .where(eq(leadForms.externalFormId, v.form_id as string));
+          return row;
+        });
+        // Only a Meta connection can own a Lead Ads form. (Integrations are tenant rows, so this is checked inside the
+        // owning project, not in the cross-project lookup above.)
+        const route =
+          found &&
+          (await withSystem(found.projectId, async (tx) => {
+            const [i] = await tx
+              .select({ platform: integrations.platform })
+              .from(integrations)
+              .where(eq(integrations.id, found.integrationId));
+            return i?.platform === 'meta' ? found : undefined;
+          }));
+        if (!route) {
+          skip('unrouted');
+          continue;
+        }
+        const { projectId, integrationId } = route;
+        const page = await withSystem(projectId, async (tx) => {
+          const rows = await tx
+            .select({ ref: integrationTokens.accountRef })
+            .from(integrationTokens)
+            .where(eq(integrationTokens.integrationId, integrationId));
+          const ref = (v.page_id && rows.find((r) => r.ref === v.page_id)?.ref) ?? rows[0]?.ref;
+          if (!ref) return null;
+          const tok = await getToken(tx, ring, { projectId, integrationId, accountRef: ref });
+          return tok ? openPage(tok.value) : null;
+        });
+        if (!page) {
+          skip('no_token');
+          continue;
+        }
 
-      const answers: Record<string, string> = {};
-      for (const f of lead.fields) if (f.value.trim() !== '') answers[f.name] = f.value;
-      await ingestLead({
-        projectId,
-        source: 'meta',
-        externalId: lead.id,
-        formId: v.form_id,
-        ...(lead.campaign ? { campaign: lead.campaign } : {}),
-        answers,
-        attribution: { adId: lead.adId ?? v.ad_id },
-        receivedAt: receivedAtOf(lead.createdTime, v.created_time),
-        isTest: isTestLead(lead.fields),
-      });
-      await withSystem(projectId, (tx) =>
-        tx
-          .update(integrations)
-          .set({ lastDataAt: new Date() })
-          .where(eq(integrations.id, integrationId)),
-      );
-      out.ingested += 1;
+        let lead: Awaited<ReturnType<typeof retrieveLead>>;
+        try {
+          lead = await retrieveLead(gc, page.token, v.leadgen_id);
+        } catch (err) {
+          if (
+            !(err instanceof GraphError) ||
+            err.kind === 'unavailable' ||
+            RATE_LIMIT_CODES.has(err.code ?? 0)
+          )
+            throw err; // transient: the queue retries (Graph rate limits answer 400 with these codes)
+          if (err.code === 190) {
+            await markBroken(projectId, integrationId, 'page_access');
+            skip('page_access');
+          } else {
+            log.warn({ route: 'meta.leadgen', code: err.code }, 'meta lead not retrievable');
+            skip('lead_gone');
+          }
+          continue;
+        }
+
+        const answers: Record<string, string> = {};
+        for (const f of lead.fields) if (f.value.trim() !== '') answers[f.name] = f.value;
+        await ingestLead({
+          projectId,
+          source: 'meta',
+          externalId: lead.id,
+          formId: v.form_id,
+          ...(lead.campaign ? { campaign: lead.campaign } : {}),
+          answers,
+          attribution: { adId: lead.adId ?? v.ad_id },
+          receivedAt: receivedAtOf(lead.createdTime, v.created_time),
+          isTest: isTestLead(lead.fields),
+        });
+        await withSystem(projectId, (tx) =>
+          tx
+            .update(integrations)
+            .set({ lastDataAt: new Date() })
+            .where(eq(integrations.id, integrationId)),
+        );
+        out.ingested += 1;
+      } catch (err) {
+        // One bad item must not hold back the others in the same delivery (or mark the row failed for good).
+        if (!isPermanent(err)) throw err;
+        log.warn(
+          { route: 'meta.leadgen', errorName: (err as Error).name },
+          'meta lead item skipped',
+        );
+        skip('item_error');
+      }
     }
   }
   return out;

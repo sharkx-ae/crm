@@ -510,14 +510,14 @@ describe('client of A, every route', () => {
       `/projects/${w.b.projectId}/integrations/google/webhook`,
     );
 
-    // The OAuth callback and the Google webhook are public: the only thing they trust is a signed state or a key.
-    touched.add('GET /oauth/:platform/callback');
+    // The OAuth completion needs a session and a state this server signed for that person; the Google webhook trusts only its key.
+    touched.add('POST /oauth/:platform/complete');
     const forged = await app.inject({
-      method: 'GET',
-      url: '/oauth/meta/callback?code=x&state=forged',
+      method: 'POST',
+      url: '/oauth/meta/complete',
+      payload: { code: 'x', state: 'forged' },
     });
-    expect(forged.statusCode).toBe(302);
-    expect(forged.headers.location).toContain('error=denied');
+    expect(forged.statusCode).toBeGreaterThanOrEqual(400); // needs the internal token and a session
     touched.add('POST /webhooks/google');
     const google = await app.inject({
       method: 'POST',

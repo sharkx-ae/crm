@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
@@ -9,6 +10,8 @@ import { parseKeyring } from '../../src/lib/crypto/index.ts';
 import { memoryTransport, setEmailTransport } from '../../src/lib/email/index.ts';
 import { withSystem } from '../../src/lib/tenant/index.ts';
 import type { ConnectConfig } from '../../src/modules/integrations/connect/config.ts';
+import { signState } from '../../src/modules/integrations/connect/state.ts';
+import { putToken } from '../../src/modules/integrations/connect/store.ts';
 import { setGoogleFetch } from '../../src/modules/integrations/google/oauth.ts';
 import { googleHealth, processGoogleLead } from '../../src/modules/integrations/google/service.ts';
 import { integrations } from '../../src/modules/integrations/hub/schema.ts';
@@ -84,6 +87,9 @@ afterAll(async () => {
 const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
   app.inject({ method, url, headers: asSession(token), payload });
 const stateOf = (oauthUrl: string): string => new URL(oauthUrl).searchParams.get('state') as string;
+/** The web app forwards the platform's return here with the person's session. */
+const complete = (platform: 'meta' | 'google', oauthUrl: string, extra: object = {}) =>
+  call('POST', `/oauth/${platform}/complete`, { code: 'CODE', state: stateOf(oauthUrl), ...extra });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 // ---- Meta ---------------------------------------------------------------------------------------------------------
@@ -122,12 +128,9 @@ describe('F5 Meta: connect, choose, forms', () => {
     expect(oauthUrl).toContain('leads_retrieval');
     expect(started.json().release).toBe('fixture');
 
-    const back = await app.inject({
-      method: 'GET',
-      url: `/oauth/meta/callback?code=CODE&state=${encodeURIComponent(stateOf(oauthUrl))}`,
-    });
-    expect(back.statusCode).toBe(302);
-    expect(back.headers.location).toContain(`/p/${w.a.projectId}/integrations?connected=meta`);
+    const back = await complete('meta', oauthUrl);
+    expect(back.statusCode).toBe(200);
+    expect(back.json()).toEqual({ projectId: w.a.projectId, connected: true, reason: null });
 
     const tokens = await raw.query<{ enc_value: string; account_ref: string }>(
       `select t.enc_value, t.account_ref from integration_tokens t join integrations i on i.id = t.integration_id
@@ -152,12 +155,34 @@ describe('F5 Meta: connect, choose, forms', () => {
   it('rejects a callback with a forged, expired or foreign state: nothing stored', async () => {
     stubMeta();
     const before = await raw.query('select count(*)::int as n from integration_tokens');
-    const forged = await app.inject({
-      method: 'GET',
-      url: '/oauth/meta/callback?code=CODE&state=abc.def',
+    const denied = { projectId: null, connected: false, reason: 'denied' };
+    const forged = await call('POST', '/oauth/meta/complete', { code: 'CODE', state: 'abc.def' });
+    expect(forged.statusCode).toBe(200);
+    expect(forged.json()).toEqual(denied);
+    // A state this server signed, but for another person: whoever completes it must be the one who started it.
+    const other = signState(cfg().stateSecret, {
+      projectId: w.a.projectId,
+      userId: randomUUID(),
+      platform: 'meta',
     });
-    expect(forged.statusCode).toBe(302);
-    expect(forged.headers.location).toContain('error=denied');
+    const foreign = await call('POST', '/oauth/meta/complete', { code: 'CODE', state: other });
+    expect(foreign.json()).toEqual(denied);
+    // And a state signed for Google does not open the Meta callback.
+    const google = signState(cfg().stateSecret, {
+      projectId: w.a.projectId,
+      userId: randomUUID(),
+      platform: 'google',
+    });
+    expect(
+      (await call('POST', '/oauth/meta/complete', { code: 'CODE', state: google })).json(),
+    ).toEqual(denied);
+    // No session at all: nothing is accepted.
+    const anon = await app.inject({
+      method: 'POST',
+      url: '/oauth/meta/complete',
+      payload: { code: 'CODE', state: other },
+    });
+    expect(anon.statusCode).toBeGreaterThanOrEqual(400);
     const after = await raw.query('select count(*)::int as n from integration_tokens');
     expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
   });
@@ -219,10 +244,7 @@ describe('F5 Meta: connect, choose, forms', () => {
     const started = await call('POST', `/projects/${w.b.projectId}/integrations/meta/connect`, {
       projectId: w.b.projectId,
     });
-    await app.inject({
-      method: 'GET',
-      url: `/oauth/meta/callback?code=CODE&state=${encodeURIComponent(stateOf(started.json().oauthUrl))}`,
-    });
+    await complete('meta', started.json().oauthUrl);
     await call('PUT', `/projects/${w.b.projectId}/integrations/meta/choices`, {
       projectId: w.b.projectId,
       ids: ['100000000000002'],
@@ -233,6 +255,58 @@ describe('F5 Meta: connect, choose, forms', () => {
     });
     expect(clash.statusCode).toBe(409);
     expect(clash.json().error.details.reason).toBe('form_taken');
+  });
+});
+
+describe('F5 Meta: reconnect', () => {
+  const reconnect = async () => {
+    const started = await call('POST', `/projects/${w.a.projectId}/integrations/meta/connect`, {
+      projectId: w.a.projectId,
+    });
+    return complete('meta', started.json().oauthUrl);
+  };
+  const count = (action: string) =>
+    raw.query('select 1 from audit_log where project_id = $1 and action = $2', [
+      w.a.projectId,
+      action,
+    ]);
+
+  it('refuses to report healthy when the chosen Page is no longer available to this person', async () => {
+    const pages = fixture<{ data: unknown[] }>('meta', 'pages');
+    stubMeta({ 'GET /me/accounts': json(200, { data: [pages.data[1]] }) });
+    await raw.query(
+      "update integrations set status = 'needs_attention', note = 'x' where project_id = $1 and platform = 'meta'",
+      [w.a.projectId],
+    );
+    const res = await reconnect();
+    expect(res.json()).toEqual({
+      projectId: w.a.projectId,
+      connected: false,
+      reason: 'page_role_missing',
+    });
+    const row = await raw.query<{ status: string }>(
+      "select status from integrations where project_id = $1 and platform = 'meta'",
+      [w.a.projectId],
+    );
+    expect(row.rows[0]?.status).toBe('needs_attention'); // untouched
+    expect((await count('integration.reconnected')).rowCount).toBe(0);
+  });
+
+  it('a reconnect by someone who can use the Page refreshes only that Page and audits once', async () => {
+    stubMeta();
+    const res = await reconnect();
+    expect(res.json()).toMatchObject({ connected: true });
+    const refs = await raw.query<{ account_ref: string }>(
+      "select t.account_ref from integration_tokens t join integrations i on i.id = t.integration_id where i.project_id = $1 and i.platform = 'meta'",
+      [w.a.projectId],
+    );
+    expect(refs.rows.map((r) => r.account_ref)).toEqual(['100000000000001']);
+    const row = await raw.query<{ status: string; note: string | null }>(
+      "select status, note from integrations where project_id = $1 and platform = 'meta'",
+      [w.a.projectId],
+    );
+    expect(row.rows[0]).toEqual({ status: 'connected', note: null });
+    expect((await count('integration.reconnected')).rowCount).toBe(1);
   });
 });
 
@@ -282,6 +356,57 @@ describe('F5 Meta: leadgen processing', () => {
       ingested: 0,
       skipped: { unrouted: 1 },
     });
+  });
+
+  it('one unreadable item does not hold back the others in the same delivery', async () => {
+    // Client B holds a form whose Page token cannot be read (corrupt value). Its item is permanent trouble; the item
+    // for A's form, in the same delivery, must still be ingested.
+    stubMeta();
+    const ring = parseKeyring(TEST_ENC_KEY);
+    const [bRow] = await withSystem(w.b.projectId, (tx) =>
+      tx
+        .select()
+        .from(integrations)
+        .where(and(eq(integrations.projectId, w.b.projectId), eq(integrations.platform, 'meta'))),
+    );
+    const integrationId = bRow?.id as string;
+    const seal = (value: string) =>
+      withSystem(w.b.projectId, (tx) =>
+        putToken(tx, ring, {
+          projectId: w.b.projectId,
+          integrationId,
+          accountRef: '100000000000002',
+          value,
+          expiresAt: null,
+        }),
+      );
+    await raw.query(
+      "insert into lead_forms (project_id, integration_id, external_form_id, name, mapping) values ($1, $2, '299000000000009', 'B form', '{}')",
+      [w.b.projectId, integrationId],
+    );
+    await seal('not json');
+    try {
+      const payload = fixture<{ entry: { changes: { value: Record<string, unknown> }[] }[] }>(
+        'meta',
+        'leadgen-webhook-batch',
+      );
+      const first = payload.entry[0]?.changes[0]?.value as Record<string, unknown>;
+      first.form_id = '299000000000009';
+      first.page_id = '100000000000002';
+      const out = await processLeadgen(payload, cfg(), log);
+      expect(out).toEqual({ ingested: 1, skipped: { item_error: 1 } });
+      expect(await lead('300000000000002')).toHaveLength(1);
+    } finally {
+      await seal(JSON.stringify({ t: 'EAAFIXTUREb', n: 'Lumiere Studio' }));
+      await raw.query("delete from lead_forms where external_form_id = '299000000000009'");
+    }
+  });
+
+  it('Graph throttling (code 17) retries instead of losing the lead', async () => {
+    const limited = fixture<{ error: Record<string, unknown> }>('meta', 'error-deleted');
+    limited.error.code = 17;
+    stubMeta({ 'GET /300000000000001': json(400, limited) });
+    await expect(processLeadgen(fixture('meta', 'leadgen-webhook'), cfg(), log)).rejects.toThrow();
   });
 
   it('a lead deleted before retrieval is skipped as lead_gone', async () => {
@@ -358,12 +483,8 @@ describe('F6 Google: connect, key, accounts', () => {
     expect(url.searchParams.get('access_type')).toBe('offline');
     expect(url.searchParams.get('scope')).toContain('datamanager');
 
-    const back = await app.inject({
-      method: 'GET',
-      url: `/oauth/google/callback?code=CODE&state=${encodeURIComponent(stateOf(started.json().oauthUrl))}`,
-    });
-    expect(back.statusCode).toBe(302);
-    expect(back.headers.location).toContain('connected=google');
+    const back = await complete('google', started.json().oauthUrl);
+    expect(back.json()).toEqual({ projectId: w.a.projectId, connected: true, reason: null });
 
     const info = await call('GET', `/projects/${w.a.projectId}/integrations/google/webhook`);
     expect(info.statusCode).toBe(200);
@@ -413,10 +534,7 @@ describe('F6 Google: connect, key, accounts', () => {
     const started = await call('POST', `/projects/${w.a.projectId}/integrations/google/connect`, {
       projectId: w.a.projectId,
     });
-    await app.inject({
-      method: 'GET',
-      url: `/oauth/google/callback?code=CODE&state=${encodeURIComponent(stateOf(started.json().oauthUrl))}`,
-    });
+    await complete('google', started.json().oauthUrl);
     const info = await call('GET', `/projects/${w.a.projectId}/integrations/google/webhook`);
     const next = info.json().key as string;
     expect(next).not.toBe(webhookKey);
@@ -535,6 +653,43 @@ describe('F6 Google: processing', () => {
   it('forms only list for the client that owns them', async () => {
     const other = await call('GET', `/projects/${w.b.projectId}/integrations/google/forms`);
     expect(other.json().forms).toEqual([]);
+  });
+});
+
+describe('F6 Google: form ids and retries', () => {
+  it('a key holder cannot claim a Meta form id: Google forms live under their own namespace', async () => {
+    const body = withKey('lead-search', {
+      form_id: 200000000000001,
+      lead_id: 'GOOGLE-LEAD-SQUAT-0009',
+    });
+    expect((await post(body)).statusCode).toBe(200);
+    const [row] = (await events()).filter((e) => JSON.stringify(e.payload).includes('SQUAT-0009'));
+    expect(await processGoogleLead(row as NonNullable<typeof row>)).toEqual({ ingested: true });
+    const forms = await raw.query<{ external_form_id: string; platform: string }>(
+      "select f.external_form_id, i.platform from lead_forms f join integrations i on i.id = f.integration_id where f.external_form_id like '%200000000000001' order by 1",
+    );
+    expect(forms.rows).toEqual([
+      { external_form_id: '200000000000001', platform: 'meta' },
+      { external_form_id: 'google:200000000000001', platform: 'google' },
+    ]);
+    // The Meta form still routes to the Meta connection.
+    stubMeta();
+    expect(await processLeadgen(fixture('meta', 'leadgen-webhook'), cfg(), log)).toMatchObject({
+      ingested: 1,
+    });
+  });
+
+  it('a retry repairs a delivery that was stored before its project was set', async () => {
+    const body = withKey('lead-search', { lead_id: 'GOOGLE-LEAD-REPAIR-0010' });
+    await post(body);
+    await raw.query(
+      "update webhook_events set project_id = null, processed_at = null where provider = 'google' and payload::text like '%REPAIR-0010%'",
+    );
+    expect((await post(body)).statusCode).toBe(200);
+    const row = await raw.query<{ project_id: string | null }>(
+      "select project_id from webhook_events where provider = 'google' and payload::text like '%REPAIR-0010%'",
+    );
+    expect(row.rows[0]?.project_id).toBe(w.a.projectId);
   });
 });
 

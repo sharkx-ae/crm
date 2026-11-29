@@ -1,0 +1,74 @@
+import { NextRequest } from 'next/server';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCall } from '../../../../../lib/api/client.ts';
+import { GET } from './route.ts';
+
+vi.mock('../../../../../lib/api/client.ts', () => ({ apiCall: vi.fn() }));
+const jar = { value: undefined as string | undefined, deleted: false };
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: () => (jar.value ? { value: jar.value } : undefined),
+    delete: () => {
+      jar.deleted = true;
+    },
+  }),
+}));
+
+const PROJECT = '11111111-1111-4111-8111-111111111111';
+const ctx = (platform: string) => ({ params: Promise.resolve({ platform }) });
+const back = (query: string) =>
+  new NextRequest(`http://localhost:3000/api/oauth/meta/callback?${query}`);
+const where = (res: Response) => new URL(res.headers.get('location') as string);
+
+beforeAll(() => {
+  vi.stubEnv('APP_URL', 'http://localhost:3000');
+  vi.stubEnv('API_URL', 'http://localhost:4000');
+  vi.stubEnv('INTERNAL_API_TOKEN', 'x'.repeat(32));
+  vi.stubEnv('APP_ENV', 'local');
+  vi.stubEnv('NODE_ENV', 'test');
+});
+beforeEach(() => {
+  jar.value = undefined;
+  jar.deleted = false;
+  vi.mocked(apiCall).mockReset();
+});
+
+describe('oauth callback route', () => {
+  it('completes only for the browser that started the sign-in (same state in its cookie)', async () => {
+    jar.value = 'signed.state';
+    vi.mocked(apiCall).mockResolvedValue({ projectId: PROJECT, connected: true, reason: null });
+    const res = await GET(back('code=C&state=signed.state'), ctx('meta'));
+    expect(where(res).pathname).toBe(`/p/${PROJECT}/integrations`);
+    expect(where(res).search).toBe('?connected=meta');
+    expect(apiCall).toHaveBeenCalledTimes(1);
+    expect(jar.deleted).toBe(true); // one use
+  });
+
+  it('refuses a return with no cookie or another state, without calling the api', async () => {
+    const none = await GET(back('code=C&state=signed.state'), ctx('meta'));
+    expect(where(none).search).toBe('?error=denied');
+    jar.value = 'someone.elses.state';
+    const other = await GET(back('code=C&state=signed.state'), ctx('meta'));
+    expect(where(other).search).toBe('?error=denied');
+    expect(apiCall).not.toHaveBeenCalled();
+  });
+
+  it('carries the api reason back as ?error= and never leaves the app origin', async () => {
+    jar.value = 's.s';
+    vi.mocked(apiCall).mockResolvedValue({
+      projectId: PROJECT,
+      connected: false,
+      reason: 'page_role_missing',
+    });
+    const res = await GET(back('code=C&state=s.s'), ctx('meta'));
+    expect(where(res).origin).toBe('http://localhost:3000');
+    expect(where(res).search).toBe('?error=page_role_missing');
+  });
+
+  it('an unknown platform or an api failure lands on a plain denied', async () => {
+    expect(where(await GET(back('state=x'), ctx('tiktok'))).search).toBe('?error=denied');
+    jar.value = 's.s';
+    vi.mocked(apiCall).mockRejectedValue(new Error('down'));
+    expect(where(await GET(back('code=C&state=s.s'), ctx('meta'))).search).toBe('?error=denied');
+  });
+});

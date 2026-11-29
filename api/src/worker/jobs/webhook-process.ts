@@ -43,7 +43,7 @@ const realHandlers = (): Handlers => ({
   },
   google: async (event) => {
     const out = await processGoogleLead(event);
-    return { note: out.ingested ? null : 'no_integration' };
+    return { note: out.ingested ? null : (out.reason ?? 'no_integration') };
   },
 });
 
