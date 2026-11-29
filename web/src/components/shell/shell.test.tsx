@@ -87,6 +87,7 @@ describe('AppShell', () => {
       'Leads',
       'Contacts',
       'Pipeline',
+      'Tasks',
       'Integrations',
       'Settings',
     ]);
