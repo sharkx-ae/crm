@@ -1,0 +1,60 @@
+{
+  "title": "Conversion feedback",
+  "help": "Every mark is sent to Meta within about a minute. Test leads and leads with no phone, email or lead id are skipped and logged here.",
+  "filterLabel": "Filter by state",
+  "filter": {
+    "all": "All",
+    "pending": "Pending",
+    "retrying": "Retrying",
+    "sent": "Sent",
+    "failed": "Failed",
+    "skipped": "Skipped"
+  },
+  "tableLabel": "Conversion events",
+  "col": {
+    "lead": "Lead",
+    "status": "Status",
+    "platform": "Platform",
+    "state": "State",
+    "attempts": "Attempts",
+    "detail": "Detail",
+    "when": "Marked",
+    "sent": "Sent"
+  },
+  "status": {
+    "new": "New",
+    "mql": "MQL",
+    "sql": "SQL",
+    "not_qualified": "Not qualified"
+  },
+  "platform": {
+    "meta": "Meta",
+    "google": "Google"
+  },
+  "state": {
+    "pending": "Pending",
+    "retrying": "Retrying",
+    "sent": "Sent",
+    "failed": "Failed",
+    "skipped": "Skipped"
+  },
+  "error": {
+    "no dataset": "No Meta dataset set up",
+    "no identifier": "No phone, email or lead id",
+    "test lead": "Test lead",
+    "mapping disabled": "Mapping switched off",
+    "lead_missing": "Lead no longer exists",
+    "attempts_exhausted": "Gave up after the last attempt",
+    "network": "Meta did not answer",
+    "unexpected": "Unexpected error",
+    "other": "Meta refused it ({code})"
+  },
+  "unnamed": "Lead {id}",
+  "older": "Older events",
+  "newest": "Back to the newest",
+  "emptyTitle": "No conversion events yet",
+  "emptyBody": "A row appears here each time a lead is marked MQL, SQL or Not qualified.",
+  "emptyFiltered": "No events in this state.",
+  "errorTitle": "The conversion log could not be loaded",
+  "errorBody": "Try again in a moment."
+}

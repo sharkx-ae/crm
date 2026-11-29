@@ -40,6 +40,7 @@ import {
   projectsHomeResponse,
   updateProjectSettingsRequest,
 } from '../../../src/contracts/projects.ts';
+import { conversionEventsPage } from '../../../src/contracts/conversion.ts';
 import {
   type QualificationSettings,
   qualificationResponse,
@@ -335,6 +336,57 @@ const server = createServer(async (req, res) => {
     const { projectId: _id, ...saved } = parsed.data;
     qualifications.set(projectId, saved);
     return ok(res, qualificationResponse, saved);
+  }
+  // Settings → Conversion feedback (F11a, staff, read-only): a sent, a failed and a skipped row for Lumière.
+  const conversionRoute = /^GET \/projects\/([^/]+)\/conversion-events$/.exec(route);
+  if (conversionRoute) {
+    const projectId = conversionRoute[1] ?? '';
+    if (session.user.role === 'client') {
+      const own = session.user.projectIds.includes(projectId);
+      return fail(res, own ? 403 : 404, own ? 'FORBIDDEN' : 'NOT_FOUND');
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const base = { leadId: FIXTURE.ids.sara, leadName: 'Sara Al Noor', platform: 'meta' as const };
+    const items =
+      projectId === FIXTURE.ids.lumiere
+        ? [
+            {
+              ...base,
+              id: '00000000-0000-4000-8000-0000000000c3',
+              status: 'not_qualified' as const,
+              state: 'skipped' as const,
+              attempts: 0,
+              error: 'no dataset',
+              createdAt: '2026-11-01T10:02:00.000Z',
+              sentAt: null,
+            },
+            {
+              ...base,
+              id: '00000000-0000-4000-8000-0000000000c2',
+              status: 'sql' as const,
+              state: 'failed' as const,
+              attempts: 1,
+              error: 'http_400_code_100',
+              createdAt: '2026-11-01T10:01:00.000Z',
+              sentAt: null,
+            },
+            {
+              ...base,
+              id: '00000000-0000-4000-8000-0000000000c1',
+              status: 'mql' as const,
+              state: 'sent' as const,
+              attempts: 1,
+              error: null,
+              createdAt: '2026-11-01T10:00:00.000Z',
+              sentAt: '2026-11-01T10:00:20.000Z',
+            },
+          ]
+        : [];
+    const state = new URL(req.url ?? '', 'http://x').searchParams.get('state');
+    return ok(res, conversionEventsPage, {
+      items: state ? items.filter((i) => i.state === state) : items,
+      nextCursor: null,
+    });
   }
   // Leads and contacts (F4b). Every success body is parsed with its contract before it is sent.
   const seeProject = (projectId: string) => {

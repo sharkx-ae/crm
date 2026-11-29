@@ -52,7 +52,8 @@
       "clientUsers": "Client users",
       "hours": "Business hours",
       "stages": "Stages",
-      "qualification": "Lead qualification"
+      "qualification": "Lead qualification",
+      "conversion": "Conversion feedback"
     }
   },
   "hours": {

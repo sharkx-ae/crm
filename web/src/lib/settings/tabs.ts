@@ -3,6 +3,7 @@
 export const SETTINGS_TABS = [
   { slug: 'client-users', labelKey: 'tab.clientUsers' },
   { slug: 'qualification', labelKey: 'tab.qualification' },
+  { slug: 'conversion', labelKey: 'tab.conversion' },
   { slug: 'hours', labelKey: 'tab.hours' },
   { slug: 'stages', labelKey: 'tab.stages' },
 ] as const;
