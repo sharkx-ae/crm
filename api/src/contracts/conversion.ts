@@ -41,3 +41,4 @@ export type ConversionEventsQuery = z.infer<typeof conversionEventsQuery>;
 export type ConversionEventRow = z.infer<typeof conversionEventRow>;
 export type ConversionEventsPage = z.infer<typeof conversionEventsPage>;
 export type SaveMetaDatasetRequest = z.infer<typeof saveMetaDatasetRequest>;
+export type MetaDatasetResponse = z.infer<typeof metaDatasetResponse>;
