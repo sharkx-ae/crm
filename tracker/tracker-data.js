@@ -27,8 +27,8 @@ window.TRACKER = {
 {"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.892Z"},
 {"id":"F3.4","name":"Live both-side message ingest","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.976Z"},
 {"id":"F3.5","name":"Chat to contact and lead linking","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:29.146Z"},
-{"id":"F3.6","name":"Inbox UI (list, thread, details)","status":"doing","pct":40,"note":"inbox api, store done; UI T10-T13 pending","updated":"2026-11-29T15:00:01.151Z"},
-{"id":"F3.7","name":"Assign chats and internal notes","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F3.6","name":"Inbox UI (list, thread, details)","status":"done","pct":100,"note":"dev done; real chats unchecked","updated":"2026-11-29T20:12:50.525Z"},
+{"id":"F3.7","name":"Assign chats and internal notes","status":"done","pct":100,"note":"assign + staff notes; real chats unchecked","updated":"2026-11-29T20:12:50.836Z"},
 {"id":"F3.8","name":"Number health and inactivity alerts","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:29.055Z"}
 ]},
 {"id":"F4","name":"Lead engine and contacts","spec":"docs/PRD.md#f4","owner":"B","subs":[
@@ -117,8 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-28T18:20:34.312Z","m":"F5.2 done 100% Fixture-verified; live needs Meta App Review"},
-{"t":"2026-11-28T18:20:34.503Z","m":"F5.3 done 100% Sealed tokens, expiry warning, reconnect"},
 {"t":"2026-11-28T18:20:34.699Z","m":"F5.4 doing 60% Fixtures done; testing-tool check pending"},
 {"t":"2026-11-28T18:20:34.877Z","m":"F6.1 doing 80% Customer ID typed; listing needs developer token"},
 {"t":"2026-11-28T18:20:35.156Z","m":"F6.2 done 100% Key-verified webhook; real form pending"},
@@ -146,6 +144,8 @@ window.TRACKER = {
 {"t":"2026-11-29T15:00:01.151Z","m":"F3.6 doing 40% inbox api, store done; UI T10-T13 pending"},
 {"t":"2026-11-29T19:49:26.374Z","m":"F11.1 done 100% outbox, queue, retries, alert verified"},
 {"t":"2026-11-29T19:49:34.684Z","m":"F11.2 doing 85% fixture-verified; real Meta pending"},
-{"t":"2026-11-29T19:49:34.899Z","m":"F11.5 done 100% event log screen and alert verified"}
+{"t":"2026-11-29T19:49:34.899Z","m":"F11.5 done 100% event log screen and alert verified"},
+{"t":"2026-11-29T20:12:50.525Z","m":"F3.6 done 100% dev done; real chats unchecked"},
+{"t":"2026-11-29T20:12:50.836Z","m":"F3.7 done 100% assign + staff notes; real chats unchecked"}
 ]
 };
