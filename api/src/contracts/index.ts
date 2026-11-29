@@ -11,6 +11,7 @@ export * from './forms.ts';
 export * from './functions.ts';
 export * from './http.ts';
 export * from './hub.ts';
+export * from './inbox.ts';
 export * from './jobs.ts';
 export * from './leads.ts';
 export * from './notifications.ts';
