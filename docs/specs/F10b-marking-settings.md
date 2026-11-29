@@ -5,9 +5,9 @@ Owner: B (John) · full stack (web + api + db + tests) · Days 16–16 · Releas
 Client users mark leads MQL, SQL or Not qualified, and each mark flows to the CRM and the ad platforms in one transaction.
 
 ## Acceptance criteria
-- [ ] Client marks MQL/SQL/Not qualified; Not qualified requires a reason (list editable by SHARKX in Settings → Lead qualification); a mark can be changed later; MQL/SQL definitions shown.
-- [ ] Client exports CSV of its own leads.
-- [ ] A mark is one transaction: status, history, audit row (actor kind `client`, the user), conversion outbox rows.
+- [x] Client marks MQL/SQL/Not qualified; Not qualified requires a reason (list editable by SHARKX in Settings → Lead qualification); a mark can be changed later; MQL/SQL definitions shown.
+- [x] Client exports CSV of its own leads.
+- [x] A mark is one transaction: status, history, audit row (actor kind `client`, the user), conversion outbox rows.
 
 ## Data model / API / job changes
 - Client marking calls `changeStatus(…, by: {kind: client, id: userId})` (CONTRACTS §4); `lead.mark` required → outbox rows consumed by Alex's F11a.

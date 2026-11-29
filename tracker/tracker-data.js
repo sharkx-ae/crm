@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F10a built, awaiting review; Phase 3 complete",
-"lastActivity":{"time":"2026-11-29T07:41:02.772Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-11-29T14:44:41.938Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -73,9 +73,9 @@ window.TRACKER = {
 {"id":"F10.1","name":"Token issue, revoke, regenerate","status":"done","pct":100,"note":"Client users tab: invite, disable, enable","updated":"2026-11-25T13:04:35.935Z"},
 {"id":"F10.2","name":"Lead-link domain routing and middleware","status":"done","pct":100,"note":"Full guard matrix, real-api client e2e","updated":"2026-11-25T13:04:35.866Z"},
 {"id":"F10.3","name":"Portal view","status":"done","pct":100,"note":"Lead and overview projections, allowlist tests","updated":"2026-11-25T13:04:36.016Z"},
-{"id":"F10.4","name":"Marking with reasons","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F10.5","name":"Export and permission toggles","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F10.6","name":"Link and qualification settings","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F10.4","name":"Marking with reasons","status":"done","pct":100,"note":"mark tests re-run, rollback test added","updated":"2026-11-29T14:09:49.264Z"},
+{"id":"F10.5","name":"Export and permission toggles","status":"done","pct":100,"note":"client export tests re-run, green","updated":"2026-11-29T14:09:49.347Z"},
+{"id":"F10.6","name":"Link and qualification settings","status":"done","pct":100,"note":"settings tab, routes, tests, e2e green","updated":"2026-11-29T14:09:49.684Z"}
 ]},
 {"id":"F11","name":"Conversion feedback","spec":"docs/PRD.md#f11","owner":"A","subs":[
 {"id":"F11.1","name":"Outbox and send job with retries","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -117,10 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-28T06:22:57.511Z","m":"F14.2 doing 80% Hub cards and connections table"},
-{"t":"2026-11-28T06:22:57.637Z","m":"F14.3 doing 70% Reconnect wizard; no live test lead"},
-{"t":"2026-11-28T06:22:57.765Z","m":"F14.4 doing 80% Bell poll; events route stays F14a"},
-{"t":"2026-11-28T06:22:57.918Z","m":"F14.6 doing 90% Six wizard steps; oauth awaits access"},
 {"t":"2026-11-28T16:34:26.218Z","m":"F14.2 done 100% Hub cards and connections table"},
 {"t":"2026-11-28T16:34:26.418Z","m":"F14.3 done 100% Reconnect wizard; test lead later"},
 {"t":"2026-11-28T16:34:26.646Z","m":"F14.4 done 100% Bell lists and marks read"},
@@ -146,6 +142,10 @@ window.TRACKER = {
 {"t":"2026-11-29T06:40:32.124Z","m":"F3.8 doing 90% built and fixture-tested; real connect pending"},
 {"t":"2026-11-29T07:40:57.247Z","m":"F8.3 done 100% tasks list, drawer, create, edit, done shipped"},
 {"t":"2026-11-29T07:40:57.351Z","m":"F8.4 done 100% reminder job, fake-clock tests pass"},
-{"t":"2026-11-29T07:40:57.466Z","m":"F8.5 done 100% overdue counts feed Clients home"}
+{"t":"2026-11-29T07:40:57.466Z","m":"F8.5 done 100% overdue counts feed Clients home"},
+{"t":"2026-11-29T13:56:49.613Z","m":"F10.4 doing 80% mark/export verified, rollback test added"},
+{"t":"2026-11-29T14:09:49.264Z","m":"F10.4 done 100% mark tests re-run, rollback test added"},
+{"t":"2026-11-29T14:09:49.347Z","m":"F10.5 done 100% client export tests re-run, green"},
+{"t":"2026-11-29T14:09:49.684Z","m":"F10.6 done 100% settings tab, routes, tests, e2e green"}
 ]
 };
