@@ -20,6 +20,7 @@ import { tasks } from '../modules/tasks/schema.ts';
 import { waConversations, waMessages, waNumbers } from '../modules/whatsapp/schema.ts';
 import { buildSeed, type SeedPlan } from './seed/build.ts';
 import { CLIENTS, DEFINITIONS, integrationsFor, MANAGERS, REASONS, STAGES } from './seed/data.ts';
+import { seedInbox } from './seed/inbox.ts';
 
 const MIN = 60_000;
 
@@ -291,6 +292,12 @@ async function seedClient(
         );
       }
     }
+
+    await seedInbox(tx, {
+      projectId,
+      numberIds: numbers.map((n) => n.id),
+      now,
+    });
 
     if (plannedTasks.length) {
       await tx.insert(tasks).values(
