@@ -430,6 +430,22 @@ describe('account_update health (fixture-verified)', () => {
     expect(sentMail()).toHaveLength(0);
   });
 
+  it('DISABLED_UPDATE REINSTATE does not clear inactivity', async () => {
+    const live = await ready();
+    await run(await deliverFixture(app, 'account-update-primary-inactivity', live.c));
+    enqueue.mockClear();
+    await run(await deliverFixture(app, 'account-update-disabled-reinstate', live.c));
+    expect(numberById(await loadNumbers(live.c.projectId), live.c.numberId)).toMatchObject({
+      health: 'needs_attention',
+      health_reason: 'inactivity',
+    });
+    expect(await integrationOf(live.integrationId)).toEqual({
+      status: 'needs_attention',
+      note: healthNote('inactivity'),
+    });
+    expect(sentMail()).toHaveLength(0);
+  });
+
   it('an unknown WABA is closed as unknown_waba and writes nothing', async () => {
     const live = await ready();
     const id = await deliverFixture(app, 'account-update-unknown-waba', live.c);
@@ -559,6 +575,32 @@ describe('whatsappRefresh (fixture-verified Graph stub)', () => {
       expect(iso(numberById(rows, live.c.number2Id).health_at)).toBe(SENTINEL.toISOString());
     },
   );
+
+  it('a token that cannot be opened marks that WABA broken and still probes the other', async () => {
+    const live = await ready();
+    await raw.query(
+      `update integration_tokens set enc_value = 'not-a-token' where integration_id = $1 and account_ref = $2`,
+      [live.integrationId, live.c.t.waba1],
+    );
+    const calls = installGraph({
+      debug: (token) => ({
+        status: 200,
+        body: debugOk(token === TOKEN2 ? live.c.t.waba2 : 'nope'),
+      }),
+    });
+    expect(await refresh(live)).toEqual({ status: 'broken', note: healthNote('token_rejected') });
+    const rows = await loadNumbers(live.c.projectId);
+    expect(numberById(rows, live.c.numberId)).toMatchObject({
+      health: 'broken',
+      health_reason: 'token_rejected',
+    });
+    expect(numberById(rows, live.c.number2Id)).toMatchObject({
+      health: 'connected',
+      health_reason: null,
+    });
+    expect(calls.some((p) => p.endsWith(`/${live.c.t.phoneNumberId2}`))).toBe(true);
+    expect(calls.some((p) => p.endsWith(`/${live.c.t.phoneNumberId1}`))).toBe(false);
+  });
 
   it('a 503 from Graph changes nothing', async () => {
     const live = await ready();

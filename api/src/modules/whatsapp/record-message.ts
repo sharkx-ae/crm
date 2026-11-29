@@ -10,7 +10,7 @@ import { findOrCreateContact } from '../contacts/index.ts';
 import { ingestLeadTx, normalisePhone } from '../leads/index.ts';
 import { leads } from '../leads/schema.ts';
 import { projects } from '../projects/schema.ts';
-import { waConversations, waMessages, waNumbers } from './schema.ts';
+import { waConversations, waMessages, waNumbers, waPendingNames } from './schema.ts';
 
 // recordMessage (CONTRACTS §4, F3b plan §5.5): one WhatsApp message becomes a message row, its conversation, its contact
 // and, for a live customer message with no open lead, a lead: all in the caller's transaction. Idempotent on the
@@ -62,7 +62,13 @@ type MessageRow = typeof waMessages.$inferSelect;
  * evidence (`customer`, `app`) beats `history`. Type: `other` is upgraded to a real type (history media placeholder, then
  * the media message). Text: only filled when empty.
  */
-async function merge(tx: Tx, existing: MessageRow, input: RecordMessageInput): Promise<void> {
+type MergeInput = {
+  origin: RecordMessageInput['origin'];
+  type: RecordMessageInput['type'];
+  text?: string | null;
+};
+
+async function merge(tx: Tx, existing: MessageRow, input: MergeInput): Promise<void> {
   const patch: Partial<typeof waMessages.$inferInsert> = {};
   if (existing.origin === 'history' && input.origin !== 'history') patch.origin = input.origin;
   if (existing.type === 'other' && input.type !== 'other') patch.type = input.type;
@@ -70,6 +76,39 @@ async function merge(tx: Tx, existing: MessageRow, input: RecordMessageInput): P
   if (Object.keys(patch).length > 0) {
     await tx.update(waMessages).set(patch).where(eq(waMessages.id, existing.id));
   }
+}
+
+/**
+ * A media follow-up that names no customer (the business number in `from`, no `to`). Upgrades the row that already
+ * holds this WhatsApp id. Does nothing when that row is not here yet, and never creates a contact.
+ */
+export async function mergeExistingMessageTx(
+  tx: Tx,
+  input: { waMessageId: string } & MergeInput,
+): Promise<boolean> {
+  const [existing] = await tx
+    .select()
+    .from(waMessages)
+    .where(eq(waMessages.waMessageId, input.waMessageId))
+    .limit(1);
+  if (!existing) return false;
+  await merge(tx, existing, input);
+  return true;
+}
+
+/** A Business-app name stored before this phone had a contact. */
+async function rememberedName(
+  tx: Tx,
+  projectId: string,
+  phone: string,
+): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ name: waPendingNames.name })
+    .from(waPendingNames)
+    .where(and(eq(waPendingNames.projectId, projectId), eq(waPendingNames.phoneE164, phone)))
+    .limit(1);
+  const name = row?.name.trim();
+  return name ? name : undefined;
 }
 
 /** Runs inside the caller's `withSystem(projectId)` transaction. */
@@ -135,9 +174,13 @@ export async function recordMessageTx(
   }
 
   // 5. Contact. A customer's WhatsApp profile name fills a missing name, never overwrites one.
+  // A name the address book sent before this contact existed fills the same gap.
+  const profileName =
+    input.origin === 'customer' && extra.contactName?.trim() ? extra.contactName.trim() : undefined;
+  const name = profileName ?? (await rememberedName(tx, projectId, input.customerPhone));
   const contact = await findOrCreateContact(tx, projectId, {
     e164: input.customerPhone,
-    name: input.origin === 'customer' ? (extra.contactName ?? undefined) : undefined,
+    name,
   });
   const openLeadId =
     input.origin === 'history' || contact.created
@@ -208,7 +251,7 @@ export async function recordMessageTx(
       source: 'whatsapp',
       externalId: input.waMessageId, // makes the lead creation itself idempotent
       phone: input.customerPhone,
-      name: extra.contactName ?? undefined,
+      name,
       answers: {},
       receivedAt: input.ts,
     });

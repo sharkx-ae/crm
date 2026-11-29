@@ -240,6 +240,15 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
         ts: new Date(),
       })
       .onConflictDoNothing(),
+  wa_pending_names: (tx, p) =>
+    tx
+      .insert(s.waPendingNames)
+      .values({
+        projectId: p.projectId,
+        phoneE164: `+9715${Math.floor(1e7 + Math.random() * 9e7)}`,
+        name: 'Remembered',
+      })
+      .onConflictDoNothing(),
   conversion_mappings: (tx, p) =>
     tx
       .insert(s.conversionMappings)
@@ -342,7 +351,7 @@ async function check(actor: Actor, t: Table, op: Op, tg: Target): Promise<void> 
   else expect(n, label).toBe(0);
 }
 
-describe('role × table × operation matrix (the 20 registered tables)', () => {
+describe('role × table × operation matrix (the 21 registered tables)', () => {
   const tables = Object.keys(CLIENT_ACCESS) as Table[];
   describe.each(actorNames)('%s', (name) => {
     it.each(tables)('%s', async (t) => {

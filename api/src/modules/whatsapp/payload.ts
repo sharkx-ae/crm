@@ -293,13 +293,22 @@ export type HistoryEntry = {
   threads: { customerPhone: string; messages: NormalizedMessage[] }[];
 };
 
+/** A business media follow-up that names no customer: merge into the existing wamid, never create a chat. */
+export type HistoryUpgrade = {
+  waMessageId: string;
+  type: MsgType;
+  text: string | null;
+};
+
 export type ParsedHistory = {
   entries: HistoryEntry[];
   /**
-   * The media follow-up: `field: history` with `value.messages[]` directly (no thread). Merged by wamid into a row that
-   * the placeholder created, so a customer's message only.
+   * The media follow-up: `field: history` with `value.messages[]` directly (no thread). A customer `from` is stored
+   * as inbound. A business `from` with a customer `to` is stored as outbound.
    */
   loose: NormalizedMessage[];
+  /** Business `from` and no customer `to`: upgrade an existing row only. */
+  upgrades: HistoryUpgrade[];
   skipped: Counts;
   ignored: Counts;
 };
@@ -342,7 +351,7 @@ export function parseHistoryChange(
   value: Record<string, unknown>,
   ctx: ParseContext,
 ): ParsedHistory {
-  const out: ParsedHistory = { entries: [], loose: [], skipped: {}, ignored: {} };
+  const out: ParsedHistory = { entries: [], loose: [], upgrades: [], skipped: {}, ignored: {} };
 
   for (const rawEntry of listOf(value.history)) {
     if (!isRecord(rawEntry)) {
@@ -401,7 +410,25 @@ export function parseHistoryChange(
       continue;
     }
     const m = item.data as z.infer<typeof itemShape> & Record<string, unknown>;
-    const phone = digitsOf(m.from) === business ? null : customerPhone(m.from);
+    // A follow-up sent by the business has the business number in `from`. The customer is `to` when Meta sends it.
+    // With no `to`, the only safe action is to upgrade a row we already stored for this wamid.
+    if (business !== '' && digitsOf(m.from) === business) {
+      const to = customerPhone(m.to);
+      if (!to) {
+        const mapped = mapType(m.type, m);
+        if (mapped.ignore) bump(out.ignored, mapped.ignore);
+        else out.upgrades.push({ waMessageId: m.id, type: mapped.type, text: mapped.text });
+        continue;
+      }
+      const outbound = historyMessage(m, 'out', to, ctx);
+      if (!outbound) {
+        bump(out.ignored, mapType(m.type, m).ignore ?? 'other');
+        continue;
+      }
+      out.loose.push(outbound);
+      continue;
+    }
+    const phone = customerPhone(m.from);
     if (!phone) {
       bump(out.skipped, 'no_phone');
       continue;

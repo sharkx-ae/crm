@@ -2,7 +2,11 @@ import type { RecordMessageInput } from '../../contracts/functions.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import type { Counts, NormalizedMessage, ParsedHistory } from './payload.ts';
-import type { RecordOutcome, recordMessageTx } from './record-message.ts';
+import {
+  mergeExistingMessageTx,
+  type RecordOutcome,
+  type recordMessageTx,
+} from './record-message.ts';
 import type { RoutedNumber } from './route-number.ts';
 import { setSyncState } from './sync-state.ts';
 
@@ -125,7 +129,7 @@ export async function processHistoryChange(
     }
   }
 
-  // The media follow-up: a customer message that merges into the placeholder row (type upgrade, caption).
+  // The media follow-up: a message that names a customer, merged into the placeholder row (type upgrade, caption).
   for (const m of parsed.loose) {
     try {
       await withSystem(projectId, async (tx) => {
@@ -139,6 +143,28 @@ export async function processHistoryChange(
       }
       throw err;
     }
+    result.projectId = projectId;
+    await deps.heartbeat();
+  }
+
+  // A business follow-up with no customer phone. Upgrade the placeholder when it is already stored; never invent a
+  // contact for the business's own number, and skip when the placeholder has not arrived yet.
+  for (const u of parsed.upgrades) {
+    const hit = await withSystem(projectId, async (tx) => {
+      const merged = await mergeExistingMessageTx(tx, {
+        waMessageId: u.waMessageId,
+        origin: 'history',
+        type: u.type,
+        text: u.text,
+      });
+      if (merged) await setSyncState(tx, projectId, numberId, { to: startIfIdle, chunk: true });
+      return merged;
+    });
+    if (!hit) {
+      result.skipped++;
+      continue;
+    }
+    bump('history_messages_duplicate');
     result.projectId = projectId;
     await deps.heartbeat();
   }

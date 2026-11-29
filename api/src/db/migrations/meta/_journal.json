@@ -71,6 +71,13 @@
       "when": 1795887750329,
       "tag": "0009_f3b_wa_sync_health",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795932219517,
+      "tag": "0010_f3b_wa_pending_names",
+      "breakpoints": true
     }
   ]
 }

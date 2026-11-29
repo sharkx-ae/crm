@@ -61,7 +61,8 @@ export const healthNote = (reason: WaHealthReason): string =>
 
 export type HealthTarget =
   | { kind: 'set'; health: 'needs_attention' | 'broken'; reason: WaHealthReason }
-  | { kind: 'recover' }
+  /** `only` limits which reasons a recovery clears. Absent means every {@link RECOVERABLE} reason. */
+  | { kind: 'recover'; only?: readonly WaHealthReason[] }
   | { kind: 'none' };
 
 /** What the events say about the link. Only these reasons are cleared by a recovery event (plan §7.8). */
@@ -86,7 +87,8 @@ const REMOVED: Record<string, WaHealthReason> = {
 
 /**
  * `account_update` event → health target. A removal with no (or an unknown) reason is `disconnected`: the conservative
- * reading. `DISABLED_UPDATE` with the ban state REINSTATE is a recovery, not a restriction (ledger, T4 re-check).
+ * reading. `DISABLED_UPDATE` with the ban state REINSTATE lifts a restriction only: it does not clear a disconnect,
+ * an inactivity or any other recoverable reason (ledger, T4 re-check).
  */
 export function mapAccountEvent(
   e: Pick<ParsedAccountUpdate, 'event' | 'reason' | 'banState'>,
@@ -106,7 +108,7 @@ export function mapAccountEvent(
       return set('needs_attention', 'restricted');
     case 'DISABLED_UPDATE':
       return e.banState === 'REINSTATE'
-        ? { kind: 'recover' }
+        ? { kind: 'recover', only: ['restricted'] }
         : set('needs_attention', 'restricted');
     case 'ACCOUNT_DELETED':
       return set('broken', 'deleted');
@@ -214,7 +216,8 @@ export async function applyHealthTransitions(
       let to: HealthState;
       let reason: WaHealthReason | null;
       if (target.kind === 'recover') {
-        if (r.health === 'connected' || !RECOVERABLE.includes(r.reason as WaHealthReason)) continue;
+        const allowed = target.only ?? RECOVERABLE;
+        if (r.health === 'connected' || !allowed.includes(r.reason as WaHealthReason)) continue;
         to = 'connected';
         reason = null;
       } else {
@@ -378,7 +381,15 @@ export async function whatsappRefresh(
         `integration_tokens:${projectId}:${integrationId}:${t.wabaId}`,
       );
     } catch {
-      throw new Error('the stored WhatsApp token could not be opened');
+      // One bad ciphertext must not skip the other WABAs. The value itself is not logged.
+      log.warn('wa health token could not be opened', { wabaId: t.wabaId });
+      await applyHealthTransitions(
+        projectId,
+        ids,
+        { kind: 'set', health: 'broken', reason: 'token_rejected' },
+        deps.enqueue,
+      );
+      continue;
     }
 
     // 1. Is the token still valid, and does it still reach this WABA?

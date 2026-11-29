@@ -7,6 +7,7 @@ import { enqueue as defaultEnqueue } from '../../lib/queue/index.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { integrations, integrationTokens } from '../integrations/hub/schema.ts';
 import { GraphError, requestSmbSync } from './graph.ts';
+import { applyHealthTransitions, mapProbeRefusal } from './health.ts';
 import { type RoutedNumber, routeById, routeUnsynced } from './route-number.ts';
 import { waNumbers } from './schema.ts';
 import { setSyncState } from './sync-state.ts';
@@ -22,6 +23,9 @@ const WINDOW_MS = 24 * HOUR; // Meta: the sync can be requested within 24 h of o
 const STALL_MS = 12 * HOUR; // no chunk for this long while progress < 100: the sync is stuck
 const QUIET_MS = 10 * 60_000; // progress 100 and no chunk for this long: finished
 const RETRY_GAP_MS = 10 * 60_000; // the watchdog does not re-queue a request more often than this
+// Shorter than pg-boss's 60s retry and longer than two Graph calls (10s each). A second worker that sees an attempt
+// this fresh is still inside the request, so it must not send another. A retry after the job has returned is older.
+const IN_FLIGHT_MS = 45_000;
 
 const log = createLogger('info', { service: 'worker' });
 
@@ -39,8 +43,9 @@ type NumberRow = typeof waNumbers.$inferSelect;
 
 /**
  * Sends the contacts request, then the history request, each once. A request that was started but never marked accepted
- * (we crashed between Meta's answer and our write) is sent again; a 4xx on such a repeat means Meta already had it
- * (ledger A8, R7: that code is a guess until the first real connect). A 4xx on a first attempt is a real failure.
+ * (we crashed between Meta's answer and our write) is sent again. A 4xx on such a repeat means Meta already had it,
+ * except a token rejection, a removed permission or HTTP 429: those were not accepted (ledger A8, R7: the "already had
+ * it" code is a guess until the first real connect). A 4xx on a first attempt is a real failure.
  * `now` moves the 24 h clock in tests; markers always use the real time.
  */
 export async function requestHistorySync(
@@ -113,21 +118,28 @@ export async function requestHistorySync(
   }
   const gc = { appId: meta.appId, appSecret: meta.appSecret, graphVersion: meta.graphVersion };
 
+  // One in-flight request per number. The marker commits before the POST, so two jobs (connect and the watchdog use
+  // different queue keys) cannot both be inside the call.
+  const claim = await claimAttempt(projectId, numberId, new Date());
+  if (claim === 'missing') return 'missing';
+  if (claim === 'busy') return 'skipped';
+
   // Step 1: contacts.
   if (!row.syncContactsAt) {
     const repeat = row.syncAttemptAt !== null;
     await step(row, routed, gc, token, 'smb_app_state_sync', repeat, null);
   }
-  // Step 2: history. An attempt counts as a repeat only when it started after the contacts step was accepted.
+  // Step 2: history. A repeat is only an attempt that, before this call claimed the row, started after contacts were
+  // accepted. The claim itself writes a fresh attempt, so it must not be read back as that signal.
   const fresh = await withSystem(projectId, async (tx) => {
     const [n] = await tx.select().from(waNumbers).where(eq(waNumbers.id, numberId)).limit(1);
     return n ?? null;
   });
   if (!fresh) return 'missing';
   const repeatHistory =
-    fresh.syncAttemptAt !== null &&
-    fresh.syncContactsAt !== null &&
-    fresh.syncAttemptAt.getTime() > fresh.syncContactsAt.getTime();
+    row.syncContactsAt !== null &&
+    row.syncAttemptAt !== null &&
+    row.syncAttemptAt.getTime() > row.syncContactsAt.getTime();
   await step(fresh, routed, gc, token, 'history', repeatHistory, fresh.syncContactsAt);
   return 'requested';
 }
@@ -143,16 +155,16 @@ async function step(
   beforeAttempt: Date | null,
 ): Promise<void> {
   const { projectId, numberId } = routed;
+  const attemptAt = new Date();
   // Record that the request is about to go out, and commit it before the network call.
-  await withSystem(projectId, (tx) =>
-    setSyncState(tx, projectId, numberId, { attemptAt: new Date() }),
-  );
+  await withSystem(projectId, (tx) => setSyncState(tx, projectId, numberId, { attemptAt }));
   let requestId: string | null = null;
   try {
     requestId = (await requestSmbSync(gc, token, row.phoneNumberId, syncType)).requestId;
   } catch (err) {
-    if (err instanceof GraphError && err.kind === 'rejected' && repeat) {
-      // Meta refused a request we may already have made: treat it as accepted (R7).
+    if (err instanceof GraphError && err.kind === 'rejected' && repeat && !hardRefusal(err)) {
+      // Meta refused a request we may already have made: treat it as accepted (R7). A token, permission or rate-limit
+      // refusal is not that case: nothing was accepted.
       log.warn('wa sync repeat refused, treated as accepted', {
         numberId,
         syncType,
@@ -161,12 +173,12 @@ async function step(
         fbtraceId: err.fbtraceId,
       });
     } else {
-      if (err instanceof GraphError && err.kind === 'rejected') {
-        // Meta answered with a refusal, so nothing was requested: the retry is a first attempt again, not a "repeat".
-        // (A timeout or a crash keeps the marker: there the request may have reached Meta.)
-        await withSystem(projectId, (tx) =>
-          setSyncState(tx, projectId, numberId, { attemptAt: beforeAttempt }),
-        );
+      if (err instanceof GraphError && err.kind === 'rejected' && (!repeat || hardRefusal(err))) {
+        // Meta answered, so nothing was requested. Clear the marker only if it is still the one this call wrote:
+        // another worker may have started its own request. A timeout or a crash keeps the marker.
+        await clearAttemptIfOurs(projectId, numberId, attemptAt, beforeAttempt);
+        const target = mapProbeRefusal(err.code, err.subcode);
+        if (target.kind === 'set') await applyHealthTransitions(projectId, [numberId], target);
       }
       if (err instanceof GraphError) {
         log.warn('wa sync request failed', {
@@ -193,6 +205,51 @@ async function step(
     ),
   );
   log.info('wa sync request accepted', { numberId, syncType, requestId });
+}
+
+/** A refusal Meta did not accept: a dead token, a removed permission, or HTTP 429. An unknown 4xx is not one of these. */
+function hardRefusal(err: GraphError): boolean {
+  return err.status === 429 || mapProbeRefusal(err.code, err.subcode).kind === 'set';
+}
+
+/**
+ * Takes the in-flight marker when no request is already inside its Graph calls. The update commits before the POST.
+ * `busy` means another worker wrote the marker within {@link IN_FLIGHT_MS}.
+ */
+async function claimAttempt(
+  projectId: string,
+  numberId: string,
+  now: Date,
+): Promise<'ok' | 'busy' | 'missing'> {
+  return withSystem(projectId, async (tx) => {
+    const [row] = await tx
+      .select({ attempt: waNumbers.syncAttemptAt })
+      .from(waNumbers)
+      .where(eq(waNumbers.id, numberId))
+      .for('update');
+    if (!row) return 'missing';
+    if (row.attempt && now.getTime() - row.attempt.getTime() < IN_FLIGHT_MS) return 'busy';
+    await tx.update(waNumbers).set({ syncAttemptAt: now }).where(eq(waNumbers.id, numberId));
+    return 'ok';
+  });
+}
+
+/** Puts the marker back only when it is still the timestamp this call wrote. */
+async function clearAttemptIfOurs(
+  projectId: string,
+  numberId: string,
+  ours: Date,
+  restore: Date | null,
+): Promise<void> {
+  await withSystem(projectId, async (tx) => {
+    const [row] = await tx
+      .select({ attempt: waNumbers.syncAttemptAt })
+      .from(waNumbers)
+      .where(eq(waNumbers.id, numberId))
+      .for('update');
+    if (!row?.attempt || row.attempt.getTime() !== ours.getTime()) return;
+    await setSyncState(tx, projectId, numberId, { attemptAt: restore });
+  });
 }
 
 async function markMissed(n: RoutedNumber): Promise<void> {
@@ -235,7 +292,14 @@ export async function watchSyncs(
   for (const n of await routeUnsynced()) {
     const { projectId, numberId } = n;
     const action = await withSystem(projectId, async (tx) => {
-      const [row] = await tx.select().from(waNumbers).where(eq(waNumbers.id, numberId)).limit(1);
+      // Lock first, then decide. A chunk that commits between an unlocked read and this write used to be marked
+      // missed on the stale decision; the locked row is the one the decision applies to.
+      const [row] = await tx
+        .select()
+        .from(waNumbers)
+        .where(eq(waNumbers.id, numberId))
+        .for('update')
+        .limit(1);
       if (!row) return null;
       const [token] = await tx
         .select({ id: integrationTokens.id })

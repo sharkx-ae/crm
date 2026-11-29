@@ -16,6 +16,7 @@ export const CLIENT_ACCESS = {
   wa_numbers: 'write',
   wa_conversations: 'read',
   wa_messages: 'read',
+  wa_pending_names: 'none',
   conversion_mappings: 'none',
   conversion_events: 'none',
   change_feed: 'read',

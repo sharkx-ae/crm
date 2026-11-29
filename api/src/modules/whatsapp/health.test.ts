@@ -32,7 +32,7 @@ describe('mapAccountEvent (plan §7.8)', () => {
     ['account-update-disabled-update', set('needs_attention', 'restricted')],
     ['account-update-deleted', set('broken', 'deleted')],
     ['account-update-reconnected', { kind: 'recover' }],
-    ['account-update-disabled-reinstate', { kind: 'recover' }], // a ban lifted is a recovery, not a restriction
+    ['account-update-disabled-reinstate', { kind: 'recover', only: ['restricted'] }],
     ['account-update-partner-removed-entry-differs', set('needs_attention', 'disconnected')],
   ])('%s', (fixture, expected) => {
     expect(target(fixture)).toEqual(expected);

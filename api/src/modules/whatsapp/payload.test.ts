@@ -349,7 +349,7 @@ describe('parseHistoryChange', () => {
     });
   });
 
-  it('a follow-up message from the business number (no thread to name the customer) is skipped', () => {
+  it('a follow-up from the business number with no customer is an upgrade, not a new chat', () => {
     const out = parseHistoryChange(
       {
         metadata: { display_phone_number: '971500000100', phone_number_id: '1' },
@@ -358,7 +358,34 @@ describe('parseHistoryChange', () => {
       ctx,
     );
     expect(out.loose).toEqual([]);
-    expect(out.skipped).toEqual({ no_phone: 1 });
+    expect(out.skipped).toEqual({});
+    expect(out.upgrades).toEqual([{ waMessageId: 'wamid.B', type: 'image', text: null }]);
+  });
+
+  it('a follow-up from the business number names the customer in `to` and is outbound', () => {
+    const out = parseHistoryChange(
+      {
+        metadata: { display_phone_number: '971500000100', phone_number_id: '1' },
+        messages: [
+          {
+            from: '971500000100',
+            to: '971500000002',
+            id: 'wamid.B',
+            timestamp: '1780000000',
+            type: 'image',
+            image: { caption: 'Sent' },
+          },
+        ],
+      },
+      ctx,
+    );
+    expect(out.upgrades).toEqual([]);
+    expect(out.loose[0]).toMatchObject({
+      direction: 'out',
+      customerPhone: '+971500000002',
+      type: 'image',
+      text: 'Sent',
+    });
   });
 
   it('reads the declined error code and no threads', () => {

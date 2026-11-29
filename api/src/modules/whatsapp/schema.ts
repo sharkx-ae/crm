@@ -91,3 +91,19 @@ export const waMessages = pgTable(
   },
   (t) => [index('wa_messages_conversation_ts_idx').on(t.conversationId, t.ts)],
 );
+
+/**
+ * A WhatsApp Business app name that arrived before any chat, so there was no contact to put it on.
+ * Applied when the contact is created; never a contact of its own, and clients cannot read it.
+ */
+export const waPendingNames = pgTable(
+  'wa_pending_names',
+  {
+    id: pk(),
+    projectId: projectRef(),
+    phoneE164: text('phone_e164').notNull(),
+    name: text('name').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('wa_pending_names_project_phone').on(t.projectId, t.phoneE164)],
+);

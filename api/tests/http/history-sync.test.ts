@@ -151,6 +151,93 @@ describe('history chunks', () => {
     }
   });
 
+  it('a business media follow-up with no customer phone merges into the placeholder and adds no contact', async () => {
+    const c = await newWaClient();
+    await run(await feed('history-chunk-1', c));
+    const wamid = `wamid.F3B_${c.t.nonce}_hist_media_1`;
+    const body = uniqueBody(
+      Buffer.from(
+        JSON.stringify({
+          object: 'whatsapp_business_account',
+          entry: [
+            {
+              id: c.t.waba1,
+              changes: [
+                {
+                  field: 'history',
+                  value: {
+                    messaging_product: 'whatsapp',
+                    metadata: {
+                      display_phone_number: '971500000100',
+                      phone_number_id: c.t.phoneNumberId1,
+                    },
+                    messages: [
+                      {
+                        from: '971500000100',
+                        id: wamid,
+                        timestamp: '1779000003',
+                        type: 'image',
+                        image: { caption: 'From the business', mime_type: 'image/jpeg', id: '1' },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    await run(await deliverBody(app, body));
+    const rows = (
+      await raw.query<{ type: string; text: string | null }>(
+        `select type, text from wa_messages where project_id = $1 and wa_message_id = $2`,
+        [c.projectId, wamid],
+      )
+    ).rows;
+    expect(rows).toEqual([{ type: 'image', text: 'From the business' }]);
+    expect(await count('contacts', c)).toBe(2);
+  });
+
+  it('a business follow-up that arrives before its placeholder stores nothing', async () => {
+    const c = await newWaClient();
+    const body = uniqueBody(
+      Buffer.from(
+        JSON.stringify({
+          object: 'whatsapp_business_account',
+          entry: [
+            {
+              id: c.t.waba1,
+              changes: [
+                {
+                  field: 'history',
+                  value: {
+                    messaging_product: 'whatsapp',
+                    metadata: {
+                      display_phone_number: '971500000100',
+                      phone_number_id: c.t.phoneNumberId1,
+                    },
+                    messages: [
+                      {
+                        from: '971500000100',
+                        id: `wamid.F3B_${c.t.nonce}_only_business`,
+                        timestamp: '1779000003',
+                        type: 'image',
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    await run(await deliverBody(app, body));
+    expect(await count('wa_messages', c)).toBe(0);
+    expect(await count('contacts', c)).toBe(0);
+  });
+
   it('a chunk that arrives after the sync was marked missed is still processed and restarts it', async () => {
     const c = await newWaClient();
     await raw.query(`update wa_numbers set sync_state = 'missed' where id = $1`, [c.numberId]);
@@ -241,8 +328,22 @@ describe('contact names from the Business app (smb_app_state_sync)', () => {
 
     const empty = await newWaClient();
     const out = await run(await feed('state-sync-add-existing', empty));
-    expect(out.counts).toMatchObject({ state_sync_ignored: 1 });
+    expect(out.counts).toMatchObject({ state_sync_pending: 1 });
     expect(await count('contacts', empty)).toBe(0);
+  });
+
+  it('keeps a name that arrives before any chat, and puts it on the contact when the chat is stored', async () => {
+    const c = await newWaClient();
+    const out = await run(await feed('state-sync-add-existing', c));
+    expect(out.counts).toMatchObject({ state_sync_pending: 1 });
+    expect(await count('contacts', c)).toBe(0);
+    await run(await feed('history-chunk-1', c));
+    const named = await raw.query<{ name: string | null }>(
+      `select name from contacts where project_id = $1 and phone_e164 = $2`,
+      [c.projectId, WA_FIXTURE.customer(1)],
+    );
+    expect(named.rows[0]?.name).toBe('Layla Hassan');
+    expect(await count('contacts', c)).toBe(2);
   });
 });
 

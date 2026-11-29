@@ -218,7 +218,12 @@ describe('requestHistorySync', () => {
     expect(mid.sync_contacts_at).toBeNull();
 
     // Meta now refuses the repeat of the contacts request (it already had the first one): counted as accepted. The history
-    // step was never attempted, so it is a first attempt and Meta accepts it.
+    // step was never attempted, so it is a first attempt and Meta accepts it. The attempt is aged past the in-flight
+    // window: a retry this soon is another worker still inside the call, and production retries after 60s.
+    await raw.query(
+      `update wa_numbers set sync_attempt_at = now() - interval '60 seconds' where id = $1`,
+      [n.numberId],
+    );
     const calls = stubGraph([REFUSED, OK]);
     expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('requested');
     expect(calls).toHaveLength(2);
@@ -226,6 +231,84 @@ describe('requestHistorySync', () => {
     expect(row.sync_contacts_at).not.toBeNull();
     expect(row.sync_history_at).not.toBeNull();
     expect(row.sync_state).toBe('syncing');
+  });
+
+  it('a token rejection on a repeat is not treated as accepted', async () => {
+    const n = await newNumber();
+    stubGraph([DOWN]);
+    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
+      kind: 'unavailable',
+    });
+    await raw.query(
+      `update wa_numbers set sync_attempt_at = now() - interval '60 seconds' where id = $1`,
+      [n.numberId],
+    );
+    stubGraph([{ fixture: 'error-token-190', status: 400 }]);
+    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
+      kind: 'rejected',
+      code: 190,
+    });
+    const row = await rowOf(n);
+    expect(row.sync_contacts_at).toBeNull();
+    expect(row.sync_history_at).toBeNull();
+    expect(row.sync_state).toBe('none');
+    const health = await raw.query<{ health: string; health_reason: string | null }>(
+      'select health, health_reason from wa_numbers where id = $1',
+      [n.numberId],
+    );
+    expect(health.rows[0]).toEqual({ health: 'broken', health_reason: 'token_rejected' });
+  });
+
+  it('HTTP 429 on a repeat is not treated as accepted and does not change health', async () => {
+    const n = await newNumber();
+    stubGraph([DOWN]);
+    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
+      kind: 'unavailable',
+    });
+    await raw.query(
+      `update wa_numbers set sync_attempt_at = now() - interval '60 seconds' where id = $1`,
+      [n.numberId],
+    );
+    stubGraph([{ fixture: 'smb-app-data-error-4xx', status: 429 }]);
+    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
+      kind: 'rejected',
+      status: 429,
+    });
+    const row = await rowOf(n);
+    expect(row.sync_contacts_at).toBeNull();
+    expect(row.sync_history_at).toBeNull();
+    expect(row.sync_state).toBe('none');
+    const health = await raw.query<{ health: string; health_reason: string | null }>(
+      'select health, health_reason from wa_numbers where id = $1',
+      [n.numberId],
+    );
+    expect(health.rows[0]).toMatchObject({ health: 'connected', health_reason: null });
+  });
+
+  it('a second request started while the first is talking to Meta does not send another', async () => {
+    const n = await newNumber();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls: string[] = [];
+    setGraphFetch(async (_url, init) => {
+      const body =
+        typeof init.body === 'string' ? (JSON.parse(init.body) as { sync_type: string }) : null;
+      calls.push(body?.sync_type ?? '');
+      if (calls.length === 1) await gate;
+      return new Response(JSON.stringify(graphFixture('smb-app-data-ok')), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    const first = requestHistorySync(n.numberId, new Date(), deps);
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('skipped');
+    expect(calls).toHaveLength(1);
+    release();
+    expect(await first).toBe('requested');
+    expect(calls).toEqual(['smb_app_state_sync', 'history']);
   });
 
   it('resumes after a crash between the request and the marker (attempt set, nothing accepted)', async () => {
@@ -415,6 +498,49 @@ describe('watchSyncs', () => {
       expect(await audits(quiet)).toEqual(['syncing>done']);
     } finally {
       await raw.query('delete from webhook_events where id = any($1::uuid[])', [rows]);
+    }
+  });
+
+  it('does not mark missed a sync that received a chunk while the watchdog waited for the row', async () => {
+    const n = await newNumber({ state: 'syncing', pct: 40 });
+    await raw.query(
+      `update wa_numbers set sync_last_chunk_at = now() - interval '13 hours' where id = $1`,
+      [n.numberId],
+    );
+    const holder = rawClient();
+    await holder.connect();
+    let watching: Promise<unknown> = Promise.resolve();
+    try {
+      await holder.query('begin');
+      await holder.query('select id from wa_numbers where id = $1 for update', [n.numberId]);
+      const held = await holder.query<{ pid: number }>('select pg_backend_pid() as pid');
+      const pid = held.rows[0]?.pid;
+      watching = watchSyncs(new Date(), stubEnqueue().fn);
+      const deadline = Date.now() + 20_000;
+      let waiting = false;
+      while (Date.now() < deadline) {
+        const blocked = await raw.query<{ n: number }>(
+          'select count(*)::int as n from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
+          [pid],
+        );
+        if ((blocked.rows[0]?.n ?? 0) > 0) {
+          waiting = true;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      expect(waiting).toBe(true);
+      await holder.query(
+        `update wa_numbers set sync_last_chunk_at = now(), sync_pct = 50 where id = $1`,
+        [n.numberId],
+      );
+      await holder.query('commit');
+      await watching;
+      expect((await rowOf(n)).sync_state).toBe('syncing');
+    } finally {
+      await holder.query('rollback').catch(() => undefined);
+      await holder.end();
+      await watching.catch(() => undefined);
     }
   });
 });

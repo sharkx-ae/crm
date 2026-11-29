@@ -10,7 +10,7 @@ import { ingestLead } from '../leads/index.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
 import { projects } from '../projects/schema.ts';
 import { recordMessage, recordMessageTx } from './record-message.ts';
-import { waNumbers } from './schema.ts';
+import { waNumbers, waPendingNames } from './schema.ts';
 
 const db = rawClient();
 beforeAll(() => db.connect());
@@ -166,6 +166,8 @@ describe('recordMessage: a known contact', () => {
       const c = await newClient();
       const e164 = phone();
       const open = await leadFor(c, e164, status);
+      // leadFor already notified every manager. Attaching must not add another bell.
+      const before = await bells(c.projectId);
       const out = await rec(c, msg(c, { customerPhone: e164 }));
       expect(out.result.leadId).toBe(open);
       expect(await leadsOf(c.projectId)).toBe(1);
@@ -175,7 +177,7 @@ describe('recordMessage: a known contact', () => {
           open,
         ]),
       ).toBe(0);
-      expect(await bells(c.projectId)).toBe(0);
+      expect(await bells(c.projectId)).toBe(before);
     },
   );
 
@@ -211,6 +213,23 @@ describe('recordMessage: a known contact', () => {
 });
 
 describe('recordMessage: history and business-first chats create no lead (Q1, Q2)', () => {
+  it('a name remembered before the contact existed is applied when the chat is stored', async () => {
+    const c = await newClient();
+    const e164 = phone();
+    await withSystem(c.projectId, (tx) =>
+      tx
+        .insert(waPendingNames)
+        .values({ projectId: c.projectId, phoneE164: e164, name: 'Layla Hassan' }),
+    );
+    await rec(c, msg(c, { customerPhone: e164, origin: 'history' }));
+    expect(
+      await rowOf<{ name: string }>('select name from contacts where project_id = $1', [
+        c.projectId,
+      ]),
+    ).toEqual({ name: 'Layla Hassan' });
+    expect(await leadsOf(c.projectId)).toBe(0);
+  });
+
   it('a history message from an unknown number: contact, conversation, message; no lead, no bell, no audit, no owner', async () => {
     const c = await newClient();
     await seedUser({ role: 'client', projectId: c.projectId });
