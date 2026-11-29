@@ -8,11 +8,7 @@ export const QUALIFICATION_REASON_MAX_LENGTH = 60;
 export const QUALIFICATION_DEFINITION_MAX_LENGTH = 500;
 
 export const qualificationDefinition = z.string().trim().max(QUALIFICATION_DEFINITION_MAX_LENGTH);
-export const qualificationReason = z
-  .string()
-  .trim()
-  .min(1)
-  .max(QUALIFICATION_REASON_MAX_LENGTH);
+export const qualificationReason = z.string().trim().min(1).max(QUALIFICATION_REASON_MAX_LENGTH);
 // At least one reason, unique ignoring case.
 export const qualificationReasons = z
   .array(qualificationReason)
