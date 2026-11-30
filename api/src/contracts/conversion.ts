@@ -42,3 +42,33 @@ export type ConversionEventRow = z.infer<typeof conversionEventRow>;
 export type ConversionEventsPage = z.infer<typeof conversionEventsPage>;
 export type SaveMetaDatasetRequest = z.infer<typeof saveMetaDatasetRequest>;
 export type MetaDatasetResponse = z.infer<typeof metaDatasetResponse>;
+
+// F11b. The mapping table (Settings → Conversion feedback): per lead status, what is sent to each platform.
+// For Meta `metaEvent` is the event name. For Google `googleEvent` is the id of the client's conversion action
+// (Google has no event names). One switch per status covers both platforms; clearing a field turns that platform off.
+export const conversionMappingStatuses = ['new', 'mql', 'sql', 'not_qualified'] as const;
+export const metaEventName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(50)
+  .regex(/^[A-Za-z0-9 _.:-]+$/);
+export const googleConversionActionId = z.string().regex(/^\d{1,20}$/);
+
+export const conversionMappingRow = z.object({
+  status: leadStatus,
+  metaEvent: z.string().nullable(),
+  googleEvent: z.string().nullable(),
+  enabled: z.boolean(),
+});
+export const conversionMappingsResponse = z.object({ items: z.array(conversionMappingRow) });
+export const conversionMappingParams = z.object({ projectId: z.uuid(), status: leadStatus });
+export const saveConversionMappingRequest = z.object({
+  metaEvent: metaEventName.nullable(),
+  googleEvent: googleConversionActionId.nullable(),
+  enabled: z.boolean(),
+});
+
+export type ConversionMappingRow = z.infer<typeof conversionMappingRow>;
+export type ConversionMappingsResponse = z.infer<typeof conversionMappingsResponse>;
+export type SaveConversionMappingRequest = z.infer<typeof saveConversionMappingRequest>;
