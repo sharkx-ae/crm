@@ -46,7 +46,14 @@ import {
   projectsHomeResponse,
   updateProjectSettingsRequest,
 } from '../../../src/contracts/projects.ts';
-import { conversionEventsPage } from '../../../src/contracts/conversion.ts';
+import {
+  type ConversionMappingRow,
+  conversionEventsPage,
+  conversionMappingParams,
+  conversionMappingRow,
+  conversionMappingsResponse,
+  saveConversionMappingRequest,
+} from '../../../src/contracts/conversion.ts';
 import {
   type QualificationSettings,
   qualificationResponse,
@@ -93,6 +100,14 @@ const DEFAULT_QUALIFICATION: QualificationSettings = {
   reasons: ['Budget', 'Wrong service', 'Duplicate'],
 };
 const qualifications = new Map<string, QualificationSettings>();
+/** Conversion mapping per client (F11b): the defaults until the settings screen saves a row. */
+const DEFAULT_MAPPINGS: ConversionMappingRow[] = [
+  { status: 'new', metaEvent: 'Lead', googleEvent: null, enabled: true },
+  { status: 'mql', metaEvent: 'Marketing qualified', googleEvent: null, enabled: true },
+  { status: 'sql', metaEvent: 'Sales qualified', googleEvent: null, enabled: true },
+  { status: 'not_qualified', metaEvent: 'Disqualified', googleEvent: null, enabled: false },
+];
+const mappings = new Map<string, ConversionMappingRow[]>();
 const qualificationOf = (projectId: string) =>
   qualifications.get(projectId) ?? DEFAULT_QUALIFICATION;
 type Session = { user: User; stage: 'pending_2fa' | 'active'; locale: Locale };
@@ -361,6 +376,29 @@ const server = createServer(async (req, res) => {
     const { projectId: _id, ...saved } = parsed.data;
     qualifications.set(projectId, saved);
     return ok(res, qualificationResponse, saved);
+  }
+  // Settings → Conversion feedback, mapping table (F11b, staff): validated with the contract, kept per client.
+  const mappingRoute = /^(GET|PUT) \/projects\/([^/]+)\/conversion\/mappings(?:\/([^/]+))?$/.exec(
+    route,
+  );
+  if (mappingRoute) {
+    const projectId = mappingRoute[2] ?? '';
+    if (session.user.role === 'client') {
+      const own = session.user.projectIds.includes(projectId);
+      return fail(res, own ? 403 : 404, own ? 'FORBIDDEN' : 'NOT_FOUND');
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const current = mappings.get(projectId) ?? DEFAULT_MAPPINGS;
+    if (mappingRoute[1] === 'GET') return ok(res, conversionMappingsResponse, { items: current });
+    const params = conversionMappingParams.safeParse({ projectId, status: mappingRoute[3] });
+    const body = saveConversionMappingRequest.safeParse(await readJson(req));
+    if (!params.success || !body.success) return fail(res, 422, 'VALIDATION');
+    const row = { status: params.data.status, ...body.data };
+    mappings.set(
+      projectId,
+      current.map((m) => (m.status === row.status ? row : m)),
+    );
+    return ok(res, conversionMappingRow, row);
   }
   // Settings → Conversion feedback (F11a, staff, read-only): a sent, a failed and a skipped row for Lumière.
   const conversionRoute = /^GET \/projects\/([^/]+)\/conversion-events$/.exec(route);

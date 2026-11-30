@@ -53,7 +53,7 @@ describe('ConversionLog', () => {
     expect(within(rows[0] as HTMLElement).getByText('Sent')).toBeTruthy();
     expect(within(rows[1] as HTMLElement).getByText('Failed')).toBeTruthy();
     expect(
-      within(rows[1] as HTMLElement).getByText('Meta refused it (http_400_code_100)'),
+      within(rows[1] as HTMLElement).getByText('The platform refused it (http_400_code_100)'),
     ).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText('Skipped')).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText('No Meta dataset set up')).toBeTruthy();

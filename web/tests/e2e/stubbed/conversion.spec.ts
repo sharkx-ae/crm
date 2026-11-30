@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { FIXTURE } from '../support/fixtures.ts';
 
-// F11a on the stubbed api: SHARKX staff reads the conversion log (a sent, a failed and a skipped row); a client user
+// F11a/F11b on the stubbed api: SHARKX staff edits the mapping table and reads the conversion log (a sent, a failed and a skipped row); a client user
 // never finds the page.
 const { lumiere } = FIXTURE.ids;
 
@@ -31,10 +31,36 @@ test('staff sees the log with a sent, a failed and a skipped row; the client doe
   await expect(body.getByText('Sent', { exact: true })).toBeVisible();
   await expect(body.getByText('Failed', { exact: true })).toBeVisible();
   await expect(body.getByText('Skipped', { exact: true })).toBeVisible();
-  await expect(table.getByText('Meta refused it (http_400_code_100)')).toBeVisible();
+  await expect(table.getByText('The platform refused it (http_400_code_100)')).toBeVisible();
   await expect(table.getByText('No Meta dataset set up')).toBeVisible();
   // Read-only: nothing to press in the table.
   await expect(table.getByRole('button')).toHaveCount(0);
+
+  // The mapping table (F11b): defaults, edit a row, save, and it is still there after a reload.
+  const mapping = page.getByRole('table', { name: 'Conversion mapping' });
+  await expect(mapping.getByRole('row')).toHaveCount(5); // header + 4 statuses
+  await expect(page.getByRole('textbox', { name: 'Meta event for MQL' })).toHaveValue(
+    'Marketing qualified',
+  );
+  await expect(page.getByRole('switch', { name: 'Send Not qualified' })).not.toBeChecked();
+  const save = page.getByRole('button', { name: 'Save' });
+  await expect(save).toBeDisabled(); // nothing changed yet
+  await page.getByRole('textbox', { name: 'Google conversion action ID for SQL' }).fill('abc');
+  await save.click();
+  await expect(
+    page.getByRole('textbox', { name: 'Google conversion action ID for SQL' }),
+  ).toHaveAttribute('aria-invalid', 'true');
+  await page
+    .getByRole('textbox', { name: 'Google conversion action ID for SQL' })
+    .fill('111222333');
+  await page.getByRole('switch', { name: 'Send Not qualified' }).click();
+  await save.click();
+  await expect(page.getByText('Mapping saved')).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole('textbox', { name: 'Google conversion action ID for SQL' }),
+  ).toHaveValue('111222333');
+  await expect(page.getByRole('switch', { name: 'Send Not qualified' })).toBeChecked();
 
   // The state filter is a link; the URL is the state.
   await page

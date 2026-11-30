@@ -42,6 +42,7 @@ export const CLIENT_MODULES = [
   'tasks',
   'qualification',
   'inbox',
+  'conversion',
 ] as const;
 
 export default getRequestConfig(async ({ requestLocale }) => {

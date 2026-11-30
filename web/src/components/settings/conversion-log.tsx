@@ -27,6 +27,11 @@ const KNOWN_ERRORS = new Set([
   'lead_missing',
   'attempts_exhausted',
   'event_too_old',
+  'no google account',
+  'no conversion action',
+  'conversion_action_missing',
+  'google_revoked',
+  'google_refused',
   'network',
   'unexpected',
 ]);

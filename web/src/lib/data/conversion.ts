@@ -1,7 +1,9 @@
 import {
   type ConversionEventsPage,
-  conversionEventsPage,
   type ConversionEventsQuery,
+  type ConversionMappingsResponse,
+  conversionEventsPage,
+  conversionMappingsResponse,
 } from '../../contracts/conversion.ts';
 import { apiCall } from '../api/client.ts';
 
@@ -19,4 +21,11 @@ export async function getConversionEvents(
     conversionEventsPage,
     `/projects/${projectId}/conversion-events?${query.toString()}`,
   );
+}
+
+/** Settings → Conversion feedback (F11b, staff). The four statuses and what each sends to Meta and to Google. */
+export async function getConversionMappings(
+  projectId: string,
+): Promise<ConversionMappingsResponse> {
+  return apiCall(conversionMappingsResponse, `/projects/${projectId}/conversion/mappings`);
 }
