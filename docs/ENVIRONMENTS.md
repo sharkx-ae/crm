@@ -25,8 +25,10 @@
 | `META_WEBHOOK_VERIFY_TOKEN` | ✓ | | | 32+ random characters (`openssl rand -base64 32`), the value typed into the Meta dashboard |
 | `META_GRAPH_VERSION` | ✓ | ✓ | ✓ | `vNN.0`, default `v27.0`; the same value everywhere |
 | `META_ES_CONFIG_ID` | | | ✓ | Facebook Login for Business configuration id (Embedded Signup); public |
+| `META_LEAD_CONFIG_ID` | ✓ | | | Lead Ads Login for Business configuration id; public |
 | `META_ONBOARDING_LIMITED` | ✓ | | | `true` until Meta business verification and access verification are done, then remove it |
 - On `api`, `META_APP_ID` + `META_APP_SECRET` + `META_WEBHOOK_VERIFY_TOKEN` are all-or-none; on `worker` the first two; on `web` `META_APP_ID` + `META_ES_CONFIG_ID`. All optional on every environment: with none set the webhook answers 404 and the connect card shows "Awaiting access".
+- `META_LEAD_CONFIG_ID` is not part of that group (api only). Unset keeps the classic `scope` dialog. Set it on the production api only, after the Lead Ads configuration exists. Staging leaves it unset.
 - The Meta callback URL points at the **production api** only (`https://<production-api>/webhooks/meta`; Meta allows one per app). Staging leaves the Meta variables unset.
 - Meta app settings: turn "Require app secret" on.
 - **Before the release that contains F3a (deploy-blocking):** `TOKEN_ENC_KEY` is required on `api` and `worker` on staging and production even when no Meta variable is set. Without it both services refuse to boot (`Invalid … environment`). Set a fresh `k1:<base64 of 32 bytes>` on each (different per environment) and check that no value in the old plain-base64 format (no `k1:` prefix) is already there: it is rejected too. Staging and production keep `META_*` unset until the Meta app is ready (webhook 404, connect shows "Awaiting access").
@@ -51,6 +53,7 @@ One table for the `master` → `main` release that carries release 2 (F3a, F3b, 
 | `META_WEBHOOK_VERIFY_TOKEN` | Opt | | | api only; all three `META_*` on the api are all-or-none |
 | `META_GRAPH_VERSION` | Opt | Opt | Opt | `v27.0`, identical everywhere |
 | `META_ES_CONFIG_ID` | | | Opt | WhatsApp Embedded Signup; stays unset until the configuration exists |
+| `META_LEAD_CONFIG_ID` | Opt | | | Lead Ads Login for Business configuration id; public. Not part of the all-or-none group; unset keeps the classic scope dialog |
 | `META_ONBOARDING_LIMITED` | Opt | | | `true` until Meta verification is done |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Opt | Opt | | both or neither |
 | `SEED_PASSWORD` | staging only | | | for `pnpm db:seed`; never in production |
@@ -124,6 +127,7 @@ Plan: [F5-F6-technical-plan](specs/F5-F6-technical-plan.md). **The release is sa
 | api | `API_PUBLIC_URL` | public `https://` URL of the api (the Google webhook link shown to clients is built from it) |
 | api, worker | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from Google Cloud (below); both or neither |
 | api, worker | `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_VERSION` (+ api: `META_WEBHOOK_VERIFY_TOKEN`) | as in F3a; unchanged |
+| api | `META_LEAD_CONFIG_ID` | Lead Ads Login for Business configuration id; public. Optional. Production api only |
 | api, worker | `TOKEN_ENC_KEY` | already required; the same value on both |
 | web | nothing new | `APP_URL` must be the public web URL |
 - Redeploy `api`, `worker` and `web` after setting them. Check: web `/api/health` ok; api logs show no `Invalid … environment`.

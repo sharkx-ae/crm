@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHARKX CRM · Meta go-live checklist</title>
+<style>
+:root{--red:#e70101;--black:#1c0f0f;--canvas:#fafafa;--card:#fff;--shell:#f5f5f5;--line:#e6e1e1;--mut:#6b6060;--soft:#fde6e6;--ok:#1c0f0f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--black);font:15px/1.5 "Sharp Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:72rem;margin-inline:auto;padding:24px 16px 64px}
+header.hero{background:var(--red);color:#fff;border-radius:16px;padding:20px 24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+header.hero img{height:28px;width:auto}
+header.hero h1{margin:0;font-size:22px;font-weight:700;flex:1;min-width:240px}
+header.hero small{display:block;font-weight:400;opacity:.9;font-size:13px;margin-top:2px}
+.intro{color:var(--mut);margin:14px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;box-shadow:0 1px 3px rgba(28,15,15,.08)}
+.kpi span{display:block;color:var(--mut);font-size:12.5px}
+.kpi b{font-size:26px;line-height:1.15}
+.progress{height:10px;border-radius:10px;background:var(--shell);overflow:hidden;margin:8px 0 4px}
+.progress i{display:block;height:100%;background:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:0 1px 3px rgba(28,15,15,.08);margin-top:14px}
+h2{font-size:17px;margin:0 0 2px}
+.lead{color:var(--mut);font-size:13.5px;margin:0 0 10px}
+.next li{margin:4px 0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 0}
+.filters button{font:inherit;font-size:13.5px;border:1px solid var(--black);background:var(--card);color:var(--black);border-radius:12px;padding:6px 14px;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--black);color:#fff}
+button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+thead th{background:var(--red);color:#fff;text-align:start;padding:8px 10px;font-weight:600;white-space:nowrap}
+thead th:first-child{border-start-start-radius:10px}thead th:last-child{border-start-end-radius:10px}
+tbody td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+td.id{font-weight:700;white-space:nowrap}
+td.where{color:var(--mut);font-size:13px;min-width:140px}
+td .note{display:block;margin-top:6px;font-size:13px;background:var(--soft);border-radius:8px;padding:4px 8px}
+td .after{display:block;margin-top:4px;font-size:12.5px;color:var(--mut)}
+code,.mono{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:var(--shell);border-radius:6px;padding:1px 5px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:1px 10px 1px 8px;font-size:12px;font-weight:650;white-space:nowrap;border:1px solid var(--black);background:var(--card);color:var(--black)}
+.chip svg{width:12px;height:12px;flex:none}
+.chip.done{background:var(--black);color:#fff}
+.chip.todo{background:var(--red);border-color:var(--red);color:#fff}
+.chip.waiting{background:var(--soft);border-color:var(--red);color:var(--red)}
+.chip.blocked{background:var(--shell);border-color:var(--line);color:var(--mut)}
+.chip.check{background:var(--card);border-color:var(--red);color:var(--red)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.log li,.trouble li{margin:6px 0}
+.tablewrap{overflow-x:auto}
+.hide{display:none}
+footer{color:var(--mut);font-size:13px;margin-top:28px}
+@media print{header.hero{background:#fff;color:var(--black);border:2px solid var(--red)}.filters{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header class="hero">
+  <img src="../skills/sharkx-brand-guidelines/assets/logos/logo-primary-red-bg.png" alt="SHARKX">
+  <h1 id="title"></h1>
+</header>
+<p class="intro" id="intro"></p>
+
+<section class="kpis" id="kpis" aria-label="Progress"></section>
+<div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+<section class="card">
+  <h2>Next up</h2>
+  <p class="lead">Steps you can start now (status “To do”) and checks to confirm.</p>
+  <ol class="next" id="next"></ol>
+</section>
+
+<section class="card">
+  <h2>The gates</h2>
+  <div class="tablewrap"><table><thead><tr><th>Gate</th><th>State</th><th>Status</th></tr></thead><tbody id="gates"></tbody></table></div>
+</section>
+
+<div class="filters" id="filters" role="group" aria-label="Filter by status"></div>
+<div id="parts"></div>
+
+<section class="card">
+  <h2>Troubleshooting (Part F)</h2>
+  <ul class="trouble" id="trouble"></ul>
+</section>
+
+<section class="card">
+  <h2>Log</h2>
+  <ul class="log" id="log"></ul>
+</section>
+
+<footer>
+  Edit <code>docs/meta-go-live-data.js</code>, not this page. Never put keys, tokens, the app secret or phone and account ids here. They live in the password manager and Railway. Last updated <span id="updated"></span>.
+</footer>
+</main>
+<script src="meta-go-live-data.js"></script>
+<script>
+(function(){
+  var D = window.META_GO_LIVE;
+  var LABEL = {done:"Done", todo:"To do", waiting:"Waiting", blocked:"Blocked", check:"Check"};
+  var ICON = {
+    done:'<path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    todo:'<circle cx="8" cy="8" r="4.5" fill="currentColor"/>',
+    waiting:'<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 5v3.2l2 1.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+    blocked:'<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 11.5l7-7" stroke="currentColor" stroke-width="2"/>',
+    check:'<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 5v3.5M8 11v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+  };
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function chip(s){return '<span class="chip '+s+'"><svg viewBox="0 0 16 16" aria-hidden="true">'+ICON[s]+'</svg>'+LABEL[s]+'</span>'}
+  function $(id){return document.getElementById(id)}
+
+  var items = [], byId = {};
+  D.parts.forEach(function(p){p.items.forEach(function(i){items.push(i);byId[i.id]=i})});
+
+  $("title").innerHTML = esc(D.title)+'<small>SHARKX Agency CRM · Release 2 · F3, F5</small>';
+  $("intro").textContent = D.intro;
+  $("updated").textContent = D.updated;
+
+  // KPIs
+  var count = {done:0,todo:0,waiting:0,blocked:0,check:0};
+  items.forEach(function(i){count[i.status]++});
+  var pct = Math.round(count.done/items.length*100);
+  $("kpis").innerHTML =
+    '<div class="kpi"><span>Complete</span><b>'+pct+'%</b></div>'+
+    ['done','todo','check','waiting','blocked'].map(function(s){return '<div class="kpi"><span>'+LABEL[s]+'</span><b>'+count[s]+'</b></div>'}).join('');
+  $("bar").style.width = pct+"%";
+
+  // Next up
+  var next = items.filter(function(i){return i.status==="todo"||i.status==="check"});
+  $("next").innerHTML = next.length ? next.map(function(i){
+    return '<li><b>'+esc(i.id)+'</b> '+chip(i.status)+' '+esc(i.what.split(". ")[0].replace(/\.$/,""))+'.</li>';
+  }).join('') : '<li>Nothing to start right now.</li>';
+
+  // Gates
+  $("gates").innerHTML = D.gates.map(function(g){
+    return '<tr><td class="id">'+esc(g.name)+'</td><td>'+esc(g.state)+'</td><td>'+chip(g.status)+'</td></tr>';
+  }).join('');
+
+  // Filters
+  var current = "all";
+  var fdefs = [["all","All"]].concat(Object.keys(LABEL).map(function(k){return [k,LABEL[k]]}));
+  $("filters").innerHTML = fdefs.map(function(f){return '<button type="button" data-f="'+f[0]+'" aria-pressed="'+(f[0]==="all")+'">'+f[1]+'</button>'}).join('');
+  $("filters").addEventListener("click",function(e){
+    var b = e.target.closest("button"); if(!b) return;
+    current = b.dataset.f;
+    [].forEach.call($("filters").children,function(x){x.setAttribute("aria-pressed",x===b)});
+    apply();
+  });
+  function apply(){
+    [].forEach.call(document.querySelectorAll("tr[data-s]"),function(r){
+      r.classList.toggle("hide", current!=="all" && r.dataset.s!==current);
+    });
+    [].forEach.call(document.querySelectorAll("section[data-part]"),function(s){
+      s.classList.toggle("hide", !s.querySelector("tr[data-s]:not(.hide)"));
+    });
+  }
+
+  // Parts
+  function row(i){
+    var open = (i.after||[]).filter(function(a){return byId[a] && byId[a].status!=="done"});
+    return '<tr data-s="'+i.status+'">'+
+      '<td class="id">'+esc(i.id)+'</td>'+
+      '<td>'+chip(i.status)+'</td>'+
+      '<td class="where">'+esc(i.where)+'<br><span class="mono">'+esc(i.who)+'</span></td>'+
+      '<td>'+esc(i.what)+
+        (i.note?'<span class="note">'+esc(i.note)+'</span>':'')+
+        (open.length?'<span class="after">Needs first: '+open.map(esc).join(', ')+'</span>':'')+
+      '</td></tr>';
+  }
+  function vars(v){
+    return '<h2 style="margin-top:16px;font-size:15px">Variables (api / worker / web)</h2>'+
+    '<div class="tablewrap"><table><thead><tr><th>Variable</th><th>api</th><th>worker</th><th>web</th><th>Value</th></tr></thead><tbody>'+
+    v.map(function(r){return '<tr><td><code>'+esc(r[0])+'</code></td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td></tr>'}).join('')+
+    '</tbody></table></div>';
+  }
+  $("parts").innerHTML = D.parts.map(function(p){
+    var done = p.items.filter(function(i){return i.status==="done"}).length;
+    return '<section class="card" data-part="'+p.key+'"><h2>'+esc(p.title)+' <span class="mono">'+done+'/'+p.items.length+'</span></h2>'+
+      (p.lead?'<p class="lead">'+esc(p.lead)+'</p>':'')+
+      '<div class="tablewrap"><table><thead><tr><th>#</th><th>Status</th><th>Where / who</th><th>Do this</th></tr></thead><tbody>'+
+      p.items.map(row).join('')+'</tbody></table></div>'+(p.vars?vars(p.vars):'')+'</section>';
+  }).join('');
+
+  // Troubleshooting + log
+  $("trouble").innerHTML = D.troubleshooting.map(function(t){return '<li><b>'+esc(t[0])+'</b><br>'+esc(t[1])+'</li>'}).join('');
+  $("log").innerHTML = D.log.slice().reverse().map(function(l){return '<li><span class="mono">'+esc(l[0])+'</span> '+esc(l[1])+'</li>'}).join('');
+})();
+</script>
+</body>
+</html>

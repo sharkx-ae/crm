@@ -152,6 +152,35 @@ describe('F5 Meta: connect, choose, forms', () => {
     expect(audits.rowCount).toBe(1);
   });
 
+  it('with a lead config id the login url sends config_id and no scope', async () => {
+    const configured = await buildApp(
+      metaTestEnv({
+        GOOGLE_CLIENT_ID: GOOGLE_ID,
+        GOOGLE_CLIENT_SECRET: GOOGLE_SECRET,
+        META_LEAD_CONFIG_ID: '424242',
+      }),
+      { enqueue: enqueue as never },
+    );
+    await configured.ready();
+    try {
+      const started = await configured.inject({
+        method: 'POST',
+        url: `/projects/${w.a.projectId}/integrations/meta/connect`,
+        headers: asSession(token),
+        payload: { projectId: w.a.projectId },
+      });
+      expect(started.statusCode).toBe(200);
+      const q = new URL(started.json().oauthUrl as string).searchParams;
+      expect(q.get('config_id')).toBe('424242');
+      expect(q.has('scope')).toBe(false);
+      expect(q.get('override_default_response_type')).toBe('true');
+      expect(q.get('state')).toBeTruthy();
+      expect(q.get('redirect_uri')).toBe('http://localhost:3000/api/oauth/meta/callback');
+    } finally {
+      await configured.close();
+    }
+  });
+
   it('rejects a callback with a forged, expired or foreign state: nothing stored', async () => {
     stubMeta();
     const before = await raw.query('select count(*)::int as n from integration_tokens');

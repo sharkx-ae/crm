@@ -132,6 +132,12 @@ export const apiSchema = shared
     INTERNAL_API_TOKEN: z.string().min(32),
     // Public URL of this api, for OAuth redirect URIs (F5/F6): <it>/oauth/<platform>/callback. Local default: http://localhost:PORT.
     API_PUBLIC_URL: z.url().optional(),
+    // Lead Ads Login for Business configuration (F5 B9). Api only, and not part of the all-or-none Meta group:
+    // unset keeps the classic scope dialog. Public, like an app id.
+    META_LEAD_CONFIG_ID: z
+      .string()
+      .regex(/^\d{1,32}$/)
+      .optional(),
   })
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(apiMetaKeys))
@@ -229,11 +235,15 @@ export type MetaEnv = {
   graphVersion: string;
   /** api only; the worker never answers the handshake. */
   webhookVerifyToken?: string;
+  /** Lead Ads Login for Business configuration. Unset: the classic scope dialog. */
+  leadConfigId?: string;
   limited: boolean;
 };
 export function metaEnvOf(
   e: Pick<ApiEnv, 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VERSION'> &
-    Partial<Pick<ApiEnv, 'META_WEBHOOK_VERIFY_TOKEN' | 'META_ONBOARDING_LIMITED'>>,
+    Partial<
+      Pick<ApiEnv, 'META_WEBHOOK_VERIFY_TOKEN' | 'META_ONBOARDING_LIMITED' | 'META_LEAD_CONFIG_ID'>
+    >,
 ): MetaEnv | null {
   if (!e.META_APP_ID || !e.META_APP_SECRET) return null;
   return {
@@ -241,6 +251,7 @@ export function metaEnvOf(
     appSecret: e.META_APP_SECRET,
     graphVersion: e.META_GRAPH_VERSION,
     ...(e.META_WEBHOOK_VERIFY_TOKEN ? { webhookVerifyToken: e.META_WEBHOOK_VERIFY_TOKEN } : {}),
+    ...(e.META_LEAD_CONFIG_ID ? { leadConfigId: e.META_LEAD_CONFIG_ID } : {}),
     limited: e.META_ONBOARDING_LIMITED ?? false,
   };
 }

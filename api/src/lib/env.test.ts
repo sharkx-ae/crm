@@ -130,4 +130,24 @@ describe('Meta and token key env (F3a)', () => {
       metaEnvOf({ ...base2, META_APP_ID: '1', META_APP_SECRET: 's'.repeat(16) }),
     ).toMatchObject({ appId: '1', graphVersion: 'v27.0', limited: false });
   });
+
+  it('META_LEAD_CONFIG_ID is optional and not part of the Meta group', () => {
+    const ok = { ...base, ...meta, TOKEN_ENC_KEY: KEY };
+    const id = '424242';
+    expect(parseEnv(apiSchema, ok, 'api').META_LEAD_CONFIG_ID).toBeUndefined();
+    expect(parseEnv(apiSchema, { ...ok, META_LEAD_CONFIG_ID: id }, 'api').META_LEAD_CONFIG_ID).toBe(
+      id,
+    );
+    expect(() => parseEnv(apiSchema, { ...ok, META_LEAD_CONFIG_ID: 'abc' }, 'api')).toThrow(
+      /META_LEAD_CONFIG_ID/,
+    );
+    expect(
+      metaEnvOf({
+        META_GRAPH_VERSION: 'v27.0',
+        META_APP_ID: '1',
+        META_APP_SECRET: 's'.repeat(16),
+        META_LEAD_CONFIG_ID: id,
+      })?.leadConfigId,
+    ).toBe(id);
+  });
 });

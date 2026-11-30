@@ -12,14 +12,24 @@ export {
   setGraphTimeout,
 } from '../../whatsapp/graph.ts';
 
-/** The login dialog the person is sent to. `state` is our signed claim; nothing else is trusted on return. */
-export function loginUrl(c: GraphConfig, redirectUri: string, state: string): string {
+/** The login dialog the person is sent to. `state` is our signed claim; nothing else is trusted on return.
+ *  A Lead Ads configuration id replaces `scope`: the configuration holds the permissions, and the dialog must
+ *  still return a code (`override_default_response_type`).
+ */
+export function loginUrl(
+  c: GraphConfig,
+  redirectUri: string,
+  state: string,
+  configId?: string,
+): string {
   const q = new URLSearchParams({
     client_id: c.appId,
     redirect_uri: redirectUri,
     state,
     response_type: 'code',
-    scope: 'pages_show_list,pages_manage_metadata,leads_retrieval,pages_read_engagement',
+    ...(configId
+      ? { config_id: configId, override_default_response_type: 'true' }
+      : { scope: 'pages_show_list,pages_manage_metadata,leads_retrieval,pages_read_engagement' }),
   });
   return `https://www.facebook.com/${c.graphVersion}/dialog/oauth?${q.toString()}`;
 }

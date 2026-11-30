@@ -89,7 +89,10 @@ export async function metaStart(
     ensureIntegration(tx, projectId, 'meta', 'fixture'),
   );
   const state = signState(cfg.stateSecret, { projectId, userId: session.userId, platform: 'meta' });
-  return { integrationId: row.id, oauthUrl: loginUrl(gc, redirectUriOf(cfg, 'meta'), state) };
+  return {
+    integrationId: row.id,
+    oauthUrl: loginUrl(gc, redirectUriOf(cfg, 'meta'), state, cfg.meta?.leadConfigId),
+  };
 }
 
 /**
