@@ -70,10 +70,10 @@ The callback never checks which permissions the person actually granted. A perso
 ## 4 · Acceptance
 
 - [ ] Step 0 done and written in the setup log (product, `scope` honoured or not, permissions returned).
-- [ ] Path A: B9 ticked, nothing else. **Or** Path B: `META_LEAD_CONFIG_ID` set on the api (production only; staging leaves `META_*` unset), connect works end to end for an app-role user.
+- [ ] Path A: B9 ticked, nothing else. **Or** Path B (code done, see §7): `META_LEAD_CONFIG_ID` set on the api (production only; staging leaves `META_*` unset), connect works end to end for an app-role user.
 - [ ] After connect: `GET /me/permissions` shows the four permissions; `me/accounts` lists the Page; `debug_token` expiry is read; one Page token is stored sealed.
 - [ ] Lead Ads Testing Tool lead arrives within 30 s (L2), so the webhook path (C5) is proven as well.
-- [ ] `node scripts/verify.mjs` passes; no new dependency, no secret or token in a log or a fixture.
+- [x] `node scripts/verify.mjs` passes; no new dependency, no secret or token in a log or a fixture. (25e61fc: contracts in sync, api typecheck, lint, 1597 tests. Re-checked 2026-11-30: `pnpm typecheck` clean on master.)
 - [ ] Only then record the E1b review videos.
 
 ## 5 · Path C and risks
@@ -90,3 +90,20 @@ The callback never checks which permissions the person actually granted. A perso
 2. Path A: tick B9 and move on to C1. Path B: create the configuration (§3.1), then §3.2 in one `F5:` commit, then `node scripts/verify.mjs`.
 3. Deploy with the other Part C steps, set `META_LEAD_CONFIG_ID` in production next to the other `META_*`, run L1 and L2.
 4. Optional §3.4, then record E1b videos.
+
+## 7 · Build status (checked 2026-11-30)
+
+| Item | State |
+|---|---|
+| `META_LEAD_CONFIG_ID` in `api/src/lib/env.ts` (+ `MetaEnv.leadConfigId`), api only, outside the all-or-none group | **Done**, `25e61fc` on `origin/master` |
+| `loginUrl(..., configId?)`: `config_id` + `override_default_response_type=true` instead of `scope`; no id keeps the scope URL | **Done** |
+| `metaStart` passes `cfg.meta?.leadConfigId` | **Done** |
+| Tests (env accepts numeric / rejects `abc` / unset ok; URL has `config_id`, no `scope`, keeps `state` and `redirect_uri`) | **Done** |
+| `.env.example`, `.env.production.example`, `ENVIRONMENTS.md`, setup log | **Done** |
+| §3.3 token-exchange tolerance | Not built, only if the first real connect needs it |
+| §3.4 permission check (`permissions_missing`) | Not built, own commit, tell John first |
+| Step 0 dashboard check, result in the setup log | **Open** (Meta dashboard, not verifiable from the repo) |
+| Meta: second Login for Business configuration (user token, four permissions, redirect URI) | **Open** |
+| `META_LEAD_CONFIG_ID` set on the production api, api redeployed | **Open** |
+| L1 connect as app-role user, L2 test lead in 30 s | **Open** |
+

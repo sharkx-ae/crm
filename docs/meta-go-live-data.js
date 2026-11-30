@@ -18,7 +18,8 @@ window.META_GO_LIVE = {
   "log": [
     ["2026-11-30", "B2 done: own phone added as recipient, test message sent."],
     ["2026-11-30", "B4 done: Require app secret is on."],
-    ["2026-11-30", "B9: code ready, behind META_LEAD_CONFIG_ID (api only, production). Create the Lead Ads configuration, set the id, then run L1 and L2."]
+    ["2026-11-30", "B9: code ready, behind META_LEAD_CONFIG_ID (api only, production). Create the Lead Ads configuration, set the id, then run L1 and L2."],
+    ["2026-11-30", "B9 code verified on master (25e61fc): env, loginUrl, metaStart, tests, docs. Open: Meta configuration, production variable, L1, L2."]
   ],
   "gates": [
     { "name": "1 · Business verification", "state": "In review, not Verified. Gates everything below.", "status": "waiting" },
@@ -53,7 +54,7 @@ window.META_GO_LIVE = {
         { "id": "B6", "status": "blocked", "who": "Dev", "where": "Facebook Login for Business, Settings", "what": "JavaScript SDK login on. Allowed Domains: production web host. Valid OAuth Redirect URIs: the production web origin and exactly https://<web>/api/oauth/meta/callback (needed by Lead Ads). HTTPS only.", "after": ["A5"] },
         { "id": "B7", "status": "blocked", "who": "Dev", "where": "Facebook Login for Business, Configurations, Create", "what": "Only the \"General\" variation is offered and cannot be changed later: do not create it. After Tech Provider onboarding or verification, create variation Embedded Signup, products Cloud API and WhatsApp Business app onboarding, permissions whatsapp_business_management and whatsapp_business_messaging. Copy the Configuration ID (META_ES_CONFIG_ID).", "after": ["B5"] },
         { "id": "B8", "status": "todo", "who": "Dev", "where": "Use cases, Add use case (Lead Ads)", "what": "Add the lead-ads use case on its own. Do not request permissions yet." },
-        { "id": "B9", "status": "todo", "who": "Dev", "where": "Facebook Login for Business, Configurations, Create", "what": "Code is ready, behind META_LEAD_CONFIG_ID (api only). Create a second configuration: user access token, permissions pages_show_list, pages_manage_metadata, leads_retrieval, pages_read_engagement. Copy the configuration id. Unset keeps the classic scope dialog.", "note": "Code ready, behind META_LEAD_CONFIG_ID. Set it on the production api only, then run L1 and L2. Plan: docs/specs/F5-B9-login-product-plan.md." }
+        { "id": "B9", "status": "todo", "who": "Dev", "where": "Facebook Login for Business, Configurations, Create", "what": "Code is ready, behind META_LEAD_CONFIG_ID (api only). Create a second configuration: user access token, permissions pages_show_list, pages_manage_metadata, leads_retrieval, pages_read_engagement. Copy the configuration id. Unset keeps the classic scope dialog.", "note": "Code done and on master (25e61fc, typecheck re-checked). Still open in Meta: the configuration, then set the id. Set it on the production api only, then run L1 and L2. Plan: docs/specs/F5-B9-login-product-plan.md." }
       ]
     },
     {
