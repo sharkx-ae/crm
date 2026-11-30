@@ -10,6 +10,7 @@ import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withSystem, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf, inviteUserTx } from '../auth/index.ts';
+import { ensureDefaultMappings } from '../conversion/index.ts';
 import { qualificationSettings } from '../leads/schema.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
 import { colorFor, PROJECT_COLORS } from './colors.ts';
@@ -53,7 +54,7 @@ const CONFLICT_FIELD: Record<string, 'name' | 'email'> = {
 
 /**
  * One transaction: the client (zone from the city, default hours, a token colour), the six default stages, the
- * qualification settings, then the first client user's invite. Any failure leaves nothing behind; the invite email
+ * qualification settings, the default conversion mappings, then the first client user's invite. Any failure leaves nothing behind; the invite email
  * goes out only after the commit. Audit: project.created + user.invited (the route declares { count: 2 }).
  */
 export async function createProject(
@@ -86,6 +87,7 @@ export async function createProject(
         .insert(pipelineStages)
         .values(DEFAULT_STAGES.map((name, i) => ({ projectId, name, position: i + 1 })));
       await tx.insert(qualificationSettings).values({ projectId });
+      await ensureDefaultMappings(tx, projectId); // F11b: what is sent to Meta and Google per status
       await audit(tx, {
         actor: actorOf(session),
         action: 'project.created',
