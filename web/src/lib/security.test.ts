@@ -83,6 +83,17 @@ describe('classifyPath', () => {
     expect(classifyPath('/ar/login', locales).locale).toBe('ar');
   });
 
+  it('lets anyone read the privacy and terms pages, with the normal referrer rule', () => {
+    for (const p of ['/privacy', '/terms', '/en/privacy', '/en/terms']) {
+      expect(classifyPath(p, locales).kind, p).toBe('public');
+    }
+    expect(classifyPath('/en/privacy', locales).locale).toBe('en');
+    // lookalikes stay protected
+    for (const p of ['/privacy-policy', '/p/1/privacy']) {
+      expect(classifyPath(p, locales).kind, p).toBe('protected');
+    }
+  });
+
   it('everything else needs a session, including the home page and unprefixed paths', () => {
     for (const p of ['/en', '/en/clients', '/en/p/123/overview', '/clients', '/', '/en/loginx']) {
       expect(classifyPath(p, locales).kind, p).toBe('protected');
