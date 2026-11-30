@@ -5,8 +5,8 @@ Owner: A (Alex) · full stack (web + api + db + tests) · Days 18–18 · Releas
 Status changes also reach Google Ads, and each client controls which statuses are sent to which platform.
 
 ## Acceptance criteria
-- [ ] Mapping table per client (New, MQL, SQL, Not qualified → Meta event / Google event) with on/off toggles.
-- [ ] Google Data Manager API (gclid / enhanced conversion).
+- [x] Mapping table per client (New, MQL, SQL, Not qualified → Meta event / Google event) with on/off toggles. (`google_event` holds the Google conversion action id; one switch per status covers both platforms.)
+- [ ] Google Data Manager API (gclid / enhanced conversion). Sender built and fixture-verified (hashes match Google's guide); real call, error shapes and event-age limit pending a `validateOnly` call and one real conversion (go-live guide D3, CV4 to CV6).
 
 ## Data model / API / job changes
 - `conversion_mappings` defaults created per project (mockup values minus Won).
