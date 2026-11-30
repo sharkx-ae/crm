@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F10a built, awaiting review; Phase 3 complete",
-"lastActivity":{"time":"2026-11-29T14:44:41.938Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-11-30T13:00:03.826Z","file":"C:/Users/acer/AppData/Local/Temp/claude/ce35ffc2b3111e4b/71b347a6-3058-477e-8b64-339251bdd539/scratchpad/docs-plan.cjs"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -80,8 +80,8 @@ window.TRACKER = {
 {"id":"F11","name":"Conversion feedback","spec":"docs/PRD.md#f11","owner":"A","subs":[
 {"id":"F11.1","name":"Outbox and send job with retries","status":"done","pct":100,"note":"outbox, queue, retries, alert verified","updated":"2026-11-29T19:49:26.374Z"},
 {"id":"F11.2","name":"Meta Conversions API sender","status":"doing","pct":85,"note":"fixture-verified; real Meta pending","updated":"2026-11-29T19:49:34.684Z"},
-{"id":"F11.3","name":"Google Data Manager sender","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F11.4","name":"Mapping table and toggles","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F11.3","name":"Google Data Manager sender","status":"doing","pct":85,"note":"fixture-verified; real Google pending","updated":"2026-11-30T13:00:08.589Z"},
+{"id":"F11.4","name":"Mapping table and toggles","status":"done","pct":100,"note":"mapping table, defaults, backfill verified","updated":"2026-11-30T13:00:08.520Z"},
 {"id":"F11.5","name":"Event log and failure alerts","status":"done","pct":100,"note":"event log screen and alert verified","updated":"2026-11-29T19:49:34.899Z"}
 ]},
 {"id":"F12","name":"Routing and automation","spec":"docs/PRD.md#f12","owner":"B","subs":[
@@ -117,8 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-28T18:20:34.699Z","m":"F5.4 doing 60% Fixtures done; testing-tool check pending"},
-{"t":"2026-11-28T18:20:34.877Z","m":"F6.1 doing 80% Customer ID typed; listing needs developer token"},
 {"t":"2026-11-28T18:20:35.156Z","m":"F6.2 done 100% Key-verified webhook; real form pending"},
 {"t":"2026-11-28T18:20:35.336Z","m":"F6.3 doing 90% Health not yet wired to F14a job"},
 {"t":"2026-11-29T05:58:11.125Z","m":"F5.4 done 100% Fixtures done; live testing-tool check waits for Meta"},
@@ -146,6 +144,8 @@ window.TRACKER = {
 {"t":"2026-11-29T19:49:34.684Z","m":"F11.2 doing 85% fixture-verified; real Meta pending"},
 {"t":"2026-11-29T19:49:34.899Z","m":"F11.5 done 100% event log screen and alert verified"},
 {"t":"2026-11-29T20:12:50.525Z","m":"F3.6 done 100% dev done; real chats unchecked"},
-{"t":"2026-11-29T20:12:50.836Z","m":"F3.7 done 100% assign + staff notes; real chats unchecked"}
+{"t":"2026-11-29T20:12:50.836Z","m":"F3.7 done 100% assign + staff notes; real chats unchecked"},
+{"t":"2026-11-30T13:00:08.520Z","m":"F11.4 done 100% mapping table, defaults, backfill verified"},
+{"t":"2026-11-30T13:00:08.589Z","m":"F11.3 doing 85% fixture-verified; real Google pending"}
 ]
 };
