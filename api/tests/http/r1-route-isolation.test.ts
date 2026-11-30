@@ -848,6 +848,17 @@ describe('client of A, every route', () => {
         `/projects/${id}/conversion/meta-dataset`,
         body,
       ],
+      [
+        'GET /projects/:projectId/conversion/mappings',
+        'GET',
+        `/projects/${id}/conversion/mappings`,
+      ],
+      [
+        'PUT /projects/:projectId/conversion/mappings/:status',
+        'PUT',
+        `/projects/${id}/conversion/mappings/mql`,
+        { metaEvent: 'Sneaky', googleEvent: null, enabled: true },
+      ],
     ];
     for (const [key, method, url, payload] of routes(w.a.projectId)) {
       await expectForbidden(key, method, url, payload);

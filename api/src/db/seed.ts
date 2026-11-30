@@ -11,6 +11,7 @@ import { withSystem } from '../lib/tenant/index.ts';
 import { projectMembers } from '../lib/tenant/schema.ts';
 import { users } from '../modules/auth/schema.ts';
 import { contacts } from '../modules/contacts/schema.ts';
+import { ensureDefaultMappings } from '../modules/conversion/index.ts';
 import { integrations } from '../modules/integrations/hub/schema.ts';
 import { normalisePhone } from '../modules/leads/phone.ts';
 import { leadEvents, leads, qualificationSettings } from '../modules/leads/schema.ts';
@@ -138,6 +139,7 @@ async function seedClient(
       sqlDefinition: DEFINITIONS[kind].sql,
       reasons: REASONS,
     });
+    await ensureDefaultMappings(tx, projectId);
     await tx.insert(integrations).values(
       integrationsFor(client.key).map((i) => ({
         projectId,
