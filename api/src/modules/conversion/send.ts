@@ -1,17 +1,20 @@
 import { and, eq } from 'drizzle-orm';
 import type { Keyring } from '../../lib/crypto/index.ts';
+import type { GoogleEnv } from '../../lib/env.ts';
 import { reportError } from '../../lib/errors/index.ts';
 import { createLogger } from '../../lib/log/index.ts';
 import { queuePolicies } from '../../lib/queue/policy.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { contacts } from '../contacts/schema.ts';
 import { findIntegration, getToken } from '../integrations/connect/store.ts';
+import { refreshAccessToken } from '../integrations/google/oauth.ts';
 import { integrationTokens } from '../integrations/hub/schema.ts';
 import { leads } from '../leads/schema.ts';
+import { buildGoogleEvent, classifyGoogle, postGoogleEvent } from './google/data-manager.ts';
 import { buildEvent, buildUserData, type CapiConfig, classify, postEvent } from './meta-capi.ts';
 import { conversionEvents, conversionMappings } from './schema.ts';
 
-// `conversion.send` (F11a). One pending row → one Meta Conversions API call, exactly once.
+// `conversion.send` (F11a Meta, F11b Google). One pending row → one platform call, exactly once.
 //
 // Claim: the row is read with `FOR UPDATE SKIP LOCKED` and the lock is held for the whole call, so a second worker or a
 // replayed job finds nothing to do (and a crashed worker releases the lock with its connection: the sweep re-queues the
@@ -26,6 +29,8 @@ export const MAX_EVENT_AGE_MS = 7 * 24 * 3_600_000;
 
 export type SendDeps = {
   capi: CapiConfig;
+  /** The Google OAuth client (F6); null when Google is not set up: Google rows are then skipped as `no google account`. */
+  google?: GoogleEnv | null;
   ring: Keyring | null;
   testEventCode?: string | undefined;
   now?: () => Date;
@@ -70,7 +75,6 @@ async function run(
     )
     .for('update', { skipLocked: true });
   if (!row) return { result: 'busy' }; // locked by another worker, or not this client's
-  if (row.platform !== 'meta') return { result: 'final' }; // Google is F11b
   if (row.state !== 'pending' && row.state !== 'retrying') return { result: 'final' };
 
   const finish = async (
@@ -82,7 +86,7 @@ async function run(
       .update(conversionEvents)
       .set({ state, lastError, ...extra })
       .where(eq(conversionEvents.id, row.id));
-    log.info(`conversion ${state}`, { eventId: row.id, platform: 'meta', reason: lastError });
+    log.info(`conversion ${state}`, { eventId: row.id, platform: row.platform, reason: lastError });
   };
   const skip = async (reason: string): Promise<SendResult> => {
     await finish('skipped', reason);
@@ -110,38 +114,28 @@ async function run(
   if (!lead) return skip('lead_missing');
   if (lead.isTest) return skip('test lead');
 
-  // The mapping can be switched off after the row was queued.
+  // The mapping can be switched off after the row was queued; its event name or conversion action is read now.
   const [mapping] = await tx
-    .select({ metaEvent: conversionMappings.metaEvent, enabled: conversionMappings.enabled })
+    .select({
+      metaEvent: conversionMappings.metaEvent,
+      googleEvent: conversionMappings.googleEvent,
+      enabled: conversionMappings.enabled,
+    })
     .from(conversionMappings)
     .where(
       and(eq(conversionMappings.projectId, projectId), eq(conversionMappings.status, row.status)),
     );
-  if (!mapping?.enabled || !mapping.metaEvent) return skip('mapping disabled');
+  const prepared =
+    row.platform === 'meta'
+      ? await prepareMeta(tx, { row, lead, mapping, projectId, deps })
+      : await prepareGoogle(tx, { row, lead, mapping, projectId, deps });
+  if ('skip' in prepared) return skip(prepared.skip);
 
-  const userData = buildUserData({
-    email: lead.email,
-    phoneE164: lead.phone,
-    leadId: lead.source === 'meta' ? lead.externalId : null,
-    fbclid: lead.attribution.fbclid ?? null,
-    leadCreatedAt: lead.createdAt,
-  });
-  if (!userData) return skip('no identifier');
-
-  const dataset = await datasetOf(tx, projectId, deps.ring);
-  if (!dataset) return skip('no dataset');
-
-  if (now.getTime() - row.createdAt.getTime() > MAX_EVENT_AGE_MS) {
+  // Meta refuses an event_time older than 7 days (Google's limit is unconfirmed: its answer decides).
+  if (prepared.maxAgeMs && now.getTime() - row.createdAt.getTime() > prepared.maxAgeMs) {
     await finish('failed', 'event_too_old');
     return { result: 'failed', reason: 'event_too_old' };
   }
-
-  const event = buildEvent({
-    eventName: mapping.metaEvent,
-    eventId: row.id,
-    changedAt: row.createdAt, // written in the status change's own transaction
-    userData,
-  });
 
   const attempts = row.attempts + 1;
   await tx
@@ -149,14 +143,9 @@ async function run(
     .set({ attempts, lastAttemptAt: now })
     .where(eq(conversionEvents.id, row.id));
   try {
-    await postEvent(deps.capi, {
-      datasetId: dataset.datasetId,
-      token: dataset.token,
-      event,
-      testEventCode: deps.testEventCode,
-    });
+    await prepared.send();
   } catch (err) {
-    const c = classify(err);
+    const c = prepared.classify(err);
     if (!c.retry) {
       await finish('failed', c.code, { attempts });
       return { result: 'failed', reason: c.code };
@@ -180,10 +169,113 @@ async function run(
   return { result: 'sent' };
 }
 
+type Row = typeof conversionEvents.$inferSelect;
+type LeadFacts = {
+  source: string;
+  externalId: string | null;
+  attribution: Record<string, string | undefined>;
+  createdAt: Date;
+  phone: string | null;
+  email: string | null;
+};
+type Mapping =
+  | { metaEvent: string | null; googleEvent: string | null; enabled: boolean }
+  | undefined;
+type Ctx = { row: Row; lead: LeadFacts; mapping: Mapping; projectId: string; deps: SendDeps };
+/** A platform's answer to "can this row be sent": a skip reason, or the call to make and how to read its failure. */
+type Prepared =
+  | { skip: string }
+  | {
+      send: () => Promise<void>;
+      classify: (err: unknown) => { retry: boolean; code: string };
+      maxAgeMs?: number;
+    };
+
+async function prepareMeta(tx: Tx, c: Ctx): Promise<Prepared> {
+  const { row, lead, mapping, projectId, deps } = c;
+  if (!mapping?.enabled || !mapping.metaEvent) return { skip: 'mapping disabled' };
+  const userData = buildUserData({
+    email: lead.email,
+    phoneE164: lead.phone,
+    leadId: lead.source === 'meta' ? lead.externalId : null,
+    fbclid: lead.attribution.fbclid ?? null,
+    leadCreatedAt: lead.createdAt,
+  });
+  if (!userData) return { skip: 'no identifier' };
+  const dataset = await datasetOf(tx, projectId, deps.ring);
+  if (!dataset) return { skip: 'no dataset' };
+  const event = buildEvent({
+    eventName: mapping.metaEvent,
+    eventId: row.id,
+    changedAt: row.createdAt, // written in the status change's own transaction
+    userData,
+  });
+  return {
+    send: () =>
+      postEvent(deps.capi, {
+        datasetId: dataset.datasetId,
+        token: dataset.token,
+        event,
+        testEventCode: deps.testEventCode,
+      }),
+    classify,
+    maxAgeMs: MAX_EVENT_AGE_MS,
+  };
+}
+
+// The token row Google's connect flow writes: the long-lived refresh token (F6). The constant is not exported there.
+const GOOGLE_OAUTH_REF = 'oauth';
+
+async function prepareGoogle(tx: Tx, c: Ctx): Promise<Prepared> {
+  const { row, lead, mapping, projectId, deps } = c;
+  // For Google the mapping's `google_event` is the id of the client's conversion action.
+  if (!mapping?.enabled || !mapping.googleEvent) return { skip: 'mapping disabled' };
+  if (!/^\d{1,20}$/.test(mapping.googleEvent)) return { skip: 'no conversion action' };
+  const event = buildGoogleEvent({
+    eventId: row.id,
+    changedAt: row.createdAt,
+    identity: { email: lead.email, phoneE164: lead.phone, gclid: lead.attribution.gclid ?? null },
+  });
+  if (!event) return { skip: 'no identifier' };
+  const account = await googleAccountOf(tx, projectId, deps);
+  if (!account) return { skip: 'no google account' };
+  const conversionActionId = mapping.googleEvent;
+  return {
+    send: async () => {
+      const accessToken = await refreshAccessToken(account.env, account.refreshToken);
+      await postGoogleEvent({
+        accessToken,
+        destination: { customerId: account.customerId, conversionActionId },
+        event,
+      });
+    },
+    classify: classifyGoogle,
+  };
+}
+
+/** The client's Ads customer id (typed in the hub, kept in the connection label) and its opened refresh token. */
+async function googleAccountOf(
+  tx: Tx,
+  projectId: string,
+  deps: SendDeps,
+): Promise<{ customerId: string; refreshToken: string; env: GoogleEnv } | null> {
+  if (!deps.ring || !deps.google) return null;
+  const integration = await findIntegration(tx, projectId, 'google');
+  if (!integration || integration.status === 'not_connected') return null;
+  const customerId = integration.accountLabel?.split(' · ')[1]?.replaceAll('-', '').trim();
+  if (!customerId || !/^\d{10}$/.test(customerId)) return null;
+  const token = await getToken(tx, deps.ring, {
+    projectId,
+    integrationId: integration.id,
+    accountRef: GOOGLE_OAUTH_REF,
+  });
+  return token ? { customerId, refreshToken: token.value, env: deps.google } : null;
+}
+
 async function alert(): Promise<void> {
   await reportError({
     source: 'job',
-    fingerprint: 'job:conversion.send:meta',
+    fingerprint: 'job:conversion.send:outbox',
     message: 'conversion.send gave up on a row (attempts exhausted)',
   });
 }

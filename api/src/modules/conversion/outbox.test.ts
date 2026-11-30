@@ -69,7 +69,7 @@ const addRow = async (
   ).rows[0].id as string;
 
 describe('after the status change commits', () => {
-  it('queues one conversion.send per new pending Meta row, keyed by the row id', async () => {
+  it('queues one conversion.send per new pending row (Meta and Google), keyed by the row id', async () => {
     const c = await client();
     await db.query(
       "insert into conversion_mappings (project_id, status, meta_event, google_event) values ($1,'mql','Lead','lead_qualified')",
@@ -79,18 +79,17 @@ describe('after the status change commits', () => {
       changeStatus(tx, c.leadId, 'mql', undefined, { kind: 'user', id: randomUUID() }),
     );
     const { sent, send } = recorder();
-    expect(await enqueuePendingConversions(c.projectId, c.leadId, 1, send)).toBe(1); // google is F11b
-    const rows = await db.query(
-      "select id from conversion_events where lead_id = $1 and platform = 'meta'",
-      [c.leadId],
-    );
-    expect(sent).toEqual([
-      {
+    expect(await enqueuePendingConversions(c.projectId, c.leadId, 1, send)).toBe(2);
+    const rows = await db.query('select id from conversion_events where lead_id = $1', [c.leadId]);
+    expect(rows.rows).toHaveLength(2);
+    expect(sent).toHaveLength(2);
+    for (const r of rows.rows) {
+      expect(sent).toContainEqual({
         name: 'conversion.send',
-        data: { conversionEventId: rows.rows[0].id, projectId: c.projectId },
-        opts: { singletonKey: rows.rows[0].id, singletonSeconds: 30 },
-      },
-    ]);
+        data: { conversionEventId: r.id, projectId: c.projectId },
+        opts: { singletonKey: r.id, singletonSeconds: 30 },
+      });
+    }
   });
 
   it('never throws when the queue is down: the sweep recovers the row', async () => {
@@ -119,14 +118,14 @@ describe('the minute sweep', () => {
     await addRow(c, 5, { state: 'sent', createdAt: iso(4000) });
     await addRow(c, 6, { state: 'failed', createdAt: iso(4000) });
     await addRow(c, 7, { state: 'skipped', createdAt: iso(4000) });
-    await addRow(c, 8, { createdAt: iso(4000), platform: 'google' });
+    const google = await addRow(c, 8, { createdAt: iso(4000), platform: 'google' });
     const { sent, send } = recorder();
     const out = await sweepConversions({ now, send });
     const mine = sent
       .filter((s) => s.data.projectId === c.projectId)
       .map((s) => s.data.conversionEventId);
-    expect(mine.sort()).toEqual([stale, lost].sort());
-    expect(out.requeued).toBeGreaterThanOrEqual(2);
+    expect(mine.sort()).toEqual([stale, lost, google].sort());
+    expect(out.requeued).toBeGreaterThanOrEqual(3);
     // a worker that stays down must not collect a job a minute for the same row
     expect(sent.find((s) => s.data.conversionEventId === stale)?.opts).toEqual({
       singletonKey: `${stale}:sweep`,

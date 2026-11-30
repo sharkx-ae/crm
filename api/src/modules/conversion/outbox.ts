@@ -1,4 +1,4 @@
-import { and, eq, lt, or } from 'drizzle-orm';
+import { and, eq, inArray, lt, or } from 'drizzle-orm';
 import { createLogger } from '../../lib/log/index.ts';
 import { enqueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
@@ -33,7 +33,7 @@ export async function enqueuePendingConversions(
           and(
             eq(conversionEvents.leadId, leadId),
             eq(conversionEvents.statusSeq, statusSeq),
-            eq(conversionEvents.platform, 'meta'),
+            inArray(conversionEvents.platform, ['meta', 'google']),
             eq(conversionEvents.state, 'pending'),
           ),
         ),
@@ -54,7 +54,7 @@ export async function enqueuePendingConversions(
   }
 }
 
-/** Re-queues Meta rows stuck pending (> 30 s) or silently retrying (> 30 min). Returns how many it queued. */
+/** Re-queues Meta and Google rows stuck pending (> 30 s) or silently retrying (> 30 min). Returns how many it queued. */
 export async function sweepConversions(
   o: { now?: Date; send?: Enqueue } = {},
 ): Promise<{ requeued: number }> {
@@ -72,7 +72,7 @@ export async function sweepConversions(
         .from(conversionEvents)
         .where(
           and(
-            eq(conversionEvents.platform, 'meta'),
+            inArray(conversionEvents.platform, ['meta', 'google']),
             or(
               and(
                 eq(conversionEvents.state, 'pending'),

@@ -174,7 +174,7 @@ describe('review · a real pg-boss run (2a, 2c)', () => {
       const n = async () =>
         (
           await db.query(
-            "select count(*)::int n from error_log where fingerprint = 'job:conversion.send:meta'",
+            "select count(*)::int n from error_log where fingerprint = 'job:conversion.send:outbox'",
           )
         ).rows[0].n as number;
       const alertsBefore = await n();
@@ -320,7 +320,7 @@ describe('review · the alert when a swept job restarts pg-boss counting', () =>
     const n = async () =>
       (
         await db.query(
-          "select count(*)::int n from error_log where fingerprint = 'job:conversion.send:meta'",
+          "select count(*)::int n from error_log where fingerprint = 'job:conversion.send:outbox'",
         )
       ).rows[0].n as number;
     const before = await n();
@@ -329,7 +329,7 @@ describe('review · the alert when a swept job restarts pg-boss counting', () =>
       async (data, job) => {
         await sendConversion(data, deps({ retryCount: job.retryCount }));
       },
-      { tag: () => 'meta' },
+      { tag: () => 'outbox' },
     );
     await handler([
       {

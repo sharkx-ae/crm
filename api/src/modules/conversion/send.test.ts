@@ -197,13 +197,13 @@ describe('a pending row', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('leaves a google row untouched', async () => {
+  it('never sends a google row to Meta (its mapping has no Google conversion action: skipped)', async () => {
     const c = await makeCase({ platform: 'google' });
     const meta = fakeMeta([answers.success]);
     setGraphFetch(meta.fetch);
-    expect((await send(c)).result).toBe('final');
+    expect((await send(c)).result).toBe('skipped');
     expect(meta.calls).toHaveLength(0);
-    expect((await row(c.eventId)).state).toBe('pending');
+    expect((await row(c.eventId)).state).toBe('skipped');
   });
 });
 
@@ -247,14 +247,14 @@ describe('retries and failures', () => {
     const c = await makeCase();
     setGraphFetch(fakeMeta([answers.serverError]).fetch);
     const before = await db.query(
-      "select count(*)::int n from error_log where fingerprint = 'job:conversion.send:meta'",
+      "select count(*)::int n from error_log where fingerprint = 'job:conversion.send:outbox'",
     );
     const handler = runJob(
       'conversion.send',
       async (data, job) => {
         await sendConversion(data, deps({ retryCount: job.retryCount }));
       },
-      { tag: () => 'meta' },
+      { tag: () => 'outbox' },
     );
     await expect(
       handler([
@@ -272,7 +272,7 @@ describe('retries and failures', () => {
       last_error: 'http_500',
     });
     const after = await db.query(
-      "select message, context from error_log where fingerprint = 'job:conversion.send:meta'",
+      "select message, context from error_log where fingerprint = 'job:conversion.send:outbox'",
     );
     expect(after.rows.length - before.rows[0].n).toBe(1);
     const text = JSON.stringify(after.rows);
