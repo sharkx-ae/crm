@@ -187,7 +187,12 @@ describe('review · a real pg-boss run (2a, 2c)', () => {
       expect(stamps).toHaveLength(3); // retryLimit 2 = three requests
       const gaps = [stamps[1]! - stamps[0]!, stamps[2]! - stamps[1]!];
       expect(gaps[1]).toBeGreaterThan(gaps[0]!); // backoff grows
-      expect((await events(bad.leadId))[0]).toMatchObject({
+      // The third request is recorded a moment before its attempt is committed: wait for the row, don't race it.
+      const third = await until(
+        () => events(bad.leadId),
+        (r) => r[0]?.attempts === 3,
+      );
+      expect(third[0]).toMatchObject({
         state: 'retrying',
         attempts: 3,
         last_error: 'http_500',
