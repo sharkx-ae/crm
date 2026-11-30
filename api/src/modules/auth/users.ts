@@ -177,7 +177,8 @@ export async function listUsers(
         .select()
         .from(users)
         .where(eq(users.role, 'manager'))
-        .orderBy(users.createdAt);
+        // id breaks ties (seeded users share a created_at), so a row never moves when it is updated.
+        .orderBy(users.createdAt, users.id);
       return rows.map((u) => summary(u, null));
     }
     const rows = await tx
@@ -185,7 +186,7 @@ export async function listUsers(
       .from(projectMembers)
       .innerJoin(users, eq(users.id, projectMembers.userId))
       .where(and(eq(projectMembers.projectId, query.projectId), eq(users.role, 'client')))
-      .orderBy(users.createdAt);
+      .orderBy(users.createdAt, users.id);
     return rows.map((r) => summary(r.user, query.projectId));
   });
 }

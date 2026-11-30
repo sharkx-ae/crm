@@ -121,10 +121,10 @@ test('client users: settings opens on its tab; invite, disable and enable a clie
   const row = table.getByRole('row').filter({ hasText: email });
   await expect(row).toContainText('Invited');
 
-  await row.getByRole('button', { name: 'Disable Front Desk' }).click();
+  await row.getByRole('switch', { name: 'Disable Front Desk' }).click();
   await expect(row).toContainText('Disabled');
   // They never set a password, so enabling puts them back to Invited (as the real api does).
-  await row.getByRole('button', { name: 'Enable Front Desk' }).click();
+  await row.getByRole('switch', { name: 'Enable Front Desk' }).click();
   await expect(row).toContainText('Invited');
   expect(await noSideScroll(page)).toBe(true);
 });
