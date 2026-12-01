@@ -28,6 +28,7 @@ import { Field } from '../ui/field.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Input, Textarea } from '../ui/input.tsx';
 import { Modal } from '../ui/modal.tsx';
+import { Skeleton } from '../ui/skeleton.tsx';
 import { Table, Td, Th } from '../ui/table.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
@@ -87,6 +88,8 @@ export function ConnectWizard({
   initialSteps,
   initialIndex = 0,
   returnFocusTo,
+  loading = false,
+  onFinished,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -102,6 +105,10 @@ export function ConnectWizard({
   initialIndex?: number;
   /** The Connect button that opened the dialog: it gets the focus back on close. */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** The connect is starting (the steps are not here yet): the dialog shows a skeleton in place of the step. */
+  loading?: boolean;
+  /** Called once when a Meta or Google connect reaches Done. */
+  onFinished?: () => void;
 }) {
   const t = useTranslations('integrations');
   const toast = useIntegrationError();
@@ -127,6 +134,10 @@ export function ConnectWizard({
   const [busy, setBusy] = useState(false);
   const [linked, setLinked] = useState(numbers);
   const [done, setDone] = useState(false);
+  // The dialog opens before the connect has answered, so the snippet (website) arrives after the first render.
+  useEffect(() => {
+    if (started?.snippet) setSnippet({ ...started.snippet, scriptPath: '/forms.js' });
+  }, [started]);
   const [metaStage, setMetaStage] = useState<MetaStage>('page');
   const region = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
@@ -208,6 +219,7 @@ export function ConnectWizard({
       returnFocusTo={returnFocusTo}
       wide
     >
+      {!step && loading ? <ConnectSkeleton label={t('source.loading')} /> : null}
       {step ? (
         <div ref={region} tabIndex={-1} className="flex flex-col gap-4 outline-none">
           {stageKeys && staged ? (
@@ -249,6 +261,7 @@ export function ConnectWizard({
               onDone={() => {
                 refresh();
                 setDone(true);
+                onFinished?.();
               }}
             />
           ) : null}
@@ -375,6 +388,19 @@ export function ConnectWizard({
         </div>
       ) : null}
     </Modal>
+  );
+}
+
+/** The dialog body while the connect starts: grey blocks where the step will be, announced once. */
+function ConnectSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex flex-col gap-4 py-2">
+      <Skeleton className="h-6 w-2/3" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-5/6" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-10 w-40" />
+    </div>
   );
 }
 

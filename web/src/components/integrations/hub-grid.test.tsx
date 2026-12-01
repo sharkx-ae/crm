@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import integrations from '../../../messages/en/integrations.json';
 import type { HealthState } from '../../contracts/common.ts';
 import type { HubCard } from '../../contracts/hub.ts';
@@ -9,8 +9,19 @@ import { ProjectProvider } from '../shell/project-context.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { HubGrid } from './hub-grid.tsx';
 
-vi.mock('../../lib/i18n/navigation.ts', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock('../../lib/actions/hub.ts', () => ({ startConnect: vi.fn() }));
+const replace = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/i18n/navigation.ts', () => ({
+  useRouter: () => ({ refresh: vi.fn(), replace }),
+  usePathname: () => '/p/x/integrations',
+}));
+vi.mock('../../lib/actions/hub.ts', () => ({
+  startConnect: vi.fn(),
+  listChoices: vi.fn(),
+  readGoogleWebhook: vi.fn(),
+  listConnectedForms: vi.fn(),
+  saveChoices: vi.fn(),
+}));
+vi.mock('../../lib/actions/leads.ts', () => ({ saveFormMapping: vi.fn() }));
 
 const P = '11111111-1111-4111-8111-111111111111';
 
@@ -148,5 +159,137 @@ describe('Test mode ribbon', () => {
   it('keeps the Connect button reachable under the ribbon', () => {
     show('en');
     expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.connect);
+  });
+});
+
+describe('hub card buttons and unfinished connects', () => {
+  const project = {
+    id: P,
+    name: 'Clinic',
+    city: 'Dubai',
+    industry: 'Clinic',
+    color: '#e70101',
+    timezone: 'Asia/Dubai',
+  };
+  const all: HubCard[] = [
+    { ...card('meta', 'connected'), release: 'fixture', accountLabel: 'Falcon Page' },
+    { ...card('google', 'not_connected'), release: 'fixture', connectEnabled: true },
+    { ...card('website', 'connected'), release: 'live' },
+    { ...card('csv', 'not_connected'), release: 'live', connectEnabled: true },
+  ];
+
+  function show(props: Partial<Parameters<typeof HubGrid>[0]> = {}) {
+    renderIntl(
+      <ProjectProvider value={project}>
+        <ToastProvider>
+          <HubGrid
+            projectId={P}
+            cards={all}
+            numbers={{ numbers: [], connect: { ready: false, limited: false } }}
+            meta={null}
+            scriptOrigin="https://app.sharkx.test"
+            {...props}
+          />
+        </ToastProvider>
+      </ProjectProvider>,
+      { extra: { integrations } },
+    );
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    replace.mockClear();
+  });
+
+  it('a connected Meta or Google says Change, not Reconnect', () => {
+    show();
+    expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.change);
+    // Not connected yet: Connect.
+    expect(buttonFor(integrations.platform.google).textContent).toBe(integrations.hub.connect);
+  });
+
+  it('every Connect button is the same red; Change and Add new are outlined', () => {
+    show();
+    const red = (name: string) => buttonFor(name).className.includes('bg-sx-red');
+    expect(red(integrations.platform.google)).toBe(true);
+    expect(red(integrations.platform.csv)).toBe(true);
+    expect(red(integrations.platform.meta)).toBe(false);
+    expect(red(integrations.platform.website)).toBe(false);
+  });
+
+  it('has no Fixture-verified chip (the ribbon says it)', () => {
+    show();
+    expect(screen.queryByText('Fixture-verified')).toBeNull();
+    expect(screen.getAllByTestId('test-mode-ribbon')).toHaveLength(2);
+    expect(screen.getAllByText(integrations.release.live).length).toBeGreaterThan(0);
+  });
+
+  it('coming back from sign-in opens nothing: the card offers Continue, and the address is cleaned', async () => {
+    show({ resume: 'meta' });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/p/x/integrations'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.continue);
+    expect(screen.getByText(integrations.hub.unfinished)).toBeTruthy();
+    expect(buttonFor(integrations.platform.meta).className).toContain('bg-sx-red');
+  });
+
+  it('an unfinished connect is remembered after a reload, and Continue opens at the choose step', async () => {
+    window.localStorage.setItem(`sharkx:connect-pending:${P}:google`, String(Date.now()));
+    show();
+    await waitFor(() =>
+      expect(buttonFor(integrations.platform.google).textContent).toBe(integrations.hub.continue),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const { readGoogleWebhook } = await import('../../lib/actions/hub.ts');
+    vi.mocked(readGoogleWebhook).mockResolvedValue({
+      ok: true,
+      data: { url: 'https://api.test/w', key: 'k' },
+    } as never);
+    fireEvent.click(buttonFor(integrations.platform.google));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('list', { name: 'Step 2 of 3' })).toBeTruthy();
+  });
+
+  it('a marker older than a day is ignored', async () => {
+    window.localStorage.setItem(
+      `sharkx:connect-pending:${P}:google`,
+      String(Date.now() - 25 * 60 * 60 * 1000),
+    );
+    show();
+    await waitFor(() => expect(screen.queryByText(integrations.hub.unfinished)).toBeNull());
+    expect(buttonFor(integrations.platform.google).textContent).toBe(integrations.hub.connect);
+  });
+
+  it('Connect opens the dialog at once with a skeleton, only the dialog waits', async () => {
+    const { startConnect } = await import('../../lib/actions/hub.ts');
+    let release: (v: unknown) => void = () => {};
+    vi.mocked(startConnect).mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }) as never,
+    );
+    show();
+    fireEvent.click(buttonFor(integrations.platform.csv));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('status', { name: integrations.source.loading })).toBeTruthy();
+    // The cards behind are still there and nothing else is replaced by a loader.
+    expect(screen.getAllByRole('heading', { level: 2, hidden: true }).length).toBeGreaterThan(2);
+    release({
+      ok: true,
+      data: {
+        platform: 'csv',
+        integrationId: null,
+        steps: [{ kind: 'upload', labelKey: 'wizard.step.upload' }],
+        release: 'live',
+        connectEnabled: true,
+        reasonKey: null,
+      },
+    });
+    await waitFor(() =>
+      expect(
+        within(dialog).queryByRole('status', { name: integrations.source.loading }),
+      ).toBeNull(),
+    );
+    expect(within(dialog).getByText(integrations.csv.step1)).toBeTruthy();
   });
 });
