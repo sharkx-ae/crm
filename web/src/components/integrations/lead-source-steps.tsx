@@ -69,16 +69,19 @@ export function LeadSourceSelect({
   platform,
   onError,
   onDone,
+  onSaved,
 }: {
   projectId: string;
   platform: LeadSource;
   onError: OnError;
   onDone: () => void;
+  /** Called after every successful save, so the page behind the dialog can show the new state at once. */
+  onSaved?: () => void;
 }) {
   return platform === 'meta' ? (
-    <MetaSelect projectId={projectId} onError={onError} onDone={onDone} />
+    <MetaSelect projectId={projectId} onError={onError} onDone={onDone} onSaved={onSaved} />
   ) : (
-    <GoogleSelect projectId={projectId} onError={onError} onDone={onDone} />
+    <GoogleSelect projectId={projectId} onError={onError} onDone={onDone} onSaved={onSaved} />
   );
 }
 
@@ -86,10 +89,12 @@ function MetaSelect({
   projectId,
   onError,
   onDone,
+  onSaved,
 }: {
   projectId: string;
   onError: OnError;
   onDone: () => void;
+  onSaved: (() => void) | undefined;
 }) {
   const t = useTranslations('integrations');
   const { toast } = useToast();
@@ -167,6 +172,7 @@ function MetaSelect({
                 return;
               }
               toast(t('source.saved'));
+              onSaved?.();
               // A saved Page reveals its forms; saved forms move on to the fields.
               if (single) {
                 setPageSaved(true);
@@ -191,10 +197,12 @@ function GoogleSelect({
   projectId,
   onError,
   onDone,
+  onSaved,
 }: {
   projectId: string;
   onError: OnError;
   onDone: () => void;
+  onSaved: (() => void) | undefined;
 }) {
   const t = useTranslations('integrations');
   const { toast } = useToast();
@@ -262,6 +270,7 @@ function GoogleSelect({
                   return;
                 }
                 toast(t('source.saved'));
+                onSaved?.();
                 onDone();
               },
             );
@@ -282,11 +291,13 @@ export function LeadSourceMapping({
   platform,
   onError,
   onDone,
+  onSaved,
 }: {
   projectId: string;
   platform: LeadSource;
   onError: OnError;
   onDone: () => void;
+  onSaved?: () => void;
 }) {
   const t = useTranslations('integrations');
   const { toast } = useToast();
@@ -353,6 +364,7 @@ export function LeadSourceMapping({
                     return;
                   }
                   toast(t('source.mapping.saved'));
+                  onSaved?.();
                   // Every form saved: the dialog has nothing left to do.
                   const next = saved.includes(f.id) ? saved : [...saved, f.id];
                   setSaved(next);

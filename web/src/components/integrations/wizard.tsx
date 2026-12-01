@@ -117,6 +117,9 @@ export function ConnectWizard({
 
   const leadSource = platform === 'meta' || platform === 'google' ? platform : null;
   const step = steps[index];
+  // Meta and Google change the hub card as they go (choices, fields): refresh its data after each save and when
+  // the dialog closes, so the card says Connected with its account at once, without a manual reload.
+  const refresh = () => router.refresh();
   const close = () => {
     if (step?.kind === 'oauth' && index !== 0) {
       setIndex(0);
@@ -128,7 +131,10 @@ export function ConnectWizard({
   return (
     <Modal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next && leadSource) refresh();
+        onOpenChange(next);
+      }}
       title={t('wizard.title', { platform: t(`platform.${platform}`) })}
       wide
     >
@@ -148,6 +154,7 @@ export function ConnectWizard({
                 projectId={projectId}
                 platform={leadSource}
                 onError={toast}
+                onSaved={refresh}
                 onDone={() => setIndex((i) => Math.min(i + 1, steps.length - 1))}
               />
             ) : (
@@ -159,7 +166,11 @@ export function ConnectWizard({
               projectId={projectId}
               platform={leadSource}
               onError={toast}
-              onDone={() => onOpenChange(false)}
+              onSaved={refresh}
+              onDone={() => {
+                refresh();
+                onOpenChange(false);
+              }}
             />
           ) : null}
           {step.kind === 'qr' ? (
