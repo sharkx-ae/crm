@@ -13,7 +13,7 @@ insert into demo_leads values
 (0, 'Imran Khan', '+971565551000', 'imran.khan@example.com', 'google', 'Off-plan Investors', '{"Budget (AED)":"900k to 1.5M","Bedrooms":"2","Preferred area":"Business Bay"}'::jsonb, 'new', null, 0, 1181, null, null, 'New'),
 (1, 'Priya Malhotra', '+971505551001', 'priya.malhotra@example.com', 'website', 'Organic: website', '{"Budget (AED)":"Under 80k a year","Bedrooms":"1","Preferred area":"JLT"}'::jsonb, 'new', null, 0, 859, null, null, 'New'),
 (2, 'Ravi Desai', '+971525551002', 'ravi.desai@example.com', 'meta', 'Off-plan Investors', '{"Budget (AED)":"900k to 1.5M","Bedrooms":"2","Preferred area":"Arjan"}'::jsonb, 'new', null, 0, 753, null, null, 'New'),
-(3, 'Dmitry Kuznetsova', '+971585551003', 'dmitry.kuznetsova@example.com', 'whatsapp', 'Organic: WhatsApp direct', '{"Budget (AED)":"Above 3M","Bedrooms":"3+","Preferred area":"Dubai Hills Estate"}'::jsonb, 'mql', null, 0, 545, 832, 27, 'Contacted'),
+(3, 'Dmitry Kuznetsova', '+971585551003', 'dmitry.kuznetsova@example.com', 'whatsapp', 'Organic: WhatsApp direct', '{"Budget (AED)":"Above 3M","Bedrooms":"3+","Preferred area":"Dubai Hills Estate"}'::jsonb, 'mql', null, 0, 545, 837, 27, 'Contacted'),
 (4, 'Alexei Smirnov', '+971545551004', 'alexei.smirnov@example.com', 'meta', 'Marina Rentals', '{"Budget (AED)":"130k to 200k a year","Bedrooms":"1","Preferred area":"Dubai Marina"}'::jsonb, 'new', null, 0, 510, null, null, 'New'),
 (5, 'Arjun Menon', '+971545551005', 'arjun.menon@example.com', 'google', 'Dubai Hills Villas', '{"Budget (AED)":"Above 3M","Bedrooms":"3+","Preferred area":"Dubai Hills Estate"}'::jsonb, 'mql', null, 1, 1288, 1440, null, 'Contacted'),
 (6, 'Olga Morozov', '+971555551006', 'olga.morozov@example.com', 'meta', 'Marina Rentals', '{"Budget (AED)":"80k to 130k a year","Bedrooms":"2","Preferred area":"Dubai Marina"}'::jsonb, 'mql', null, 1, 1234, 1440, 24, 'Contacted'),
@@ -853,7 +853,8 @@ insert into demo_tasks values
 (2, 6, 'Call back after the weekend', 144, false),
 (3, 9, 'Follow up on WhatsApp: Golden Visa question', 1296, false),
 (4, 13, 'Share three Marina options before Sunday', 1872, true);
-grant select on demo_leads, demo_msgs, demo_tasks to app_system;
+grant select, update on demo_leads to app_system;
+grant select on demo_msgs, demo_tasks to app_system;
 
 -- From here on, run exactly as the app's worker does: the system role, scoped to one client.
 set local role app_system;
@@ -879,6 +880,21 @@ delete from contacts where id in (select contact_id from demo_gone);
 delete from wa_numbers n
 where n.phone_number_id like 'demo-%' and n.phone_e164 = '+971553008812'
   and not exists (select 1 from wa_conversations c where c.number_id = n.id);
+
+-- A phone number can only be on one contact of a client. When a demo number is already taken (by a real contact),
+-- give that lead a different one in another 555 block, so the run never stops on it.
+do $$
+declare blk text; moved int := 0; n int;
+begin
+  foreach blk in array array['556', '557', '558', '559', '554', '553', '552', '551'] loop
+    update demo_leads d set phone = '+971' || substr(d.phone, 5, 2) || blk || lpad(d.i::text, 4, '0')
+    where exists (select 1 from contacts c
+                  where c.project_id = current_setting('app.project_id')::uuid and c.phone_e164 = d.phone);
+    get diagnostics n = row_count;
+    moved := moved + n;
+  end loop;
+  raise notice 'Demo numbers moved because they were already taken: %', moved;
+end $$;
 
 -- 2. The chats need a WhatsApp number: the client's own, else a demo one (no token, so the hourly probe skips it).
 insert into wa_numbers (project_id, phone_e164, label, phone_number_id, waba_id, sync_state, sync_pct, onboarded_at)

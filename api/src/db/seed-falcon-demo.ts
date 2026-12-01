@@ -535,7 +535,8 @@ create temp table demo_msgs (i int, k int, dir text, body text, after_min int) o
 ${msgRows.length > 0 ? `insert into demo_msgs values\n${msgRows.join(',\n')};` : ''}
 create temp table demo_tasks (n int, lead_i int, title text, due_min int, done boolean) on commit drop;
 ${taskRows.length > 0 ? `insert into demo_tasks values\n${taskRows.join(',\n')};` : ''}
-grant select on demo_leads, demo_msgs, demo_tasks to app_system;
+grant select, update on demo_leads to app_system;
+grant select on demo_msgs, demo_tasks to app_system;
 
 -- From here on, run exactly as the app's worker does: the system role, scoped to one client.
 set local role app_system;
@@ -561,6 +562,21 @@ delete from contacts where id in (select contact_id from demo_gone);
 delete from wa_numbers n
 where n.phone_number_id like 'demo-%' and n.phone_e164 = '${DEMO_PHONE}'
   and not exists (select 1 from wa_conversations c where c.number_id = n.id);
+
+-- A phone number can only be on one contact of a client. When a demo number is already taken (by a real contact),
+-- give that lead a different one in another 555 block, so the run never stops on it.
+do $$
+declare blk text; moved int := 0; n int;
+begin
+  foreach blk in array array['556', '557', '558', '559', '554', '553', '552', '551'] loop
+    update demo_leads d set phone = '+971' || substr(d.phone, 5, 2) || blk || lpad(d.i::text, 4, '0')
+    where exists (select 1 from contacts c
+                  where c.project_id = current_setting('app.project_id')::uuid and c.phone_e164 = d.phone);
+    get diagnostics n = row_count;
+    moved := moved + n;
+  end loop;
+  raise notice 'Demo numbers moved because they were already taken: %', moved;
+end $$;
 
 -- 2. The chats need a WhatsApp number: the client's own, else a demo one (no token, so the hourly probe skips it).
 insert into wa_numbers (project_id, phone_e164, label, phone_number_id, waba_id, sync_state, sync_pct, onboarded_at)
