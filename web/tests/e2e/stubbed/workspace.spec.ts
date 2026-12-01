@@ -124,8 +124,13 @@ test('client users: settings opens on its tab; invite, disable and enable a clie
   await row.getByRole('switch', { name: 'Disable Front Desk' }).click();
   await expect(row).toContainText('Disabled');
   // They never set a password, so enabling puts them back to Invited (as the real api does).
-  await row.getByRole('switch', { name: 'Enable Front Desk' }).click();
-  await expect(row).toContainText('Invited');
+  // The switch reads Disabled at once, but ignores a second click until the server's answer and the refreshed list
+  // arrive. Click Enable until it takes: once it has, the switch reads "Disable", so a retry never toggles it back.
+  await expect(async () => {
+    const enable = row.getByRole('switch', { name: 'Enable Front Desk' });
+    if ((await enable.count()) > 0) await enable.click();
+    await expect(row).toContainText('Invited', { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
   expect(await noSideScroll(page)).toBe(true);
 });
 
