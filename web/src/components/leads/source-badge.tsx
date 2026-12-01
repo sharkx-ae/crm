@@ -5,12 +5,12 @@ import { SOURCE_MARKS } from './source-marks.ts';
 const TILE = 22;
 
 /** A platform's mark on an app-icon tile. Decorative: the platform's name always sits next to it. */
-export function SourceMark({ source }: { source: Source }) {
+export function SourceMark({ source, size = TILE }: { source: Source; size?: number }) {
   const mark = source in SOURCE_MARKS ? SOURCE_MARKS[source as keyof typeof SOURCE_MARKS] : null;
   const style = {
-    width: TILE,
-    height: TILE,
-    borderRadius: TILE * 0.27,
+    width: size,
+    height: size,
+    borderRadius: size * 0.27,
     background: mark?.bg ?? (source === 'csv' ? '#e8e7e7' : '#1c0f0f'),
     color: mark?.fg ?? (source === 'csv' ? '#1c0f0f' : '#ffffff'),
   };

@@ -11,14 +11,15 @@ The team reads every tracked chat in one read-only inbox. A client user reads it
 - [ ] Assign and internal notes are done in the lead drawer (F4b), SHARKX only; the inbox shows neither.
 
 ## Data model / API / job changes
-- Reads wa_conversations/wa_messages through the whatsapp module's exported read functions (Alex).
-- Notes in `notes`; assignment via leads service (`lead.assign`, audit).
-- Refresh via SWR interval until F14a's events endpoint; then change_feed `message` kind.
-- Unread = inbound messages after the viewer's last open of that chat.
+- Reads wa_conversations/wa_messages through `modules/whatsapp/inbox/*` (F3c owns list/thread; F3b tables).
+- Per-user read markers in `wa_conversation_reads` (migration 0011).
+- Notes via `GET/POST /leads/:id/notes` (`chat.note`, staff); assignment via leads service (`lead.assign`).
+- Refresh: BFF poll every 5 s (`pollingSource`); F14a will add `eventsSource` for change_feed `message`/`health`/`lead`.
+- Unread = inbound after `GREATEST(marker, number.onboarded_at)`.
 
 ## Files touched
-- B (John): src/app/[locale]/(app)/p/[projectId]/inbox/*, src/components/inbox/*, src/modules/leads (notes), messages/en/inbox.json
-- A (Alex): whatsapp read exports (added in F3b)
+- Alex (full stack): `api/src/modules/whatsapp/inbox/*`, `api/src/modules/leads/notes.ts`, contracts `inbox.ts` + note shapes, web `components/inbox/*`, `lib/inbox/*`, BFF routes, `messages/en/inbox.json`, e2e stubbed inbox
+- John (one-line / support, own commits): nav `READY`, i18n `inbox` module, e2e `fake-api`/`fixtures`, lead-drawer notes section
 
 ## Dependencies
 F4b; F3b runs in parallel (build against `tests/fixtures/whatsapp` until it merges).

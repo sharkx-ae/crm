@@ -1,0 +1,516 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useCallback, useEffect, useReducer, useRef, useState, useTransition } from 'react';
+import type { InboxChatsPage, InboxSummary, InboxThreadPage } from '../../contracts/inbox.ts';
+import { cx } from '../../lib/cx.ts';
+import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
+import { inboxPollResponse } from '../../lib/inbox/poll-schema.ts';
+import { inboxReducer, inboxViewKey, initialInboxState } from '../../lib/inbox/store.ts';
+import { type InboxUrlState, inboxSearch } from '../../lib/inbox/url.ts';
+import { useInboxPoll } from '../../lib/inbox/use-inbox-poll.ts';
+import { RefreshPauseProvider, useRefreshPaused } from '../leads/refresh-pause.tsx';
+import { useToast } from '../ui/toast.tsx';
+import { ChatList } from './chat-list.tsx';
+import { ChatSearch } from './chat-search.tsx';
+import { NoNumberEmpty, SelectChatEmpty } from './empty-states.tsx';
+import { InboxBanners } from './inbox-banners.tsx';
+import { InboxTabs } from './inbox-tabs.tsx';
+import { NumberChips } from './number-chips.tsx';
+import { ThreadPane } from './thread-pane.tsx';
+
+type Initial = {
+  projectId: string;
+  url: InboxUrlState;
+  summary: InboxSummary;
+  chats: InboxChatsPage;
+  thread: InboxThreadPage | null;
+  threadMissing: boolean;
+  servedAt: string;
+};
+
+/**
+ * Client shell for the inbox: store, 5 s poll, list / thread / details, stacked views under 1100.
+ * No auto-select. Search `q` lives here only — never in the URL.
+ */
+export function InboxWorkspace(props: Initial) {
+  return (
+    <RefreshPauseProvider>
+      <Workspace {...props} />
+    </RefreshPauseProvider>
+  );
+}
+
+function isSearchTooBroad(json: unknown): boolean {
+  if (!json || typeof json !== 'object' || !('error' in json)) return false;
+  const err = (json as { error?: { details?: { issues?: { code?: string }[] } } }).error;
+  return Boolean(err?.details?.issues?.some((i) => i.code === 'search_too_broad'));
+}
+
+function Workspace({ projectId, url, summary, chats, thread, threadMissing, servedAt }: Initial) {
+  const t = useTranslations('inbox');
+  const router = useRouter();
+  const pathname = usePathname();
+  const { toast } = useToast();
+  const [pending, start] = useTransition();
+  const heldByDialog = useRefreshPaused();
+  const [pollFailing, setPollFailing] = useState(false);
+  const [searchBroad, setSearchBroad] = useState(false);
+  const failCount = useRef(0);
+  /** Once "load earlier" hits a null cursor, polls must not resurrect the Load earlier button. */
+  const threadStartReached = useRef(false);
+  const [chatsCursor, setChatsCursor] = useState<string | null>(chats.nextCursor);
+  const [messagesCursor, setMessagesCursor] = useState<string | null>(thread?.nextCursor ?? null);
+  const [loadingMoreChats, setLoadingMoreChats] = useState(false);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const [rail, setRail] = useState(true);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const listReturnRef = useRef<HTMLElement | null>(null);
+
+  const [state, dispatch] = useReducer(inboxReducer, undefined, () =>
+    inboxReducer(
+      {
+        ...initialInboxState,
+        tab: url.tab,
+        numberId: url.numberId,
+        openId: url.conversationId,
+        viewKey: inboxViewKey(url.tab, url.numberId, ''),
+      },
+      {
+        type: 'snapshot',
+        forView: inboxViewKey(url.tab, url.numberId, ''),
+        payload: {
+          servedAt,
+          summary,
+          chats,
+          ...(thread ? { thread } : {}),
+          ...(threadMissing ? { threadGone: true } : {}),
+        },
+      },
+    ),
+  );
+
+  useEffect(() => {
+    const mqRail = window.matchMedia('(min-width: 900px)');
+    const sync = () => setRail(mqRail.matches);
+    sync();
+    mqRail.addEventListener('change', sync);
+    return () => {
+      mqRail.removeEventListener('change', sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    threadStartReached.current = false;
+    dispatch({
+      type: 'view',
+      tab: url.tab,
+      numberId: url.numberId,
+      openId: url.conversationId,
+    });
+  }, [url.tab, url.numberId, url.conversationId]);
+
+  const adoptThreadCursor = useCallback((next: string | null) => {
+    if (threadStartReached.current) return;
+    setMessagesCursor(next);
+  }, []);
+
+  // Plan §12.2: after router.replace, the server re-render replaces the store snapshot.
+  // `q` is client-only — the RSC list ignores it, so under search keep the filtered chats
+  // and still apply the open-thread payload (click-to-open / ?c= must not leave an empty pane).
+  useEffect(() => {
+    const forView = inboxViewKey(url.tab, url.numberId, state.q);
+    if (state.q) {
+      if (!thread && !threadMissing) return;
+      dispatch({
+        type: 'snapshot',
+        forView,
+        payload: {
+          servedAt,
+          ...(thread ? { thread } : {}),
+          ...(threadMissing ? { threadGone: true } : {}),
+        },
+      });
+      if (thread) adoptThreadCursor(thread.nextCursor);
+      return;
+    }
+    dispatch({
+      type: 'snapshot',
+      forView,
+      payload: {
+        servedAt,
+        summary,
+        chats,
+        ...(thread ? { thread } : {}),
+        ...(threadMissing ? { threadGone: true } : {}),
+      },
+    });
+    setChatsCursor(chats.nextCursor);
+    if (thread) adoptThreadCursor(thread.nextCursor);
+  }, [
+    servedAt,
+    summary,
+    chats,
+    thread,
+    threadMissing,
+    url.tab,
+    url.numberId,
+    state.q,
+    adoptThreadCursor,
+  ]);
+
+  useEffect(() => {
+    if (url.conversationId && !url.details) headingRef.current?.focus();
+  }, [url.conversationId, url.details]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fires when the server marks the chat gone
+  useEffect(() => {
+    if (!threadMissing && !state.threadGone) return;
+    toast(t('error.gone'), { tone: 'error' });
+    start(() =>
+      router.replace(`${pathname}${inboxSearch(url, { conversationId: null })}`, {
+        scroll: false,
+      }),
+    );
+  }, [threadMissing, state.threadGone]);
+
+  const go = useCallback(
+    (change: Partial<InboxUrlState>, mode: 'replace' | 'push' = 'replace') => {
+      const href = `${pathname}${inboxSearch(url, change)}`;
+      start(() => {
+        if (mode === 'push') router.push(href, { scroll: false });
+        else router.replace(href, { scroll: false });
+      });
+    },
+    [pathname, router, url],
+  );
+
+  const pollViewRef = useRef(state.viewKey);
+
+  const body = useCallback(() => {
+    const parts: Array<'summary' | 'chats' | 'thread'> = ['summary', 'chats'];
+    if (state.openId) parts.push('thread');
+    pollViewRef.current = inboxViewKey(state.tab, state.numberId, state.q);
+    return {
+      parts,
+      tab: state.tab,
+      ...(state.numberId ? { numberId: state.numberId } : {}),
+      ...(state.q ? { q: state.q } : {}),
+      ...(state.openId ? { conversationId: state.openId } : {}),
+    };
+  }, [state.tab, state.numberId, state.q, state.openId]);
+
+  const paused = useCallback(() => pending || heldByDialog, [pending, heldByDialog]);
+
+  const post = useCallback(
+    async (payload: unknown, signal: AbortSignal) => {
+      const res = await fetch(`/api/projects/${projectId}/inbox`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal,
+        cache: 'no-store',
+      });
+      const json = await res.json().catch(() => ({}));
+      const retryAfterSec =
+        typeof json === 'object' &&
+        json &&
+        'error' in json &&
+        typeof (json as { error?: { retryAfterSec?: unknown } }).error?.retryAfterSec === 'number'
+          ? (json as { error: { retryAfterSec: number } }).error.retryAfterSec
+          : undefined;
+      return { status: res.status, retryAfterSec, json: async () => json };
+    },
+    [projectId],
+  );
+
+  const applyPoll = useCallback(
+    (data: unknown, forView: string, status: number) => {
+      if (status >= 400) {
+        if (isSearchTooBroad(data)) setSearchBroad(true);
+        return;
+      }
+      const parsed = inboxPollResponse.safeParse(data);
+      if (!parsed.success) {
+        failCount.current += 1;
+        if (failCount.current >= 3) setPollFailing(true);
+        return;
+      }
+      failCount.current = 0;
+      setPollFailing(false);
+      setSearchBroad(false);
+      if (parsed.data.chats) setChatsCursor(parsed.data.chats.nextCursor);
+      if (parsed.data.thread) adoptThreadCursor(parsed.data.thread.nextCursor);
+      dispatch({ type: 'snapshot', payload: parsed.data, forView });
+    },
+    [adoptThreadCursor],
+  );
+
+  const onData = useCallback(
+    (data: unknown) => {
+      applyPoll(data, pollViewRef.current, 200);
+    },
+    [applyPoll],
+  );
+
+  useInboxPoll({ projectId, body, paused, post, onData });
+
+  // Open-chat: fetch the thread immediately (RSC can lag under load; search skips the full list snapshot).
+  const openFetchRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!state.openId || state.messages.length > 0) {
+      if (!state.openId) openFetchRef.current = null;
+      return;
+    }
+    if (openFetchRef.current === state.openId) return;
+    openFetchRef.current = state.openId;
+    const forView = state.viewKey;
+    const openId = state.openId;
+    void post(
+      {
+        parts: ['thread'],
+        tab: state.tab,
+        ...(state.numberId ? { numberId: state.numberId } : {}),
+        ...(state.q ? { q: state.q } : {}),
+        conversationId: openId,
+      },
+      new AbortController().signal,
+    ).then(async (res) => {
+      applyPoll(await res.json(), forView, res.status);
+    });
+  }, [
+    state.openId,
+    state.messages.length,
+    state.viewKey,
+    state.tab,
+    state.numberId,
+    state.q,
+    post,
+    applyPoll,
+  ]);
+
+  // When the list filter changes while a search is active, the RSC cannot refill — poll once per viewKey.
+  const searchFetchRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!state.listLoading || !state.q) {
+      if (!state.listLoading) searchFetchRef.current = null;
+      return;
+    }
+    if (searchFetchRef.current === state.viewKey) return;
+    searchFetchRef.current = state.viewKey;
+    const forView = state.viewKey;
+    const parts: Array<'summary' | 'chats' | 'thread'> = ['summary', 'chats'];
+    if (state.openId) parts.push('thread');
+    void post(
+      {
+        parts,
+        tab: state.tab,
+        ...(state.numberId ? { numberId: state.numberId } : {}),
+        q: state.q,
+        ...(state.openId ? { conversationId: state.openId } : {}),
+      },
+      new AbortController().signal,
+    ).then(async (res) => {
+      applyPoll(await res.json(), forView, res.status);
+    });
+  }, [
+    state.listLoading,
+    state.viewKey,
+    state.q,
+    state.tab,
+    state.numberId,
+    state.openId,
+    post,
+    applyPoll,
+  ]);
+
+  const setQ = useCallback(
+    (q: string) => {
+      setSearchBroad(false);
+      const forView = inboxViewKey(state.tab, state.numberId, q);
+      dispatch({ type: 'view', q });
+      if (!q) return; // clearing: RSC snapshot effect refills when q becomes ''.
+      const parts: Array<'chats' | 'thread'> = state.openId ? ['chats', 'thread'] : ['chats'];
+      void post(
+        {
+          parts,
+          tab: state.tab,
+          ...(state.numberId ? { numberId: state.numberId } : {}),
+          q,
+          ...(state.openId ? { conversationId: state.openId } : {}),
+        },
+        new AbortController().signal,
+      ).then(async (res) => {
+        applyPoll(await res.json(), forView, res.status);
+      });
+    },
+    [post, applyPoll, state.tab, state.numberId, state.openId],
+  );
+
+  const loadMoreChats = useCallback(async () => {
+    if (!chatsCursor || loadingMoreChats) return;
+    setLoadingMoreChats(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/inbox/more`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'chats',
+          cursor: chatsCursor,
+          tab: state.tab,
+          ...(state.numberId ? { numberId: state.numberId } : {}),
+          ...(state.q ? { q: state.q } : {}),
+        }),
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const parsed = inboxPollResponse.safeParse(await res.json());
+      if (!parsed.success || !parsed.data.chats) return;
+      setChatsCursor(parsed.data.chats.nextCursor);
+      dispatch({ type: 'older-chats', page: parsed.data.chats });
+    } finally {
+      setLoadingMoreChats(false);
+    }
+  }, [chatsCursor, loadingMoreChats, projectId, state.tab, state.numberId, state.q]);
+
+  const loadEarlierMessages = useCallback(async () => {
+    if (!messagesCursor || !state.openId || loadingEarlier) return;
+    setLoadingEarlier(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/inbox/more`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'messages',
+          cursor: messagesCursor,
+          conversationId: state.openId,
+        }),
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const parsed = inboxPollResponse.safeParse(await res.json());
+      if (!parsed.success || !parsed.data.thread) return;
+      if (parsed.data.thread.nextCursor === null) threadStartReached.current = true;
+      setMessagesCursor(parsed.data.thread.nextCursor);
+      dispatch({ type: 'older-messages', page: parsed.data.thread });
+    } finally {
+      setLoadingEarlier(false);
+    }
+  }, [messagesCursor, state.openId, loadingEarlier, projectId]);
+
+  const numbers = state.summary?.numbers ?? summary.numbers;
+  const unreadForTab =
+    state.numberId == null
+      ? (state.summary?.unreadChats ?? summary.unreadChats)
+      : (numbers.find((n) => n.id === state.numberId)?.unreadChats ?? 0);
+  const hasNumbers = numbers.length > 0;
+  const filtered = Boolean(state.q || state.numberId);
+  const openChat =
+    state.chats.find((c) => c.conversationId === state.openId) ?? thread?.chat ?? null;
+  const openNumber = openChat ? (numbers.find((n) => n.id === openChat.numberId) ?? null) : null;
+
+  const threadOpen = Boolean(url.conversationId);
+
+  const showListPane = rail || !threadOpen;
+  const showThreadPane = threadOpen || rail;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <InboxBanners summary={state.summary ?? summary} projectId={projectId} />
+      {pollFailing ? (
+        <p className="text-label text-sx-muted" role="status">
+          {t('error.refresh')}
+        </p>
+      ) : null}
+
+      {!hasNumbers ? (
+        <NoNumberEmpty projectId={projectId} />
+      ) : (
+        // The wrapper takes the free height of the screen; the panel is pinned inside it, so a long chat list scrolls in
+        // its own pane and never makes the page grow.
+        <div className="relative min-h-[480px] flex-1">
+          <div
+            className={cx(
+              'absolute inset-0 grid overflow-hidden rounded-card border border-sx-border bg-sx-paper shadow-sx',
+              'grid-rows-[minmax(0,1fr)]',
+              'grid-cols-1 rail:grid-cols-[340px_minmax(0,1fr)]',
+            )}
+          >
+            {showListPane ? (
+              <section className="flex min-h-0 flex-col border-sx-border rail:border-e">
+                <InboxTabs
+                  tab={state.tab}
+                  unreadCount={unreadForTab}
+                  onChange={(tab) => go({ tab, conversationId: null })}
+                />
+                <NumberChips
+                  numbers={numbers}
+                  selectedId={state.numberId}
+                  onSelect={(numberId) => go({ numberId, conversationId: null })}
+                />
+                <ChatSearch
+                  value={state.q}
+                  onChange={setQ}
+                  broad={searchBroad}
+                  onClearBroad={() => {
+                    setSearchBroad(false);
+                    setQ('');
+                  }}
+                />
+                <ChatList
+                  chats={state.chats}
+                  openId={state.openId}
+                  tab={state.tab}
+                  filtered={filtered}
+                  hasNumbers={hasNumbers}
+                  loading={state.listLoading}
+                  nextCursor={chatsCursor}
+                  loadingMore={loadingMoreChats}
+                  onOpen={(conversationId) => {
+                    listReturnRef.current =
+                      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                    go({ conversationId }, 'push');
+                  }}
+                  onLoadMore={() => void loadMoreChats()}
+                  onClearFilters={() => {
+                    setQ('');
+                    go({ numberId: null });
+                  }}
+                />
+              </section>
+            ) : null}
+
+            {showThreadPane ? (
+              <section className="flex min-h-0 flex-col ">
+                {openChat ? (
+                  <ThreadPane
+                    projectId={projectId}
+                    chat={openChat}
+                    messages={state.messages}
+                    number={openNumber}
+                    nextCursor={messagesCursor}
+                    loadingEarlier={loadingEarlier}
+                    showBack={!rail}
+                    onBack={() => {
+                      go({ conversationId: null }, 'replace');
+                      queueMicrotask(() => listReturnRef.current?.focus());
+                    }}
+                    onLoadEarlier={() => void loadEarlierMessages()}
+                    onMarkedRead={() =>
+                      dispatch({ type: 'read', conversationId: openChat.conversationId })
+                    }
+                    headingRef={headingRef}
+                  />
+                ) : (
+                  <div className="flex flex-1 items-center justify-center p-6">
+                    <SelectChatEmpty />
+                  </div>
+                )}
+              </section>
+            ) : null}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

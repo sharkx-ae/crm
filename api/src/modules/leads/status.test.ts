@@ -10,6 +10,8 @@ import { CLIENTS, REASONS } from '../../db/seed/data.ts';
 import { seed } from '../../db/seed.ts';
 import { setEmailTransport } from '../../lib/email/index.ts';
 import { routeSpecs } from '../../lib/http/route.ts';
+import { withSystem } from '../../lib/tenant/index.ts';
+import { changeStatus } from './status.ts';
 
 // POST /leads/:id/status (F4b S6). Mappings are inserted here: the seed has none (D9).
 
@@ -299,5 +301,30 @@ describe('route declaration', () => {
       projectId: p,
     });
     expect(spec.audit).toBe('one');
+  });
+});
+
+describe('a mark is one transaction (F10b)', () => {
+  it('a failure after the mark writes rolls back status, event, audit, outbox and change feed together', async () => {
+    await setMappings(project.lum as string, [{ status: 'sql', meta: 'QualifiedLead' }]);
+    const id = await newLead();
+    const boom = new Error('boom');
+    let queued = 0;
+    await expect(
+      withSystem(project.lum as string, async (tx) => {
+        const out = await changeStatus(tx, id, 'sql', undefined, {
+          kind: 'client',
+          id: clientUserId,
+        });
+        queued = out.noop ? 0 : out.outboxQueued;
+        throw boom;
+      }),
+    ).rejects.toBe(boom);
+    expect(queued).toBe(1);
+    expect(await state(id)).toMatchObject({ status: 'new', status_seq: 0, reason: null });
+    expect(await events(id)).toEqual([]);
+    expect(await auditRows(id)).toEqual([]);
+    expect(await outbox(id)).toEqual([]);
+    expect(await feed(id)).toBe(0);
   });
 });

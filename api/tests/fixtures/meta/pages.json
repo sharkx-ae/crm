@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "id": "100000000000001",
+      "name": "Lumiere Aesthetics",
+      "access_token": "EAAFIXTUREpageTOKENone0123456789"
+    },
+    {
+      "id": "100000000000002",
+      "name": "Lumiere Studio",
+      "access_token": "EAAFIXTUREpageTOKENtwo0123456789"
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { cookies, headers } from 'next/headers';
 import type { z } from 'zod';
 import { errorBody } from '../../contracts/common.ts';
 import { getWebEnv } from '../env.ts';
-import { clientIp, sessionCookieName } from '../security.ts';
+import { clientIp, deviceCookieName, sessionCookieName } from '../security.ts';
 import { ApiError } from './error.ts';
 
 export { ApiError };
@@ -27,10 +27,12 @@ export type ApiDeps = {
   fetch: typeof fetch;
   requestId: string;
   sessionToken?: string;
+  /** The trusted-device cookie, sent only on sign-in so the api can skip the emailed code. */
+  deviceToken?: string;
   ip?: string;
 };
 
-export type ApiInit = { method?: string; body?: unknown; timeoutMs?: number };
+export type ApiInit = { method?: string; body?: unknown; text?: string; timeoutMs?: number };
 
 /** The transport, free of Next so it can be tested: headers, JSON, typed errors. */
 export async function callApi<S extends z.ZodType>(
@@ -44,15 +46,22 @@ export async function callApi<S extends z.ZodType>(
     'x-request-id': deps.requestId,
   };
   if (deps.sessionToken) headers['x-session-token'] = deps.sessionToken;
+  if (deps.deviceToken) headers['x-device-token'] = deps.deviceToken;
   if (deps.ip) headers['x-client-ip'] = deps.ip;
-  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  if (init.text !== undefined) headers['content-type'] = 'text/plain; charset=utf-8';
+  else if (init.body !== undefined) headers['content-type'] = 'application/json';
 
   let res: Response;
   try {
     res = await deps.fetch(new URL(path, deps.apiUrl), {
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body:
+        init.text !== undefined
+          ? init.text
+          : init.body === undefined
+            ? undefined
+            : JSON.stringify(init.body),
       cache: 'no-store',
       signal: AbortSignal.timeout(init.timeoutMs ?? 15_000),
     });
@@ -77,6 +86,8 @@ export type ApiCallInit = ApiInit & {
   session?: 'forward' | 'none';
   /** A token just received from the api, before it is in a cookie. Wins over `session`. */
   token?: string;
+  /** Forward the trusted-device cookie (sign-in only). */
+  device?: boolean;
 };
 
 /** `callApi` with the environment, the visitor's cookie, address and request id filled in. */
@@ -91,6 +102,9 @@ export async function apiCall<S extends z.ZodType>(
   if (!sessionToken && init.session !== 'none') {
     sessionToken = (await cookies()).get(sessionCookieName(env.APP_ENV))?.value;
   }
+  const deviceToken = init.device
+    ? (await cookies()).get(deviceCookieName(env.APP_ENV))?.value
+    : undefined;
   return callApi(
     {
       apiUrl: env.API_URL,
@@ -98,6 +112,7 @@ export async function apiCall<S extends z.ZodType>(
       fetch,
       requestId: h.get('x-request-id') ?? randomUUID(),
       sessionToken,
+      deviceToken,
       ip: clientIp(h),
     },
     schema,

@@ -8,11 +8,15 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 - Change 2026-11-23 (additive, web plan F2 §5.1): action `agency.read` (staff; Clients home and agency totals); new files `projects.ts`, `leads.ts`, `contacts.ts`, `reports.ts` (web-facing request/response shapes; responses for staff and client carry a `view`, the client shape is the strict `clientLeadKeys` allowlist); `clientChangeKinds` in `common.ts`; `knownAuditActions` += `project.created, project.updated, lead.created, lead.merged, lead.status_changed, lead.assigned, lead.exported, form.mapping_saved`. `projects.business_hours` becomes seven `{ day, open, from, to }` entries (migration 0003, F4a).
 - Change 2026-11-25 (additive, F4b decision D8): `leads.ts` adds `projectScope` (`{ projectId }`, the query of `GET /leads/:id` and `GET /contacts/:id`) and `owners` (`{ id, name, active }`) on the staff `leadsPage`; `contacts.ts` adds `contactsQuery` (`projectId, q?, limit`).
 - Change 2026-11-26 (UI polish, replaces F4b decision D3 "Show 20 more"): `common.ts` adds `PAGE_SIZES`, `pageNumber` and `pageSize`; `leadsQuery` and `contactsQuery` gain `page` (1-based, default 1) and `limit` becomes the page size, one of 10, 20, 50, 100 (default 20; anything else is `VALIDATION`). `total` stays on both pages. The export is unchanged (whole filtered set).
+- Change 2026-11-27 (additive, F3a): `common.ts` adds `waSyncState` (`none|syncing|done|missed`, moved out of `db/schema/enums.ts`, which now reads it from the contract); new `whatsapp.ts` (`metaId`, `waSignupEvent`, `waConnectRequest`, `waNumber`, `waNumbersResponse`, `waConnectResponse`); `knownAuditActions` += `integration.connected` (one row per connect; `entity: integration`; `meta: { platform, numberIds, reconnect }`, no phone numbers or Meta ids). DB (migration 0005): `wa_numbers.phone_number_id` and `waba_id` NOT NULL (`phone_number_id` unique), `wa_numbers.onboarded_at`, `integration_tokens.account_ref` NOT NULL with unique `(integration_id, account_ref)`.
+- Change 2026-11-28 (additive, F3b, commit `e983ae5`; tell John before pushing): `waSyncState` adds `declined`. `recordMessage` returns `leadId` nullable — null for a history import and for a business-first chat; only `origin: customer` with no open lead calls `ingestLead`. `origin` is the mode (`customer` live inbound, `app` a message sent from the Business app, `history` backfill). `waNumber` gains `health`, `healthReason`, `needsReconnect`; new strict inbox shapes `waChatSummary`, `waChatMessage`, `waChatsPage`, `waThreadPage` (no owner, stage, notes, wamid or WABA id). `knownAuditActions` += `wa_number.sync_changed`, `wa_number.health_changed` (system actor; meta is ids and from/to/reason, never a phone). `jobs.ts` adds `meta.sweep` (`{}`); `wa.history.sync` keeps optional `cursor`, reserved and unused. Adapter `health` and `refresh` take `{ projectId, integrationId }`. DB (migration 0009): see §3.
+- Change 2026-11-29 (additive, F3c): new `inbox.ts` — `inboxChat` (extends `waChatSummary` with `contactPhoneDisplay`, `unreadCount`), `inboxNumber`, `inboxSummary`, `inboxChatsPage`, `inboxThreadPage`, `markChatReadRequest/Response`. Api routes: `GET /projects/:projectId/inbox/summary|chats`, `GET …/chats/:id/messages`, `POST …/chats/:id/read` (`chat.read`, audit `none`). BFF: `POST /api/projects/:projectId/inbox` and `…/more`. `leads.ts` += `leadNote`, `leadNotesResponse`, `addNoteRequest/Response`; routes `GET|POST /leads/:id/notes` (`chat.note`, staff); `knownAuditActions` += `lead.note_added` (meta `{ noteId }` only). DB migration 0011: `wa_conversation_reads` (`client_access write`, own rows).
 - Notation: `?` = optional, `uuid`, `iso` = ISO-8601 UTC string, `e164` = `+9715…`.
 
 ## 1 Session and permissions
 - `Session { userId: uuid, role: super_admin|manager|client, projectIds: uuid[], locale: en|ar|fr, stage: active|pending_2fa }`
 - `can(session, action, projectId?) → boolean`. Super admin and manager: every project. Client: only `projectIds` (one client). `pending_2fa` → always false.
+- There is no per-manager client assignment and none is planned: `projects` has no manager column and `project_members` holds client users only. A manager's `projectIds` is always `[]` and is never consulted for staff.
 - Roles do not nest: each action lists its allowed roles (`actionRoles` in `api/src/contracts/session.ts`, replacing `actionMinRole`).
 - `can()` lives in the contracts (pure, no imports but types), so web (UX: hide, refuse early) and api (enforcement) run the same table. A client asking about another client's project gets 404, not 403.
 - **Contracts 2.0.0** (breaking vs 1.0.0): `role` = super_admin|manager|client; `changeKind` loses `link`; `actionMinRole` replaced by `actionRoles` + `can()`. Additive: `auth.ts` (sign-in, code, reset, invite, user shapes), `audit.ts` (query, entry, page, `knownAuditActions`), `errorBody`, `email`, `password`, `opaqueToken`, `emailTemplate`. Each module appends its own audit actions in an additive `contracts:` commit.
@@ -47,10 +51,10 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | audit_log | at, actor_kind, actor_id, project_id?, action, entity, entity_id, meta jsonb (INSERT-only) | A |
 | rate_limits, error_log | key/window/count · fingerprint, message, context | A |
 | integrations | project_id, platform, status (health), mode, account_label, last_data_at, note | A |
-| integration_tokens | integration_id, enc_value, key_id, expires_at | A |
-| webhook_events | provider, external_id (unique pair), project_id?, payload jsonb, processed_at, error | A |
-| wa_numbers | project_id, phone_e164, label, phone_number_id, waba_id, sync_state none/syncing/done/missed, sync_pct | A |
-| wa_conversations | project_id, number_id, contact_id, last_message_at | A |
+| integration_tokens | integration_id, account_ref (WABA id), enc_value, key_id, expires_at; unique(integration_id, account_ref) | A |
+| webhook_events | provider, external_id (unique pair), project_id?, payload jsonb, processed_at, error, claimed_at (lease), swept_at, sweep_count (default 0) | A |
+| wa_numbers | project_id, phone_e164 (unique), label, phone_number_id (unique, webhook routing key), waba_id, onboarded_at, sync_state none/syncing/done/missed/declined, sync_pct, health (default connected), health_reason, health_at, sync_contacts_at, sync_history_at, sync_attempt_at, sync_last_chunk_at | A |
+| wa_conversations | project_id, number_id, contact_id, last_message_at, last_inbound_at, last_outbound_at | A |
 | wa_messages | project_id, conversation_id, wa_message_id (unique), direction, origin, type, text?, ts | A |
 | conversion_mappings | project_id, status, meta_event, google_event, enabled | A |
 | conversion_events | project_id, lead_id, status, status_seq, platform meta/google, state, attempts, last_error, sent_at; unique(lead_id, status_seq, platform) | A |
@@ -60,7 +64,8 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | contacts | project_id, name?, phone_e164?, email?; unique(project_id, phone_e164) | B |
 | leads | project_id, contact_id, source, external_id?, form_id?, campaign?, answers jsonb, attribution jsonb, status, status_seq, reason?, stage_id, owner_id?, is_test, first_reply_at?; unique(project_id, source, external_id) | B |
 | lead_events | project_id, lead_id, kind, data jsonb, actor_kind, actor_id?, at | B |
-| lead_forms | project_id, integration_id, external_form_id, name, mapping jsonb | B |
+| lead_forms | project_id, integration_id, external_form_id, name, mapping jsonb, origins text[] | B |
+| csv_imports | project_id, status, headers, mapping, rows, cursor, summary, error | B |
 | notes, tasks | lead_id, author_id, text · lead_id?, assignee_id, title, due_at, done_at? | B |
 | qualification_settings | project_id, mql_definition, sql_definition, reasons text[] | B |
 | automation_rules | project_id, trigger, conditions jsonb, actions jsonb, enabled, run_count | B |
@@ -70,38 +75,42 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 - **`ingestLead(input) → { leadId, contactId, created, merged }`** (owner B; called by A adapters inside `withSystem(projectId)`)
   - input: `projectId, source, externalId?, formId?, campaign?, name?, phone?, email?, answers: {question: answer}, attribution?: {fbclid?, gclid?, utm_source?, utm_medium?, utm_campaign?, utm_term?, utm_content?, adId?}, receivedAt: iso, isTest?`
   - Idempotent on `(projectId, source, externalId)`. Writes lead_events, audit_log, change_feed in one transaction.
-- **`recordMessage(input) → { messageId, duplicate, leadId }`** (owner A; calls `ingestLead` with source whatsapp for unknown numbers)
-  - input: `projectId, numberId, waMessageId, direction, customerPhone: e164, ts: iso, type: msgType, text?, origin`
+- **`recordMessage(input) → { messageId, duplicate, leadId }`** (owner A). `leadId` is null for a history import and for a business-first chat. Only `origin: customer` with no open lead calls `ingestLead` (source whatsapp).
+  - input: `projectId, numberId, waMessageId, direction, customerPhone: e164, ts: iso, type: msgType, text?, origin` where `origin` is the mode: `customer` (live inbound), `app` (sent from the Business app), `history` (backfill). History never creates a lead.
 - **`changeStatus(leadId, to, reason?, by) → statusChanged`** (owner B). `statusChanged = { leadId, projectId, from, to, statusSeq, reason?, by: {kind: actorKind, id?}, at }`. Same transaction: lead_events + audit_log + one `conversion_events` row (state pending) per enabled mapping + change_feed. Not qualified requires `reason`. `by.kind` is `client` when the actor has the client role (id = userId), `user` for staff.
 - **`emitChange(kind, projectId, refId)`** (owner A, `lib/tenant`): inserts change_feed in the caller's transaction.
 - **`notify({ projectId, userIds | role, kind, refId, email? })`** (owner B, notifications): creates notifications rows; `email` true for alert kinds.
-- **Adapter** (owner A, `modules/integrations/<platform>`): `{ platform, connectDescriptor: { steps: [{ kind: oauth|select|mapping|qr|snippet|upload, labelKey }] }, handleWebhook?(request), poll?(integrationId), health(integrationId) → { status: health, note? }, refresh?(integrationId) }`
+- **Adapter** (owner A, `modules/integrations/<platform>`): `{ platform, connectDescriptor: { steps: [{ kind: oauth|select|mapping|qr|snippet|upload, labelKey }] }, handleWebhook?(request), poll?(integrationId), health?({ projectId, integrationId }) → { status: health, note? }, refresh?({ projectId, integrationId }) → { status: health, note? } }`. WhatsApp's `health` is a database read (worst number, plus token expiry). `refresh` is the Graph probe, about once an hour, and it skips when `mode` is not `live` or there is no token. Both take the project id because the integration row is tenant-scoped.
 - **Wizard actions** (A, consumed by B's wizard): `startConnect(platform, projectId) → redirectUrl | qrSession`, `listChoices(integrationId) → [{id, label, kind: account|page|form|number}]`, `saveChoices(integrationId, ids[])`. Mapping is saved via B's `saveFormMapping(formId, mapping)`.
 
 ## 5 Jobs (pg-boss; producer → consumer owner)
 | Job | Payload | Producer | Consumer |
 |---|---|---|---|
-| webhook.process | { webhookEventId } | webhook routes (A) | A |
-| wa.history.sync | { numberId, cursor? } | WhatsApp onboarding (A) | A |
-| conversion.send | { conversionEventId } | changeStatus (B) | A |
+| webhook.process | { webhookEventId } | webhook routes (A) | A. Skips a row already processed. A retry that pg-boss drops is recovered by `meta.sweep`. |
+| wa.history.sync | { numberId, cursor? } | WhatsApp connect, after commit (A) | A. `cursor` is reserved and unused: Meta pushes the chunks after one request. The 24 h limit is on sending that request, not on the chunks finishing. |
+| meta.sweep | {} (cron every 5 min) | worker (A) | A. Re-queues unprocessed Meta webhook rows and watches stalled history syncs. |
+| conversion.send | { conversionEventId, projectId } | markLead after commit, and `conversion.sweep` (F11a) | A |
+| conversion.sweep | {} (cron every minute) | worker (A) | A. Re-queues pending Meta rows older than 30 s and retrying rows silent for 30 min. |
 | integration.health | {} (cron 5 min) | worker (A) | A |
 | automation.timer | { ruleId, leadId, kind: no_reply\|unreviewed } | leads/automation (B) | B |
-| task.reminder | { taskId } | tasks (B) | B |
+| task.reminder | { taskId, projectId } | tasks (B) | B |
 | email.send | { to, template, locale, data } | any | A |
 | csv.import | { projectId, uploadId, mapping } | CSV modal (B UI → A action) | A |
 | maintenance | {} (cron daily) | worker (A) | A |
 
 ## 6 HTTP routes
-- **api public** (owner A): `GET|POST /webhooks/meta` (WhatsApp + Lead Ads, signature) · `POST /webhooks/{google,tiktok,linkedin,snapchat}` · `POST /forms/:key` (rate-limited) · `GET /oauth/:platform/callback` · `GET /health` → `{ status, service, version, checks: { db, queue, integrations }, lastWebhookAt }`
+- **api public** (owner A): `GET|POST /webhooks/meta` (WhatsApp + Lead Ads; GET = verify-token handshake, POST = `X-Hub-Signature-256` over the raw body, 401 and nothing stored on a bad one; both 404 while the Meta variables are unset) · `POST /webhooks/{google,tiktok,linkedin,snapchat}` · `GET /oauth/:platform/callback` · `GET /health` → `{ status, service, version, checks: { db, queue, integrations }, lastWebhookAt }`
+- **api anon, only through web** (owner A): `POST /forms/:key` is `access: anon` (internal token required, so a direct call is 404). The browser posts to web `POST /api/forms/:key`, which always answers 204 and forwards the raw body. Rejections and successes are the same `{ ok: true }` on the api.
 - **api internal** (called only by web, user session token forwarded): one route group per module; shapes in `api/src/contracts`. Every non-public route requires `x-internal-token` = `INTERNAL_API_TOKEN` (a wrong or missing token answers 404) and is registered through `defineRoute` with an access level (`anon` | `pending` | `session`), a `can()` action and an `audit` declaration. Web also sends `x-session-token`, `x-client-ip` (trusted only after the token check) and `x-request-id`. Every error is `errorBody` `{ error: { code, details?, retryAfterSec? } }`.
   - Auth (owner A): `POST /auth/login` · `POST /auth/code/verify` · `POST /auth/code/send` · `POST /auth/logout` · `GET|PATCH /me` · `POST /auth/reset/request` · `POST /auth/reset/confirm` · `POST /auth/invite/inspect` (a POST so a raw token never sits in an api URL) · `POST /auth/invite/accept`.
   - Users (owner A, called by John's F2b and F10a screens): `POST /users/invite` (manager: `user.manage`; client user: `clientuser.manage` on its project) · `GET /users?kind=manager|client[&projectId]` · `POST /users/:id/status`.
+  - WhatsApp (owner A, F3a; `integration.manage` on the project, so a client user connects its own numbers): `GET /projects/:projectId/whatsapp/numbers` → `waNumbersResponse` · `POST /projects/:projectId/whatsapp/connect` (`waConnectRequest`, one `integration.connected` audit row) → `waConnectResponse`. Failures are `INTEGRATION_ERROR` 502 or `CONFLICT` 409 with `details.reason` ∈ `not_configured, qr_only, code_expired, waba_mismatch, no_number, subscribe_failed, graph_unavailable, number_taken`; the web maps each to a plain-words message (`integrations.whatsapp.reasons.*`).
   - Audit (owner A, viewer is F1e by John): `GET /audit` (`audit.read`, super admin only; filters userId, action, projectId, from, to; keyset cursor).
-- **web BFF** (owner B unless noted): `GET /api/events?since=<cursor>` → `{ cursor, changes: [{ kind: changeKind, projectId, id }] }` (proxies the api) · `GET /api/health` (web + api + db) · `GET /api/export/[kind]` (kind: leads; scoped to the caller's role and projects; excludes is_test)
+- **web BFF** (owner B unless noted): `GET /api/events?since=<cursor>` → `{ cursor, changes: [{ kind: changeKind, projectId, id }] }` (proxies the api) · `GET /api/health` (web + api + db) · `GET /api/export/[kind]` (kind: leads; scoped to the caller's role and projects; excludes is_test) · `POST /api/forms/[key]` (always 204; no session) · `GET /api/notifications` (bell poll, 30 s) · `POST /api/projects/[projectId]/csv-imports` (raw CSV text, 5 MiB)
 
 ## 7 Errors
 `AppError(code, status)`: UNAUTHENTICATED 401, FORBIDDEN 403, NOT_FOUND 404, CONFLICT 409, VALIDATION 422, RATE_LIMITED 429, INTEGRATION_ERROR 502, INTERNAL 500. Message keys `errors.<code>` in every locale.
 
 ## 8 Fixtures
-- `tests/fixtures/<platform>/*.json`: recorded webhook/API payloads (Alex). John's UI uses them before integrations land.
+- `tests/fixtures/<platform>/*.json`: recorded webhook/API payloads (Alex). John's UI uses them before integrations land. Hub, website and CSV fixtures under `web/tests/fixtures/hub` and `api/tests/fixtures` that are not labeled as recordings are hand-built.
 - Seed set (John, F4a): mockup's 5 clients, ~64 leads, chats; a super admin, two managers, one client user per client.

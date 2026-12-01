@@ -6,6 +6,7 @@ Leads are routed automatically, slow replies raise alerts, and simple when/then 
 
 ## Acceptance criteria
 - [ ] Auto-assignment (round-robin) configurable per client.
+  - Round-robin assigns **leads** to managers. It never restricts which clients a manager may open: every manager sees every client.
 - [ ] Response-time alert: no reply in N min (default 15, set per client in Automation) during business hours → notify the lead's owner (a manager; bell + email).
 - [ ] Simple rules: when (new lead from source, no reply N min, client marks status, unreviewed N h) → then (assign, notify, create task, move stage); enable/disable; run count.
 - [ ] Business hours per client drive the timers.

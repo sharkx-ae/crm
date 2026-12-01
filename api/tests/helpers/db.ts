@@ -81,13 +81,22 @@ export async function seedProject(clientId: string, staffId: string): Promise<Se
       externalFormId: randomUUID(),
       name: 'Form',
     });
-    await tx
-      .insert(s.integrationTokens)
-      .values({ projectId, integrationId: integration.id, encValue: 'enc', keyId: 'k1' });
+    await tx.insert(s.integrationTokens).values({
+      projectId,
+      integrationId: integration.id,
+      accountRef: `waba-${randomUUID()}`,
+      encValue: 'enc',
+      keyId: 'k1',
+    });
     const number = first(
       await tx
         .insert(s.waNumbers)
-        .values({ projectId, phoneE164: `+9714${digits(8)}` })
+        .values({
+          projectId,
+          phoneE164: `+9714${digits(8)}`,
+          phoneNumberId: `pn-${randomUUID()}`,
+          wabaId: `waba-${randomUUID()}`,
+        })
         .returning({ id: s.waNumbers.id }),
     );
     const conversation = first(
@@ -103,6 +112,17 @@ export async function seedProject(clientId: string, staffId: string): Promise<Se
       direction: 'in',
       origin: 'customer',
       ts: new Date(),
+    });
+    await tx.insert(s.waPendingNames).values({
+      projectId,
+      phoneE164: `+9715${digits(8)}`,
+      name: 'Remembered',
+    });
+    await tx.insert(s.waConversationReads).values({
+      projectId,
+      conversationId: conversation.id,
+      userId: clientId,
+      lastReadAt: new Date(),
     });
     await tx.insert(s.qualificationSettings).values({ projectId });
     await tx.insert(s.automationRules).values({ projectId, trigger: 'lead.created' });

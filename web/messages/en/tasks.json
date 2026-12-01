@@ -1,0 +1,58 @@
+{
+  "list": {
+    "label": "Tasks",
+    "tabs": "Task status",
+    "open": "Open",
+    "done": "Done",
+    "add": "New task",
+    "emptyOpen": "No open tasks",
+    "emptyOpenBody": "Create a task to remember a follow-up.",
+    "emptyDone": "No completed tasks yet",
+    "col": {
+      "task": "Task",
+      "lead": "Lead",
+      "owner": "Owner",
+      "dueDate": "Due date",
+      "dueTime": "Due time",
+      "completed": "Completed",
+      "action": "Action"
+    },
+    "unassigned": "Unassigned",
+    "noLead": "No lead",
+    "noDue": "No due date",
+    "overdue": "Overdue",
+    "doneAt": "Done {when}",
+    "markDone": "Mark done",
+    "markedDone": "Marked done",
+    "edit": "Edit",
+    "editFor": "Edit: {title}",
+    "markDoneFor": "Mark done: {title}",
+    "zone": "Times are in {zone}."
+  },
+  "form": {
+    "title": "New task",
+    "editTitle": "Edit task",
+    "forLead": "Follow-up for this lead.",
+    "name": "Task",
+    "namePlaceholder": "Call back about the quote",
+    "assignee": "Assignee",
+    "assigneePlaceholder": "Choose a teammate",
+    "due": "Due",
+    "dueHint": "In the client's time zone ({zone}).",
+    "save": "Create task",
+    "saveEdit": "Save changes",
+    "saving": "Saving...",
+    "cancel": "Cancel"
+  },
+  "toast": {
+    "created": "Task created",
+    "updated": "Task updated",
+    "done": "Task marked done",
+    "assignee": "That person can no longer take tasks. Choose someone else."
+  },
+  "drawer": {
+    "title": "Tasks",
+    "none": "No tasks for this lead.",
+    "add": "Add task"
+  }
+}

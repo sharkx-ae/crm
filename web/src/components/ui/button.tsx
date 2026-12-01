@@ -3,21 +3,23 @@ import type { ButtonHTMLAttributes } from 'react';
 import { cx } from '../../lib/cx.ts';
 import { Icon, type IconName } from './icons.tsx';
 
-// One primary (red) button per view; everything else is secondary (black outline) or ghost. The default is
-// secondary so a forgotten prop never adds a second red button.
+// The sharkx.ae button, scaled for an app: 1px ink outline, 5px corners, uppercase with slightly tight tracking (-0.01em: the site's -0.05em is for 18px text), and a hover that
+// fills ink over 0.25s. One primary (red) button per view; everything else is secondary (ink outline) or ghost. The
+// default is secondary so a forgotten prop never adds a second red button. Arabic keeps its normal tracking (negative
+// tracking breaks the joined letters).
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 export type ButtonSize = 'md' | 'sm';
 
 const BASE =
-  'focus-ring inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap border font-label no-underline transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45';
+  'focus-ring inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap border font-label tracking-[-0.01em] uppercase no-underline transition-[color,background-color,border-color,box-shadow,transform,filter] duration-[250ms] ease-out rtl:tracking-normal active:translate-y-px disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45';
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'border-sx-red bg-sx-red text-white hover:brightness-90',
-  secondary: 'border-sx-black bg-sx-paper text-sx-black hover:bg-sx-shell',
+  primary: 'border-sx-red bg-sx-red text-white hover:brightness-90 hover:shadow-sx-md',
+  secondary: 'border-sx-black bg-sx-paper text-sx-black hover:bg-sx-black hover:text-white',
   ghost: 'border-transparent bg-transparent text-sx-black hover:bg-sx-shell',
 };
 const SIZE: Record<ButtonSize, string> = {
-  md: 'h-[38px] rounded-btn px-4 text-body',
-  sm: 'h-8 rounded-field px-3 text-label',
+  md: 'h-10 rounded-button px-5 text-label',
+  sm: 'h-8 rounded-button px-3.5 text-label',
 };
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {

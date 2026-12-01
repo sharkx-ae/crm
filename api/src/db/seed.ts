@@ -1,16 +1,17 @@
-// `pnpm db:seed [--reset]` (F4a S5): demo data from the mockup for every screen. Local and staging only.
-// Refuses in production, refuses when clients exist unless --reset, never creates a super admin (auth:seed-admin does).
-// --reset deletes every client (and, by cascade, its leads, chats and tasks) and the seed's own users (`.test` emails).
-// Real staff on staging (any other email) and the super admin are kept. Seeded users that already exist (a run that
+// `pnpm db:seed [--reset]` (F4a S5): demo data from the mockup for every screen.
+// Refuses an unknown APP_ENV, refuses when clients exist unless --reset, never creates a super admin (auth:seed-admin does).
+// --reset deletes every client (and, by cascade, its leads, chats and tasks) and the seed's own logins (the addresses in
+// seed/data.ts). Any other person, including the super admin, is kept. Seeded users that already exist (a run that
 // failed half-way, or clients deleted by hand) are updated in place, so a re-run never fails on a duplicate email.
 import { parseArgs } from 'node:util';
-import { and, eq, like, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { hashPassword } from '../lib/crypto/index.ts';
 import { getSeedEnv } from '../lib/env.ts';
 import { withSystem } from '../lib/tenant/index.ts';
 import { projectMembers } from '../lib/tenant/schema.ts';
 import { users } from '../modules/auth/schema.ts';
 import { contacts } from '../modules/contacts/schema.ts';
+import { ensureDefaultMappings } from '../modules/conversion/index.ts';
 import { integrations } from '../modules/integrations/hub/schema.ts';
 import { normalisePhone } from '../modules/leads/phone.ts';
 import { leadEvents, leads, qualificationSettings } from '../modules/leads/schema.ts';
@@ -20,6 +21,7 @@ import { tasks } from '../modules/tasks/schema.ts';
 import { waConversations, waMessages, waNumbers } from '../modules/whatsapp/schema.ts';
 import { buildSeed, type SeedPlan } from './seed/build.ts';
 import { CLIENTS, DEFINITIONS, integrationsFor, MANAGERS, REASONS, STAGES } from './seed/data.ts';
+import { seedInbox } from './seed/inbox.ts';
 
 const MIN = 60_000;
 
@@ -33,8 +35,10 @@ export async function seed(o: {
   reset?: boolean;
   now?: Date;
 }): Promise<SeedResult> {
-  if (o.appEnv !== 'local' && o.appEnv !== 'staging') {
-    throw new SeedRefused(`db:seed runs only when APP_ENV is local or staging (got ${o.appEnv})`);
+  if (o.appEnv !== 'local' && o.appEnv !== 'staging' && o.appEnv !== 'production') {
+    throw new SeedRefused(
+      `db:seed runs only when APP_ENV is local, staging, or production (got ${o.appEnv})`,
+    );
   }
   const now = o.now ?? new Date();
   const plan = buildSeed(now);
@@ -94,9 +98,9 @@ async function wipe(projectIds: string[]): Promise<void> {
   for (const id of projectIds) {
     await withSystem(id, (tx) => tx.delete(projects).where(eq(projects.id, id)));
   }
-  // Only the seed's own people: every seeded email is on a `.test` domain (seed/data.ts).
+  const seedEmails = [...MANAGERS.map((m) => m.email), ...CLIENTS.map((c) => c.user.email)];
   await withSystem(null, (tx) =>
-    tx.delete(users).where(and(ne(users.role, 'super_admin'), like(users.email, '%.test'))),
+    tx.delete(users).where(and(ne(users.role, 'super_admin'), inArray(users.email, seedEmails))),
   );
 }
 
@@ -135,6 +139,7 @@ async function seedClient(
       sqlDefinition: DEFINITIONS[kind].sql,
       reasons: REASONS,
     });
+    await ensureDefaultMappings(tx, projectId);
     await tx.insert(integrations).values(
       integrationsFor(client.key).map((i) => ({
         projectId,
@@ -157,10 +162,15 @@ async function seedClient(
       .values(
         client.numbers.map((n) => {
           const p = normalisePhone(n.phone, client.city);
+          const phoneE164 = p?.valid ? p.e164 : n.phone;
+          const digits = phoneE164.replace(/\D/g, '');
           return {
             projectId,
-            phoneE164: p?.valid ? p.e164 : n.phone,
+            phoneE164,
             label: n.label,
+            // Demo-only Meta ids, derived from the (unique) number so a re-seed is repeatable.
+            phoneNumberId: `7${digits}`,
+            wabaId: `8${digits}`,
             syncState: 'done' as const,
             syncPct: 100,
           };
@@ -284,6 +294,12 @@ async function seedClient(
         );
       }
     }
+
+    await seedInbox(tx, {
+      projectId,
+      numberIds: numbers.map((n) => n.id),
+      now,
+    });
 
     if (plannedTasks.length) {
       await tx.insert(tasks).values(

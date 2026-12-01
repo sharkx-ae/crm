@@ -21,7 +21,7 @@ Specs: F2a (F2.1, F2.2) · F2b (F2.3–F2.5) · F2c (F2.6)
 - F2.3 | Clients home cards | todo
 - F2.4 | New-project wizard and default pipeline | todo
 - F2.5 | Team (managers) and business hours | todo
-- F2.6 | Arabic and French strings, RTL QA | todo
+- F2.6 | Arabic and French strings, RTL QA | todo (parked 2026-11-28: English only, see R2)
 
 ## F3 | WhatsApp tracking | A | docs/PRD.md#f3
 Specs: F3a (F3.1, F3.2) · F3b (F3.3–F3.5, F3.8) · F3c (F3.6, F3.7)
@@ -30,8 +30,8 @@ Specs: F3a (F3.1, F3.2) · F3b (F3.3–F3.5, F3.8) · F3c (F3.6, F3.7)
 - F3.3 | History sync (6 months, 24 h window) | todo
 - F3.4 | Live both-side message ingest | todo
 - F3.5 | Chat to contact and lead linking | todo
-- F3.6 | Inbox UI (list, thread, details) | todo
-- F3.7 | Assign chats and internal notes | todo
+- F3.6 | Inbox UI (list, thread, details) | done
+- F3.7 | Assign chats and internal notes | done
 - F3.8 | Number health and inactivity alerts | todo
 
 ## F4 | Lead engine and contacts | B | docs/PRD.md#f4

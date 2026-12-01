@@ -1,21 +1,51 @@
+import { sql } from 'drizzle-orm';
 import { index, integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { createdAt, pk, tstz } from '../../db/schema/columns.ts';
-import { directionEnum, msgTypeEnum, originEnum, waSyncStateEnum } from '../../db/schema/enums.ts';
+import { createdAt, pk, tstz, updatedAt } from '../../db/schema/columns.ts';
+import {
+  directionEnum,
+  healthEnum,
+  msgTypeEnum,
+  originEnum,
+  waSyncStateEnum,
+} from '../../db/schema/enums.ts';
 import { projectRef } from '../../db/schema/refs.ts';
+import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
 
-export const waNumbers = pgTable('wa_numbers', {
-  id: pk(),
-  projectId: projectRef(),
-  // A number belongs to exactly one client.
-  phoneE164: text('phone_e164').notNull().unique(),
-  label: text('label'),
-  phoneNumberId: text('phone_number_id'),
-  wabaId: text('waba_id'),
-  syncState: waSyncStateEnum('sync_state').notNull().default('none'),
-  syncPct: integer('sync_pct').notNull().default(0),
-  createdAt: createdAt(),
-});
+export const waNumbers = pgTable(
+  'wa_numbers',
+  {
+    id: pk(),
+    projectId: projectRef(),
+    // A number belongs to exactly one client.
+    phoneE164: text('phone_e164').notNull().unique(),
+    label: text('label'),
+    // Webhook routing key (`value.metadata.phone_number_id`): unique across clients, whatever RLS lets a client see.
+    phoneNumberId: text('phone_number_id').notNull(),
+    // `account_update` webhooks carry only the WABA id; also the token lookup (one token per WABA).
+    wabaId: text('waba_id').notNull(),
+    syncState: waSyncStateEnum('sync_state').notNull().default('none'),
+    syncPct: integer('sync_pct').notNull().default(0),
+    // Meta allows the history sync only within 24 h of onboarding; a reconnect restarts the clock (created_at does not).
+    onboardedAt: tstz('onboarded_at').notNull().defaultNow(),
+    // F3b: health of this one number (a client can hold several; one must not drag the others down). The hub's
+    // integrations.status for WhatsApp is the worst of its numbers. `health_reason` is a waHealthReason code.
+    health: healthEnum('health').notNull().default('connected'),
+    healthReason: text('health_reason'),
+    healthAt: tstz('health_at'),
+    // F3b history sync bookkeeping: `attempt` = a request started, `contacts`/`history` = Meta accepted it, `last_chunk` =
+    // the latest history webhook processed (the stall clock).
+    syncContactsAt: tstz('sync_contacts_at'),
+    syncHistoryAt: tstz('sync_history_at'),
+    syncAttemptAt: tstz('sync_attempt_at'),
+    syncLastChunkAt: tstz('sync_last_chunk_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('wa_numbers_phone_number_id_unique').on(t.phoneNumberId),
+    index('wa_numbers_waba_idx').on(t.wabaId),
+  ],
+);
 
 export const waConversations = pgTable(
   'wa_conversations',
@@ -29,11 +59,18 @@ export const waConversations = pgTable(
       .notNull()
       .references(() => contacts.id, { onDelete: 'cascade' }),
     lastMessageAt: tstz('last_message_at'),
+    // F3b: newest inbound / outbound message time (message ts, not arrival time). Answers "unread" and "no reply" without
+    // scanning wa_messages.
+    lastInboundAt: tstz('last_inbound_at'),
+    lastOutboundAt: tstz('last_outbound_at'),
     createdAt: createdAt(),
   },
   (t) => [
     unique('wa_conversations_number_contact').on(t.numberId, t.contactId),
     index('wa_conversations_project_last_idx').on(t.projectId, t.lastMessageAt),
+    index('wa_conversations_unreplied_idx')
+      .on(t.projectId, t.lastInboundAt)
+      .where(sql`${t.lastOutboundAt} is null or ${t.lastInboundAt} > ${t.lastOutboundAt}`),
   ],
 );
 
@@ -54,4 +91,38 @@ export const waMessages = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('wa_messages_conversation_ts_idx').on(t.conversationId, t.ts)],
+);
+
+/**
+ * A WhatsApp Business app name that arrived before any chat, so there was no contact to put it on.
+ * Applied when the contact is created; never a contact of its own, and clients cannot read it.
+ */
+export const waPendingNames = pgTable(
+  'wa_pending_names',
+  {
+    id: pk(),
+    projectId: projectRef(),
+    phoneE164: text('phone_e164').notNull(),
+    name: text('name').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('wa_pending_names_project_phone').on(t.projectId, t.phoneE164)],
+);
+
+/** Per user, per conversation: this person has read everything up to last_read_at. */
+export const waConversationReads = pgTable(
+  'wa_conversation_reads',
+  {
+    id: pk(),
+    projectId: projectRef(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => waConversations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lastReadAt: tstz('last_read_at').notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique('wa_conversation_reads_conversation_user').on(t.conversationId, t.userId)],
 );

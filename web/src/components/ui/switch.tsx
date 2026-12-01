@@ -12,6 +12,7 @@ export function Switch({
   disabled,
   id,
   className,
+  size = 'md',
 }: {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -19,7 +20,10 @@ export function Switch({
   disabled?: boolean;
   id?: string;
   className?: string;
+  /** `sm` is the compact toggle for table rows. */
+  size?: 'md' | 'sm';
 }) {
+  const sm = size === 'sm';
   return (
     <RadixSwitch.Root
       id={id}
@@ -28,11 +32,19 @@ export function Switch({
       disabled={disabled}
       aria-label={label}
       className={cx(
-        'focus-ring relative h-6 w-10 flex-none cursor-pointer rounded-full bg-sx-faint data-[state=checked]:bg-sx-red disabled:cursor-not-allowed disabled:opacity-45',
+        'focus-ring relative flex-none cursor-pointer rounded-full bg-sx-faint transition-colors duration-150 data-[state=checked]:bg-sx-red disabled:cursor-not-allowed disabled:opacity-45',
+        sm ? 'h-[18px] w-8' : 'h-6 w-10',
         className,
       )}
     >
-      <RadixSwitch.Thumb className="absolute start-[3px] top-[3px] block size-[18px] rounded-full bg-white transition-[inset-inline-start] data-[state=checked]:start-[19px]" />
+      <RadixSwitch.Thumb
+        className={cx(
+          'absolute block rounded-full bg-white transition-[inset-inline-start] duration-150',
+          sm
+            ? 'start-[2px] top-[2px] size-[14px] data-[state=checked]:start-[16px]'
+            : 'start-[3px] top-[3px] size-[18px] data-[state=checked]:start-[19px]',
+        )}
+      />
     </RadixSwitch.Root>
   );
 }

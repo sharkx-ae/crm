@@ -1,0 +1,87 @@
+{
+  "title": "Conversion feedback",
+  "help": "Every mark is sent to Meta and Google within about a minute. Test leads and leads with no phone, email, lead id or click id are skipped and logged here.",
+  "filterLabel": "Filter by state",
+  "filter": {
+    "all": "All",
+    "pending": "Pending",
+    "retrying": "Retrying",
+    "sent": "Sent",
+    "failed": "Failed",
+    "skipped": "Skipped"
+  },
+  "tableLabel": "Conversion events",
+  "col": {
+    "lead": "Lead",
+    "status": "Status",
+    "platform": "Platform",
+    "state": "State",
+    "attempts": "Attempts",
+    "detail": "Detail",
+    "when": "Marked",
+    "sent": "Sent"
+  },
+  "status": {
+    "new": "New",
+    "mql": "MQL",
+    "sql": "SQL",
+    "not_qualified": "Not qualified"
+  },
+  "platform": {
+    "meta": "Meta",
+    "google": "Google"
+  },
+  "state": {
+    "pending": "Pending",
+    "retrying": "Retrying",
+    "sent": "Sent",
+    "failed": "Failed",
+    "skipped": "Skipped"
+  },
+  "error": {
+    "no dataset": "No Meta dataset set up",
+    "no identifier": "No phone, email or lead id",
+    "test lead": "Test lead",
+    "mapping disabled": "Mapping switched off",
+    "lead_missing": "Lead no longer exists",
+    "attempts_exhausted": "Gave up after the last attempt",
+    "event_too_old": "Too old for Meta (over 7 days)",
+    "network": "The platform did not answer",
+    "unexpected": "Unexpected error",
+    "other": "The platform refused it ({code})",
+    "no google account": "No Google Ads account set up",
+    "no conversion action": "No Google conversion action set",
+    "conversion_action_missing": "Conversion action not found in Google Ads",
+    "google_revoked": "Google access was removed",
+    "google_refused": "Google refused the sign-in"
+  },
+  "unnamed": "Lead {id}",
+  "older": "Older events",
+  "newest": "Back to the newest",
+  "emptyTitle": "No conversion events yet",
+  "emptyBody": "A row appears here each time a lead is marked MQL, SQL or Not qualified.",
+  "emptyFiltered": "No events in this state.",
+  "errorTitle": "The conversion log could not be loaded",
+  "errorBody": "Try again in a moment.",
+  "mapping": {
+    "title": "What is sent",
+    "help": "Choose what each lead status sends when SHARKX or the client marks a lead. Leave a field empty to send nothing to that platform. The switch turns the whole status on or off.",
+    "tableLabel": "Conversion mapping",
+    "col": {
+      "status": "Lead status",
+      "meta": "Meta event",
+      "google": "Google conversion action ID",
+      "send": "Send"
+    },
+    "metaOff": "Not sent to Meta",
+    "googleOff": "Not sent to Google",
+    "metaLabel": "Meta event for {status}",
+    "googleLabel": "Google conversion action ID for {status}",
+    "sendLabel": "Send {status}",
+    "hint": "The Google ID is the number of the conversion action in the client’s Google Ads account (type: Import from clicks). Changes apply to leads marked from now on, and to events still waiting.",
+    "invalid": "Check the highlighted fields: a Meta event is up to 50 letters or numbers, a Google ID is digits only.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Mapping saved"
+  }
+}

@@ -11,15 +11,15 @@ const P = '11111111-1111-4111-8111-111111111111';
 
 describe('landingPath', () => {
   it('sends super admin and manager to the clients list', () => {
-    expect(landingPath({ role: 'super_admin', projectIds: [] }, 'en')).toBe('/en/clients');
-    expect(landingPath({ role: 'manager', projectIds: [] }, 'ar')).toBe('/ar/clients');
+    expect(landingPath({ role: 'super_admin', projectIds: [] }, 'en')).toBe('/clients');
+    expect(landingPath({ role: 'manager', projectIds: [] }, 'ar')).toBe('/clients');
   });
 
   it('sends a client user to its own overview', () => {
-    expect(landingPath({ role: 'client', projectIds: [P] }, 'fr')).toBe(`/fr/p/${P}/overview`);
+    expect(landingPath({ role: 'client', projectIds: [P] }, 'fr')).toBe(`/p/${P}/overview`);
   });
 
   it('never invents a project: a client without one goes back to sign-in', () => {
-    expect(landingPath({ role: 'client', projectIds: [] }, 'en')).toBe('/en/login');
+    expect(landingPath({ role: 'client', projectIds: [] }, 'en')).toBe('/login');
   });
 });

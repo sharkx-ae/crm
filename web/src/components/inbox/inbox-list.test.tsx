@@ -1,0 +1,216 @@
+// @vitest-environment jsdom
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { AnchorHTMLAttributes, ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import inbox from '../../../messages/en/inbox.json';
+import integrations from '../../../messages/en/integrations.json';
+import chatsJson from '../../../tests/fixtures/inbox/chats.json';
+import summaryJson from '../../../tests/fixtures/inbox/summary.json';
+import { inboxChatsPage, inboxSummary } from '../../contracts/inbox.ts';
+import { renderIntl } from '../../test/render.tsx';
+import { ProjectProvider } from '../shell/project-context.tsx';
+import { ToastProvider } from '../ui/toast.tsx';
+import { ChatList } from './chat-list.tsx';
+import { ChatSearch } from './chat-search.tsx';
+import { InboxBanners } from './inbox-banners.tsx';
+import { InboxTabs } from './inbox-tabs.tsx';
+import { NumberChips } from './number-chips.tsx';
+
+vi.mock('../../lib/i18n/navigation.ts', () => ({
+  Link: ({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...rest} />
+  ),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/p/x/inbox',
+}));
+
+const P = '11111111-1111-4111-8111-111111111111';
+const project = {
+  id: P,
+  name: 'Lumière Aesthetics',
+  city: 'Dubai',
+  industry: 'Aesthetic clinic',
+  color: '#e70101',
+  timezone: 'Asia/Dubai',
+};
+
+const summary = inboxSummary.parse(summaryJson);
+const chatsPage = inboxChatsPage.parse(chatsJson);
+
+const extra = { inbox, integrations };
+
+function wrap(node: ReactNode) {
+  return renderIntl(
+    <ToastProvider>
+      <ProjectProvider value={project}>{node}</ProjectProvider>
+    </ToastProvider>,
+    { extra },
+  );
+}
+
+describe('InboxTabs', () => {
+  it('shows the Unread count and none on All', () => {
+    wrap(<InboxTabs tab="unread" unreadCount={3} onChange={vi.fn()} />);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs[0]?.textContent).toContain('Unread');
+    expect(tabs[0]?.textContent).toContain('3');
+    expect(tabs[1]?.textContent).toBe('All');
+  });
+
+  it('calls onChange when All is activated', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    wrap(<InboxTabs tab="unread" unreadCount={3} onChange={onChange} />);
+    await user.click(screen.getByRole('tab', { name: /All/i }));
+    expect(onChange).toHaveBeenCalledWith('all');
+  });
+});
+
+describe('NumberChips', () => {
+  it('renders All plus each number with unread and health', () => {
+    wrap(<NumberChips numbers={summary.numbers} selectedId={null} onSelect={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /All numbers/i }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /Main/i }).textContent).toContain('2');
+    expect(screen.getByRole('button', { name: /Sales/i })).toBeTruthy();
+  });
+
+  it('selects a number', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    wrap(<NumberChips numbers={summary.numbers} selectedId={null} onSelect={onSelect} />);
+    await user.click(screen.getByRole('button', { name: /Sales/i }));
+    expect(onSelect).toHaveBeenCalledWith(summary.numbers[1]?.id);
+  });
+});
+
+describe('ChatSearch', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('debounces 300 ms and ignores under 2 chars; q never needed in URL', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onChange = vi.fn();
+    wrap(<ChatSearch value="" onChange={onChange} />);
+    const input = screen.getByRole('searchbox');
+    await user.type(input, 'a');
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toMatch(/at least 2/i);
+    await user.type(input, 'da');
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(onChange).toHaveBeenCalledWith('ada');
+  });
+
+  it('announces search_too_broad with a clear action', async () => {
+    const user = userEvent.setup();
+    const onClear = vi.fn();
+    wrap(<ChatSearch value="consult" onChange={vi.fn()} broad onClearBroad={onClear} />);
+    expect(screen.getByText(/took too long/i)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Clear/i }));
+    expect(onClear).toHaveBeenCalled();
+  });
+});
+
+describe('ChatList loading', () => {
+  it('shows a loading skeleton instead of the empty unread state', () => {
+    wrap(
+      <ChatList
+        chats={[]}
+        openId={null}
+        tab="unread"
+        filtered={false}
+        hasNumbers
+        loading
+        nextCursor={null}
+        loadingMore={false}
+        onOpen={vi.fn()}
+        onLoadMore={vi.fn()}
+        onClearFilters={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('status', { busy: true })).toBeTruthy();
+    expect(screen.queryByText(/all caught up/i)).toBeNull();
+  });
+});
+
+describe('ChatList', () => {
+  it('shows unread pill capped at 99+, You: prefix, and media type label', () => {
+    wrap(
+      <ChatList
+        chats={chatsPage.chats}
+        openId={null}
+        tab="all"
+        filtered={false}
+        hasNumbers
+        nextCursor={null}
+        loadingMore={false}
+        onOpen={vi.fn()}
+        onLoadMore={vi.fn()}
+        onClearFilters={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('2 unread messages').textContent).toBe('2');
+    expect(screen.getByLabelText('120 unread messages').textContent).toBe('99+');
+    expect(screen.getByText(/You: See you Thursday/)).toBeTruthy();
+    expect(screen.getByText('Photo')).toBeTruthy();
+  });
+
+  it('opens a chat on click', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    wrap(
+      <ChatList
+        chats={chatsPage.chats}
+        openId={null}
+        tab="all"
+        filtered={false}
+        hasNumbers
+        nextCursor={null}
+        loadingMore={false}
+        onOpen={onOpen}
+        onLoadMore={vi.fn()}
+        onClearFilters={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /Ada Lovelace/i }));
+    expect(onOpen).toHaveBeenCalledWith(chatsPage.chats[0]?.conversationId);
+  });
+
+  it('marks the open row with aria-current', () => {
+    wrap(
+      <ChatList
+        chats={chatsPage.chats}
+        openId={chatsPage.chats[0]?.conversationId ?? null}
+        tab="all"
+        filtered={false}
+        hasNumbers
+        nextCursor={null}
+        loadingMore={false}
+        onOpen={vi.fn()}
+        onLoadMore={vi.fn()}
+        onClearFilters={vi.fn()}
+      />,
+    );
+    const current = screen.getByRole('button', { current: true });
+    expect(within(current).getByText('Ada Lovelace')).toBeTruthy();
+  });
+});
+
+describe('InboxBanners', () => {
+  it('shows syncing and fix connection for unhealthy numbers', () => {
+    wrap(<InboxBanners summary={summary} projectId={P} />);
+    expect(screen.getByText(/Importing chat history for Sales: 40%/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Fix connection/i }).getAttribute('href')).toBe(
+      `/p/${P}/integrations`,
+    );
+  });
+});

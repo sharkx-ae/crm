@@ -15,6 +15,7 @@
     "tasks": "Tasks",
     "reports": "Reports",
     "integrations": "Integrations",
+    "connections": "Connections",
     "settings": "Settings"
   },
   "navClient": {
@@ -26,6 +27,12 @@
     "admin": "Admin",
     "workspace": "Workspace",
     "setup": "Setup"
+  },
+  "bell": {
+    "label": "Notifications",
+    "empty": "No notifications",
+    "markRead": "Mark all read",
+    "unread": "{n} unread"
   },
   "menu": {
     "open": "Open menu",

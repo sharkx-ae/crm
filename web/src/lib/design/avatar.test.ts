@@ -4,7 +4,7 @@ import { INK, initials, onColor, PROJECT_COLORS, projectColor, WHITE } from './a
 describe('initials', () => {
   it.each([
     ['Lumière Aesthetics', 'LA'],
-    ['Nova Skin Casablanca', 'NS'],
+    ['Nova Skin', 'NS'],
     ['Pearl', 'P'],
     ['  oasis   fit studio ', 'OF'],
     ['Dr. Lina Haddad', 'DL'],

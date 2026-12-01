@@ -27,6 +27,7 @@
 
   --radius-card: 16px;
   --radius-btn: 12px;
+  --radius-button: 5px; /* the Button component, as on sharkx.ae */
   --radius-field: 10px;
   --radius-tile: 20px;
 
@@ -36,7 +37,7 @@
   --font-sans: "Sharp Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-ar: "GE Flow", "Segoe UI", "Traditional Arabic", sans-serif;
 
-  /* Sizes and weights follow the mockup while on Segoe UI (no 300/500 face); switch the weights to the brand's (heading 700/500, body 300) when Sharp Sans lands. */
+  /* Sharp Sans is loaded (fonts.css: 400, 500, 600). Sizes and weights still follow the mockup. */
   --text-label: 13px;
   --text-body: 14px;
   --text-section: 16px;
@@ -58,6 +59,11 @@
   --animate-sx-slide: sx-slide 0.18s ease-out;
   --animate-sx-slide-rtl: sx-slide-rtl 0.18s ease-out;
   --animate-sx-rise: sx-rise 0.18s ease-out;
+  /* A screen settles in (a short rise and fade), a layer pops (a small scale) and a backdrop fades: all under 250 ms. */
+  --animate-sx-page: sx-page 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-sx-pop: sx-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-sx-fade: sx-fade 0.16s ease-out;
+  --animate-sx-reveal: sx-reveal 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   /* The toast enters from the inline end (bottom right in English, bottom left in Arabic). */
   --animate-sx-toast-in: sx-toast-in 0.18s ease-out;
   --animate-sx-toast-in-rtl: sx-toast-in-rtl 0.18s ease-out;
@@ -119,6 +125,42 @@
     to {
       translate: var(--radix-toast-swipe-end-x) 0;
       opacity: 0;
+    }
+  }
+  @keyframes sx-page {
+    from {
+      transform: translateY(6px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes sx-pop {
+    from {
+      transform: scale(0.97);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes sx-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes sx-reveal {
+    from {
+      clip-path: inset(-8px 100% -8px 0);
+    }
+    to {
+      clip-path: inset(-8px -8px -8px 0);
     }
   }
   @keyframes sx-rise {

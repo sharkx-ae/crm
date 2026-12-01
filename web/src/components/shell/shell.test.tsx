@@ -5,6 +5,7 @@ import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import errors from '../../../messages/en/errors.json';
 import type { ProjectOption } from '../../contracts/projects.ts';
+import { MULTI_LANGUAGE } from '../../lib/i18n/routing.ts';
 import { renderIntl } from '../../test/render.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { AppShell } from './app-shell.tsx';
@@ -31,6 +32,7 @@ vi.mock('../../lib/i18n/navigation.ts', () => ({
   useRouter: () => ({ replace: nav.replace }),
 }));
 vi.mock('../../lib/actions/auth.ts', () => actions);
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/image', () => ({
   // biome-ignore lint/performance/noImgElement: test double for next/image
   default: ({ alt, src }: { alt: string; src: string }) => <img alt={alt} src={src} />,
@@ -73,7 +75,7 @@ beforeEach(() => {
 describe('AppShell', () => {
   it('super admin in the agency: the ready agency items, the current one marked', () => {
     renderShell(SUPER);
-    expect(railLinks()).toEqual(['Clients', 'Team']);
+    expect(railLinks()).toEqual(['Clients', 'Connections', 'Team']);
     expect(screen.getByRole('link', { name: 'Clients' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('main')?.textContent).toContain('page body');
   });
@@ -81,7 +83,16 @@ describe('AppShell', () => {
   it('inside a client the rail switches to the client screens', () => {
     nav.pathname = `/p/${A}/overview`;
     renderShell(SUPER);
-    expect(railLinks()).toEqual(['Overview', 'Leads', 'Contacts', 'Settings']);
+    expect(railLinks()).toEqual([
+      'Overview',
+      'Inbox',
+      'Leads',
+      'Contacts',
+      'Pipeline',
+      'Tasks',
+      'Integrations',
+      'Settings',
+    ]);
     expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe(
       `/p/${A}/overview`,
     );
@@ -115,7 +126,7 @@ describe('AppShell', () => {
     renderShell(CLIENT, [OPTIONS[0] as ProjectOption]);
     expect(screen.queryByRole('button', { name: /Lumière Aesthetics/ })).toBeNull();
     expect(screen.getByText('Client dashboard')).toBeTruthy();
-    expect(railLinks()).toEqual(['Overview', 'Leads']);
+    expect(railLinks()).toEqual(['Overview', 'Leads', 'WhatsApp', 'Connectors']);
   });
 
   it('the menu button opens and closes the rail; Escape closes it and returns focus', async () => {
@@ -131,17 +142,25 @@ describe('AppShell', () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it('choosing a language saves it and reopens the same page in that language', async () => {
-    nav.pathname = `/p/${A}/overview`;
+  it('has no language button while the app is English only', () => {
     renderShell(SUPER);
-    await userEvent.click(screen.getByRole('button', { name: 'Language' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'العربية' }));
-    await vi.waitFor(() => expect(nav.replace).toHaveBeenCalled());
-    expect(actions.updateMe).toHaveBeenCalledWith({ locale: 'ar' });
-    expect(nav.replace).toHaveBeenCalledWith(`/p/${A}/overview`, { locale: 'ar' });
+    expect(screen.queryByRole('button', { name: 'Language' })).toBeNull();
   });
 
-  it('the language switch keeps the query string', async () => {
+  it.skipIf(!MULTI_LANGUAGE)(
+    'choosing a language saves it and reopens the same page in that language',
+    async () => {
+      nav.pathname = `/p/${A}/overview`;
+      renderShell(SUPER);
+      await userEvent.click(screen.getByRole('button', { name: 'Language' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'العربية' }));
+      await vi.waitFor(() => expect(nav.replace).toHaveBeenCalled());
+      expect(actions.updateMe).toHaveBeenCalledWith({ locale: 'ar' });
+      expect(nav.replace).toHaveBeenCalledWith(`/p/${A}/overview`, { locale: 'ar' });
+    },
+  );
+
+  it.skipIf(!MULTI_LANGUAGE)('the language switch keeps the query string', async () => {
     window.history.replaceState(null, '', '/en/clients?new=1');
     renderShell(SUPER);
     await userEvent.click(screen.getByRole('button', { name: 'Language' }));
@@ -151,14 +170,17 @@ describe('AppShell', () => {
     );
   });
 
-  it('if saving the language fails, the page stays and says why', async () => {
-    actions.updateMe.mockResolvedValueOnce({ ok: false, error: { code: 'INTERNAL' } });
-    renderShell(SUPER);
-    await userEvent.click(screen.getByRole('button', { name: 'Language' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'العربية' }));
-    expect(await screen.findByText('Something went wrong on our side. Try again.')).toBeTruthy();
-    expect(nav.replace).not.toHaveBeenCalled();
-  });
+  it.skipIf(!MULTI_LANGUAGE)(
+    'if saving the language fails, the page stays and says why',
+    async () => {
+      actions.updateMe.mockResolvedValueOnce({ ok: false, error: { code: 'INTERNAL' } });
+      renderShell(SUPER);
+      await userEvent.click(screen.getByRole('button', { name: 'Language' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'العربية' }));
+      expect(await screen.findByText('Something went wrong on our side. Try again.')).toBeTruthy();
+      expect(nav.replace).not.toHaveBeenCalled();
+    },
+  );
 
   it('sign out calls logout', async () => {
     renderShell(SUPER);

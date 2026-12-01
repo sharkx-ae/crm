@@ -18,17 +18,26 @@ async function projectIdFromHome(page: Page, name: string): Promise<string> {
 }
 
 test('manager: sees every client and the staff screens', async ({ page }) => {
-  await signInReal(page, 'aisha.rahman@sharkx.test', password as string);
-  await expect(page).toHaveURL(/\/en\/clients$/);
+  await signInReal(page, 'aisha.rahman@sharkx.ae', password as string);
+  await expect(page).toHaveURL(/\/clients$/);
   ids.lumiere = await projectIdFromHome(page, 'Lumière Aesthetics');
   ids.pearl = await projectIdFromHome(page, 'Pearl Derma Clinic');
 
+  // R2: every manager sees every seeded client, and the switcher opens any of them.
+  // At least the 5 seeded clients (a dev database may hold more).
+  expect(await page.getByRole('link', { name: /^Open / }).count()).toBeGreaterThanOrEqual(5);
+  await page.goto(`/p/${ids.pearl}/overview`);
+  await page.getByRole('button', { name: /Pearl Derma Clinic/ }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Lumière Aesthetics/ })).toBeVisible();
+  await page.goto('/clients');
+
   for (const id of [ids.lumiere, ids.pearl]) {
-    await page.goto(`/en/p/${id}/settings/hours`);
+    await page.goto(`/p/${id}/settings/hours`);
     await expect(page.getByRole('heading', { name: 'Business hours' })).toBeVisible();
   }
   // Managers have no Team page (super admin only).
-  await page.goto('/en/team');
+  await page.goto('/team');
   await expect(page.getByRole('heading', { name: NOT_FOUND })).toBeVisible();
 });
 
@@ -36,8 +45,8 @@ test('client user: lands on its own client; foreign and staff-only URLs are not 
   page,
 }) => {
   test.skip(!ids.lumiere || !ids.pearl, 'the manager test finds the seeded client ids');
-  await signInReal(page, 'lina@lumiere.test', password as string);
-  await expect(page).toHaveURL(new RegExp(`/en/p/${ids.lumiere}/overview$`));
+  await signInReal(page, 'lina.haddad@sharkx.ae', password as string);
+  await expect(page).toHaveURL(new RegExp(`/p/${ids.lumiere}/overview$`));
 
   // The top bar names the client (no switcher); the rail shows only the client's areas.
   await expect(page.getByText('Lumière Aesthetics').first()).toBeVisible();
@@ -53,17 +62,17 @@ test('client user: lands on its own client; foreign and staff-only URLs are not 
     expect(text, label).not.toContain(label);
 
   const deny = [
-    '/en/clients',
-    '/en/team',
-    '/en/audit',
-    `/en/p/${ids.lumiere}/settings`,
-    `/en/p/${ids.lumiere}/settings/hours`,
-    `/en/p/${ids.lumiere}/settings/client-users`,
-    `/en/p/${ids.lumiere}/contacts`,
-    `/en/p/${ids.lumiere}/pipeline`,
-    `/en/p/${ids.lumiere}/tasks`,
-    `/en/p/${ids.pearl}/overview`,
-    `/en/p/${ids.pearl}/settings/hours`,
+    '/clients',
+    '/team',
+    '/audit',
+    `/p/${ids.lumiere}/settings`,
+    `/p/${ids.lumiere}/settings/hours`,
+    `/p/${ids.lumiere}/settings/client-users`,
+    `/p/${ids.lumiere}/contacts`,
+    `/p/${ids.lumiere}/pipeline`,
+    `/p/${ids.lumiere}/tasks`,
+    `/p/${ids.pearl}/overview`,
+    `/p/${ids.pearl}/settings/hours`,
   ];
   for (const path of deny) {
     await page.goto(path);
@@ -71,6 +80,6 @@ test('client user: lands on its own client; foreign and staff-only URLs are not 
   }
 
   // Still signed in and still fine on its own overview afterwards.
-  await page.goto(`/en/p/${ids.lumiere}/overview`);
+  await page.goto(`/p/${ids.lumiere}/overview`);
   await expect(page.getByRole('heading', { name: NOT_FOUND })).toHaveCount(0);
 });

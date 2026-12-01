@@ -1,8 +1,15 @@
 import type { PgBoss } from 'pg-boss';
 import type { JobName, JobPayload } from '../contracts/jobs.ts';
 import { queuePolicies } from '../lib/queue/policy.ts';
+import { csvImport } from '../modules/integrations/csv/import-job.ts';
+import { processReminder } from '../modules/tasks/index.ts';
+import { conversionSend, conversionTag } from './jobs/conversion-send.ts';
+import { conversionSweep, conversionSweepTag } from './jobs/conversion-sweep.ts';
 import { emailSend, emailTag } from './jobs/email.ts';
 import { maintenance } from './jobs/maintenance.ts';
+import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
+import { waHistorySync, waHistorySyncTag } from './jobs/wa-history-sync.ts';
+import { webhookProcess, webhookTag } from './jobs/webhook-process.ts';
 import { type JobHandler, runJob } from './run-job.ts';
 
 // Every queue in CONTRACTS §5 with its retry policy (lib/queue/policy.ts). A queue without a `handler` still exists, so
@@ -15,14 +22,19 @@ export type Entry<N extends JobName> = {
 export type Registry = { [N in JobName]: Entry<N> };
 
 export const registry: Registry = {
-  'webhook.process': {}, // F3b
-  'wa.history.sync': {}, // F3e
-  'conversion.send': {}, // F11a
+  'webhook.process': { handler: webhookProcess, tag: webhookTag }, // one dispatcher: Lead Ads and Google (F5/F6), WhatsApp (F3b)
+  'wa.history.sync': { handler: waHistorySync, tag: waHistorySyncTag },
+  'meta.sweep': { handler: metaSweep, tag: metaSweepTag },
+  'conversion.send': { handler: conversionSend, tag: conversionTag }, // F11a: Meta; the Google sender is F11b
+  'conversion.sweep': { handler: conversionSweep, tag: conversionSweepTag }, // F11a, cron every minute
   'integration.health': {}, // F14a
   'automation.timer': {}, // F9
-  'task.reminder': {}, // F8
+  'task.reminder': {
+    handler: (data) => processReminder(data).then(() => undefined),
+    tag: () => 'reminder',
+  }, // F8b
   'email.send': { handler: emailSend, tag: emailTag },
-  'csv.import': {}, // F7
+  'csv.import': { handler: csvImport, tag: () => 'csv' },
   maintenance: { handler: maintenance },
 };
 

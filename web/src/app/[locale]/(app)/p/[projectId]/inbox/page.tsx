@@ -1,0 +1,47 @@
+import { setRequestLocale } from 'next-intl/server';
+import { InboxWorkspace } from '../../../../../../components/inbox/inbox-workspace.tsx';
+import {
+  getInboxChats,
+  getInboxSummary,
+  getInboxThread,
+} from '../../../../../../lib/data/inbox.ts';
+import { parseInboxUrl } from '../../../../../../lib/inbox/url.ts';
+import { guardRoute } from '../../../../../../lib/nav/guard.ts';
+
+// Inbox (F3c): staff and client share the same panes. First paint loads summary + chats (+ thread when `c`).
+export default async function InboxPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string; projectId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { locale, projectId } = await params;
+  setRequestLocale(locale);
+  await guardRoute('inbox', projectId);
+  const url = parseInboxUrl(await searchParams);
+
+  const [summary, chats, thread] = await Promise.all([
+    getInboxSummary(projectId),
+    getInboxChats(projectId, {
+      tab: url.tab,
+      ...(url.numberId ? { numberId: url.numberId } : {}),
+    }),
+    url.conversationId ? getInboxThread(projectId, url.conversationId) : Promise.resolve(null),
+  ]);
+
+  const threadMissing = Boolean(url.conversationId) && thread === null;
+  const servedAt = summary.servedAt;
+
+  return (
+    <InboxWorkspace
+      projectId={projectId}
+      url={threadMissing ? { ...url, conversationId: null } : url}
+      summary={summary}
+      chats={chats}
+      thread={thread}
+      threadMissing={threadMissing}
+      servedAt={servedAt}
+    />
+  );
+}

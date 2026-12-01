@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "kind": "upload", "labelKey": "wizard.step.upload" },
+    { "kind": "select", "labelKey": "wizard.step.select" },
+    { "kind": "oauth", "labelKey": "wizard.step.oauth" },
+    { "kind": "mapping", "labelKey": "wizard.step.mapping" },
+    { "kind": "qr", "labelKey": "wizard.step.qr" },
+    { "kind": "snippet", "labelKey": "wizard.step.snippet" }
+  ]
+}

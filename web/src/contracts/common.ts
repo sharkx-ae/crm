@@ -29,6 +29,7 @@ export const msgType = z.enum([
   'other',
 ]);
 export const actorKind = z.enum(['user', 'client', 'system']);
+export const waSyncState = z.enum(['none', 'syncing', 'done', 'missed', 'declined']);
 export const conversionState = z.enum(['pending', 'sent', 'retrying', 'failed', 'skipped']);
 export const changeKind = z.enum(['lead', 'message', 'task', 'health', 'notification']);
 // The change kinds a client-role /api/events feed may carry (CONTRACTS §2).
@@ -115,3 +116,7 @@ export type SessionStage = z.infer<typeof sessionStage>;
 // list's natural order (newest first).
 export const sortDir = z.enum(['asc', 'desc']);
 export type SortDir = z.infer<typeof sortDir>;
+
+// Single-language switch (R2). false = English only, URLs carry no locale prefix (/clients). true = the locale is back
+// in the URL (/en/clients). Shared so web routes and api email links never disagree. See docs/specs/R2 §6.
+export const LOCALE_IN_URL = false;

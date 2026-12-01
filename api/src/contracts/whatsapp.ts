@@ -1,0 +1,121 @@
+import { z } from 'zod';
+import {
+  direction,
+  e164,
+  healthState,
+  iso,
+  leadStatus,
+  msgType,
+  origin,
+  waSyncState,
+} from './common.ts';
+
+// F3a (plan §2.2): WhatsApp onboarding by Embedded Signup v5, QR path (Coexistence) only.
+// Graph ids are numeric strings.
+export const metaId = z.string().regex(/^\d{1,32}$/);
+
+// `FINISH` is a new Cloud API number (no QR); the api refuses it with `qr_only`.
+export const waSignupEvent = z.enum(['FINISH', 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING']);
+
+// The browser's half of the signup: the code from FB.login plus the v5 session info. Both are hints the server
+// re-checks against the token and the WABA's own number list. The project id is in the path.
+export const waConnectRequest = z.object({
+  code: z.string().min(1).max(2048),
+  event: waSignupEvent,
+  messagingAccountIds: z.array(metaId).min(1).max(10),
+  phoneNumberId: metaId,
+  isOnBizApp: z.boolean(),
+});
+
+// F3b: why a number is not `connected`. Codes only (the UI translates them); never a phone number or Meta payload.
+export const waHealthReason = z.enum([
+  'disconnected',
+  're_registered',
+  'number_changed',
+  'downgraded',
+  'inactivity',
+  'companion_inactivity',
+  'offboarded',
+  'restricted',
+  'deleted',
+  'token_rejected',
+  'token_expired',
+  'token_expiring',
+  'permission_removed',
+]);
+
+// Client-safe as is: no WABA id, no phone number id, no token data.
+export const waNumber = z.object({
+  id: z.uuid(),
+  phoneE164: e164,
+  label: z.string().nullable(),
+  syncState: waSyncState,
+  syncPct: z.number().int().min(0).max(100),
+  onboardedAt: iso,
+  health: healthState,
+  healthReason: waHealthReason.nullable(),
+  // True when the health is not `connected` or the history sync was missed: the UI offers Reconnect.
+  needsReconnect: z.boolean(),
+});
+
+// F3b chat read shapes for the inbox (F3c). Strict on purpose: no owner, stage, notes, wamid, WABA or number ids.
+export const waChatSummary = z
+  .object({
+    conversationId: z.uuid(),
+    numberId: z.uuid(),
+    numberLabel: z.string().nullable(),
+    contactId: z.uuid(),
+    contactName: z.string().nullable(),
+    contactPhone: e164,
+    lastMessageAt: iso.nullable(),
+    lastInboundAt: iso.nullable(),
+    lastOutboundAt: iso.nullable(),
+    // Text of the last message; null for media.
+    lastPreview: z.string().nullable(),
+    lastType: msgType,
+    // The contact's open lead, else null: a history-only chat has none.
+    lead: z.object({ id: z.uuid(), status: leadStatus }).nullable(),
+    numberHealth: healthState,
+  })
+  .strict();
+
+export const waChatMessage = z
+  .object({
+    id: z.uuid(),
+    direction,
+    origin,
+    type: msgType,
+    text: z.string().nullable(),
+    ts: iso,
+  })
+  .strict();
+
+export const waChatsPage = z.object({
+  chats: z.array(waChatSummary),
+  nextCursor: z.string().nullable(),
+});
+
+// Newest first; the next page goes upward in time.
+export const waThreadPage = z.object({
+  messages: z.array(waChatMessage),
+  nextCursor: z.string().nullable(),
+});
+
+// `ready` is false while Meta is not configured on the api; `limited` is the unverified-business notice.
+export const waNumbersResponse = z.object({
+  numbers: z.array(waNumber),
+  connect: z.object({ ready: z.boolean(), limited: z.boolean() }),
+});
+
+// Only the numbers this connect added or refreshed.
+export const waConnectResponse = z.object({ numbers: z.array(waNumber) });
+
+export type WaConnectRequest = z.infer<typeof waConnectRequest>;
+export type WaHealthReason = z.infer<typeof waHealthReason>;
+export type WaNumber = z.infer<typeof waNumber>;
+export type WaChatSummary = z.infer<typeof waChatSummary>;
+export type WaChatMessage = z.infer<typeof waChatMessage>;
+export type WaChatsPage = z.infer<typeof waChatsPage>;
+export type WaThreadPage = z.infer<typeof waThreadPage>;
+export type WaNumbersResponse = z.infer<typeof waNumbersResponse>;
+export type WaConnectResponse = z.infer<typeof waConnectResponse>;

@@ -1,9 +1,9 @@
 window.TRACKER = {
 "now":"F10a built, awaiting review; Phase 3 complete",
-"lastActivity":{"time":"2026-11-26T17:52:39.960Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-01T13:53:30.983Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
-{"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"blocked","pct":0,"note":"Railway admin pending (unconfirmed); skipped for now","updated":"2026-11-22T17:13:00.618Z"},
+{"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
 {"id":"F1.2","name":"Schema, RLS roles, tenant helpers, isolation tests","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.221Z"},
 {"id":"F1.3","name":"Login, sessions, password reset","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.312Z"},
 {"id":"F1.4","name":"Emailed-code 2FA","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.396Z"},
@@ -22,14 +22,14 @@ window.TRACKER = {
 {"id":"F2.6","name":"Arabic and French strings, RTL QA","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
 ]},
 {"id":"F3","name":"WhatsApp tracking","spec":"docs/PRD.md#f3","owner":"A","subs":[
-{"id":"F3.1","name":"Meta app, Embedded Signup v4 QR onboarding","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.2","name":"Webhook receiver, signature, raw store","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.4","name":"Live both-side message ingest","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.5","name":"Chat to contact and lead linking","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.6","name":"Inbox UI (list, thread, details)","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.7","name":"Assign chats and internal notes","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F3.8","name":"Number health and inactivity alerts","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F3.1","name":"Meta app, Embedded Signup v4 QR onboarding","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:03.846Z"},
+{"id":"F3.2","name":"Webhook receiver, signature, raw store","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:04.006Z"},
+{"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.892Z"},
+{"id":"F3.4","name":"Live both-side message ingest","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.976Z"},
+{"id":"F3.5","name":"Chat to contact and lead linking","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:29.146Z"},
+{"id":"F3.6","name":"Inbox UI (list, thread, details)","status":"done","pct":100,"note":"dev done; real chats unchecked","updated":"2026-11-29T20:12:50.525Z"},
+{"id":"F3.7","name":"Assign chats and internal notes","status":"done","pct":100,"note":"assign + staff notes; real chats unchecked","updated":"2026-11-29T20:12:50.836Z"},
+{"id":"F3.8","name":"Number health and inactivity alerts","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:29.055Z"}
 ]},
 {"id":"F4","name":"Lead engine and contacts","spec":"docs/PRD.md#f4","owner":"B","subs":[
 {"id":"F4.1","name":"ingestLead, phone normalisation, dedupe","status":"done","pct":100,"note":"ingestLead: E.164, dedupe, merge, idempotent, 24 tests","updated":"2026-11-24T18:29:29.386Z"},
@@ -41,27 +41,27 @@ window.TRACKER = {
 {"id":"F4.7","name":"Test-lead flag","status":"done","pct":100,"note":"Flag stored; exclusion is checked in F4b, F13, F11a","updated":"2026-11-24T18:51:35.217Z"}
 ]},
 {"id":"F5","name":"Meta Lead Ads","spec":"docs/PRD.md#f5","owner":"A","subs":[
-{"id":"F5.1","name":"OAuth connect, page and form selection","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F5.2","name":"Leadgen webhook and lead retrieval","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F5.3","name":"Token encryption, expiry, reconnect","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F5.4","name":"Dev-mode testing tool and fixtures","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F5.1","name":"OAuth connect, page and form selection","status":"done","pct":100,"note":"Fixture-verified; live needs Meta App Review","updated":"2026-11-28T18:20:34.117Z"},
+{"id":"F5.2","name":"Leadgen webhook and lead retrieval","status":"done","pct":100,"note":"Fixture-verified; live needs Meta App Review","updated":"2026-11-28T18:20:34.312Z"},
+{"id":"F5.3","name":"Token encryption, expiry, reconnect","status":"done","pct":100,"note":"Sealed tokens, expiry warning, reconnect","updated":"2026-11-28T18:20:34.503Z"},
+{"id":"F5.4","name":"Dev-mode testing tool and fixtures","status":"done","pct":100,"note":"Fixtures done; live testing-tool check waits for Meta","updated":"2026-11-29T05:58:11.125Z"}
 ]},
 {"id":"F6","name":"Google Ads and YouTube lead forms","spec":"docs/PRD.md#f6","owner":"A","subs":[
-{"id":"F6.1","name":"Google OAuth, account and form selection","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F6.2","name":"Lead-form webhook receiver","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F6.3","name":"Mapping, health, reconnect, fixtures","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F6.1","name":"Google OAuth, account and form selection","status":"done","pct":100,"note":"Customer ID typed; listing needs developer token","updated":"2026-11-29T05:58:11.261Z"},
+{"id":"F6.2","name":"Lead-form webhook receiver","status":"done","pct":100,"note":"Key-verified webhook; real form pending","updated":"2026-11-28T18:20:35.156Z"},
+{"id":"F6.3","name":"Mapping, health, reconnect, fixtures","status":"done","pct":100,"note":"Health built; F14a job not wired yet","updated":"2026-11-29T05:58:11.437Z"}
 ]},
 {"id":"F7","name":"Website forms and CSV import","spec":"docs/PRD.md#f7","owner":"A","subs":[
-{"id":"F7.1","name":"Snippet and public form endpoint","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F7.2","name":"Spam guard, origin allowlist, attribution capture","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F7.3","name":"CSV import with mapping and dedupe","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F7.1","name":"Snippet and public form endpoint","status":"done","pct":100,"note":"Snippet and public form endpoint","updated":"2026-11-28T06:22:56.843Z"},
+{"id":"F7.2","name":"Spam guard, origin allowlist, attribution capture","status":"done","pct":100,"note":"Spam guard and attribution stored","updated":"2026-11-28T06:22:56.983Z"},
+{"id":"F7.3","name":"CSV import with mapping and dedupe","status":"done","pct":100,"note":"CSV mapping import and dedupe","updated":"2026-11-28T06:22:57.125Z"}
 ]},
 {"id":"F8","name":"Pipeline and tasks","spec":"docs/PRD.md#f8","owner":"B","subs":[
-{"id":"F8.1","name":"Custom stage editor","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F8.2","name":"Kanban board","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F8.3","name":"Tasks","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F8.4","name":"Reminders","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F8.5","name":"Overdue follow-ups feed","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F8.1","name":"Custom stage editor","status":"done","pct":100,"note":"Stage editor in client settings","updated":"2026-11-28T06:22:57.266Z"},
+{"id":"F8.2","name":"Kanban board","status":"done","pct":100,"note":"Kanban drag and keyboard move","updated":"2026-11-28T06:22:57.386Z"},
+{"id":"F8.3","name":"Tasks","status":"done","pct":100,"note":"tasks list, drawer, create, edit, done shipped","updated":"2026-11-29T07:40:57.247Z"},
+{"id":"F8.4","name":"Reminders","status":"done","pct":100,"note":"reminder job, fake-clock tests pass","updated":"2026-11-29T07:40:57.351Z"},
+{"id":"F8.5","name":"Overdue follow-ups feed","status":"done","pct":100,"note":"overdue counts feed Clients home","updated":"2026-11-29T07:40:57.466Z"}
 ]},
 {"id":"F9","name":"TikTok, LinkedIn, Snapchat","spec":"docs/PRD.md#f9","owner":"A","subs":[
 {"id":"F9.1","name":"Adapter interface and connect descriptors","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -73,16 +73,16 @@ window.TRACKER = {
 {"id":"F10.1","name":"Token issue, revoke, regenerate","status":"done","pct":100,"note":"Client users tab: invite, disable, enable","updated":"2026-11-25T13:04:35.935Z"},
 {"id":"F10.2","name":"Lead-link domain routing and middleware","status":"done","pct":100,"note":"Full guard matrix, real-api client e2e","updated":"2026-11-25T13:04:35.866Z"},
 {"id":"F10.3","name":"Portal view","status":"done","pct":100,"note":"Lead and overview projections, allowlist tests","updated":"2026-11-25T13:04:36.016Z"},
-{"id":"F10.4","name":"Marking with reasons","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F10.5","name":"Export and permission toggles","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F10.6","name":"Link and qualification settings","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F10.4","name":"Marking with reasons","status":"done","pct":100,"note":"mark tests re-run, rollback test added","updated":"2026-11-29T14:09:49.264Z"},
+{"id":"F10.5","name":"Export and permission toggles","status":"done","pct":100,"note":"client export tests re-run, green","updated":"2026-11-29T14:09:49.347Z"},
+{"id":"F10.6","name":"Link and qualification settings","status":"done","pct":100,"note":"settings tab, routes, tests, e2e green","updated":"2026-11-29T14:09:49.684Z"}
 ]},
 {"id":"F11","name":"Conversion feedback","spec":"docs/PRD.md#f11","owner":"A","subs":[
-{"id":"F11.1","name":"Outbox and send job with retries","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F11.2","name":"Meta Conversions API sender","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F11.3","name":"Google Data Manager sender","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F11.4","name":"Mapping table and toggles","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F11.5","name":"Event log and failure alerts","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F11.1","name":"Outbox and send job with retries","status":"done","pct":100,"note":"outbox, queue, retries, alert verified","updated":"2026-11-29T19:49:26.374Z"},
+{"id":"F11.2","name":"Meta Conversions API sender","status":"doing","pct":85,"note":"fixture-verified; real Meta pending","updated":"2026-11-29T19:49:34.684Z"},
+{"id":"F11.3","name":"Google Data Manager sender","status":"doing","pct":85,"note":"fixture-verified; real Google pending","updated":"2026-11-30T13:00:08.589Z"},
+{"id":"F11.4","name":"Mapping table and toggles","status":"done","pct":100,"note":"mapping table, defaults, backfill verified","updated":"2026-11-30T13:00:08.520Z"},
+{"id":"F11.5","name":"Event log and failure alerts","status":"done","pct":100,"note":"event log screen and alert verified","updated":"2026-11-29T19:49:34.899Z"}
 ]},
 {"id":"F12","name":"Routing and automation","spec":"docs/PRD.md#f12","owner":"B","subs":[
 {"id":"F12.1","name":"Rule model and engine","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -92,18 +92,18 @@ window.TRACKER = {
 {"id":"F12.5","name":"Business-hours timers","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
 ]},
 {"id":"F13","name":"Reports and agency dashboard","spec":"docs/PRD.md#f13","owner":"B","subs":[
-{"id":"F13.1","name":"Overview KPIs and charts","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F13.1","name":"Overview KPIs and charts","status":"done","pct":100,"note":"Overview KPIs, SVG charts, waiting card, e2e green","updated":"2026-11-29T06:25:27.875Z"},
 {"id":"F13.2","name":"Reports: funnel, source, campaign, agents","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F13.3","name":"Report CSV export","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F13.4","name":"Agency-wide view","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F13.4","name":"Agency-wide view","status":"done","pct":100,"note":"Agency view with zone labels, permissions tested","updated":"2026-11-29T06:25:27.974Z"}
 ]},
 {"id":"F14","name":"Integrations hub and live updates","spec":"docs/PRD.md#f14","owner":"A","subs":[
 {"id":"F14.1","name":"Health model and 5-minute checks","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.2","name":"Hub UI and cross-client table","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.3","name":"Reconnect and test lead","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.4","name":"Polling events endpoint and bell","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F14.2","name":"Hub UI and cross-client table","status":"done","pct":100,"note":"Hub cards and connections table","updated":"2026-11-28T16:34:26.218Z"},
+{"id":"F14.3","name":"Reconnect and test lead","status":"done","pct":100,"note":"Reconnect wizard; test lead later","updated":"2026-11-28T16:34:26.418Z"},
+{"id":"F14.4","name":"Polling events endpoint and bell","status":"done","pct":100,"note":"Bell lists and marks read","updated":"2026-11-28T16:34:26.646Z"},
 {"id":"F14.5","name":"Alert emails","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F14.6","name":"Generic connect wizard UI","status":"todo","pct":0,"note":"","updated":"2026-11-19T08:56:36.393Z"}
+{"id":"F14.6","name":"Generic connect wizard UI","status":"done","pct":100,"note":"Wizard steps; oauth awaits access","updated":"2026-11-28T16:34:26.815Z"}
 ]},
 {"id":"F15","name":"Testing, deploy and handover","spec":"docs/PRD.md#f15","owner":"A+B","subs":[
 {"id":"F15.1","name":"CI/CD and staging deploy","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -117,35 +117,35 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-24T13:40:48.978Z","m":"F2.1 doing 45% Tokens, base components, overlays done; shell next"},
-{"t":"2026-11-24T13:40:49.256Z","m":"F2.2 doing 70% RTL-safe components, direction provider done; AR strings later"},
-{"t":"2026-11-24T15:14:38.261Z","m":"F2.1 doing 85% Shell, nav guard, switcher, projects api done; auth restyle next"},
-{"t":"2026-11-24T15:14:38.347Z","m":"F2.2 doing 90% Language menu saves locale; AR/FR strings in F2c"},
-{"t":"2026-11-24T17:30:37.002Z","m":"F2.1 done 100% Shell, guards, projects api, auth restyle, e2e done"},
-{"t":"2026-11-24T17:30:37.087Z","m":"F2.2 doing 90% Saved locale applied at sign-in; AR/FR strings in F2c"},
-{"t":"2026-11-24T17:32:39.440Z","m":"F2.2 done 100% Framework, RTL, saved locale done; strings are F2.6"},
-{"t":"2026-11-24T18:23:09.931Z","m":"F4.1 doing 10% Phase 1 started: phone normalisation"},
-{"t":"2026-11-24T18:29:29.386Z","m":"F4.1 done 100% ingestLead: E.164, dedupe, merge, idempotent, 24 tests"},
-{"t":"2026-11-24T18:29:29.587Z","m":"F4.3 done 100% Round-robin cursor per client, active managers only"},
-{"t":"2026-11-24T18:29:29.837Z","m":"F4.7 doing 60% is_test stored; no assign or notify; reports later"},
-{"t":"2026-11-24T18:40:29.049Z","m":"F4.2 done 100% saveFormMapping route, action, MappingStep component"},
-{"t":"2026-11-24T18:40:29.241Z","m":"F15.5 done 100% db:seed: 5 clients, 64 leads, expected.json frozen"},
-{"t":"2026-11-24T18:40:29.432Z","m":"F4.7 doing 80% Flag, no assign/notify, seed; reports filter later"},
-{"t":"2026-11-24T18:51:35.217Z","m":"F4.7 done 100% Flag stored; exclusion is checked in F4b, F13, F11a"},
-{"t":"2026-11-24T19:10:11.949Z","m":"F2.3 doing 5% Phase 2 started: audit count, contract, home api"},
-{"t":"2026-11-24T19:14:40.515Z","m":"F2.3 doing 50% Home aggregates api matches seed; UI next"},
-{"t":"2026-11-24T19:14:40.587Z","m":"F2.4 doing 50% Create client api: atomic, 2 audit rows"},
-{"t":"2026-11-24T19:32:49.404Z","m":"F2.3 done 100% Clients home: KPI strip, table, search, matches seed"},
-{"t":"2026-11-24T19:32:49.482Z","m":"F2.4 done 100% Add client: 4 fields, atomic create, 2 audit rows"},
-{"t":"2026-11-24T19:32:49.566Z","m":"F2.5 done 100% Team page, settings tabs, business hours"},
-{"t":"2026-11-25T12:54:39.043Z","m":"F10.2 doing 10% Phase 3 started: guard matrix"},
-{"t":"2026-11-25T13:04:35.866Z","m":"F10.2 done 100% Full guard matrix, real-api client e2e"},
-{"t":"2026-11-25T13:04:35.935Z","m":"F10.1 done 100% Client users tab: invite, disable, enable"},
-{"t":"2026-11-25T13:04:36.016Z","m":"F10.3 done 100% Lead and overview projections, allowlist tests"},
-{"t":"2026-11-25T15:28:47.665Z","m":"F4.4 doing 10% Building leads list api"},
-{"t":"2026-11-25T15:57:45.444Z","m":"F4.4 doing 40% Leads api done: list, status, assign, export"},
-{"t":"2026-11-25T16:55:29.739Z","m":"F4.5 done 100% Drawer, marking, owner, timeline, client view done"},
-{"t":"2026-11-25T17:21:03.957Z","m":"F4.6 done 100% Contacts list and profile done"},
-{"t":"2026-11-25T17:45:17.175Z","m":"F4.4 done 100% Leads screen, filters, export done"}
+{"t":"2026-11-28T18:20:35.156Z","m":"F6.2 done 100% Key-verified webhook; real form pending"},
+{"t":"2026-11-28T18:20:35.336Z","m":"F6.3 doing 90% Health not yet wired to F14a job"},
+{"t":"2026-11-29T05:58:11.125Z","m":"F5.4 done 100% Fixtures done; live testing-tool check waits for Meta"},
+{"t":"2026-11-29T05:58:11.261Z","m":"F6.1 done 100% Customer ID typed; listing needs developer token"},
+{"t":"2026-11-29T05:58:11.437Z","m":"F6.3 done 100% Health built; F14a job not wired yet"},
+{"t":"2026-11-29T06:25:27.875Z","m":"F13.1 done 100% Overview KPIs, SVG charts, waiting card, e2e green"},
+{"t":"2026-11-29T06:25:27.974Z","m":"F13.4 done 100% Agency view with zone labels, permissions tested"},
+{"t":"2026-11-29T06:40:31.873Z","m":"F3.3 doing 90% built and fixture-tested; real connect pending"},
+{"t":"2026-11-29T06:40:31.944Z","m":"F3.4 doing 90% built and fixture-tested; real connect pending"},
+{"t":"2026-11-29T06:40:32.022Z","m":"F3.5 done 100% linking built, fixture-verified"},
+{"t":"2026-11-29T06:40:32.124Z","m":"F3.8 doing 90% built and fixture-tested; real connect pending"},
+{"t":"2026-11-29T07:14:28.892Z","m":"F3.3 done 100% Dev done; real Meta checks pending"},
+{"t":"2026-11-29T07:14:28.976Z","m":"F3.4 done 100% Dev done; real Meta checks pending"},
+{"t":"2026-11-29T07:14:29.055Z","m":"F3.8 done 100% Dev done; real Meta checks pending"},
+{"t":"2026-11-29T07:14:29.146Z","m":"F3.5 done 100% Dev done; real Meta checks pending"},
+{"t":"2026-11-29T07:40:57.247Z","m":"F8.3 done 100% tasks list, drawer, create, edit, done shipped"},
+{"t":"2026-11-29T07:40:57.351Z","m":"F8.4 done 100% reminder job, fake-clock tests pass"},
+{"t":"2026-11-29T07:40:57.466Z","m":"F8.5 done 100% overdue counts feed Clients home"},
+{"t":"2026-11-29T13:56:49.613Z","m":"F10.4 doing 80% mark/export verified, rollback test added"},
+{"t":"2026-11-29T14:09:49.264Z","m":"F10.4 done 100% mark tests re-run, rollback test added"},
+{"t":"2026-11-29T14:09:49.347Z","m":"F10.5 done 100% client export tests re-run, green"},
+{"t":"2026-11-29T14:09:49.684Z","m":"F10.6 done 100% settings tab, routes, tests, e2e green"},
+{"t":"2026-11-29T15:00:01.151Z","m":"F3.6 doing 40% inbox api, store done; UI T10-T13 pending"},
+{"t":"2026-11-29T19:49:26.374Z","m":"F11.1 done 100% outbox, queue, retries, alert verified"},
+{"t":"2026-11-29T19:49:34.684Z","m":"F11.2 doing 85% fixture-verified; real Meta pending"},
+{"t":"2026-11-29T19:49:34.899Z","m":"F11.5 done 100% event log screen and alert verified"},
+{"t":"2026-11-29T20:12:50.525Z","m":"F3.6 done 100% dev done; real chats unchecked"},
+{"t":"2026-11-29T20:12:50.836Z","m":"F3.7 done 100% assign + staff notes; real chats unchecked"},
+{"t":"2026-11-30T13:00:08.520Z","m":"F11.4 done 100% mapping table, defaults, backfill verified"},
+{"t":"2026-11-30T13:00:08.589Z","m":"F11.3 doing 85% fixture-verified; real Google pending"}
 ]
 };

@@ -42,12 +42,12 @@ async function codeFor(to: string, since: number): Promise<string> {
 
 /** Signs in through the real screens: password, then the code from api/.mail. */
 export async function signInReal(page: Page, email: string, password: string) {
-  await page.goto('/en/login');
+  await page.goto('/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   const since = Date.now() - 1_000;
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page).toHaveURL(/\/en\/code$/);
+  await expect(page).toHaveURL(/\/code$/);
   // The code form submits itself once the sixth digit lands.
   await page.getByLabel('Digit 1 of 6').fill(await codeFor(email, since));
   await expect(page).not.toHaveURL(/\/code$/);

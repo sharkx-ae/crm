@@ -2,5 +2,8 @@
 // Each spec adds its tab here when its page lands: Client users (F10a), Lead qualification (F10b), and so on.
 export const SETTINGS_TABS = [
   { slug: 'client-users', labelKey: 'tab.clientUsers' },
+  { slug: 'qualification', labelKey: 'tab.qualification' },
+  { slug: 'conversion', labelKey: 'tab.conversion' },
   { slug: 'hours', labelKey: 'tab.hours' },
+  { slug: 'stages', labelKey: 'tab.stages' },
 ] as const;

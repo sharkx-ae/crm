@@ -2,11 +2,14 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { okResponse } from '../../contracts/auth.ts';
 import {
+  addNoteRequest,
+  addNoteResponse,
   assignLeadRequest,
   assignLeadResponse,
   leadDetail,
   leadExportRequest,
   leadExportRows,
+  leadNotesResponse,
   leadsPage,
   leadsQuery,
   markLeadRequest,
@@ -14,12 +17,16 @@ import {
   projectScope,
   saveFormMappingRequest,
 } from '../../contracts/leads.ts';
+import { qualificationResponse, saveQualificationRequest } from '../../contracts/qualification.ts';
+import { AppError } from '../../lib/errors/index.ts';
 import { defineRoute } from '../../lib/http/route.ts';
 import { assignLead } from './assign.ts';
 import { getLead } from './detail.ts';
 import { exportLeads } from './export.ts';
 import { saveFormMapping } from './forms.ts';
 import { listLeads } from './list.ts';
+import { addLeadNote, listLeadNotes } from './notes.ts';
+import { getQualification, saveQualification } from './qualification.ts';
 import { markLead } from './status.ts';
 
 // F4a S2 and F4b. Every route carries projectId (the tenant rule): can() checks the client before anything is read.
@@ -112,5 +119,72 @@ export const leadRoutes: FastifyPluginAsync = async (app) => {
       audit: 'one',
     },
     async ({ params, body, session }) => saveFormMapping(session, params.id, body),
+  );
+
+  // F3c T14: internal notes in the lead drawer (staff only; chat.note). Text never in audit.
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/leads/:id/notes',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      query: projectScope,
+      action: ({ query }) => ({ action: 'chat.note', projectId: query.projectId }),
+      response: leadNotesResponse,
+    },
+    async ({ params, query, session }) => listLeadNotes(session, params.id, query.projectId),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/leads/:id/notes',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      body: addNoteRequest,
+      action: ({ body }) => ({ action: 'chat.note', projectId: body.projectId }),
+      response: addNoteResponse,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => addLeadNote(session, params.id, body),
+  );
+
+  // F10b. Settings → Lead qualification, SHARKX staff only.
+  const qualificationParams = z.object({ projectId: z.uuid() });
+
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/projects/:projectId/qualification',
+      access: 'session',
+      params: qualificationParams,
+      action: ({ params }) => ({ action: 'qualification.manage', projectId: params.projectId }),
+      response: qualificationResponse,
+    },
+    async ({ params, session }) => getQualification(session, params.projectId),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'PUT',
+      url: '/projects/:projectId/qualification',
+      access: 'session',
+      params: qualificationParams,
+      body: saveQualificationRequest,
+      action: ({ params }) => ({ action: 'qualification.manage', projectId: params.projectId }),
+      response: qualificationResponse,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => {
+      if (params.projectId !== body.projectId) {
+        throw new AppError('VALIDATION', { details: { path: 'projectId' } });
+      }
+      const { projectId, ...settings } = body;
+      return saveQualification(session, projectId, settings);
+    },
   );
 };

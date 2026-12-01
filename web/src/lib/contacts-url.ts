@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SortDir } from '../contracts/common.ts';
+import { type LeadStatus, leadStatus, type SortDir } from '../contracts/common.ts';
 import { type ContactSort, contactSort } from '../contracts/contacts.ts';
 import {
   DEFAULT_PAGE,
@@ -15,6 +15,8 @@ import { parseSort } from './sort.ts';
 
 export type ContactFilters = {
   q: string;
+  /** The latest lead's status, or '' for every contact. */
+  status: LeadStatus | '';
   sort: ContactSort | '';
   dir: SortDir;
   /** 1-based. */
@@ -25,6 +27,7 @@ export type ContactFilters = {
 
 export const DEFAULT_FILTERS: ContactFilters = {
   q: '',
+  status: '',
   sort: '',
   dir: 'asc',
   page: DEFAULT_PAGE,
@@ -41,9 +44,11 @@ export function parseContactsAddress(raw: Raw): {
 } {
   const q = first(raw.q)?.trim().slice(0, 120) ?? '';
   const contact = first(raw.contact);
+  const status = leadStatus.safeParse(first(raw.status));
   return {
     filters: {
       q,
+      status: status.success ? status.data : '',
       ...parseSort(raw.sort, raw.dir, contactSort.options),
       page: parsePage(raw.page),
       size: parsePageSize(raw.size),
@@ -63,7 +68,7 @@ export function contactsSearch(
   contact: string | null = null,
 ): string {
   const { contact: next = contact, ...patch } = change;
-  const resets = (['q', 'size', 'sort', 'dir'] as const).some(
+  const resets = (['q', 'status', 'size', 'sort', 'dir'] as const).some(
     (k) => k in patch && patch[k] !== current[k],
   );
   const f: ContactFilters = {
@@ -73,6 +78,7 @@ export function contactsSearch(
   };
   const p = new URLSearchParams();
   if (f.q) p.set('q', f.q);
+  if (f.status) p.set('status', f.status);
   if (f.sort) {
     p.set('sort', f.sort);
     p.set('dir', f.dir);
@@ -88,6 +94,7 @@ export function contactsSearch(
 export function contactsApiParams(projectId: string, f: ContactFilters): URLSearchParams {
   const p = new URLSearchParams({ projectId, page: String(f.page), limit: String(f.size) });
   if (f.q) p.set('q', f.q);
+  if (f.status) p.set('status', f.status);
   if (f.sort) {
     p.set('sort', f.sort);
     p.set('dir', f.dir);

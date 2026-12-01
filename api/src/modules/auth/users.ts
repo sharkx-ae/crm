@@ -11,12 +11,14 @@ import { type Action, can } from '../../contracts/session.ts';
 import { sendEmail } from '../../lib/email/index.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
+import { appLink } from '../../lib/links.ts';
 import { hit, rateKey, rules } from '../../lib/rate-limit/index.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { projectMembers } from '../../lib/tenant/schema.ts';
 import { audit } from '../audit/index.ts';
 import { projects } from '../projects/schema.ts';
 import { actorOf, maskEmail } from './actor.ts';
+import { revokeAllDevices } from './devices.ts';
 import { hashNewPassword } from './password.ts';
 import { users } from './schema.ts';
 import { allowPasswordSet } from './service.ts';
@@ -62,7 +64,7 @@ function assertCan(session: ResolvedSession, want: { action: Action; projectId?:
 }
 
 const inviteLink = (appUrl: string, locale: string, token: string) =>
-  `${appUrl.replace(/\/$/, '')}/${locale}/accept-invite/${token}`;
+  appLink(appUrl, locale, `/accept-invite/${token}`);
 
 /**
  * The invite itself, inside the caller's transaction (a system transaction scoped to the project for a client
@@ -175,7 +177,8 @@ export async function listUsers(
         .select()
         .from(users)
         .where(eq(users.role, 'manager'))
-        .orderBy(users.createdAt);
+        // id breaks ties (seeded users share a created_at), so a row never moves when it is updated.
+        .orderBy(users.createdAt, users.id);
       return rows.map((u) => summary(u, null));
     }
     const rows = await tx
@@ -183,7 +186,7 @@ export async function listUsers(
       .from(projectMembers)
       .innerJoin(users, eq(users.id, projectMembers.userId))
       .where(and(eq(projectMembers.projectId, query.projectId), eq(users.role, 'client')))
-      .orderBy(users.createdAt);
+      .orderBy(users.createdAt, users.id);
     return rows.map((r) => summary(r.user, query.projectId));
   });
 }
@@ -223,8 +226,10 @@ export async function setUserStatus(
       .where(eq(users.id, user.id))
       .returning();
     if (!updated) throw new AppError('NOT_FOUND');
+    let devicesRevoked = 0;
     if (next === 'disabled') {
       await revokeAllSessions(tx, user.id);
+      devicesRevoked = await revokeAllDevices(tx, user.id);
       await revokeLiveTokens(tx, user.id, now);
     }
     await audit(tx, {
@@ -233,7 +238,7 @@ export async function setUserStatus(
       projectId,
       entity: 'user',
       entityId: user.id,
-      meta: { from: user.status, to: next },
+      meta: { from: user.status, to: next, ...(devicesRevoked > 0 && { devicesRevoked }) },
     });
     return summary(updated, projectId);
   });

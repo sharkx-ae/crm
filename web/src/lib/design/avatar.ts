@@ -6,7 +6,7 @@ export const PROJECT_COLORS = ['#e70101', '#1c0f0f', '#776f6f', '#f16767', '#a49
 export const INK = '#1c0f0f';
 export const WHITE = '#ffffff';
 
-/** First letters of the first two words ("Nova Skin Casablanca" → "NS"); one word gives one letter. */
+/** First letters of the first two words ("Nova Skin" → "NS"); one word gives one letter. */
 export function initials(name: string): string {
   const letters = name
     .split(/\s+/)

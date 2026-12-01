@@ -69,26 +69,29 @@ export function HoursForm({
   return (
     <Card>
       <form onSubmit={save} className="flex flex-col gap-5" noValidate>
-        <div>
-          <h2 className="font-heading text-section text-sx-black">{t('title')}</h2>
-          <p className="text-label text-sx-muted">{t('help')}</p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-heading text-section text-sx-black">{t('title')}</h2>
+            <p className="text-label text-sx-muted">{t('help')}</p>
+          </div>
+          <div className="w-full max-w-80">
+            <Field label={t('timezone')}>
+              <Select
+                value={timezone}
+                onValueChange={setTimezone}
+                options={zones.map((z) => ({ value: z, label: z }))}
+              />
+            </Field>
+          </div>
         </div>
-        <div className="max-w-80">
-          <Field label={t('timezone')}>
-            <Select
-              value={timezone}
-              onValueChange={setTimezone}
-              options={zones.map((z) => ({ value: z, label: z }))}
-            />
-          </Field>
-        </div>
-        <ul className="flex flex-col">
+        {/* From 900px the week runs in two columns (Mon to Thu, then Fri to Sun), so the card is not a narrow strip. */}
+        <ul className="grid grid-cols-1 gap-x-12 rail:grid-flow-col rail:grid-cols-2 rail:grid-rows-4">
           {days.map((d) => {
             const name = dayName(d.day, locale);
             return (
               <li
                 key={d.day}
-                className="flex flex-wrap items-center gap-3 border-b border-sx-border py-3 last:border-b-0"
+                className="flex flex-wrap items-center gap-3 border-b border-sx-border py-3"
               >
                 <span className="w-12 font-heading">{name}</span>
                 <Switch

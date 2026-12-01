@@ -42,6 +42,14 @@ export function Timeline({ events }: { events: readonly Event[] }) {
         const name = str(e.data.ownerName);
         return name ? t('assigned', { name }) : t('unassigned');
       }
+      case 'stage_changed': {
+        const to = str(e.data.toName);
+        if (!to) return t('other');
+        const from = str(e.data.fromName);
+        return from
+          ? t('stage_changed', { from, to, actor: actor(e) })
+          : t('stage_set', { stage: to, actor: actor(e) });
+      }
       case 'status_changed': {
         const to = str(e.data.to);
         if (!to || !(to in STATUSES)) return t('other');

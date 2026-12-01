@@ -1,0 +1,1 @@
+{"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"971500000100","phone_number_id":"110000000000001"},"statuses":[{"id":"wamid.F3B_status_1","status":"delivered","timestamp":"1780000005","recipient_id":"971500000001"}]}}]}]}

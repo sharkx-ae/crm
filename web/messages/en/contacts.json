@@ -4,6 +4,8 @@
   "open": "Open {name}",
   "searchLabel": "Search contacts",
   "search": "Search name, phone, email",
+  "status": "Latest status",
+  "allStatuses": "All statuses",
   "columns": {
     "contact": "Contact",
     "email": "Email",

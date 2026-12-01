@@ -20,9 +20,6 @@
     "name": "Name",
     "email": "Email",
     "status": "Status",
-    "actions": "Actions",
-    "disable": "Disable",
-    "enable": "Enable",
     "disableName": "Disable {name}",
     "enableName": "Enable {name}"
   },

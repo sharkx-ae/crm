@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import { withLocale } from '../../lib/i18n/paths.ts';
 import { getSession, landingPath } from '../../lib/session.ts';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
@@ -13,7 +14,7 @@ export async function NotFoundPanel() {
     getLocale(),
     getSession(),
   ]);
-  const href = me?.stage === 'active' ? landingPath(me, locale) : `/${locale}`;
+  const href = me?.stage === 'active' ? landingPath(me, locale) : withLocale('/', locale);
   return (
     <div className="flex justify-center pt-10">
       <Card className="w-full max-w-md text-start">

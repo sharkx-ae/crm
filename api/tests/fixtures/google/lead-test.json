@@ -1,0 +1,13 @@
+{
+  "lead_id": "GOOGLE-LEAD-TEST-0003",
+  "api_version": "1.0",
+  "form_id": 9100000001,
+  "campaign_id": 8100000001,
+  "gcl_id": "FIXTUREgclidTEST",
+  "is_test": true,
+  "user_column_data": [
+    { "column_id": "FULL_NAME", "column_name": "Full Name", "string_value": "Test User" },
+    { "column_id": "EMAIL", "column_name": "User Email", "string_value": "test@example.test" }
+  ],
+  "google_key": "__KEY__"
+}

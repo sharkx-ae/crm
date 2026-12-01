@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import { withLocale } from '../../lib/i18n/paths.ts';
 import { StatusPanel } from './status-panel.tsx';
 
 // "You do not have access". John's role-gated pages render this when can() says no for a page the user can see exists.
@@ -9,7 +10,7 @@ export async function Forbidden() {
     <StatusPanel
       title={t('title')}
       body={t('body')}
-      cta={{ href: `/${locale}`, label: t('cta') }}
+      cta={{ href: withLocale('/', locale), label: t('cta') }}
     />
   );
 }

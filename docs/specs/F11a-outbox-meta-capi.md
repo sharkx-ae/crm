@@ -5,10 +5,10 @@ Owner: A (Alex) · full stack (web + api + db + tests) · Days 17–17 · Releas
 Every status change is sent to Meta within a minute, exactly once, with a visible log.
 
 ## Acceptance criteria
-- [ ] Status change → outbox → sent ≤60 s; retries with backoff; one event per platform per change (idempotent event id).
-- [ ] Meta Conversions API (hashed phone/email, lead id/fbclid; `test_event_code` on staging).
-- [ ] Failed sends retry with backoff, then raise the alert email.
-- [ ] Test leads and leads with no usable identifier are skipped and logged.
+- [x] Status change → outbox → sent ≤60 s; retries with backoff; one event per platform per change (idempotent event id).
+- [ ] Meta Conversions API (hashed phone/email, lead id/fbclid; `test_event_code` on staging). Fixture-verified (hashes checked by hand); real Meta call and field names pending the dataset and `test_event_code` on staging.
+- [x] Failed sends retry with backoff, then raise the alert email.
+- [x] Test leads and leads with no usable identifier are skipped and logged.
 
 ## Data model / API / job changes
 - Consumes `conversion_events` rows written by John's `changeStatus` (CONTRACTS §4); `conversion.send` job (8 retries, exponential from 10 s).

@@ -1,0 +1,246 @@
+{
+  "whatsapp": {
+    "title": "WhatsApp",
+    "intro": "Connect the WhatsApp Business app number your team already uses. Scan a QR code in the app; the number then appears here.",
+    "connect": "Connect a WhatsApp number",
+    "connecting": "Connecting…",
+    "connected": "{number} is connected.",
+    "cancelled": "Connection cancelled. Nothing was changed.",
+    "timeout": "WhatsApp took too long to answer. Try again.",
+    "loadError": "The WhatsApp connection window could not load. Reload the page and try again.",
+    "awaiting": "WhatsApp connections are waiting for Meta approval.",
+    "limitNotice": "Until Meta finishes verifying SharkX, WhatsApp allows only a few new connections per week (about 10). If a connection is refused for this reason, you will see it here.",
+    "table": {
+      "caption": "WhatsApp numbers",
+      "number": "Number",
+      "label": "Label",
+      "sync": "Chat history",
+      "connected": "Connected",
+      "status": "Status",
+      "empty": "No WhatsApp number connected yet",
+      "emptyBody": "Connect the number your team uses in the WhatsApp Business app."
+    },
+    "sync": {
+      "none": "Not started",
+      "syncing": "Syncing {pct}%",
+      "done": "Done",
+      "missed": "Reconnect needed",
+      "declined": "History not shared"
+    },
+    "health": {
+      "connected": "Connected",
+      "needs_attention": "Needs attention",
+      "broken": "Broken",
+      "not_connected": "Not connected"
+    },
+    "healthReason": {
+      "disconnected": "Disconnected from the Business app",
+      "re_registered": "Registered again on another device",
+      "number_changed": "The number was changed",
+      "downgraded": "Moved off the Business app",
+      "inactivity": "The Business app was not opened for about 14 days",
+      "companion_inactivity": "A linked device was inactive for about 30 days",
+      "offboarded": "Offboarded from the connection",
+      "restricted": "Restricted by WhatsApp",
+      "deleted": "The account was deleted",
+      "token_rejected": "The connection was rejected",
+      "token_expired": "The connection expired",
+      "token_expiring": "The connection expires soon",
+      "permission_removed": "A permission was removed"
+    },
+    "reconnect": "Reconnect",
+    "addNew": "Add new",
+    "mask": {
+      "development": "Under development",
+      "soon": "Coming soon"
+    },
+    "reconnectHint": "Disconnect the number in the WhatsApp Business app first (Settings -> Account -> Business Platform), then connect again.",
+    "signupErrors": {
+      "appVersion": "Update the WhatsApp Business app to the latest version, then try again.",
+      "notEligible": "This number cannot be connected yet. Keep using it in the WhatsApp Business app for a few more days, then try again.",
+      "personal": "This number is on personal WhatsApp. Move it to the WhatsApp Business app first.",
+      "notBusinessApp": "This number is not on the WhatsApp Business app, so it cannot be connected with a QR code.",
+      "country": "WhatsApp does not allow this connection for numbers from this country yet.",
+      "limit": "SharkX has reached Meta's limit for new WhatsApp connections this week. Try again in a few days.",
+      "qrRate": "Too many QR codes were requested. Wait a few minutes and try again.",
+      "qrFailed": "The QR code did not work. Get a new code and scan it again.",
+      "disconnecting": "This number is still being disconnected from its previous connection. Try again later.",
+      "otherProvider": "This number is connected through another provider. Disconnect it there first.",
+      "notEnabled": "WhatsApp connections are not enabled yet for SharkX. Contact SharkX.",
+      "unknown": "{message} (code {code})",
+      "unknownNoMessage": "WhatsApp could not finish the connection (code {code}). Try again."
+    },
+    "reasons": {
+      "not_configured": "WhatsApp connections are not set up on this environment yet. Contact SharkX.",
+      "qr_only": "Only a number that is already on the WhatsApp Business app can be connected. Choose your WhatsApp Business app number and scan the QR code.",
+      "code_expired": "The connection took too long and expired. Try again.",
+      "waba_mismatch": "Meta did not confirm access to that WhatsApp account. Try again and pick the account you want to connect.",
+      "no_number": "We could not find that number on the WhatsApp Business app. Check that it is active in the app, then try again.",
+      "subscribe_failed": "Meta did not accept the connection. Try again in a few minutes.",
+      "graph_unavailable": "WhatsApp (Meta) is not answering right now. Try again in a few minutes.",
+      "number_taken": "This number is already connected to another client in SharkX. Disconnect it there first.",
+      "generic": "WhatsApp could not finish the connection. Try again in a few minutes."
+    }
+  },
+  "hub": {
+    "cards": "Connectors",
+    "connect": "Connect",
+    "reconnect": "Reconnect",
+    "addNew": "Add new",
+    "mask": {
+      "development": "Under development",
+      "soon": "Coming soon"
+    },
+    "kind": {
+      "messaging": "Messaging",
+      "leads": "Lead source"
+    },
+    "lastDataLabel": "Last lead",
+    "noDataShort": "No leads yet",
+    "account": "Account"
+  },
+  "release": {
+    "live": "Live",
+    "fixture": "Fixture-verified",
+    "awaiting": "Awaiting access"
+  },
+  "health": {
+    "connected": "Connected",
+    "needs_attention": "Needs attention",
+    "broken": "Broken",
+    "not_connected": "Not connected"
+  },
+  "platform": {
+    "whatsapp": "WhatsApp",
+    "meta": "Meta Lead Ads",
+    "google": "Google",
+    "tiktok": "TikTok",
+    "linkedin": "LinkedIn",
+    "snapchat": "Snapchat",
+    "website": "Website form",
+    "csv": "CSV import"
+  },
+  "reason": {
+    "awaiting": "Awaiting access. Connect stays off until the platform approves SharkX.",
+    "platform_role": "You need to be an admin on that platform (Facebook Page, Google Ads, or Snapchat organization) before this connection can finish.",
+    "not_configured": "This connection is not set up on this environment yet. Ask the SharkX team.",
+    "denied": "Sign-in was cancelled, so nothing was connected.",
+    "code_expired": "The sign-in expired before it finished. Try again.",
+    "page_role_missing": "You need to be an admin of that Facebook Page to connect it.",
+    "no_pages": "That Facebook account has no Page to connect.",
+    "subscribe_failed": "Facebook did not accept the Page. Try again in a moment.",
+    "form_taken": "That form is already connected to another client.",
+    "graph_unavailable": "Facebook did not answer. Try again in a moment.",
+    "invalid_customer": "A Google Ads customer ID has 10 digits, for example 123-456-7890.",
+    "google_unavailable": "Google did not answer. Try again in a moment."
+  },
+  "connections": {
+    "needs": "Needs attention",
+    "all": "All connections",
+    "empty": "Nothing needs attention",
+    "emptyBody": "Every connector is quiet. Open all connections to see the rest.",
+    "table": "Connections",
+    "client": "Client",
+    "connector": "Connector",
+    "health": "Health status",
+    "badge": "Release",
+    "tabs": "Connections view",
+    "allClients": "All clients",
+    "allConnectors": "All connectors",
+    "allStatuses": "All health statuses",
+    "noMatch": "No connections match these filters",
+    "clear": "Clear filters"
+  },
+  "wizard": {
+    "title": "Connect {platform}",
+    "close": "Close",
+    "back": "Back",
+    "step": {
+      "oauth": "Sign in",
+      "select": "Choose an account",
+      "mapping": "Check the columns",
+      "qr": "Scan the QR code",
+      "snippet": "Install the form",
+      "upload": "Upload a file"
+    },
+    "oauthBody": "This connector is waiting for platform access. Nothing is sent from here.",
+    "selectEmpty": "There is nothing to choose for this connector yet.",
+    "qrWaiting": "WhatsApp connections are waiting for Meta approval.",
+    "qrHistory": "Choose to share your chat history when the app asks."
+  },
+  "snippet": {
+    "help": "Paste this script in the page head or just after the form. It sends every form on the page and leaves the form's own submit alone. Then list every site address that may send the form.",
+    "script": "Script",
+    "copy": "Copy script",
+    "copied": "Script copied",
+    "origins": "Site addresses",
+    "originsHint": "Include https://. Press Enter to add the next address. On this computer, http:// is allowed.",
+    "placeholder": "https://www.example.com",
+    "site": "Site address {n}",
+    "removeSite": "Remove site address {n}",
+    "addMore": "Add another site",
+    "save": "Save addresses",
+    "saving": "Saving...",
+    "saved": "Site addresses saved",
+    "rotate": "New form key",
+    "rotating": "Creating...",
+    "rotated": "The form key changed. Copy the script again.",
+    "needOrigin": "Add at least one site address."
+  },
+  "csv": {
+    "help": "Nothing is imported until you start it.",
+    "step1": "Get the template",
+    "step2": "Upload your file",
+    "drop": "Drag and drop your CSV file here",
+    "browse": "or click to choose a file from your computer",
+    "remove": "Remove file",
+    "columns": "Copy your leads into it. The file must have these columns: {columns}.",
+    "template": "Download CSV template",
+    "mismatch": "This file does not match the template.",
+    "missing": "Missing columns: {columns}.",
+    "extra": "Columns that are not in the template: {columns}.",
+    "twice": "Columns given twice: {columns}.",
+    "useTemplate": "Download the template, paste your leads into it, keep the first row as it is, and upload it again.",
+    "ready": "The columns match the template. Start the import to add these leads.",
+    "file": "CSV file",
+    "upload": "Upload",
+    "uploading": "Uploading...",
+    "rows": "{n} rows",
+    "start": "Start import",
+    "starting": "Starting...",
+    "summary": "Created {created}, joined {merged}, and skipped {skipped}.",
+    "skipLine": "Row {row} skipped: no phone or email.",
+    "failed": "The import did not finish.",
+    "running": "Importing..."
+  },
+  "source": {
+    "loading": "Loading...",
+    "failed": "The connection did not finish. Try again.",
+    "saved": "Saved",
+    "save": "Save",
+    "next": "Next",
+    "pages": "Choose the Facebook Page",
+    "forms": "Choose the lead forms to import",
+    "noPages": "No Page was found for that account.",
+    "noForms": "This Page has no active lead forms yet.",
+    "oauth": {
+      "meta": "Sign in with the Facebook account that manages the client's Page. SharkX only reads the leads of the forms you choose.",
+      "google": "Sign in with the Google account that manages the client's Google Ads. Google then sends each lead to a link you set up next.",
+      "button": "Continue to {platform}"
+    },
+    "google": {
+      "customer": "Google Ads customer ID",
+      "customerHint": "10 digits, shown at the top of Google Ads",
+      "how": "In Google Ads, open each lead form, choose webhook delivery, and paste this link and key. Press Send test data to see the first lead here.",
+      "url": "Webhook URL",
+      "key": "Webhook key",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "mapping": {
+      "none": "Forms appear here after their first lead.",
+      "save": "Save fields",
+      "saved": "Fields saved"
+    }
+  }
+}

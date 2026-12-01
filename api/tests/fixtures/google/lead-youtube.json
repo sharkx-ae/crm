@@ -1,0 +1,13 @@
+{
+  "lead_id": "GOOGLE-LEAD-YOUTUBE-0002",
+  "api_version": "1.0",
+  "form_id": 9100000002,
+  "campaign_id": 8100000002,
+  "gcl_id": "FIXTUREgclid0002",
+  "is_test": false,
+  "user_column_data": [
+    { "column_id": "FULL_NAME", "column_name": "Full Name", "string_value": "Lina Idrissi" },
+    { "column_id": "EMAIL", "column_name": "User Email", "string_value": "lina@example.test" }
+  ],
+  "google_key": "__KEY__"
+}

@@ -8,6 +8,7 @@ import { email as emailSchema } from '../contracts/common.ts';
 import { sendEmail } from '../lib/email/index.ts';
 import { getApiEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors/index.ts';
+import { appLink } from '../lib/links.ts';
 import { withSystem } from '../lib/tenant/index.ts';
 import { audit } from '../modules/audit/index.ts';
 import { users } from '../modules/auth/schema.ts';
@@ -46,7 +47,7 @@ export async function seedSuperAdmin(input: {
     return { user, token };
   });
 
-  const link = `${input.appUrl.replace(/\/$/, '')}/${out.user.locale}/accept-invite/${out.token}`;
+  const link = appLink(input.appUrl, out.user.locale, `/accept-invite/${out.token}`);
   await sendEmail({
     to: email,
     template: 'invite',

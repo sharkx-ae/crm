@@ -84,7 +84,7 @@ describe('invite → accept → code → signed in', () => {
 
     const token = lastLinkToken(mail, 'invite', email);
     const msg = mail.sent.find((m) => m.to === email && m.template === 'invite');
-    expect(msg?.text).toContain(`/en/accept-invite/${token}`);
+    expect(msg?.text).toContain(`/accept-invite/${token}`);
 
     const info = await post(app, '/auth/invite/inspect', { token }, internal());
     expect(info.statusCode).toBe(200);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import type { Me } from '../../contracts/auth.ts';
 import type { LeadDetail, LeadsPage } from '../../contracts/leads.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
@@ -65,6 +65,12 @@ function Workspace({
   const { toast } = useToast();
   const [pending, start] = useTransition();
   const heldByAction = useRefreshPaused();
+  // Closing answers at once: the address updates and the page re-renders on the server, which takes a moment, so the
+  // drawer is hidden here first (until the address stops naming this lead).
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!leadId) setDismissed(null);
+  }, [leadId]);
 
   const go = (change: Partial<LeadFilters> & { lead?: string | null }) =>
     start(() =>
@@ -113,12 +119,15 @@ function Workspace({
           client ? (row) => <ClientMarkCell row={row} projectId={projectId} /> : undefined
         }
       />
-      {detail ? (
+      {detail && detail.lead.id !== dismissed ? (
         <LeadDrawer
           key={detail.lead.id}
           detail={detail}
           projectId={projectId}
-          onClose={() => go({ lead: null })}
+          onClose={() => {
+            setDismissed(detail.lead.id);
+            go({ lead: null });
+          }}
         />
       ) : null}
     </>

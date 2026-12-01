@@ -1,0 +1,215 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { HealthState } from '../../contracts/common.ts';
+import type { HubCard, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
+import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
+import { startConnect } from '../../lib/actions/hub.ts';
+import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
+import { useProject } from '../shell/project-context.tsx';
+import { Button } from '../ui/button.tsx';
+import { Card } from '../ui/card.tsx';
+import { Chip, type ChipTone } from '../ui/chip.tsx';
+import { useToast } from '../ui/toast.tsx';
+import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
+import { SourceMark } from '../leads/source-badge.tsx';
+import { WaNumberList } from './wa-number-list.tsx';
+import { ConnectWizard, useIntegrationError } from './wizard.tsx';
+
+const HEALTH: Record<HealthState, ChipTone> = {
+  connected: 'ok',
+  needs_attention: 'warn',
+  broken: 'bad',
+  not_connected: 'off',
+};
+
+// The order of the cards: the channels in use first, then the ones still waiting for platform access.
+const ORDER: HubPlatform[] = [
+  'whatsapp',
+  'meta',
+  'google',
+  'website',
+  'csv',
+  'tiktok',
+  'linkedin',
+  'snapchat',
+];
+// Connectors that are not open yet: the card is greyed out behind a label and cannot be used. The other connectors
+// (the website form and the CSV import) work.
+const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {
+  whatsapp: 'development',
+  tiktok: 'soon',
+  linkedin: 'soon',
+  snapchat: 'soon',
+};
+
+// The connectors that work come first, then the ones behind a label; each group keeps ORDER.
+const rank = (platform: HubPlatform) => {
+  const i = ORDER.indexOf(platform);
+  return (MASK[platform] ? ORDER.length : 0) + (i === -1 ? ORDER.length : i);
+};
+
+type Meta = { appId: string; configId: string; graphVersion: string };
+
+export function HubGrid({
+  projectId,
+  cards,
+  numbers,
+  meta,
+  nonce,
+  scriptOrigin,
+  resume = null,
+  error = null,
+}: {
+  projectId: string;
+  cards: HubCard[];
+  numbers: WaNumbersResponse;
+  meta: Meta | null;
+  nonce?: string;
+  scriptOrigin: string;
+  /** Back from Facebook or Google sign-in: reopen that wizard at its choose step. */
+  resume?: LeadSource | null;
+  /** Why the sign-in did not finish (`?error=` from the callback). */
+  error?: string | null;
+}) {
+  const t = useTranslations('integrations');
+  const format = useProjectFormat();
+  const { timezone } = useProject();
+  const toast = useIntegrationError();
+  const { toast: note } = useToast();
+  const [open, setOpen] = useState<HubPlatform | null>(resume);
+  const [resumed, setResumed] = useState(resume !== null);
+  const [started, setStarted] = useState<StartConnectResponse | null>(null);
+  const shownError = useRef<string | null>(null);
+  useEffect(() => {
+    if (!error || shownError.current === error) return;
+    shownError.current = error; // once per arriving url, whatever re-renders follow
+    note(t.has(`reason.${error}`) ? t(`reason.${error}`) : t('source.failed'), { tone: 'error' });
+  }, [error, note, t]);
+  const ordered = useMemo(
+    () => [...cards].sort((a, b) => rank(a.platform) - rank(b.platform)),
+    [cards],
+  );
+  const primary = ordered.findIndex((card) => card.connectEnabled && !MASK[card.platform]);
+  const begin = (platform: HubPlatform) => {
+    void startConnect({ projectId, platform }).then((res) => {
+      if (!res.ok) {
+        toast(res.error);
+        return;
+      }
+      setStarted(res.data);
+      setOpen(platform);
+    });
+  };
+
+  return (
+    <>
+      <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 desk:grid-cols-2">
+        {ordered.map((card, index) => {
+          const awaiting = card.reasonKey === 'awaiting';
+          // The note explains a Connect that is off, so it belongs to a card that is not connected yet.
+          const mask = MASK[card.platform];
+          const explain = awaiting && card.status === 'not_connected' && !mask;
+          return (
+            <li key={card.platform}>
+              <Card className="relative flex h-full flex-col gap-4">
+                {mask ? (
+                  <span className="absolute inset-0 z-20 grid place-items-center rounded-card bg-sx-paper/60">
+                    <span className="font-heading text-section text-sx-black">
+                      {t(`hub.mask.${mask}`)}
+                    </span>
+                  </span>
+                ) : null}
+                <div
+                  className="flex items-start justify-between gap-3"
+                  inert={mask ? true : undefined}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <SourceMark source={card.platform} size={44} />
+                    <div className="min-w-0">
+                      <h2 className="truncate font-heading text-section text-sx-black">
+                        {t(`platform.${card.platform}`)}
+                      </h2>
+                      <p className="text-label text-sx-muted">
+                        {card.platform === 'whatsapp'
+                          ? t('hub.kind.messaging')
+                          : t('hub.kind.leads')}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="flex flex-none flex-wrap items-center justify-end gap-2">
+                    <Chip tone={HEALTH[card.status]}>{t(`health.${card.status}`)}</Chip>
+                    {explain ? null : <Chip tone="tag">{t(`release.${card.release}`)}</Chip>}
+                  </span>
+                </div>
+                <dl
+                  inert={mask ? true : undefined}
+                  className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body"
+                >
+                  {card.accountLabel ? (
+                    <>
+                      <dt className="text-sx-muted">{t('hub.account')}</dt>
+                      <dd className="m-0 min-w-0 truncate text-sx-black">{card.accountLabel}</dd>
+                    </>
+                  ) : null}
+                  <dt className="text-sx-muted">{t('hub.lastDataLabel')}</dt>
+                  <dd className="m-0 text-sx-black">
+                    {card.lastDataAt ? format.ago(card.lastDataAt) : t('hub.noDataShort')}
+                  </dd>
+                </dl>
+                {explain ? (
+                  <p className="rounded-btn bg-sx-shell px-3 py-2 text-label text-sx-muted">
+                    {t('reason.awaiting')}
+                  </p>
+                ) : null}
+                {card.platform === 'whatsapp' && numbers.numbers.length > 0 && !mask ? (
+                  <div inert={mask ? true : undefined}>
+                    <WaNumberList
+                      numbers={numbers.numbers}
+                      timeZone={timezone}
+                      onReconnect={card.connectEnabled ? () => begin('whatsapp') : undefined}
+                    />
+                  </div>
+                ) : null}
+                <div className="mt-auto flex justify-end">
+                  <Button
+                    variant={index === primary ? 'primary' : 'secondary'}
+                    disabled={!card.connectEnabled || Boolean(mask)}
+                    onClick={() => begin(card.platform)}
+                  >
+                    {card.status === 'not_connected'
+                      ? t('hub.connect')
+                      : card.platform === 'website'
+                        ? t('hub.addNew')
+                        : t('hub.reconnect')}
+                  </Button>
+                </div>
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+      {open ? (
+        <ConnectWizard
+          open
+          onOpenChange={(next) => {
+            if (!next) {
+              setOpen(null);
+              setStarted(null);
+              setResumed(false);
+            }
+          }}
+          projectId={projectId}
+          platform={open}
+          meta={meta}
+          nonce={nonce}
+          scriptOrigin={scriptOrigin}
+          numbers={numbers.numbers}
+          started={started}
+          {...(resumed ? { initialSteps: [...LEAD_SOURCE_STEPS], initialIndex: 1 } : {})}
+        />
+      ) : null}
+    </>
+  );
+}

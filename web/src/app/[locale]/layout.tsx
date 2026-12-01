@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
@@ -8,6 +9,12 @@ import { pickModules } from '../../lib/i18n/merge.ts';
 import { CLIENT_MODULES } from '../../lib/i18n/request.ts';
 import { dirOf, routing } from '../../lib/i18n/routing.ts';
 import '../globals.css';
+
+// Browser tab: the favicon comes from src/app/icon.png and apple-icon.png (Next file convention).
+export const metadata: Metadata = {
+  title: { default: 'SHARKX CRM', template: '%s · SHARKX CRM' },
+  description: 'SHARKX agency CRM: leads, follow-up and qualification in one place.',
+};
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

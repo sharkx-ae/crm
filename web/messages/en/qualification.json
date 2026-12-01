@@ -1,0 +1,19 @@
+{
+  "title": "Lead qualification",
+  "help": "Shown to the client when they mark a lead.",
+  "mql": "MQL means",
+  "sql": "SQL means",
+  "definitionHint": "Up to {max} characters.",
+  "reasonsTitle": "Not qualified reasons",
+  "reasonsHelp": "The client picks one of these when it marks a lead Not qualified. Leads already marked keep their reason.",
+  "reasonsList": "Reasons",
+  "reasonName": "Add a reason",
+  "add": "Add",
+  "remove": "Remove {name}",
+  "lastReason": "Keep at least one reason.",
+  "cap": "You can have up to {max} reasons.",
+  "taken": "That reason is already in the list.",
+  "save": "Save",
+  "saving": "Saving...",
+  "saved": "Qualification saved"
+}

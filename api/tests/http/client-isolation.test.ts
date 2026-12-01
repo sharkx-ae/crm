@@ -56,7 +56,7 @@ beforeAll(async () => {
   const byName = (n: string) => ids.rows.find((r) => r.name === n)?.id as string;
   lumiere = byName('Lumière Aesthetics');
   pearl = byName('Pearl Derma Clinic');
-  const signed = await signIn(app, mail, 'lina@lumiere.test', SEED_PASSWORD);
+  const signed = await signIn(app, mail, 'lina.haddad@sharkx.ae', SEED_PASSWORD);
   lina = { token: signed.token, userId: signed.me.userId };
 });
 afterAll(async () => {
@@ -143,6 +143,22 @@ describe('a client user of A, in the database (withTenant)', () => {
         const rows = await tx.select().from(table).where(eq(table.projectId, pearl));
         expect(rows, name).toHaveLength(0);
       }
+    });
+  });
+
+  it('never reads conversion events or mappings, not even its own (client_access none, F11a)', async () => {
+    const lead = await db.query('select id from leads where project_id = $1 limit 1', [lumiere]);
+    await db.query(
+      "insert into conversion_events (project_id, lead_id, status, status_seq, platform) values ($1,$2,'mql',9001,'meta') on conflict do nothing",
+      [lumiere, lead.rows[0].id],
+    );
+    await db.query(
+      "insert into conversion_mappings (project_id, status, meta_event) values ($1,'mql','Lead') on conflict do nothing",
+      [lumiere],
+    );
+    await asLina(async (tx) => {
+      expect(await tx.select().from(s.conversionEvents)).toHaveLength(0);
+      expect(await tx.select().from(s.conversionMappings)).toHaveLength(0);
     });
   });
 
@@ -307,6 +323,46 @@ describe('F13a overview: a client user of A', () => {
         .where(eq(s.waMessages.projectId, pearl)),
     );
     expect(rows).toEqual([]);
+  });
+
+  it("reads Lumière's inbox only; a Pearl conversation is 404", async () => {
+    const { seedInboxChat } = await import('../helpers/inbox-seed.ts');
+    const numberOf = async (projectId: string) =>
+      (
+        await db.query<{ id: string }>('select id from wa_numbers where project_id = $1 limit 1', [
+          projectId,
+        ])
+      ).rows[0]?.id as string;
+    const own = await seedInboxChat(db, lumiere, await numberOf(lumiere), {
+      name: 'Lumière chat',
+      messages: [
+        { direction: 'in', origin: 'customer', type: 'text', text: 'hello', ts: new Date() },
+      ],
+    });
+    const pearlChat = await seedInboxChat(db, pearl, await numberOf(pearl), {
+      name: 'Pearl chat',
+      messages: [
+        { direction: 'in', origin: 'customer', type: 'text', text: 'hidden', ts: new Date() },
+      ],
+    });
+    const list = await call('GET', `/projects/${lumiere}/inbox/chats`, lina.token);
+    expect(list.statusCode).toBe(200);
+    expect(list.body).toContain(own.conversationId);
+    expect(list.body).not.toContain(pearlChat.conversationId);
+    expect(list.body).not.toContain(pearlChat.phone);
+    expectClientSafe(list.body);
+    const staffList = await call('GET', `/projects/${lumiere}/inbox/chats`, managerToken);
+    expect(staffList.statusCode).toBe(200);
+    expectClientSafe(staffList.body);
+    for (const projectId of [pearl, lumiere]) {
+      const res = await call(
+        'GET',
+        `/projects/${projectId}/inbox/chats/${pearlChat.conversationId}/messages`,
+        lina.token,
+      );
+      expect(res.statusCode, projectId).toBe(404);
+      expect(res.body).not.toContain(pearlChat.phone);
+    }
   });
 
   it("staff read every client's Overview (staff shape)", async () => {

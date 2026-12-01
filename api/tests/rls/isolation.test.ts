@@ -10,6 +10,17 @@ import { expectDenied, type SeededProject, seedWorld, type World } from '../help
 let w: World;
 beforeAll(async () => {
   w = await seedWorld();
+  // Staff SELECT in the matrix expects a committed row. Clients still see none (client_access none).
+  for (const projectId of [w.a.projectId, w.b.projectId]) {
+    await withSystem(projectId, (tx) =>
+      tx.insert(s.csvImports).values({
+        projectId,
+        status: 'staged',
+        headers: ['name'],
+        rows: [['x']],
+      }),
+    );
+  }
 });
 afterAll(() => getPool().end());
 
@@ -58,6 +69,10 @@ const system = (project: () => string | null): Actor => ({
   run: (fn) => withSystem(project(), fn),
   allowed: (t, op, target) => {
     if (op === 'select' && t === 'projects') return true; // projects_list: cron loops
+    // lead_forms_key_read: withSystem(null) may select a form by key before the project is known.
+    if (op === 'select' && t === 'lead_forms' && project() === null) return true;
+    // wa_numbers_route (F3b): withSystem(null) may select numbers to route a webhook; writes stay project-scoped.
+    if (op === 'select' && t === 'wa_numbers' && project() === null) return true;
     const p = project();
     return p !== null && p === (target === 'a' ? w.a.projectId : w.b.projectId);
   },
@@ -101,7 +116,7 @@ function actorOf(name: (typeof actorNames)[number]): Actor {
       return nobody(as(randomUUID(), 'client'), true);
     case 'noContextUser':
       return nobody(bare('app_user'), true);
-    case 'noContextSystem': // like system(null): nothing but the projects list
+    case 'noContextSystem': // like system(null): the projects list and the two routing reads
       return system(() => null);
   }
 }
@@ -172,6 +187,16 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
       .insert(s.automationRules)
       .values({ projectId: p.projectId, trigger: 'lead.created' })
       .onConflictDoNothing(),
+  csv_imports: (tx, p) =>
+    tx
+      .insert(s.csvImports)
+      .values({
+        projectId: p.projectId,
+        status: 'staged',
+        headers: ['name'],
+        rows: [['x']],
+      })
+      .onConflictDoNothing(),
   integrations: (tx, p) =>
     tx
       .insert(s.integrations)
@@ -180,7 +205,13 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
   integration_tokens: (tx, p) =>
     tx
       .insert(s.integrationTokens)
-      .values({ projectId: p.projectId, integrationId: p.integrationId, encValue: 'x', keyId: 'k' })
+      .values({
+        projectId: p.projectId,
+        integrationId: p.integrationId,
+        accountRef: `waba-${randomUUID()}`,
+        encValue: 'x',
+        keyId: 'k',
+      })
       .onConflictDoNothing(),
   wa_numbers: (tx, p) =>
     tx
@@ -188,6 +219,8 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
       .values({
         projectId: p.projectId,
         phoneE164: `+9714${Math.floor(1e7 + Math.random() * 9e7)}`,
+        phoneNumberId: `pn-${randomUUID()}`,
+        wabaId: `waba-${randomUUID()}`,
       })
       .onConflictDoNothing(),
   wa_conversations: (tx, p) =>
@@ -205,6 +238,25 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
         direction: 'in',
         origin: 'customer',
         ts: new Date(),
+      })
+      .onConflictDoNothing(),
+  wa_pending_names: (tx, p) =>
+    tx
+      .insert(s.waPendingNames)
+      .values({
+        projectId: p.projectId,
+        phoneE164: `+9715${Math.floor(1e7 + Math.random() * 9e7)}`,
+        name: 'Remembered',
+      })
+      .onConflictDoNothing(),
+  wa_conversation_reads: (tx, p) =>
+    tx
+      .insert(s.waConversationReads)
+      .values({
+        projectId: p.projectId,
+        conversationId: p.conversationId,
+        userId: p.clientId,
+        lastReadAt: new Date(),
       })
       .onConflictDoNothing(),
   conversion_mappings: (tx, p) =>
@@ -309,7 +361,7 @@ async function check(actor: Actor, t: Table, op: Op, tg: Target): Promise<void> 
   else expect(n, label).toBe(0);
 }
 
-describe('role × table × operation matrix (the 19 registered tables)', () => {
+describe('role × table × operation matrix (the 22 registered tables)', () => {
   const tables = Object.keys(CLIENT_ACCESS) as Table[];
   describe.each(actorNames)('%s', (name) => {
     it.each(tables)('%s', async (t) => {
@@ -344,6 +396,20 @@ describe('what a client never sees', () => {
     await withTenant({ userId: w.manager, role: 'manager' }, async (tx) => {
       for (const t of STAFF_ONLY) expect(await countOf(tx, t, w.a.projectId), t).toBeGreaterThan(0);
     });
+  });
+
+  it('a manager reads exactly what the super admin reads, in both projects (no per-manager scoping)', async () => {
+    const tables = (Object.keys(CLIENT_ACCESS) as Table[]).filter(
+      (t) => t !== 'integration_tokens',
+    );
+    for (const tg of ['a', 'b'] as const) {
+      const id = target(tg).projectId;
+      for (const t of tables) {
+        const sa = await as(w.superAdmin, 'super_admin')((tx) => countOf(tx, t, id));
+        const mg = await as(w.manager, 'manager')((tx) => countOf(tx, t, id));
+        expect(mg, `${t} project ${tg.toUpperCase()}`).toBe(sa);
+      }
+    }
   });
 
   it('change_feed: a client never sees task rows', async () => {
@@ -606,5 +672,19 @@ describe('the pool', () => {
       expect(rows[0]?.id).toBeNull();
       expect(rows[0]?.role).toBeNull();
     }
+  });
+});
+
+describe('lead_forms key lookup', () => {
+  it('withSystem(null) can read a form, and app_user with no context cannot', async () => {
+    const seen = await withSystem(null, (tx) =>
+      tx.select({ id: s.leadForms.id }).from(s.leadForms),
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    const none = await getDb().transaction(async (tx) => {
+      await tx.execute(sql.raw('set local role app_user'));
+      return tx.select({ id: s.leadForms.id }).from(s.leadForms);
+    });
+    expect(none).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import type { HealthState, Source } from '../../contracts/common.ts';
 import type { ProjectHomeRow, ProjectsHomeResponse } from '../../contracts/projects.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withTenant } from '../../lib/tenant/index.ts';
+import { overdueCounts } from '../tasks/index.ts';
 import { colorFor } from './colors.ts';
 
 // Clients home (F2b S1): one row per client with today's numbers and connection health, and a totals strip that
@@ -30,7 +31,6 @@ type Row = {
   timezone: string;
   new_today: number;
   unreplied: number;
-  overdue: number;
   integrations: { platform: string; status: HealthState }[] | null;
 };
 
@@ -51,18 +51,14 @@ export async function projectsHome(
             and exists (select 1 from leads lc where lc.contact_id = c.contact_id and not lc.is_test)
             and (select m.direction from wa_messages m where m.conversation_id = c.id order by m.ts desc limit 1) = 'in'
         ) as unreplied,
-        (select count(*)::int from tasks k left join leads lt on lt.id = k.lead_id
-          where k.project_id = p.id and k.done_at is null and k.due_at < ${now}::timestamptz
-            and coalesce(lt.is_test, false) = false
-        ) as overdue,
         (select json_agg(json_build_object('platform', i.platform, 'status', i.status))
            from integrations i where i.project_id = p.id
         ) as integrations
       from projects p`);
-    return res.rows;
+    return { rows: res.rows, overdue: await overdueCounts(tx, now) };
   });
 
-  const all = rows.map(toHomeRow);
+  const all = rows.rows.map((r) => toHomeRow(r, rows.overdue.get(r.id) ?? 0));
   const needle = q?.trim().toLowerCase();
   const shown = needle
     ? all.filter((r) =>
@@ -84,7 +80,7 @@ export async function projectsHome(
   };
 }
 
-function toHomeRow(r: Row): ProjectHomeRow {
+function toHomeRow(r: Row, overdue: number): ProjectHomeRow {
   const byPlatform = new Map((r.integrations ?? []).map((i) => [i.platform, i.status]));
   return {
     id: r.id,
@@ -95,7 +91,7 @@ function toHomeRow(r: Row): ProjectHomeRow {
     timezone: r.timezone,
     newToday: Number(r.new_today),
     unreplied: Number(r.unreplied),
-    overdue: Number(r.overdue),
+    overdue,
     integrations: DOT_ORDER.map((platform) => ({
       platform,
       status: byPlatform.get(platform) ?? 'not_connected',

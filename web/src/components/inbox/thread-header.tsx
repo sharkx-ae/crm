@@ -1,0 +1,70 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import type { RefObject } from 'react';
+import type { InboxChat } from '../../contracts/inbox.ts';
+import { Link } from '../../lib/i18n/navigation.ts';
+import { MarkControl } from '../leads/mark-control.tsx';
+import { Avatar } from '../ui/avatar.tsx';
+import { Phone, UserText } from '../ui/bidi.tsx';
+import { IconButton } from '../ui/button.tsx';
+
+// The chat header: who it is, then the lead's qualification (mark it right here) and the way to open the lead. There is
+// no side panel for these, so the conversation gets the whole width.
+export function ThreadHeader({
+  chat,
+  projectId,
+  showBack,
+  onBack,
+  headingRef,
+}: {
+  chat: InboxChat;
+  projectId: string;
+  showBack: boolean;
+  onBack: () => void;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
+}) {
+  const t = useTranslations('inbox.thread');
+  const tDetails = useTranslations('inbox.details');
+  const name = chat.contactName?.trim() || chat.contactPhoneDisplay;
+
+  return (
+    <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-sx-border border-b px-3 py-2.5">
+      {showBack ? (
+        <IconButton label={t('back')} icon="left" onClick={onBack} className="rtl:rotate-180" />
+      ) : null}
+      <Avatar name={name} />
+      <div className="min-w-0 flex-1 basis-40">
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="truncate font-heading text-body text-sx-black outline-none"
+        >
+          {chat.contactName?.trim() ? (
+            <UserText>{chat.contactName}</UserText>
+          ) : (
+            <Phone>{chat.contactPhoneDisplay}</Phone>
+          )}
+        </h2>
+        <p className="truncate text-label text-sx-muted">
+          <Phone>{chat.contactPhoneDisplay}</Phone>
+          {chat.numberLabel ? ` · ${chat.numberLabel}` : null}
+        </p>
+      </div>
+      {chat.lead ? (
+        <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1">
+          <MarkControl
+            projectId={projectId}
+            lead={{ id: chat.lead.id, label: name, status: chat.lead.status }}
+          />
+          <Link
+            href={`/p/${projectId}/leads?lead=${chat.lead.id}`}
+            className="font-label text-sx-red underline-offset-2 hover:underline focus-visible:outline-3 focus-visible:outline-sx-red"
+          >
+            {tDetails('openLead')}
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}

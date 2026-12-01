@@ -21,6 +21,12 @@ import {
 import type { Locale } from '../../../src/contracts/common.ts';
 import { contactProfile, contactsPage, contactsQuery } from '../../../src/contracts/contacts.ts';
 import {
+  inboxChatsPage,
+  inboxSummary,
+  inboxThreadPage,
+  markChatReadResponse,
+} from '../../../src/contracts/inbox.ts';
+import {
   assignLeadRequest,
   assignLeadResponse,
   leadDetail,
@@ -40,15 +46,74 @@ import {
   projectsHomeResponse,
   updateProjectSettingsRequest,
 } from '../../../src/contracts/projects.ts';
+import {
+  type ConversionMappingRow,
+  conversionEventsPage,
+  conversionMappingParams,
+  conversionMappingRow,
+  conversionMappingsResponse,
+  saveConversionMappingRequest,
+} from '../../../src/contracts/conversion.ts';
+import {
+  type QualificationSettings,
+  qualificationResponse,
+  saveQualificationRequest,
+} from '../../../src/contracts/qualification.ts';
 import { overviewResponse } from '../../../src/contracts/reports.ts';
+import {
+  createTaskRequest,
+  type Task,
+  task as taskShape,
+  tasksResponse,
+  updateTaskRequest,
+} from '../../../src/contracts/tasks.ts';
 import { FIXTURE, type FixtureLead } from './fixtures.ts';
+
+// Fail loudly at module load if inbox fixtures drift from the contract (invalid UUIDs, etc.).
+inboxSummary.parse({
+  numbers: FIXTURE.inbox.numbers,
+  unreadChats: FIXTURE.inbox.numbers.reduce((n, x) => n + x.unreadChats, 0),
+  totalChats: FIXTURE.inbox.chats.length,
+  servedAt: '2026-06-15T12:00:00.000Z',
+});
+inboxChatsPage.parse({ chats: FIXTURE.inbox.chats, nextCursor: null });
+inboxThreadPage.parse({
+  chat: FIXTURE.inbox.chats[0],
+  messages: FIXTURE.inbox.threadNewest,
+  nextCursor: 'older-page',
+});
+inboxThreadPage.parse({
+  chat: FIXTURE.inbox.chats[0],
+  messages: FIXTURE.inbox.threadOlder,
+  nextCursor: null,
+});
 
 const port = Number(process.argv[2] ?? 4200);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type User = (typeof FIXTURE.users)[number];
+const fakeTasks: Task[] = [];
+/** Lead qualification per client: saved by the settings screen, read by the lead drawer and the mark check. */
+const DEFAULT_QUALIFICATION: QualificationSettings = {
+  mqlDefinition: 'A lead who asked for a consultation.',
+  sqlDefinition: 'A lead who booked a visit.',
+  reasons: ['Budget', 'Wrong service', 'Duplicate'],
+};
+const qualifications = new Map<string, QualificationSettings>();
+/** Conversion mapping per client (F11b): the defaults until the settings screen saves a row. */
+const DEFAULT_MAPPINGS: ConversionMappingRow[] = [
+  { status: 'new', metaEvent: 'Lead', googleEvent: null, enabled: true },
+  { status: 'mql', metaEvent: 'Marketing qualified', googleEvent: null, enabled: true },
+  { status: 'sql', metaEvent: 'Sales qualified', googleEvent: null, enabled: true },
+  { status: 'not_qualified', metaEvent: 'Disqualified', googleEvent: null, enabled: false },
+];
+const mappings = new Map<string, ConversionMappingRow[]>();
+const qualificationOf = (projectId: string) =>
+  qualifications.get(projectId) ?? DEFAULT_QUALIFICATION;
 type Session = { user: User; stage: 'pending_2fa' | 'active'; locale: Locale };
 const sessions = new Map<string, Session>();
+/** Trusted-device tokens → the email they belong to (spec F1c-remember-device). */
+const devices = new Map<string, string>();
 
 // Everyone the Team and Client users screens list: the fixture's managers and client users, then invites.
 const people: UserSummary[] = FIXTURE.users
@@ -109,6 +174,19 @@ const server = createServer(async (req, res) => {
     const user = FIXTURE.users.find((u) => u.email === body.email);
     if (!user || body.password !== FIXTURE.password) return fail(res, 401, 'UNAUTHENTICATED');
     const t = token();
+    // A trusted device (ticked at an earlier code step) skips the code, like the real api.
+    const rawDevice = req.headers['x-device-token'];
+    if (typeof rawDevice === 'string' && devices.get(rawDevice) === user.email) {
+      const active: Session = { user, stage: 'active', locale: user.locale };
+      sessions.set(t, active);
+      return ok(res, activeSessionResponse, {
+        stage: 'active',
+        sessionToken: t,
+        expiresAt: inMinutes(60 * 12),
+        me: me(active),
+        deviceExpiresAt: inMinutes(60 * 24 * 30),
+      });
+    }
     sessions.set(t, { user, stage: 'pending_2fa', locale: user.locale });
     return ok(res, pendingSessionResponse, {
       stage: 'pending_2fa',
@@ -128,11 +206,14 @@ const server = createServer(async (req, res) => {
     const t = token();
     const active: Session = { ...session, stage: 'active' };
     sessions.set(t, active);
+    const device = body.trustDevice === true ? token() : undefined;
+    if (device) devices.set(device, session.user.email);
     return ok(res, activeSessionResponse, {
       stage: 'active',
       sessionToken: t,
       expiresAt: inMinutes(60 * 12),
       me: me(active),
+      ...(device && { deviceToken: device, deviceExpiresAt: inMinutes(60 * 24 * 30) }),
     });
   }
   if (route === 'POST /auth/logout') {
@@ -276,12 +357,101 @@ const server = createServer(async (req, res) => {
     Object.assign(p, { timezone: parsed.data.timezone, businessHours: parsed.data.businessHours });
     return ok(res, projectDetail, p);
   }
+  // Settings → Lead qualification (staff): validated with the contract, kept per client.
+  const qualificationRoute = /^(GET|PUT) \/projects\/([^/]+)\/qualification$/.exec(route);
+  if (qualificationRoute) {
+    const projectId = qualificationRoute[2] ?? '';
+    if (session.user.role === 'client') {
+      return fail(
+        res,
+        session.user.projectIds.includes(projectId) ? 403 : 404,
+        session.user.projectIds.includes(projectId) ? 'FORBIDDEN' : 'NOT_FOUND',
+      );
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    if (qualificationRoute[1] === 'GET')
+      return ok(res, qualificationResponse, qualificationOf(projectId));
+    const parsed = saveQualificationRequest.safeParse(await readJson(req));
+    if (!parsed.success || parsed.data.projectId !== projectId) return fail(res, 422, 'VALIDATION');
+    const { projectId: _id, ...saved } = parsed.data;
+    qualifications.set(projectId, saved);
+    return ok(res, qualificationResponse, saved);
+  }
+  // Settings → Conversion feedback, mapping table (F11b, staff): validated with the contract, kept per client.
+  const mappingRoute = /^(GET|PUT) \/projects\/([^/]+)\/conversion\/mappings(?:\/([^/]+))?$/.exec(
+    route,
+  );
+  if (mappingRoute) {
+    const projectId = mappingRoute[2] ?? '';
+    if (session.user.role === 'client') {
+      const own = session.user.projectIds.includes(projectId);
+      return fail(res, own ? 403 : 404, own ? 'FORBIDDEN' : 'NOT_FOUND');
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const current = mappings.get(projectId) ?? DEFAULT_MAPPINGS;
+    if (mappingRoute[1] === 'GET') return ok(res, conversionMappingsResponse, { items: current });
+    const params = conversionMappingParams.safeParse({ projectId, status: mappingRoute[3] });
+    const body = saveConversionMappingRequest.safeParse(await readJson(req));
+    if (!params.success || !body.success) return fail(res, 422, 'VALIDATION');
+    const row = { status: params.data.status, ...body.data };
+    mappings.set(
+      projectId,
+      current.map((m) => (m.status === row.status ? row : m)),
+    );
+    return ok(res, conversionMappingRow, row);
+  }
+  // Settings → Conversion feedback (F11a, staff, read-only): a sent, a failed and a skipped row for Lumière.
+  const conversionRoute = /^GET \/projects\/([^/]+)\/conversion-events$/.exec(route);
+  if (conversionRoute) {
+    const projectId = conversionRoute[1] ?? '';
+    if (session.user.role === 'client') {
+      const own = session.user.projectIds.includes(projectId);
+      return fail(res, own ? 403 : 404, own ? 'FORBIDDEN' : 'NOT_FOUND');
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const base = { leadId: FIXTURE.ids.sara, leadName: 'Sara Al Noor', platform: 'meta' as const };
+    const items =
+      projectId === FIXTURE.ids.lumiere
+        ? [
+            {
+              ...base,
+              id: '00000000-0000-4000-8000-0000000000c3',
+              status: 'not_qualified' as const,
+              state: 'skipped' as const,
+              attempts: 0,
+              error: 'no dataset',
+              createdAt: '2026-11-01T10:02:00.000Z',
+              sentAt: null,
+            },
+            {
+              ...base,
+              id: '00000000-0000-4000-8000-0000000000c2',
+              status: 'sql' as const,
+              state: 'failed' as const,
+              attempts: 1,
+              error: 'http_400_code_100',
+              createdAt: '2026-11-01T10:01:00.000Z',
+              sentAt: null,
+            },
+            {
+              ...base,
+              id: '00000000-0000-4000-8000-0000000000c1',
+              status: 'mql' as const,
+              state: 'sent' as const,
+              attempts: 1,
+              error: null,
+              createdAt: '2026-11-01T10:00:00.000Z',
+              sentAt: '2026-11-01T10:00:20.000Z',
+            },
+          ]
+        : [];
+    const state = new URL(req.url ?? '', 'http://x').searchParams.get('state');
+    return ok(res, conversionEventsPage, {
+      items: state ? items.filter((i) => i.state === state) : items,
+      nextCursor: null,
+    });
+  }
   // Leads and contacts (F4b). Every success body is parsed with its contract before it is sent.
-  const QUALIFICATION = {
-    mqlDefinition: 'A lead who asked for a consultation.',
-    sqlDefinition: 'A lead who booked a visit.',
-    reasons: ['Budget', 'Wrong service', 'Duplicate'],
-  };
   const seeProject = (projectId: string) => {
     if (!FIXTURE.projects.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
     if (session.user.role === 'client' && !session.user.projectIds.includes(projectId))
@@ -441,12 +611,19 @@ const server = createServer(async (req, res) => {
     if (!lead) return fail(res, 404, 'NOT_FOUND');
     if (
       parsed.data.to === 'not_qualified' &&
-      (!parsed.data.reason || !QUALIFICATION.reasons.includes(parsed.data.reason))
+      (!parsed.data.reason ||
+        !qualificationOf(parsed.data.projectId).reasons.includes(parsed.data.reason))
     ) {
       return fail(res, 422, 'VALIDATION');
     }
     lead.status = parsed.data.to;
     lead.reason = parsed.data.to === 'not_qualified' ? (parsed.data.reason ?? null) : null;
+    for (const chat of FIXTURE.inbox.chats) {
+      const linked = chat.lead;
+      if (linked?.id === lead.id) {
+        chat.lead = { id: lead.id, status: lead.status as typeof linked.status };
+      }
+    }
     return ok(res, markLeadResponse, {
       view: session.user.role === 'client' ? 'client' : 'staff',
       lead: rowFor(lead),
@@ -474,6 +651,63 @@ const server = createServer(async (req, res) => {
     return ok(res, assignLeadResponse, { lead: staffRow(lead) });
   }
 
+  // Tasks (F8b, staff only): an in-memory list. A client user never gets one.
+  const ASSIGNEES = [{ id: FIXTURE.ids.rami, name: 'Rami Haddad' }];
+  const tasksOf = (projectId: string, leadId?: string) =>
+    fakeTasks.filter((k) => k.projectId === projectId && (!leadId || k.leadId === leadId));
+  const taskPatch = /^PATCH \/projects\/([^/]+)\/tasks\/([^/]+)$/.exec(route);
+  if (taskPatch) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    const found = fakeTasks.find((k) => k.id === taskPatch[2] && k.projectId === taskPatch[1]);
+    if (!found) return fail(res, 404, 'NOT_FOUND');
+    const parsed = updateTaskRequest.safeParse(await readJson(req));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    if (parsed.data.title) found.title = parsed.data.title;
+    if (parsed.data.due) {
+      found.due = parsed.data.due;
+      found.dueAt = new Date(`${parsed.data.due}:00.000Z`).toISOString();
+    }
+    return ok(res, taskShape, found);
+  }
+  const tasksRoute = /^(GET|POST) \/projects\/([^/]+)\/tasks(?:\/([^/]+)\/done)?$/.exec(route);
+  if (tasksRoute) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    const projectId = tasksRoute[2] ?? '';
+    const denied = seeProject(projectId);
+    if (denied) return denied;
+    const zone = FIXTURE.projects.find((x) => x.id === projectId)?.timezone ?? 'Asia/Dubai';
+    if (tasksRoute[3]) {
+      const found = fakeTasks.find((k) => k.id === tasksRoute[3] && k.projectId === projectId);
+      if (!found) return fail(res, 404, 'NOT_FOUND');
+      found.doneAt ??= new Date().toISOString();
+      return ok(res, taskShape, found);
+    }
+    if (tasksRoute[1] === 'GET') {
+      const want = url.searchParams.get('status') ?? 'open';
+      const rows = tasksOf(projectId).filter((k) => (want === 'done' ? k.doneAt : !k.doneAt));
+      return ok(res, tasksResponse, { tasks: rows, assignees: ASSIGNEES, timezone: zone });
+    }
+    const parsed = createTaskRequest.safeParse(await readJson(req));
+    if (!parsed.success || parsed.data.projectId !== projectId) return fail(res, 422, 'VALIDATION');
+    const lead = FIXTURE.leads.find((l) => l.id === parsed.data.leadId);
+    const created: Task = {
+      id: randomUUID(),
+      projectId,
+      leadId: parsed.data.leadId ?? null,
+      leadName: lead?.name ?? null,
+      title: parsed.data.title,
+      dueAt: new Date(`${parsed.data.due}:00.000Z`).toISOString(),
+      due: parsed.data.due,
+      doneAt: null,
+      assigneeId: parsed.data.assigneeId,
+      assigneeName: 'Rami Haddad',
+      overdue: false,
+      createdAt: new Date().toISOString(),
+    };
+    fakeTasks.push(created);
+    return ok(res, taskShape, created);
+  }
+
   const oneLead = /^GET \/leads\/([^/]+)$/.exec(route);
   if (oneLead) {
     if (!UUID.test(oneLead[1] ?? '')) return fail(res, 422, 'VALIDATION');
@@ -489,15 +723,17 @@ const server = createServer(async (req, res) => {
       return ok(res, leadDetail, {
         view: 'client',
         lead: clientRow(lead),
-        qualification: QUALIFICATION,
+        qualification: qualificationOf(lead.projectId),
       });
     }
     return ok(res, leadDetail, {
       view: 'staff',
       lead: staffRow(lead),
-      qualification: QUALIFICATION,
+      qualification: qualificationOf(lead.projectId),
       whatsappState: 'none',
       owners: [{ id: FIXTURE.ids.rami, name: 'Rami Haddad' }],
+      tasks: tasksOf(lead.projectId, lead.id),
+      assignees: ASSIGNEES,
       timeline: [
         {
           id: `b${lead.id.slice(1)}`,
@@ -582,6 +818,80 @@ const server = createServer(async (req, res) => {
       chats: [],
       notes: [],
       statusChanges: [],
+    });
+  }
+
+  // Inbox (F3c): same shapes for staff and client; client of another project gets 404.
+  const inboxSummaryRoute = /^GET \/projects\/([^/]+)\/inbox\/summary$/.exec(route);
+  if (inboxSummaryRoute) {
+    const projectId = inboxSummaryRoute[1] ?? '';
+    if (!UUID.test(projectId)) return fail(res, 422, 'VALIDATION');
+    if (!visible.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    return ok(res, inboxSummary, {
+      numbers: FIXTURE.inbox.numbers,
+      unreadChats: FIXTURE.inbox.numbers.reduce((n, x) => n + x.unreadChats, 0),
+      totalChats: FIXTURE.inbox.chats.length,
+      servedAt: new Date().toISOString(),
+    });
+  }
+
+  const inboxChatsRoute = /^GET \/projects\/([^/]+)\/inbox\/chats$/.exec(route);
+  if (inboxChatsRoute) {
+    const projectId = inboxChatsRoute[1] ?? '';
+    if (!UUID.test(projectId)) return fail(res, 422, 'VALIDATION');
+    if (!visible.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const tab = url.searchParams.get('tab') ?? 'all';
+    const numberId = url.searchParams.get('numberId');
+    const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+    let rows = [...FIXTURE.inbox.chats];
+    if (tab === 'unread') rows = rows.filter((c) => c.unreadCount > 0);
+    if (numberId) rows = rows.filter((c) => c.numberId === numberId);
+    if (q.length >= 2) {
+      rows = rows.filter(
+        (c) =>
+          (c.contactName ?? '').toLowerCase().includes(q) ||
+          c.contactPhone.includes(q) ||
+          (c.lastPreview ?? '').toLowerCase().includes(q),
+      );
+    }
+    return ok(res, inboxChatsPage, { chats: rows, nextCursor: null });
+  }
+
+  const inboxThreadRoute = /^GET \/projects\/([^/]+)\/inbox\/chats\/([^/]+)\/messages$/.exec(route);
+  if (inboxThreadRoute) {
+    const projectId = inboxThreadRoute[1] ?? '';
+    const conversationId = inboxThreadRoute[2] ?? '';
+    if (!UUID.test(projectId) || !UUID.test(conversationId)) return fail(res, 422, 'VALIDATION');
+    if (!visible.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const chat = FIXTURE.inbox.chats.find((c) => c.conversationId === conversationId);
+    if (!chat) return fail(res, 404, 'NOT_FOUND');
+    const before = url.searchParams.get('before');
+    if (before) {
+      return ok(res, inboxThreadPage, {
+        chat,
+        messages: FIXTURE.inbox.threadOlder,
+        nextCursor: null,
+      });
+    }
+    return ok(res, inboxThreadPage, {
+      chat,
+      messages: FIXTURE.inbox.threadNewest,
+      nextCursor: 'older-page',
+    });
+  }
+
+  const inboxReadRoute = /^POST \/projects\/([^/]+)\/inbox\/chats\/([^/]+)\/read$/.exec(route);
+  if (inboxReadRoute) {
+    const projectId = inboxReadRoute[1] ?? '';
+    const conversationId = inboxReadRoute[2] ?? '';
+    if (!UUID.test(projectId) || !UUID.test(conversationId)) return fail(res, 422, 'VALIDATION');
+    if (!visible.some((p) => p.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const chat = FIXTURE.inbox.chats.find((c) => c.conversationId === conversationId);
+    if (!chat) return fail(res, 404, 'NOT_FOUND');
+    const body = await readJson(req);
+    chat.unreadCount = 0;
+    return ok(res, markChatReadResponse, {
+      readUpTo: typeof body.readUpTo === 'string' ? body.readUpTo : new Date().toISOString(),
     });
   }
 

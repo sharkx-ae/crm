@@ -1,0 +1,66 @@
+import { type Keyring, parseKeyring } from '../../../lib/crypto/index.ts';
+import {
+  type ApiEnv,
+  type GoogleEnv,
+  googleEnvOf,
+  type MetaEnv,
+  metaEnvOf,
+} from '../../../lib/env.ts';
+
+/** What the Meta and Google adapters need from the environment. A null part means that feature is off. */
+export type ConnectConfig = {
+  meta: MetaEnv | null;
+  google: GoogleEnv | null;
+  ring: Keyring | null;
+  /** Signs OAuth state. */
+  stateSecret: string;
+  /** This api's public URL: redirect URIs and the Google webhook URL are built from it. */
+  apiUrl: string;
+  /** The web app: where the person lands after the OAuth round trip. */
+  appUrl: string;
+};
+
+export function connectConfigOf(env: ApiEnv): ConnectConfig {
+  return {
+    meta: metaEnvOf(env),
+    google: googleEnvOf(env),
+    ring: env.TOKEN_ENC_KEY ? parseKeyring(env.TOKEN_ENC_KEY, env.TOKEN_ENC_KEYS_OLD) : null,
+    stateSecret: env.INTERNAL_API_TOKEN,
+    apiUrl: (env.API_PUBLIC_URL ?? `http://localhost:${env.PORT}`).replace(/\/$/, ''),
+    appUrl: env.APP_URL.replace(/\/$/, ''),
+  };
+}
+
+/** The platform sends the browser back to the web app (a route that checks the browser's own cookie and session). */
+export const redirectUriOf = (cfg: ConnectConfig, platform: 'meta' | 'google'): string =>
+  `${cfg.appUrl}/api/oauth/${platform}/callback`;
+
+/** What the OAuth callback tells the web app: where to land and why a connect failed. */
+export type CallbackResult = {
+  projectId: string | null;
+  connected: boolean;
+  reason: string | null;
+};
+export const callbackOk = (projectId: string): CallbackResult => ({
+  projectId,
+  connected: true,
+  reason: null,
+});
+export const callbackFail = (projectId: string | null, reason: string): CallbackResult => ({
+  projectId,
+  connected: false,
+  reason,
+});
+
+/** Failure reasons shown in plain words (`integrations.reason.<reason>`); the same set for both platforms. */
+export type ConnectReason =
+  | 'not_configured'
+  | 'denied'
+  | 'code_expired'
+  | 'page_role_missing'
+  | 'no_pages'
+  | 'subscribe_failed'
+  | 'form_taken'
+  | 'graph_unavailable'
+  | 'invalid_customer'
+  | 'google_unavailable';

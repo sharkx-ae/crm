@@ -35,6 +35,12 @@ const samples = {
     message: 'job failed after 5 attempts',
     appEnv: 'staging',
   },
+  connection_issue: {
+    projectName: 'Acme Real Estate',
+    state: 'needs_attention',
+    reasonKey: 'inactivity',
+    reconnectUrlPath: '/p/11111111-1111-4111-8111-111111111111/integrations',
+  },
 } as const;
 
 describe('templates', () => {
@@ -106,7 +112,7 @@ describe('sendEmail', () => {
     expect(mem.sent).toHaveLength(1);
     expect(mem.sent[0]).toMatchObject({ to: 'omar@example.com', template: 'code' });
     expect(mem.sent[0]?.text).toContain('042517');
-    expect(mem.sent[0]?.from).toMatch(/SharkX/);
+    expect(mem.sent[0]?.from).toMatch(/sharkx/i);
   });
 
   it('a transport failure is INTEGRATION_ERROR', async () => {

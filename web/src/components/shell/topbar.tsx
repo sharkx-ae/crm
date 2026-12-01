@@ -4,14 +4,16 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useTransition } from 'react';
 import type { Locale } from '../../contracts/common.ts';
 import { logout, updateMe } from '../../lib/actions/auth.ts';
+import { clearSavedViews } from '../../lib/saved-views.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
-import { routing } from '../../lib/i18n/routing.ts';
+import { MULTI_LANGUAGE, routing } from '../../lib/i18n/routing.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
 import { IconButton } from '../ui/button.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Menu, MenuItem, MenuLabel } from '../ui/menu.tsx';
 import { useToast } from '../ui/toast.tsx';
+import { Bell } from './bell.tsx';
 import { ClientBlock, ProjectSwitcher } from './project-switcher.tsx';
 import { useShell } from './shell-context.tsx';
 
@@ -93,6 +95,7 @@ export function MeBlock() {
         disabled={pending}
         onClick={() =>
           start(async () => {
+            clearSavedViews();
             await logout({});
           })
         }
@@ -128,7 +131,8 @@ export function Topbar({
       <div className="min-w-0 flex-1">
         {me.role === 'client' ? <ClientBlock /> : <ProjectSwitcher projectId={projectId} />}
       </div>
-      <LanguageMenu />
+      <Bell projectId={projectId} />
+      {MULTI_LANGUAGE ? <LanguageMenu /> : null}
       <MeBlock />
     </header>
   );

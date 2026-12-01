@@ -33,7 +33,7 @@ describe('row-level security structure', () => {
       `tables missing from tenant_tables (call app_secure_tenant_table('<t>', '<client_access>') in their migration): ${missing}`,
     ).toEqual([]);
     expect(registry).toEqual(CLIENT_ACCESS);
-    expect(Object.keys(CLIENT_ACCESS)).toHaveLength(19);
+    expect(Object.keys(CLIENT_ACCESS)).toHaveLength(22);
   });
 
   it('every registered table has RLS enabled, forced and the four tenant policies', async () => {
@@ -137,6 +137,17 @@ describe('row-level security structure', () => {
         true,
       );
     }
+  });
+
+  // F3b: the only cross-project read of wa_numbers is the system-role routing policy (no tenant policy is widened).
+  it('wa_numbers has the four tenant policies plus only the system routing read', async () => {
+    const { rows } = await client.query<{ policyname: string; cmd: string; roles: string[] }>(
+      `select policyname::text, cmd, roles::text[] as roles from pg_policies
+       where tablename = 'wa_numbers' and policyname not like 'tenant\\_%'`,
+    );
+    expect(rows).toEqual([
+      { policyname: 'wa_numbers_route', cmd: 'SELECT', roles: ['app_system'] },
+    ]);
   });
 
   it('there can be only one super admin', async () => {

@@ -11,6 +11,7 @@ import {
   sortDir,
   source,
 } from './common.ts';
+import { assigneeChoice, task } from './tasks.ts';
 
 // F4a/F4b shapes (web plan §3.4, §4.1, §4.4). Responses carry a `view` so a client-role
 // shape is always the strict allowlist and a new endpoint cannot forget the projection.
@@ -90,6 +91,9 @@ export const leadDetail = z.discriminatedUnion('view', [
     qualification,
     whatsappState: z.enum(['none', 'replied', 'unreplied']),
     owners: z.array(z.object({ id: z.uuid(), name: z.string() })),
+    // F8b: this lead's open and done tasks, and who a task can be assigned to. Staff only.
+    tasks: z.array(task),
+    assignees: z.array(assigneeChoice),
     timeline: z.array(
       z.object({
         id: z.uuid(),
@@ -156,6 +160,20 @@ export const leadExportRows = z.discriminatedUnion('view', [
   }),
 ]);
 
+// F3c T14: internal notes in the lead drawer (staff only). Additive; leadDetail is unchanged.
+export const leadNote = z.object({
+  id: z.uuid(),
+  authorName: z.string().nullable(),
+  text: z.string(),
+  createdAt: iso,
+});
+export const leadNotesResponse = z.object({ notes: z.array(leadNote) });
+export const addNoteRequest = z.object({
+  projectId: z.uuid(),
+  text: z.string().trim().min(1).max(4000),
+});
+export const addNoteResponse = z.object({ note: leadNote });
+
 export type LeadTab = z.infer<typeof leadTab>;
 export type ProjectScope = z.infer<typeof projectScope>;
 export type LeadsQuery = z.infer<typeof leadsQuery>;
@@ -171,3 +189,7 @@ export type SaveFormMappingRequest = z.infer<typeof saveFormMappingRequest>;
 export type LeadExportRequest = z.infer<typeof leadExportRequest>;
 export type LeadExportRows = z.infer<typeof leadExportRows>;
 export type LeadSort = z.infer<typeof leadSort>;
+export type LeadNote = z.infer<typeof leadNote>;
+export type LeadNotesResponse = z.infer<typeof leadNotesResponse>;
+export type AddNoteRequest = z.infer<typeof addNoteRequest>;
+export type AddNoteResponse = z.infer<typeof addNoteResponse>;

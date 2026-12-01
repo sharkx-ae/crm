@@ -29,7 +29,9 @@ describe('Button', () => {
     expect(screen.getByText('P').className).toContain('bg-sx-red');
     expect(screen.getByText('G').className).toContain('bg-transparent');
     expect(screen.getByText('S').className).toContain('h-8');
-    expect(screen.getByText('P').className).toContain('h-[38px]');
+    expect(screen.getByText('P').className).toContain('h-10');
+    expect(screen.getByText('P').className).toContain('rounded-button');
+    expect(screen.getByText('P').className).toContain('uppercase');
   });
 
   it('keeps type=submit when asked and fires onClick', async () => {

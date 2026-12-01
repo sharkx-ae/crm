@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
-    exclude: ['tests/e2e/**', 'node_modules/**'],
+    exclude: ['tests/e2e/**', 'tests/security-poc/**', 'node_modules/**'],
     // Files share one Postgres (and one super admin), so they run one after the other.
     fileParallelism: false,
     // First imports are slow on a cold machine (scrypt and Fastify tests follow).

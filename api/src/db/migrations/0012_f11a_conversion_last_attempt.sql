@@ -1,0 +1,1 @@
+ALTER TABLE "conversion_events" ADD COLUMN "last_attempt_at" timestamp with time zone;

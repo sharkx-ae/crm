@@ -3,9 +3,12 @@
 import { z } from 'zod';
 import { okResponse } from '../../contracts/auth.ts';
 import {
+  addNoteRequest,
+  addNoteResponse,
   assignLeadRequest,
   assignLeadResponse,
   leadDetail,
+  leadNotesResponse,
   markLeadRequest,
   markLeadResponse,
   saveFormMappingRequest,
@@ -67,4 +70,29 @@ export const leadReasons = defineAction(
     );
     return detail.qualification.reasons;
   },
+);
+
+// F3c T14: internal notes in the lead drawer (staff only, chat.note).
+export const listLeadNotes = defineAction(
+  {
+    input: z.object({ projectId: z.uuid(), leadId: z.uuid() }),
+    action: (i) => ({ action: 'chat.note', projectId: i.projectId }),
+  },
+  async ({ input }) =>
+    apiCall(
+      leadNotesResponse,
+      `/leads/${input.leadId}/notes?${new URLSearchParams({ projectId: input.projectId })}`,
+    ),
+);
+
+export const addLeadNote = defineAction(
+  {
+    input: addNoteRequest.extend({ leadId: z.uuid() }),
+    action: (i) => ({ action: 'chat.note', projectId: i.projectId }),
+  },
+  async ({ input }) =>
+    apiCall(addNoteResponse, `/leads/${input.leadId}/notes`, {
+      method: 'POST',
+      body: { projectId: input.projectId, text: input.text },
+    }),
 );

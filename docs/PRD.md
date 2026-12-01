@@ -162,6 +162,7 @@
 ## Cut
 - SOW out of scope: calling/IVR; white-label; sending WhatsApp from the CRM (incl. auto-reply add-on); ad spend and campaign management. Client logins were out of scope and are now included by change order (ARCHITECTURE §10).
 - Not planned: SSO, multi-currency, data-retention tooling, UAE-resident database (deferred), agent role, client-side sub-roles, the no-login client link.
+- Account managers limited to their own clients (per-manager client assignment) — every manager sees every client.
 - SOW §5 stack changes: ARCHITECTURE §10.
 
 ## SHARKX inputs needed

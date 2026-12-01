@@ -97,16 +97,35 @@ describe('the queue registry', () => {
     });
     expect(queuePolicies['csv.import']).toMatchObject({ retryLimit: 0 });
     expect(queuePolicies.maintenance).toMatchObject({ retryLimit: 0, cron: '0 3 * * *' });
+    // F3b: a history row can run long, so its job outlives pg-boss's default 15 minutes.
+    expect(queuePolicies['webhook.process']).toMatchObject({
+      retryLimit: 5,
+      expireInSeconds: 1800,
+    });
+    expect(queuePolicies['meta.sweep']).toMatchObject({ retryLimit: 0, cron: '*/5 * * * *' });
+    expect(queuePolicies['conversion.sweep']).toMatchObject({ retryLimit: 0, cron: '* * * * *' });
   });
 
   it('creates every queue in pg-boss and schedules the crons that have a handler', async () => {
     const boss = await newBoss();
     const working = await registerQueues(boss, quiet);
-    expect(working.sort()).toEqual(['email.send', 'maintenance']);
+    expect(working.sort()).toEqual([
+      'conversion.send',
+      'conversion.sweep',
+      'csv.import',
+      'email.send',
+      'maintenance',
+      'meta.sweep',
+      'task.reminder',
+      'wa.history.sync',
+      'webhook.process',
+    ]);
     const queues = (await boss.getQueues()).map((q) => q.name);
     for (const name of Object.keys(queuePolicies)) expect(queues, name).toContain(name);
     const schedules = (await boss.getSchedules()).map((s) => s.name);
     expect(schedules).toContain('maintenance');
+    expect(schedules).toContain('meta.sweep');
+    expect(schedules).toContain('conversion.sweep'); // F11a, every minute
     expect(schedules).not.toContain('integration.health'); // no handler yet (F14a)
     await boss.stop({ graceful: true, close: true });
   });
@@ -130,7 +149,7 @@ describe('producer', () => {
 
   it('a repeated send with the same singletonKey is a no-op', async () => {
     const key = `dedupe-${randomUUID()}`;
-    const payload = { taskId: randomUUID() };
+    const payload = { taskId: randomUUID(), projectId: randomUUID() };
     const first = await enqueue('task.reminder', payload, { singletonKey: key });
     const second = await enqueue('task.reminder', payload, { singletonKey: key });
     expect(first).toBeTruthy();

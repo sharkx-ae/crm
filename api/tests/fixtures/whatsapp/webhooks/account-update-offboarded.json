@@ -1,0 +1,1 @@
+{"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"account_update","value":{"event":"ACCOUNT_OFFBOARDED","waba_info":{"waba_id":"100000000000001","owner_business_id":"120000000000001"}}}]}]}

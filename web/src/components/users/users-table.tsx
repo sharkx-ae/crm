@@ -8,10 +8,10 @@ import { useRouter } from '../../lib/i18n/navigation.ts';
 import { useLocalTable } from '../../lib/use-local-table.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
-import { Button } from '../ui/button.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
 import { Pagination } from '../ui/pagination.tsx';
-import { SortTh, Table, Td, Th } from '../ui/table.tsx';
+import { Switch } from '../ui/switch.tsx';
+import { SortTh, Table, Td } from '../ui/table.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
 
@@ -20,6 +20,9 @@ const DOT: Record<UserSummary['status'], string> = {
   invited: 'bg-sx-warn',
   disabled: 'bg-sx-faint',
 };
+
+// Fixed column widths: a status word of a different length never moves the other columns.
+const WIDTH = { name: 'w-[34%]', email: 'w-[40%]', status: 'w-[26%]' } as const;
 
 type SortKey = 'name' | 'email' | 'status';
 const sortValue = (u: UserSummary, key: SortKey) => u[key];
@@ -39,18 +42,29 @@ export function UsersTable({
   const tUi = useTranslations('ui');
   const router = useRouter();
   const { toast } = useToast();
-  const [busy, setBusy] = useState<string | null>(null);
+  // The toggle answers at once: `pending` holds the state the person asked for until the refreshed list arrives (or the
+  // call fails, which puts the toggle back).
+  // It belongs to the list it was asked on: a new list (after the refresh) leaves it behind.
+  const [asked, setAsked] = useState<{
+    list: UserSummary[];
+    want: Record<string, 'active' | 'disabled'>;
+  }>({ list: users, want: {} });
+  const pending = asked.list === users ? asked.want : {};
   const showError = useErrorToast();
   const [, start] = useTransition();
   const table = useLocalTable(users, sortValue);
 
   const toggle = (u: UserSummary) => {
+    if (pending[u.id]) return;
     const status = u.status === 'disabled' ? 'active' : 'disabled';
-    setBusy(u.id);
+    setAsked({ list: users, want: { ...pending, [u.id]: status } });
     start(async () => {
       const res = await setUserStatus({ userId: u.id, status });
-      setBusy(null);
       if (!res.ok) {
+        setAsked((a) => ({
+          ...a,
+          want: Object.fromEntries(Object.entries(a.want).filter(([id]) => id !== u.id)),
+        }));
         showError(res.error);
         return;
       }
@@ -63,12 +77,13 @@ export function UsersTable({
 
   return (
     <>
-      <Table aria-label={t('table.label')}>
+      <Table aria-label={t('table.label')} className="min-w-[40rem] table-fixed">
         <thead>
           <tr>
             {(['name', 'email', 'status'] as const).map((key) => (
               <SortTh
                 key={key}
+                className={WIDTH[key]}
                 sortKey={key}
                 active={table.sort.sort}
                 dir={table.sort.dir}
@@ -78,47 +93,44 @@ export function UsersTable({
                 {t(`table.${key}`)}
               </SortTh>
             ))}
-            <Th>
-              <span className="sr-only">{t('table.actions')}</span>
-            </Th>
           </tr>
         </thead>
         <tbody>
-          {table.view.map((u) => (
-            <tr key={u.id}>
-              <Td>
-                <span className="flex items-center gap-2.5">
-                  <Avatar name={u.name} size="sm" tone={tone} />
-                  <span className="font-heading">
-                    <UserText>{u.name}</UserText>
+          {table.view.map((u) => {
+            const want = pending[u.id];
+            const on = want ? want === 'active' : u.status !== 'disabled';
+            // Turning off shows Disabled straight away; turning on keeps the server's word (Active or Invited) until it answers.
+            const shown = want === 'disabled' ? 'disabled' : u.status;
+            return (
+              <tr key={u.id}>
+                <Td>
+                  <span className="flex items-center gap-2.5">
+                    <Avatar name={u.name} size="sm" tone={tone} />
+                    <span className="font-heading">
+                      <UserText>{u.name}</UserText>
+                    </span>
                   </span>
-                </span>
-              </Td>
-              <Td>
-                <bdi dir="ltr">{u.email}</bdi>
-              </Td>
-              <Td>
-                <span className="inline-flex items-center gap-2">
-                  <i aria-hidden="true" className={`block size-2 rounded-full ${DOT[u.status]}`} />
-                  {t(`status.${u.status}`)}
-                </span>
-              </Td>
-              <Td className="text-end">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  loading={busy === u.id}
-                  aria-label={t(
-                    u.status === 'disabled' ? 'table.enableName' : 'table.disableName',
-                    { name: u.name },
-                  )}
-                  onClick={() => toggle(u)}
-                >
-                  {t(u.status === 'disabled' ? 'table.enable' : 'table.disable')}
-                </Button>
-              </Td>
-            </tr>
-          ))}
+                </Td>
+                <Td>
+                  <bdi dir="ltr">{u.email}</bdi>
+                </Td>
+                <Td>
+                  <span className="flex items-center gap-3">
+                    <Switch
+                      size="sm"
+                      checked={on}
+                      label={t(on ? 'table.disableName' : 'table.enableName', { name: u.name })}
+                      onCheckedChange={() => toggle(u)}
+                    />
+                    <span className="inline-flex items-center gap-2">
+                      <i aria-hidden="true" className={`block size-2 rounded-full ${DOT[shown]}`} />
+                      {t(`status.${shown}`)}
+                    </span>
+                  </span>
+                </Td>
+              </tr>
+            );
+          })}
         </tbody>
       </Table>
       <Pagination

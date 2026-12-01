@@ -10,6 +10,7 @@ import { Card, CardToolbar } from '../ui/card.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
 import { Pagination } from '../ui/pagination.tsx';
 import { SearchField } from '../ui/search-field.tsx';
+import { Select } from '../ui/select.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { ContactDrawer } from './contact-drawer.tsx';
 import { ContactsTable } from './contacts-table.tsx';
@@ -40,6 +41,7 @@ export function ContactsScreen({
   pageClamped: boolean;
 }) {
   const t = useTranslations('contacts');
+  const tStatus = useTranslations('common.status');
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
@@ -89,7 +91,7 @@ export function ContactsScreen({
     timer.current = setTimeout(() => go({ q: next.trim() }), SEARCH_DELAY_MS);
   };
 
-  const nothingYet = data.total === 0 && !filters.q;
+  const nothingYet = data.total === 0 && !filters.q && !filters.status;
 
   return (
     <>
@@ -100,6 +102,20 @@ export function ContactsScreen({
             placeholder={t('search')}
             value={value}
             onChange={type}
+          />
+          <Select
+            size="sm"
+            fit
+            aria-label={t('status')}
+            value={filters.status}
+            onValueChange={(status) => go({ status: status as ContactFilters['status'] })}
+            options={[
+              { value: '', label: t('allStatuses') },
+              ...(['new', 'mql', 'sql', 'not_qualified'] as const).map((s) => ({
+                value: s,
+                label: tStatus(s),
+              })),
+            ]}
           />
         </CardToolbar>
         {data.rows.length === 0 ? (

@@ -23,7 +23,7 @@ describe('auth:seed-admin', () => {
       name: ' Boss ',
       appUrl: 'http://localhost:3000',
     });
-    expect(first.link).toMatch(/^http:\/\/localhost:3000\/en\/accept-invite\/[A-Za-z0-9_-]{43}$/);
+    expect(first.link).toMatch(/^http:\/\/localhost:3000\/accept-invite\/[A-Za-z0-9_-]{43}$/);
     const msg = mail.sent.find((m) => m.to === 'boss@test.local');
     expect(msg).toMatchObject({ template: 'invite' });
     expect(msg?.text).toContain(first.link);

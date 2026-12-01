@@ -1,10 +1,14 @@
-// Public API of the leads module. Adapters (Alex: WhatsApp, Meta, Google, website, CSV) call ingestLead only.
+// Public API of the leads module. Adapters call ingestLead, which opens its own transaction.
+// Website calls ingestLeadTx so the hub's last_data_at commits with the lead, then runs afterCommit.
+// The CSV job calls ingestLeadTx and skips afterCommit, so a file does not write one bell row per lead.
 export { assertCan } from './access.ts';
 export { exportLeads } from './export.ts';
+export { likePattern, phoneDigits } from './filters.ts';
 export { saveFormMapping } from './forms.ts';
 export { type IngestOutcome, ingestLead, ingestLeadTx } from './ingest.ts';
 export { listLeads } from './list.ts';
 export { applyMapping } from './mapping.ts';
+export { addLeadNote, listLeadNotes } from './notes.ts';
 export { normalisePhone } from './phone.ts';
 export {
   clientLeadKeys,
