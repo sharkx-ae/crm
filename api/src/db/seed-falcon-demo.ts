@@ -45,74 +45,128 @@ export type DemoLead = {
   status: LeadStatus;
   reason: string | null;
   createdAt: Date;
+  /** Days before today in Dubai, and the minute of that day (the SQL file stores the time this way). */
+  dayOff: number;
+  minOfDay: number;
   markedAt: Date | null;
   chat: DemoMessage[];
 };
 export type DemoTask = { leadIndex: number; title: string; dueAt: Date; done: boolean };
 
-// ---- the people: a believable Dubai mix (Emirati, Indian, Pakistani, Arab expats, British, European, CIS, Filipino).
-const NAMES = [
-  'Omar Al Mansoori',
-  'Rohan Mehta',
-  'Fatima Al Hammadi',
-  'James Whitaker',
-  'Priya Nair',
-  'Dmitry Volkov',
-  'Khalid Al Suwaidi',
-  'Sana Siddiqui',
-  'Olivia Bennett',
-  'Arjun Malhotra',
-  'Layal Khoury',
-  'Yousef Al Falasi',
-  'Elena Petrova',
-  'Ahmed Raza',
-  'Sophie Laurent',
-  'Vikram Iyer',
-  'Maryam Al Shamsi',
-  'Daniel Hughes',
-  'Neha Kapoor',
-  'Mostafa Hassan',
-  'Anna Kowalski',
-  'Bilal Chaudhry',
-  'Hind Al Ketbi',
-  'Marco Rossi',
-  'Sneha Reddy',
-  'Alexei Sokolov',
-  'Nour El Sayed',
-  'Thomas Becker',
-  'Joanna Reyes',
-  'Rashid Al Nuaimi',
-  'Aisha Khan',
-  'Chris Donovan',
-  'Natalia Ivanova',
-  'Karim Saad',
-  'Meera Shah',
-  'Hamad Al Mazrouei',
-  'Lucy Fraser',
-  'Imran Sheikh',
-  'Salma Mahmoud',
-  'Pavel Novak',
-  'Anita Desai',
-  'Faisal Al Dhaheri',
-  'Emma Clarke',
-  'Rami Zeidan',
-  'Kavita Joshi',
-  'Sergey Morozov',
-  'Hessa Al Neyadi',
-  'Tariq Mahmood',
-  'Isabella Conti',
-  'Ravi Menon',
-  'Noura Al Qubaisi',
-  'Ethan Walker',
-  'Zainab Hussain',
-  'Andrei Popescu',
-  'Deepak Verma',
-  'Mariam Farouk',
-  'Oliver Grant',
-  'Shreya Pillai',
-  'Saeed Al Kaabi',
-  'Julia Hartmann',
-] as const;
+// ---- the people: a believable Dubai mix. First and last names are combined inside a group, so a name always fits.
+type NameGroup = { weight: number; firsts: readonly string[]; lasts: readonly string[] };
+const NAME_GROUPS: readonly NameGroup[] = [
+  {
+    weight: 15, // Emirati
+    firsts: [
+      'Omar',
+      'Khalid',
+      'Yousef',
+      'Rashid',
+      'Hamad',
+      'Saeed',
+      'Fatima',
+      'Maryam',
+      'Hind',
+      'Hessa',
+      'Noura',
+      'Mariam',
+    ],
+    lasts: [
+      'Al Mansoori',
+      'Al Suwaidi',
+      'Al Falasi',
+      'Al Nuaimi',
+      'Al Mazrouei',
+      'Al Kaabi',
+      'Al Hammadi',
+      'Al Shamsi',
+      'Al Ketbi',
+      'Al Neyadi',
+      'Al Qubaisi',
+      'Al Dhaheri',
+    ],
+  },
+  {
+    weight: 25, // Indian
+    firsts: [
+      'Rohan',
+      'Priya',
+      'Arjun',
+      'Neha',
+      'Vikram',
+      'Sneha',
+      'Ravi',
+      'Meera',
+      'Anita',
+      'Kavita',
+      'Deepak',
+      'Shreya',
+    ],
+    lasts: [
+      'Mehta',
+      'Nair',
+      'Malhotra',
+      'Kapoor',
+      'Iyer',
+      'Reddy',
+      'Menon',
+      'Shah',
+      'Desai',
+      'Joshi',
+      'Verma',
+      'Pillai',
+    ],
+  },
+  {
+    weight: 10, // Pakistani
+    firsts: ['Ahmed', 'Sana', 'Bilal', 'Aisha', 'Imran', 'Zainab', 'Tariq', 'Faisal'],
+    lasts: ['Raza', 'Siddiqui', 'Chaudhry', 'Khan', 'Sheikh', 'Hussain', 'Mahmood', 'Qureshi'],
+  },
+  {
+    weight: 12, // Arab expats
+    firsts: ['Layal', 'Mostafa', 'Nour', 'Karim', 'Salma', 'Rami', 'Dina', 'Ziad'],
+    lasts: ['Khoury', 'Hassan', 'El Sayed', 'Saad', 'Mahmoud', 'Zeidan', 'Farouk', 'Haddad'],
+  },
+  {
+    weight: 13, // British and Irish
+    firsts: ['James', 'Olivia', 'Daniel', 'Lucy', 'Chris', 'Emma', 'Ethan', 'Oliver'],
+    lasts: ['Whitaker', 'Bennett', 'Hughes', 'Fraser', 'Donovan', 'Clarke', 'Walker', 'Grant'],
+  },
+  {
+    weight: 8, // European
+    firsts: ['Sophie', 'Marco', 'Anna', 'Thomas', 'Isabella', 'Julia', 'Pavel', 'Andrei'],
+    lasts: ['Laurent', 'Rossi', 'Kowalski', 'Becker', 'Conti', 'Hartmann', 'Novak', 'Popescu'],
+  },
+  {
+    weight: 10, // Russian-speaking
+    firsts: ['Dmitry', 'Elena', 'Alexei', 'Natalia', 'Sergey', 'Olga', 'Ivan', 'Tatiana'],
+    lasts: [
+      'Volkov',
+      'Petrova',
+      'Sokolov',
+      'Ivanova',
+      'Morozov',
+      'Kuznetsova',
+      'Smirnov',
+      'Orlova',
+    ],
+  },
+  {
+    weight: 7, // Filipino
+    firsts: ['Joanna', 'Mark', 'Angelica', 'Jerome', 'Patricia', 'Carlo'],
+    lasts: ['Reyes', 'Santos', 'Cruz', 'Garcia', 'Ramos', 'Mendoza'],
+  },
+];
+function pickGroup(rnd: () => number): NameGroup {
+  const total = NAME_GROUPS.reduce((n, g) => n + g.weight, 0);
+  let x = rnd() * total;
+  for (const g of NAME_GROUPS) {
+    x -= g.weight;
+    if (x < 0) return g;
+  }
+  return NAME_GROUPS[0] as NameGroup;
+}
 
 const REASONS = ['No budget', 'Wrong location', 'Not interested', 'Unreachable', 'Duplicate'];
 
@@ -295,13 +349,24 @@ function generator(start = 11) {
   return rnd;
 }
 
+/**
+ * Leads per Dubai calendar day, oldest first: 30 days ending today (3 Nov to 2 Dec when the file was made). Between
+ * 0 and 18 a day; six days close to 15 (the busy ones, mid-week); quiet weekends with two days of nothing; today is a
+ * part day because it ends at "now".
+ */
+const PER_DAY = [
+  7, 9, 15, 11, 6, 0, 2, 10, 15, 12, 8, 5, 1, 0, 9, 14, 18, 11, 7, 3, 4, 12, 15, 16, 9, 6, 2, 8, 15,
+  5,
+] as const;
+const DUBAI_OFFSET = 4 * HOUR; // UTC+4, no daylight saving
+
 /** Pure and deterministic for a given `now`: the same rows every time. Exported for the test. */
 export function buildFalconDemo(now: Date): { leads: DemoLead[]; tasks: DemoTask[] } {
   const rnd = generator();
   const pick = <T>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)] as T;
   const t = now.getTime();
-  // Leads per day, today first: busy recently, steady before, so the charts have a shape.
-  const perDay = [6, 5, 5, 4, 5, 4, 4, 3, 4, 3, 4, 3, 4, 3, 3];
+  // Midnight today in Dubai, as an instant.
+  const todayStart = Math.floor((t + DUBAI_OFFSET) / DAY) * DAY - DUBAI_OFFSET;
   const sources: Source[] = [
     'meta',
     'meta',
@@ -316,26 +381,38 @@ export function buildFalconDemo(now: Date): { leads: DemoLead[]; tasks: DemoTask
     'whatsapp',
     'linkedin',
   ];
-  const out: DemoLead[] = [];
-  let nameAt = 0;
+  const used = new Set<string>();
+  const nameOf = (): string => {
+    for (;;) {
+      const g = pickGroup(rnd);
+      const name = `${pick(g.firsts)} ${pick(g.lasts)}`;
+      if (!used.has(name)) {
+        used.add(name);
+        return name;
+      }
+    }
+  };
 
-  for (const [day, count] of perDay.entries()) {
-    for (let k = 0; k < count; k++) {
-      // Today: a few minutes to a few hours ago. Earlier days: 08:30 to 21:30 Dubai time (UTC+4).
-      const ageMin =
-        day === 0
-          ? ([18, 52, 130, 220, 310, 400][k] ?? 480)
-          : Math.round(day * 24 * 60 - 10 * 60 + (rnd() * 13 - 6.5) * 60 + (rnd() - 0.5) * 20);
-      const createdAt = new Date(t - ageMin * MIN);
+  // Newest first: lead 0 is the most recent one (it keeps a chat that waits for a reply).
+  const out: DemoLead[] = [];
+  for (let dayOff = 0; dayOff < PER_DAY.length; dayOff++) {
+    const count = PER_DAY[PER_DAY.length - 1 - dayOff] as number;
+    // Minutes into the Dubai day, 08:30 to 21:30, latest first.
+    const minutes = Array.from({ length: count }, () => Math.round(510 + rnd() * 780)).sort(
+      (a, b) => b - a,
+    );
+    for (const minOfDay of minutes) {
       const i = out.length;
-      const name = NAMES[nameAt++ % NAMES.length] as string;
+      // Today never goes past "now": the lead lands a few minutes to a few hours ago.
+      const createdMs = Math.min(
+        todayStart - dayOff * DAY + minOfDay * MIN,
+        t - (8 + (i % 40) * 3) * MIN,
+      );
+      const createdAt = new Date(createdMs);
+      const ageMin = Math.round((t - createdMs) / MIN);
+      const name = nameOf();
       const source = pick(sources);
-      const scenario =
-        source === 'linkedin'
-          ? (PAID[1] as Scenario)
-          : source === 'whatsapp' || source === 'website'
-            ? pick(PAID)
-            : pick(PAID);
+      const scenario = source === 'linkedin' ? (PAID[1] as Scenario) : pick(PAID);
       const campaign =
         source === 'website'
           ? 'Organic: website'
@@ -352,13 +429,13 @@ export function buildFalconDemo(now: Date): { leads: DemoLead[]; tasks: DemoTask
           : ['new', 'mql', 'mql', 'sql', 'sql', 'not_qualified', 'mql', 'sql', 'not_qualified'];
       const status = pick(pool);
 
-      // Chats: every WhatsApp lead, and two in three of the others. The three newest keep their last message from
-      // the client, so the inbox shows chats waiting for a reply.
+      // Chats: every WhatsApp lead, and half of the others. The three newest keep their only message from the client,
+      // so the inbox shows chats waiting for a reply.
       const chat: DemoMessage[] = [];
-      if (source === 'whatsapp' || rnd() < 0.66) {
+      if (source === 'whatsapp' || rnd() < 0.5) {
         const turns = script(scenario, name, area, beds, rnd);
         const take = i < 3 ? 1 : 2 + Math.floor(rnd() * (turns.length - 1));
-        let ts = createdAt.getTime() + (2 + Math.floor(rnd() * 8)) * MIN;
+        let ts = createdMs + (2 + Math.floor(rnd() * 8)) * MIN;
         for (const [dir, text] of turns.slice(0, take)) {
           if (ts > t - MIN) break;
           chat.push({ dir, text, ts: new Date(ts) });
@@ -369,7 +446,7 @@ export function buildFalconDemo(now: Date): { leads: DemoLead[]; tasks: DemoTask
       out.push({
         name,
         // Dubai mobile shapes (050/052/054/055/056/058) with a 555 block: plausible, and not anyone's real number.
-        phoneE164: `+971${pick(['50', '52', '54', '55', '56', '58'])}555${String(100 + i * 7).padStart(4, '0')}`,
+        phoneE164: `+971${pick(['50', '52', '54', '55', '56', '58'])}555${String(1000 + i).padStart(4, '0')}`,
         email: `${name
           .toLowerCase()
           .replace(/[^a-z ]/g, '')
@@ -382,10 +459,12 @@ export function buildFalconDemo(now: Date): { leads: DemoLead[]; tasks: DemoTask
         status,
         reason: status === 'not_qualified' ? pick(REASONS) : null,
         createdAt,
+        dayOff,
+        minOfDay,
         markedAt:
           status === 'new'
             ? null
-            : new Date(createdAt.getTime() + Math.min(ageMin - 1, 24 * 60) * MIN),
+            : new Date(createdMs + Math.max(1, Math.min(ageMin - 1, 24 * 60)) * MIN),
         chat,
       });
     }
@@ -412,8 +491,8 @@ const num = (n: number | null) => (n === null ? 'null' : String(Math.round(n)));
 
 export function falconDemoSql(now: Date): string {
   const plan = buildFalconDemo(now);
-  const t = now.getTime();
-  const ago = (d: Date) => Math.max(0, Math.round((t - d.getTime()) / MIN));
+  const mins = (from: Date, to: Date) =>
+    Math.max(0, Math.round((to.getTime() - from.getTime()) / MIN));
   const leadRows = plan.leads.map((l, i) => {
     const firstIn = l.chat.find((m) => m.dir === 'in');
     const firstOut = firstIn && l.chat.find((m) => m.dir === 'out' && m.ts > firstIn.ts);
@@ -425,33 +504,39 @@ export function falconDemoSql(now: Date): string {
           : l.status === 'not_qualified'
             ? 'Lost'
             : 'New';
-    return `(${i}, ${q(l.name)}, ${q(l.phoneE164)}, ${q(l.email)}, ${q(l.source)}, ${q(l.campaign)}, ${q(JSON.stringify(l.answers))}::jsonb, ${q(l.status)}, ${l.reason ? q(l.reason) : 'null'}, ${ago(l.createdAt)}, ${num(l.markedAt ? ago(l.markedAt) : null)}, ${num(firstOut ? ago(firstOut.ts) : null)}, ${q(stage ?? 'New')})`;
+    // Times are stored as "which Dubai day, which minute" and "minutes after the lead arrived", so the counts per day
+    // stay exact whenever the file is run.
+    return `(${i}, ${q(l.name)}, ${q(l.phoneE164)}, ${q(l.email)}, ${q(l.source)}, ${q(l.campaign)}, ${q(JSON.stringify(l.answers))}::jsonb, ${q(l.status)}, ${l.reason ? q(l.reason) : 'null'}, ${l.dayOff}, ${l.minOfDay}, ${num(l.markedAt ? mins(l.createdAt, l.markedAt) : null)}, ${num(firstOut ? mins(l.createdAt, firstOut.ts) : null)}, ${q(stage ?? 'New')})`;
   });
   const msgRows = plan.leads.flatMap((l, i) =>
-    l.chat.map((m, k) => `(${i}, ${k}, ${q(m.dir)}, ${q(m.text)}, ${ago(m.ts)})`),
+    l.chat.map((m, k) => `(${i}, ${k}, ${q(m.dir)}, ${q(m.text)}, ${mins(l.createdAt, m.ts)})`),
   );
+  const t = now.getTime();
   const taskRows = plan.tasks.map(
     (k, n) =>
       `(${n}, ${k.leadIndex}, ${q(k.title)}, ${Math.round((k.dueAt.getTime() - t) / MIN)}, ${k.done})`,
   );
+  const perDay = PER_DAY.join(', ');
 
   return `-- Falcon Properties demo data (add-only). Generated by: node src/db/seed-falcon-demo.ts --sql
--- ${plan.leads.length} leads over the last 15 days, ${msgRows.length} WhatsApp messages, ${plan.tasks.length} tasks.
+-- ${plan.leads.length} leads over the last 30 Dubai days (per day, oldest first: ${perDay}), ${msgRows.length} WhatsApp messages, ${plan.tasks.length} tasks.
 -- Touches only the client named below. Inserts directly, so nothing is queued: no Meta/Google conversion event,
--- nothing sent to WhatsApp. Every lead id starts with demo-falcon-; falcon-demo-remove.sql deletes exactly those rows.
--- Run once, in psql:   \\i falcon-demo-apply.sql      (it stops at the first error and rolls everything back)
+-- nothing sent to WhatsApp. Every lead id starts with demo-falcon-.
+-- Safe to run again: it first deletes the demo rows of an earlier run (only those), then adds these.
+-- Run once, in psql:   \\i api/sql/falcon-demo-apply.sql      (it stops at the first error and rolls everything back)
 \\set ON_ERROR_STOP on
 begin;
 
 create temp table demo_leads (i int primary key, name text, phone text, email text, source text, campaign text,
-  answers jsonb, status text, reason text, age_min int, marked_min int, reply_min int, stage text);
+  answers jsonb, status text, reason text, day_off int, min_of_day int, marked_after int, reply_after int, stage text) on commit drop;
 insert into demo_leads values
 ${leadRows.join(',\n')};
-create temp table demo_msgs (i int, k int, dir text, body text, age_min int);
+create temp table demo_msgs (i int, k int, dir text, body text, after_min int) on commit drop;
 ${msgRows.length > 0 ? `insert into demo_msgs values\n${msgRows.join(',\n')};` : ''}
-create temp table demo_tasks (n int, lead_i int, title text, due_min int, done boolean);
+create temp table demo_tasks (n int, lead_i int, title text, due_min int, done boolean) on commit drop;
 ${taskRows.length > 0 ? `insert into demo_tasks values\n${taskRows.join(',\n')};` : ''}
-grant select on demo_leads, demo_msgs, demo_tasks to app_system;
+grant select, update on demo_leads to app_system;
+grant select on demo_msgs, demo_tasks to app_system;
 
 -- From here on, run exactly as the app's worker does: the system role, scoped to one client.
 set local role app_system;
@@ -465,23 +550,56 @@ begin
     raise exception 'Expected exactly one client named Falcon Properties, found %. Nothing was changed.', n;
   end if;
   perform set_config('app.project_id', (select id::text from projects where name = 'Falcon Properties'), true);
-  if exists (select 1 from leads where external_id like 'demo-falcon-%') then
-    raise exception 'Demo leads are already there. Run falcon-demo-remove.sql first. Nothing was changed.';
-  end if;
 end $$;
 
--- The chats need a WhatsApp number: the client's own, else a demo one (no token, so the hourly probe skips it).
+-- 1. Clear an earlier run (only rows whose lead id starts with demo-falcon-).
+create temp table demo_gone on commit drop as select id, contact_id from leads where external_id like 'demo-falcon-%';
+grant select on demo_gone to app_system;
+delete from tasks where lead_id in (select id from demo_gone);
+delete from lead_events where lead_id in (select id from demo_gone);
+delete from leads where id in (select id from demo_gone);
+delete from contacts where id in (select contact_id from demo_gone);
+delete from wa_numbers n
+where n.phone_number_id like 'demo-%' and n.phone_e164 = '${DEMO_PHONE}'
+  and not exists (select 1 from wa_conversations c where c.number_id = n.id);
+
+-- A phone number can only be on one contact of a client. When a demo number is already taken (by a real contact),
+-- give that lead a different one in another 555 block, so the run never stops on it.
+do $$
+declare blk text; moved int := 0; n int;
+begin
+  foreach blk in array array['556', '557', '558', '559', '554', '553', '552', '551'] loop
+    update demo_leads d set phone = '+971' || substr(d.phone, 5, 2) || blk || lpad(d.i::text, 4, '0')
+    where exists (select 1 from contacts c
+                  where c.project_id = current_setting('app.project_id')::uuid and c.phone_e164 = d.phone);
+    get diagnostics n = row_count;
+    moved := moved + n;
+  end loop;
+  raise notice 'Demo numbers moved because they were already taken: %', moved;
+end $$;
+
+-- 2. The chats need a WhatsApp number: the client's own, else a demo one (no token, so the hourly probe skips it).
 insert into wa_numbers (project_id, phone_e164, label, phone_number_id, waba_id, sync_state, sync_pct, onboarded_at)
 select current_setting('app.project_id')::uuid, '${DEMO_PHONE}', 'Leasing', 'demo-${DEMO_PHONE.replace(/\D/g, '')}',
   'demo-waba-${DEMO_PHONE.replace(/\D/g, '')}', 'done', 100, now() - interval '45 days'
 where not exists (select 1 from wa_numbers where project_id = current_setting('app.project_id')::uuid);
 
+-- 3. When each lead arrived: its Dubai day and minute; today is held back to a little before now.
+create temp table demo_when on commit drop as
+select d.i, least(
+    (date_trunc('day', now() at time zone 'Asia/Dubai') - make_interval(days => d.day_off)
+       + make_interval(mins => d.min_of_day)) at time zone 'Asia/Dubai',
+    now() - make_interval(mins => 8 + (d.i % 40) * 3)
+  ) as created_at
+from demo_leads d;
+grant select on demo_when to app_system;
+
 insert into contacts (project_id, name, phone_e164, email, created_at)
-select current_setting('app.project_id')::uuid, name, phone, email, now() - make_interval(mins => age_min)
-from demo_leads;
+select current_setting('app.project_id')::uuid, d.name, d.phone, d.email, w.created_at
+from demo_leads d join demo_when w on w.i = d.i;
 
 -- Owners: the active managers, round robin.
-create temp table demo_owner as
+create temp table demo_owner on commit drop as
   select id, row_number() over (order by email) - 1 as rn, count(*) over () as total
   from users where role = 'manager' and status = 'active';
 grant select on demo_owner to app_system;
@@ -493,9 +611,11 @@ select current_setting('app.project_id')::uuid, c.id, d.source::source, 'demo-fa
   (select s.id from pipeline_stages s where s.project_id = current_setting('app.project_id')::uuid and s.name = d.stage limit 1),
   (select o.id from demo_owner o where o.rn = d.i % o.total),
   false,
-  case when d.reply_min is null then null else now() - make_interval(mins => d.reply_min) end,
-  now() - make_interval(mins => d.age_min)
+  case when d.reply_after is null then null
+       else least(w.created_at + make_interval(mins => d.reply_after), now() - interval '1 minute') end,
+  w.created_at
 from demo_leads d
+join demo_when w on w.i = d.i
 join contacts c on c.project_id = current_setting('app.project_id')::uuid and c.phone_e164 = d.phone;
 
 insert into lead_events (project_id, lead_id, kind, data, actor_kind, at)
@@ -510,9 +630,9 @@ select l.project_id, l.id, 'status_changed',
   'client',
   (select m.user_id from project_members m join users u on u.id = m.user_id
      where m.project_id = l.project_id and u.role = 'client' and u.status = 'active' limit 1),
-  now() - make_interval(mins => d.marked_min)
+  least(l.created_at + make_interval(mins => d.marked_after), now() - interval '1 minute')
 from leads l join demo_leads d on 'demo-falcon-' || d.i = l.external_id
-where d.marked_min is not null;
+where d.marked_after is not null;
 
 -- WhatsApp: one conversation per lead that has messages, then the messages.
 insert into wa_conversations (project_id, number_id, contact_id, created_at)
@@ -526,7 +646,7 @@ where l.external_id like 'demo-falcon-%'
 insert into wa_messages (project_id, conversation_id, wa_message_id, direction, origin, text, ts)
 select l.project_id, cv.id, 'demo-falcon-' || m.i || '-' || m.k, m.dir::direction,
   case when m.dir = 'in' then 'customer' else 'app' end::message_origin, m.body,
-  now() - make_interval(mins => m.age_min)
+  least(l.created_at + make_interval(mins => m.after_min), now() - interval '1 minute')
 from demo_msgs m
 join leads l on l.external_id = 'demo-falcon-' || m.i
 join wa_conversations cv on cv.contact_id = l.contact_id and cv.project_id = l.project_id;
@@ -551,7 +671,10 @@ select l.project_id, l.id, (select o.id from demo_owner o where o.rn = t.n % o.t
   case when t.done then now() + make_interval(mins => t.due_min) else null end
 from demo_tasks t join leads l on l.external_id = 'demo-falcon-' || t.lead_i;
 
--- Check before it is kept.
+-- Check before it is kept: the demo leads per Dubai day, newest first.
+select to_char((l.created_at at time zone 'Asia/Dubai')::date, 'DD Mon') as day, count(*) as leads
+from leads l where l.external_id like 'demo-falcon-%'
+group by 1, (l.created_at at time zone 'Asia/Dubai')::date order by (l.created_at at time zone 'Asia/Dubai')::date desc;
 select (select count(*) from leads where external_id like 'demo-falcon-%') as leads,
        (select count(*) from wa_messages where wa_message_id like 'demo-falcon-%') as messages,
        (select count(*) from tasks t join leads l on l.id = t.lead_id where l.external_id like 'demo-falcon-%') as tasks;
@@ -574,7 +697,7 @@ begin
   perform set_config('app.project_id', (select id::text from projects where name = 'Falcon Properties'), true);
 end $$;
 
-create temp table demo_gone as
+create temp table demo_gone on commit drop as
   select id, contact_id from leads where external_id like 'demo-falcon-%';
 grant select on demo_gone to app_system;
 

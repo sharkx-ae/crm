@@ -12,7 +12,7 @@ begin
   perform set_config('app.project_id', (select id::text from projects where name = 'Falcon Properties'), true);
 end $$;
 
-create temp table demo_gone as
+create temp table demo_gone on commit drop as
   select id, contact_id from leads where external_id like 'demo-falcon-%';
 grant select on demo_gone to app_system;
 
