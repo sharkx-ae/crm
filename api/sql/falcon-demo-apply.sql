@@ -8,12 +8,12 @@
 begin;
 
 create temp table demo_leads (i int primary key, name text, phone text, email text, source text, campaign text,
-  answers jsonb, status text, reason text, day_off int, min_of_day int, marked_after int, reply_after int, stage text);
+  answers jsonb, status text, reason text, day_off int, min_of_day int, marked_after int, reply_after int, stage text) on commit drop;
 insert into demo_leads values
 (0, 'Imran Khan', '+971565551000', 'imran.khan@example.com', 'google', 'Off-plan Investors', '{"Budget (AED)":"900k to 1.5M","Bedrooms":"2","Preferred area":"Business Bay"}'::jsonb, 'new', null, 0, 1181, null, null, 'New'),
 (1, 'Priya Malhotra', '+971505551001', 'priya.malhotra@example.com', 'website', 'Organic: website', '{"Budget (AED)":"Under 80k a year","Bedrooms":"1","Preferred area":"JLT"}'::jsonb, 'new', null, 0, 859, null, null, 'New'),
 (2, 'Ravi Desai', '+971525551002', 'ravi.desai@example.com', 'meta', 'Off-plan Investors', '{"Budget (AED)":"900k to 1.5M","Bedrooms":"2","Preferred area":"Arjan"}'::jsonb, 'new', null, 0, 753, null, null, 'New'),
-(3, 'Dmitry Kuznetsova', '+971585551003', 'dmitry.kuznetsova@example.com', 'whatsapp', 'Organic: WhatsApp direct', '{"Budget (AED)":"Above 3M","Bedrooms":"3+","Preferred area":"Dubai Hills Estate"}'::jsonb, 'mql', null, 0, 545, 827, 27, 'Contacted'),
+(3, 'Dmitry Kuznetsova', '+971585551003', 'dmitry.kuznetsova@example.com', 'whatsapp', 'Organic: WhatsApp direct', '{"Budget (AED)":"Above 3M","Bedrooms":"3+","Preferred area":"Dubai Hills Estate"}'::jsonb, 'mql', null, 0, 545, 832, 27, 'Contacted'),
 (4, 'Alexei Smirnov', '+971545551004', 'alexei.smirnov@example.com', 'meta', 'Marina Rentals', '{"Budget (AED)":"130k to 200k a year","Bedrooms":"1","Preferred area":"Dubai Marina"}'::jsonb, 'new', null, 0, 510, null, null, 'New'),
 (5, 'Arjun Menon', '+971545551005', 'arjun.menon@example.com', 'google', 'Dubai Hills Villas', '{"Budget (AED)":"Above 3M","Bedrooms":"3+","Preferred area":"Dubai Hills Estate"}'::jsonb, 'mql', null, 1, 1288, 1440, null, 'Contacted'),
 (6, 'Olga Morozov', '+971555551006', 'olga.morozov@example.com', 'meta', 'Marina Rentals', '{"Budget (AED)":"80k to 130k a year","Bedrooms":"2","Preferred area":"Dubai Marina"}'::jsonb, 'mql', null, 1, 1234, 1440, 24, 'Contacted'),
@@ -265,7 +265,7 @@ insert into demo_leads values
 (252, 'Daniel Hughes', '+971525551252', 'daniel.hughes@example.com', 'google', 'Marina Rentals', '{"Budget (AED)":"Under 80k a year","Bedrooms":"2","Preferred area":"Dubai Marina"}'::jsonb, 'mql', null, 29, 997, 1440, null, 'Contacted'),
 (253, 'Deepak Menon', '+971525551253', 'deepak.menon@example.com', 'whatsapp', 'Organic: WhatsApp direct', '{"Budget (AED)":"1.5M to 3M","Bedrooms":"3+","Preferred area":"Dubai Hills Estate"}'::jsonb, 'not_qualified', 'Duplicate', 29, 986, 1440, 10, 'Lost'),
 (254, 'Alexei Orlova', '+971525551254', 'alexei.orlova@example.com', 'linkedin', 'Off-plan Investors', '{"Budget (AED)":"1.5M to 3M","Bedrooms":"2","Preferred area":"Business Bay"}'::jsonb, 'not_qualified', 'Unreachable', 29, 583, 1440, null, 'Lost');
-create temp table demo_msgs (i int, k int, dir text, body text, after_min int);
+create temp table demo_msgs (i int, k int, dir text, body text, after_min int) on commit drop;
 insert into demo_msgs values
 (3, 0, 'in', 'Hi, I am looking at villas in Dubai Hills Estate. What is available at the moment?', 8),
 (3, 1, 'out', 'Hello Dmitry. We have a 3 bedroom villas in Dubai Hills Estate, handing over this year. What budget are you thinking about?', 27),
@@ -846,7 +846,7 @@ insert into demo_msgs values
 (253, 0, 'in', 'Hi, I am looking at villas in Dubai Hills Estate. What is available at the moment?', 5),
 (253, 1, 'out', 'Hello Deepak. We have a 3 bedroom villas in Dubai Hills Estate, handing over this year. What budget are you thinking about?', 10),
 (253, 2, 'in', 'Around 3.5M.', 19);
-create temp table demo_tasks (n int, lead_i int, title text, due_min int, done boolean);
+create temp table demo_tasks (n int, lead_i int, title text, due_min int, done boolean) on commit drop;
 insert into demo_tasks values
 (0, 3, 'Send payment plan and floor plan', -2016, false),
 (1, 5, 'Confirm Saturday 11 am viewing', -576, false),
@@ -870,7 +870,7 @@ begin
 end $$;
 
 -- 1. Clear an earlier run (only rows whose lead id starts with demo-falcon-).
-create temp table demo_gone as select id, contact_id from leads where external_id like 'demo-falcon-%';
+create temp table demo_gone on commit drop as select id, contact_id from leads where external_id like 'demo-falcon-%';
 grant select on demo_gone to app_system;
 delete from tasks where lead_id in (select id from demo_gone);
 delete from lead_events where lead_id in (select id from demo_gone);
@@ -887,7 +887,7 @@ select current_setting('app.project_id')::uuid, '+971553008812', 'Leasing', 'dem
 where not exists (select 1 from wa_numbers where project_id = current_setting('app.project_id')::uuid);
 
 -- 3. When each lead arrived: its Dubai day and minute; today is held back to a little before now.
-create temp table demo_when as
+create temp table demo_when on commit drop as
 select d.i, least(
     (date_trunc('day', now() at time zone 'Asia/Dubai') - make_interval(days => d.day_off)
        + make_interval(mins => d.min_of_day)) at time zone 'Asia/Dubai',
@@ -901,7 +901,7 @@ select current_setting('app.project_id')::uuid, d.name, d.phone, d.email, w.crea
 from demo_leads d join demo_when w on w.i = d.i;
 
 -- Owners: the active managers, round robin.
-create temp table demo_owner as
+create temp table demo_owner on commit drop as
   select id, row_number() over (order by email) - 1 as rn, count(*) over () as total
   from users where role = 'manager' and status = 'active';
 grant select on demo_owner to app_system;

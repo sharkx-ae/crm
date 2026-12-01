@@ -528,12 +528,12 @@ export function falconDemoSql(now: Date): string {
 begin;
 
 create temp table demo_leads (i int primary key, name text, phone text, email text, source text, campaign text,
-  answers jsonb, status text, reason text, day_off int, min_of_day int, marked_after int, reply_after int, stage text);
+  answers jsonb, status text, reason text, day_off int, min_of_day int, marked_after int, reply_after int, stage text) on commit drop;
 insert into demo_leads values
 ${leadRows.join(',\n')};
-create temp table demo_msgs (i int, k int, dir text, body text, after_min int);
+create temp table demo_msgs (i int, k int, dir text, body text, after_min int) on commit drop;
 ${msgRows.length > 0 ? `insert into demo_msgs values\n${msgRows.join(',\n')};` : ''}
-create temp table demo_tasks (n int, lead_i int, title text, due_min int, done boolean);
+create temp table demo_tasks (n int, lead_i int, title text, due_min int, done boolean) on commit drop;
 ${taskRows.length > 0 ? `insert into demo_tasks values\n${taskRows.join(',\n')};` : ''}
 grant select on demo_leads, demo_msgs, demo_tasks to app_system;
 
@@ -552,7 +552,7 @@ begin
 end $$;
 
 -- 1. Clear an earlier run (only rows whose lead id starts with demo-falcon-).
-create temp table demo_gone as select id, contact_id from leads where external_id like 'demo-falcon-%';
+create temp table demo_gone on commit drop as select id, contact_id from leads where external_id like 'demo-falcon-%';
 grant select on demo_gone to app_system;
 delete from tasks where lead_id in (select id from demo_gone);
 delete from lead_events where lead_id in (select id from demo_gone);
@@ -569,7 +569,7 @@ select current_setting('app.project_id')::uuid, '${DEMO_PHONE}', 'Leasing', 'dem
 where not exists (select 1 from wa_numbers where project_id = current_setting('app.project_id')::uuid);
 
 -- 3. When each lead arrived: its Dubai day and minute; today is held back to a little before now.
-create temp table demo_when as
+create temp table demo_when on commit drop as
 select d.i, least(
     (date_trunc('day', now() at time zone 'Asia/Dubai') - make_interval(days => d.day_off)
        + make_interval(mins => d.min_of_day)) at time zone 'Asia/Dubai',
@@ -583,7 +583,7 @@ select current_setting('app.project_id')::uuid, d.name, d.phone, d.email, w.crea
 from demo_leads d join demo_when w on w.i = d.i;
 
 -- Owners: the active managers, round robin.
-create temp table demo_owner as
+create temp table demo_owner on commit drop as
   select id, row_number() over (order by email) - 1 as rn, count(*) over () as total
   from users where role = 'manager' and status = 'active';
 grant select on demo_owner to app_system;
@@ -681,7 +681,7 @@ begin
   perform set_config('app.project_id', (select id::text from projects where name = 'Falcon Properties'), true);
 end $$;
 
-create temp table demo_gone as
+create temp table demo_gone on commit drop as
   select id, contact_id from leads where external_id like 'demo-falcon-%';
 grant select on demo_gone to app_system;
 
