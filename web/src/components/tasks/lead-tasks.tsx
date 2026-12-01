@@ -10,8 +10,9 @@ import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { EditTask } from './task-edit-button.tsx';
+import { useTaskOverlay } from './task-overlay.ts';
 import { TaskForm } from './task-form.tsx';
-import { MarkDone } from './task-row-action.tsx';
+import { DoneBadge, MarkDone } from './task-row-action.tsx';
 
 /** The lead drawer's Tasks section (staff only: the client shape of the lead has no tasks at all). */
 export function LeadTasks({
@@ -31,14 +32,15 @@ export function LeadTasks({
   const [creating, setCreating] = useState(false);
   const [working, setWorking] = useState(false);
   usePauseRefresh(creating || working);
+  const shown = useTaskOverlay(tasks);
 
   return (
     <div className="flex flex-col gap-3">
-      {tasks.length === 0 ? (
+      {shown.tasks.length === 0 ? (
         <p className="text-label text-sx-muted">{t('drawer.none')}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {tasks.map((task) => (
+          {shown.tasks.map((task) => (
             <li
               key={task.id}
               className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-btn bg-sx-shell px-3 py-2"
@@ -64,19 +66,23 @@ export function LeadTasks({
                   {task.overdue ? <Chip tone="bad">{t('list.overdue')}</Chip> : null}
                 </p>
               </div>
-              {task.doneAt ? null : (
+              {task.doneAt ? (
+                <DoneBadge />
+              ) : (
                 <span className="inline-flex gap-2">
                   <MarkDone
                     projectId={projectId}
                     taskId={task.id}
                     title={task.title}
                     onBusy={setWorking}
+                    onDone={shown.updated}
                   />
                   <EditTask
                     projectId={projectId}
                     task={task}
                     assignees={assignees}
                     timezone={timezone}
+                    onSaved={(saved) => shown.updated(saved)}
                   />
                 </span>
               )}
@@ -96,6 +102,7 @@ export function LeadTasks({
         leadId={leadId}
         assignees={assignees}
         timezone={timezone}
+        onSaved={(saved, created) => (created ? shown.created(saved) : shown.updated(saved))}
       />
     </div>
   );

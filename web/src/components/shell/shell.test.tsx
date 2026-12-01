@@ -32,6 +32,7 @@ vi.mock('../../lib/i18n/navigation.ts', () => ({
   useRouter: () => ({ replace: nav.replace }),
 }));
 vi.mock('../../lib/actions/auth.ts', () => actions);
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/image', () => ({
   // biome-ignore lint/performance/noImgElement: test double for next/image
   default: ({ alt, src }: { alt: string; src: string }) => <img alt={alt} src={src} />,

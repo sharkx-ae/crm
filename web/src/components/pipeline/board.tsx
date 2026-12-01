@@ -17,7 +17,7 @@ import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Menu, MenuItem } from '../ui/menu.tsx';
+import { Menu, MenuItem, MenuLabel } from '../ui/menu.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
 
 type Card = BoardColumn['cards'][number];
@@ -146,6 +146,7 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
       <div aria-live="polite" className="sr-only">
         {live}
       </div>
+      <p className="flex-none text-label text-sx-muted">{t('hint')}</p>
       {/* The wrapper takes the free height; the columns are pinned inside it, so a long column scrolls in itself and
           never makes the page grow. */}
       <div className="relative min-h-[24rem] flex-1">
@@ -302,18 +303,20 @@ function LeadCard({
               <Icon name="ext" size="sm" />
             </Link>
             <Menu
-              label={t('moveTo')}
+              label={t('moveToStage')}
               trigger={
                 <button
                   type="button"
                   data-no-drag=""
-                  aria-label={t('moveTo')}
-                  className="focus-ring grid size-7 flex-none cursor-pointer place-items-center rounded-md text-sx-muted transition-colors duration-150 hover:bg-sx-shell hover:text-sx-black"
+                  aria-label={t('moveToFor', { name })}
+                  className="focus-ring flex h-7 flex-none cursor-pointer items-center gap-1 rounded-md border border-sx-border px-2 font-label text-label text-sx-black transition-colors duration-150 hover:bg-sx-shell"
                 >
-                  <Icon name="right" size="sm" flip />
+                  {t('moveTo')}
+                  <Icon name="down" size="sm" />
                 </button>
               }
             >
+              <MenuLabel>{t('moveToStage')}</MenuLabel>
               {stages.map((stage) => (
                 <MenuItem key={stage.id} onSelect={() => onMove?.(stage)}>
                   <UserText>{stage.name}</UserText>

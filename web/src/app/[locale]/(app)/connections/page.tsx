@@ -1,7 +1,6 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { ConnectionsTable } from '../../../../components/integrations/connections-table.tsx';
+import { setRequestLocale } from 'next-intl/server';
+import { ConnectionsScreen } from '../../../../components/integrations/connections-screen.tsx';
 import { getConnections } from '../../../../lib/data/hub.ts';
-import { Link } from '../../../../lib/i18n/navigation.ts';
 import { guardRoute } from '../../../../lib/nav/guard.ts';
 
 export default async function ConnectionsPage({
@@ -15,29 +14,13 @@ export default async function ConnectionsPage({
   setRequestLocale(locale);
   await guardRoute('connections');
   const { attention } = await searchParams;
-  const showingAll = attention === 'all';
-  const data = await getConnections(showingAll ? 'all' : 'needs');
-  const t = await getTranslations('integrations.connections');
-
+  // Always the whole list: the tab counts, the filters and the paging all work on it in the browser.
+  const data = await getConnections('all');
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex gap-4 font-label">
-        <Link
-          href="/connections"
-          aria-current={showingAll ? undefined : 'page'}
-          className="text-sx-black"
-        >
-          {t('needs')}
-        </Link>
-        <Link
-          href="/connections?attention=all"
-          aria-current={showingAll ? 'page' : undefined}
-          className="text-sx-black"
-        >
-          {t('all')}
-        </Link>
+    <div className="relative min-h-[24rem] flex-1">
+      <div className="absolute inset-0 flex flex-col">
+        <ConnectionsScreen rows={data.rows} showingAll={attention === 'all'} />
       </div>
-      <ConnectionsTable rows={data.rows} showingAll={showingAll} />
     </div>
   );
 }

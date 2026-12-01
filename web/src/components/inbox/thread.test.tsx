@@ -13,6 +13,7 @@ import { ToastProvider } from '../ui/toast.tsx';
 import { DaySeparator } from './day-separator.tsx';
 import { MessageBubble } from './message-bubble.tsx';
 import { ReadonlyBar } from './readonly-bar.tsx';
+import { ThreadHeader } from './thread-header.tsx';
 
 vi.mock('../../lib/i18n/navigation.ts', () => ({
   Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
@@ -105,6 +106,25 @@ describe('DaySeparator', () => {
   it('labels a day in the project zone', () => {
     const { container } = wrap(<DaySeparator sampleTs="2026-06-15T11:00:00.000Z" />);
     expect(container.textContent?.length).toBeGreaterThan(0);
+  });
+});
+
+describe('ThreadHeader', () => {
+  it('marks the lead and opens it from the header', () => {
+    wrap(<ThreadHeader chat={chat()} projectId={P} showBack={false} onBack={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /MQL/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Open lead/i }).getAttribute('href')).toContain(
+      `lead=${chat().lead?.id}`,
+    );
+  });
+
+  it('has no marking when there is no lead, and no owner, assign or notes', () => {
+    const { container } = wrap(
+      <ThreadHeader chat={chat({ lead: null })} projectId={P} showBack={false} onBack={vi.fn()} />,
+    );
+    expect(screen.queryByRole('button', { name: /MQL/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Open lead/i })).toBeNull();
+    expect(container.textContent ?? '').not.toMatch(/Owner|Assign|Internal notes/i);
   });
 });
 

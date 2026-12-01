@@ -293,6 +293,7 @@ export function LeadSourceMapping({
   const [forms, setForms] = useState<LeadFormsResponse['forms'] | null>(null);
   const [values, setValues] = useState<Record<string, Record<string, MappingTarget>>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [saved, setSaved] = useState<readonly string[]>([]);
   const fail = useLatest(onError);
 
   useEffect(() => {
@@ -347,8 +348,15 @@ export function LeadSourceMapping({
                   mapping: values[f.id] ?? {},
                 }).then((res) => {
                   setBusy(null);
-                  if (!res.ok) onError(res.error);
-                  else toast(t('source.mapping.saved'));
+                  if (!res.ok) {
+                    onError(res.error);
+                    return;
+                  }
+                  toast(t('source.mapping.saved'));
+                  // Every form saved: the dialog has nothing left to do.
+                  const next = saved.includes(f.id) ? saved : [...saved, f.id];
+                  setSaved(next);
+                  if (forms.every((x) => next.includes(x.id))) onDone();
                 });
               }}
             >

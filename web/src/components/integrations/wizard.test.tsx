@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import integrations from '../../../messages/en/integrations.json';
@@ -128,9 +128,9 @@ describe('connect wizard', () => {
           new Response(
             JSON.stringify({
               uploadId,
-              headers: ['name'],
-              sample: ['Ada'],
-              suggested: { name: 'name' },
+              headers: ['Name', 'Phone', 'Email', 'Notes'],
+              sample: ['Ada', '+971501234567', 'ada@example.com', 'hi'],
+              suggested: { Name: 'name' },
               rowCount: 1,
             }),
             { status: 200 },
@@ -162,11 +162,12 @@ describe('connect wizard', () => {
         },
       };
     });
+    const close = vi.fn();
     renderIntl(
       <ToastProvider>
         <ConnectWizard
           open
-          onOpenChange={vi.fn()}
+          onOpenChange={close}
           projectId={P}
           platform="csv"
           meta={null}
@@ -195,7 +196,119 @@ describe('connect wizard', () => {
       vi.useRealTimers();
       vi.unstubAllGlobals();
     }
-    expect(screen.getByText('Created 2, joined 1, and skipped 3.')).toBeTruthy();
+    // A clean import says what it did in a message and closes the dialog.
+    expect(screen.getAllByText('Created 2, joined 1, and skipped 3.').length).toBeGreaterThan(0);
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
+  it('refuses a CSV whose columns are not the template and says what to fix', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              uploadId: '44444444-4444-4444-8444-444444444444',
+              headers: ['Name', 'Phone', 'Campaign'],
+              sample: ['Ada', '+971501234567', 'x'],
+              suggested: {},
+              rowCount: 1,
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+    renderIntl(
+      <ToastProvider>
+        <ConnectWizard
+          open
+          onOpenChange={vi.fn()}
+          projectId={P}
+          platform="csv"
+          meta={null}
+          scriptOrigin="https://app.sharkx.test"
+          numbers={[]}
+          initialSteps={[
+            { kind: 'upload', labelKey: 'wizard.step.upload' },
+            { kind: 'mapping', labelKey: 'wizard.step.mapping' },
+          ]}
+        />
+      </ToastProvider>,
+      { extra: { integrations, leads } },
+    );
+    expect(screen.getByRole('button', { name: 'Download CSV template' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(integrations.csv.file), {
+      target: {
+        files: [new File(['Name,Phone,Campaign\nAda'], 'leads.csv', { type: 'text/csv' })],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: integrations.csv.upload }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('does not match the template');
+    expect(alert.textContent).toContain('Missing columns: Email, Notes.');
+    expect(alert.textContent).toContain('not in the template: Campaign.');
+    expect(screen.queryByRole('button', { name: integrations.csv.start })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('takes several site addresses, one input each: Enter moves on, Add another site appends', async () => {
+    vi.mocked(saveOrigins).mockClear();
+    vi.mocked(saveOrigins).mockResolvedValue({
+      ok: true,
+      data: {
+        formId: '33333333-3333-4333-8333-333333333333',
+        key: 'b'.repeat(43),
+        origins: ['https://clinic.test', 'https://shop.test'],
+        scriptPath: '/forms.js',
+      },
+    });
+    renderIntl(
+      <ToastProvider>
+        <ConnectWizard
+          open
+          onOpenChange={vi.fn()}
+          projectId={P}
+          platform="website"
+          meta={null}
+          scriptOrigin="https://app.sharkx.test"
+          numbers={[]}
+          initialSteps={[{ kind: 'snippet', labelKey: 'wizard.step.snippet' }]}
+          started={{
+            platform: 'website',
+            integrationId: '22222222-2222-4222-8222-222222222222',
+            steps: [{ kind: 'snippet', labelKey: 'wizard.step.snippet' }],
+            release: 'live',
+            connectEnabled: true,
+            reasonKey: null,
+            snippet: {
+              formId: '33333333-3333-4333-8333-333333333333',
+              key: 'b'.repeat(43),
+              origins: ['https://clinic.test'],
+            },
+          }}
+        />
+      </ToastProvider>,
+      { extra: { integrations, leads } },
+    );
+    const first = screen.getByLabelText('Site address 1');
+    expect((first as HTMLInputElement).value).toBe('https://clinic.test');
+    // Enter on the last, filled address opens the next input.
+    fireEvent.keyDown(first, { key: 'Enter' });
+    const second = await screen.findByLabelText('Site address 2');
+    fireEvent.change(second, { target: { value: ' https://shop.test ' } });
+    // An empty last row cannot be followed by another; a blank row is not sent.
+    expect(
+      (screen.getByRole('button', { name: 'Add another site' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Add another site' }));
+    await screen.findByLabelText('Site address 3');
+    fireEvent.click(screen.getByRole('button', { name: integrations.snippet.save }));
+    await waitFor(() =>
+      expect(saveOrigins).toHaveBeenCalledWith({
+        projectId: P,
+        origins: ['https://clinic.test', 'https://shop.test'],
+      }),
+    );
   });
 
   it('shows the platform-role sentence when a step is refused', async () => {

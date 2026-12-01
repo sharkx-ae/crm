@@ -7,11 +7,12 @@ import { staffLeadRow } from './leads.ts';
 
 export const contactSort = z.enum(['contact', 'email', 'leads', 'status', 'activity']);
 
-// GET /contacts. `q` searches name, phone and email; `page` (1-based) and `limit` (the page size: 10, 20, 50 or 100)
+// GET /contacts. `q` searches name, phone and email; `status` keeps the contacts whose latest lead has that status; `page` (1-based) and `limit` (the page size: 10, 20, 50 or 100)
 // page the list; `total` is the size of the whole filtered set.
 export const contactsQuery = z.object({
   projectId: z.uuid(),
   q: z.string().trim().max(120).optional(),
+  status: leadStatus.optional(),
   sort: contactSort.optional(),
   dir: sortDir.optional(),
   page: pageNumber,

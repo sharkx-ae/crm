@@ -79,7 +79,7 @@ describe('pipeline board', () => {
   it('moves toward the next stage with ArrowRight in LTR', async () => {
     moveLeadStage.mockClear();
     renderBoard('en');
-    fireEvent.keyDown(screen.getByRole('button', { name: /Layla/ }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('button', { name: /Drag Layla/ }), { key: 'ArrowRight' });
     expect(moveLeadStage).toHaveBeenCalledWith({
       projectId: P,
       leadId: columns[0]?.cards[0]?.id,
@@ -93,9 +93,9 @@ describe('pipeline board', () => {
   it('mirrors the arrow in RTL and keeps the first stage first in the row', () => {
     moveLeadStage.mockClear();
     renderBoard('ar');
-    fireEvent.keyDown(screen.getByRole('button', { name: /Layla/ }), { key: 'ArrowLeft' });
+    fireEvent.keyDown(screen.getByRole('button', { name: /Drag Layla/ }), { key: 'ArrowLeft' });
     expect(moveLeadStage).toHaveBeenCalledOnce();
-    fireEvent.keyDown(screen.getByRole('button', { name: /Layla/ }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('button', { name: /Drag Layla/ }), { key: 'ArrowRight' });
     expect(moveLeadStage).toHaveBeenCalledOnce();
     const ids = [...document.querySelectorAll('[data-stage-id]')].map((node) =>
       node.getAttribute('data-stage-id'),
@@ -110,15 +110,15 @@ describe('pipeline board', () => {
     moveLeadStage.mockClear();
     const cols = [...columns, won];
     renderBoard('en', cols);
-    const grab = () => screen.getByRole('button', { name: /Layla/ });
+    const grab = () => screen.getByRole('button', { name: /Drag Layla/ });
     fireEvent.keyDown(grab(), { key: 'ArrowRight' });
     await waitFor(() => {
-      expect(columnId(/Layla/)).toBe(cols[1]?.stage.id);
+      expect(columnId(/Drag Layla/)).toBe(cols[1]?.stage.id);
       expect(screen.getByText('Moved to Visit. Status unchanged.')).toBeTruthy();
     });
     fireEvent.keyDown(grab(), { key: 'ArrowRight' });
     await waitFor(() => {
-      expect(columnId(/Layla/)).toBe(won.stage.id);
+      expect(columnId(/Drag Layla/)).toBe(won.stage.id);
       expect(screen.getByText('Moved to Won. Status unchanged.')).toBeTruthy();
     });
     expect(moveLeadStage).toHaveBeenCalledTimes(2);
@@ -151,12 +151,12 @@ describe('pipeline board', () => {
           },
         } as DOMRect;
       });
-    const grab = screen.getByRole('button', { name: /Layla/ });
+    const grab = screen.getByRole('button', { name: /Drag Layla/ });
     fireEvent.pointerDown(grab, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
     fireEvent.pointerMove(grab, { clientX: 30, clientY: 10, pointerId: 1 });
     fireEvent.pointerUp(grab, { clientX: 150, clientY: 10, pointerId: 1 });
     await waitFor(() => {
-      expect(columnId(/Layla/)).toBe(columns[1]?.stage.id);
+      expect(columnId(/Drag Layla/)).toBe(columns[1]?.stage.id);
     });
     rect.mockRestore();
   });
@@ -165,9 +165,9 @@ describe('pipeline board', () => {
     moveLeadStage.mockReset();
     moveLeadStage.mockResolvedValue({ ok: false, error: { code: 'CONFLICT' } });
     renderBoard('en');
-    fireEvent.keyDown(screen.getByRole('button', { name: /Layla/ }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('button', { name: /Drag Layla/ }), { key: 'ArrowRight' });
     await waitFor(() => {
-      expect(columnId(/Layla/)).toBe(columns[0]?.stage.id);
+      expect(columnId(/Drag Layla/)).toBe(columns[0]?.stage.id);
     });
     expect(screen.queryByText('Moved to Visit. Status unchanged.')).toBeNull();
     moveLeadStage.mockResolvedValue({ ok: true, data: { changed: true } });

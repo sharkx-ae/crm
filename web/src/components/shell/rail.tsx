@@ -1,11 +1,14 @@
 'use client';
 
 import Image from 'next/image';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useEffect, useMemo, useState } from 'react';
 import { cx } from '../../lib/cx.ts';
 import { Link } from '../../lib/i18n/navigation.ts';
 import { visibleNav } from '../../lib/nav/config.ts';
 import { routePath } from '../../lib/nav/routes.ts';
+import { savedView, saveView } from '../../lib/saved-views.ts';
 import { Icon } from '../ui/icons.tsx';
 import { useShell } from './shell-context.tsx';
 
@@ -31,7 +34,19 @@ export function Rail({
 }) {
   const t = useTranslations('shell');
   const { me } = useShell();
-  const groups = visibleNav(me.role, projectId ? 'project' : 'agency');
+  const area = projectId ? 'project' : 'agency';
+  const groups = useMemo(() => visibleNav(me.role, area), [me.role, area]);
+  const search = useSearchParams().toString();
+  // Each screen's last filters, so a link here reopens the screen as it was left. Read after mount: the server has none.
+  const [views, setViews] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const hrefs = groups.flatMap((g) =>
+      g.items.map((i) => routePath(i.key, projectId ?? undefined)),
+    );
+    // A screen is remembered while it is open (its address is the filter); a link to it carries what was saved.
+    if (hrefs.includes(pathname)) saveView(pathname, search);
+    setViews(Object.fromEntries(hrefs.map((h) => [h, savedView(h)])));
+  }, [pathname, search, groups, projectId]);
 
   return (
     <aside
@@ -86,7 +101,7 @@ export function Rail({
                 return (
                   <li key={item.key}>
                     <Link
-                      href={href}
+                      href={`${href}${views[href] ?? ''}`}
                       aria-current={current ? 'page' : undefined}
                       className="focus-ring flex h-10 items-center gap-3 rounded-field ps-3 pe-3 font-label whitespace-nowrap text-sx-black no-underline transition-colors duration-150 hover:bg-sx-shell aria-[current=page]:bg-sx-red-soft aria-[current=page]:*:[svg]:text-sx-red"
                     >

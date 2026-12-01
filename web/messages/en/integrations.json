@@ -49,6 +49,11 @@
       "permission_removed": "A permission was removed"
     },
     "reconnect": "Reconnect",
+    "addNew": "Add new",
+    "mask": {
+      "development": "Under development",
+      "soon": "Coming soon"
+    },
     "reconnectHint": "Disconnect the number in the WhatsApp Business app first (Settings -> Account -> Business Platform), then connect again.",
     "signupErrors": {
       "appVersion": "Update the WhatsApp Business app to the latest version, then try again.",
@@ -81,8 +86,17 @@
     "cards": "Connectors",
     "connect": "Connect",
     "reconnect": "Reconnect",
-    "lastData": "Last lead {when}",
-    "noData": "No leads yet",
+    "addNew": "Add new",
+    "mask": {
+      "development": "Under development",
+      "soon": "Coming soon"
+    },
+    "kind": {
+      "messaging": "Messaging",
+      "leads": "Lead source"
+    },
+    "lastDataLabel": "Last lead",
+    "noDataShort": "No leads yet",
     "account": "Account"
   },
   "release": {
@@ -128,8 +142,14 @@
     "table": "Connections",
     "client": "Client",
     "connector": "Connector",
-    "health": "Health",
-    "badge": "Release"
+    "health": "Health status",
+    "badge": "Release",
+    "tabs": "Connections view",
+    "allClients": "All clients",
+    "allConnectors": "All connectors",
+    "allStatuses": "All health statuses",
+    "noMatch": "No connections match these filters",
+    "clear": "Clear filters"
   },
   "wizard": {
     "title": "Connect {platform}",
@@ -154,7 +174,11 @@
     "copy": "Copy script",
     "copied": "Script copied",
     "origins": "Site addresses",
-    "originsHint": "One address per line, including https://. On this computer, http:// is allowed.",
+    "originsHint": "Include https://. Press Enter to add the next address. On this computer, http:// is allowed.",
+    "placeholder": "https://www.example.com",
+    "site": "Site address {n}",
+    "removeSite": "Remove site address {n}",
+    "addMore": "Add another site",
     "save": "Save addresses",
     "saving": "Saving...",
     "saved": "Site addresses saved",
@@ -164,7 +188,20 @@
     "needOrigin": "Add at least one site address."
   },
   "csv": {
-    "help": "Choose a CSV file. The first row is the column names. Nothing is imported until you start it.",
+    "help": "Nothing is imported until you start it.",
+    "step1": "Get the template",
+    "step2": "Upload your file",
+    "drop": "Drag and drop your CSV file here",
+    "browse": "or click to choose a file from your computer",
+    "remove": "Remove file",
+    "columns": "Copy your leads into it. The file must have these columns: {columns}.",
+    "template": "Download CSV template",
+    "mismatch": "This file does not match the template.",
+    "missing": "Missing columns: {columns}.",
+    "extra": "Columns that are not in the template: {columns}.",
+    "twice": "Columns given twice: {columns}.",
+    "useTemplate": "Download the template, paste your leads into it, keep the first row as it is, and upload it again.",
+    "ready": "The columns match the template. Start the import to add these leads.",
     "file": "CSV file",
     "upload": "Upload",
     "uploading": "Uploading...",

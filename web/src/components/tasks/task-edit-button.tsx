@@ -12,11 +12,13 @@ export function EditTask({
   task,
   assignees,
   timezone,
+  onSaved,
 }: {
   projectId: string;
   task: Task;
   assignees: readonly AssigneeChoice[];
   timezone: string;
+  onSaved?: (saved: Task, created: boolean) => void;
 }) {
   const t = useTranslations('tasks.list');
   const [open, setOpen] = useState(false);
@@ -38,6 +40,7 @@ export function EditTask({
           assignees={assignees}
           timezone={timezone}
           task={task}
+          {...(onSaved ? { onSaved } : {})}
         />
       ) : null}
     </>

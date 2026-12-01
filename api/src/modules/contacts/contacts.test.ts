@@ -118,6 +118,22 @@ describe('contacts list', () => {
     expect(lum.rows.map((row) => row.phone)).not.toContain(hidden);
   });
 
+  it('status keeps the contacts whose latest lead has that status, and counts them', async () => {
+    const leads = realOf('lum');
+    for (const status of ['new', 'mql', 'sql', 'not_qualified'] as const) {
+      const want = leads.filter((l) => l.status === status).map((l) => l.phoneE164);
+      const got = await everyContact({ projectId: project.lum as string, status });
+      expect(got.total, status).toBe(want.length);
+      expect(got.rows.map((row) => row.phone).sort(), status).toEqual([...want].sort());
+      expect(got.rows.every((row) => row.latestStatus === status)).toBe(true);
+    }
+    const bad = await get(
+      `/contacts?${new URLSearchParams({ projectId: project.lum as string, status: 'won' })}`,
+      managerToken,
+    );
+    expect(bad.statusCode).toBe(422);
+  });
+
   it('searches name, phone (with a leading 0 and spaces) and email, and % is literal', async () => {
     const lead = realOf('lum')[0] as SeedLead;
     const byName = await page({ projectId: project.lum as string, q: lead.name.toLowerCase() });

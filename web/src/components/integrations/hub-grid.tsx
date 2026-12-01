@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HealthState } from '../../contracts/common.ts';
 import type { HubCard, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
 import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
@@ -13,7 +13,7 @@ import { Card } from '../ui/card.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
-import { PlatformIcon } from './platform-icon.tsx';
+import { SourceMark } from '../leads/source-badge.tsx';
 import { WaNumberList } from './wa-number-list.tsx';
 import { ConnectWizard, useIntegrationError } from './wizard.tsx';
 
@@ -22,6 +22,32 @@ const HEALTH: Record<HealthState, ChipTone> = {
   needs_attention: 'warn',
   broken: 'bad',
   not_connected: 'off',
+};
+
+// The order of the cards: the channels in use first, then the ones still waiting for platform access.
+const ORDER: HubPlatform[] = [
+  'whatsapp',
+  'meta',
+  'google',
+  'website',
+  'csv',
+  'tiktok',
+  'linkedin',
+  'snapchat',
+];
+// Connectors that are not open yet: the card is greyed out behind a label and cannot be used. The other connectors
+// (the website form and the CSV import) work.
+const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {
+  whatsapp: 'development',
+  tiktok: 'soon',
+  linkedin: 'soon',
+  snapchat: 'soon',
+};
+
+// The connectors that work come first, then the ones behind a label; each group keeps ORDER.
+const rank = (platform: HubPlatform) => {
+  const i = ORDER.indexOf(platform);
+  return (MASK[platform] ? ORDER.length : 0) + (i === -1 ? ORDER.length : i);
 };
 
 type Meta = { appId: string; configId: string; graphVersion: string };
@@ -61,7 +87,11 @@ export function HubGrid({
     shownError.current = error; // once per arriving url, whatever re-renders follow
     note(t.has(`reason.${error}`) ? t(`reason.${error}`) : t('source.failed'), { tone: 'error' });
   }, [error, note, t]);
-  const primary = cards.findIndex((card) => card.connectEnabled);
+  const ordered = useMemo(
+    () => [...cards].sort((a, b) => rank(a.platform) - rank(b.platform)),
+    [cards],
+  );
+  const primary = ordered.findIndex((card) => card.connectEnabled && !MASK[card.platform]);
   const begin = (platform: HubPlatform) => {
     void startConnect({ projectId, platform }).then((res) => {
       if (!res.ok) {
@@ -76,51 +106,89 @@ export function HubGrid({
   return (
     <>
       <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 desk:grid-cols-2">
-        {cards.map((card, index) => (
-          <li key={card.platform}>
-            <Card className="flex h-full flex-col gap-3">
-              <div className="flex items-center gap-3">
-                <PlatformIcon platform={card.platform} className="h-6 w-6 text-sx-black" />
-                <h2 className="font-heading text-section text-sx-black">
-                  {t(`platform.${card.platform}`)}
-                </h2>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Chip tone={HEALTH[card.status]}>{t(`health.${card.status}`)}</Chip>
-                <Chip tone="tag">{t(`release.${card.release}`)}</Chip>
-              </div>
-              {card.accountLabel ? (
-                <p className="text-sx-muted">
-                  {t('hub.account')}: <span className="text-sx-black">{card.accountLabel}</span>
-                </p>
-              ) : null}
-              <p className="text-label text-sx-muted">
-                {card.lastDataAt
-                  ? t('hub.lastData', { when: format.ago(card.lastDataAt) })
-                  : t('hub.noData')}
-              </p>
-              {card.reasonKey === 'awaiting' ? (
-                <p className="text-sx-muted">{t('reason.awaiting')}</p>
-              ) : null}
-              {card.platform === 'whatsapp' && numbers.numbers.length > 0 ? (
-                <WaNumberList
-                  numbers={numbers.numbers}
-                  timeZone={timezone}
-                  onReconnect={card.connectEnabled ? () => begin('whatsapp') : undefined}
-                />
-              ) : null}
-              <div className="mt-auto">
-                <Button
-                  variant={index === primary ? 'primary' : 'secondary'}
-                  disabled={!card.connectEnabled}
-                  onClick={() => begin(card.platform)}
+        {ordered.map((card, index) => {
+          const awaiting = card.reasonKey === 'awaiting';
+          // The note explains a Connect that is off, so it belongs to a card that is not connected yet.
+          const mask = MASK[card.platform];
+          const explain = awaiting && card.status === 'not_connected' && !mask;
+          return (
+            <li key={card.platform}>
+              <Card className="relative flex h-full flex-col gap-4">
+                {mask ? (
+                  <span className="absolute inset-0 z-20 grid place-items-center rounded-card bg-sx-paper/60">
+                    <span className="font-heading text-section text-sx-black">
+                      {t(`hub.mask.${mask}`)}
+                    </span>
+                  </span>
+                ) : null}
+                <div
+                  className="flex items-start justify-between gap-3"
+                  inert={mask ? true : undefined}
                 >
-                  {card.status === 'not_connected' ? t('hub.connect') : t('hub.reconnect')}
-                </Button>
-              </div>
-            </Card>
-          </li>
-        ))}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <SourceMark source={card.platform} size={44} />
+                    <div className="min-w-0">
+                      <h2 className="truncate font-heading text-section text-sx-black">
+                        {t(`platform.${card.platform}`)}
+                      </h2>
+                      <p className="text-label text-sx-muted">
+                        {card.platform === 'whatsapp'
+                          ? t('hub.kind.messaging')
+                          : t('hub.kind.leads')}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="flex flex-none flex-wrap items-center justify-end gap-2">
+                    <Chip tone={HEALTH[card.status]}>{t(`health.${card.status}`)}</Chip>
+                    {explain ? null : <Chip tone="tag">{t(`release.${card.release}`)}</Chip>}
+                  </span>
+                </div>
+                <dl
+                  inert={mask ? true : undefined}
+                  className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body"
+                >
+                  {card.accountLabel ? (
+                    <>
+                      <dt className="text-sx-muted">{t('hub.account')}</dt>
+                      <dd className="m-0 min-w-0 truncate text-sx-black">{card.accountLabel}</dd>
+                    </>
+                  ) : null}
+                  <dt className="text-sx-muted">{t('hub.lastDataLabel')}</dt>
+                  <dd className="m-0 text-sx-black">
+                    {card.lastDataAt ? format.ago(card.lastDataAt) : t('hub.noDataShort')}
+                  </dd>
+                </dl>
+                {explain ? (
+                  <p className="rounded-btn bg-sx-shell px-3 py-2 text-label text-sx-muted">
+                    {t('reason.awaiting')}
+                  </p>
+                ) : null}
+                {card.platform === 'whatsapp' && numbers.numbers.length > 0 && !mask ? (
+                  <div inert={mask ? true : undefined}>
+                    <WaNumberList
+                      numbers={numbers.numbers}
+                      timeZone={timezone}
+                      onReconnect={card.connectEnabled ? () => begin('whatsapp') : undefined}
+                    />
+                  </div>
+                ) : null}
+                <div className="mt-auto flex justify-end">
+                  <Button
+                    variant={index === primary ? 'primary' : 'secondary'}
+                    disabled={!card.connectEnabled || Boolean(mask)}
+                    onClick={() => begin(card.platform)}
+                  >
+                    {card.status === 'not_connected'
+                      ? t('hub.connect')
+                      : card.platform === 'website'
+                        ? t('hub.addNew')
+                        : t('hub.reconnect')}
+                  </Button>
+                </div>
+              </Card>
+            </li>
+          );
+        })}
       </ul>
       {open ? (
         <ConnectWizard

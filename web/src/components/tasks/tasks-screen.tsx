@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import type { Task } from '../../contracts/tasks.ts';
 import type { TasksResponse } from '../../contracts/tasks.ts';
 import type { TaskStatus } from '../../lib/data/tasks.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
@@ -12,11 +13,27 @@ import { Card } from '../ui/card.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
 import { PageActions } from '../ui/page-actions.tsx';
-import { Table, Td, Th } from '../ui/table.tsx';
+import { useLocalTable } from '../../lib/use-local-table.ts';
+import { SortTh, Table, Td, Th } from '../ui/table.tsx';
 import { Tabs, TabsList, TabsPanel, TabsTrigger } from '../ui/tabs.tsx';
 import { EditTask } from './task-edit-button.tsx';
+import { useTaskOverlay } from './task-overlay.ts';
 import { TaskForm } from './task-form.tsx';
 import { MarkDone } from './task-row-action.tsx';
+
+type SortKey = 'task' | 'lead' | 'owner' | 'date' | 'time';
+// Dates sort by the instant, times by the wall clock of the client ("14:05"), the others by their text. A task with
+// nothing to sort on goes last.
+const sortValue = (task: Task, key: SortKey): string | number | null =>
+  key === 'task'
+    ? task.title
+    : key === 'lead'
+      ? task.leadName
+      : key === 'owner'
+        ? task.assigneeName
+        : key === 'date'
+          ? task.dueAt
+          : (task.due?.slice(11) ?? null);
 
 /** The Tasks list of one client (staff only): open or done, with owner and due date in the client's time zone. */
 export function TasksScreen({
@@ -32,7 +49,12 @@ export function TasksScreen({
   const format = useProjectFormat();
   const router = useRouter();
   const pathname = usePathname();
+  const tUi = useTranslations('ui');
   const [creating, setCreating] = useState(false);
+  const shown = useTaskOverlay(data.tasks, (task) =>
+    status === 'open' ? !task.doneAt : !!task.doneAt,
+  );
+  const table = useLocalTable(shown.tasks, sortValue);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -56,7 +78,7 @@ export function TasksScreen({
       </div>
 
       <Card flush fill>
-        {data.tasks.length === 0 ? (
+        {shown.tasks.length === 0 ? (
           <EmptyState
             title={status === 'open' ? t('emptyOpen') : t('emptyDone')}
             body={status === 'open' ? t('emptyOpenBody') : undefined}
@@ -65,15 +87,32 @@ export function TasksScreen({
           <Table aria-label={t('label')}>
             <thead>
               <tr>
-                <Th>{t('col.task')}</Th>
-                <Th>{t('col.lead')}</Th>
-                <Th>{t('col.owner')}</Th>
-                <Th>{t('col.due')}</Th>
+                {(
+                  [
+                    ['task', t('col.task')],
+                    ['lead', t('col.lead')],
+                    ['owner', t('col.owner')],
+                    ['date', t('col.dueDate')],
+                    ['time', t('col.dueTime')],
+                  ] as const
+                ).map(([key, label]) => (
+                  <SortTh
+                    key={key}
+                    sortKey={key}
+                    active={table.sort.sort}
+                    dir={table.sort.dir}
+                    onSort={table.onSort}
+                    label={tUi('sortBy', { column: label })}
+                  >
+                    {label}
+                  </SortTh>
+                ))}
+                {status === 'done' ? <Th>{t('col.completed')}</Th> : null}
                 {status === 'open' ? <Th>{t('col.action')}</Th> : null}
               </tr>
             </thead>
             <tbody>
-              {data.tasks.map((task) => (
+              {table.view.map((task) => (
                 <tr key={task.id}>
                   <Td strong>
                     <UserText>{task.title}</UserText>
@@ -98,26 +137,40 @@ export function TasksScreen({
                     )}
                   </Td>
                   <Td>
-                    {task.doneAt ? (
-                      <span className="text-sx-muted">
-                        {t('doneAt', { when: format.dateTime(task.doneAt) })}
-                      </span>
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <span>{task.dueAt ? format.date(task.dueAt) : t('noDue')}</span>
+                      {task.overdue ? <Chip tone="bad">{t('overdue')}</Chip> : null}
+                    </span>
+                  </Td>
+                  <Td>
+                    {task.dueAt ? (
+                      format.time(task.dueAt)
                     ) : (
-                      <span className="inline-flex flex-wrap items-center gap-2">
-                        <span>{task.dueAt ? format.dateTime(task.dueAt) : t('noDue')}</span>
-                        {task.overdue ? <Chip tone="bad">{t('overdue')}</Chip> : null}
-                      </span>
+                      <span className="text-sx-muted">—</span>
                     )}
                   </Td>
+                  {status === 'done' ? (
+                    <Td>
+                      <span className="text-sx-muted">
+                        {task.doneAt ? format.dateTime(task.doneAt) : '—'}
+                      </span>
+                    </Td>
+                  ) : null}
                   {status === 'open' ? (
                     <Td>
                       <span className="inline-flex gap-2">
-                        <MarkDone projectId={projectId} taskId={task.id} title={task.title} />
+                        <MarkDone
+                          projectId={projectId}
+                          taskId={task.id}
+                          title={task.title}
+                          onDone={shown.updated}
+                        />
                         <EditTask
                           projectId={projectId}
                           task={task}
                           assignees={data.assignees}
                           timezone={data.timezone}
+                          onSaved={(saved) => shown.updated(saved)}
                         />
                       </span>
                     </Td>
@@ -136,6 +189,7 @@ export function TasksScreen({
         projectId={projectId}
         assignees={data.assignees}
         timezone={data.timezone}
+        onSaved={(saved, created) => (created ? shown.created(saved) : shown.updated(saved))}
       />
     </div>
   );

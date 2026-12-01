@@ -26,6 +26,7 @@ export function TaskForm({
   assignees,
   timezone,
   task,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -34,6 +35,8 @@ export function TaskForm({
   assignees: readonly AssigneeChoice[];
   timezone: string;
   task?: Task;
+  /** The saved task, as the server answered: the screen shows it at once. */
+  onSaved?: (saved: Task, created: boolean) => void;
 }) {
   const t = useTranslations('tasks.form');
   const tToast = useTranslations('tasks.toast');
@@ -75,6 +78,7 @@ export function TaskForm({
       fail(res.error);
       return;
     }
+    onSaved?.(res.data, !task);
     toast(tToast(task ? 'updated' : 'created'));
     if (!task) {
       setTitle('');

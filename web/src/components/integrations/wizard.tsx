@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CsvImportResponse, CsvStageResponse } from '../../contracts/csv.ts';
 import type { FormSnippetResponse } from '../../contracts/forms.ts';
 import type { ConnectStep, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
@@ -14,16 +14,23 @@ import {
   saveOrigins,
   startCsvImport,
 } from '../../lib/actions/hub.ts';
+import { cx } from '../../lib/cx.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
-import { MappingStep } from '../mapping/mapping-step.tsx';
 import { UserText } from '../ui/bidi.tsx';
-import { Button } from '../ui/button.tsx';
+import { Button, IconButton } from '../ui/button.tsx';
 import { Field } from '../ui/field.tsx';
-import { Textarea } from '../ui/input.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { Input, Textarea } from '../ui/input.tsx';
 import { Modal } from '../ui/modal.tsx';
 import { Table, Td, Th } from '../ui/table.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
+import {
+  CSV_TEMPLATE,
+  CSV_TEMPLATE_FILE,
+  csvTemplateText,
+  matchTemplate,
+} from '../../lib/csv-template.ts';
 import { LeadSourceMapping, LeadSourceOauth, LeadSourceSelect } from './lead-source-steps.tsx';
 import { WhatsAppConnect } from './whatsapp-connect.tsx';
 
@@ -189,6 +196,7 @@ export function ConnectWizard({
                 setSnippet(next);
                 note(t('snippet.saved'));
                 router.refresh();
+                onOpenChange(false);
               }}
               onRotated={(next) => {
                 setSnippet(next);
@@ -201,9 +209,9 @@ export function ConnectWizard({
               projectId={projectId}
               busy={busy}
               onBusy={setBusy}
-              onStaged={(next) => {
+              onStaged={(next, matched) => {
                 setStage(next);
-                setMapping(next.suggested);
+                setMapping(matched);
                 setIndex((i) => Math.min(i + 1, steps.length - 1));
               }}
             />
@@ -211,12 +219,7 @@ export function ConnectWizard({
           {step.kind === 'mapping' && !leadSource && stage ? (
             <div className="flex flex-col gap-4">
               <p className="text-sx-muted">{t('csv.rows', { n: stage.rowCount })}</p>
-              <MappingStep
-                questions={stage.headers.map((key, i) => ({ key, sample: stage.sample[i] }))}
-                value={mapping}
-                onChange={setMapping}
-                disabled={busy}
-              />
+              <p className="text-sx-muted">{t('csv.ready')}</p>
               <Button
                 variant="primary"
                 loading={busy}
@@ -250,6 +253,15 @@ export function ConnectWizard({
                         delay = Math.min(3000, Math.round(delay * 1.5));
                       }
                       router.refresh();
+                      // A clean import says so in a message and closes; one with skipped rows stays open to list them.
+                      if (
+                        alive.current &&
+                        latest.status !== 'failed' &&
+                        latest.skips.length === 0
+                      ) {
+                        note(t('csv.summary', latest.summary));
+                        onOpenChange(false);
+                      }
                     },
                   );
                 }}
@@ -307,6 +319,8 @@ function NumberList({ numbers }: { numbers: WaNumber[] }) {
   );
 }
 
+const MAX_SITES = 20;
+
 function SnippetStep({
   projectId,
   scriptOrigin,
@@ -327,7 +341,23 @@ function SnippetStep({
   const t = useTranslations('integrations');
   const toast = useIntegrationError();
   const { toast: note } = useToast();
-  const [origins, setOrigins] = useState(snippet.origins.join('\n'));
+  // One input per site address; there is always at least one.
+  const [sites, setSites] = useState<string[]>(snippet.origins.length > 0 ? snippet.origins : ['']);
+  const rows = useRef<HTMLUListElement | null>(null);
+  const inputAt = (i: number) => rows.current?.querySelectorAll('input')[i];
+  const [focusAt, setFocusAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (focusAt === null) return;
+    rows.current?.querySelectorAll('input')[focusAt]?.focus();
+    setFocusAt(null);
+  }, [focusAt]);
+  const setSite = (i: number, value: string) =>
+    setSites((list) => list.map((x, j) => (j === i ? value : x)));
+  const addSite = () => {
+    if (sites.length >= MAX_SITES) return;
+    setSites((list) => [...list, '']);
+    setFocusAt(sites.length);
+  };
   const script = `<script src="${scriptOrigin}/forms.js" data-key="${snippet.key}" async></script>`;
 
   return (
@@ -344,18 +374,58 @@ function SnippetStep({
       >
         {t('snippet.copy')}
       </Button>
-      <Field label={t('snippet.origins')} hint={t('snippet.originsHint')}>
-        <Textarea rows={4} value={origins} onChange={(e) => setOrigins(e.target.value)} />
-      </Field>
+      <div className="flex flex-col gap-2">
+        <p className="font-label text-label text-sx-black">{t('snippet.origins')}</p>
+        <ul ref={rows} className="m-0 flex list-none flex-col gap-2 p-0">
+          {sites.map((site, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own; they are edited in place
+            <li key={i} className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <Input
+                  dir="ltr"
+                  inputMode="url"
+                  value={site}
+                  placeholder={t('snippet.placeholder')}
+                  aria-label={t('snippet.site', { n: i + 1 })}
+                  onChange={(e) => setSite(i, e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter goes to the next address (a new one after the last), never submits.
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault();
+                    if (i < sites.length - 1) inputAt(i + 1)?.focus();
+                    else if (site.trim()) addSite();
+                  }}
+                />
+              </div>
+              {sites.length > 1 ? (
+                <IconButton
+                  label={t('snippet.removeSite', { n: i + 1 })}
+                  icon="x"
+                  className="flex-none"
+                  onClick={() => setSites((list) => list.filter((_, j) => j !== i))}
+                />
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        <div>
+          <Button
+            type="button"
+            icon="plus"
+            disabled={sites.length >= MAX_SITES || !sites[sites.length - 1]?.trim()}
+            onClick={addSite}
+          >
+            {t('snippet.addMore')}
+          </Button>
+        </div>
+        <p className="text-label text-sx-muted">{t('snippet.originsHint')}</p>
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
           loading={busy}
           onClick={() => {
-            const list = origins
-              .split('\n')
-              .map((line) => line.trim())
-              .filter((line) => line.length > 0);
+            const list = sites.map((line) => line.trim()).filter((line) => line.length > 0);
             if (list.length === 0) {
               note(t('snippet.needOrigin'), { tone: 'error' });
               return;
@@ -398,56 +468,187 @@ function UploadStep({
   projectId: string;
   busy: boolean;
   onBusy: (busy: boolean) => void;
-  onStaged: (stage: CsvStageResponse) => void;
+  onStaged: (stage: CsvStageResponse, mapping: Record<string, MappingTarget>) => void;
 }) {
   const t = useTranslations('integrations');
   const toast = useErrorToast();
   const [file, setFile] = useState<File | null>(null);
+  const [over, setOver] = useState(false);
+  const inputId = useId();
+  const [mismatch, setMismatch] = useState<{
+    missing: string[];
+    extra: string[];
+    duplicate: string[];
+  } | null>(null);
+
+  const download = () => {
+    const blob = new Blob([`﻿${csvTemplateText()}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = CSV_TEMPLATE_FILE;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const pick = (next: File | null) => {
+    setFile(next);
+    setMismatch(null);
+  };
 
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div className="flex w-full flex-col gap-5">
       <p className="text-sx-muted">{t('csv.help')}</p>
-      <label className="flex w-full flex-col gap-1.5 font-label text-label">
-        {t('csv.file')}
+      <section className="flex flex-col gap-2">
+        <h3 className="flex items-center gap-2 font-label text-sx-black">
+          <StepNumber n={1} />
+          {t('csv.step1')}
+        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-sx-border bg-sx-shell px-4 py-3">
+          <p className="min-w-0 flex-1 text-label text-sx-muted">
+            {t('csv.columns', { columns: CSV_TEMPLATE.map((c) => c.header).join(', ') })}
+          </p>
+          <Button icon="download" onClick={download}>
+            {t('csv.template')}
+          </Button>
+        </div>
+      </section>
+      <section className="flex flex-col gap-2">
+        <h3 className="flex items-center gap-2 font-label text-sx-black">
+          <StepNumber n={2} />
+          {t('csv.step2')}
+        </h3>
         <input
+          id={inputId}
           type="file"
           accept=".csv,text/csv,text/plain"
-          className="focus-ring block w-full text-body"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          aria-label={t('csv.file')}
+          className="peer sr-only"
+          onChange={(e) => pick(e.target.files?.[0] ?? null)}
         />
-      </label>
-      <Button
-        variant="primary"
-        loading={busy}
-        disabled={!file}
-        onClick={() => {
-          if (!file) return;
-          onBusy(true);
-          void file.text().then(async (text) => {
-            const res = await fetch(`/api/projects/${projectId}/csv-imports`, {
-              method: 'POST',
-              headers: { 'content-type': 'text/plain' },
-              body: text,
+        {file ? (
+          <div className="flex items-center gap-3 rounded-card border border-sx-border bg-sx-paper px-4 py-3">
+            <span className="grid size-10 flex-none place-items-center rounded-field bg-sx-red-soft text-sx-red">
+              <Icon name="note" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-label text-sx-black">{file.name}</p>
+              <p className="text-label text-sx-muted">{fileSize(file.size)}</p>
+            </div>
+            <IconButton
+              label={t('csv.remove')}
+              icon="x"
+              disabled={busy}
+              onClick={() => pick(null)}
+            />
+          </div>
+        ) : (
+          <label
+            htmlFor={inputId}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              const dropped = e.dataTransfer.files?.[0];
+              if (dropped) pick(dropped);
+            }}
+            className={cx(
+              'flex cursor-pointer flex-col items-center gap-1.5 rounded-card border-2 border-dashed px-6 py-8 text-center transition-colors duration-150 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sx-red',
+              over ? 'border-sx-red bg-sx-red-soft' : 'border-sx-line bg-sx-paper hover:bg-sx-page',
+            )}
+          >
+            <span className="mb-1 grid size-12 place-items-center rounded-full bg-sx-red-soft text-sx-red">
+              <Icon name="upload" size="lg" />
+            </span>
+            <span className="font-heading text-sx-black">{t('csv.drop')}</span>
+            <span className="text-label text-sx-muted">{t('csv.browse')}</span>
+          </label>
+        )}
+      </section>
+      {mismatch ? (
+        <div
+          role="alert"
+          className="flex w-full flex-col gap-1 rounded-btn border border-sx-bad/30 bg-sx-red-soft px-4 py-3 text-sx-black"
+        >
+          <p className="font-label">{t('csv.mismatch')}</p>
+          {mismatch.missing.length > 0 ? (
+            <p className="text-label">
+              {t('csv.missing', { columns: mismatch.missing.join(', ') })}
+            </p>
+          ) : null}
+          {mismatch.extra.length > 0 ? (
+            <p className="text-label">{t('csv.extra', { columns: mismatch.extra.join(', ') })}</p>
+          ) : null}
+          {mismatch.duplicate.length > 0 ? (
+            <p className="text-label">
+              {t('csv.twice', { columns: mismatch.duplicate.join(', ') })}
+            </p>
+          ) : null}
+          <p className="text-label text-sx-muted">{t('csv.useTemplate')}</p>
+        </div>
+      ) : null}
+      <div className="flex justify-end">
+        <Button
+          variant="primary"
+          loading={busy}
+          disabled={!file}
+          onClick={() => {
+            if (!file) return;
+            onBusy(true);
+            void file.text().then(async (text) => {
+              const res = await fetch(`/api/projects/${projectId}/csv-imports`, {
+                method: 'POST',
+                headers: { 'content-type': 'text/plain' },
+                body: text,
+              });
+              onBusy(false);
+              if (!res.ok) {
+                toast({ code: 'VALIDATION' });
+                return;
+              }
+              const json: unknown = await res.json();
+              const parsed = csvSafe(json);
+              if (!parsed) {
+                toast({ code: 'INTERNAL' });
+                return;
+              }
+              // The file must be the template: the same columns, so nothing is guessed. A different one is told what to fix.
+              const check = matchTemplate(parsed.headers);
+              if (!check.ok) {
+                setMismatch(check);
+                return;
+              }
+              setMismatch(null);
+              onStaged(parsed, check.mapping);
             });
-            onBusy(false);
-            if (!res.ok) {
-              toast({ code: 'VALIDATION' });
-              return;
-            }
-            const json: unknown = await res.json();
-            const parsed = csvSafe(json);
-            if (!parsed) {
-              toast({ code: 'INTERNAL' });
-              return;
-            }
-            onStaged(parsed);
-          });
-        }}
-      >
-        {busy ? t('csv.uploading') : t('csv.upload')}
-      </Button>
+          }}
+        >
+          {busy ? t('csv.uploading') : t('csv.upload')}
+        </Button>
+      </div>
     </div>
   );
+}
+
+function StepNumber({ n }: { n: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-6 flex-none place-items-center rounded-full bg-sx-black font-label text-label text-white tabular-nums"
+    >
+      {n}
+    </span>
+  );
+}
+
+function fileSize(bytes: number): string {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function csvSafe(json: unknown): CsvStageResponse | null {

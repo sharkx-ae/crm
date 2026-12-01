@@ -69,7 +69,7 @@ Apply with `references/data-analysis-mode.md`:
 | **Pattern** | Cover/hero → KPI strip → findings table/chart → insights → max 3 actions → footer |
 | **Style** | Bold minimal: white cards, soft gray page, red accents, black type, shadow `0 1px 3px rgba(28,15,15,.08)` |
 | **Width** | Max **72rem**; 8pt grid (`tokens.json` → `space`) |
-| **Radius** | Cards 16px; buttons 12px |
+| **Radius** | Cards 16px; buttons 5px (1px ink outline, uppercase, tight tracking, hover fills ink; as on sharkx.ae) |
 | **CTA** | One primary red button; one secondary black outline max |
 | **Charts** | Flat, labeled, palette from `chart-theme.json` |
 | **Gradients** | Icon/motion only — not docx/xlsx/static pptx |

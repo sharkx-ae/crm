@@ -92,7 +92,11 @@ export async function listContacts(
 
     // greatest ignores nulls on Postgres 18; coalesce covers a null message time either way.
     const lastActivity = sql<Date>`coalesce(greatest(${stats.lastLeadAt}, ${chats.lastMessageAt}), ${stats.lastLeadAt})`;
-    const where = and(eq(contacts.projectId, q.projectId), searchSql(q.q));
+    const where = and(
+      eq(contacts.projectId, q.projectId),
+      searchSql(q.q),
+      q.status ? sql`${stats.latestStatus} = ${q.status}` : undefined,
+    );
 
     const [counted] = await tx
       .select({ total: sql<number>`count(*)::int` })

@@ -27,6 +27,7 @@
 
   --radius-card: 16px;
   --radius-btn: 12px;
+  --radius-button: 5px; /* the Button component, as on sharkx.ae */
   --radius-field: 10px;
   --radius-tile: 20px;
 
@@ -36,7 +37,7 @@
   --font-sans: "Sharp Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-ar: "GE Flow", "Segoe UI", "Traditional Arabic", sans-serif;
 
-  /* Sizes and weights follow the mockup while on Segoe UI (no 300/500 face); switch the weights to the brand's (heading 700/500, body 300) when Sharp Sans lands. */
+  /* Sharp Sans is loaded (fonts.css: 400, 500, 600). Sizes and weights still follow the mockup. */
   --text-label: 13px;
   --text-body: 14px;
   --text-section: 16px;

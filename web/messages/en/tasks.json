@@ -12,7 +12,9 @@
       "task": "Task",
       "lead": "Lead",
       "owner": "Owner",
-      "due": "Due",
+      "dueDate": "Due date",
+      "dueTime": "Due time",
+      "completed": "Completed",
       "action": "Action"
     },
     "unassigned": "Unassigned",
@@ -21,6 +23,7 @@
     "overdue": "Overdue",
     "doneAt": "Done {when}",
     "markDone": "Mark done",
+    "markedDone": "Marked done",
     "edit": "Edit",
     "editFor": "Edit: {title}",
     "markDoneFor": "Mark done: {title}",

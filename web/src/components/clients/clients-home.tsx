@@ -10,9 +10,8 @@ import { ClientsSearch } from './clients-search.tsx';
 import { ClientsTable } from './clients-table.tsx';
 
 /**
- * Clients home (mockup viewClients): the KPI strip on the canvas with the page's one action ("Add client") at its
- * inline end (above the strip, still at the inline end, under 900px), then one flush card with the search toolbar and
- * the table.
+ * Clients home (mockup viewClients): the KPI strip on the canvas, then one flush card whose toolbar holds the search at
+ * the inline start and the page's one action ("Add client") at the inline end, then the table.
  */
 export async function ClientsHome({
   data,
@@ -34,23 +33,17 @@ export async function ClientsHome({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex flex-col gap-4 rail:flex-row rail:items-end rail:gap-6">
-        <div className="min-w-0 flex-1">
-          <KpiStrip>
-            <Kpi label={t('kpi.newToday')} value={totals.newToday} />
-            <Kpi label={t('kpi.unreplied')} value={totals.unreplied} />
-            <Kpi label={t('kpi.overdue')} value={totals.overdue} />
-            <Kpi label={t('kpi.toFix')} value={totals.toFix} hot={totals.toFix > 0} />
-          </KpiStrip>
-        </div>
-        {action ? (
-          <div className="order-first flex-none self-end rail:order-none">{action}</div>
-        ) : null}
-      </div>
+      <KpiStrip>
+        <Kpi label={t('kpi.newToday')} value={totals.newToday} />
+        <Kpi label={t('kpi.unreplied')} value={totals.unreplied} />
+        <Kpi label={t('kpi.overdue')} value={totals.overdue} />
+        <Kpi label={t('kpi.toFix')} value={totals.toFix} hot={totals.toFix > 0} />
+      </KpiStrip>
 
       <Card flush fill>
         <CardToolbar>
           <ClientsSearch />
+          {action ? <div className="ms-auto flex-none">{action}</div> : null}
         </CardToolbar>
         {rows.length === 0 ? (
           searching ? (

@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useTransition } from 'react';
 import type { Locale } from '../../contracts/common.ts';
 import { logout, updateMe } from '../../lib/actions/auth.ts';
+import { clearSavedViews } from '../../lib/saved-views.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { MULTI_LANGUAGE, routing } from '../../lib/i18n/routing.ts';
 import { Avatar } from '../ui/avatar.tsx';
@@ -94,6 +95,7 @@ export function MeBlock() {
         disabled={pending}
         onClick={() =>
           start(async () => {
+            clearSavedViews();
             await logout({});
           })
         }
