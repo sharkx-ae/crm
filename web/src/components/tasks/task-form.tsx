@@ -55,8 +55,8 @@ export function TaskForm({
   const today = new Date().toLocaleDateString('en-CA', { timeZone: timezone });
   const last = `${Number(today.slice(0, 4)) + 5}-12-31`;
   const dateOk =
-    /^d{4}-d{2}-d{2}$/.test(date) && date <= last && (task !== undefined || date >= today);
-  const due = dateOk && /^d{2}:d{2}$/.test(time) ? `${date}T${time}` : '';
+    /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= last && (task !== undefined || date >= today);
+  const due = dateOk && /^\d{2}:\d{2}$/.test(time) ? `${date}T${time}` : '';
 
   const ready = title.trim().length > 0 && due !== '' && (task !== undefined || assigneeId !== '');
 
