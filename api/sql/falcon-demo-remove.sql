@@ -1,4 +1,4 @@
-﻿-- Falcon Properties demo data: remove exactly what falcon-demo-apply.sql added (every lead id starts with demo-falcon-).
+-- Falcon Properties demo data: remove exactly what falcon-demo-apply.sql added (every lead id starts with demo-falcon-).
 -- Other leads, chats and tasks of this client are not touched.   Run in psql:   \i falcon-demo-remove.sql
 \set ON_ERROR_STOP on
 begin;
