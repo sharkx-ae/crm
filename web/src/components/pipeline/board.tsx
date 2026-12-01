@@ -17,7 +17,6 @@ import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Menu, MenuItem, MenuLabel } from '../ui/menu.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
 
 type Card = BoardColumn['cards'][number];
@@ -42,7 +41,7 @@ type Press = {
 type Carried = { card: Card; x: number; y: number; ox: number; oy: number; w: number };
 
 // The kanban board: one column per stage, cards you drag from one column to another (mouse, pen or touch by the name),
-// or move with the keyboard (arrow toward the next stage, or the Move to menu). Each column scrolls on its own, the
+// or move with the keyboard (arrow keys toward the next or previous stage). Each column scrolls on its own, the
 // header and the page stay put. A move is shown at once and put back if the server refuses it.
 export function Board({ projectId, columns }: { projectId: string; columns: BoardColumn[] }) {
   const t = useTranslations('pipeline.board');
@@ -191,14 +190,10 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
                         onPointerMove={(e) => onMove(e, card)}
                         onPointerUp={(e) => onUp(e, card)}
                         onPointerCancel={drop}
-                        onForward={() => {
-                          const next = board[index + 1];
+                        onStep={(by) => {
+                          const next = board[index + by];
                           if (next) move(card.id, next.stage.id, next.stage.name);
                         }}
-                        stages={board
-                          .filter((c) => c.stage.id !== column.stage.id)
-                          .map((c) => c.stage)}
-                        onMove={(stage) => move(card.id, stage.id, stage.name)}
                       />
                     </li>
                   ))}
@@ -241,9 +236,7 @@ function LeadCard({
   onPointerMove,
   onPointerUp,
   onPointerCancel,
-  onForward,
-  stages = [],
-  onMove,
+  onStep,
 }: {
   card: Card;
   projectId: string;
@@ -255,9 +248,8 @@ function LeadCard({
   onPointerMove?: (e: ReactPointerEvent<HTMLElement>) => void;
   onPointerUp?: (e: ReactPointerEvent<HTMLElement>) => void;
   onPointerCancel?: () => void;
-  onForward?: () => void;
-  stages?: BoardColumn['stage'][];
-  onMove?: (stage: BoardColumn['stage']) => void;
+  /** Keyboard: +1 moves to the next stage, -1 to the previous one (in the reading direction). */
+  onStep?: (by: 1 | -1) => void;
 }) {
   const t = useTranslations('pipeline.board');
   const tLeads = useTranslations('leads');
@@ -284,9 +276,11 @@ function LeadCard({
           className="focus-ring min-w-0 flex-1 cursor-grab touch-none rounded-md py-0.5 text-start font-heading text-sx-black"
           onKeyDown={(e) => {
             const rtl = document.documentElement.dir === 'rtl';
-            if (e.key !== (rtl ? 'ArrowLeft' : 'ArrowRight')) return;
+            const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
+            const back = rtl ? 'ArrowRight' : 'ArrowLeft';
+            if (e.key !== forward && e.key !== back) return;
             e.preventDefault();
-            onForward?.();
+            onStep?.(e.key === forward ? 1 : -1);
           }}
         >
           <span className="line-clamp-2 break-words">
@@ -300,29 +294,8 @@ function LeadCard({
               aria-label={tLeads('open', { name })}
               className="focus-ring grid size-7 flex-none place-items-center rounded-md text-sx-muted transition-colors duration-150 hover:bg-sx-shell hover:text-sx-black"
             >
-              <Icon name="ext" size="sm" />
+              <Icon name="ext" size="sm" flip />
             </Link>
-            <Menu
-              label={t('moveToStage')}
-              trigger={
-                <button
-                  type="button"
-                  data-no-drag=""
-                  aria-label={t('moveToFor', { name })}
-                  className="focus-ring flex h-7 flex-none cursor-pointer items-center gap-1 rounded-md border border-sx-border px-2 font-label text-label text-sx-black transition-colors duration-150 hover:bg-sx-shell"
-                >
-                  {t('moveTo')}
-                  <Icon name="down" size="sm" />
-                </button>
-              }
-            >
-              <MenuLabel>{t('moveToStage')}</MenuLabel>
-              {stages.map((stage) => (
-                <MenuItem key={stage.id} onSelect={() => onMove?.(stage)}>
-                  <UserText>{stage.name}</UserText>
-                </MenuItem>
-              ))}
-            </Menu>
           </>
         )}
       </div>

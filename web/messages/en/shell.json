@@ -56,10 +56,6 @@
   "me": {
     "signOut": "Sign out"
   },
-  "footer": {
-    "line": "SharkX · <d>{date}</d> · Confidential · sharkx.ae",
-    "user": "<n>{name}</n> · {role}"
-  },
   "placeholder": {
     "title": "Coming soon in this release",
     "body": "This screen is being built. The menu shows what is ready today."

@@ -8,6 +8,7 @@ import { leadReasons, markLead } from '../../lib/actions/leads.ts';
 import { cx } from '../../lib/cx.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
 import { useToast } from '../ui/toast.tsx';
+import { useLeadPatch } from './lead-overlay.tsx';
 import { ReasonModal } from './reason-modal.tsx';
 import { usePauseRefresh } from './refresh-pause.tsx';
 
@@ -48,18 +49,28 @@ export function MarkControl({
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<readonly string[] | null>(null);
-  usePauseRefresh(pending);
+  // Saving is a plain counter, not a transition: the buttons stay usable while the page refresh lands.
+  const [saving, setSaving] = useState(0);
+  usePauseRefresh(pending || saving > 0);
+  const overlay = useLeadPatch();
 
   const fail = (error: ActionError) =>
     toast(tErr(error.code, { minutes: Math.max(1, Math.ceil((error.retryAfterSec ?? 60) / 60)) }), {
       tone: 'error',
     });
 
-  const submit = (to: Mark, reason?: string) =>
-    start(async () => {
+  const submit = async (to: Mark, reason?: string) => {
+    // Shown at once; put back if the server says no.
+    overlay.patch(lead.id, lead.status, { status: to, reason: reason ?? null });
+    setOpen(false);
+    setSaving((n) => n + 1);
+    try {
       const res = await markLead({ projectId, leadId: lead.id, to, reason });
-      if (!res.ok) return fail(res.error);
-      setOpen(false);
+      if (!res.ok) {
+        overlay.revert(lead.id);
+        if (to === 'not_qualified') setOpen(true);
+        return fail(res.error);
+      }
       const marked = t('toast.marked', { name: lead.label, status: tStatus(to) });
       // Only staff see the outbox: it is the agency's feed to the ad platforms.
       toast(
@@ -68,7 +79,10 @@ export function MarkControl({
           : marked,
       );
       router.refresh();
-    });
+    } finally {
+      setSaving((n) => n - 1);
+    }
+  };
 
   const askReason = () => {
     const known = reasons ?? loaded;
@@ -83,7 +97,7 @@ export function MarkControl({
 
   const choose = (to: Mark) => {
     if (to === 'not_qualified') return askReason();
-    if (to !== lead.status) submit(to);
+    if (to !== lead.status) void submit(to);
   };
 
   const buttons: LeadStatus[] = inline
@@ -124,8 +138,8 @@ export function MarkControl({
         onOpenChange={setOpen}
         leadLabel={lead.label}
         reasons={reasons ?? loaded ?? []}
-        pending={pending}
-        onConfirm={(reason) => submit('not_qualified', reason)}
+        pending={pending || saving > 0}
+        onConfirm={(reason) => void submit('not_qualified', reason)}
       />
     </>
   );

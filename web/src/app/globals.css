@@ -11,6 +11,9 @@
   --color-sx-black: #1c0f0f;
   --color-sx-red-soft: #fde6e6;
   --color-sx-red-mid: #f59999;
+  /* Stat-card accents only: a stronger and a deeper step of the brand red, so neighbouring cards never share a shade. */
+  --color-sx-red-strong: #d03a3a;
+  --color-sx-red-deep: #8f0101;
   --color-sx-muted: #5c5656;
   --color-sx-muted-60: #776f6f;
   --color-sx-faint: #a49f9f;

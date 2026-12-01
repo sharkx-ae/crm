@@ -17,6 +17,7 @@ export function Modal({
   footer,
   wide = false,
   returnFocusTo,
+  onEscapeKeyDown,
   children,
 }: {
   open: boolean;
@@ -27,6 +28,8 @@ export function Modal({
   wide?: boolean;
   /** Where focus goes on close when the opener is gone (a dialog opened from a menu item): the menu's trigger. */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Esc closes by default; call `event.preventDefault()` to handle it instead (a wizard going back a step). */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   children: ReactNode;
 }) {
   const t = useTranslations('ui');
@@ -50,6 +53,7 @@ export function Modal({
               }
             }}
             onCloseAutoFocus={focusReturn.restore}
+            onEscapeKeyDown={onEscapeKeyDown}
             className={cx(
               'pointer-events-auto flex max-h-[calc(100dvh-32px)] w-full animate-sx-pop flex-col rounded-card bg-sx-paper shadow-sx-md',
               wide ? 'max-w-[720px]' : 'max-w-[520px]',

@@ -7,13 +7,13 @@ import type { HubCard, HubPlatform, StartConnectResponse } from '../../contracts
 import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
 import { startConnect } from '../../lib/actions/hub.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
+import { SourceMark } from '../leads/source-badge.tsx';
 import { useProject } from '../shell/project-context.tsx';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
-import { SourceMark } from '../leads/source-badge.tsx';
 import { WaNumberList } from './wa-number-list.tsx';
 import { ConnectWizard, useIntegrationError } from './wizard.tsx';
 
@@ -50,6 +50,13 @@ const rank = (platform: HubPlatform) => {
   return (MASK[platform] ? ORDER.length : 0) + (i === -1 ? ORDER.length : i);
 };
 
+/**
+ * "Test mode": the connector works end to end on test data but is not live with the platform yet. It is the same
+ * signal as the Fixture-verified chip (`release: 'fixture'`, set per platform in the api adapter registry), minus the
+ * cards behind a mask. Flipping a platform to `live` there removes the ribbon; nothing here changes.
+ */
+const inTestMode = (card: HubCard) => card.release === 'fixture' && !MASK[card.platform];
+
 type Meta = { appId: string; configId: string; graphVersion: string };
 
 export function HubGrid({
@@ -81,6 +88,10 @@ export function HubGrid({
   const [open, setOpen] = useState<HubPlatform | null>(resume);
   const [resumed, setResumed] = useState(resume !== null);
   const [started, setStarted] = useState<StartConnectResponse | null>(null);
+  // The Connect button that opened the dialog gets the focus back on close. The button is disabled while the
+  // connect starts, and a disabled button can drop focus, so it is remembered here and not read at open time.
+  const opener = useRef<HTMLElement | null>(null);
+  const [starting, setStarting] = useState<HubPlatform | null>(null);
   const shownError = useRef<string | null>(null);
   useEffect(() => {
     if (!error || shownError.current === error) return;
@@ -92,8 +103,12 @@ export function HubGrid({
     [cards],
   );
   const primary = ordered.findIndex((card) => card.connectEnabled && !MASK[card.platform]);
-  const begin = (platform: HubPlatform) => {
+  const begin = (platform: HubPlatform, from?: HTMLElement) => {
+    if (starting) return;
+    if (from) opener.current = from;
+    setStarting(platform);
     void startConnect({ projectId, platform }).then((res) => {
+      setStarting(null);
       if (!res.ok) {
         toast(res.error);
         return;
@@ -111,9 +126,10 @@ export function HubGrid({
           // The note explains a Connect that is off, so it belongs to a card that is not connected yet.
           const mask = MASK[card.platform];
           const explain = awaiting && card.status === 'not_connected' && !mask;
+          const testMode = inTestMode(card);
           return (
             <li key={card.platform}>
-              <Card className="relative flex h-full flex-col gap-4">
+              <Card className="relative flex h-full flex-col gap-4 overflow-hidden">
                 {mask ? (
                   <span className="absolute inset-0 z-20 grid place-items-center rounded-card bg-sx-paper/60">
                     <span className="font-heading text-section text-sx-black">
@@ -121,28 +137,38 @@ export function HubGrid({
                     </span>
                   </span>
                 ) : null}
+                {/* The top end corner is kept free on every card, so the ribbon never meets the title. */}
                 <div
-                  className="flex items-start justify-between gap-3"
+                  className="flex min-w-0 items-center gap-3 pe-20"
                   inert={mask ? true : undefined}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <SourceMark source={card.platform} size={44} />
-                    <div className="min-w-0">
-                      <h2 className="truncate font-heading text-section text-sx-black">
-                        {t(`platform.${card.platform}`)}
-                      </h2>
-                      <p className="text-label text-sx-muted">
-                        {card.platform === 'whatsapp'
-                          ? t('hub.kind.messaging')
-                          : t('hub.kind.leads')}
-                      </p>
-                    </div>
+                  <SourceMark source={card.platform} size={44} />
+                  <div className="min-w-0">
+                    <h2 className="truncate font-heading text-section text-sx-black">
+                      {t(`platform.${card.platform}`)}
+                    </h2>
+                    <p className="text-label text-sx-muted">
+                      {card.platform === 'whatsapp' ? t('hub.kind.messaging') : t('hub.kind.leads')}
+                    </p>
                   </div>
-                  <span className="flex flex-none flex-wrap items-center justify-end gap-2">
-                    <Chip tone={HEALTH[card.status]}>{t(`health.${card.status}`)}</Chip>
-                    {explain ? null : <Chip tone="tag">{t(`release.${card.release}`)}</Chip>}
-                  </span>
                 </div>
+                {testMode ? (
+                  <span
+                    data-testid="test-mode-ribbon"
+                    className="pointer-events-none absolute end-0 top-0 z-10 size-36 overflow-hidden"
+                  >
+                    <span className="absolute -end-[39px] top-[25px] h-[22px] w-[150px] rotate-45 whitespace-nowrap bg-sx-black text-center font-label text-[11px] leading-[22px] text-white uppercase tracking-[0.06em] rtl:-rotate-45 rtl:tracking-normal">
+                      {t('hub.testMode')}
+                    </span>
+                  </span>
+                ) : null}
+                <span
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
+                  inert={mask ? true : undefined}
+                >
+                  <Chip tone={HEALTH[card.status]}>{t(`health.${card.status}`)}</Chip>
+                  {explain ? null : <Chip tone="tag">{t(`release.${card.release}`)}</Chip>}
+                </span>
                 <dl
                   inert={mask ? true : undefined}
                   className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body"
@@ -175,8 +201,9 @@ export function HubGrid({
                 <div className="mt-auto flex justify-end">
                   <Button
                     variant={index === primary ? 'primary' : 'secondary'}
-                    disabled={!card.connectEnabled || Boolean(mask)}
-                    onClick={() => begin(card.platform)}
+                    loading={starting === card.platform}
+                    disabled={!card.connectEnabled || Boolean(mask) || starting !== null}
+                    onClick={(e) => begin(card.platform, e.currentTarget)}
                   >
                     {card.status === 'not_connected'
                       ? t('hub.connect')
@@ -201,6 +228,7 @@ export function HubGrid({
             }
           }}
           projectId={projectId}
+          returnFocusTo={opener}
           platform={open}
           meta={meta}
           nonce={nonce}

@@ -11,6 +11,7 @@ import { useToast } from '../ui/toast.tsx';
 import { ClientMarkCell } from './client-mark-cell.tsx';
 import { ExportButton } from './export-button.tsx';
 import { LeadDrawer } from './lead-drawer.tsx';
+import { LeadOverlayProvider } from './lead-overlay.tsx';
 import { LeadsScreen } from './leads-screen.tsx';
 import { RefreshPauseProvider, useRefreshPaused } from './refresh-pause.tsx';
 
@@ -35,7 +36,9 @@ export function LeadsWorkspace(props: {
 }) {
   return (
     <RefreshPauseProvider>
-      <Workspace {...props} />
+      <LeadOverlayProvider data={props.data} detail={props.detail}>
+        {(shown) => <Workspace {...props} data={shown.data} detail={shown.detail} />}
+      </LeadOverlayProvider>
     </RefreshPauseProvider>
   );
 }

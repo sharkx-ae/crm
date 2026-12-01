@@ -98,7 +98,7 @@ beforeEach(() => onChange.mockClear());
 describe('LeadsScreen, staff', () => {
   it('ribbon tabs with the api counts, in the staff order', () => {
     setup(staffPage());
-    expect(tabNames()).toEqual(['6All', '2Unreviewed', '2MQL', '1SQL', '1Not qualified']);
+    expect(tabNames()).toEqual(['All6', 'Unreviewed2', 'MQL2', 'SQL1', 'Not qualified1']);
   });
 
   it('table with an Owner column; unassigned shows as such; rows link to the drawer', () => {
@@ -147,7 +147,7 @@ describe('LeadsScreen, staff', () => {
 describe('LeadsScreen, client', () => {
   it('tabs start with Waiting for review; no Owner column or owner filter', () => {
     setup(clientPage());
-    expect(tabNames()).toEqual(['2Waiting for review', '6All', '2MQL', '1SQL', '1Not qualified']);
+    expect(tabNames()).toEqual(['Waiting for review2', 'All6', 'MQL2', 'SQL1', 'Not qualified1']);
     expect(headers()).toEqual(['Lead', 'Source', 'Campaign', 'Status', 'Received']);
     expect(screen.queryByLabelText('Owner')).toBeNull();
     expect(screen.getByLabelText('Source')).toBeTruthy();

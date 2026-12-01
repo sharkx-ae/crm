@@ -37,11 +37,13 @@ const ICONS = {
       <path d="M6 8.5v7M8.5 6H12a3 3 0 0 1 3 3v.5M8.5 18H12a3 3 0 0 0 3-3v-.5" />
     </>
   ),
+  // One stage branching to two others, in different directions: how a lead moves through the pipeline.
   board: (
     <>
-      <rect x="3" y="4" width="5" height="16" rx="1.5" />
-      <rect x="10" y="4" width="5" height="10" rx="1.5" />
-      <rect x="17" y="4" width="4" height="13" rx="1.5" />
+      <circle cx="6" cy="12" r="3.2" />
+      <circle cx="18" cy="5" r="2.6" />
+      <circle cx="18" cy="19" r="2.6" />
+      <path d="m8.8 10.4 6.6-3.8M8.8 13.6l6.6 3.8" />
     </>
   ),
   chart: (
@@ -82,7 +84,8 @@ const ICONS = {
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
     </>
   ),
-  ext: <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />,
+  // A single arrow into the top corner: opens the thing it points at.
+  ext: <path d="M7 17 17 7M8 7h9v9" />,
   refresh: (
     <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5" />
   ),
@@ -171,6 +174,47 @@ const ICONS = {
     </>
   ),
   list: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
+  // Navigation set: one clear glyph per screen.
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="7" height="9" rx="1.5" />
+      <rect x="14" y="3" width="7" height="5" rx="1.5" />
+      <rect x="14" y="12" width="7" height="9" rx="1.5" />
+      <rect x="3" y="16" width="7" height="5" rx="1.5" />
+    </>
+  ),
+  userplus: (
+    <>
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 4 1.5M19 8v6M16 11h6" />
+    </>
+  ),
+  contacts: (
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <circle cx="12" cy="10" r="2.5" />
+      <path d="M8 17a4 4 0 0 1 8 0M2 8h2M2 12h2M2 16h2" />
+    </>
+  ),
+  tasks: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <path d="m8 12.5 2.8 2.8L16 9.5" />
+    </>
+  ),
+  sliders: <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />,
+  briefcase: (
+    <>
+      <rect x="2" y="7" width="20" height="14" rx="2" />
+      <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20M10 13v1.5h4V13" />
+    </>
+  ),
+  shieldcheck: (
+    <>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

@@ -5,7 +5,6 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { ProjectOption } from '../../contracts/projects.ts';
 import { usePathname } from '../../lib/i18n/navigation.ts';
 import { projectIdOf } from '../../lib/nav/routes.ts';
-import { UserText } from '../ui/bidi.tsx';
 import { Rail } from './rail.tsx';
 import { type ShellMe, ShellProvider } from './shell-context.tsx';
 import { Topbar } from './topbar.tsx';
@@ -19,18 +18,14 @@ const RAIL_ID = 'sx-rail';
 export function AppShell({
   me,
   options,
-  footerDate,
   children,
 }: {
   me: ShellMe;
   options: ProjectOption[];
-  /** Formatted on the server so server and browser render the same text. */
-  footerDate: string;
   children: ReactNode;
 }) {
   const t = useTranslations('shell');
   const tUi = useTranslations('ui');
-  const tRole = useTranslations('common.role');
   const pathname = usePathname();
   const projectId = projectIdOf(pathname);
   const [open, setOpen] = useState(false);
@@ -78,7 +73,7 @@ export function AppShell({
           projectId={projectId}
         />
         {/* The page fills the width next to the rail (16px gutters, 24px from 900px). The frame is exactly one screen
-            tall: the topbar and the footer stay put and only <main> scrolls, and only when a page is taller than the
+            tall: the topbar stays put and only <main> scrolls, and only when a page is taller than the
             screen. A screen with a table gives the table card the free height (Card fill), so there the rows scroll
             inside the card and the page does not. */}
         <main
@@ -89,23 +84,14 @@ export function AppShell({
           {/* relative: absolutely positioned content (the chart's sr-only table) is clipped here, never extends the document. */}
           <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {/* Keyed by the page: each screen settles in when you move to it (not on a filter or a refresh). */}
-            <div key={pathname} className="flex flex-1 flex-col animate-sx-page">
+            {/* A screen with a table card (Card fill) is held to the free height, so the card's rows scroll and the paging footer stays in view; any other screen is as tall as its content and the page scrolls. */}
+            <div
+              key={pathname}
+              className="flex flex-1 flex-col animate-sx-page has-[[data-fill]]:min-h-0"
+            >
               {children}
             </div>
           </div>
-          <footer className="mt-4 flex flex-none flex-wrap justify-between gap-2 border-t border-sx-border pt-2.5 text-label text-sx-muted">
-            {/* The date is isolated so an Arabic month does not reorder the Latin text around it. */}
-            <span>
-              {t.rich('footer.line', { date: footerDate, d: (chunks) => <bdi>{chunks}</bdi> })}
-            </span>
-            <span>
-              {t.rich('footer.user', {
-                name: me.name,
-                role: tRole(me.role),
-                n: (chunks) => <UserText>{chunks}</UserText>,
-              })}
-            </span>
-          </footer>
         </main>
       </div>
     </ShellProvider>
