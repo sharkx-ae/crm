@@ -117,3 +117,88 @@ describe('connect flow refreshes the hub data', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('connect wizard flow', () => {
+  beforeEach(() => {
+    refresh.mockClear();
+    vi.mocked(listChoices).mockResolvedValue(
+      ok({ choices: [{ id: '1', label: 'Lumiere Page', kind: 'page' as const }] }),
+    );
+    vi.mocked(listConnectedForms).mockResolvedValue(
+      ok({ forms: [{ id: F, name: 'Botox enquiry', mapping: { full_name: 'name' } }] }),
+    );
+    vi.mocked(saveFormMapping).mockResolvedValue(ok({ ok: true as const }));
+  });
+
+  it('shows numbered stages and marks the current one', async () => {
+    open('meta');
+    const list = await screen.findByRole('list', { name: 'Step 2 of 4' });
+    expect(list.querySelectorAll('li')).toHaveLength(4);
+    expect(list.querySelector('[aria-current="step"]')?.textContent).toContain('Choose Page');
+  });
+
+  it('Esc steps back until the first step, where it closes', async () => {
+    const onOpenChange = open('meta');
+    await screen.findByLabelText('Lumiere Page');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(await screen.findByRole('button', { name: /Continue to Meta Lead Ads/ })).toBeTruthy();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it('Back goes to the previous step', async () => {
+    open('meta');
+    await screen.findByLabelText('Lumiere Page');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('button', { name: /Continue to Meta Lead Ads/ })).toBeTruthy();
+  });
+
+  it('after the fields are saved: a Done state that closes by itself', async () => {
+    const onOpenChange = vi.fn();
+    renderIntl(
+      <ToastProvider>
+        <ConnectWizard
+          open
+          onOpenChange={onOpenChange}
+          projectId={P}
+          platform="google"
+          meta={null}
+          scriptOrigin="https://app.sharkx.test"
+          numbers={[]}
+          initialSteps={[...LEAD_SOURCE_STEPS]}
+          initialIndex={2}
+        />
+      </ToastProvider>,
+      { extra: { integrations, leads } },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Save fields' }));
+    expect(await screen.findByText('Google is connected')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false), { timeout: 4000 });
+  });
+
+  it('the Done button closes it at once', async () => {
+    const onOpenChange = vi.fn();
+    renderIntl(
+      <ToastProvider>
+        <ConnectWizard
+          open
+          onOpenChange={onOpenChange}
+          projectId={P}
+          platform="meta"
+          meta={null}
+          scriptOrigin="https://app.sharkx.test"
+          numbers={[]}
+          initialSteps={[...LEAD_SOURCE_STEPS]}
+          initialIndex={2}
+        />
+      </ToastProvider>,
+      { extra: { integrations, leads } },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Save fields' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});

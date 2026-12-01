@@ -127,13 +127,13 @@
     "not_configured": "This connection is not set up on this environment yet. Ask the SharkX team.",
     "denied": "Sign-in was cancelled, so nothing was connected.",
     "code_expired": "The sign-in expired before it finished. Try again.",
-    "page_role_missing": "You need to be an admin of that Facebook Page to connect it.",
-    "no_pages": "That Facebook account has no Page to connect.",
-    "subscribe_failed": "Facebook did not accept the Page. Try again in a moment.",
+    "page_role_missing": "You need to be an admin of that Facebook Page to connect it. Ask the Page owner to add you, then try again.",
+    "no_pages": "That Facebook account does not manage any Page. Sign in again with the account that manages the client's Page.",
+    "subscribe_failed": "Facebook did not accept the Page. Wait a minute, then try again.",
     "form_taken": "That form is already connected to another client.",
-    "graph_unavailable": "Facebook did not answer. Try again in a moment.",
+    "graph_unavailable": "Facebook is not responding right now. Nothing was changed. Try again in a minute.",
     "invalid_customer": "A Google Ads customer ID has 10 digits, for example 123-456-7890.",
-    "google_unavailable": "Google did not answer. Try again in a moment."
+    "google_unavailable": "Google is not responding right now. Nothing was changed. Try again in a minute."
   },
   "connections": {
     "needs": "Needs attention",
@@ -167,7 +167,22 @@
     "oauthBody": "This connector is waiting for platform access. Nothing is sent from here.",
     "selectEmpty": "There is nothing to choose for this connector yet.",
     "qrWaiting": "WhatsApp connections are waiting for Meta approval.",
-    "qrHistory": "Choose to share your chat history when the app asks."
+    "qrHistory": "Choose to share your chat history when the app asks.",
+    "finish": "Finish",
+    "progress": "Step {n} of {total}",
+    "stageDone": "done",
+    "stage": {
+      "oauth": "Sign in",
+      "page": "Choose Page",
+      "forms": "Choose forms",
+      "account": "Add customer ID",
+      "fields": "Check fields"
+    },
+    "done": {
+      "title": "{platform} is connected",
+      "body": "New leads will appear in Leads. You can change this from Integrations at any time.",
+      "button": "Done"
+    }
   },
   "snippet": {
     "help": "Paste this script in the page head or just after the form. It sends every form on the page and leaves the form's own submit alone. Then list every site address that may send the form.",
@@ -222,12 +237,13 @@
     "next": "Next",
     "pages": "Choose the Facebook Page",
     "forms": "Choose the lead forms to import",
-    "noPages": "No Page was found for that account.",
+    "noPages": "No Page was found for that Facebook account.",
     "noForms": "This Page has no active lead forms yet.",
     "oauth": {
       "meta": "Sign in with the Facebook account that manages the client's Page. SharkX only reads the leads of the forms you choose.",
       "google": "Sign in with the Google account that manages the client's Google Ads. Google then sends each lead to a link you set up next.",
-      "button": "Continue to {platform}"
+      "button": "Continue to {platform}",
+      "expired": "This sign-in link has expired. Close this window and select Connect again."
     },
     "google": {
       "customer": "Google Ads customer ID",
@@ -236,12 +252,46 @@
       "url": "Webhook URL",
       "key": "Webhook key",
       "copy": "Copy",
-      "copied": "Copied"
+      "copied": "Copied",
+      "webhookTitle": "Webhook details",
+      "customerSaved": "Customer ID saved",
+      "needCustomer": "Enter the 10-digit customer ID to continue.",
+      "needTenDigits": "A customer ID has 10 digits, for example 123-456-7890."
     },
     "mapping": {
       "none": "Forms appear here after their first lead.",
       "save": "Save fields",
-      "saved": "Fields saved"
+      "saved": "Fields saved",
+      "formOf": "Form {n} of {total}"
+    },
+    "loadingPages": "Checking your Facebook account…",
+    "loadingForms": "Loading the lead forms…",
+    "loadingFields": "Loading the forms…",
+    "loadingWebhook": "Loading the webhook details…",
+    "pageSaved": "Page connected",
+    "formsSaved": "{n, plural, one {# form saved} other {# forms saved}}",
+    "connectPage": "Connect this Page",
+    "saveContinue": "Save and continue",
+    "skip": "Skip for now",
+    "retry": "Try again",
+    "checkAgain": "Check again",
+    "needPage": "Choose a Page to continue.",
+    "needForm": "Choose at least one form to continue.",
+    "selectAll": "Select all ({n})",
+    "selected": "{n} of {total} selected",
+    "onPage": "From the Page <b>{page}</b>",
+    "noPagesHint": "Sign in with the account that manages the client's Page, or check again if you were just added as an admin.",
+    "noFormsHint": "Create a lead form for this Page in Meta Ads Manager, then check again.",
+    "error": {
+      "generic": "Try again. If it keeps happening, contact SharkX.",
+      "loadPages": "We could not load your Facebook Pages.",
+      "loadForms": "The Page is connected, but we could not load its lead forms.",
+      "savePage": "We could not connect that Page.",
+      "saveForms": "We could not save your forms.",
+      "loadWebhook": "We could not load the webhook details.",
+      "saveCustomer": "We could not save the customer ID.",
+      "loadFields": "We could not load the forms to check.",
+      "saveFields": "We could not save the fields for {form}."
     }
   }
 }

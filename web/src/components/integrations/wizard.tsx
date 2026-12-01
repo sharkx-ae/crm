@@ -31,8 +31,17 @@ import { Modal } from '../ui/modal.tsx';
 import { Table, Td, Th } from '../ui/table.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
-import { LeadSourceMapping, LeadSourceOauth, LeadSourceSelect } from './lead-source-steps.tsx';
+import {
+  LeadSourceMapping,
+  LeadSourceOauth,
+  LeadSourceSelect,
+  type MetaStage,
+} from './lead-source-steps.tsx';
 import { WhatsAppConnect } from './whatsapp-connect.tsx';
+import { WizardStages } from './wizard-stages.tsx';
+
+/** How long the success state stays before the dialog closes by itself. */
+const DONE_CLOSE_MS = 2500;
 
 type Meta = { appId: string; configId: string; graphVersion: string };
 
@@ -117,6 +126,10 @@ export function ConnectWizard({
   const [summary, setSummary] = useState<CsvImportResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [linked, setLinked] = useState(numbers);
+  const [done, setDone] = useState(false);
+  const [metaStage, setMetaStage] = useState<MetaStage>('page');
+  const region = useRef<HTMLDivElement>(null);
+  const firstRender = useRef(true);
 
   const leadSource = platform === 'meta' || platform === 'google' ? platform : null;
   const step = steps[index];
@@ -130,6 +143,54 @@ export function ConnectWizard({
     }
     onOpenChange(false);
   };
+  const leave = () => {
+    if (leadSource) refresh();
+    onOpenChange(false);
+  };
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+
+  // Meta and Google: the stages the person sees. Sign in, then the choose step (two parts for Meta), then the fields.
+  const stageKeys: string[] | null =
+    leadSource === 'meta'
+      ? ['oauth', 'page', 'forms', 'fields']
+      : leadSource === 'google'
+        ? ['oauth', 'account', 'fields']
+        : null;
+  const staged =
+    stageKeys !== null && step !== undefined && ['oauth', 'select', 'mapping'].includes(step.kind);
+  const current =
+    !stageKeys || !step
+      ? 0
+      : done
+        ? stageKeys.length
+        : step.kind === 'oauth'
+          ? 0
+          : step.kind === 'select'
+            ? leadSource === 'meta' && metaStage === 'forms'
+              ? 2
+              : 1
+            : stageKeys.length - 1;
+  // Back and Esc step back inside the connect flow; at the first step they close.
+  const canBack = staged && !done && index > 0;
+  const goBack = () => setIndex((i) => Math.max(0, i - 1));
+
+  // Each new step takes the focus, so a keyboard or screen-reader user starts at its top. Done has its own button.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step or stage changes, not on every render
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (!done) region.current?.focus({ preventScroll: true });
+  }, [index, metaStage, done]);
+
+  // The success state closes the dialog by itself; the Done button does it sooner.
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => leaveRef.current(), DONE_CLOSE_MS);
+    return () => clearTimeout(id);
+  }, [done]);
 
   return (
     <Modal
@@ -138,34 +199,48 @@ export function ConnectWizard({
         if (!next && leadSource) refresh();
         onOpenChange(next);
       }}
+      onEscapeKeyDown={(e) => {
+        if (!canBack) return;
+        e.preventDefault();
+        goBack();
+      }}
       title={t('wizard.title', { platform: t(`platform.${platform}`) })}
       returnFocusTo={returnFocusTo}
       wide
     >
       {step ? (
-        <div className="flex flex-col gap-4">
-          <p className="font-label text-sx-black">{t(`wizard.step.${step.kind}`)}</p>
-          {step.kind === 'oauth' ? (
+        <div ref={region} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+          {stageKeys && staged ? (
+            <WizardStages
+              stages={stageKeys.map((key) => t(`wizard.stage.${key}`))}
+              current={current}
+            />
+          ) : (
+            <p className="font-label text-sx-black">{t(`wizard.step.${step.kind}`)}</p>
+          )}
+          {done ? <DoneState platform={platform} onDone={leave} /> : null}
+          {done ? null : step.kind === 'oauth' ? (
             leadSource ? (
               <LeadSourceOauth platform={leadSource} oauthUrl={started?.oauthUrl} />
             ) : (
               <OauthStep onClose={close} />
             )
           ) : null}
-          {step.kind === 'select' ? (
+          {!done && step.kind === 'select' ? (
             leadSource ? (
               <LeadSourceSelect
                 projectId={projectId}
                 platform={leadSource}
                 onError={toast}
                 onSaved={refresh}
+                onStage={setMetaStage}
                 onDone={() => setIndex((i) => Math.min(i + 1, steps.length - 1))}
               />
             ) : (
               <p className="text-sx-muted">{t('wizard.selectEmpty')}</p>
             )
           ) : null}
-          {step.kind === 'mapping' && leadSource ? (
+          {!done && step.kind === 'mapping' && leadSource ? (
             <LeadSourceMapping
               projectId={projectId}
               platform={leadSource}
@@ -173,11 +248,11 @@ export function ConnectWizard({
               onSaved={refresh}
               onDone={() => {
                 refresh();
-                onOpenChange(false);
+                setDone(true);
               }}
             />
           ) : null}
-          {step.kind === 'qr' ? (
+          {!done && step.kind === 'qr' ? (
             <div className="flex flex-col gap-4">
               <p className="text-start text-sx-muted">{t('wizard.qrHistory')}</p>
               {meta ? (
@@ -200,7 +275,7 @@ export function ConnectWizard({
               )}
             </div>
           ) : null}
-          {step.kind === 'snippet' && snippet ? (
+          {!done && step.kind === 'snippet' && snippet ? (
             <SnippetStep
               projectId={projectId}
               scriptOrigin={scriptOrigin}
@@ -219,7 +294,7 @@ export function ConnectWizard({
               }}
             />
           ) : null}
-          {step.kind === 'upload' ? (
+          {!done && step.kind === 'upload' ? (
             <UploadStep
               projectId={projectId}
               busy={busy}
@@ -231,7 +306,7 @@ export function ConnectWizard({
               }}
             />
           ) : null}
-          {step.kind === 'mapping' && !leadSource && stage ? (
+          {!done && step.kind === 'mapping' && !leadSource && stage ? (
             <div className="flex flex-col gap-4">
               <p className="text-sx-muted">{t('csv.rows', { n: stage.rowCount })}</p>
               <p className="text-sx-muted">{t('csv.ready')}</p>
@@ -286,12 +361,39 @@ export function ConnectWizard({
               {summary ? <Summary summary={summary} /> : null}
             </div>
           ) : null}
-          {step.kind === 'mapping' && !stage ? (
+          {!done && step.kind === 'mapping' && !leadSource && !stage ? (
             <p className="text-sx-muted">{t('csv.help')}</p>
+          ) : null}
+          {canBack ? (
+            <div className="flex justify-start border-sx-border border-t pt-3">
+              <Button variant="ghost" onClick={goBack}>
+                <Icon name="arrow" size="sm" className="-scale-x-100 rtl:scale-x-100" />
+                {t('wizard.back')}
+              </Button>
+            </div>
           ) : null}
         </div>
       ) : null}
     </Modal>
+  );
+}
+
+/** The end of a Meta or Google connect: says it worked, closes by itself, and Done closes it sooner. */
+function DoneState({ platform, onDone }: { platform: HubPlatform; onDone: () => void }) {
+  const t = useTranslations('integrations');
+  return (
+    <div role="status" className="flex flex-col items-center gap-3 py-6 text-center">
+      <span className="grid size-12 place-items-center rounded-full bg-sx-red-soft text-sx-black">
+        <Icon name="check" size="lg" />
+      </span>
+      <p className="font-heading text-section text-sx-black">
+        {t('wizard.done.title', { platform: t(`platform.${platform}`) })}
+      </p>
+      <p className="max-w-[44ch] text-sx-muted">{t('wizard.done.body')}</p>
+      <Button variant="primary" autoFocus onClick={onDone}>
+        {t('wizard.done.button')}
+      </Button>
+    </div>
   );
 }
 
