@@ -70,3 +70,83 @@ describe('integration hub', () => {
     expect(buttonFor(integrations.platform.whatsapp).textContent).toBe(integrations.hub.reconnect);
   });
 });
+
+describe('Test mode ribbon', () => {
+  const project = {
+    id: P,
+    name: 'Clinic',
+    city: 'Dubai',
+    industry: 'Clinic',
+    color: '#e70101',
+    timezone: 'Asia/Dubai',
+  };
+  const cards: HubCard[] = [
+    { ...card('meta', 'not_connected'), release: 'fixture' },
+    { ...card('google', 'connected'), release: 'fixture' },
+    // WhatsApp is fixture-verified too, but its card sits behind "Under development": no ribbon.
+    { ...card('whatsapp', 'not_connected'), release: 'fixture' },
+    { ...card('website', 'connected'), release: 'live' },
+    { ...card('csv', 'connected'), release: 'live' },
+    { ...card('tiktok', 'not_connected'), release: 'awaiting' },
+    { ...card('linkedin', 'not_connected'), release: 'awaiting' },
+    { ...card('snapchat', 'not_connected'), release: 'awaiting' },
+  ];
+
+  function show(locale: 'en' | 'ar') {
+    renderIntl(
+      <ProjectProvider value={project}>
+        <ToastProvider>
+          <HubGrid
+            projectId={P}
+            cards={cards}
+            numbers={{ numbers: [], connect: { ready: false, limited: false } }}
+            meta={null}
+            scriptOrigin="https://app.sharkx.test"
+          />
+        </ToastProvider>
+      </ProjectProvider>,
+      { locale, extra: { integrations } },
+    );
+  }
+  const ribbonOf = (name: string) => {
+    const item = screen.getByRole('heading', { name }).closest('li');
+    if (!item) throw new Error(`missing card for ${name}`);
+    return within(item).queryByTestId('test-mode-ribbon');
+  };
+
+  it.each(['en', 'ar'] as const)('shows on Meta and Google only (%s)', (locale) => {
+    show(locale);
+    for (const name of [integrations.platform.meta, integrations.platform.google]) {
+      const ribbon = ribbonOf(name);
+      expect(ribbon?.textContent).toBe(integrations.hub.testMode);
+    }
+    for (const name of [
+      integrations.platform.whatsapp,
+      integrations.platform.website,
+      integrations.platform.csv,
+      integrations.platform.tiktok,
+      integrations.platform.linkedin,
+      integrations.platform.snapchat,
+    ]) {
+      expect(ribbonOf(name)).toBeNull();
+    }
+    expect(document.documentElement.dir).toBe(locale === 'ar' ? 'rtl' : 'ltr');
+  });
+
+  it('sits on the top end corner, mirrors in RTL, and never takes a click', () => {
+    show('ar');
+    const ribbon = ribbonOf(integrations.platform.meta);
+    expect(ribbon).not.toBeNull();
+    const classes = `${ribbon?.className} ${ribbon?.firstElementChild?.className}`;
+    expect(ribbon?.className).toContain('pointer-events-none');
+    expect(ribbon?.className).toContain('end-0');
+    expect(classes).toContain('rotate-45');
+    expect(classes).toContain('rtl:-rotate-45');
+    expect(classes).not.toMatch(/(^|\s)(left|right)-|(^|\s)-?(ml|mr|pl|pr)-/);
+  });
+
+  it('keeps the Connect button reachable under the ribbon', () => {
+    show('en');
+    expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.connect);
+  });
+});

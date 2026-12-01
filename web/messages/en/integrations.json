@@ -97,7 +97,8 @@
     },
     "lastDataLabel": "Last lead",
     "noDataShort": "No leads yet",
-    "account": "Account"
+    "account": "Account",
+    "testMode": "Test mode"
   },
   "release": {
     "live": "Live",

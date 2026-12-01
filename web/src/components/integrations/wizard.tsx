@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import type { CsvImportResponse, CsvStageResponse } from '../../contracts/csv.ts';
 import type { FormSnippetResponse } from '../../contracts/forms.ts';
 import type { ConnectStep, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
@@ -77,6 +77,7 @@ export function ConnectWizard({
   started,
   initialSteps,
   initialIndex = 0,
+  returnFocusTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -90,6 +91,8 @@ export function ConnectWizard({
   /** Tests pass the six step kinds without calling the api. */
   initialSteps?: ConnectStep[];
   initialIndex?: number;
+  /** The Connect button that opened the dialog: it gets the focus back on close. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations('integrations');
   const toast = useIntegrationError();
@@ -136,6 +139,7 @@ export function ConnectWizard({
         onOpenChange(next);
       }}
       title={t('wizard.title', { platform: t(`platform.${platform}`) })}
+      returnFocusTo={returnFocusTo}
       wide
     >
       {step ? (
