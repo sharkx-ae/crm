@@ -11,7 +11,6 @@ import { renderIntl } from '../../test/render.tsx';
 import { ProjectProvider } from '../shell/project-context.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { DaySeparator } from './day-separator.tsx';
-import { DetailsPane } from './details-pane.tsx';
 import { MessageBubble } from './message-bubble.tsx';
 import { ReadonlyBar } from './readonly-bar.tsx';
 
@@ -113,32 +112,5 @@ describe('ReadonlyBar', () => {
   it('shows the lock copy', () => {
     wrap(<ReadonlyBar />);
     expect(screen.getByText(/Reply in the WhatsApp Business app/)).toBeTruthy();
-  });
-});
-
-describe('DetailsPane', () => {
-  it('shows MarkControl when there is an open lead', () => {
-    wrap(<DetailsPane chat={chat()} projectId={P} showBack={false} onBack={vi.fn()} />);
-    expect(screen.getByRole('heading', { name: 'Qualification' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Open lead/i }).getAttribute('href')).toContain(
-      `lead=${chat().lead?.id}`,
-    );
-    expect(screen.getByRole('button', { name: /MQL/i })).toBeTruthy();
-  });
-
-  it('shows no-lead copy and no MarkControl when lead is null', () => {
-    wrap(
-      <DetailsPane chat={chat({ lead: null })} projectId={P} showBack={false} onBack={vi.fn()} />,
-    );
-    expect(screen.getByText(/No open lead yet/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /MQL/i })).toBeNull();
-  });
-
-  it('has no owner, assign or notes', () => {
-    const { container } = wrap(
-      <DetailsPane chat={chat()} projectId={P} showBack={false} onBack={vi.fn()} />,
-    );
-    const text = container.textContent ?? '';
-    expect(text).not.toMatch(/Owner|Assign|Internal notes/i);
   });
 });

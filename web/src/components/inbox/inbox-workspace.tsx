@@ -13,7 +13,6 @@ import { RefreshPauseProvider, useRefreshPaused } from '../leads/refresh-pause.t
 import { useToast } from '../ui/toast.tsx';
 import { ChatList } from './chat-list.tsx';
 import { ChatSearch } from './chat-search.tsx';
-import { DetailsPane } from './details-pane.tsx';
 import { NoNumberEmpty, SelectChatEmpty } from './empty-states.tsx';
 import { InboxBanners } from './inbox-banners.tsx';
 import { InboxTabs } from './inbox-tabs.tsx';
@@ -64,7 +63,6 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
   const [messagesCursor, setMessagesCursor] = useState<string | null>(thread?.nextCursor ?? null);
   const [loadingMoreChats, setLoadingMoreChats] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
-  const [wide, setWide] = useState(true);
   const [rail, setRail] = useState(true);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const listReturnRef = useRef<HTMLElement | null>(null);
@@ -93,17 +91,11 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
   );
 
   useEffect(() => {
-    const mqWide = window.matchMedia('(min-width: 1100px)');
     const mqRail = window.matchMedia('(min-width: 900px)');
-    const sync = () => {
-      setWide(mqWide.matches);
-      setRail(mqRail.matches);
-    };
+    const sync = () => setRail(mqRail.matches);
     sync();
-    mqWide.addEventListener('change', sync);
     mqRail.addEventListener('change', sync);
     return () => {
-      mqWide.removeEventListener('change', sync);
       mqRail.removeEventListener('change', sync);
     };
   }, []);
@@ -418,13 +410,9 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
   const openNumber = openChat ? (numbers.find((n) => n.id === openChat.numberId) ?? null) : null;
 
   const threadOpen = Boolean(url.conversationId);
-  const detailsOpen = Boolean(url.details && url.conversationId);
 
-  const showListPane = wide || rail || !threadOpen;
-  const showThreadPane = wide || (threadOpen && !detailsOpen);
-  const showDetailsPane = wide || detailsOpen;
-  const showMidThread = showThreadPane && !(rail && !wide && detailsOpen);
-  const showMidDetails = !wide && detailsOpen;
+  const showListPane = rail || !threadOpen;
+  const showThreadPane = threadOpen || rail;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -438,112 +426,89 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
       {!hasNumbers ? (
         <NoNumberEmpty projectId={projectId} />
       ) : (
-        <div
-          className={cx(
-            'grid min-h-[480px] overflow-hidden rounded-card border border-sx-border bg-sx-paper shadow-sx',
-            'h-[min(72dvh,740px)]',
-            'grid-cols-1 rail:grid-cols-[340px_minmax(0,1fr)] wide:grid-cols-[340px_minmax(0,1fr)_320px]',
-          )}
-        >
-          {showListPane ? (
-            <section className="flex min-h-0 flex-col border-sx-border rail:border-e">
-              <InboxTabs
-                tab={state.tab}
-                unreadCount={unreadForTab}
-                onChange={(tab) => go({ tab, conversationId: null })}
-              />
-              <NumberChips
-                numbers={numbers}
-                selectedId={state.numberId}
-                onSelect={(numberId) => go({ numberId, conversationId: null })}
-              />
-              <ChatSearch
-                value={state.q}
-                onChange={setQ}
-                broad={searchBroad}
-                onClearBroad={() => {
-                  setSearchBroad(false);
-                  setQ('');
-                }}
-              />
-              <ChatList
-                chats={state.chats}
-                openId={state.openId}
-                tab={state.tab}
-                filtered={filtered}
-                hasNumbers={hasNumbers}
-                loading={state.listLoading}
-                nextCursor={chatsCursor}
-                loadingMore={loadingMoreChats}
-                onOpen={(conversationId) => {
-                  listReturnRef.current =
-                    document.activeElement instanceof HTMLElement ? document.activeElement : null;
-                  go({ conversationId, details: false }, 'push');
-                }}
-                onLoadMore={() => void loadMoreChats()}
-                onClearFilters={() => {
-                  setQ('');
-                  go({ numberId: null });
-                }}
-              />
-            </section>
-          ) : null}
-
-          {showMidThread ? (
-            <section className="flex min-h-0 flex-col border-sx-border wide:border-e">
-              {openChat ? (
-                <ThreadPane
-                  projectId={projectId}
-                  chat={openChat}
-                  messages={state.messages}
-                  number={openNumber}
-                  nextCursor={messagesCursor}
-                  loadingEarlier={loadingEarlier}
-                  showBack={!rail}
-                  showDetailsButton={!wide}
-                  onBack={() => {
-                    go({ conversationId: null }, 'replace');
-                    queueMicrotask(() => listReturnRef.current?.focus());
-                  }}
-                  onDetails={() => go({ details: true }, rail ? 'replace' : 'push')}
-                  onLoadEarlier={() => void loadEarlierMessages()}
-                  onMarkedRead={() =>
-                    dispatch({ type: 'read', conversationId: openChat.conversationId })
-                  }
-                  headingRef={headingRef}
+        // The wrapper takes the free height of the screen; the panel is pinned inside it, so a long chat list scrolls in
+        // its own pane and never makes the page grow.
+        <div className="relative min-h-[480px] flex-1">
+          <div
+            className={cx(
+              'absolute inset-0 grid overflow-hidden rounded-card border border-sx-border bg-sx-paper shadow-sx',
+              'grid-rows-[minmax(0,1fr)]',
+              'grid-cols-1 rail:grid-cols-[340px_minmax(0,1fr)]',
+            )}
+          >
+            {showListPane ? (
+              <section className="flex min-h-0 flex-col border-sx-border rail:border-e">
+                <InboxTabs
+                  tab={state.tab}
+                  unreadCount={unreadForTab}
+                  onChange={(tab) => go({ tab, conversationId: null })}
                 />
-              ) : (
-                <div className="flex flex-1 items-center justify-center p-6">
-                  <SelectChatEmpty />
-                </div>
-              )}
-            </section>
-          ) : null}
+                <NumberChips
+                  numbers={numbers}
+                  selectedId={state.numberId}
+                  onSelect={(numberId) => go({ numberId, conversationId: null })}
+                />
+                <ChatSearch
+                  value={state.q}
+                  onChange={setQ}
+                  broad={searchBroad}
+                  onClearBroad={() => {
+                    setSearchBroad(false);
+                    setQ('');
+                  }}
+                />
+                <ChatList
+                  chats={state.chats}
+                  openId={state.openId}
+                  tab={state.tab}
+                  filtered={filtered}
+                  hasNumbers={hasNumbers}
+                  loading={state.listLoading}
+                  nextCursor={chatsCursor}
+                  loadingMore={loadingMoreChats}
+                  onOpen={(conversationId) => {
+                    listReturnRef.current =
+                      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                    go({ conversationId }, 'push');
+                  }}
+                  onLoadMore={() => void loadMoreChats()}
+                  onClearFilters={() => {
+                    setQ('');
+                    go({ numberId: null });
+                  }}
+                />
+              </section>
+            ) : null}
 
-          {showMidDetails ? (
-            <section className="flex min-h-0 flex-col">
-              <DetailsPane
-                chat={openChat}
-                projectId={projectId}
-                showBack
-                onBack={() => {
-                  go({ details: false }, 'replace');
-                  queueMicrotask(() => headingRef.current?.focus());
-                }}
-              />
-            </section>
-          ) : null}
-
-          {wide && showDetailsPane ? (
-            <section className="flex min-h-0 flex-col">
-              <DetailsPane
-                chat={openChat}
-                projectId={projectId}
-                showBack={false}
-                onBack={() => {}}
-              />
-            </section>
-          ) : null}
+            {showThreadPane ? (
+              <section className="flex min-h-0 flex-col ">
+                {openChat ? (
+                  <ThreadPane
+                    projectId={projectId}
+                    chat={openChat}
+                    messages={state.messages}
+                    number={openNumber}
+                    nextCursor={messagesCursor}
+                    loadingEarlier={loadingEarlier}
+                    showBack={!rail}
+                    onBack={() => {
+                      go({ conversationId: null }, 'replace');
+                      queueMicrotask(() => listReturnRef.current?.focus());
+                    }}
+                    onLoadEarlier={() => void loadEarlierMessages()}
+                    onMarkedRead={() =>
+                      dispatch({ type: 'read', conversationId: openChat.conversationId })
+                    }
+                    headingRef={headingRef}
+                  />
+                ) : (
+                  <div className="flex flex-1 items-center justify-center p-6">
+                    <SelectChatEmpty />
+                  </div>
+                )}
+              </section>
+            ) : null}
+          </div>
         </div>
       )}
     </div>

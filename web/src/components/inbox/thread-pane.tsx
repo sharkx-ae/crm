@@ -20,9 +20,7 @@ export function ThreadPane({
   nextCursor,
   loadingEarlier,
   showBack,
-  showDetailsButton,
   onBack,
-  onDetails,
   onLoadEarlier,
   onMarkedRead,
   headingRef,
@@ -34,9 +32,7 @@ export function ThreadPane({
   nextCursor: string | null;
   loadingEarlier: boolean;
   showBack: boolean;
-  showDetailsButton: boolean;
   onBack: () => void;
-  onDetails: () => void;
   onLoadEarlier: () => void;
   onMarkedRead: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
@@ -96,10 +92,9 @@ export function ThreadPane({
     <div className="flex min-h-0 flex-1 flex-col">
       <ThreadHeader
         chat={chat}
+        projectId={projectId}
         showBack={showBack}
-        showDetails={showDetailsButton}
         onBack={onBack}
-        onDetails={onDetails}
         headingRef={headingRef}
       />
       <ThreadNumberBanner number={number} projectId={projectId} />

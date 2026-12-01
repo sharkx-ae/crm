@@ -28,7 +28,6 @@
   "thread": {
     "select": "Select a chat",
     "back": "Back",
-    "details": "Details",
     "loadEarlier": "Load earlier messages",
     "start": "Start of conversation",
     "region": "Conversation with {name}",
@@ -49,9 +48,6 @@
     "openInApp": "Open it in the WhatsApp Business app."
   },
   "details": {
-    "title": "Lead details",
-    "qualification": "Qualification",
-    "noLead": "No open lead yet. A new message from this contact opens one.",
     "openLead": "Open lead"
   },
   "banner": {

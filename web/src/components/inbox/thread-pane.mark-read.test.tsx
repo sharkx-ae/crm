@@ -123,9 +123,7 @@ function wrap(id: string, messageId: string, onMarkedRead: () => void = vi.fn())
           nextCursor={null}
           loadingEarlier={false}
           showBack={false}
-          showDetailsButton={false}
           onBack={vi.fn()}
-          onDetails={vi.fn()}
           onLoadEarlier={vi.fn()}
           onMarkedRead={onMarkedRead}
         />
@@ -148,9 +146,7 @@ function MarkReadHarness({ id }: { id: string }) {
           nextCursor={null}
           loadingEarlier={false}
           showBack={false}
-          showDetailsButton={false}
           onBack={vi.fn()}
-          onDetails={vi.fn()}
           onLoadEarlier={vi.fn()}
           onMarkedRead={vi.fn()}
         />

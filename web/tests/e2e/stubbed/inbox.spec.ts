@@ -61,8 +61,8 @@ test('staff: list, tab, chip, search, thread, load earlier, mark MQL, banners', 
   await expect(page.getByText(/Start of conversation/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Load earlier messages/i })).toHaveCount(0);
 
-  // Wide layout: details pane is already open — mark MQL via MarkControl.
-  await expect(page.getByRole('heading', { name: 'Lead details' })).toBeVisible();
+  // The qualification control sits in the chat header: mark MQL there, and the lead opens from the same row.
+  await expect(page.getByRole('link', { name: 'Open lead' })).toBeVisible();
   await page.getByRole('button', { name: /Mark Ada Lovelace as MQL/i }).click();
   await expect(
     page.getByText('Marked Ada Lovelace as MQL. Sent to the ad platform within 60 seconds.', {
@@ -86,36 +86,38 @@ test('client: WhatsApp nav, same panes, qualification only (no owner/assign/note
   await expect(page.getByRole('link', { name: 'WhatsApp' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Ada Lovelace/i })).toBeVisible();
   await page.getByRole('button', { name: /Ada Lovelace/i }).click();
-  await expect(page.getByRole('heading', { name: 'Lead details' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Qualification' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open lead' })).toBeVisible();
   await expect(page.getByRole('button', { name: /MQL/i })).toBeVisible();
   await expect(page.getByRole('button', { name: /SQL/i })).toBeVisible();
   await expect(page.getByText(/Owner|Assign|Internal notes/i)).toHaveCount(0);
   await expect(page.getByRole('combobox')).toHaveCount(0);
 });
 
-test('mobile 360: list → thread → details stacked', async ({ page }) => {
+test('mobile 360: list → thread (marking in the header) → back', async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 360, height: 800 });
   await signIn(page, 'admin@example.test');
   await page.goto(`/p/${lumiere}/inbox`);
 
-  await expect(page.getByRole('button', { name: /Ada Lovelace/i })).toBeVisible();
-  await page.getByRole('button', { name: /Ada Lovelace/i }).click();
+  await expect(page.getByRole('list').getByRole('button', { name: /Ada Lovelace/i })).toBeVisible();
+  await page
+    .getByRole('list')
+    .getByRole('button', { name: /Ada Lovelace/i })
+    .click();
   await expect(page).toHaveURL(/c=/);
-  await expect(page.getByRole('button', { name: /Ada Lovelace/i })).toHaveCount(0);
+  await expect(page.getByRole('list').getByRole('button', { name: /Ada Lovelace/i })).toHaveCount(
+    0,
+  );
   await expect(page.getByText('Looking for a consult')).toBeVisible();
 
-  await page.getByRole('button', { name: /^Details$/i }).click();
-  await expect(page).toHaveURL(/d=1/);
-  await expect(page.getByRole('heading', { name: 'Lead details' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open lead' })).toBeVisible();
 
   await page
     .getByRole('button', { name: /^Back$/i })
     .first()
     .click();
-  await expect(page).not.toHaveURL(/d=1/);
-  await expect(page.getByText('Looking for a consult')).toBeVisible();
+  await expect(page).not.toHaveURL(/c=/);
+  await expect(page.getByRole('list').getByRole('button', { name: /Ada Lovelace/i })).toBeVisible();
 });
 
 test('AR screenshot of the inbox', async ({ page }, testInfo) => {
@@ -123,7 +125,7 @@ test('AR screenshot of the inbox', async ({ page }, testInfo) => {
   test.setTimeout(60_000);
   await signIn(page, 'admin@example.test');
   await page.goto(at('ar', `/p/${lumiere}/inbox`));
-  await expect(page.getByRole('button', { name: /Ada Lovelace/i })).toBeVisible();
+  await expect(page.getByRole('list').getByRole('button', { name: /Ada Lovelace/i })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('inbox-ar.png'),
     fullPage: true,

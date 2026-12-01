@@ -7,7 +7,7 @@ export default async function InboxLoading() {
   return (
     <div role="status" aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-4">
       <span className="sr-only">{t('loading')}</span>
-      <div className="grid h-[min(72dvh,740px)] min-h-[480px] grid-cols-1 overflow-hidden rounded-card border border-sx-border bg-sx-paper shadow-sx rail:grid-cols-[340px_minmax(0,1fr)] wide:grid-cols-[340px_minmax(0,1fr)_320px]">
+      <div className="grid min-h-[480px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-card border border-sx-border bg-sx-paper shadow-sx rail:grid-cols-[340px_minmax(0,1fr)] wide:grid-cols-[340px_minmax(0,1fr)_320px]">
         <div className="flex flex-col gap-3 border-sx-border p-4 rail:border-e">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-6 w-full" />
