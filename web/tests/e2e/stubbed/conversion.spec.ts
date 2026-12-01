@@ -55,7 +55,8 @@ test('staff sees the log with a sent, a failed and a skipped row; the client doe
     .fill('111222333');
   await page.getByRole('switch', { name: 'Send Not qualified' }).click();
   await save.click();
-  await expect(page.getByText('Mapping saved')).toBeVisible();
+  // Exact: the toast also has a screen-reader copy ("Notification Mapping saved").
+  await expect(page.getByText('Mapping saved', { exact: true })).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole('textbox', { name: 'Google conversion action ID for SQL' }),
