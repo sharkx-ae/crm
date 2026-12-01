@@ -139,7 +139,7 @@ export function HubGrid({
                 ) : null}
                 {/* The top end corner is kept free on every card, so the ribbon never meets the title. */}
                 <div
-                  className="flex min-w-0 items-center gap-3 pe-16"
+                  className="flex min-w-0 items-center gap-3 pe-20"
                   inert={mask ? true : undefined}
                 >
                   <SourceMark source={card.platform} size={44} />
@@ -155,9 +155,9 @@ export function HubGrid({
                 {testMode ? (
                   <span
                     data-testid="test-mode-ribbon"
-                    className="pointer-events-none absolute end-0 top-0 z-10 size-28 overflow-hidden"
+                    className="pointer-events-none absolute end-0 top-0 z-10 size-36 overflow-hidden"
                   >
-                    <span className="absolute -end-[46px] top-[13px] w-[140px] rotate-45 whitespace-nowrap bg-sx-black py-1 text-center font-label text-[11px] text-white uppercase tracking-[0.08em] rtl:-rotate-45 rtl:tracking-normal">
+                    <span className="absolute -end-[39px] top-[25px] h-[22px] w-[150px] rotate-45 whitespace-nowrap bg-sx-black text-center font-label text-[11px] leading-[22px] text-white uppercase tracking-[0.06em] rtl:-rotate-45 rtl:tracking-normal">
                       {t('hub.testMode')}
                     </span>
                   </span>

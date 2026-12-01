@@ -389,6 +389,8 @@ function GoogleSelect({
   };
   const valid = validCustomer(customer);
   const empty = customer.trim() === '';
+  // The field shows its own error once it has been left; the line beside Save then would only repeat it.
+  const showFieldError = touched && !empty && !valid;
 
   const save = () => {
     setBusy(true);
@@ -414,7 +416,7 @@ function GoogleSelect({
       <Field
         label={t('source.google.customer')}
         hint={t('source.google.customerHint')}
-        {...(touched && !empty && !valid ? { error: t('reason.invalid_customer') } : {})}
+        {...(showFieldError ? { error: t('reason.invalid_customer') } : {})}
       >
         <Input
           inputMode="numeric"
@@ -453,7 +455,7 @@ function GoogleSelect({
       {problem ? <ProblemNote problem={problem} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          {valid ? null : (
+          {valid || showFieldError ? null : (
             <WhyOff id={why}>
               {t(empty ? 'source.google.needCustomer' : 'source.google.needTenDigits')}
             </WhyOff>
