@@ -1,12 +1,12 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useTransition } from 'react';
+import { useState } from 'react';
 import { assignLead } from '../../lib/actions/leads.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
-import { Field } from '../ui/field.tsx';
 import { Select } from '../ui/select.tsx';
 import { useToast } from '../ui/toast.tsx';
+import { useLeadPatch } from './lead-overlay.tsx';
 import { usePauseRefresh } from './refresh-pause.tsx';
 
 /**
@@ -30,8 +30,10 @@ export function OwnerSelect({
   const tErr = useTranslations('errors');
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
-  usePauseRefresh(pending);
+  // A plain counter, not a transition: a transition would keep the select disabled until the page refresh lands.
+  const [busy, setBusy] = useState(0);
+  usePauseRefresh(busy > 0);
+  const overlay = useLeadPatch();
 
   const current =
     ownerId && !owners.some((o) => o.id === ownerId)
@@ -43,10 +45,16 @@ export function OwnerSelect({
     ...owners.map((o) => ({ value: o.id, label: o.name })),
   ];
 
-  const change = (value: string) =>
-    start(async () => {
+  const change = async (value: string) => {
+    overlay.patch(leadId, undefined, {
+      ownerId: value || null,
+      ownerName: owners.find((o) => o.id === value)?.name ?? null,
+    });
+    setBusy((n) => n + 1);
+    try {
       const res = await assignLead({ projectId, leadId, ownerId: value || null });
       if (!res.ok) {
+        overlay.revert(leadId);
         toast(
           tErr(res.error.code, {
             minutes: Math.max(1, Math.ceil((res.error.retryAfterSec ?? 60) / 60)),
@@ -58,11 +66,18 @@ export function OwnerSelect({
       const name = res.data.lead.ownerName;
       toast(name ? t('toast.assigned', { name }) : t('toast.unassigned'));
       router.refresh();
-    });
+    } finally {
+      setBusy((n) => n - 1);
+    }
+  };
 
+  // The section above already titles it "Owner": the select only needs a name for screen readers.
   return (
-    <Field label={t('owner.label')}>
-      <Select value={ownerId ?? ''} onValueChange={change} disabled={pending} options={options} />
-    </Field>
+    <Select
+      aria-label={t('owner.label')}
+      value={ownerId ?? ''}
+      onValueChange={(v) => void change(v)}
+      options={options}
+    />
   );
 }

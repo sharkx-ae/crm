@@ -15,8 +15,8 @@ import { PageActions } from './page-actions.tsx';
 import { Skeleton } from './skeleton.tsx';
 
 describe('Icon', () => {
-  it('has the mockup set of 47 icons plus the sort arrows, every one drawable', () => {
-    expect(ICON_NAMES).toHaveLength(48);
+  it('has the mockup set plus the sort arrows and the navigation glyphs, every one drawable', () => {
+    expect(ICON_NAMES).toHaveLength(55);
     for (const name of ICON_NAMES) {
       const { container, unmount } = renderIntl(<Icon name={name} />);
       expect(container.querySelector('svg')?.childElementCount, name).toBeGreaterThan(0);
@@ -92,8 +92,8 @@ describe('Kpi', () => {
         <Kpi label="Connections to fix" value={3} hot />
       </>,
     );
-    expect(screen.getByText('12').className).not.toContain('text-sx-red');
-    expect(screen.getByText('3').className).toContain('text-sx-red');
+    expect(screen.getByText('12').classList.contains('text-sx-red')).toBe(false);
+    expect(screen.getByText('3').classList.contains('text-sx-red')).toBe(true);
     expect(screen.getByText('New today')).toBeTruthy();
   });
 
@@ -164,11 +164,9 @@ describe('Kpi', () => {
     expect([six, seven]).toHaveLength(2); // the assertions are the two declarations above
   });
 
-  it('lets the first tile be the one large figure', () => {
+  it('puts the label above a large figure', () => {
     renderIntl(<Kpi label="Leads" value={64} />);
-    expect(screen.getByText('64').parentElement?.className).toContain(
-      'first:[&>span:first-child]:text-hero',
-    );
+    expect(screen.getByText('64').className).toContain('text-hero');
   });
 });
 

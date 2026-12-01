@@ -1,12 +1,13 @@
 import type { Source } from '../../contracts/common.ts';
 import { Icon } from '../ui/icons.tsx';
-import { SOURCE_MARKS } from './source-marks.ts';
+import { SOURCE_MARKS, type SourceMarkShape } from './source-marks.ts';
 
 const TILE = 22;
 
 /** A platform's mark on an app-icon tile. Decorative: the platform's name always sits next to it. */
 export function SourceMark({ source, size = TILE }: { source: Source; size?: number }) {
-  const mark = source in SOURCE_MARKS ? SOURCE_MARKS[source as keyof typeof SOURCE_MARKS] : null;
+  const mark: SourceMarkShape | null =
+    source in SOURCE_MARKS ? SOURCE_MARKS[source as keyof typeof SOURCE_MARKS] : null;
   const style = {
     width: size,
     height: size,
@@ -18,11 +19,31 @@ export function SourceMark({ source, size = TILE }: { source: Source; size?: num
     <span
       aria-hidden="true"
       style={style}
-      className="inline-grid flex-none place-items-center shadow-[inset_0_0_0_1px_rgb(28_15_15/0.08)]"
+      className="inline-grid flex-none place-items-center overflow-hidden shadow-[inset_0_0_0_1px_rgb(28_15_15/0.08)]"
     >
       {mark ? (
-        <svg viewBox="0 0 24 24" className="size-[58%]" aria-hidden="true">
-          <path d={mark.d} fill="currentColor" />
+        <svg
+          viewBox={`0 0 ${mark.vb ?? 24} ${mark.vb ?? 24}`}
+          style={{ width: `${mark.size ?? 58}%`, height: `${mark.size ?? 58}%` }}
+          aria-hidden="true"
+        >
+          {mark.layers ? (
+            mark.layers.map((layer) => (
+              <path
+                key={layer.fill}
+                d={layer.d}
+                fill={layer.fill}
+                stroke={layer.stroke}
+                strokeWidth={layer.stroke ? 0.9 : undefined}
+                strokeLinejoin="round"
+                transform={
+                  layer.dx || layer.dy ? `translate(${layer.dx ?? 0} ${layer.dy ?? 0})` : undefined
+                }
+              />
+            ))
+          ) : (
+            <path d={mark.d} fill="currentColor" />
+          )}
         </svg>
       ) : (
         <Icon name={source === 'csv' ? 'upload' : 'globe'} size="sm" className="size-[56%]" />

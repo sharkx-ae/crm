@@ -45,8 +45,18 @@ export function TaskForm({
   const router = useRouter();
   const [title, setTitle] = useState(task?.title ?? '');
   const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? '');
-  const [due, setDue] = useState(task?.due ?? '');
+  // Date and time are two fields (a single datetime field lets a year like 9999 through); together they are the
+  // wall-clock "YYYY-MM-DDTHH:mm" the api expects.
+  const [date, setDate] = useState(task?.due?.slice(0, 10) ?? '');
+  const [time, setTime] = useState(task?.due?.slice(11, 16) ?? '');
   const [busy, setBusy] = useState(false);
+
+  // Today in the client's zone, and five years on: a new task is due today or later, and never in year 9999.
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: timezone });
+  const last = `${Number(today.slice(0, 4)) + 5}-12-31`;
+  const dateOk =
+    /^d{4}-d{2}-d{2}$/.test(date) && date <= last && (task !== undefined || date >= today);
+  const due = dateOk && /^d{2}:d{2}$/.test(time) ? `${date}T${time}` : '';
 
   const ready = title.trim().length > 0 && due !== '' && (task !== undefined || assigneeId !== '');
 
@@ -83,7 +93,8 @@ export function TaskForm({
     if (!task) {
       setTitle('');
       setAssigneeId('');
-      setDue('');
+      setDate('');
+      setTime('');
     }
     onOpenChange(false);
     router.refresh();
@@ -127,9 +138,28 @@ export function TaskForm({
             options={assignees.map((a) => ({ value: a.id, label: a.name }))}
           />
         </Field>
-        <Field label={t('due')} hint={t('dueHint', { zone: timezone })}>
-          <Input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-        </Field>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field
+            label={t('dueDate')}
+            error={date !== '' && !dateOk ? t('dueDateInvalid') : undefined}
+          >
+            <Input
+              type="date"
+              value={date}
+              min={task ? undefined : today}
+              max={last}
+              onChange={(e) => {
+                setDate(e.target.value);
+                // A date with no time yet starts the working day.
+                if (e.target.value && time === '') setTime('09:00');
+              }}
+            />
+          </Field>
+          <Field label={t('dueTime')}>
+            <Input type="time" step={60} value={time} onChange={(e) => setTime(e.target.value)} />
+          </Field>
+        </div>
+        <p className="-mt-2 text-label text-sx-muted">{t('dueHint', { zone: timezone })}</p>
       </form>
     </Modal>
   );

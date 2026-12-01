@@ -20,6 +20,7 @@ export function Card({
   return (
     <div
       {...rest}
+      data-fill={fill ? '' : undefined}
       className={cx(
         'min-w-0 rounded-card border border-sx-border bg-sx-paper shadow-sx transition-shadow duration-200',
         flush ? cx('overflow-hidden', FLUSH_CELLS) : 'p-4 rail:p-6',

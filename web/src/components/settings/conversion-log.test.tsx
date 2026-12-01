@@ -3,8 +3,8 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import conversion from '../../../messages/en/conversion.json';
 import type { ConversionEventRow } from '../../contracts/conversion.ts';
-import type { StateFilter } from './conversion-log.tsx';
 import { renderIntl } from '../../test/render.tsx';
+import type { StateFilter } from './conversion-log.tsx';
 import { ConversionLog } from './conversion-log.tsx';
 
 vi.mock('../../lib/i18n/navigation.ts', () => ({

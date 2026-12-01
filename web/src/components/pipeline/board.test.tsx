@@ -95,8 +95,14 @@ describe('pipeline board', () => {
     renderBoard('ar');
     fireEvent.keyDown(screen.getByRole('button', { name: /Drag Layla/ }), { key: 'ArrowLeft' });
     expect(moveLeadStage).toHaveBeenCalledOnce();
+    // In RTL the right arrow goes back a stage: the card is now in the second column, so it returns.
     fireEvent.keyDown(screen.getByRole('button', { name: /Drag Layla/ }), { key: 'ArrowRight' });
-    expect(moveLeadStage).toHaveBeenCalledOnce();
+    expect(moveLeadStage).toHaveBeenCalledTimes(2);
+    expect(moveLeadStage).toHaveBeenLastCalledWith({
+      projectId: P,
+      leadId: columns[0]?.cards[0]?.id,
+      stageId: columns[0]?.stage.id,
+    });
     const ids = [...document.querySelectorAll('[data-stage-id]')].map((node) =>
       node.getAttribute('data-stage-id'),
     );

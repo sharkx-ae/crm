@@ -17,7 +17,6 @@
   "table": "Leads",
   "unnamed": "Unnamed lead",
   "open": "Open {name}",
-  "statusBar": "Leads by status",
   "waitingLine": "{n} of {total} leads waiting for your review",
   "tabs": {
     "label": "Lead status",

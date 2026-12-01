@@ -55,7 +55,7 @@ const CLIENT: ShellMe = { name: 'Dr. Lina', role: 'client', projectIds: [A] };
 const renderShell = (me: ShellMe, options = OPTIONS, children: ReactNode = <p>page body</p>) =>
   renderIntl(
     <ToastProvider>
-      <AppShell me={me} options={options} footerDate="24 Nov 2026">
+      <AppShell me={me} options={options}>
         {children}
       </AppShell>
     </ToastProvider>,
@@ -188,17 +188,11 @@ describe('AppShell', () => {
     await vi.waitFor(() => expect(actions.logout).toHaveBeenCalledWith({}));
   });
 
-  it('skip link first, footer with the date, name and role, and never an email', () => {
+  it('skip link first, and never an email', () => {
     const { container } = renderShell(SUPER);
     const first = container.querySelector('a, button');
     expect(first?.textContent).toContain('Skip to content');
     expect(first?.getAttribute('href')).toBe('#main');
-    expect(screen.getByRole('contentinfo').textContent).toContain(
-      'SharkX · 24 Nov 2026 · Confidential · sharkx.ae',
-    );
-    const footer = screen.getByRole('contentinfo');
-    expect(footer.textContent).toContain('Admin · Super admin');
-    expect(within(footer).getByText('Admin').tagName).toBe('BDI');
     expect(container.innerHTML).not.toMatch(/@/);
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type { HealthState } from '../../contracts/common.ts';
 import type { ConnectionRow } from '../../contracts/hub.ts';

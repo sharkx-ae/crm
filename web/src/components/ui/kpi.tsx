@@ -11,17 +11,16 @@ import { cx } from '../../lib/cx.ts';
 // Brand rule: at most six KPI tiles above the fold (KpiStrip's type enforces it; at runtime a seventh is dropped).
 export const MAX_KPI_TILES = 6;
 
-// Under 900px the strip is a two-column grid (first tile across, a lone last tile across); from 900px it is one
-// continuous row separated by hairlines. The first tile is the one large figure (34px, others 22px).
+// Each metric is its own stat card: two across under 900px (a lone last card across), one row of equal cards from
+// 900px. Each shows a small caps label over a large figure.
 const TILE = [
-  'flex min-w-0 flex-col gap-0.5 border-b border-sx-border py-3.5 pe-3',
-  'first:col-span-full last:even:col-span-full',
-  'rail:min-w-[150px] rail:flex-1 rail:border-b-0 rail:border-s rail:px-7 rail:py-0',
-  'rail:first:flex-[1.2] rail:first:border-s-0 rail:first:ps-0',
-  'first:[&>span:first-child]:text-hero first:[&>span:first-child]:leading-[1.1]',
+  'flex min-w-0 flex-col gap-1.5 rounded-card border border-sx-border border-t-[3px] bg-sx-paper px-4 pt-3.5 pb-4 shadow-sx',
+  // The top edge takes turns through the red shades and ink.
+  'border-t-sx-red nth-[3n+2]:border-t-sx-red-strong nth-[3n]:border-t-sx-red-deep',
+  'last:odd:col-span-full rail:last:odd:col-span-1',
 ].join(' ');
 
-/** One metric: the figure first, then its muted label. `hot` turns the figure red (something needs attention). */
+/** One metric: its small caps label, then the figure. `hot` turns the figure red (something needs attention). */
 export function Kpi({
   label,
   value,
@@ -33,12 +32,17 @@ export function Kpi({
 }) {
   return (
     <div className={TILE}>
+      <span className="whitespace-nowrap font-label text-label uppercase tracking-wide text-sx-muted">
+        {label}
+      </span>
       <span
-        className={cx('font-heading text-figure leading-tight tabular-nums', hot && 'text-sx-red')}
+        className={cx(
+          'font-heading text-hero leading-none tabular-nums nth-[3n+1]:text-sx-red nth-[3n+2]:text-sx-red-strong nth-[3n]:text-sx-red-deep',
+          hot && 'text-sx-red',
+        )}
       >
         {value}
       </span>
-      <span className="font-label text-label text-sx-muted">{label}</span>
     </div>
   );
 }
@@ -64,12 +68,12 @@ function flatten(nodes: ReactNode, path = ''): ReactElement[] {
   });
 }
 
-/** A continuous row of metrics on the canvas, no boxes. */
+/** A row of separate stat cards. */
 export function KpiStrip({ children }: { children: KpiTiles }) {
   // The type already forbids more than six; this is the backstop for what the type cannot see (a spread array).
   const tiles = flatten(children).slice(0, MAX_KPI_TILES);
   return (
-    <div className="grid grid-cols-2 rail:flex rail:flex-wrap rail:items-end rail:gap-y-4">
+    <div className="grid grid-cols-2 gap-3 rail:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">
       {tiles}
     </div>
   );

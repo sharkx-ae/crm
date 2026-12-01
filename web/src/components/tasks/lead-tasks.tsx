@@ -10,8 +10,8 @@ import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { EditTask } from './task-edit-button.tsx';
-import { useTaskOverlay } from './task-overlay.ts';
 import { TaskForm } from './task-form.tsx';
+import { useTaskOverlay } from './task-overlay.ts';
 import { DoneBadge, MarkDone } from './task-row-action.tsx';
 
 /** The lead drawer's Tasks section (staff only: the client shape of the lead has no tasks at all). */

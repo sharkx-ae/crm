@@ -40,29 +40,35 @@ const staffProject: NavGroup[] = [
   {
     labelKey: 'group.workspace',
     items: [
-      item('overview', 'grid'),
+      item('overview', 'dashboard'),
       item('inbox', 'chat'),
-      item('leads', 'target'),
-      item('contacts', 'users'),
+      item('leads', 'userplus'),
+      item('contacts', 'contacts'),
       item('pipeline', 'board'),
-      item('tasks', 'check'),
+      item('tasks', 'tasks'),
       item('reports', 'chart'),
     ],
   },
-  { labelKey: 'group.setup', items: [item('integrations', 'plug'), item('settings', 'cog')] },
+  { labelKey: 'group.setup', items: [item('integrations', 'plug'), item('settings', 'sliders')] },
 ];
 
 export const NAV: Record<Role, RoleNav> = {
   super_admin: {
     agency: [
-      { labelKey: 'group.agency', items: [item('clients', 'home'), item('connections', 'link')] },
-      { labelKey: 'group.admin', items: [item('team', 'user'), item('audit', 'shield')] },
+      {
+        labelKey: 'group.agency',
+        items: [item('clients', 'briefcase'), item('connections', 'link')],
+      },
+      { labelKey: 'group.admin', items: [item('team', 'users'), item('audit', 'shieldcheck')] },
     ],
     project: staffProject,
   },
   manager: {
     agency: [
-      { labelKey: 'group.agency', items: [item('clients', 'home'), item('connections', 'link')] },
+      {
+        labelKey: 'group.agency',
+        items: [item('clients', 'briefcase'), item('connections', 'link')],
+      },
     ],
     project: staffProject,
   },
@@ -71,8 +77,8 @@ export const NAV: Record<Role, RoleNav> = {
     project: [
       {
         items: [
-          item('overview', 'grid'),
-          item('leads', 'target'),
+          item('overview', 'dashboard'),
+          item('leads', 'userplus'),
           item('inbox', 'chat', 'navClient.inbox'),
           item('reports', 'chart'),
           item('integrations', 'plug', 'navClient.integrations'),

@@ -20,20 +20,38 @@ export function SearchField({
 }) {
   return (
     <label
+      // Anywhere in the box puts the caret in the input (the box is taller than the line of text).
+      onMouseDown={(e) => {
+        if (e.target instanceof HTMLInputElement) return;
+        e.preventDefault();
+        e.currentTarget.querySelector('input')?.focus();
+      }}
       className={cx(
-        'flex h-9 min-w-[200px] max-w-[340px] flex-1 items-center gap-2.5 rounded-field border border-sx-line bg-sx-paper ps-3 pe-3 text-sx-muted transition-colors duration-150 focus-within:border-sx-black hover:border-sx-black has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-sx-red',
+        'flex h-9 cursor-text min-w-[200px] max-w-[340px] flex-1 items-center gap-2.5 rounded-field border border-sx-line bg-sx-paper ps-3 pe-3 text-sx-muted transition-colors duration-150 focus-within:border-sx-black hover:border-sx-black has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-sx-red',
         className,
       )}
     >
       <Icon name="search" size="sm" />
       <span className="sr-only">{label}</span>
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="min-w-0 flex-1 border-0 bg-transparent text-sx-black outline-none placeholder:text-sx-muted"
-      />
+      {/* The hint is drawn by us, over an input whose own placeholder is transparent: a click always lands in the input
+          and the caret always starts at the beginning, whatever the browser does with placeholder text. */}
+      <span className="relative flex h-full min-w-0 flex-1 items-center">
+        <input
+          type="search"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          autoComplete="off"
+          spellCheck={false}
+          className="peer h-full w-full min-w-0 border-0 bg-transparent text-sx-black outline-none placeholder:text-transparent"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 start-0 flex items-center truncate text-sx-muted peer-not-placeholder-shown:hidden"
+        >
+          {placeholder}
+        </span>
+      </span>
     </label>
   );
 }

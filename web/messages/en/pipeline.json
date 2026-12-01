@@ -5,10 +5,7 @@
     "more": "+{n} more",
     "unnamed": "Unnamed lead",
     "unassigned": "Unassigned",
-    "moveTo": "Move to",
-    "moveToFor": "Move {name} to another stage",
-    "moveToStage": "Move to stage",
-    "hint": "Drag a card to another stage, or use Move to. Moving a lead does not change its qualification.",
+    "hint": "Drag a card to another stage. Moving a lead does not change its qualification.",
     "moved": "Moved to {stage}. Status unchanged.",
     "grab": "Drag {name}, or press the arrow toward the next stage"
   },

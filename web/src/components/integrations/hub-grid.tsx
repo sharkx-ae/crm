@@ -7,13 +7,13 @@ import type { HubCard, HubPlatform, StartConnectResponse } from '../../contracts
 import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
 import { startConnect } from '../../lib/actions/hub.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
+import { SourceMark } from '../leads/source-badge.tsx';
 import { useProject } from '../shell/project-context.tsx';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
-import { SourceMark } from '../leads/source-badge.tsx';
 import { WaNumberList } from './wa-number-list.tsx';
 import { ConnectWizard, useIntegrationError } from './wizard.tsx';
 

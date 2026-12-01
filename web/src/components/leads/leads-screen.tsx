@@ -12,7 +12,6 @@ import { Pagination } from '../ui/pagination.tsx';
 import { type TabKeyTone, Tabs, TabsList, TabsPanel, TabsTrigger } from '../ui/tabs.tsx';
 import { LeadsTable } from './leads-table.tsx';
 import { LeadsToolbar } from './leads-toolbar.tsx';
-import { StatusBar } from './status-bar.tsx';
 
 type Tab = { value: LeadTab; label: string; count: number; tone?: TabKeyTone; hot?: boolean };
 
@@ -41,7 +40,6 @@ export function LeadsScreen({
   actions?: ReactNode;
 }) {
   const t = useTranslations('leads');
-  const tStatus = useTranslations('common.status');
   const format = useProjectFormat();
   const staff = data.view === 'staff';
   const c = data.counts;
@@ -65,35 +63,26 @@ export function LeadsScreen({
   const nothingYet = c.all === 0 && !filtered;
 
   return (
-    <Card flush fill>
-      <StatusBar
-        label={t('statusBar')}
-        segments={[
-          { key: 'new', count: c.unreviewed, label: tStatus('new') },
-          { key: 'mql', count: c.mql, label: tStatus('mql') },
-          { key: 'sql', count: c.sql, label: tStatus('sql') },
-          { key: 'nq', count: c.not_qualified, label: tStatus('not_qualified') },
-        ]}
-      />
-      <Tabs
-        value={filters.tab}
-        onValueChange={(tab) => onChange({ tab: tab as LeadTab })}
-        variant="ribbon"
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <TabsList label={t('tabs.label')}>
-          {tabs.map((tab) => (
-            <TabsTrigger
-              key={tab.value}
-              value={tab.value}
-              count={format.number(tab.count)}
-              keyTone={tab.tone}
-              hot={tab.hot}
-            >
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+    <Tabs
+      value={filters.tab}
+      onValueChange={(tab) => onChange({ tab: tab as LeadTab })}
+      variant="cards"
+      className="flex min-h-0 flex-1 flex-col gap-4"
+    >
+      <TabsList label={t('tabs.label')}>
+        {tabs.map((tab) => (
+          <TabsTrigger
+            key={tab.value}
+            value={tab.value}
+            count={format.number(tab.count)}
+            keyTone={tab.tone}
+            hot={tab.hot}
+          >
+            {tab.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <Card flush fill>
         <LeadsToolbar
           filters={filters}
           sources={data.sources}
@@ -127,17 +116,17 @@ export function LeadsScreen({
             />
           )}
         </TabsPanel>
-      </Tabs>
-      {data.rows.length > 0 ? (
-        <Pagination
-          page={filters.page}
-          size={filters.size}
-          total={data.total}
-          shown={data.rows.length}
-          hrefFor={pageHref}
-          onSizeChange={(size) => onChange({ size: size as LeadFilters['size'] })}
-        />
-      ) : null}
-    </Card>
+        {data.rows.length > 0 ? (
+          <Pagination
+            page={filters.page}
+            size={filters.size}
+            total={data.total}
+            shown={data.rows.length}
+            hrefFor={pageHref}
+            onSizeChange={(size) => onChange({ size: size as LeadFilters['size'] })}
+          />
+        ) : null}
+      </Card>
+    </Tabs>
   );
 }

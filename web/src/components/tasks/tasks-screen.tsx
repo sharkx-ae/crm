@@ -2,23 +2,23 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { Task } from '../../contracts/tasks.ts';
-import type { TasksResponse } from '../../contracts/tasks.ts';
+import type { Task, TasksResponse } from '../../contracts/tasks.ts';
 import type { TaskStatus } from '../../lib/data/tasks.ts';
-import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { Link, usePathname, useRouter } from '../../lib/i18n/navigation.ts';
+import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
+import { useLocalTable } from '../../lib/use-local-table.ts';
 import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
 import { PageActions } from '../ui/page-actions.tsx';
-import { useLocalTable } from '../../lib/use-local-table.ts';
+import { Pagination } from '../ui/pagination.tsx';
 import { SortTh, Table, Td, Th } from '../ui/table.tsx';
 import { Tabs, TabsList, TabsPanel, TabsTrigger } from '../ui/tabs.tsx';
 import { EditTask } from './task-edit-button.tsx';
-import { useTaskOverlay } from './task-overlay.ts';
 import { TaskForm } from './task-form.tsx';
+import { useTaskOverlay } from './task-overlay.ts';
 import { MarkDone } from './task-row-action.tsx';
 
 type SortKey = 'task' | 'lead' | 'owner' | 'date' | 'time';
@@ -84,101 +84,111 @@ export function TasksScreen({
             body={status === 'open' ? t('emptyOpenBody') : undefined}
           />
         ) : (
-          <Table aria-label={t('label')}>
-            <thead>
-              <tr>
-                {(
-                  [
-                    ['task', t('col.task')],
-                    ['lead', t('col.lead')],
-                    ['owner', t('col.owner')],
-                    ['date', t('col.dueDate')],
-                    ['time', t('col.dueTime')],
-                  ] as const
-                ).map(([key, label]) => (
-                  <SortTh
-                    key={key}
-                    sortKey={key}
-                    active={table.sort.sort}
-                    dir={table.sort.dir}
-                    onSort={table.onSort}
-                    label={tUi('sortBy', { column: label })}
-                  >
-                    {label}
-                  </SortTh>
-                ))}
-                {status === 'done' ? <Th>{t('col.completed')}</Th> : null}
-                {status === 'open' ? <Th>{t('col.action')}</Th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {table.view.map((task) => (
-                <tr key={task.id}>
-                  <Td strong>
-                    <UserText>{task.title}</UserText>
-                  </Td>
-                  <Td>
-                    {task.leadId ? (
-                      <Link
-                        href={`/p/${projectId}/leads?lead=${task.leadId}`}
-                        className="underline-offset-2 hover:underline"
-                      >
-                        <UserText>{task.leadName ?? '—'}</UserText>
-                      </Link>
-                    ) : (
-                      <span className="text-sx-muted">{t('noLead')}</span>
-                    )}
-                  </Td>
-                  <Td>
-                    {task.assigneeName ? (
-                      <UserText>{task.assigneeName}</UserText>
-                    ) : (
-                      <span className="text-sx-muted">{t('unassigned')}</span>
-                    )}
-                  </Td>
-                  <Td>
-                    <span className="inline-flex flex-wrap items-center gap-2">
-                      <span>{task.dueAt ? format.date(task.dueAt) : t('noDue')}</span>
-                      {task.overdue ? <Chip tone="bad">{t('overdue')}</Chip> : null}
-                    </span>
-                  </Td>
-                  <Td>
-                    {task.dueAt ? (
-                      format.time(task.dueAt)
-                    ) : (
-                      <span className="text-sx-muted">—</span>
-                    )}
-                  </Td>
-                  {status === 'done' ? (
-                    <Td>
-                      <span className="text-sx-muted">
-                        {task.doneAt ? format.dateTime(task.doneAt) : '—'}
-                      </span>
-                    </Td>
-                  ) : null}
-                  {status === 'open' ? (
-                    <Td>
-                      <span className="inline-flex gap-2">
-                        <MarkDone
-                          projectId={projectId}
-                          taskId={task.id}
-                          title={task.title}
-                          onDone={shown.updated}
-                        />
-                        <EditTask
-                          projectId={projectId}
-                          task={task}
-                          assignees={data.assignees}
-                          timezone={data.timezone}
-                          onSaved={(saved) => shown.updated(saved)}
-                        />
-                      </span>
-                    </Td>
-                  ) : null}
+          <>
+            <Table aria-label={t('label')}>
+              <thead>
+                <tr>
+                  {(
+                    [
+                      ['task', t('col.task')],
+                      ['lead', t('col.lead')],
+                      ['owner', t('col.owner')],
+                      ['date', t('col.dueDate')],
+                      ['time', t('col.dueTime')],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <SortTh
+                      key={key}
+                      sortKey={key}
+                      active={table.sort.sort}
+                      dir={table.sort.dir}
+                      onSort={table.onSort}
+                      label={tUi('sortBy', { column: label })}
+                    >
+                      {label}
+                    </SortTh>
+                  ))}
+                  {status === 'done' ? <Th>{t('col.completed')}</Th> : null}
+                  {status === 'open' ? <Th>{t('col.action')}</Th> : null}
                 </tr>
-              ))}
-            </tbody>
-          </Table>
+              </thead>
+              <tbody>
+                {table.view.map((task) => (
+                  <tr key={task.id}>
+                    <Td strong>
+                      <UserText>{task.title}</UserText>
+                    </Td>
+                    <Td>
+                      {task.leadId ? (
+                        <Link
+                          href={`/p/${projectId}/leads?lead=${task.leadId}`}
+                          className="underline-offset-2 hover:underline"
+                        >
+                          <UserText>{task.leadName ?? '—'}</UserText>
+                        </Link>
+                      ) : (
+                        <span className="text-sx-muted">{t('noLead')}</span>
+                      )}
+                    </Td>
+                    <Td>
+                      {task.assigneeName ? (
+                        <UserText>{task.assigneeName}</UserText>
+                      ) : (
+                        <span className="text-sx-muted">{t('unassigned')}</span>
+                      )}
+                    </Td>
+                    <Td>
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <span>{task.dueAt ? format.date(task.dueAt) : t('noDue')}</span>
+                        {task.overdue ? <Chip tone="bad">{t('overdue')}</Chip> : null}
+                      </span>
+                    </Td>
+                    <Td>
+                      {task.dueAt ? (
+                        format.time(task.dueAt)
+                      ) : (
+                        <span className="text-sx-muted">—</span>
+                      )}
+                    </Td>
+                    {status === 'done' ? (
+                      <Td>
+                        <span className="text-sx-muted">
+                          {task.doneAt ? format.dateTime(task.doneAt) : '—'}
+                        </span>
+                      </Td>
+                    ) : null}
+                    {status === 'open' ? (
+                      <Td>
+                        <span className="inline-flex gap-2">
+                          <MarkDone
+                            projectId={projectId}
+                            taskId={task.id}
+                            title={task.title}
+                            onDone={shown.updated}
+                          />
+                          <EditTask
+                            projectId={projectId}
+                            task={task}
+                            assignees={data.assignees}
+                            timezone={data.timezone}
+                            onSaved={(saved) => shown.updated(saved)}
+                          />
+                        </span>
+                      </Td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+            <Pagination
+              page={table.page}
+              size={table.size}
+              total={table.total}
+              shown={table.view.length}
+              onPageChange={table.onPageChange}
+              onSizeChange={table.onSizeChange}
+            />
+          </>
         )}
       </Card>
       <p className="text-label text-sx-muted">{t('zone', { zone: data.timezone })}</p>
