@@ -14,6 +14,7 @@ export function Menu({
   children,
   align = 'end',
   label,
+  onOpenChange,
 }: {
   /** One element (a button): it receives the open/close behaviour and the aria attributes. */
   trigger: ReactElement;
@@ -21,9 +22,10 @@ export function Menu({
   align?: 'start' | 'center' | 'end';
   /** Accessible name of the menu itself (the trigger already has its own). */
   label?: string;
+  onOpenChange?: (open: boolean) => void;
 }) {
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align={align} sideOffset={6} aria-label={label} className={SURFACE}>
