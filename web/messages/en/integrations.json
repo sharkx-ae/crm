@@ -98,7 +98,10 @@
     "lastDataLabel": "Last lead",
     "noDataShort": "No leads yet",
     "account": "Account",
-    "testMode": "Test mode"
+    "testMode": "Test mode",
+    "continue": "Continue",
+    "change": "Change",
+    "unfinished": "Setup not finished"
   },
   "release": {
     "live": "Live",
@@ -292,6 +295,7 @@
       "saveCustomer": "We could not save the customer ID.",
       "loadFields": "We could not load the forms to check.",
       "saveFields": "We could not save the fields for {form}."
-    }
+    },
+    "signedIn": "Signed in. Select Continue on the card to finish setting up."
   }
 }

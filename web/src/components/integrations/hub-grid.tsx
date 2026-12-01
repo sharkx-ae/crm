@@ -6,6 +6,7 @@ import type { HealthState } from '../../contracts/common.ts';
 import type { HubCard, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
 import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
 import { startConnect } from '../../lib/actions/hub.ts';
+import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { SourceMark } from '../leads/source-badge.tsx';
 import { useProject } from '../shell/project-context.tsx';
@@ -57,6 +58,34 @@ const rank = (platform: HubPlatform) => {
  */
 const inTestMode = (card: HubCard) => card.release === 'fixture' && !MASK[card.platform];
 
+/**
+ * A Meta or Google sign-in that came back but whose setup was not finished (Page, forms or fields still to do).
+ * It is remembered in this browser, per client, until the wizard reaches Done, and the card then offers Continue.
+ * Nothing opens by itself: coming back to the tab must not throw a dialog at the person.
+ */
+const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
+const pendingKey = (projectId: string, platform: HubPlatform) =>
+  `sharkx:connect-pending:${projectId}:${platform}`;
+const PENDING_PLATFORMS: HubPlatform[] = ['meta', 'google'];
+function readPending(projectId: string): HubPlatform[] {
+  try {
+    return PENDING_PLATFORMS.filter((platform) => {
+      const at = Number(window.localStorage.getItem(pendingKey(projectId, platform)));
+      return at > 0 && Date.now() - at < PENDING_TTL_MS;
+    });
+  } catch {
+    return [];
+  }
+}
+function writePending(projectId: string, platform: HubPlatform, on: boolean) {
+  try {
+    if (on) window.localStorage.setItem(pendingKey(projectId, platform), String(Date.now()));
+    else window.localStorage.removeItem(pendingKey(projectId, platform));
+  } catch {
+    // Storage can be off (private mode): the card then simply offers Connect again.
+  }
+}
+
 type Meta = { appId: string; configId: string; graphVersion: string };
 
 export function HubGrid({
@@ -75,7 +104,7 @@ export function HubGrid({
   meta: Meta | null;
   nonce?: string;
   scriptOrigin: string;
-  /** Back from Facebook or Google sign-in: reopen that wizard at its choose step. */
+  /** Back from Facebook or Google sign-in: the card offers Continue (nothing opens by itself). */
   resume?: LeadSource | null;
   /** Why the sign-in did not finish (`?error=` from the callback). */
   error?: string | null;
@@ -85,14 +114,28 @@ export function HubGrid({
   const { timezone } = useProject();
   const toast = useIntegrationError();
   const { toast: note } = useToast();
-  const [open, setOpen] = useState<HubPlatform | null>(resume);
-  const [resumed, setResumed] = useState(resume !== null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const [open, setOpen] = useState<HubPlatform | null>(null);
+  const [resumed, setResumed] = useState(false);
+  const [pending, setPending] = useState<HubPlatform[]>([]);
   const [started, setStarted] = useState<StartConnectResponse | null>(null);
   // The Connect button that opened the dialog gets the focus back on close. The button is disabled while the
   // connect starts, and a disabled button can drop focus, so it is remembered here and not read at open time.
   const opener = useRef<HTMLElement | null>(null);
   const [starting, setStarting] = useState<HubPlatform | null>(null);
   const shownError = useRef<string | null>(null);
+  // Read what was left unfinished, and take in a sign-in that has just come back (then clean the address, so a
+  // reload or a return to this tab does not repeat it).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per arriving page
+  useEffect(() => {
+    if (resume) {
+      writePending(projectId, resume, true);
+      note(t('source.signedIn'));
+      router.replace(pathname);
+    }
+    setPending(readPending(projectId));
+  }, []);
   useEffect(() => {
     if (!error || shownError.current === error) return;
     shownError.current = error; // once per arriving url, whatever re-renders follow
@@ -102,20 +145,32 @@ export function HubGrid({
     () => [...cards].sort((a, b) => rank(a.platform) - rank(b.platform)),
     [cards],
   );
-  const primary = ordered.findIndex((card) => card.connectEnabled && !MASK[card.platform]);
   const begin = (platform: HubPlatform, from?: HTMLElement) => {
     if (starting) return;
     if (from) opener.current = from;
+    // A new connect starts from the sign-in again, so an unfinished one is let go.
+    writePending(projectId, platform, false);
+    setPending(readPending(projectId));
+    // The dialog opens at once with its own loading skeleton; only that block waits, not the page.
+    setStarted(null);
+    setResumed(false);
+    setOpen(platform);
     setStarting(platform);
     void startConnect({ projectId, platform }).then((res) => {
       setStarting(null);
       if (!res.ok) {
+        setOpen(null);
         toast(res.error);
         return;
       }
       setStarted(res.data);
-      setOpen(platform);
     });
+  };
+  const carryOn = (platform: HubPlatform, from: HTMLElement) => {
+    opener.current = from;
+    setStarted(null);
+    setResumed(true);
+    setOpen(platform);
   };
 
   return (
@@ -127,6 +182,19 @@ export function HubGrid({
           const mask = MASK[card.platform];
           const explain = awaiting && card.status === 'not_connected' && !mask;
           const testMode = inTestMode(card);
+          const unfinished = pending.includes(card.platform) && !mask;
+          // Connect and Continue are the red buttons; everything else on a card is the outlined one.
+          const red = unfinished || card.status === 'not_connected';
+          const label = unfinished
+            ? t('hub.continue')
+            : card.status === 'not_connected'
+              ? t('hub.connect')
+              : card.platform === 'website'
+                ? t('hub.addNew')
+                : (card.platform === 'meta' || card.platform === 'google') &&
+                    card.status === 'connected'
+                  ? t('hub.change')
+                  : t('hub.reconnect');
           return (
             <li key={card.platform}>
               <Card className="relative flex h-full flex-col gap-4 overflow-hidden">
@@ -167,7 +235,10 @@ export function HubGrid({
                   inert={mask ? true : undefined}
                 >
                   <Chip tone={HEALTH[card.status]}>{t(`health.${card.status}`)}</Chip>
-                  {explain ? null : <Chip tone="tag">{t(`release.${card.release}`)}</Chip>}
+                  {unfinished ? <Chip tone="warn">{t('hub.unfinished')}</Chip> : null}
+                  {explain || card.release === 'fixture' ? null : (
+                    <Chip tone="tag">{t(`release.${card.release}`)}</Chip>
+                  )}
                 </span>
                 <dl
                   inert={mask ? true : undefined}
@@ -200,16 +271,16 @@ export function HubGrid({
                 ) : null}
                 <div className="mt-auto flex justify-end">
                   <Button
-                    variant={index === primary ? 'primary' : 'secondary'}
-                    loading={starting === card.platform}
+                    variant={red ? 'primary' : 'secondary'}
+                    loading={starting === card.platform && !open}
                     disabled={!card.connectEnabled || Boolean(mask) || starting !== null}
-                    onClick={(e) => begin(card.platform, e.currentTarget)}
+                    onClick={(e) =>
+                      unfinished
+                        ? carryOn(card.platform, e.currentTarget)
+                        : begin(card.platform, e.currentTarget)
+                    }
                   >
-                    {card.status === 'not_connected'
-                      ? t('hub.connect')
-                      : card.platform === 'website'
-                        ? t('hub.addNew')
-                        : t('hub.reconnect')}
+                    {label}
                   </Button>
                 </div>
               </Card>
@@ -235,6 +306,11 @@ export function HubGrid({
           scriptOrigin={scriptOrigin}
           numbers={numbers.numbers}
           started={started}
+          loading={starting === open}
+          onFinished={() => {
+            writePending(projectId, open, false);
+            setPending(readPending(projectId));
+          }}
           {...(resumed ? { initialSteps: [...LEAD_SOURCE_STEPS], initialIndex: 1 } : {})}
         />
       ) : null}
