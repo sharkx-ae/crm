@@ -12,7 +12,7 @@ Google Search, YouTube and Demand Gen lead forms deliver leads into the CRM.
 - [ ] Health and reconnect as F5; fixture-tested, live with real forms.
 
 ## Data model / API / job changes
-- Google adapter: descriptor oauth → select (account, forms) → mapping. One OAuth grant also requests the Data Manager scope used in F11b.
+- Google adapter: descriptor oauth → select (account, forms) → mapping. The dialog shows three stages: Sign in, Add customer ID (10 digits, checked before Save), Check fields (see F14b). One OAuth grant also requests the Data Manager scope used in F11b.
 - Per-form webhook URL + key shown in the wizard; `POST /api/webhooks/google` verifies key → `webhook_events` → `ingestLead` (gclid in attribution).
 - integrations + lead_forms rows as F5.
 

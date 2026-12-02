@@ -8,7 +8,7 @@ A release candidate runs on staging, backups are proven, handover material exist
 - [ ] Staging auto-deploys from `master`; production is promoted by merging `master` into `main`.
 - [ ] Backups on; restore drill passed before production.
 - [ ] Handover: runbook, env/secrets list, reconnect guide, team training session.
-- [ ] Day 21 scripted demo (PRD steps 1–10), each integration labelled Live or Fixture-verified.
+- [ ] Day 21 scripted demo (PRD steps 1–10), each integration labelled Live, or carrying the Test mode ribbon on the hub while it runs on test data.
 - [ ] Gates: CI green; isolation and security suite pass; no open P1/P2 bugs; seed loaded; restore drill done.
 
 ## Data model / API / job changes

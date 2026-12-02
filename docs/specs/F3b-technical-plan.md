@@ -582,7 +582,7 @@ Record (scrub phones, names, texts to fake values; keep keys, nesting, ids' shap
 10. Inspect with SELECT: one `wa_messages` row per wamid, conversation counts, `sync_state` transitions in `audit_log` (`wa_number.sync_changed`), no lead from history (Q1), `webhook_events.error` values, no unprocessed rows after 15 minutes.
 11. Clean up as F3a §9.5 step 15 (delete test clients; the 24 h sync window is single-use, so schedule this with the pilot number after the test number run).
 
-Until this is done the hub keeps the WhatsApp card labelled "Fixture-verified" (existing F14b badge), and F3b's tracker items stay below 100 % for the live parts.
+Until this is done the WhatsApp registry entry stays `release: fixture` (the F14b hub shows the card behind the "Under development" mask), and F3b's tracker items stay below 100 % for the live parts.
 
 ---
 
@@ -629,7 +629,7 @@ listNumbersWithHealth(session, projectId) → waNumber[]   // existing listWaNum
 | T13 | `docs: F3b contracts, sync design, spec deviations` (CONTRACTS change line + §3/§4/§5, ARCHITECTURE §5 jobs table and §7 WhatsApp paragraph, F3b spec: cursor wording (Q8), 24 h meaning, history creates no leads; F14a spec note on double-notify; `worker/registry.ts` stale `F3e` comment fixed) | code complete: `track.js F3.3 --pct 90`, `F3.4 --pct 90`, `F3.5 --status done --pct 100` (fixture-verified), `F3.8 --pct 90 --note "live parts need real connect"` |
 | T14 | manual first real connect (§10) → `recorded-*` fixtures + assumptions ledger updated | spec acceptance bullets 1, 2, 4 on real Meta; then `--status done --pct 100` for F3.3, F3.4, F3.8 |
 
-Acceptance mapping (spec bullets → steps), ticked 28 Nov 2026 on fixtures only. Nothing here was checked against a real Meta account. The hub label stays "Fixture-verified".
+Acceptance mapping (spec bullets → steps), ticked 28 Nov 2026 on fixtures only. Nothing here was checked against a real Meta account. The registry stays `release: fixture` (the hub shows no Live label for WhatsApp).
 
 - [x] Unknown number creates contact + lead; a known number attaches to the open lead; history and a business-first chat create no lead (T5). F3.5 done.
 - [x] Both sides live, and a duplicate delivery does not duplicate the message (T5, T6). Real traffic is T14.

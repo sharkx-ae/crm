@@ -17,7 +17,7 @@ SHARKX tests every feature on live accounts, signs off milestones, and the CRM g
 F15c.
 
 ## Edge cases
-- Platform access still missing → integration stays Fixture-verified, logged under SOW T&C 4.
+- Platform access still missing → integration stays in Test mode (`release: fixture`, ribbon on the hub), logged under SOW T&C 4.
 - Arabic/French reviewer feedback → string-only fixes allowed; no feature changes.
 - Bug found in UAT → fixed on `master`, re-verified on staging, then promoted to `main`.
 

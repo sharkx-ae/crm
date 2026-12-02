@@ -71,6 +71,17 @@ Conversion feedback (F11a Meta, F11b Google) needs no other variable: the per-cl
 
 **Release gate:** staging boots from `master` with the table above (Meta and Google unset), web `/api/health` is ok, one real sign-in with a code email works, the worker log shows the queues registered; then open the `master` → `main` PR.
 
+## Demo data for one client (Railway database)
+
+Railway's Postgres has no public address, so `pnpm db:seed` cannot be run from a laptop against it, and it must never be (it resets). For a demo on one real client, use the generated SQL: it only adds rows for the one client named inside, it never resets or changes users, and it queues nothing (no Meta or Google conversion event, nothing sent to WhatsApp).
+
+1. `railway connect Postgres` (opens psql through Railway).
+2. `\i api/sql/falcon-demo-apply.sql`. About 255 leads for Falcon Properties over the last 30 Dubai days (0 to 18 a day, six days near 15), about 580 WhatsApp messages, 5 follow-up tasks. It stops at the first error and rolls everything back.
+3. Re-run it any time: it first deletes its own earlier rows (every lead id starts with `demo-falcon-`), then adds the new ones. Timestamps are relative to the moment it runs, so run it shortly before a demo.
+4. `\i api/sql/falcon-demo-remove.sql` deletes exactly those rows (and the demo WhatsApp number it created, if the client had none).
+
+Notes: leads are shared round robin among the active managers, so real staff names show as owners; people are made up (`@example.com` emails, `555` phone blocks), and a demo phone that a real contact already has is moved to another block. Regenerate the files with `node src/db/seed-falcon-demo.ts --sql > api/sql/falcon-demo-apply.sql` (and `--sql-remove`), writing them with a plain redirect: a byte-order mark makes psql fail on the first line.
+
 ## Where secrets live
 - Railway variables, per environment and per service. This is the only source for staging/production.
 - GitHub Actions: CI uses dummy, non-secret values in `ci.yml`. Repository secrets only if CI ever needs a real one.
@@ -139,7 +150,7 @@ Plan: [F5-F6-technical-plan](specs/F5-F6-technical-plan.md). **The release is sa
 1. Use cases / products: add Facebook Login (and keep WhatsApp). Facebook Login → Settings → **Valid OAuth Redirect URIs**: `<APP_URL>/api/oauth/meta/callback`.
 2. Webhooks → object **Page** → callback `<API_PUBLIC_URL>/webhooks/meta` (the same callback WhatsApp uses: one per app) with `META_WEBHOOK_VERIFY_TOKEN` → subscribe the field **`leadgen`**.
 3. Permissions to request in **App Review** (screen recording per permission): `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement` (add `business_management` only if the Review asks for it). Business verification must be complete.
-4. Until approved the app is in dev mode: only people with a role on the app can connect, and the hub badge stays **Fixture-verified**.
+4. Until approved the app is in dev mode: only people with a role on the app can connect, and the connector keeps its **Test mode** ribbon on the hub.
 5. Test: Facebook's **Lead Ads Testing Tool** on a Page with a lead form. The lead must appear in the CRM in ≤30 s and be flagged as a test lead. Confirm the real marker text and Graph error codes marked ⚑ in the plan, then re-record `api/tests/fixtures/meta/`.
 6. Go live: app mode **Live**, then change `release` to `'live'` for `meta` in `api/src/modules/integrations/hub/registry.ts`.
 

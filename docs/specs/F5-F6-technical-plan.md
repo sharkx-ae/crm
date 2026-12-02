@@ -11,7 +11,7 @@ Both features have the same shape in the PRD: *"verified with fixtures and the p
 
 | | **Phase 1 · Build and prove (no outside gate)** | **Phase 2 · Go live (needs access we do not own yet)** |
 |---|---|---|
-| Goal | Everything works end to end on recorded payloads and each platform's own test tool. Hub badge: **Fixture-verified**. | Real forms deliver real leads for real clients. Hub badge: **Live**. |
+| Goal | Everything works end to end on recorded payloads and each platform's own test tool. Hub card: **Test mode** ribbon (`release: fixture`). | Real forms deliver real leads for real clients. Hub badge: **Live**. |
 | Meta (F5) | OAuth connect, Page + form pick, signed `leadgen` webhook → Graph retrieve → `ingestLead`, token sealing, expiry warning, reconnect. Runs against the app in **dev mode** with the Lead Ads Testing Tool, and against fixtures. Only people with a role on the Meta app can connect. | App Review approved for the lead permissions, app switched to **Live**, then any Page admin of any client can connect. Prove with one real ad. |
 | Google (F6) | Google OAuth, webhook receiver with key check, form discovery, mapping, health, reconnect. Runs on fixtures and on Google's "Send test data" button. | A real Google Ads lead form on a real client account (Search, YouTube, Demand Gen) and, if SHARKX supplies it, a developer token for account/form listing (§8, decision D-G1). |
 | Access needed | None beyond our own Meta app (F3a) and a Google Cloud OAuth client. | Meta App Review (lead retrieval), SHARKX business verification, a client's Page admin, a Google Ads admin on the client account. |
@@ -142,7 +142,7 @@ Meta facts below are from Meta's public docs as I know them; **items marked ⚑ 
 2. SHARKX business verification done (already a F3a dependency).
 3. Switch the app to Live; set `release: 'live'` in the registry.
 4. Prove with one real ad on one client, then confirm the expiry warning on a staging token with a forged near date.
-Until approval the hub badge stays **Fixture-verified** and a connect attempt by a non-role user fails with `denied` and a plain-words message.
+Until approval the hub card keeps its **Test mode** ribbon and a connect attempt by a non-role user fails with `denied` and a plain-words message.
 
 ## 5 · F6 · Google lead forms (John)
 
@@ -234,7 +234,7 @@ Transitions are bell + alert-email events by F14a (no PII: platform, client name
 - Google: key check (valid, wrong, missing → 401 and **no `webhook_events` row**), throttle on rejects, duplicate, test payload, no-gclid, first-lead form creation + default mapping, `invalid_grant` → broken.
 - Both: `can()` + audit row per mutation; a client user can connect its own client and gets 404 for another's; `ingestLead` is the only writer of `leads`.
 - Structure tests (house rules): no token, key or lead answer in any log line (reuse the log-scan helper from F3a), no new dependency.
-- One e2e (stubbed api): Meta wizard through `oauth → select → mapping`, Google wizard showing URL + key, hub badge **Fixture-verified**.
+- One e2e (stubbed api): Meta wizard through `oauth → select → mapping`, Google wizard showing URL + key, hub card with the **Test mode** ribbon.
 
 **Phase 2 (manual, evidence kept in the PR):**
 - Meta: one real ad lead, ≤30 s; token-expiry drill on staging.

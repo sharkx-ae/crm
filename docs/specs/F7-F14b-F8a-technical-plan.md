@@ -561,7 +561,7 @@ Registry (`hub/registry.ts`), fixed order used as the tie-break:
 | `website` | `live` | `snippet` | Enabled |
 | `csv` | `live` | `upload`, `mapping` | Enabled |
 
-Badge text: Live / Fixture-verified / Awaiting access. **WhatsApp is Fixture-verified even after a successful connect**, including when `integrations.mode` is `live`. Do not "fix" the badge to follow the column. Do not claim a live Meta, Google, TikTok, LinkedIn or Snapchat check. Health (`status`) **does** come from the row: no row → `not_connected`; WhatsApp connect sets `connected`. F14a is what later moves a row to `needs_attention` or `broken`. This pass only displays the column.
+Badge text: Live / Awaiting access; `fixture` shows as a **Test mode** ribbon on the card (changed 2026-12-02, F3b; the registry values are unchanged). **WhatsApp stays `release: fixture` even after a successful connect** (its card is currently behind the "Under development" mask, so it shows no ribbon), including when `integrations.mode` is `live`. Do not "fix" the badge to follow the column. Do not claim a live Meta, Google, TikTok, LinkedIn or Snapchat check. Health (`status`) **does** come from the row: no row → `not_connected`; WhatsApp connect sets `connected`. F14a is what later moves a row to `needs_attention` or `broken`. This pass only displays the column.
 
 Sort the per-client grid: `broken`, `needs_attention`, `not_connected`, `connected`, then the table order above. The spec's "broken first" wins over the mockup's fixed order. The tie-break keeps the grid stable.
 
