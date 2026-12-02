@@ -1,0 +1,101 @@
+{
+  "table": "Audit log",
+  "user": "User",
+  "allUsers": "All users",
+  "selectedUser": "Selected user",
+  "action": "Action",
+  "allActions": "All actions",
+  "client": "Client",
+  "allClients": "All clients",
+  "selectedClient": "Selected client",
+  "from": "From",
+  "to": "To",
+  "dateZone": "Date filters use <z>{zone}</z>.",
+  "older": "Older",
+  "clear": "Clear filters",
+  "columns": {
+    "when": "When",
+    "who": "Who",
+    "action": "Action",
+    "client": "Client"
+  },
+  "empty": {
+    "noneTitle": "No audit entries yet.",
+    "matchTitle": "Nothing matches these filters."
+  },
+  "actor": {
+    "system": "System",
+    "unknown": "Unknown user",
+    "clientUser": "Client user ({name}, {client})"
+  },
+  "actions": {
+    "auth": {
+      "login": "Signed in",
+      "login_failed": "Sign-in failed",
+      "code_verified": "Confirmed the sign-in code",
+      "logout": "Signed out",
+      "reset_requested": "Asked to reset the password",
+      "password_changed": "Changed the password"
+    },
+    "user": {
+      "invited": "Invited a user",
+      "invite_accepted": "Accepted an invite",
+      "status_changed": "Changed a user's status",
+      "locale_changed": "Changed the language"
+    },
+    "project": {
+      "created": "Created a client",
+      "updated": "Updated a client"
+    },
+    "lead": {
+      "created": "Created a lead",
+      "merged": "Merged a lead",
+      "status_changed": "Marked a lead",
+      "assigned": "Assigned a lead",
+      "note_added": "Added a note",
+      "exported": "Exported leads",
+      "stage_changed": "Moved a lead to another stage"
+    },
+    "form": {
+      "mapping_saved": "Saved a form mapping",
+      "key_rotated": "Rotated a form key",
+      "origins_saved": "Saved allowed websites"
+    },
+    "integration": {
+      "connected": "Connected an integration",
+      "connect_started": "Started connecting an integration",
+      "reconnected": "Reconnected an integration",
+      "choices_saved": "Saved integration choices"
+    },
+    "csv": {
+      "staged": "Staged a CSV file",
+      "import_started": "Started a CSV import"
+    },
+    "stage": {
+      "created": "Created a stage",
+      "renamed": "Renamed a stage",
+      "reordered": "Reordered stages",
+      "deleted": "Deleted a stage"
+    },
+    "notification": {
+      "read": "Marked notifications read"
+    },
+    "wa_number": {
+      "sync_changed": "WhatsApp sync changed",
+      "health_changed": "WhatsApp number health changed"
+    },
+    "task": {
+      "created": "Created a task",
+      "updated": "Updated a task",
+      "completed": "Completed a task"
+    },
+    "qualification": {
+      "saved": "Saved qualification rules"
+    },
+    "conversion": {
+      "dataset_saved": "Saved a conversion dataset",
+      "retried": "Retried a conversion",
+      "mapping_saved": "Saved a conversion mapping"
+    }
+  }
+}

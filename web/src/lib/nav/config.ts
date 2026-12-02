@@ -18,6 +18,7 @@ export type RoleNav = { agency: NavGroup[]; project: NavGroup[] };
 const READY: ReadonlySet<RouteKey> = new Set<RouteKey>([
   'clients',
   'team',
+  'audit',
   'overview',
   'inbox',
   'leads',

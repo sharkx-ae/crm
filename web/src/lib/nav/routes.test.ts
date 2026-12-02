@@ -97,10 +97,10 @@ describe('nav config', () => {
     }
   });
 
-  it('shows ready items only (F2a: clients, overview; F2b: team, settings; F4b: leads, contacts; F3c: inbox)', () => {
+  it('shows ready items only (F2a: clients, overview; F2b: team, settings; F4b: leads, contacts; F3c: inbox; F1e: audit)', () => {
     const keys = (role: Role, mode: 'agency' | 'project') =>
       visibleNav(role, mode).flatMap((g) => g.items.map((i) => i.key));
-    expect(keys('super_admin', 'agency')).toEqual(['clients', 'connections', 'team']);
+    expect(keys('super_admin', 'agency')).toEqual(['clients', 'connections', 'team', 'audit']);
     expect(keys('manager', 'agency')).toEqual(['clients', 'connections']);
     expect(keys('client', 'agency')).toEqual([]);
     expect(keys('super_admin', 'project')).toEqual([
