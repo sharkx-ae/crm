@@ -15,6 +15,7 @@ export const knownAuditActions = [
   'user.invited',
   'user.invite_accepted',
   'user.status_changed',
+  'user.locale_changed',
   'project.created',
   'project.updated',
   'lead.created',
