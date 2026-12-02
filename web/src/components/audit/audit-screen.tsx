@@ -10,7 +10,12 @@ import {
   actionLabel,
   actorLine,
 } from '../../lib/audit-present.ts';
-import { type AuditFilters, auditSearch, auditZone } from '../../lib/audit-url.ts';
+import {
+  type AuditFilters,
+  auditSearch,
+  auditZone,
+  auditZoneInstant,
+} from '../../lib/audit-url.ts';
 import { createFormat, EMPTY, zoneLabel } from '../../lib/i18n/format.ts';
 import { Link, usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import type { Locale } from '../../lib/i18n/routing.ts';
@@ -94,7 +99,7 @@ export function AuditScreen({
   const filtered = Boolean(
     filters.userId || filters.action || filters.projectId || filters.from || filters.to,
   );
-  const zoneName = zoneLabel(timeZone, locale);
+  const zoneName = zoneLabel(timeZone, locale, auditZoneInstant(filters, timeZone));
 
   return (
     <Card flush fill aria-busy={pending || undefined}>

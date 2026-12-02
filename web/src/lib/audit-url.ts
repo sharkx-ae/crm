@@ -181,6 +181,25 @@ export function auditApiParams(filters: AuditFilters, timeZone: string): URLSear
   return params;
 }
 
+/**
+ * The instant the date-filter caption should name. A chosen day, not "now": Africa/Casablanca is GMT+1 on
+ * 4 Feb 2026 and WET on 2 Dec 2026, so labelling "now" would describe a different offset than the filter.
+ * Noon of that day stays clear of a midnight clock change. No day chosen: `now`.
+ */
+export function auditZoneInstant(
+  filters: Pick<AuditFilters, 'from' | 'to'>,
+  timeZone: string,
+  now: Date = new Date(),
+): Date {
+  const day = filters.from || filters.to;
+  if (!day) return now;
+  const bounds = dayBounds(day, zoneOf(timeZone));
+  if (!bounds) return now;
+  const start = new Date(bounds.from).getTime();
+  const end = new Date(bounds.to).getTime();
+  return new Date(start + Math.floor((end - start) / 2));
+}
+
 /** The zone the date inputs and a row's clock use. An unknown client, or a bad zone, is Dubai. */
 export function auditZone(
   projectId: string,

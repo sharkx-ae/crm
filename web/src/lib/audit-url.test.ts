@@ -7,8 +7,10 @@ import {
   auditApiParams,
   auditSearch,
   auditZone,
+  auditZoneInstant,
   parseAuditAddress,
 } from './audit-url.ts';
+import { zoneLabel } from './i18n/format.ts';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const CLIENT = '22222222-2222-4222-8222-222222222222';
@@ -135,6 +137,25 @@ describe('auditApiParams', () => {
     const bad = auditApiParams(at({ from: '2026-02-05' }), 'Not/AZone');
     const dubai = auditApiParams(at({ from: '2026-02-05' }), AGENCY_ZONE);
     expect(bad.get('from')).toBe(dubai.get('from'));
+  });
+});
+
+describe('auditZoneInstant', () => {
+  const now = new Date('2026-12-02T12:00:00.000Z');
+
+  it('names the chosen day, not today, when the zone abbreviation changes', () => {
+    expect(zoneLabel('Africa/Casablanca', 'en', now)).toBe('WET');
+    const from = auditZoneInstant(at({ from: '2026-02-04' }), 'Africa/Casablanca', now);
+    expect(zoneLabel('Africa/Casablanca', 'en', from)).toBe('GMT+1');
+    const to = auditZoneInstant(at({ to: '2026-02-18' }), 'Africa/Casablanca', now);
+    expect(zoneLabel('Africa/Casablanca', 'en', to)).toBe('GMT+0');
+  });
+
+  it('uses now when the address has no day', () => {
+    expect(auditZoneInstant(EMPTY, 'Africa/Casablanca', now).getTime()).toBe(now.getTime());
+    expect(auditZoneInstant(at({ from: '2026-02-31' }), 'Asia/Dubai', now).getTime()).toBe(
+      now.getTime(),
+    );
   });
 });
 
