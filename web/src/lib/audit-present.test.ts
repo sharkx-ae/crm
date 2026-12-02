@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditEntry } from '../contracts/audit.ts';
-import { actionLabel, actorLine } from './audit-present.ts';
+import { actionLabel, actorLine, toAuditTable } from './audit-present.ts';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 
@@ -67,6 +67,36 @@ describe('actorLine', () => {
     expect(line).not.toContain('ds_998877');
     expect(line).not.toContain('sara@clinic.test');
     expect(line).not.toContain(USER);
+  });
+});
+
+describe('toAuditTable', () => {
+  it('keeps the table columns and drops meta, the role and the entity id', () => {
+    const entityId = '33333333-3333-4333-8333-333333333333';
+    const table = toAuditTable({
+      entries: [entry({ entityId, actorRole: 'manager' })],
+      nextCursor: 'next',
+    });
+    expect(table.nextCursor).toBe('next');
+    expect(table.entries).toEqual([
+      {
+        id: USER,
+        at: '2026-02-04T20:30:00.000Z',
+        actorKind: 'user',
+        actorId: USER,
+        actorName: 'Nora',
+        projectId: null,
+        projectName: null,
+        action: 'lead.status_changed',
+      },
+    ]);
+    const json = JSON.stringify(table);
+    expect(json).not.toContain('Asked for Sara');
+    expect(json).not.toContain('ds_998877');
+    expect(json).not.toContain('sara@clinic.test');
+    expect(json).not.toContain(entityId);
+    expect(json).not.toContain('manager');
+    expect(table.entries[0]).not.toHaveProperty('meta');
   });
 });
 

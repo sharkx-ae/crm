@@ -2,10 +2,11 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useTransition } from 'react';
-import { type AuditPage, knownAuditActions } from '../../contracts/audit.ts';
+import { knownAuditActions } from '../../contracts/audit.ts';
 import {
   type ActionCatalog,
   type ActorTranslator,
+  type AuditTable,
   actionLabel,
   actorLine,
 } from '../../lib/audit-present.ts';
@@ -23,7 +24,7 @@ import { Select } from '../ui/select.tsx';
 import { Table, Td, Th } from '../ui/table.tsx';
 
 // The audit log (F1e). Filters live in the address. The table shows when, who, the action and the client.
-// `meta` is not read: a reason, a dataset id or an email never reaches this screen.
+// `getAudit` has already dropped `meta`: a reason, a dataset id or an email is not in these props.
 
 const LABELED = new Set<string>([...knownAuditActions, 'user.locale_changed']);
 
@@ -37,7 +38,7 @@ export function AuditScreen({
   people,
   clients,
 }: {
-  data: AuditPage;
+  data: AuditTable;
   filters: AuditFilters;
   /** Zone of the date inputs: the selected client, or Asia/Dubai. */
   timeZone: string;

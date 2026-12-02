@@ -32,6 +32,10 @@ test('super admin filters the audit log and opens the older page', async ({ page
   await expect(table).not.toContainText('Asked for Sara');
   await expect(table).not.toContainText('ds_998877');
   await expect(table).not.toContainText('Completed a task');
+  // The row's meta is on the first page. It must not ride along in the document, only stay off the table.
+  const html = await page.content();
+  expect(html).not.toContain('Asked for Sara');
+  expect(html).not.toContain('ds_998877');
 
   await page.getByRole('link', { name: 'Older' }).click();
   await expect(page).toHaveURL(/cursor=/);
