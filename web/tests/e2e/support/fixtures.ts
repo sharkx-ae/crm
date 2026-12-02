@@ -344,6 +344,88 @@ const inboxThreadOlder = [
   msg(1, { direction: 'out', text: 'Welcome to SharkX' }),
 ];
 
+// 52 audit rows, newest first once the fake sorts them. Three named rows sit on the first page; the oldest
+// (`task.completed`) sits on the second page of 50. One row carries meta the screen must not show.
+const auditId = (n: number) => `b2000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+const lina = users.find((u) => u.role === 'client');
+const ramiUser = users.find((u) => u.userId === RAMI);
+const lumiere = projects.find((p) => p.id === LUMIERE);
+const pearl = projects.find((p) => p.id === PEARL);
+if (!lina || !ramiUser || !lumiere || !pearl)
+  throw new Error('audit fixtures need the stub people and clients');
+
+type AuditFixtureRow = {
+  id: string;
+  at: string;
+  actorKind: 'user' | 'client' | 'system';
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: Role | null;
+  projectId: string | null;
+  projectName: string | null;
+  action: string;
+  entity: string | null;
+  entityId: string | null;
+  meta: Record<string, unknown>;
+};
+
+const auditEntry = (
+  n: number,
+  over: Partial<AuditFixtureRow> & { at: string; action: string },
+): AuditFixtureRow => ({
+  actorKind: 'system',
+  actorId: null,
+  actorName: null,
+  actorRole: null,
+  projectId: null,
+  projectName: null,
+  entity: null,
+  entityId: null,
+  meta: {},
+  ...over,
+  id: auditId(n),
+});
+
+const audit: AuditFixtureRow[] = [
+  auditEntry(1, {
+    at: '2026-02-05T10:00:00.000Z',
+    action: 'lead.created',
+    actorKind: 'user',
+    actorId: ramiUser.userId,
+    actorName: ramiUser.name,
+    actorRole: 'manager',
+    projectId: lumiere.id,
+    projectName: lumiere.name,
+  }),
+  auditEntry(2, {
+    at: '2026-02-05T09:00:00.000Z',
+    action: 'lead.status_changed',
+    actorKind: 'client',
+    actorId: lina.userId,
+    actorName: lina.name,
+    actorRole: 'client',
+    projectId: lumiere.id,
+    projectName: lumiere.name,
+    meta: { reason: 'Asked for Sara', datasetId: 'ds_998877' },
+  }),
+  auditEntry(3, {
+    at: '2026-02-04T20:30:00.000Z',
+    action: 'wa_number.health_changed',
+    projectId: pearl.id,
+    projectName: pearl.name,
+  }),
+  ...Array.from({ length: 48 }, (_, i) =>
+    auditEntry(i + 4, {
+      at: new Date(Date.parse('2026-01-20T00:00:00.000Z') - i * 60_000).toISOString(),
+      action: 'notification.read',
+    }),
+  ),
+  auditEntry(100, {
+    at: '2025-12-01T00:00:00.000Z',
+    action: 'task.completed',
+  }),
+];
+
 export const FIXTURE = {
   password: 'Correct-horse-1234',
   code: '123456',
@@ -358,6 +440,7 @@ export const FIXTURE = {
     threadNewest: inboxThreadNewest,
     threadOlder: inboxThreadOlder,
   },
+  audit,
   ids: {
     lumiere: LUMIERE,
     pearl: PEARL,

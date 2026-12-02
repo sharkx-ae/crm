@@ -5,6 +5,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { z } from 'zod';
+import { auditPage, auditQuery } from '../../../src/contracts/audit.ts';
 import {
   activeSessionResponse,
   inviteRequest,
@@ -20,6 +21,14 @@ import {
 } from '../../../src/contracts/auth.ts';
 import type { Locale } from '../../../src/contracts/common.ts';
 import { contactProfile, contactsPage, contactsQuery } from '../../../src/contracts/contacts.ts';
+import {
+  type ConversionMappingRow,
+  conversionEventsPage,
+  conversionMappingParams,
+  conversionMappingRow,
+  conversionMappingsResponse,
+  saveConversionMappingRequest,
+} from '../../../src/contracts/conversion.ts';
 import {
   inboxChatsPage,
   inboxSummary,
@@ -46,14 +55,6 @@ import {
   projectsHomeResponse,
   updateProjectSettingsRequest,
 } from '../../../src/contracts/projects.ts';
-import {
-  type ConversionMappingRow,
-  conversionEventsPage,
-  conversionMappingParams,
-  conversionMappingRow,
-  conversionMappingsResponse,
-  saveConversionMappingRequest,
-} from '../../../src/contracts/conversion.ts';
 import {
   type QualificationSettings,
   qualificationResponse,
@@ -303,6 +304,37 @@ const server = createServer(async (req, res) => {
           : u.role === 'client' && u.projectId === q.projectId,
       ),
     });
+  }
+  // Audit log (F1e). Super admin only; a manager or a client user is 403, matching `audit.read`.
+  if (route === 'GET /audit') {
+    if (session.user.role !== 'super_admin') return fail(res, 403, 'FORBIDDEN');
+    const query = auditQuery.safeParse({
+      userId: url.searchParams.get('userId') ?? undefined,
+      action: url.searchParams.get('action') ?? undefined,
+      projectId: url.searchParams.get('projectId') ?? undefined,
+      from: url.searchParams.get('from') ?? undefined,
+      to: url.searchParams.get('to') ?? undefined,
+      cursor: url.searchParams.get('cursor') ?? undefined,
+      limit: url.searchParams.get('limit') ?? undefined,
+    });
+    if (!query.success) return fail(res, 422, 'VALIDATION');
+    const q = query.data;
+    let rows = FIXTURE.audit.filter((row) => {
+      if (q.userId && row.actorId !== q.userId) return false;
+      if (q.action && row.action !== q.action) return false;
+      if (q.projectId && row.projectId !== q.projectId) return false;
+      if (q.from && row.at < q.from) return false;
+      if (q.to && row.at > q.to) return false;
+      return true;
+    });
+    rows.sort((a, b) => (a.at === b.at ? (a.id < b.id ? 1 : -1) : a.at < b.at ? 1 : -1));
+    if (q.cursor) {
+      const at = rows.findIndex((row) => row.id === q.cursor);
+      rows = at >= 0 ? rows.slice(at + 1) : [];
+    }
+    const entries = rows.slice(0, q.limit);
+    const nextCursor = rows.length > q.limit ? (entries[entries.length - 1]?.id ?? null) : null;
+    return ok(res, auditPage, { entries, nextCursor });
   }
   if (route === 'POST /users/invite') {
     const parsed = inviteRequest.safeParse(await readJson(req));
