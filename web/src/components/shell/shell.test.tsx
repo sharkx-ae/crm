@@ -75,7 +75,7 @@ beforeEach(() => {
 describe('AppShell', () => {
   it('super admin in the agency: the ready agency items, the current one marked', () => {
     renderShell(SUPER);
-    expect(railLinks()).toEqual(['Clients', 'Connections', 'Team']);
+    expect(railLinks()).toEqual(['Clients', 'Connections', 'Team', 'Audit log']);
     expect(screen.getByRole('link', { name: 'Clients' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('main')?.textContent).toContain('page body');
   });
