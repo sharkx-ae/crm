@@ -4,7 +4,7 @@ import type { RouteKey } from './routes.ts';
 
 // What the rail shows, per role (web plan §2.3). `agency` = no client open; `project` = inside /p/<id>.
 // An item that is not `ready` is hidden, not greyed: the spec that lands the route flips it (inbox F3c,
-// leads/contacts F4b, pipeline F8a, tasks F8b, reports F13b, integrations F14b, team/settings F2b, audit F1e).
+// leads/contacts F4b, pipeline F8a, tasks F8b, integrations F14b, team/settings F2b, audit F1e).
 export type NavItem = {
   key: RouteKey;
   icon: IconName;
@@ -28,6 +28,7 @@ const READY: ReadonlySet<RouteKey> = new Set<RouteKey>([
   'connections',
   'pipeline',
   'tasks',
+  'reports',
 ]);
 
 const item = (key: RouteKey, icon: IconName, labelKey = `nav.${key}`): NavItem => ({
