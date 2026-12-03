@@ -6,7 +6,7 @@ import { withSystem } from '../../lib/tenant/index.ts';
 // F3b (plan D2, §6.1, §6.3): recovery for webhook rows that were stored but never processed. pg-boss alone is not enough:
 // `singletonKey` dedupes only inside a fixed time bucket, so a lost or failed job can leave a row unprocessed for good.
 // Correctness rests on three layers: lease + idempotent units (the handler), `processed_at` (the finish marker) and this
-// sweep, which runs every 5 minutes (`meta.sweep`).
+// sweep, which runs every 5 minutes (the job is still called `meta.sweep`; it serves every provider below).
 
 const MIN_AGE = '10 minutes'; // a healthy row (job queued seconds ago) is never touched
 const LEASE = '15 minutes'; // same lease as processWebhookRow
@@ -22,17 +22,18 @@ export type SweepResult = { requeued: number; failed: number; stuck: number };
 type Picked = { id: string; sweep_count: number };
 
 /**
- * Picks the oldest unprocessed rows (Meta, Google, TikTok) that are old enough, not leased and not swept recently, marks them swept and
- * re-queues each with a key of its own sweep generation (so the hour bucket never swallows it). A failed enqueue is
+ * Picks the oldest unprocessed rows (Meta, Google, TikTok) that are old enough, not leased and not swept recently, marks
+ * them swept and re-queues each with a key of its own sweep generation (so the hour bucket never swallows it). A failed enqueue is
  * retried by the next generation, 30 minutes later. Rows that keep failing (`sweep_count >= 10`) stay unprocessed and are
- * never pruned; the run alerts once with their count (fingerprint `meta.sweep:stuck`, no ids, no payload).
+ * never pruned; the run alerts once with their count and the count per provider (fingerprint `webhook.sweep:stuck`: it is not a Meta
+ * problem by itself; no ids, no payload).
  */
 export async function sweepUnprocessed(
   now: Date = new Date(),
   enqueue: typeof defaultEnqueue = defaultEnqueue,
 ): Promise<SweepResult> {
   const at = now.toISOString();
-  const { picked, stuck } = await withSystem(null, async (tx) => {
+  const { picked, stuck, byProvider } = await withSystem(null, async (tx) => {
     const rows = await tx.execute<Picked>(sql`
       SELECT id, sweep_count FROM webhook_events
       WHERE provider IN (${sql.join(
@@ -56,14 +57,20 @@ export async function sweepUnprocessed(
           sql`, `,
         )})`);
     }
-    const stuckRows = await tx.execute<{ n: string }>(sql`
-      SELECT count(*)::text AS n FROM webhook_events
+    const stuckRows = await tx.execute<{ provider: string; n: string }>(sql`
+      SELECT provider, count(*)::text AS n FROM webhook_events
       WHERE provider IN (${sql.join(
         PROVIDERS.map((p) => sql`${p}`),
         sql`, `,
       )})
-        AND processed_at IS NULL AND sweep_count >= ${MAX_SWEEPS}`);
-    return { picked: rows.rows, stuck: Number(stuckRows.rows[0]?.n ?? 0) };
+        AND processed_at IS NULL AND sweep_count >= ${MAX_SWEEPS}
+      GROUP BY provider`);
+    const byProvider = Object.fromEntries(stuckRows.rows.map((r) => [r.provider, Number(r.n)]));
+    return {
+      picked: rows.rows,
+      stuck: Object.values(byProvider).reduce((a, b) => a + b, 0),
+      byProvider,
+    };
   });
 
   // After the commit (the rule for every enqueue). One failed send does not stop the others.
@@ -85,9 +92,9 @@ export async function sweepUnprocessed(
   if (stuck > 0) {
     await reportError({
       source: 'job',
-      fingerprint: 'meta.sweep:stuck',
+      fingerprint: 'webhook.sweep:stuck',
       message: 'webhook rows are stuck unprocessed after repeated sweeps',
-      context: { count: stuck },
+      context: { count: stuck, byProvider },
     });
   }
   return { requeued, failed, stuck };

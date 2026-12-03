@@ -401,7 +401,7 @@ FOR UPDATE SKIP LOCKED;
 UPDATE webhook_events SET swept_at = now(), sweep_count = sweep_count + 1 WHERE id = ANY($ids);
 ```
 After commit, per id: `enqueue('webhook.process', { webhookEventId: id }, { singletonKey: id + ':s' + (sweep_count + 1) })` (a new key per sweep generation, so the hour bucket never swallows it). A failed enqueue is retried by the next generation 30 minutes later.
-- **Stuck rows** (`sweep_count >= 10`, ≈ 5 hours of failures): the same run counts them and calls `reportError` once per run with fingerprint `meta.sweep:stuck` and the count only. They stay unprocessed and are never pruned (F3a rule), so nothing is lost; an operator reads `error_log` and the row.
+- **Stuck rows** (`sweep_count >= 10`, ≈ 5 hours of failures): the same run counts them and calls `reportError` once per run with fingerprint `meta.sweep:stuck` and the count only (renamed `webhook.sweep:stuck` in F9b, with the count per provider, because the sweep now serves Google and TikTok too). They stay unprocessed and are never pruned (F3a rule), so nothing is lost; an operator reads `error_log` and the row.
 - The `10 minutes` guard means a healthy row (job queued seconds ago) is never touched.
 
 ### 6.4 History-sync watchdog (`watchSyncs`, same cron)
