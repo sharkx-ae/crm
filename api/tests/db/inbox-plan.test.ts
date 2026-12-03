@@ -140,9 +140,9 @@ describe('inbox plan', () => {
             limit 31`,
       );
       // Measured numbers for Q5. Text search above 400 ms means stop and ask before pg_trgm.
-        const textMiss = await explain(
-          uid,
-          sql`explain (analyze, format json)
+      const textMiss = await explain(
+        uid,
+        sql`explain (analyze, format json)
             select c.id
             from wa_conversations c
             where c.project_id = ${project}::uuid
@@ -153,18 +153,18 @@ describe('inbox plan', () => {
               )
             order by c.last_message_at desc, c.id desc
             limit 31`,
-        );
-        const measured = {
-          all: Math.round(all['Execution Time']),
-          unread: Math.round(unread['Execution Time']),
-          name: Math.round(name['Execution Time']),
-          text: Math.round(text['Execution Time']),
-          textMiss: Math.round(textMiss['Execution Time']),
-        };
-        // Visible in the passing assertion message when this expect fails, and always in stderr.
-        process.stderr.write(`inboxPlanMs ${JSON.stringify(measured)}\n`);
-        expect(text['Execution Time']).toBeLessThan(budget(1500));
-        expect(textMiss['Execution Time']).toBeLessThan(budget(1500));
+      );
+      const measured = {
+        all: Math.round(all['Execution Time']),
+        unread: Math.round(unread['Execution Time']),
+        name: Math.round(name['Execution Time']),
+        text: Math.round(text['Execution Time']),
+        textMiss: Math.round(textMiss['Execution Time']),
+      };
+      // Visible in the passing assertion message when this expect fails, and always in stderr.
+      process.stderr.write(`inboxPlanMs ${JSON.stringify(measured)}\n`);
+      expect(text['Execution Time']).toBeLessThan(budget(1500));
+      expect(textMiss['Execution Time']).toBeLessThan(budget(1500));
     } finally {
       await db.query(`delete from projects where id = $1`, [world.projectId]);
       await db.query(`delete from users where id = $1`, [world.userId]);
