@@ -62,6 +62,18 @@ const tiktokGroup = z.object({
   TIKTOK_APP_SECRET: z.string().min(10).optional(),
 });
 const tiktokKeys = ['TIKTOK_APP_ID', 'TIKTOK_APP_SECRET'] as const;
+// LinkedIn and Snapchat lead forms (F9b). Same rules as TikTok: optional everywhere, all-or-none, api and worker (the worker
+// polls). Unset means the card says "Awaiting access" and Connect stays off. There is no webhook for either.
+const linkedinGroup = z.object({
+  LINKEDIN_CLIENT_ID: z.string().min(5).optional(),
+  LINKEDIN_CLIENT_SECRET: z.string().min(10).optional(),
+});
+const linkedinKeys = ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'] as const;
+const snapchatGroup = z.object({
+  SNAPCHAT_CLIENT_ID: z.string().min(5).optional(),
+  SNAPCHAT_CLIENT_SECRET: z.string().min(10).optional(),
+});
+const snapchatKeys = ['SNAPCHAT_CLIENT_ID', 'SNAPCHAT_CLIENT_SECRET'] as const;
 const metaCommon = z.object({
   META_GRAPH_VERSION: z
     .string()
@@ -96,25 +108,25 @@ function requireKeyring(
     META_APP_SECRET?: string | undefined;
     GOOGLE_CLIENT_SECRET?: string | undefined;
     TIKTOK_APP_SECRET?: string | undefined;
+    LINKEDIN_CLIENT_SECRET?: string | undefined;
+    SNAPCHAT_CLIENT_SECRET?: string | undefined;
     TOKEN_ENC_KEY?: string | undefined;
     TOKEN_ENC_KEYS_OLD?: string | undefined;
   },
   ctx: z.RefinementCtx,
 ): void {
   if (!v.TOKEN_ENC_KEY) {
-    if (
-      v.APP_ENV !== 'local' ||
-      v.META_APP_SECRET ||
-      v.GOOGLE_CLIENT_SECRET ||
-      v.TIKTOK_APP_SECRET
-    ) {
-      const why = v.META_APP_SECRET
-        ? 'META_APP_SECRET is set'
-        : v.GOOGLE_CLIENT_SECRET
-          ? 'GOOGLE_CLIENT_SECRET is set'
-          : v.TIKTOK_APP_SECRET
-            ? 'TIKTOK_APP_SECRET is set'
-            : `APP_ENV=${v.APP_ENV}`;
+    const secretSet = (
+      [
+        ['META_APP_SECRET', v.META_APP_SECRET],
+        ['GOOGLE_CLIENT_SECRET', v.GOOGLE_CLIENT_SECRET],
+        ['TIKTOK_APP_SECRET', v.TIKTOK_APP_SECRET],
+        ['LINKEDIN_CLIENT_SECRET', v.LINKEDIN_CLIENT_SECRET],
+        ['SNAPCHAT_CLIENT_SECRET', v.SNAPCHAT_CLIENT_SECRET],
+      ] as const
+    ).find(([, value]) => value)?.[0];
+    if (v.APP_ENV !== 'local' || secretSet) {
+      const why = secretSet ? `${secretSet} is set` : `APP_ENV=${v.APP_ENV}`;
       ctx.addIssue({ code: 'custom', path: ['TOKEN_ENC_KEY'], message: `required when ${why}` });
     }
     return;
@@ -140,6 +152,8 @@ export const apiSchema = shared
   .extend(metaGroup.shape)
   .extend(googleGroup.shape)
   .extend(tiktokGroup.shape)
+  .extend(linkedinGroup.shape)
+  .extend(snapchatGroup.shape)
   .extend(metaCommon.shape)
   .extend({
     PORT: z.coerce.number().int().positive().default(4000),
@@ -159,6 +173,8 @@ export const apiSchema = shared
   .superRefine(requireAllOrNone(apiMetaKeys))
   .superRefine(requireAllOrNone(googleKeys))
   .superRefine(requireAllOrNone(tiktokKeys))
+  .superRefine(requireAllOrNone(linkedinKeys))
+  .superRefine(requireAllOrNone(snapchatKeys))
   .superRefine(requireKeyring);
 
 export const workerSchema = shared
@@ -169,10 +185,14 @@ export const workerSchema = shared
   .extend({ APP_URL: z.url().optional() }) // reminder emails link to the web app; the task.reminder job fails loudly without it
   .extend(googleGroup.shape)
   .extend(tiktokGroup.shape)
+  .extend(linkedinGroup.shape)
+  .extend(snapchatGroup.shape)
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(workerMetaKeys))
   .superRefine(requireAllOrNone(googleKeys))
   .superRefine(requireAllOrNone(tiktokKeys))
+  .superRefine(requireAllOrNone(linkedinKeys))
+  .superRefine(requireAllOrNone(snapchatKeys))
   .superRefine(requireKeyring);
 
 // Meta Conversions API test events (F11a). Honoured on staging only: the sender ignores it everywhere else.
@@ -193,9 +213,13 @@ export const integrationEnvSchema = shared
   .extend(metaCommon.shape)
   .extend(googleGroup.shape)
   .extend(tiktokGroup.shape)
+  .extend(linkedinGroup.shape)
+  .extend(snapchatGroup.shape)
   .superRefine(requireAllOrNone(workerMetaKeys))
   .superRefine(requireAllOrNone(googleKeys))
   .superRefine(requireAllOrNone(tiktokKeys))
+  .superRefine(requireAllOrNone(linkedinKeys))
+  .superRefine(requireAllOrNone(snapchatKeys))
   .superRefine(requireKeyring);
 
 // What lib/email needs; the api and the worker both send mail.
@@ -319,3 +343,23 @@ export const tiktokEnvOf = (
     ? { appId: e.TIKTOK_APP_ID, appSecret: e.TIKTOK_APP_SECRET }
     : null;
 export const getTiktokEnv = (): TiktokEnv | null => tiktokEnvOf(getIntegrationEnv());
+
+/** LinkedIn app (F9b), or null when the feature is off (Connect stays disabled, "Awaiting access"). */
+export type LinkedinEnv = { clientId: string; clientSecret: string };
+export const linkedinEnvOf = (
+  e: Partial<Pick<ApiEnv, 'LINKEDIN_CLIENT_ID' | 'LINKEDIN_CLIENT_SECRET'>>,
+): LinkedinEnv | null =>
+  e.LINKEDIN_CLIENT_ID && e.LINKEDIN_CLIENT_SECRET
+    ? { clientId: e.LINKEDIN_CLIENT_ID, clientSecret: e.LINKEDIN_CLIENT_SECRET }
+    : null;
+export const getLinkedinEnv = (): LinkedinEnv | null => linkedinEnvOf(getIntegrationEnv());
+
+/** Snapchat app (F9b), or null when the feature is off. */
+export type SnapchatEnv = { clientId: string; clientSecret: string };
+export const snapchatEnvOf = (
+  e: Partial<Pick<ApiEnv, 'SNAPCHAT_CLIENT_ID' | 'SNAPCHAT_CLIENT_SECRET'>>,
+): SnapchatEnv | null =>
+  e.SNAPCHAT_CLIENT_ID && e.SNAPCHAT_CLIENT_SECRET
+    ? { clientId: e.SNAPCHAT_CLIENT_ID, clientSecret: e.SNAPCHAT_CLIENT_SECRET }
+    : null;
+export const getSnapchatEnv = (): SnapchatEnv | null => snapchatEnvOf(getIntegrationEnv());
