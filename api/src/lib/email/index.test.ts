@@ -41,6 +41,10 @@ const samples = {
     reasonKey: 'inactivity',
     reconnectUrlPath: '/p/11111111-1111-4111-8111-111111111111/integrations',
   },
+  no_reply: {
+    clientName: 'Acme Real Estate',
+    link: 'https://app.test/en/p/11111111-1111-4111-8111-111111111111/leads',
+  },
 } as const;
 
 describe('templates', () => {
@@ -88,6 +92,24 @@ describe('templates', () => {
   it('refuses data that does not match the template', () => {
     expect(() => renderTemplate('code', 'en', { code: '12' })).toThrow();
     expect(() => renderTemplate('invite', 'en', { name: 'x' })).toThrow();
+  });
+
+  it('no_reply carries the client name and the link, and drops a phone or a message', () => {
+    const out = renderTemplate('no_reply', 'en', {
+      clientName: 'Acme <Real>',
+      link: 'https://app.test/en/p/x/leads',
+      phone: '+971504127781',
+      body: 'secret message',
+    });
+    expect(out.text).toContain('Acme <Real>');
+    expect(out.text).toContain('https://app.test/en/p/x/leads');
+    expect(out.html).toContain('Acme &lt;Real&gt;');
+    expect(out.html).not.toContain('<Real>');
+    expect(out.text).not.toContain('+971504127781');
+    expect(out.html).not.toContain('+971504127781');
+    expect(out.text).not.toContain('secret message');
+    expect(out.html).not.toContain('secret message');
+    expect(() => renderTemplate('no_reply', 'en', { clientName: 'Acme' })).toThrow();
   });
 
   it('other locales render English until the D18 batch', () => {

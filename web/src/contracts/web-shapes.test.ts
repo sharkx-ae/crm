@@ -1,12 +1,15 @@
 // GENERATED from api/src/contracts by scripts/sync-contracts.mjs. Do not edit; change the source and re-run the script.
 import { describe, expect, it } from 'vitest';
 import {
+  automationSettings,
   businessHours,
   type ChangeKind,
   clientChangeKinds,
   clientLeadKeys,
   clientLeadRow,
   contactsQuery,
+  emailTemplate,
+  jobs,
   knownAuditActions,
   leadsPage,
   leadsQuery,
@@ -14,6 +17,7 @@ import {
   projectScope,
   reportsBreakdown,
   reportsQuery,
+  saveAutomationSettingsRequest,
   staffLeadRow,
   updateProjectSettingsRequest,
 } from './index.ts';
@@ -223,7 +227,51 @@ describe('additive lists', () => {
         'lead.assigned',
         'lead.exported',
         'form.mapping_saved',
+        'automation.settings_saved',
       ]),
     );
+  });
+});
+
+describe('F12 automation settings', () => {
+  const settings = { roundRobin: true, firstReplyMinutes: 15 };
+
+  it('accepts the switch and a reply window of 1 to 240 minutes', () => {
+    expect(automationSettings.parse(settings)).toEqual(settings);
+    expect(
+      saveAutomationSettingsRequest.parse({ roundRobin: false, firstReplyMinutes: 1 }),
+    ).toEqual({
+      roundRobin: false,
+      firstReplyMinutes: 1,
+    });
+    expect(automationSettings.safeParse({ roundRobin: true, firstReplyMinutes: 240 }).success).toBe(
+      true,
+    );
+    for (const firstReplyMinutes of [0, -1, 241, 15.5, 15.2]) {
+      expect(
+        automationSettings.safeParse({ roundRobin: true, firstReplyMinutes }).success,
+        String(firstReplyMinutes),
+      ).toBe(false);
+    }
+    expect(automationSettings.safeParse({ roundRobin: true }).success).toBe(false);
+    expect(automationSettings.safeParse({ firstReplyMinutes: 15 }).success).toBe(false);
+    expect(automationSettings.safeParse({ ...settings, roundRobin: 'true' }).success).toBe(false);
+  });
+
+  it('the timer needs a project and the inbound instant; ruleId is optional', () => {
+    const since = '2026-12-03T10:00:00.000Z';
+    const base = { projectId: ID, leadId: ID, since, kind: 'no_reply' as const };
+    expect(jobs['automation.timer'].parse(base)).toEqual(base);
+    expect(jobs['automation.timer'].parse({ ...base, ruleId: ID, kind: 'unreviewed' })).toEqual({
+      ...base,
+      ruleId: ID,
+      kind: 'unreviewed',
+    });
+    expect(
+      jobs['automation.timer'].safeParse({ ruleId: ID, leadId: ID, kind: 'no_reply' }).success,
+    ).toBe(false);
+    expect(jobs['automation.timer'].safeParse({ ...base, since: 'Friday' }).success).toBe(false);
+    expect(jobs['automation.timer'].safeParse({ ...base, ruleId: null }).success).toBe(false);
+    expect(emailTemplate.options).toContain('no_reply');
   });
 });
