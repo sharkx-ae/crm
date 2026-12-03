@@ -8,6 +8,7 @@ import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
 import { startConnect } from '../../lib/actions/hub.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
+import { OAUTH_PLATFORMS, oauthPlatform } from '../../lib/oauth-cookie.ts';
 import { SourceMark } from '../leads/source-badge.tsx';
 import { useProject } from '../shell/project-context.tsx';
 import { Button } from '../ui/button.tsx';
@@ -40,8 +41,6 @@ const ORDER: HubPlatform[] = [
 // (the website form and the CSV import) work.
 const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {
   whatsapp: 'development',
-  linkedin: 'soon',
-  snapchat: 'soon',
 };
 
 // The connectors that work come first, then the ones behind a label; each group keeps ORDER.
@@ -65,7 +64,7 @@ const inTestMode = (card: HubCard) => card.release === 'fixture' && !MASK[card.p
 const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
 const pendingKey = (projectId: string, platform: HubPlatform) =>
   `sharkx:connect-pending:${projectId}:${platform}`;
-const PENDING_PLATFORMS: HubPlatform[] = ['meta', 'google', 'tiktok'];
+const PENDING_PLATFORMS: HubPlatform[] = [...OAUTH_PLATFORMS];
 function readPending(projectId: string): HubPlatform[] {
   try {
     return PENDING_PLATFORMS.filter((platform) => {
@@ -190,10 +189,7 @@ export function HubGrid({
               ? t('hub.connect')
               : card.platform === 'website'
                 ? t('hub.addNew')
-                : (card.platform === 'meta' ||
-                      card.platform === 'google' ||
-                      card.platform === 'tiktok') &&
-                    card.status === 'connected'
+                : oauthPlatform(card.platform) && card.status === 'connected'
                   ? t('hub.change')
                   : t('hub.reconnect');
           return (

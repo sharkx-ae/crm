@@ -335,7 +335,7 @@ describe('TikTok card (F9a)', () => {
   };
 
   it('without credentials: Awaiting access with Connect off and its reason, not "Coming soon"', () => {
-    showCards([tiktok({}), card('linkedin', 'not_connected')]);
+    showCards([tiktok({})]);
     const item = itemOf(integrations.platform.tiktok);
     expect(within(item).queryByText(integrations.hub.mask.soon)).toBeNull(); // no longer greyed
     expect(item.querySelector('[inert]')).toBeNull();
@@ -344,10 +344,7 @@ describe('TikTok card (F9a)', () => {
     expect(button.textContent).toBe(integrations.hub.connect);
     expect(button.disabled).toBe(true);
     expect(within(item).queryByTestId('test-mode-ribbon')).toBeNull();
-    // LinkedIn is still behind its label until F9b.
-    expect(
-      within(itemOf(integrations.platform.linkedin)).getByText(integrations.hub.mask.soon),
-    ).toBeTruthy();
+    // LinkedIn and Snapchat were behind their label until F9b; their cards are covered in the F9b block below.
   });
 
   it('with credentials: the Test mode ribbon and a Connect button that works', () => {
@@ -427,5 +424,115 @@ describe('TikTok card (F9a)', () => {
       }),
     ]);
     expect(screen.queryByText(/expires_in_3_days/)).toBeNull();
+  });
+});
+
+describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => {
+  const project = {
+    id: P,
+    name: 'Clinic',
+    city: 'Dubai',
+    industry: 'Clinic',
+    color: '#e70101',
+    timezone: 'Asia/Dubai',
+  };
+  const polled = (over: Partial<HubCard>): HubCard => ({
+    ...card(platform, 'not_connected'),
+    release: 'awaiting',
+    connectEnabled: false,
+    reasonKey: 'awaiting',
+    ...over,
+  });
+  function showCards(cards: HubCard[], resume: typeof platform | null = null) {
+    window.localStorage.clear();
+    renderIntl(
+      <ProjectProvider value={project}>
+        <ToastProvider>
+          <HubGrid
+            projectId={P}
+            cards={cards}
+            numbers={{ numbers: [], connect: { ready: false, limited: false } }}
+            meta={null}
+            scriptOrigin="https://app.sharkx.test"
+            resume={resume}
+          />
+        </ToastProvider>
+      </ProjectProvider>,
+      { extra: { integrations } },
+    );
+  }
+  const itemOf = () => {
+    const item = screen
+      .getByRole('heading', { name: integrations.platform[platform] })
+      .closest('li');
+    if (!item) throw new Error(`missing card for ${platform}`);
+    return item;
+  };
+
+  it('without credentials: Awaiting access with Connect off and its reason, not "Coming soon"', () => {
+    showCards([polled({})]);
+    const item = itemOf();
+    expect(within(item).queryByText(integrations.hub.mask.soon)).toBeNull();
+    expect(item.querySelector('[inert]')).toBeNull();
+    expect(within(item).getByText(integrations.reason.awaiting)).toBeTruthy();
+    const button = within(item).getByRole('button') as HTMLButtonElement;
+    expect(button.textContent).toBe(integrations.hub.connect);
+    expect(button.disabled).toBe(true);
+    expect(within(item).queryByTestId('test-mode-ribbon')).toBeNull();
+  });
+
+  it('with credentials: the Test mode ribbon and a Connect button that works', () => {
+    showCards([polled({ release: 'fixture', connectEnabled: true, reasonKey: null })]);
+    const item = itemOf();
+    expect(within(item).getByTestId('test-mode-ribbon').textContent).toBe(
+      integrations.hub.testMode,
+    );
+    const button = within(item).getByRole('button') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.className).toContain('bg-sx-red');
+  });
+
+  it('a connected one says Change and shows its ad account, like Meta, Google and TikTok', () => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'connected',
+        connectEnabled: true,
+        reasonKey: null,
+        accountLabel: 'Falcon Properties',
+      }),
+    ]);
+    const item = itemOf();
+    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.change);
+    expect(within(item).getByText('Falcon Properties')).toBeTruthy();
+  });
+
+  it('coming back from its sign-in opens nothing: the card offers Continue', async () => {
+    replace.mockClear();
+    showCards([polled({ release: 'fixture', connectEnabled: true, reasonKey: null })], platform);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/p/x/integrations'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const item = itemOf();
+    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.continue);
+    expect(within(item).getByText(integrations.hub.unfinished)).toBeTruthy();
+  });
+
+  it('a refused connection says to reconnect, in plain words', () => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'broken',
+        connectEnabled: true,
+        reasonKey: null,
+        note: `${platform}_access`,
+      }),
+    ]);
+    const item = itemOf();
+    expect(
+      within(item).getByText(
+        integrations.note[`${platform}_access` as 'linkedin_access' | 'snapchat_access'],
+      ),
+    ).toBeTruthy();
+    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
   });
 });

@@ -14,6 +14,7 @@ import {
 } from '../../lib/actions/hub.ts';
 import { saveFormMapping } from '../../lib/actions/leads.ts';
 import { cx } from '../../lib/cx.ts';
+import type { OauthPlatform } from '../../lib/oauth-cookie.ts';
 import { MappingStep } from '../mapping/mapping-step.tsx';
 import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
@@ -25,7 +26,7 @@ import { useToast } from '../ui/toast.tsx';
 // F5 (Meta), F6 (Google) and F9a (TikTok): the steps the generic wizard renders for these platforms.
 // Sign in → choose (an account and its forms, or the Ads customer id plus the webhook link) → check the fields.
 
-export type LeadSource = 'meta' | 'google' | 'tiktok';
+export type LeadSource = OauthPlatform;
 /** The platforms whose choose step has two parts: first the account (a Meta Page, a TikTok ad account), then its forms. */
 type TwoPart = Exclude<LeadSource, 'google'>;
 /** Meta's and TikTok's choose step has two parts. The wizard shows them as two stages. */
@@ -154,6 +155,26 @@ export function LeadSourceSelect({
   );
 }
 
+/** The words of an "ad account, then forms" platform (TikTok, LinkedIn, Snapchat): its own block under `source.<platform>`. */
+const accountWords = <P extends 'tiktok' | 'linkedin' | 'snapchat'>(p: P) =>
+  ({
+    kind: 'account',
+    heading: `source.${p}.accounts`,
+    none: `source.${p}.noAccounts`,
+    noneHint: `source.${p}.noAccountsHint`,
+    loading: `source.${p}.loadingAccounts`,
+    saved: `source.${p}.accountSaved`,
+    connect: `source.${p}.connectAccount`,
+    need: `source.${p}.needAccount`,
+    from: `source.${p}.onAccount`,
+    noForms: `source.${p}.noForms`,
+    noFormsHint: `source.${p}.noFormsHint`,
+    loadFirst: `source.${p}.error.loadAccounts`,
+    loadForms: `source.${p}.error.loadForms`,
+    saveFirst: `source.${p}.error.saveAccount`,
+    saveForms: `source.${p}.error.saveForms`,
+  }) as const;
+
 /**
  * The words of the two-part choose step, by platform. Meta's are the original keys (unchanged); TikTok has its own under
  * `source.tiktok`. `kind` is what the api calls the first list (`page` for Meta, `account` for a TikTok ad account).
@@ -176,23 +197,9 @@ const WORDS = {
     saveFirst: 'source.error.savePage',
     saveForms: 'source.error.saveForms',
   },
-  tiktok: {
-    kind: 'account',
-    heading: 'source.tiktok.accounts',
-    none: 'source.tiktok.noAccounts',
-    noneHint: 'source.tiktok.noAccountsHint',
-    loading: 'source.tiktok.loadingAccounts',
-    saved: 'source.tiktok.accountSaved',
-    connect: 'source.tiktok.connectAccount',
-    need: 'source.tiktok.needAccount',
-    from: 'source.tiktok.onAccount',
-    noForms: 'source.tiktok.noForms',
-    noFormsHint: 'source.tiktok.noFormsHint',
-    loadFirst: 'source.tiktok.error.loadAccounts',
-    loadForms: 'source.tiktok.error.loadForms',
-    saveFirst: 'source.tiktok.error.saveAccount',
-    saveForms: 'source.tiktok.error.saveForms',
-  },
+  tiktok: accountWords('tiktok'),
+  linkedin: accountWords('linkedin'),
+  snapchat: accountWords('snapchat'),
 } as const satisfies Record<TwoPart, Record<string, string>>;
 
 function AccountThenForms({

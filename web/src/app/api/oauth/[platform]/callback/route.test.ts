@@ -122,9 +122,54 @@ describe('oauth callback route', () => {
   });
 
   it('an unknown platform or an api failure lands on a plain denied', async () => {
-    expect(where(await GET(back('state=x'), ctx('snapchat'))).search).toBe('?error=denied');
+    expect(where(await GET(back('state=x'), ctx('youtube'))).search).toBe('?error=denied');
     jar.value = 's.s';
     vi.mocked(apiCall).mockRejectedValue(new Error('down'));
     expect(where(await GET(back('code=C&state=s.s'), ctx('meta'))).search).toBe('?error=denied');
+  });
+});
+
+describe.each(['linkedin', 'snapchat'])('%s return (F9b)', (platform) => {
+  const returnTo = (query: string) =>
+    new NextRequest(`http://localhost:3000/api/oauth/${platform}/callback?${query}`);
+
+  it('forwards code and state to the api for the browser that started it, and lands on the connected card', async () => {
+    jar.value = 'signed.state';
+    vi.mocked(apiCall).mockResolvedValue({ projectId: PROJECT, connected: true, reason: null });
+    const res = await GET(returnTo('code=C&state=signed.state'), ctx(platform));
+    expect(where(res).pathname).toBe(`/p/${PROJECT}/integrations`);
+    expect(where(res).search).toBe(`?connected=${platform}`);
+    expect(apiCall).toHaveBeenCalledWith(
+      expect.anything(),
+      `/oauth/${platform}/complete`,
+      expect.objectContaining({ body: { state: 'signed.state', code: 'C' } }),
+    );
+    expect(jar.deleted).toBe(true);
+  });
+
+  it('refuses a return carrying another browser’s cookie, without calling the api', async () => {
+    jar.value = 'someone.elses.state';
+    const res = await GET(returnTo('code=C&state=signed.state'), ctx(platform));
+    expect(where(res).search).toBe('?error=denied');
+    expect(apiCall).not.toHaveBeenCalled();
+  });
+
+  it('carries the platform’s own reason back as ?error= and passes a cancelled sign-in on as such', async () => {
+    jar.value = 's.s';
+    vi.mocked(apiCall).mockResolvedValue({
+      projectId: PROJECT,
+      connected: false,
+      reason: `${platform === 'linkedin' ? 'linkedin_account_missing' : 'snapchat_org_admin_missing'}`,
+    });
+    const res = await GET(returnTo('code=C&state=s.s'), ctx(platform));
+    expect(where(res).origin).toBe('http://localhost:3000');
+    expect(where(res).search).toMatch(
+      /^\?error=(linkedin_account_missing|snapchat_org_admin_missing)$/,
+    );
+    vi.mocked(apiCall).mockClear();
+    await GET(returnTo('error=access_denied&state=s.s'), ctx(platform));
+    expect(vi.mocked(apiCall).mock.calls[0]?.[2]).toMatchObject({
+      body: { state: 's.s', error: 'access_denied' },
+    });
   });
 });

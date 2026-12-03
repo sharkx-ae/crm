@@ -19,6 +19,7 @@ import { getWebEnv } from '../env.ts';
 import {
   OAUTH_COOKIE,
   OAUTH_COOKIE_TTL_SEC,
+  OAUTH_PLATFORMS,
   oauthPlatform,
   stateOfOauthUrl,
 } from '../oauth-cookie.ts';
@@ -106,7 +107,7 @@ export const startCsvImport = defineAction(
 // the client's own project); a Meta or Google refusal comes back as INTEGRATION_ERROR with `details.reason`.
 const leadSource = z.object({
   projectId: z.uuid(),
-  platform: z.enum(['meta', 'google', 'tiktok']),
+  platform: z.enum(OAUTH_PLATFORMS),
 });
 const manage = (i: { projectId: string }) => ({
   action: 'integration.manage' as const,

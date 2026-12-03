@@ -22,6 +22,7 @@ import {
 } from '../../lib/csv-template.ts';
 import { cx } from '../../lib/cx.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
+import { oauthPlatform } from '../../lib/oauth-cookie.ts';
 import { UserText } from '../ui/bidi.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
 import { Field } from '../ui/field.tsx';
@@ -62,6 +63,11 @@ const REASONS = new Set([
   'advertiser_missing',
   'tiktok_unavailable',
   'leads_permission_missing',
+  'linkedin_account_missing',
+  'linkedin_permission_missing',
+  'linkedin_unavailable',
+  'snapchat_org_admin_missing',
+  'snapchat_unavailable',
 ]);
 
 export function useIntegrationError() {
@@ -145,8 +151,7 @@ export function ConnectWizard({
   const region = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
 
-  const leadSource =
-    platform === 'meta' || platform === 'google' || platform === 'tiktok' ? platform : null;
+  const leadSource = oauthPlatform(platform);
   const step = steps[index];
   // Meta and Google change the hub card as they go (choices, fields): refresh its data after each save and when
   // the dialog closes, so the card says Connected with its account at once, without a manual reload.
@@ -169,10 +174,10 @@ export function ConnectWizard({
   const stageKeys: string[] | null =
     leadSource === 'meta'
       ? ['oauth', 'page', 'forms', 'fields']
-      : leadSource === 'tiktok'
-        ? ['oauth', 'advertiser', 'forms', 'fields']
-        : leadSource === 'google'
-          ? ['oauth', 'account', 'fields']
+      : leadSource === 'google'
+        ? ['oauth', 'account', 'fields']
+        : leadSource
+          ? ['oauth', 'advertiser', 'forms', 'fields'] // TikTok, LinkedIn, Snapchat: an ad account, then its forms
           : null;
   const staged =
     stageKeys !== null && step !== undefined && ['oauth', 'select', 'mapping'].includes(step.kind);
