@@ -5,8 +5,8 @@ Owner: B (John) · full stack (web + api + db + tests) · Days 18–18 · Releas
 SHARKX managers and each client's users see lead quality by source and campaign.
 
 ## Acceptance criteria
-- [ ] Reports: 7/30/90 days; performance by source **and** campaign (leads, MQL, SQL, SQL rate per row).
-- [ ] Definitions: MQL rate = (MQL+SQL)/leads; SQL rate = SQL/leads; first reply = first customer message → first outbound message.
+- [x] Reports: 7/30/90 days; performance by source **and** campaign (leads, MQL, SQL, SQL rate per row).
+- [x] Definitions: MQL rate = (MQL+SQL)/leads; SQL rate = SQL/leads; first reply = first customer message → first outbound message.
 
 ## Data model / API / job changes
 - Aggregates in `modules/reports` (shared with F13a), excluding is_test.
