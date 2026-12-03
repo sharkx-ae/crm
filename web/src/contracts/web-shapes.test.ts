@@ -12,6 +12,8 @@ import {
   leadsQuery,
   overviewResponse,
   projectScope,
+  reportsBreakdown,
+  reportsQuery,
   staffLeadRow,
   updateProjectSettingsRequest,
 } from './index.ts';
@@ -154,6 +156,38 @@ describe('overviewResponse', () => {
     })),
     bySource: [],
   };
+
+  it('parses a breakdown and rejects a bad range or rate', () => {
+    const row = { leads: 4, mql: 2, sql: 1, sqlRate: 0.25 };
+    const body = {
+      range: 30,
+      from: '2026-10-27',
+      to: '2026-11-25',
+      bySource: [{ source: 'meta' as const, ...row }],
+      byCampaign: [
+        { campaign: 'Foo', ...row },
+        { campaign: null, ...row },
+      ],
+    };
+    expect(reportsBreakdown.safeParse(body).success).toBe(true);
+    expect(reportsQuery.parse({ projectId: ID })).toMatchObject({ range: 30 });
+    expect(reportsQuery.parse({ projectId: ID, range: '7' }).range).toBe(7);
+    expect(reportsQuery.parse({ projectId: ID, range: '90' }).range).toBe(90);
+    expect(reportsQuery.safeParse({ projectId: ID, range: 14 }).success).toBe(false);
+    expect(reportsQuery.safeParse({ projectId: ID, range: '14' }).success).toBe(false);
+    expect(
+      reportsBreakdown.safeParse({
+        ...body,
+        bySource: [{ source: 'meta', ...row, sqlRate: 1.1 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      reportsBreakdown.safeParse({
+        ...body,
+        byCampaign: [{ campaign: 'Foo', ...row, sqlRate: -0.01 }],
+      }).success,
+    ).toBe(false);
+  });
 
   it('staff carries no waiting list; client must', () => {
     expect(overviewResponse.safeParse({ view: 'staff', ...base }).success).toBe(true);
