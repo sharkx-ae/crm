@@ -13,6 +13,7 @@ import {
 import { getPool } from '../../db/index.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
+import { stopQueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { contacts } from '../contacts/schema.ts';
 import { leads } from '../leads/schema.ts';
@@ -25,6 +26,7 @@ import { waConversations, waNumbers } from './schema.ts';
 const db = rawClient();
 beforeAll(() => db.connect());
 afterAll(async () => {
+  await stopQueue();
   await db.end();
   await getPool().end();
 });

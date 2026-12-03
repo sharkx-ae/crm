@@ -2,6 +2,7 @@ import type { RecordMessageInput } from '../../contracts/functions.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import type { enqueue as defaultEnqueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
+import { onLiveMessage } from '../automation/index.ts';
 import type { ObjectContext, ObjectResult } from '../webhooks/dispatch.ts';
 import { applyHealthTransitions, mapAccountEvent } from './health.ts';
 import { processHistoryChange } from './history.ts';
@@ -116,6 +117,22 @@ export async function processWhatsappPayload(
         context: { projectId: number.projectId },
       }),
     );
+    if (out.inserted && origin !== 'history' && out.result.leadId) {
+      await onLiveMessage({
+        projectId: number.projectId,
+        leadId: out.result.leadId,
+        direction: m.direction,
+        origin,
+        ts: new Date(m.ts),
+      }).catch((err: unknown) =>
+        reportError({
+          source: 'job',
+          fingerprint: 'webhook.process:automation',
+          message: err instanceof Error ? err.name : 'automation failed',
+          context: { projectId: number.projectId },
+        }),
+      );
+    }
     await hooks.heartbeat();
   }
 

@@ -112,6 +112,7 @@ describe('the queue registry', () => {
     const boss = await newBoss();
     const working = await registerQueues(boss, quiet);
     expect(working.sort()).toEqual([
+      'automation.timer',
       'conversion.send',
       'conversion.sweep',
       'csv.import',

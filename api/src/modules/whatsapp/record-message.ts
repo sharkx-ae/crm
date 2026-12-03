@@ -6,6 +6,7 @@ import {
 } from '../../contracts/functions.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import { emitChange, type Tx, withSystem } from '../../lib/tenant/index.ts';
+import { onLiveMessage } from '../automation/index.ts';
 import { findOrCreateContact } from '../contacts/index.ts';
 import { ingestLeadTx, normalisePhone } from '../leads/index.ts';
 import { leads } from '../leads/schema.ts';
@@ -290,5 +291,22 @@ export async function recordMessage(
       context: { projectId: input.projectId },
     }),
   );
+  // History, duplicates and collisions do not arm a timer. The worker path does the same after its own commit.
+  if (!result.duplicate && result.leadId && input.origin !== 'history') {
+    await onLiveMessage({
+      projectId: input.projectId,
+      leadId: result.leadId,
+      direction: input.direction,
+      origin: input.origin,
+      ts: new Date(input.ts),
+    }).catch((err: unknown) =>
+      reportError({
+        source: 'api',
+        fingerprint: 'recordMessage:automation',
+        message: err instanceof Error ? err.name : 'automation failed',
+        context: { projectId: input.projectId },
+      }),
+    );
+  }
   return result;
 }

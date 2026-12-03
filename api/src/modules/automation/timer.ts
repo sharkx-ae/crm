@@ -125,6 +125,31 @@ export async function scheduleNoReply(
   }
 }
 
+/**
+ * After a stored message commits. A live inbound arms the built-in alert. A live outbound drops it.
+ * History never starts a timer. A test lead is ignored inside `scheduleNoReply`.
+ */
+export async function onLiveMessage(
+  input: {
+    projectId: string;
+    leadId: string;
+    direction: 'in' | 'out';
+    origin: 'customer' | 'app' | 'history';
+    ts: Date;
+  },
+  deps: TimerDeps = {},
+): Promise<void> {
+  if (input.origin === 'history') return;
+  if (input.direction === 'in') {
+    await scheduleNoReply(
+      { projectId: input.projectId, leadId: input.leadId, since: input.ts },
+      deps,
+    );
+    return;
+  }
+  await cancelNoReply(input.leadId, deps);
+}
+
 /** Drops a waiting no-reply job. Best effort: the handler sends nothing if a reply already won. */
 export async function cancelNoReply(leadId: string, deps: TimerDeps = {}): Promise<void> {
   try {

@@ -1,6 +1,7 @@
 import type { PgBoss } from 'pg-boss';
 import type { JobName, JobPayload } from '../contracts/jobs.ts';
 import { queuePolicies } from '../lib/queue/policy.ts';
+import { processTimer } from '../modules/automation/index.ts';
 import { csvImport } from '../modules/integrations/csv/import-job.ts';
 import { processReminder } from '../modules/tasks/index.ts';
 import { conversionSend, conversionTag } from './jobs/conversion-send.ts';
@@ -31,7 +32,10 @@ export const registry: Registry = {
   'integration.health': {}, // F14a
   'lead.poll': { handler: leadPoll, tag: leadPollTag }, // F9a: polls one connected integration (TikTok; LinkedIn in F9b)
   'lead.poll.sweep': { handler: leadPollSweep, tag: leadPollSweepTag }, // F9a, cron every 15 minutes
-  'automation.timer': {}, // F9
+  'automation.timer': {
+    handler: (data) => processTimer(data).then(() => undefined),
+    tag: (data) => data.kind,
+  }, // F12
   'task.reminder': {
     handler: (data) => processReminder(data).then(() => undefined),
     tag: () => 'reminder',

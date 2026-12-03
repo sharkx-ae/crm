@@ -5,6 +5,7 @@ import { seedUser } from '../../../tests/helpers/http.ts';
 import type { RecordMessageInput } from '../../contracts/functions.ts';
 import { getPool } from '../../db/index.ts';
 import { AppError } from '../../lib/errors/index.ts';
+import { stopQueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { ingestLead } from '../leads/index.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
@@ -15,6 +16,7 @@ import { waNumbers, waPendingNames } from './schema.ts';
 const db = rawClient();
 beforeAll(() => db.connect());
 afterAll(async () => {
+  await stopQueue();
   await db.end();
   await getPool().end();
 });
