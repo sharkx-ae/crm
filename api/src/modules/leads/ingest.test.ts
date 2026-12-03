@@ -457,4 +457,41 @@ describe('round-robin', () => {
       ).assign_cursor,
     ).toBe(owner3);
   });
+
+  it('a disabled cursor continues with the next active manager, never the disabled one', async () => {
+    const p = await newProject();
+    await seedUser({ role: 'manager' });
+    await seedUser({ role: 'manager' });
+    await seedUser({ role: 'manager' });
+    const active = (
+      await db.query<{ id: string }>(
+        "select id from users where role = 'manager' and status = 'active' order by created_at, id",
+      )
+    ).rows.map((r) => r.id);
+    expect(active.length).toBeGreaterThanOrEqual(3);
+    const cursor = active[1] as string;
+    const expected = active[2] as string;
+    await db.query('update projects set assign_cursor = $2 where id = $1', [p, cursor]);
+    const phone = `+97150${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
+    try {
+      await db.query("update users set status = 'disabled' where id = $1", [cursor]);
+      const created = await ingestLead(base(p, { phone }));
+      const owner = (
+        await one<{ owner_id: string }>('select owner_id from leads where id = $1', [
+          created.leadId,
+        ])
+      ).owner_id;
+      expect(owner).toBe(expected);
+      expect(owner).not.toBe(cursor);
+      expect(
+        (
+          await one<{ assign_cursor: string }>('select assign_cursor from projects where id = $1', [
+            p,
+          ])
+        ).assign_cursor,
+      ).toBe(expected);
+    } finally {
+      await db.query("update users set status = 'active' where id = $1", [cursor]);
+    }
+  });
 });

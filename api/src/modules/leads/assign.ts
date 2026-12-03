@@ -17,20 +17,29 @@ import { leadEvents, leads } from './schema.ts';
 // the super admin and disabled or invited managers are never picked. The caller holds the client's row lock.
 
 export async function nextManager(tx: Tx, projectId: string): Promise<string | null> {
+  // Disabled and invited managers stay in this order. The next lead goes to the next active
+  // manager after the cursor, including when that cursor manager is disabled or invited.
   const managers = await tx
-    .select({ id: users.id })
+    .select({ id: users.id, status: users.status })
     .from(users)
-    .where(and(eq(users.role, 'manager'), eq(users.status, 'active')))
+    .where(eq(users.role, 'manager'))
     .orderBy(asc(users.createdAt), asc(users.id));
-  if (managers.length === 0) return null;
-
   const [project] = await tx
     .select({ cursor: projects.assignCursor })
     .from(projects)
     .where(eq(projects.id, projectId));
   const at = managers.findIndex((m) => m.id === project?.cursor);
-  // Unknown or removed cursor (at = -1) starts again from the first manager.
-  const next = managers[(at + 1) % managers.length]?.id ?? null;
+  const start = at === -1 ? 0 : at + 1;
+  let next: string | null = null;
+  for (let i = 0; i < managers.length; i++) {
+    const row = managers[(start + i) % managers.length];
+    if (row?.status === 'active') {
+      next = row.id;
+      break;
+    }
+  }
+  // Nobody active: leave the cursor. Turning that manager back on continues from here.
+  if (!next) return null;
 
   await tx.update(projects).set({ assignCursor: next }).where(eq(projects.id, projectId));
   return next;
