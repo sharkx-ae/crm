@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "round_robin" boolean DEFAULT true NOT NULL;

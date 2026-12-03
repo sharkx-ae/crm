@@ -46,7 +46,7 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
   const { projectId } = input;
 
   const [project] = await tx
-    .select({ id: projects.id, city: projects.city })
+    .select({ id: projects.id, city: projects.city, roundRobin: projects.roundRobin })
     .from(projects)
     .where(eq(projects.id, projectId))
     .for('update');
@@ -176,14 +176,14 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
     };
   }
 
-  // 5. New lead: first pipeline stage; round-robin owner unless it is a test lead.
+  // 5. New lead: first pipeline stage. Round-robin unless it is a test lead or the client turned it off.
   const [stage] = await tx
     .select({ id: pipelineStages.id })
     .from(pipelineStages)
     .where(eq(pipelineStages.projectId, projectId))
     .orderBy(asc(pipelineStages.position))
     .limit(1);
-  const ownerId = input.isTest ? null : await nextManager(tx, projectId);
+  const ownerId = input.isTest || !project.roundRobin ? null : await nextManager(tx, projectId);
   const receivedAt = new Date(input.receivedAt);
 
   const [lead] = await tx

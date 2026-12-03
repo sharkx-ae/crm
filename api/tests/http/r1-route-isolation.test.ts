@@ -949,6 +949,28 @@ describe('client of A, every route', () => {
     }
   });
 
+  it('automation settings are staff-only: 403 on A, hidden on B', async () => {
+    const body = { roundRobin: false, firstReplyMinutes: 30 };
+    const routes = (id: string): [string, Method, string, object?][] => [
+      ['GET /projects/:projectId/automation', 'GET', `/projects/${id}/automation`],
+      ['PATCH /projects/:projectId/automation', 'PATCH', `/projects/${id}/automation`, body],
+    ];
+    for (const [key, method, url, payload] of routes(w.a.projectId)) {
+      await expectForbidden(key, method, url, payload);
+    }
+    for (const [key, method, url, payload] of routes(w.b.projectId)) {
+      const foreign = await expectHidden(key, method, url, payload);
+      const unknown = await app.inject({
+        method,
+        url: url.replaceAll(w.b.projectId, UNKNOWN),
+        headers: asSession(token),
+        payload,
+      });
+      expect(unknown.statusCode, key).toBe(404);
+      expect(foreign.json(), key).toEqual(unknown.json());
+    }
+  });
+
   it('anon and pending routes are registered and do not accept this active session as a code step', async () => {
     const badToken = 'A'.repeat(43);
     const anon: [string, Method, string, object][] = [

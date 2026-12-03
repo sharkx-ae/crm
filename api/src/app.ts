@@ -9,6 +9,7 @@ import type { SessionResolver } from './lib/http/route.ts';
 import type { enqueue } from './lib/queue/index.ts';
 import { auditRoutes } from './modules/audit/index.ts';
 import { authRoutes, resolveSession } from './modules/auth/index.ts';
+import { automationRoutes } from './modules/automation/index.ts';
 import { contactRoutes } from './modules/contacts/index.ts';
 import { conversionRoutes } from './modules/conversion/index.ts';
 import { csvRoutes } from './modules/integrations/csv/index.ts';
@@ -50,6 +51,7 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(authRoutes, { env });
   await app.register(auditRoutes);
   await app.register(projectRoutes, { env });
+  await app.register(automationRoutes);
   await app.register(leadRoutes);
   await app.register(conversionRoutes);
   await app.register(contactRoutes);

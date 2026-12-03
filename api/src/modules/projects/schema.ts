@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { BusinessHoursDay } from '../../contracts/projects.ts';
 import { createdAt, pk, updatedAt } from '../../db/schema/columns.ts';
 import { users } from '../auth/schema.ts';
@@ -31,6 +31,8 @@ export const projects = pgTable(
       .notNull()
       .default(DEFAULT_BUSINESS_HOURS),
     firstReplyMinutes: integer('first_reply_minutes').notNull().default(15),
+    // F12: off skips nextManager and leaves assign_cursor where it is. On again continues from that cursor.
+    roundRobin: boolean('round_robin').notNull().default(true),
     color: text('color'),
     // Round-robin (F4a S3): the manager who got the last lead. The next lead goes to the active manager after them.
     assignCursor: uuid('assign_cursor').references(() => users.id, { onDelete: 'set null' }),
