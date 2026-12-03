@@ -22,6 +22,7 @@ export const MESSAGE_MODULES = [
   'pipeline',
   'tasks',
   'qualification',
+  'automation',
   'conversion',
   'inbox',
 ] as const;
@@ -43,6 +44,7 @@ export const CLIENT_MODULES = [
   'pipeline',
   'tasks',
   'qualification',
+  'automation',
   'inbox',
   'conversion',
 ] as const;

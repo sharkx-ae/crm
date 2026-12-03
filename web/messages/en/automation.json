@@ -1,0 +1,12 @@
+{
+  "title": "Automation",
+  "help": "Round-robin gives each new lead to the next active manager. The no-reply alert waits this many open minutes, counted inside <hours>Business hours</hours>.",
+  "roundRobin": "Round-robin assignment",
+  "on": "On",
+  "off": "Off",
+  "minutes": "First reply window (minutes)",
+  "minutesHint": "From 1 to 240. A lead that arrives while closed starts at the next opening.",
+  "save": "Save",
+  "saving": "Saving...",
+  "saved": "Automation saved"
+}

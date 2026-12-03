@@ -19,6 +19,11 @@ import {
   updateMeRequest,
   userSummary,
 } from '../../../src/contracts/auth.ts';
+import {
+  type AutomationSettings,
+  automationSettingsResponse,
+  saveAutomationSettingsRequest,
+} from '../../../src/contracts/automation.ts';
 import type { Locale } from '../../../src/contracts/common.ts';
 import { contactProfile, contactsPage, contactsQuery } from '../../../src/contracts/contacts.ts';
 import {
@@ -98,6 +103,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type User = (typeof FIXTURE.users)[number];
 const fakeTasks: Task[] = [];
+/** Automation settings per client (F12). Defaults match the project columns. */
+const automations = new Map<string, AutomationSettings>();
+const DEFAULT_AUTOMATION: AutomationSettings = { roundRobin: true, firstReplyMinutes: 15 };
+const automationOf = (projectId: string) => automations.get(projectId) ?? DEFAULT_AUTOMATION;
+
 /** Lead qualification per client: saved by the settings screen, read by the lead drawer and the mark check. */
 const DEFAULT_QUALIFICATION: QualificationSettings = {
   mqlDefinition: 'A lead who asked for a consultation.',
@@ -412,6 +422,22 @@ const server = createServer(async (req, res) => {
     const { projectId: _id, ...saved } = parsed.data;
     qualifications.set(projectId, saved);
     return ok(res, qualificationResponse, saved);
+  }
+  // Settings → Automation (F12, staff): the round-robin switch and the reply window.
+  const automationRoute = /^(GET|PATCH) \/projects\/([^/]+)\/automation$/.exec(route);
+  if (automationRoute) {
+    const projectId = automationRoute[2] ?? '';
+    if (session.user.role === 'client') {
+      const own = session.user.projectIds.includes(projectId);
+      return fail(res, own ? 403 : 404, own ? 'FORBIDDEN' : 'NOT_FOUND');
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    if (automationRoute[1] === 'GET')
+      return ok(res, automationSettingsResponse, automationOf(projectId));
+    const parsed = saveAutomationSettingsRequest.safeParse(await readJson(req));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    automations.set(projectId, parsed.data);
+    return ok(res, automationSettingsResponse, parsed.data);
   }
   // Settings → Conversion feedback, mapping table (F11b, staff): validated with the contract, kept per client.
   const mappingRoute = /^(GET|PUT) \/projects\/([^/]+)\/conversion\/mappings(?:\/([^/]+))?$/.exec(
