@@ -44,7 +44,7 @@ async function newClient(): Promise<Client> {
       .insert(waNumbers)
       .values({
         projectId,
-        phoneE164: `+9714${String(++seq).padStart(7, '0')}`,
+        phoneE164: `+9714${String(Math.floor(1e7 + Math.random() * 9e7))}`,
         phoneNumberId,
         wabaId: `waba-${randomUUID()}`,
       })

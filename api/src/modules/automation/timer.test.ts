@@ -78,7 +78,7 @@ async function outbound(
       .insert(waNumbers)
       .values({
         projectId,
-        phoneE164: `+9714${String(++phoneSeq).padStart(7, '0')}`,
+        phoneE164: `+9714${String(Math.floor(1e7 + Math.random() * 9e7))}`,
         phoneNumberId: `pn-${randomUUID()}`,
         wabaId: `waba-${randomUUID()}`,
       })
