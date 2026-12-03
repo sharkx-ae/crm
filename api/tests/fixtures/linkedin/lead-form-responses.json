@@ -1,0 +1,89 @@
+{
+  "_shape": "docs, not recorded",
+  "paging": { "start": 0, "count": 100, "total": 4 },
+  "elements": [
+    {
+      "id": "LI-LEAD-0001",
+      "submittedAt": 1764670500000,
+      "leadType": "SPONSORED",
+      "versionedLeadGenFormUrn": "urn:li:versionedLeadGenForm:(urn:li:leadGenForm:9001,1)",
+      "leadMetadata": {
+        "sponsoredLeadMetadata": {
+          "campaign": "urn:li:sponsoredCampaign:7001",
+          "creative": "urn:li:sponsoredCreative:8001"
+        }
+      },
+      "formResponse": {
+        "answers": [
+          { "questionId": 1, "answerDetails": { "textQuestionAnswer": { "answer": "Layla" } } },
+          { "questionId": 2, "answerDetails": { "textQuestionAnswer": { "answer": "Mansour" } } },
+          {
+            "questionId": 3,
+            "answerDetails": { "textQuestionAnswer": { "answer": "layla@example.test" } }
+          },
+          {
+            "questionId": 4,
+            "answerDetails": { "textQuestionAnswer": { "answer": "+971501112233" } }
+          },
+          { "questionId": 5, "answerDetails": { "textQuestionAnswer": { "answer": "2M AED" } } }
+        ]
+      }
+    },
+    {
+      "id": "LI-LEAD-0002",
+      "submittedAt": 1764674100000,
+      "leadType": "SPONSORED",
+      "testLead": true,
+      "versionedLeadGenFormUrn": "urn:li:versionedLeadGenForm:(urn:li:leadGenForm:9001,1)",
+      "formResponse": {
+        "answers": [
+          { "questionId": 1, "answerDetails": { "textQuestionAnswer": { "answer": "Test" } } },
+          { "questionId": 2, "answerDetails": { "textQuestionAnswer": { "answer": "Lead" } } },
+          {
+            "questionId": 3,
+            "answerDetails": { "textQuestionAnswer": { "answer": "test.lead@example.test" } }
+          },
+          {
+            "questionId": 4,
+            "answerDetails": { "textQuestionAnswer": { "answer": "+971501112244" } }
+          }
+        ]
+      }
+    },
+    {
+      "id": "LI-LEAD-0003",
+      "submittedAt": 1764677700000,
+      "leadType": "SPONSORED",
+      "versionedLeadGenFormUrn": "urn:li:versionedLeadGenForm:(urn:li:leadGenForm:9002,1)",
+      "formResponse": {
+        "answers": [
+          { "questionId": 1, "answerDetails": { "textQuestionAnswer": { "answer": "Yusuf" } } },
+          { "questionId": 2, "answerDetails": { "textQuestionAnswer": { "answer": "Karim" } } },
+          {
+            "questionId": 3,
+            "answerDetails": { "textQuestionAnswer": { "answer": "yusuf@example.test" } }
+          },
+          {
+            "questionId": 4,
+            "answerDetails": { "textQuestionAnswer": { "answer": "+971501112255" } }
+          }
+        ]
+      }
+    },
+    {
+      "id": "LI-LEAD-OTHER",
+      "submittedAt": 1764681300000,
+      "leadType": "SPONSORED",
+      "versionedLeadGenForm": "ignored",
+      "versionedLeadGenFormUrn": "urn:li:versionedLeadGenForm:(urn:li:leadGenForm:9999,1)",
+      "formResponse": {
+        "answers": [
+          {
+            "questionId": 3,
+            "answerDetails": { "textQuestionAnswer": { "answer": "other.form@example.test" } }
+          }
+        ]
+      }
+    }
+  ]
+}

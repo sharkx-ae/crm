@@ -1,0 +1,15 @@
+{
+  "_shape": "docs, not recorded",
+  "elements": [
+    {
+      "account": "urn:li:sponsoredAccount:508123456",
+      "role": "LEAD_GEN_FORMS_MANAGER",
+      "user": "urn:li:person:FIXTUREperson1"
+    },
+    {
+      "account": "urn:li:sponsoredAccount:508123457",
+      "role": "VIEWER",
+      "user": "urn:li:person:FIXTUREperson1"
+    }
+  ]
+}

@@ -7,12 +7,14 @@ import { buildApp } from '../../../app.ts';
 import { getPool } from '../../../db/index.ts';
 import { memoryTransport, setEmailTransport } from '../../../lib/email/index.ts';
 
-// F9a T8: the hub card and Connect for TikTok, with its app credentials unset and set (plan D3). Real routes and database.
+// F9a T8 / F9b T8: the hub card and Connect for TikTok, LinkedIn and Snapchat, with their app credentials unset and set
+// (F9a plan D3, F9b plan D7). Real routes and database.
 const mail = memoryTransport();
 const raw = rawClient();
 const enqueue = vi.fn(async () => 'job-1');
 let off: FastifyInstance;
 let on: FastifyInstance;
+let polled: FastifyInstance;
 let w: World;
 let token: string;
 
@@ -31,16 +33,25 @@ beforeAll(async () => {
     metaTestEnv({ TIKTOK_APP_ID: '7000000000000', TIKTOK_APP_SECRET: 'tiktok-secret-for-tests' }),
     { enqueue: enqueue as never },
   );
-  await Promise.all([off.ready(), on.ready()]);
+  polled = await buildApp(
+    metaTestEnv({
+      LINKEDIN_CLIENT_ID: 'linkedin-client-id-test',
+      LINKEDIN_CLIENT_SECRET: 'linkedin-secret-for-tests',
+      SNAPCHAT_CLIENT_ID: 'snapchat-client-id-test',
+      SNAPCHAT_CLIENT_SECRET: 'snapchat-secret-for-tests',
+    }),
+    { enqueue: enqueue as never },
+  );
+  await Promise.all([off.ready(), on.ready(), polled.ready()]);
   w = await seedWorld();
-  await raw.query(`delete from integrations where platform = 'tiktok' and project_id in ($1, $2)`, [
-    w.a.projectId,
-    w.b.projectId,
-  ]);
+  await raw.query(
+    `delete from integrations where platform in ('tiktok', 'linkedin', 'snapchat') and project_id in ($1, $2)`,
+    [w.a.projectId, w.b.projectId],
+  );
   token = (await signInSuperAdmin(off, mail)).token;
 });
 afterAll(async () => {
-  await Promise.all([off.close(), on.close()]);
+  await Promise.all([off.close(), on.close(), polled.close()]);
   await raw.end();
   setEmailTransport(undefined);
   await getPool().end();
@@ -87,7 +98,7 @@ describe('TikTok with no app credentials', () => {
     expect(await tiktokWrites(w.a.projectId)).toEqual({ rows: 0, audits: 0 });
   });
 
-  it('LinkedIn and Snapchat stay awaiting too (F9b)', async () => {
+  it('LinkedIn and Snapchat are awaiting too while their own credentials are unset (F9b)', async () => {
     const all = await cards(off, w.a.projectId);
     for (const p of ['linkedin', 'snapchat']) {
       expect(all.find((c) => c.platform === p)).toMatchObject({
@@ -126,7 +137,7 @@ describe('TikTok with its app credentials set', () => {
   });
 
   it('the oauth route still refuses a platform with no sign-in', async () => {
-    const res = await call(on, 'POST', '/oauth/linkedin/complete', { code: 'X', state: 'abc.def' });
+    const res = await call(on, 'POST', '/oauth/whatsapp/complete', { code: 'X', state: 'abc.def' });
     expect(res.statusCode).toBe(422);
   });
 
@@ -134,7 +145,7 @@ describe('TikTok with its app credentials set', () => {
     const ok = await call(on, 'GET', `/projects/${w.a.projectId}/integrations/tiktok/forms`);
     expect(ok.statusCode).toBe(200);
     expect(ok.json().forms).toEqual([]);
-    const no = await call(on, 'GET', `/projects/${w.a.projectId}/integrations/linkedin/forms`);
+    const no = await call(on, 'GET', `/projects/${w.a.projectId}/integrations/whatsapp/forms`);
     expect(no.statusCode).toBe(422);
   });
 
@@ -142,5 +153,76 @@ describe('TikTok with its app credentials set', () => {
     const res = await call(on, 'GET', `/projects/${w.a.projectId}/integrations/tiktok/choices`);
     expect(res.statusCode).toBe(200);
     expect(res.json().choices).toEqual([]);
+  });
+});
+
+const writes = async (projectId: string, platform: string) => ({
+  rows: (
+    await raw.query('select 1 from integrations where project_id = $1 and platform = $2', [
+      projectId,
+      platform,
+    ])
+  ).rowCount,
+  audits: (
+    await raw.query(
+      `select 1 from audit_log where project_id = $1 and action = 'integration.connect_started' and meta->>'platform' = $2`,
+      [projectId, platform],
+    )
+  ).rowCount,
+});
+
+describe.each([
+  ['linkedin', 'https://www.linkedin.com/oauth/v2/authorization', 'linkedin-secret-for-tests'],
+  ['snapchat', 'https://accounts.snapchat.com/login/oauth2/authorize', 'snapchat-secret-for-tests'],
+])('%s (F9b)', (platform, portal, secret) => {
+  const base = () => `/projects/${w.a.projectId}/integrations/${platform}`;
+
+  it('with no credentials Connect is refused and nothing is written', async () => {
+    const res = await call(off, 'POST', `${base()}/connect`, { projectId: w.a.projectId });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.details.reason).toBe('awaiting');
+    expect(await writes(w.a.projectId, platform)).toEqual({ rows: 0, audits: 0 });
+  });
+
+  it('with its credentials set the card shows its own release (fixture: Test mode) and Connect is on', async () => {
+    const card = (await cards(polled, w.a.projectId)).find((c) => c.platform === platform);
+    expect(card).toMatchObject({ release: 'fixture', connectEnabled: true, reasonKey: null });
+  });
+
+  it('one platform being configured does not turn the other on', async () => {
+    const other = platform === 'linkedin' ? 'snapchat' : 'linkedin';
+    const card = (await cards(on, w.a.projectId)).find((c) => c.platform === other);
+    expect(card).toMatchObject({ release: 'awaiting', connectEnabled: false });
+  });
+
+  it('Connect returns the sign-in url and the three steps, and audits connect_started once', async () => {
+    const res = await call(polled, 'POST', `${base()}/connect`, { projectId: w.a.projectId });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.release).toBe('fixture');
+    expect(body.steps.map((s: { kind: string }) => s.kind)).toEqual(['oauth', 'select', 'mapping']);
+    const url = new URL(body.oauthUrl);
+    expect(url.origin + url.pathname).toBe(portal);
+    expect(url.searchParams.get('state')).toBeTruthy();
+    expect(JSON.stringify(body)).not.toContain(secret);
+    expect(await writes(w.a.projectId, platform)).toEqual({ rows: 1, audits: 1 });
+  });
+
+  it('the OAuth route accepts it: a forged state is denied, nothing stored', async () => {
+    const res = await call(polled, 'POST', `/oauth/${platform}/complete`, {
+      code: 'X',
+      state: 'abc.def',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ projectId: null, connected: false, reason: 'denied' });
+  });
+
+  it('the forms route lists its forms (none yet); choices before any sign-in token are empty', async () => {
+    const forms = await call(polled, 'GET', `${base()}/forms`);
+    expect(forms.statusCode).toBe(200);
+    expect(forms.json().forms).toEqual([]);
+    const choices = await call(polled, 'GET', `${base()}/choices`);
+    expect(choices.statusCode).toBe(200);
+    expect(choices.json().choices).toEqual([]);
   });
 });

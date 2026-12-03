@@ -1,0 +1,31 @@
+{
+  "_shape": "docs, not recorded",
+  "paging": { "start": 0, "count": 100, "total": 2 },
+  "elements": [
+    {
+      "id": 9001,
+      "name": "Villa enquiries",
+      "content": {
+        "questions": [
+          { "questionId": 1, "name": "firstName", "predefinedField": "FIRST_NAME" },
+          { "questionId": 2, "name": "lastName", "predefinedField": "LAST_NAME" },
+          { "questionId": 3, "name": "email", "predefinedField": "EMAIL" },
+          { "questionId": 4, "name": "phone", "predefinedField": "PHONE_NUMBER" },
+          { "questionId": 5, "name": "Budget" }
+        ]
+      }
+    },
+    {
+      "id": 9002,
+      "name": "Apartment viewing",
+      "content": {
+        "questions": [
+          { "questionId": 1, "name": "firstName", "predefinedField": "FIRST_NAME" },
+          { "questionId": 2, "name": "lastName", "predefinedField": "LAST_NAME" },
+          { "questionId": 3, "name": "email", "predefinedField": "EMAIL" },
+          { "questionId": 4, "name": "phone", "predefinedField": "PHONE_NUMBER" }
+        ]
+      }
+    }
+  ]
+}

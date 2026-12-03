@@ -1,0 +1,8 @@
+{
+  "_shape": "docs, not recorded",
+  "access_token": "LIFIXTUREaccess0123456789",
+  "expires_in": 5183999,
+  "refresh_token": "LIFIXTURErefresh0123456789",
+  "refresh_token_expires_in": 31536000,
+  "scope": "r_marketing_leadgen_automation,r_ads"
+}

@@ -3,7 +3,9 @@ import { whatsappHealth, whatsappRefresh } from '../../whatsapp/index.ts';
 import type { LeadAdapter, OauthPlatform } from '../_shared/adapter.ts';
 import { csvDescriptor } from '../csv/index.ts';
 import { googleAdapter } from '../google/index.ts';
+import { linkedinAdapter } from '../linkedin/index.ts';
 import { metaAdapter } from '../meta/index.ts';
+import { snapchatAdapter } from '../snapchat/index.ts';
 import { tiktokAdapter } from '../tiktok/index.ts';
 import { websiteDescriptor } from '../website/index.ts';
 
@@ -11,14 +13,6 @@ import { websiteDescriptor } from '../website/index.ts';
 // Meta, Google, TikTok, LinkedIn and Snapchat are not checked against a live account in this pass.
 // The `LeadAdapter` shape lives in _shared/adapter.ts (F9a); this file is the list: order, release flags, simple entries.
 // `health` is a cheap database read (safe often). `refresh` calls the platform (WhatsApp: about once an hour).
-
-const awaiting = (platform: HubPlatform, labelKey: string): LeadAdapter => ({
-  platform,
-  release: 'awaiting',
-  steps: [{ kind: 'oauth', labelKey }],
-  connectEnabled: () => false,
-  reasonKey: 'awaiting',
-});
 
 export const adapters: readonly LeadAdapter[] = [
   {
@@ -36,8 +30,8 @@ export const adapters: readonly LeadAdapter[] = [
   metaAdapter,
   googleAdapter,
   tiktokAdapter,
-  awaiting('linkedin', 'wizard.step.oauth'),
-  awaiting('snapchat', 'wizard.step.oauth'),
+  linkedinAdapter,
+  snapchatAdapter,
   {
     platform: websiteDescriptor.platform,
     release: websiteDescriptor.release,

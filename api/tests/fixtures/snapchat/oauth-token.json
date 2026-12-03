@@ -1,0 +1,8 @@
+{
+  "_shape": "docs, not recorded",
+  "access_token": "SCFIXTUREaccess0123456789",
+  "refresh_token": "SCFIXTURErefresh0123456789",
+  "token_type": "Bearer",
+  "expires_in": 1800,
+  "scope": "snapchat-marketing-api"
+}

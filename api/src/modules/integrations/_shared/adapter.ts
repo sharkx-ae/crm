@@ -10,10 +10,16 @@ import type { CallbackResult, ConnectConfig } from '../connect/config.ts';
 // pick-list; LinkedIn (F9b) has no webhook, only `poll`.
 
 /** Platforms that sign in through OAuth and come back to `/api/oauth/<platform>/callback`. */
-export type OauthPlatform = 'meta' | 'google' | 'tiktok';
+export type OauthPlatform = 'meta' | 'google' | 'tiktok' | 'linkedin' | 'snapchat';
 
 /** Which platforms have their credentials on this environment (the hub's Connect button follows it). */
-export type Configured = { meta: boolean; google: boolean; tiktok: boolean };
+export type Configured = {
+  meta: boolean;
+  google: boolean;
+  tiktok: boolean;
+  linkedin: boolean;
+  snapchat: boolean;
+};
 
 export type AdapterLog = { warn(obj: Record<string, unknown>, msg: string): void };
 

@@ -30,6 +30,8 @@ export const hubRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env 
     meta: !!cfg.meta && !!cfg.ring,
     google: !!cfg.google && !!cfg.ring,
     tiktok: !!cfg.tiktok && !!cfg.ring,
+    linkedin: !!cfg.linkedin && !!cfg.ring,
+    snapchat: !!cfg.snapchat && !!cfg.ring,
   };
 
   defineRoute(

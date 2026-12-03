@@ -32,3 +32,12 @@ export function quietHealth(
     ? { status: 'needs_attention', note: `no_leads_${days}_days` }
     : { status: 'connected', note: null };
 }
+
+const RANK = { broken: 0, needs_attention: 1, not_connected: 2, connected: 3 } as const;
+
+/** The worst of several health results (broken before needs_attention before not_connected before connected). */
+export function worstOf<T extends { status: keyof typeof RANK }>(candidates: T[]): T {
+  const first = candidates[0];
+  if (!first) throw new Error('worstOf needs at least one result');
+  return candidates.reduce((a, b) => (RANK[b.status] < RANK[a.status] ? b : a), first);
+}

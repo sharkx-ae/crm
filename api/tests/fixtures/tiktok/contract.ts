@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { WebhookEvent } from '../../../src/modules/integrations/_shared/adapter.ts';
 import { PATHS, setTiktokFetch } from '../../../src/modules/integrations/tiktok/api.ts';
 import type { ContractPack } from '../../helpers/adapter-contract.ts';
 
@@ -41,6 +42,10 @@ export const tiktokPack: ContractPack = {
   sample() {
     return { id: randomUUID(), payload: fixture('webhook-lead'), projectId: null };
   },
+  async deliver(ctx) {
+    const out = await ctx.adapter.processEvent?.(this.sample?.(ctx) as WebhookEvent, ctx.cfg, log);
+    return { note: out?.note ?? null };
+  },
   expected: {
     externalId: '7300000000000000001',
     formId: 'tiktok:7200000000000000001',
@@ -51,6 +56,6 @@ export const tiktokPack: ContractPack = {
   async revoke(ctx) {
     revoked = true;
     // TikTok notices on the next lead: the token is refused, the connection is marked broken.
-    await ctx.adapter.processEvent?.(this.sample(ctx), ctx.cfg, log);
+    await ctx.adapter.processEvent?.(this.sample?.(ctx) as WebhookEvent, ctx.cfg, log);
   },
 };

@@ -1,5 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { getCryptoEnv, getGoogleEnv, getMetaEnv, getTiktokEnv } from '../../lib/env.ts';
+import {
+  getCryptoEnv,
+  getGoogleEnv,
+  getLinkedinEnv,
+  getMetaEnv,
+  getSnapchatEnv,
+  getTiktokEnv,
+} from '../../lib/env.ts';
 import { createLogger } from '../../lib/log/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import type { WebhookEvent } from '../../modules/integrations/_shared/adapter.ts';
@@ -33,6 +40,8 @@ export const configOfWorker = (): ConnectConfig => ({
   meta: getMetaEnv(),
   google: getGoogleEnv(),
   tiktok: getTiktokEnv(),
+  linkedin: getLinkedinEnv(),
+  snapchat: getSnapchatEnv(),
   ring: getCryptoEnv(),
   stateSecret: '',
   apiUrl: '',

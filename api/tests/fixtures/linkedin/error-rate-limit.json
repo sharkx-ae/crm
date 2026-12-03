@@ -1,0 +1,6 @@
+{
+  "_shape": "docs, not recorded",
+  "status": 429,
+  "code": "TOO_MANY_REQUESTS",
+  "message": "Resource level throttle APPLICATION DAY limit for calls to this resource is reached"
+}

@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { googlePack } from '../../../../tests/fixtures/google/contract.ts';
+import { linkedinPack } from '../../../../tests/fixtures/linkedin/contract.ts';
 import { metaPack } from '../../../../tests/fixtures/meta/contract.ts';
+import { snapchatPack } from '../../../../tests/fixtures/snapchat/contract.ts';
 import { tiktokPack } from '../../../../tests/fixtures/tiktok/contract.ts';
 import type { ContractCtx, ContractPack } from '../../../../tests/helpers/adapter-contract.ts';
 import { rawClient, seedWorld, type World } from '../../../../tests/helpers/db.ts';
@@ -18,21 +20,23 @@ import { adapterByPlatform } from '../hub/registry.ts';
 import { integrations } from '../hub/schema.ts';
 
 // F9a · the one contract every lead adapter must keep (plan §2.4), run against each platform's fixture pack. Meta,
-// Google and TikTok. Everything goes through the registry and the adapter's own slots:
+// Google, TikTok, LinkedIn and Snapchat. A pack says how its leads arrive (webhook or poll). Everything goes through the registry and the adapter's own slots:
 // no platform name, no service function. No network: each pack stubs its platform with recorded-shape fixtures.
-const packs: ContractPack[] = [metaPack, googlePack, tiktokPack];
+const packs: ContractPack[] = [metaPack, googlePack, tiktokPack, linkedinPack, snapchatPack];
 
 const cfg: ConnectConfig = {
   meta: { appId: TEST_APP_ID, appSecret: TEST_APP_SECRET, graphVersion: 'v27.0', limited: false },
   google: { clientId: 'google-client-id.apps.test', clientSecret: 'google-client-secret-test' },
   tiktok: { appId: '7000000000000', appSecret: 'tiktok-secret-for-tests' },
+  linkedin: { clientId: 'linkedin-client-id-test', clientSecret: 'linkedin-secret-for-tests' },
+  snapchat: { clientId: 'snapchat-client-id-test', clientSecret: 'snapchat-secret-for-tests' },
   ring: parseKeyring(TEST_ENC_KEY),
   stateSecret: 'test-internal-token-0123456789abcdef-test',
   apiUrl: 'http://localhost:4000',
   appUrl: 'http://localhost:3000',
 };
 const log = { warn: () => undefined };
-const none = { meta: false, google: false, tiktok: false };
+const none = { meta: false, google: false, tiktok: false, linkedin: false, snapchat: false };
 
 const raw = rawClient();
 let w: World;
@@ -54,7 +58,7 @@ beforeAll(async () => {
   // seedWorld gives each project placeholder integrations; start every platform from nothing. A form id is unique across
   // clients, so one that another test file left connected is freed first.
   await raw.query(
-    `delete from integrations where platform in ('meta', 'google', 'tiktok') and project_id in ($1, $2)`,
+    `delete from integrations where platform in ('meta', 'google', 'tiktok', 'linkedin', 'snapchat') and project_id in ($1, $2)`,
     [w.a.projectId, w.b.projectId],
   );
   await raw.query('delete from lead_forms where external_form_id = any($1)', [
@@ -75,7 +79,7 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
   'adapter contract: %s',
   (_name, pack, index) => {
     const adapter = adapterByPlatform.get(pack.platform);
-    // Two clients for three platforms: a client holds one connection per platform, so no suite shares a row.
+    // Two clients for five platforms: a client holds one connection per platform, so no suite shares a row.
     const projectId = index % 2 === 0 ? () => w.a.projectId : () => w.b.projectId;
     const ctx = (): ContractCtx => {
       if (!adapter) throw new Error(`no adapter for ${pack.platform}`);
@@ -161,7 +165,7 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
     });
 
     it('turns one delivery into exactly one lead: source, mapped name, phone, email and form', async () => {
-      const outcome = await adapter?.processEvent?.(pack.sample(ctx()), cfg, log);
+      const outcome = await pack.deliver({ ...ctx(), integrationId });
       expect(outcome).toEqual({ note: null });
       const rows = await leadsOf();
       expect(rows).toHaveLength(1);
@@ -178,13 +182,13 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
     });
 
     it('the same delivery again is still one lead, and the hub knows when data last arrived', async () => {
-      await adapter?.processEvent?.(pack.sample(ctx()), cfg, log);
+      await pack.deliver({ ...ctx(), integrationId });
       expect(await leadsOf()).toHaveLength(1);
       expect((await integrationRow())?.lastDataAt).not.toBeNull();
     });
 
     it('reports broken once the platform refuses the stored token', async () => {
-      await pack.revoke(ctx());
+      await pack.revoke({ ...ctx(), integrationId });
       const health = await adapter?.health?.({ projectId: projectId(), integrationId }, cfg);
       expect(health).toMatchObject({ status: 'broken' });
     });

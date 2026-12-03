@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { WebhookEvent } from '../../../src/modules/integrations/_shared/adapter.ts';
 import { setGoogleFetch } from '../../../src/modules/integrations/google/oauth.ts';
 import type { ContractPack } from '../../helpers/adapter-contract.ts';
 
@@ -8,6 +9,8 @@ import type { ContractPack } from '../../helpers/adapter-contract.ts';
 const fixture = <T = unknown>(name: string): T =>
   JSON.parse(readFileSync(join(import.meta.dirname, `${name}.json`), 'utf8')) as T;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+const log = { warn: () => undefined };
 
 let revoked = false;
 
@@ -36,6 +39,10 @@ export const googlePack: ContractPack = {
   sample({ projectId }) {
     const { google_key: _key, ...payload } = fixture<Record<string, unknown>>('lead-search');
     return { id: randomUUID(), payload, projectId };
+  },
+  async deliver(ctx) {
+    const out = await ctx.adapter.processEvent?.(this.sample?.(ctx) as WebhookEvent, ctx.cfg, log);
+    return { note: out?.note ?? null };
   },
   expected: {
     externalId: 'GOOGLE-LEAD-SEARCH-0001',

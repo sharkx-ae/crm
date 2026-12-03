@@ -13,7 +13,7 @@ export type ContractCtx = {
 };
 
 export type ContractPack = {
-  platform: 'meta' | 'google' | 'tiktok';
+  platform: 'meta' | 'google' | 'tiktok' | 'linkedin' | 'snapchat';
   /** Form ids the pack connects. `lead_forms.external_form_id` is unique across clients, so the test frees them first. */
   formIds: string[];
   /** Stubs the platform's network with fixtures. Called before every test; `resetNetwork` after. */
@@ -21,8 +21,13 @@ export type ContractPack = {
   resetNetwork(): void;
   /** After a good callback: the choices the person makes (account, forms), through the adapter only. */
   choose(ctx: ContractCtx): Promise<void>;
-  /** One delivery of one lead, as the dispatcher would hand it to `processEvent`. */
-  sample(ctx: ContractCtx): WebhookEvent;
+  /** Webhook adapters: one delivery of one lead, as the dispatcher would hand it to `processEvent`. */
+  sample?(ctx: ContractCtx): WebhookEvent;
+  /**
+   * One delivery of the sample lead through the adapter, by whichever way it gets leads: `processEvent` for a webhook, `poll`
+   * for a polled platform. Returns the note the adapter reports.
+   */
+  deliver(ctx: ContractCtx & { integrationId: string }): Promise<{ note: string | null }>;
   expected: {
     externalId: string;
     formId: string;
@@ -31,5 +36,5 @@ export type ContractPack = {
     email: string;
   };
   /** Makes the platform refuse the stored token, and lets the adapter notice it (a platform probe or the next lead). */
-  revoke(ctx: ContractCtx): Promise<void>;
+  revoke(ctx: ContractCtx & { integrationId: string }): Promise<void>;
 };

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { WebhookEvent } from '../../../src/modules/integrations/_shared/adapter.ts';
 import { setGraphFetch } from '../../../src/modules/integrations/meta/graph.ts';
 import type { ContractPack } from '../../helpers/adapter-contract.ts';
 
@@ -42,6 +43,10 @@ export const metaPack: ContractPack = {
   sample() {
     return { id: randomUUID(), payload: fixture('leadgen-webhook'), projectId: null };
   },
+  async deliver(ctx) {
+    const out = await ctx.adapter.processEvent?.(this.sample?.(ctx) as WebhookEvent, ctx.cfg, log);
+    return { note: out?.note ?? null };
+  },
   expected: {
     externalId: '300000000000001',
     formId: '200000000000001',
@@ -52,6 +57,6 @@ export const metaPack: ContractPack = {
   async revoke(ctx) {
     revoked = true;
     // Meta notices on the next lead: the Page token is refused, the connection is marked broken.
-    await ctx.adapter.processEvent?.(this.sample(ctx), ctx.cfg, log);
+    await ctx.adapter.processEvent?.(this.sample?.(ctx) as WebhookEvent, ctx.cfg, log);
   },
 };

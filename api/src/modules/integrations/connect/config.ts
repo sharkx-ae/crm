@@ -3,8 +3,12 @@ import {
   type ApiEnv,
   type GoogleEnv,
   googleEnvOf,
+  type LinkedinEnv,
+  linkedinEnvOf,
   type MetaEnv,
   metaEnvOf,
+  type SnapchatEnv,
+  snapchatEnvOf,
   type TiktokEnv,
   tiktokEnvOf,
 } from '../../../lib/env.ts';
@@ -16,6 +20,9 @@ export type ConnectConfig = {
   google: GoogleEnv | null;
   /** F9a. Optional so a config built before TikTok existed still type-checks; absent means off, like null. */
   tiktok?: TiktokEnv | null;
+  /** F9b. Optional for the same reason as tiktok. */
+  linkedin?: LinkedinEnv | null;
+  snapchat?: SnapchatEnv | null;
   ring: Keyring | null;
   /** Signs OAuth state. */
   stateSecret: string;
@@ -30,6 +37,8 @@ export function connectConfigOf(env: ApiEnv): ConnectConfig {
     meta: metaEnvOf(env),
     google: googleEnvOf(env),
     tiktok: tiktokEnvOf(env),
+    linkedin: linkedinEnvOf(env),
+    snapchat: snapchatEnvOf(env),
     ring: env.TOKEN_ENC_KEY ? parseKeyring(env.TOKEN_ENC_KEY, env.TOKEN_ENC_KEYS_OLD) : null,
     stateSecret: env.INTERNAL_API_TOKEN,
     apiUrl: (env.API_PUBLIC_URL ?? `http://localhost:${env.PORT}`).replace(/\/$/, ''),
@@ -72,4 +81,9 @@ export type ConnectReason =
   | 'google_unavailable'
   | 'advertiser_missing'
   | 'tiktok_unavailable'
-  | 'leads_permission_missing';
+  | 'leads_permission_missing'
+  | 'linkedin_account_missing'
+  | 'linkedin_permission_missing'
+  | 'linkedin_unavailable'
+  | 'snapchat_org_admin_missing'
+  | 'snapchat_unavailable';

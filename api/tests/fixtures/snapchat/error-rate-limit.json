@@ -1,0 +1,8 @@
+{
+  "_shape": "docs, not recorded",
+  "request_status": "ERROR",
+  "request_id": "fixture-3",
+  "debug_message": "Rate limit exceeded",
+  "display_message": "Too many requests",
+  "error_code": "E1008"
+}
