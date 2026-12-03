@@ -1,6 +1,6 @@
 window.TRACKER = {
-"now":"F9a built (adapter base + TikTok, fixture-verified), awaiting review; live check at go-live",
-"lastActivity":{"time":"2026-12-03T15:27:47.102Z","file":"(turn finished)"},
+"now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
+"lastActivity":{"time":"2026-12-03T16:44:23.580Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -66,8 +66,8 @@ window.TRACKER = {
 {"id":"F9","name":"TikTok, LinkedIn, Snapchat","spec":"docs/PRD.md#f9","owner":"A","subs":[
 {"id":"F9.1","name":"Adapter interface and connect descriptors","status":"done","pct":100,"note":"Adapter base, Meta, Google, TikTok on it","updated":"2026-12-03T04:34:53.440Z"},
 {"id":"F9.2","name":"TikTok adapter","status":"done","pct":100,"note":"TikTok fixture-verified; live check at go-live","updated":"2026-12-03T14:12:30.986Z"},
-{"id":"F9.3","name":"LinkedIn adapter","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F9.4","name":"Snapchat adapter","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F9.3","name":"LinkedIn adapter","status":"done","pct":100,"note":"LinkedIn fixture-verified; live check at go-live","updated":"2026-12-03T16:09:19.318Z"},
+{"id":"F9.4","name":"Snapchat adapter","status":"done","pct":100,"note":"Snapchat fixture-verified; live check at go-live","updated":"2026-12-03T16:09:19.676Z"}
 ]},
 {"id":"F10","name":"Client lead link","spec":"docs/PRD.md#f10","owner":"B","subs":[
 {"id":"F10.1","name":"Token issue, revoke, regenerate","status":"done","pct":100,"note":"Client users tab: invite, disable, enable","updated":"2026-11-25T13:04:35.935Z"},
@@ -117,11 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-29T05:58:11.261Z","m":"F6.1 done 100% Customer ID typed; listing needs developer token"},
-{"t":"2026-11-29T05:58:11.437Z","m":"F6.3 done 100% Health built; F14a job not wired yet"},
-{"t":"2026-11-29T06:25:27.875Z","m":"F13.1 done 100% Overview KPIs, SVG charts, waiting card, e2e green"},
-{"t":"2026-11-29T06:25:27.974Z","m":"F13.4 done 100% Agency view with zone labels, permissions tested"},
-{"t":"2026-11-29T06:40:31.873Z","m":"F3.3 doing 90% built and fixture-tested; real connect pending"},
 {"t":"2026-11-29T06:40:31.944Z","m":"F3.4 doing 90% built and fixture-tested; real connect pending"},
 {"t":"2026-11-29T06:40:32.022Z","m":"F3.5 done 100% linking built, fixture-verified"},
 {"t":"2026-11-29T06:40:32.124Z","m":"F3.8 doing 90% built and fixture-tested; real connect pending"},
@@ -146,6 +141,11 @@ window.TRACKER = {
 {"t":"2026-11-30T13:00:08.589Z","m":"F11.3 doing 85% fixture-verified; real Google pending"},
 {"t":"2026-12-02T14:24:52.655Z","m":"F9.1 doing 0% Adapter interface refactor started"},
 {"t":"2026-12-03T04:34:53.440Z","m":"F9.1 done 100% Adapter base, Meta, Google, TikTok on it"},
-{"t":"2026-12-03T14:12:30.986Z","m":"F9.2 done 100% TikTok fixture-verified; live check at go-live"}
+{"t":"2026-12-03T14:12:30.986Z","m":"F9.2 done 100% TikTok fixture-verified; live check at go-live"},
+{"t":"2026-12-03T15:33:45.542Z","m":"F9.3 doing 5% Plan written, shared poll kit started"},
+{"t":"2026-12-03T15:49:48.851Z","m":"F9.3 doing 60% Shared kit, LinkedIn and Snapchat api built and tested"},
+{"t":"2026-12-03T15:49:48.929Z","m":"F9.4 doing 60% Snapchat client, renewal, connect and poll tested"},
+{"t":"2026-12-03T16:09:19.318Z","m":"F9.3 done 100% LinkedIn fixture-verified; live check at go-live"},
+{"t":"2026-12-03T16:09:19.676Z","m":"F9.4 done 100% Snapchat fixture-verified; live check at go-live"}
 ]
 };
