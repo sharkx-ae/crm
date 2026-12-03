@@ -1,0 +1,26 @@
+import { type SQL, sql } from 'drizzle-orm';
+
+export type ReportSpan = 7 | 30 | 90;
+
+/**
+ * CTE `b` (the client's zone and today) and `w` (real leads in the last `spanDays` local calendar days,
+ * today included). Bounds are computed once and compared to `created_at`, so `leads_project_created_idx`
+ * can serve the filter. Test leads are excluded for every role. The offset is inlined (not a parameter)
+ * so Postgres sees `date - integer`, the same form the Overview has always used.
+ */
+export function reportWindow(projectId: string, now: Date, spanDays: ReportSpan): SQL {
+  const offset = spanDays - 1;
+  return sql`
+    b as (
+      select p.timezone as tz, (${now.toISOString()}::timestamptz at time zone p.timezone)::date as today
+      from projects p where p.id = ${projectId}
+    ),
+    w as (
+      select l.id, l.contact_id, l.created_at, l.status, l.source, l.campaign,
+        (l.created_at at time zone b.tz)::date as day
+      from leads l, b
+      where l.project_id = ${projectId} and not l.is_test
+        and l.created_at >= ((b.today - ${sql.raw(String(offset))})::timestamp at time zone b.tz)
+        and l.created_at < ((b.today + 1)::timestamp at time zone b.tz)
+    )`;
+}
