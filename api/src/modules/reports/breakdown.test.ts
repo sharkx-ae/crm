@@ -392,7 +392,9 @@ describe('reports breakdown edges', () => {
     expect(await counts()).toEqual(before);
 
     const id = await newClient('Asia/Dubai');
-    await addLead(id, { at: NOW, status: 'sql', campaign: 'Shown' });
+    // This call goes through HTTP, which reads the real clock. The frozen seed instant
+    // (25 Nov 2026) drops out of a live 30-day window on 25 Dec 2026.
+    await addLead(id, { at: new Date(), status: 'sql', campaign: 'Shown' });
     const user = await seedUser({ role: 'client', projectId: id });
     const token = (await signIn(app, mail, user.email)).token;
     const res = await app.inject({
