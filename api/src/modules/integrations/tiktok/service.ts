@@ -247,6 +247,8 @@ const defaultTarget = (type: string | null): 'name' | 'email' | 'phone' | 'custo
 /**
  * First save: exactly one advertiser id (one of those TikTok shared): marks the connection connected and asks TikTok to
  * push leads to our webhook. Later saves: form ids of that advertiser (adds `lead_forms` rows with a default mapping).
+ * TikTok is asked FIRST, outside any transaction (each call may wait up to its timeout, and a transaction holds a pooled
+ * connection with the client's tenant context); the database is written afterwards, in one short transaction.
  */
 export async function tiktokSaveChoices(
   session: ResolvedSession,
@@ -256,7 +258,7 @@ export async function tiktokSaveChoices(
 ): Promise<void> {
   const { app, ring } = appOf(cfg);
   const unique = [...new Set(ids)];
-  return withSystem(projectId, async (tx) => {
+  const state = await withSystem(projectId, async (tx) => {
     const integration = await findIntegration(tx, projectId, 'tiktok');
     if (!integration) throw new AppError('NOT_FOUND');
     const tok = await getToken(tx, ring, {
@@ -265,35 +267,38 @@ export async function tiktokSaveChoices(
       accountRef: OAUTH_REF,
     });
     if (!tok) throw new AppError('NOT_FOUND');
-    const s = openSecret(tok.value);
+    return { integration, expiresAt: tok.expiresAt, s: openSecret(tok.value) };
+  });
+  const { integration, expiresAt, s } = state;
 
-    if (integration.status === 'not_connected' || !s.advertiserId) {
-      const advertiserId = unique[0];
-      if (unique.length !== 1 || !advertiserId || !s.ids.includes(advertiserId)) {
-        throw new AppError('VALIDATION', { details: { reason: 'choose_one_advertiser' } });
-      }
-      // The name is shown in the hub; if TikTok cannot give it now, the id stands in and the connect still works.
-      let name = advertiserId;
-      try {
-        const found = (await listAdvertisers(app, s.token)).find((a) => a.id === advertiserId);
-        if (found?.name) name = found.name;
-      } catch (err) {
-        if (!(err instanceof TiktokError)) throw err;
-      }
-      // A refused subscription does not fail the connect: polling still brings the leads (plan §4.2).
-      let note: string | null = null;
-      try {
-        await subscribeLeads(s.token, advertiserId, `${cfg.apiUrl}/webhooks/tiktok`);
-      } catch (err) {
-        if (!(err instanceof TiktokError)) throw err;
-        note = NOTE_WEBHOOK_OFF;
-      }
+  if (integration.status === 'not_connected' || !s.advertiserId) {
+    const advertiserId = unique[0];
+    if (unique.length !== 1 || !advertiserId || !s.ids.includes(advertiserId)) {
+      throw new AppError('VALIDATION', { details: { reason: 'choose_one_advertiser' } });
+    }
+    // The name is shown in the hub; if TikTok cannot give it now, the id stands in and the connect still works.
+    let name = advertiserId;
+    try {
+      const found = (await listAdvertisers(app, s.token)).find((a) => a.id === advertiserId);
+      if (found?.name) name = found.name;
+    } catch (err) {
+      if (!(err instanceof TiktokError)) throw err;
+    }
+    // A refused subscription does not fail the connect: polling still brings the leads (plan §4.2).
+    let note: string | null = null;
+    try {
+      await subscribeLeads(s.token, advertiserId, `${cfg.apiUrl}/webhooks/tiktok`);
+    } catch (err) {
+      if (!(err instanceof TiktokError)) throw err;
+      note = NOTE_WEBHOOK_OFF;
+    }
+    await withSystem(projectId, async (tx) => {
       await putToken(tx, ring, {
         projectId,
         integrationId: integration.id,
         accountRef: OAUTH_REF,
         value: sealSecret({ ...s, advertiserId, name }),
-        expiresAt: tok.expiresAt,
+        expiresAt,
       });
       await tx
         .update(integrations)
@@ -308,39 +313,43 @@ export async function tiktokSaveChoices(
         meta: { platform: 'tiktok', advertisers: 1, forms: 0 },
       });
       await emitChange(tx, 'health', projectId, integration.id);
-      return;
-    }
+    });
+    return;
+  }
 
-    const advertiserId = s.advertiserId;
-    let available: { id: string; name: string }[];
-    try {
-      available = await listForms(s.token, advertiserId);
-    } catch (err) {
-      return fail(reasonOf(err));
-    }
-    const chosen = available.filter((f) => unique.includes(f.id));
-    if (chosen.length !== unique.length) {
-      throw new AppError('VALIDATION', { details: { reason: 'unknown_form' } });
-    }
-    // A form that already belongs to another client is invisible here (RLS) but the global unique key still refuses it.
-    const taken = await tx
+  const advertiserId = s.advertiserId;
+  let available: { id: string; name: string }[];
+  try {
+    available = await listForms(s.token, advertiserId);
+  } catch (err) {
+    return fail(reasonOf(err));
+  }
+  const chosen = available.filter((f) => unique.includes(f.id));
+  if (chosen.length !== unique.length) {
+    throw new AppError('VALIDATION', { details: { reason: 'unknown_form' } });
+  }
+  // A form that already belongs to another client is invisible here (RLS) but the global unique key still refuses it.
+  const taken = await withSystem(projectId, (tx) =>
+    tx
       .select({ id: leadForms.externalFormId, integrationId: leadForms.integrationId })
       .from(leadForms)
-      .where(inArray(leadForms.externalFormId, unique.map(tiktokFormId)));
-    if (taken.some((t) => t.integrationId !== integration.id)) return fail('form_taken');
-    const have = new Set(taken.map((t) => t.id));
-    const forms: { externalFormId: string; name: string; mapping: Record<string, string> }[] = [];
-    for (const f of chosen) {
-      if (have.has(tiktokFormId(f.id))) continue;
-      let mapping: Record<string, string> = {};
-      try {
-        const fields = await formFields(s.token, advertiserId, f.id);
-        mapping = Object.fromEntries(fields.map((q) => [q.key, defaultTarget(q.type)]));
-      } catch (err) {
-        if (!(err instanceof TiktokError)) throw err; // questions are a convenience: the form still connects
-      }
-      forms.push({ externalFormId: tiktokFormId(f.id), name: f.name || f.id, mapping });
+      .where(inArray(leadForms.externalFormId, unique.map(tiktokFormId))),
+  );
+  if (taken.some((t) => t.integrationId !== integration.id)) return fail('form_taken');
+  const have = new Set(taken.map((t) => t.id));
+  const forms: { externalFormId: string; name: string; mapping: Record<string, string> }[] = [];
+  for (const f of chosen) {
+    if (have.has(tiktokFormId(f.id))) continue;
+    let mapping: Record<string, string> = {};
+    try {
+      const fields = await formFields(s.token, advertiserId, f.id);
+      mapping = Object.fromEntries(fields.map((q) => [q.key, defaultTarget(q.type)]));
+    } catch (err) {
+      if (!(err instanceof TiktokError)) throw err; // questions are a convenience: the form still connects
     }
+    forms.push({ externalFormId: tiktokFormId(f.id), name: f.name || f.id, mapping });
+  }
+  await withSystem(projectId, async (tx) => {
     if (
       (await addLeadForms(tx, { projectId, integrationId: integration.id, forms })) === 'form_taken'
     ) {

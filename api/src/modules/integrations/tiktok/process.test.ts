@@ -329,6 +329,26 @@ describe('F9a TikTok: poll', () => {
     expect(await allTiktokLeads()).toBe(2);
   });
 
+  it('the hub’s "last lead" time moves for a new lead and not for one the poll sees again', async () => {
+    stub();
+    const old = new Date('2026-11-01T08:00:00.000Z');
+    await raw.query('update integrations set last_data_at = $2 where id = $1', [
+      integrationId,
+      old,
+    ]);
+    await tiktokPoll(project(), integrationId, cfg, log); // the same two leads again
+    expect((await row())?.last_data_at).toEqual(old);
+    await tiktokProcessEvent(event(hook()), cfg, log); // and the same lead by webhook
+    expect((await row())?.last_data_at).toEqual(old);
+    // a lead that is NEW does move it
+    await raw.query(
+      `delete from leads where project_id = $1 and source = 'tiktok' and external_id = $2`,
+      [project(), LEAD2],
+    );
+    await tiktokPoll(project(), integrationId, cfg, log);
+    expect((await row())?.last_data_at?.getTime()).toBeGreaterThan(old.getTime());
+  });
+
   it('a webhook for a lead the poll already has, and a poll for a lead the webhook has, are one lead', async () => {
     stub();
     await tiktokProcessEvent(event(hook()), cfg, log);

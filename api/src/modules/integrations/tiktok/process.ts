@@ -49,7 +49,7 @@ export function receivedAtOf(
   return new Date(Number.isFinite(ms) ? ms : fallback.getTime()).toISOString();
 }
 
-/** One lead → `ingestLead`, then the hub's "last lead" time. The answers are keyed by question; the form's mapping decides name, phone, email. */
+/** One lead → `ingestLead`, then (when it is new) the hub's "last lead" time. The answers are keyed by question; the form's mapping decides name, phone, email. */
 export async function processTiktokLead(o: {
   projectId: string;
   integrationId: string;
@@ -71,7 +71,9 @@ export async function processTiktokLead(o: {
     receivedAt: receivedAtOf(lead.createTime),
     isTest: lead.isTest,
   });
-  await touchLastData(projectId, integrationId);
+  // The hub's "last lead" time moves for a NEW lead only: the poll reads the same 48 hours again every 15 minutes, and a
+  // lead seen again is not data arriving.
+  if (out.created) await touchLastData(projectId, integrationId);
   return { created: out.created };
 }
 

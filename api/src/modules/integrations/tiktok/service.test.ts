@@ -51,6 +51,16 @@ const log = {
   warn: (o: Record<string, unknown>, m: string) => void warnings.push(JSON.stringify([o, m])),
 };
 
+/** The most backends that were "idle in transaction" at the moment of any TikTok call in this file (should stay 0). */
+let maxIdleInTx = 0;
+const idleInTx = async () =>
+  (
+    await raw.query<{ n: number }>(
+      `select count(*)::int as n from pg_stat_activity
+       where datname = current_database() and pid <> pg_backend_pid() and state like 'idle in transaction%'`,
+    )
+  ).rows[0]?.n ?? 0;
+
 type Overrides = Partial<Record<string, () => Response>>;
 const calls: string[] = [];
 function stub(over: Overrides = {}) {
@@ -58,6 +68,7 @@ function stub(over: Overrides = {}) {
   setTiktokFetch(async (url) => {
     const path = new URL(url).pathname.replace('/open_api/v1.3/', '');
     calls.push(path);
+    maxIdleInTx = Math.max(maxIdleInTx, await idleInTx());
     const hit = over[path];
     if (hit) return hit();
     if (path === PATHS.token) return json(200, fixture('oauth-token'));
@@ -435,5 +446,9 @@ describe('F9a TikTok connect: no secrets leave', () => {
     );
     expect(all.rowCount).toBeGreaterThan(0);
     for (const r of all.rows) expect(r.enc_value.startsWith('v1.')).toBe(true);
+  });
+
+  it('TikTok is never asked while a database transaction is open (it would hold a pooled connection for the whole wait)', () => {
+    expect(maxIdleInTx).toBe(0);
   });
 });
