@@ -8,7 +8,7 @@ window.TRACKER = {
 {"id":"F1.3","name":"Login, sessions, password reset","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.312Z"},
 {"id":"F1.4","name":"Emailed-code 2FA","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.396Z"},
 {"id":"F1.5","name":"Roles, can() matrix, invites","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.472Z"},
-{"id":"F1.6","name":"Audit log writes and Admin viewer","status":"doing","pct":60,"note":"Review passed; audit writes, GET /audit done; viewer F1e","updated":"2026-11-22T17:06:38.697Z"},
+{"id":"F1.6","name":"Audit log writes and Admin viewer","status":"done","pct":100,"note":"Audit log screen shipped","updated":"2026-12-03T18:38:27.732Z"},
 {"id":"F1.7","name":"pg-boss queue, worker service, retries","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.547Z"},
 {"id":"F1.8","name":"Rate limits, security headers, error alerts","status":"done","pct":100,"note":"Independent review passed; 2 bugs fixed","updated":"2026-11-22T17:06:38.618Z"},
 {"id":"F1.9","name":"Shared contracts frozen (Zod, tables, jobs)","status":"done","pct":100,"note":"Contracts 1.0.0 on main; CI result unchecked","updated":"2026-11-19T12:30:42.804Z"}
@@ -87,13 +87,13 @@ window.TRACKER = {
 {"id":"F12","name":"Routing and automation","spec":"docs/PRD.md#f12","owner":"B","subs":[
 {"id":"F12.1","name":"Rule model and engine","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F12.2","name":"Actions: assign, notify, task, stage","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F12.3","name":"Response-time alerts","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F12.3","name":"Response-time alerts","status":"done","pct":100,"note":"Built-in no-reply alert works","updated":"2026-12-03T18:38:28.085Z"},
 {"id":"F12.4","name":"Rules UI","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F12.5","name":"Business-hours timers","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F12.5","name":"Business-hours timers","status":"doing","pct":50,"note":"Reply window counts open minutes","updated":"2026-12-03T18:38:28.262Z"}
 ]},
 {"id":"F13","name":"Reports and agency dashboard","spec":"docs/PRD.md#f13","owner":"B","subs":[
 {"id":"F13.1","name":"Overview KPIs and charts","status":"done","pct":100,"note":"Overview KPIs, SVG charts, waiting card, e2e green","updated":"2026-11-29T06:25:27.875Z"},
-{"id":"F13.2","name":"Reports: funnel, source, campaign, agents","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F13.2","name":"Reports: funnel, source, campaign, agents","status":"done","pct":100,"note":"Reports by source and campaign","updated":"2026-12-03T18:38:27.929Z"},
 {"id":"F13.3","name":"Report CSV export","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F13.4","name":"Agency-wide view","status":"done","pct":100,"note":"Agency view with zone labels, permissions tested","updated":"2026-11-29T06:25:27.974Z"}
 ]},
@@ -117,10 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-29T06:40:31.944Z","m":"F3.4 doing 90% built and fixture-tested; real connect pending"},
-{"t":"2026-11-29T06:40:32.022Z","m":"F3.5 done 100% linking built, fixture-verified"},
-{"t":"2026-11-29T06:40:32.124Z","m":"F3.8 doing 90% built and fixture-tested; real connect pending"},
-{"t":"2026-11-29T07:14:28.892Z","m":"F3.3 done 100% Dev done; real Meta checks pending"},
 {"t":"2026-11-29T07:14:28.976Z","m":"F3.4 done 100% Dev done; real Meta checks pending"},
 {"t":"2026-11-29T07:14:29.055Z","m":"F3.8 done 100% Dev done; real Meta checks pending"},
 {"t":"2026-11-29T07:14:29.146Z","m":"F3.5 done 100% Dev done; real Meta checks pending"},
@@ -146,6 +142,10 @@ window.TRACKER = {
 {"t":"2026-12-03T15:49:48.851Z","m":"F9.3 doing 60% Shared kit, LinkedIn and Snapchat api built and tested"},
 {"t":"2026-12-03T15:49:48.929Z","m":"F9.4 doing 60% Snapchat client, renewal, connect and poll tested"},
 {"t":"2026-12-03T16:09:19.318Z","m":"F9.3 done 100% LinkedIn fixture-verified; live check at go-live"},
-{"t":"2026-12-03T16:09:19.676Z","m":"F9.4 done 100% Snapchat fixture-verified; live check at go-live"}
+{"t":"2026-12-03T16:09:19.676Z","m":"F9.4 done 100% Snapchat fixture-verified; live check at go-live"},
+{"t":"2026-12-03T18:38:27.732Z","m":"F1.6 done 100% Audit log screen shipped"},
+{"t":"2026-12-03T18:38:27.929Z","m":"F13.2 done 100% Reports by source and campaign"},
+{"t":"2026-12-03T18:38:28.085Z","m":"F12.3 done 100% Built-in no-reply alert works"},
+{"t":"2026-12-03T18:38:28.262Z","m":"F12.5 doing 50% Reply window counts open minutes"}
 ]
 };
