@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reportsBreakdown } from '../../src/contracts/reports.ts';
 import { getPool } from '../../src/db/index.ts';
 import { setEmailTransport } from '../../src/lib/email/index.ts';
 import { routeSpecs } from '../../src/lib/http/route.ts';
@@ -318,6 +319,27 @@ describe('client of A, every route', () => {
       `/reports/overview?projectId=${w.b.projectId}`,
     );
     await expectForbidden('GET /audit', 'GET', '/audit');
+  });
+
+  it('breakdown is client-safe for A and 404 for B', async () => {
+    const own = await call(
+      'GET /reports/breakdown',
+      'GET',
+      `/reports/breakdown?projectId=${w.a.projectId}&range=30`,
+    );
+    expect(own.statusCode).toBe(200);
+    const body = reportsBreakdown.parse(own.json());
+    expect(body.range).toBe(30);
+    expectClientSafe(own.body);
+    expect(own.body).not.toContain('"view"');
+    expect(own.body).not.toContain('"medianFirstReplyMin"');
+    expect(own.body).not.toContain(w.b.leadId);
+    expect(own.body).not.toContain(w.b.contactId);
+    await expectHidden(
+      'GET /reports/breakdown',
+      'GET',
+      `/reports/breakdown?projectId=${w.b.projectId}&range=7`,
+    );
   });
 
   it("WhatsApp (F3a): A's own numbers and connect work for A, B's are hidden, the Meta webhook is closed here", async () => {
