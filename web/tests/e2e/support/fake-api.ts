@@ -60,7 +60,11 @@ import {
   qualificationResponse,
   saveQualificationRequest,
 } from '../../../src/contracts/qualification.ts';
-import { overviewResponse } from '../../../src/contracts/reports.ts';
+import {
+  overviewResponse,
+  reportsBreakdown,
+  reportsQuery,
+} from '../../../src/contracts/reports.ts';
 import {
   createTaskRequest,
   type Task,
@@ -550,6 +554,18 @@ const server = createServer(async (req, res) => {
       ...series,
       waiting: waiting.slice(0, 5).map(clientRow),
     });
+  }
+  // Reports (F13b): Lumière's two tables per range; every other client is an empty window.
+  if (route === 'GET /reports/breakdown') {
+    const parsed = reportsQuery.safeParse(Object.fromEntries(url.searchParams));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    const denied = seeProject(parsed.data.projectId);
+    if (denied) return denied;
+    const lum = parsed.data.projectId === FIXTURE.ids.lumiere;
+    const body = lum
+      ? FIXTURE.breakdown.lumiere[parsed.data.range]
+      : FIXTURE.breakdown.empty(parsed.data.range);
+    return ok(res, reportsBreakdown, body);
   }
   if (route === 'GET /leads') {
     const parsed = leadsQuery.safeParse(Object.fromEntries(url.searchParams));

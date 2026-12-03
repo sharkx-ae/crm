@@ -229,6 +229,55 @@ const overview = {
   },
 };
 
+const rangeWindow = (span: 7 | 30 | 90) => {
+  const to = OVERVIEW_TODAY;
+  const from = new Date(Date.parse(`${to}T00:00:00Z`) - (span - 1) * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return { from, to };
+};
+const quality = (leads: number, mql: number, sql: number) => ({
+  leads,
+  mql,
+  sql,
+  sqlRate: sql / leads,
+});
+// Distinct figures per range so the e2e can see the tab change the table. 30 days includes a blank campaign.
+const breakdown = {
+  lumiere: {
+    7: {
+      range: 7 as const,
+      ...rangeWindow(7),
+      bySource: [{ source: 'meta' as const, ...quality(2, 1, 1) }],
+      byCampaign: [{ campaign: 'Lip Filler', ...quality(2, 1, 1) }],
+    },
+    30: {
+      range: 30 as const,
+      ...rangeWindow(30),
+      bySource: [
+        { source: 'meta' as const, ...quality(14, 4, 6) },
+        { source: 'google' as const, ...quality(3, 1, 1) },
+      ],
+      byCampaign: [
+        { campaign: 'Lip Filler', ...quality(10, 4, 5) },
+        { campaign: null, ...quality(7, 1, 2) },
+      ],
+    },
+    90: {
+      range: 90 as const,
+      ...rangeWindow(90),
+      bySource: [{ source: 'meta' as const, ...quality(20, 6, 8) }],
+      byCampaign: [{ campaign: 'Lip Filler', ...quality(20, 6, 8) }],
+    },
+  },
+  empty: (range: 7 | 30 | 90) => ({
+    range,
+    ...rangeWindow(range),
+    bySource: [],
+    byCampaign: [],
+  }),
+};
+
 // Inbox (F3c): two numbers, three chats. Ada's open lead is a filler "new" row so inbox mark-MQL
 // does not steal Sara/Hadi from the leads e2e assertions (shared fake-api across workers).
 const WA_MAIN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -434,6 +483,7 @@ export const FIXTURE = {
   leads,
   contacts,
   overview,
+  breakdown,
   inbox: {
     numbers: inboxNumbers,
     chats: inboxChats,
