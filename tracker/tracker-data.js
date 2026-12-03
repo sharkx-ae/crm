@@ -1,6 +1,6 @@
 window.TRACKER = {
-"now":"F10a built, awaiting review; Phase 3 complete",
-"lastActivity":{"time":"2026-12-01T18:06:43.628Z","file":"(turn finished)"},
+"now":"F9a built (adapter base + TikTok, fixture-verified), awaiting review; live check at go-live",
+"lastActivity":{"time":"2026-12-03T15:27:47.102Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -64,8 +64,8 @@ window.TRACKER = {
 {"id":"F8.5","name":"Overdue follow-ups feed","status":"done","pct":100,"note":"overdue counts feed Clients home","updated":"2026-11-29T07:40:57.466Z"}
 ]},
 {"id":"F9","name":"TikTok, LinkedIn, Snapchat","spec":"docs/PRD.md#f9","owner":"A","subs":[
-{"id":"F9.1","name":"Adapter interface and connect descriptors","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F9.2","name":"TikTok adapter","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F9.1","name":"Adapter interface and connect descriptors","status":"done","pct":100,"note":"Adapter base, Meta, Google, TikTok on it","updated":"2026-12-03T04:34:53.440Z"},
+{"id":"F9.2","name":"TikTok adapter","status":"done","pct":100,"note":"TikTok fixture-verified; live check at go-live","updated":"2026-12-03T14:12:30.986Z"},
 {"id":"F9.3","name":"LinkedIn adapter","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F9.4","name":"Snapchat adapter","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
 ]},
@@ -117,9 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-28T18:20:35.156Z","m":"F6.2 done 100% Key-verified webhook; real form pending"},
-{"t":"2026-11-28T18:20:35.336Z","m":"F6.3 doing 90% Health not yet wired to F14a job"},
-{"t":"2026-11-29T05:58:11.125Z","m":"F5.4 done 100% Fixtures done; live testing-tool check waits for Meta"},
 {"t":"2026-11-29T05:58:11.261Z","m":"F6.1 done 100% Customer ID typed; listing needs developer token"},
 {"t":"2026-11-29T05:58:11.437Z","m":"F6.3 done 100% Health built; F14a job not wired yet"},
 {"t":"2026-11-29T06:25:27.875Z","m":"F13.1 done 100% Overview KPIs, SVG charts, waiting card, e2e green"},
@@ -146,6 +143,9 @@ window.TRACKER = {
 {"t":"2026-11-29T20:12:50.525Z","m":"F3.6 done 100% dev done; real chats unchecked"},
 {"t":"2026-11-29T20:12:50.836Z","m":"F3.7 done 100% assign + staff notes; real chats unchecked"},
 {"t":"2026-11-30T13:00:08.520Z","m":"F11.4 done 100% mapping table, defaults, backfill verified"},
-{"t":"2026-11-30T13:00:08.589Z","m":"F11.3 doing 85% fixture-verified; real Google pending"}
+{"t":"2026-11-30T13:00:08.589Z","m":"F11.3 doing 85% fixture-verified; real Google pending"},
+{"t":"2026-12-02T14:24:52.655Z","m":"F9.1 doing 0% Adapter interface refactor started"},
+{"t":"2026-12-03T04:34:53.440Z","m":"F9.1 done 100% Adapter base, Meta, Google, TikTok on it"},
+{"t":"2026-12-03T14:12:30.986Z","m":"F9.2 done 100% TikTok fixture-verified; live check at go-live"}
 ]
 };

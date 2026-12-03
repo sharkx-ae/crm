@@ -7,8 +7,8 @@ Owner: B (John) · full stack (web + api + db + tests) · Days 20–20 · Releas
 TikTok lead forms plug into the shared adapter shape, fixture-verified now and live when access arrives.
 
 ## Acceptance criteria
-- [ ] One adapter interface. Per platform: connect, account/form selection, lead retrieval (webhook or polling), mapping, health, reconnect.
-- [ ] Each passes its fixture suite. A platform without access shows "Awaiting platform access" and is verified live when access arrives.
+- [x] One adapter interface. Per platform: connect, account/form selection, lead retrieval (webhook or polling), mapping, health, reconnect. (`LeadAdapter`, `_shared/adapter.ts`; Meta, Google and TikTok implement it.)
+- [x] Each passes its fixture suite. A platform without access shows "Awaiting platform access" and is verified live when access arrives. (Shared contract test for all three; TikTok's card reads Awaiting access until its credentials are set. **Live verification is still open**: it is the go-live checklist, plan §8.)
 
 ## Data model / API / job changes
 - Adapter interface (CONTRACTS §4) extracted from Meta/Google into a shared base; TikTok implements it.

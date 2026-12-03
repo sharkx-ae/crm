@@ -37,7 +37,9 @@ export default async function IntegrationsPage({
       meta={getMetaWebEnv()}
       nonce={requestHeaders.get('x-nonce') ?? undefined}
       scriptOrigin={getWebEnv().APP_URL.replace(/\/$/, '')}
-      resume={connected === 'meta' || connected === 'google' ? connected : null}
+      resume={
+        connected === 'meta' || connected === 'google' || connected === 'tiktok' ? connected : null
+      }
       error={error ?? null}
     />
   );

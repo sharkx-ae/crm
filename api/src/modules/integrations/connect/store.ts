@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { type Keyring, openToken, sealToken } from '../../../lib/crypto/index.ts';
 import type { Tx } from '../../../lib/tenant/index.ts';
+import type { OauthPlatform } from '../_shared/adapter.ts';
 import { integrations, integrationTokens } from '../hub/schema.ts';
 
 // Shared by the Meta and Google adapters: the one `integrations` row per client and platform, and sealed tokens bound
@@ -14,7 +15,7 @@ export type IntegrationRow = typeof integrations.$inferSelect;
 export async function findIntegration(
   tx: Tx,
   projectId: string,
-  platform: 'meta' | 'google' | 'meta_capi',
+  platform: OauthPlatform | 'meta_capi',
 ): Promise<IntegrationRow | undefined> {
   const [row] = await tx
     .select()
@@ -27,7 +28,7 @@ export async function findIntegration(
 export async function ensureIntegration(
   tx: Tx,
   projectId: string,
-  platform: 'meta' | 'google' | 'meta_capi',
+  platform: OauthPlatform | 'meta_capi',
   mode: IntegrationRow['mode'],
 ): Promise<IntegrationRow> {
   const existing = await findIntegration(tx, projectId, platform);

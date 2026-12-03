@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { EXPIRY_WARN_DAYS, healthOfExpiry, QUIET_DAYS, quietHealth } from './health.ts';
+import { fetcher, type HttpFailure, jsonFetch } from './http.ts';
+
+// F9a: the pure parts of _shared. (The database helpers in leads.ts are proven through the adapter contract test.)
+
+class Boom extends Error {
+  readonly failure: HttpFailure;
+  constructor(failure: HttpFailure) {
+    super('boom');
+    this.failure = failure;
+  }
+}
+const toError = (f: HttpFailure) => new Boom(f);
+const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+const schema = z.object({ ok: z.literal(true) });
+
+const call = async (answer: () => Promise<Response>, timeoutMs?: number) => {
+  const net = fetcher();
+  net.set(answer);
+  return jsonFetch(schema, 'https://x.test/a', { method: 'GET' }, toError, {
+    fetch: net.fetch,
+    ...(timeoutMs ? { timeoutMs } : {}),
+  }).catch((e: unknown) => e);
+};
+
+describe('jsonFetch', () => {
+  it('returns the parsed body', async () => {
+    expect(await call(async () => reply(200, { ok: true, extra: 1 }))).toEqual({ ok: true });
+  });
+
+  it('a network failure and a 5xx are unavailable (worth a retry)', async () => {
+    const down = (await call(async () => Promise.reject(new Error('socket')))) as Boom;
+    expect(down.failure).toEqual({ kind: 'unavailable', status: null, body: undefined });
+    const five = (await call(async () => reply(503, {}))) as Boom;
+    expect(five.failure).toMatchObject({ kind: 'unavailable', status: 503 });
+  });
+
+  it('a refusal is rejected, with the platform body for its own error code', async () => {
+    const out = (await call(async () => reply(401, { code: 40105 }))) as Boom;
+    expect(out.failure).toEqual({ kind: 'rejected', status: 401, body: { code: 40105 } });
+  });
+
+  it('a body that does not match the schema is unavailable, never trusted', async () => {
+    const out = (await call(async () => reply(200, { ok: false }))) as Boom;
+    expect(out.failure).toMatchObject({ kind: 'unavailable', status: null });
+  });
+
+  it('a call that outlives the timeout is unavailable', async () => {
+    const slow = (init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    const net = fetcher();
+    net.set((_url, init) => slow(init));
+    const out = (await jsonFetch(schema, 'https://x.test/a', {}, toError, {
+      fetch: net.fetch,
+      timeoutMs: 20,
+    }).catch((e: unknown) => e)) as Boom;
+    expect(out.failure.kind).toBe('unavailable');
+  });
+
+  it('a fetcher can be reset to the real fetch', () => {
+    const net = fetcher();
+    net.set(async () => reply(200, {}));
+    net.set(undefined);
+    expect(typeof net.fetch).toBe('function');
+  });
+});
+
+describe('quietHealth and healthOfExpiry', () => {
+  const now = new Date('2026-12-02T00:00:00Z');
+  const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
+
+  it('asks for attention after 14 quiet days, counted from the last lead, else from creation', () => {
+    expect(QUIET_DAYS).toBe(14);
+    expect(quietHealth(daysAgo(13), daysAgo(90), now)).toEqual({ status: 'connected', note: null });
+    expect(quietHealth(daysAgo(15), daysAgo(90), now)).toEqual({
+      status: 'needs_attention',
+      note: 'no_leads_14_days',
+    });
+    expect(quietHealth(null, daysAgo(20), now).status).toBe('needs_attention');
+    expect(quietHealth(null, daysAgo(2), now).status).toBe('connected');
+    expect(quietHealth(daysAgo(4), daysAgo(90), now, 3).note).toBe('no_leads_3_days');
+  });
+
+  it('keeps the expiry rules of F5 (7 days warns, past expiry breaks)', () => {
+    expect(EXPIRY_WARN_DAYS).toBe(7);
+    expect(healthOfExpiry(null, now).status).toBe('connected');
+    expect(healthOfExpiry(new Date(now.getTime() + 3 * 86_400_000), now).status).toBe(
+      'needs_attention',
+    );
+    expect(healthOfExpiry(daysAgo(1), now)).toEqual({ status: 'broken', note: 'token_expired' });
+  });
+});

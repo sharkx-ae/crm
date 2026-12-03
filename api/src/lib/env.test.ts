@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiSchema, metaEnvOf, parseEnv, testSchema, workerSchema } from './env.ts';
+import { apiSchema, metaEnvOf, parseEnv, testSchema, tiktokEnvOf, workerSchema } from './env.ts';
 
 const base = {
   DATABASE_URL: 'postgres://u:p@localhost:5433/sharkx',
@@ -149,5 +149,46 @@ describe('Meta and token key env (F3a)', () => {
         META_LEAD_CONFIG_ID: id,
       })?.leadConfigId,
     ).toBe(id);
+  });
+});
+
+describe('TikTok env (F9a)', () => {
+  const tiktok = { TIKTOK_APP_ID: '7000000000000', TIKTOK_APP_SECRET: 's'.repeat(16) };
+
+  it('is off by default, and valid on production without it', () => {
+    const env = parseEnv(apiSchema, base, 'api');
+    expect(env.TIKTOK_APP_ID).toBeUndefined();
+    const prod = { ...base, ...email, APP_ENV: 'production', TOKEN_ENC_KEY: KEY };
+    expect(() => parseEnv(apiSchema, prod, 'api')).not.toThrow();
+  });
+
+  it('is all-or-none, on the api and on the worker', () => {
+    for (const schema of [apiSchema, workerSchema]) {
+      const label = schema === apiSchema ? 'api' : 'worker';
+      expect(() =>
+        parseEnv(schema, { ...base, ...tiktok, TOKEN_ENC_KEY: KEY }, label),
+      ).not.toThrow();
+      expect(() =>
+        parseEnv(schema, { ...base, TIKTOK_APP_ID: tiktok.TIKTOK_APP_ID }, label),
+      ).toThrow(/TIKTOK_APP_SECRET: required when/);
+      expect(() =>
+        parseEnv(schema, { ...base, TIKTOK_APP_SECRET: tiktok.TIKTOK_APP_SECRET }, label),
+      ).toThrow(/TIKTOK_APP_ID: required when/);
+    }
+  });
+
+  it('needs TOKEN_ENC_KEY when the secret is set (the access token is stored sealed)', () => {
+    expect(() => parseEnv(apiSchema, { ...base, ...tiktok }, 'api')).toThrow(
+      /TOKEN_ENC_KEY: required when TIKTOK_APP_SECRET is set/,
+    );
+  });
+
+  it('tiktokEnvOf is null unless the app id and secret are both present', () => {
+    expect(tiktokEnvOf({})).toBeNull();
+    expect(tiktokEnvOf({ TIKTOK_APP_ID: tiktok.TIKTOK_APP_ID })).toBeNull();
+    expect(tiktokEnvOf(tiktok)).toEqual({
+      appId: tiktok.TIKTOK_APP_ID,
+      appSecret: tiktok.TIKTOK_APP_SECRET,
+    });
   });
 });

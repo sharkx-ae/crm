@@ -16,32 +16,24 @@ import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
 import { assertCan } from '../../leads/index.ts';
 import { projects } from '../../projects/schema.ts';
+import type { Configured, LeadAdapter } from '../_shared/adapter.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { startCsv } from '../csv/service.ts';
-import { googleSaveAccount, googleStart } from '../google/service.ts';
-import { metaChoices, metaSaveChoices, metaStart } from '../meta/service.ts';
 import { startWebsite } from '../website/service.ts';
-import {
-  type Adapter,
-  adapterByPlatform,
-  adapters,
-  type Configured,
-  healthRank,
-  platformRank,
-} from './registry.ts';
+import { adapterByPlatform, adapters, healthRank, platformRank } from './registry.ts';
 import { integrations } from './schema.ts';
 
 type IntegrationRow = typeof integrations.$inferSelect;
 
 function cardOf(
-  adapter: Adapter,
+  adapter: LeadAdapter,
   row: IntegrationRow | undefined,
   configured: Configured,
 ): HubCard {
   const enabled = adapter.connectEnabled(configured);
   return {
     platform: adapter.platform,
-    release: adapter.release,
+    release: !enabled && adapter.awaitingUntilConfigured ? 'awaiting' : adapter.release,
     status: row?.status ?? 'not_connected',
     accountLabel: row?.accountLabel ?? null,
     lastDataAt: row?.lastDataAt ? row.lastDataAt.toISOString() : null,
@@ -149,11 +141,8 @@ export async function startConnect(
     };
   }
 
-  if (platform === 'meta' || platform === 'google') {
-    const started =
-      platform === 'meta'
-        ? await metaStart(session, projectId, cfg)
-        : await googleStart(session, projectId, cfg);
+  if (adapter.oauth) {
+    const started = await adapter.oauth.start(session, projectId, cfg);
     await withTenant(session, (tx) =>
       audit(tx, {
         actor: actorOf(session),
@@ -206,9 +195,8 @@ export async function listChoices(
   platform: HubPlatform,
   cfg: ConnectConfig,
 ): Promise<ListChoicesResponse> {
-  if (platform === 'meta') return metaChoices(projectId, cfg);
-  if (platform === 'google') return { choices: [] };
-  return { choices: [] };
+  const choices = adapterByPlatform.get(platform)?.choices;
+  return choices ? choices(projectId, cfg) : { choices: [] };
 }
 
 /** One audit row (`integration.choices_saved`) written by the adapter, before anything is saved elsewhere. */
@@ -219,7 +207,7 @@ export async function saveChoices(
   ids: string[],
   cfg: ConnectConfig,
 ): Promise<void> {
-  if (platform === 'meta') return metaSaveChoices(session, projectId, ids, cfg);
-  if (platform === 'google') return googleSaveAccount(session, projectId, ids);
-  throw new AppError('VALIDATION', { details: { reason: 'no_select_step' } });
+  const save = adapterByPlatform.get(platform)?.saveChoices;
+  if (!save) throw new AppError('VALIDATION', { details: { reason: 'no_select_step' } });
+  return save(session, projectId, ids, cfg);
 }

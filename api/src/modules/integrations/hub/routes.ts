@@ -17,6 +17,7 @@ import { AppError } from '../../../lib/errors/index.ts';
 import { defineRoute } from '../../../lib/http/route.ts';
 import { connectConfigOf } from '../connect/config.ts';
 import { googleWebhookInfo, listConnectedForms } from '../google/service.ts';
+import { adapterByPlatform } from './registry.ts';
 import { listChoices, listConnections, listHub, saveChoices, startConnect } from './service.ts';
 
 const projectParams = z.object({ projectId: z.uuid() });
@@ -25,7 +26,11 @@ const startBody = z.object({ projectId: z.uuid() });
 
 export const hubRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env }) => {
   const cfg = connectConfigOf(env);
-  const meta = { meta: !!cfg.meta && !!cfg.ring, google: !!cfg.google && !!cfg.ring };
+  const meta = {
+    meta: !!cfg.meta && !!cfg.ring,
+    google: !!cfg.google && !!cfg.ring,
+    tiktok: !!cfg.tiktok && !!cfg.ring,
+  };
 
   defineRoute(
     app,
@@ -119,7 +124,8 @@ export const hubRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env 
       response: leadFormsResponse,
     },
     async ({ params, session }) => {
-      if (params.platform !== 'meta' && params.platform !== 'google') {
+      // Every adapter with a sign-in step keeps connected forms (Meta, Google, TikTok).
+      if (!adapterByPlatform.get(params.platform)?.oauth) {
         throw new AppError('VALIDATION', { details: { reason: 'platform' } });
       }
       return listConnectedForms(session, params.projectId, params.platform);

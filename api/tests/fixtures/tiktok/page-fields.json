@@ -1,0 +1,14 @@
+{
+  "_shape": "docs, not recorded",
+  "code": 0,
+  "message": "OK",
+  "request_id": "FIXTURE-0005",
+  "data": {
+    "list": [
+      { "field_name": "Full name", "field_type": "name" },
+      { "field_name": "Email", "field_type": "email" },
+      { "field_name": "Phone number", "field_type": "phone_number" },
+      { "field_name": "Which treatment?", "field_type": "custom" }
+    ]
+  }
+}

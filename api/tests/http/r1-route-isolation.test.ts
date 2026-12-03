@@ -648,6 +648,14 @@ describe('client of A, every route', () => {
       payload: '{}',
     });
     expect(google.statusCode).toBe(404); // Google is not configured on this app
+    touched.add('POST /webhooks/tiktok'); // F9a: trusts only its signature, and is 404 while TikTok is not configured
+    const tiktok = await app.inject({
+      method: 'POST',
+      url: '/webhooks/tiktok',
+      headers: { 'content-type': 'application/json' },
+      payload: '{}',
+    });
+    expect(tiktok.statusCode).toBe(404); // TikTok is not configured on this app
 
     await expectHidden(
       'PUT /projects/:projectId/forms/origins',

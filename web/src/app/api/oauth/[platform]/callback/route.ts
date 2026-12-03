@@ -5,7 +5,7 @@ import { apiCall } from '../../../../../lib/api/client.ts';
 import { getWebEnv } from '../../../../../lib/env.ts';
 import { OAUTH_COOKIE, oauthPlatform } from '../../../../../lib/oauth-cookie.ts';
 
-// F5/F6: where Facebook and Google send the browser back. Two checks happen here that the api cannot make: the browser
+// F5/F6: where Facebook, Google and TikTok send the browser back. Two checks happen here that the api cannot make: the browser
 // must hold the cookie set when this same person pressed Connect (so a link sent to someone else completes nothing),
 // and the request carries their session (the api compares it with the signed state). The code and state are never
 // logged. The answer is always a redirect.
@@ -26,6 +26,8 @@ export async function GET(
 
   const q = request.nextUrl.searchParams;
   const state = q.get('state') ?? undefined;
+  // TikTok names its authorization code `auth_code`; the others say `code`. The api only knows `code`.
+  const code = q.get('code') ?? q.get('auth_code') ?? undefined;
   if (!cookie || !state || cookie !== state) return go('/clients?error=denied');
 
   try {
@@ -33,7 +35,7 @@ export async function GET(
       method: 'POST',
       body: {
         state,
-        ...(q.get('code') ? { code: q.get('code') as string } : {}),
+        ...(code ? { code } : {}),
         ...(q.get('error') ? { error: (q.get('error') as string).slice(0, 200) } : {}),
       },
     });

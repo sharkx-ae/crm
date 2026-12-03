@@ -10,10 +10,10 @@ import type { enqueue } from './lib/queue/index.ts';
 import { auditRoutes } from './modules/audit/index.ts';
 import { authRoutes, resolveSession } from './modules/auth/index.ts';
 import { contactRoutes } from './modules/contacts/index.ts';
+import { conversionRoutes } from './modules/conversion/index.ts';
 import { csvRoutes } from './modules/integrations/csv/index.ts';
 import { hubRoutes } from './modules/integrations/hub/index.ts';
 import { websiteRoutes } from './modules/integrations/website/index.ts';
-import { conversionRoutes } from './modules/conversion/index.ts';
 import { leadRoutes } from './modules/leads/index.ts';
 import { notificationRoutes } from './modules/notifications/index.ts';
 import { pipelineRoutes } from './modules/pipeline/index.ts';
@@ -26,6 +26,7 @@ import { healthRoutes } from './routes/health.ts';
 import { oauthRoutes } from './routes/oauth.ts';
 import { googleWebhookRoutes } from './routes/webhooks/google.ts';
 import { metaWebhookRoutes } from './routes/webhooks/meta.ts';
+import { tiktokWebhookRoutes } from './routes/webhooks/tiktok.ts';
 
 export type AppDeps = {
   resolveSession?: SessionResolver;
@@ -44,6 +45,7 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(healthRoutes, { env });
   await app.register(metaWebhookRoutes, { env, enqueue: deps.enqueue });
   await app.register(googleWebhookRoutes, { env, enqueue: deps.enqueue });
+  await app.register(tiktokWebhookRoutes, { env, enqueue: deps.enqueue });
   await app.register(oauthRoutes, { env });
   await app.register(authRoutes, { env });
   await app.register(auditRoutes);

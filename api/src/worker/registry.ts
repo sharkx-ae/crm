@@ -6,6 +6,7 @@ import { processReminder } from '../modules/tasks/index.ts';
 import { conversionSend, conversionTag } from './jobs/conversion-send.ts';
 import { conversionSweep, conversionSweepTag } from './jobs/conversion-sweep.ts';
 import { emailSend, emailTag } from './jobs/email.ts';
+import { leadPoll, leadPollSweep, leadPollSweepTag, leadPollTag } from './jobs/lead-poll.ts';
 import { maintenance } from './jobs/maintenance.ts';
 import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
 import { waHistorySync, waHistorySyncTag } from './jobs/wa-history-sync.ts';
@@ -28,6 +29,8 @@ export const registry: Registry = {
   'conversion.send': { handler: conversionSend, tag: conversionTag }, // F11a: Meta; the Google sender is F11b
   'conversion.sweep': { handler: conversionSweep, tag: conversionSweepTag }, // F11a, cron every minute
   'integration.health': {}, // F14a
+  'lead.poll': { handler: leadPoll, tag: leadPollTag }, // F9a: polls one connected integration (TikTok; LinkedIn in F9b)
+  'lead.poll.sweep': { handler: leadPollSweep, tag: leadPollSweepTag }, // F9a, cron every 15 minutes
   'automation.timer': {}, // F9
   'task.reminder': {
     handler: (data) => processReminder(data).then(() => undefined),

@@ -12,6 +12,9 @@ const MIN_AGE = '10 minutes'; // a healthy row (job queued seconds ago) is never
 const LEASE = '15 minutes'; // same lease as processWebhookRow
 const RESWEEP = '30 minutes';
 export const MAX_SWEEPS = 10; // about 5 hours of failures
+// Every provider whose rows are processed by `webhook.process`: Meta (Lead Ads, WhatsApp), Google (F6) and TikTok (F9a).
+// Google was missing until F9a, so a lost Google job could leave its row unprocessed for good.
+const PROVIDERS = ['meta', 'google', 'tiktok'];
 const BATCH = 100;
 
 export type SweepResult = { requeued: number; failed: number; stuck: number };
@@ -19,7 +22,7 @@ export type SweepResult = { requeued: number; failed: number; stuck: number };
 type Picked = { id: string; sweep_count: number };
 
 /**
- * Picks the oldest unprocessed Meta rows that are old enough, not leased and not swept recently, marks them swept and
+ * Picks the oldest unprocessed rows (Meta, Google, TikTok) that are old enough, not leased and not swept recently, marks them swept and
  * re-queues each with a key of its own sweep generation (so the hour bucket never swallows it). A failed enqueue is
  * retried by the next generation, 30 minutes later. Rows that keep failing (`sweep_count >= 10`) stay unprocessed and are
  * never pruned; the run alerts once with their count (fingerprint `meta.sweep:stuck`, no ids, no payload).
@@ -32,7 +35,10 @@ export async function sweepUnprocessed(
   const { picked, stuck } = await withSystem(null, async (tx) => {
     const rows = await tx.execute<Picked>(sql`
       SELECT id, sweep_count FROM webhook_events
-      WHERE provider = 'meta'
+      WHERE provider IN (${sql.join(
+        PROVIDERS.map((p) => sql`${p}`),
+        sql`, `,
+      )})
         AND processed_at IS NULL
         AND received_at < ${at}::timestamptz - ${MIN_AGE}::interval
         AND (claimed_at IS NULL OR claimed_at < ${at}::timestamptz - ${LEASE}::interval)
@@ -52,7 +58,11 @@ export async function sweepUnprocessed(
     }
     const stuckRows = await tx.execute<{ n: string }>(sql`
       SELECT count(*)::text AS n FROM webhook_events
-      WHERE provider = 'meta' AND processed_at IS NULL AND sweep_count >= ${MAX_SWEEPS}`);
+      WHERE provider IN (${sql.join(
+        PROVIDERS.map((p) => sql`${p}`),
+        sql`, `,
+      )})
+        AND processed_at IS NULL AND sweep_count >= ${MAX_SWEEPS}`);
     return { picked: rows.rows, stuck: Number(stuckRows.rows[0]?.n ?? 0) };
   });
 

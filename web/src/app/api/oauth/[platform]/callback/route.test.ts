@@ -65,8 +65,64 @@ describe('oauth callback route', () => {
     expect(where(res).search).toBe('?error=page_role_missing');
   });
 
+  it('TikTok sends auth_code: the api gets it as code', async () => {
+    jar.value = 'signed.state';
+    vi.mocked(apiCall).mockResolvedValue({ projectId: PROJECT, connected: true, reason: null });
+    const res = await GET(
+      new NextRequest(
+        'http://localhost:3000/api/oauth/tiktok/callback?auth_code=AC&state=signed.state',
+      ),
+      ctx('tiktok'),
+    );
+    expect(where(res).search).toBe('?connected=tiktok');
+    expect(apiCall).toHaveBeenCalledWith(
+      expect.anything(),
+      '/oauth/tiktok/complete',
+      expect.objectContaining({ body: { state: 'signed.state', code: 'AC' } }),
+    );
+    expect(jar.deleted).toBe(true);
+  });
+
+  it('a code wins over an auth_code, and a TikTok return with neither is passed on without one', async () => {
+    jar.value = 's.s';
+    vi.mocked(apiCall).mockResolvedValue({
+      projectId: PROJECT,
+      connected: false,
+      reason: 'denied',
+    });
+    await GET(
+      new NextRequest(
+        'http://localhost:3000/api/oauth/tiktok/callback?code=C&auth_code=AC&state=s.s',
+      ),
+      ctx('tiktok'),
+    );
+    expect(vi.mocked(apiCall).mock.calls[0]?.[2]).toMatchObject({ body: { code: 'C' } });
+    vi.mocked(apiCall).mockClear();
+    await GET(
+      new NextRequest(
+        'http://localhost:3000/api/oauth/tiktok/callback?error=access_denied&state=s.s',
+      ),
+      ctx('tiktok'),
+    );
+    expect(vi.mocked(apiCall).mock.calls[0]?.[2]).toMatchObject({
+      body: { state: 's.s', error: 'access_denied' },
+    });
+  });
+
+  it('a TikTok return carrying another browser cookie is refused without calling the api', async () => {
+    jar.value = 'someone.elses.state';
+    const res = await GET(
+      new NextRequest(
+        'http://localhost:3000/api/oauth/tiktok/callback?auth_code=AC&state=signed.state',
+      ),
+      ctx('tiktok'),
+    );
+    expect(where(res).search).toBe('?error=denied');
+    expect(apiCall).not.toHaveBeenCalled();
+  });
+
   it('an unknown platform or an api failure lands on a plain denied', async () => {
-    expect(where(await GET(back('state=x'), ctx('tiktok'))).search).toBe('?error=denied');
+    expect(where(await GET(back('state=x'), ctx('snapchat'))).search).toBe('?error=denied');
     jar.value = 's.s';
     vi.mocked(apiCall).mockRejectedValue(new Error('down'));
     expect(where(await GET(back('code=C&state=s.s'), ctx('meta'))).search).toBe('?error=denied');

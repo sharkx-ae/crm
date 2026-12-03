@@ -16,6 +16,10 @@ export const jobs = {
   // Cron every minute (worker): re-queues pending/retrying conversion rows whose job was lost (F11a).
   'conversion.sweep': z.object({}),
   'integration.health': z.object({}),
+  // F9a: one poll of one connected integration (TikTok now, LinkedIn in F9b). `projectId` opens the row under RLS.
+  'lead.poll': z.object({ integrationId: z.uuid(), projectId: z.uuid() }),
+  // Cron every 15 minutes (worker): enqueues one `lead.poll` per connected integration whose adapter can poll (F9a D2).
+  'lead.poll.sweep': z.object({}),
   'automation.timer': z.object({
     ruleId: z.uuid(),
     leadId: z.uuid(),

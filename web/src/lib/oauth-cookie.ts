@@ -1,6 +1,6 @@
 // F5/F6: the cookie that ties the OAuth round trip to the browser that started it. Its value is the signed `state`
 // the api put in the sign-in url; the callback route accepts a return only when the same value comes back.
-export const OAUTH_PLATFORMS = ['meta', 'google'] as const;
+export const OAUTH_PLATFORMS = ['meta', 'google', 'tiktok'] as const;
 export type OauthPlatform = (typeof OAUTH_PLATFORMS)[number];
 
 export const OAUTH_COOKIE = (platform: OauthPlatform): string => `sx_oauth_${platform}`;

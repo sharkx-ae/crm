@@ -22,6 +22,10 @@ export const queuePolicies: Record<JobName, QueuePolicy> = {
   'conversion.send': { retryLimit: 8, retryDelay: 10, retryBackoff: true },
   'conversion.sweep': { retryLimit: 0, cron: '* * * * *' },
   'integration.health': { retryLimit: 0, cron: '*/5 * * * *' },
+  // F9a: a poll may wait up to ~60 s on the platform's export task (plan §4.5), so the 15 min default is plenty. A failed
+  // run is retried; the next sweep also starts a fresh one, and ingest is idempotent, so a repeat costs nothing.
+  'lead.poll': { retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 },
+  'lead.poll.sweep': { retryLimit: 0, cron: '*/15 * * * *' },
   'automation.timer': { retryLimit: 3 },
   'task.reminder': { retryLimit: 3 },
   // Alerts and reminders only: invite, code and reset mails carry a secret and are sent directly, never queued.

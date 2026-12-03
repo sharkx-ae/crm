@@ -1,0 +1,12 @@
+{
+  "_shape": "docs, not recorded",
+  "code": 0,
+  "message": "OK",
+  "request_id": "FIXTURE-0003",
+  "data": {
+    "list": [
+      { "advertiser_id": "7100000000000000001", "advertiser_name": "Lumiere Aesthetics" },
+      { "advertiser_id": "7100000000000000002", "advertiser_name": "Lumiere Studio" }
+    ]
+  }
+}

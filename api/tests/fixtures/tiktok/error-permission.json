@@ -1,0 +1,6 @@
+{
+  "_shape": "docs, not recorded",
+  "code": 40300,
+  "message": "No permission to retrieve leads for this advertiser.",
+  "request_id": "FIXTURE-E2"
+}

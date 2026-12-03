@@ -55,6 +55,13 @@ const googleGroup = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(10).optional(),
 });
 const googleKeys = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as const;
+// TikTok lead forms (F9a). Optional on every environment, all-or-none, api and worker (the worker polls and re-reads leads).
+// Unset means the card says "Awaiting access", Connect stays off and the webhook answers 404.
+const tiktokGroup = z.object({
+  TIKTOK_APP_ID: z.string().min(5).optional(),
+  TIKTOK_APP_SECRET: z.string().min(10).optional(),
+});
+const tiktokKeys = ['TIKTOK_APP_ID', 'TIKTOK_APP_SECRET'] as const;
 const metaCommon = z.object({
   META_GRAPH_VERSION: z
     .string()
@@ -88,18 +95,26 @@ function requireKeyring(
     APP_ENV: string;
     META_APP_SECRET?: string | undefined;
     GOOGLE_CLIENT_SECRET?: string | undefined;
+    TIKTOK_APP_SECRET?: string | undefined;
     TOKEN_ENC_KEY?: string | undefined;
     TOKEN_ENC_KEYS_OLD?: string | undefined;
   },
   ctx: z.RefinementCtx,
 ): void {
   if (!v.TOKEN_ENC_KEY) {
-    if (v.APP_ENV !== 'local' || v.META_APP_SECRET || v.GOOGLE_CLIENT_SECRET) {
+    if (
+      v.APP_ENV !== 'local' ||
+      v.META_APP_SECRET ||
+      v.GOOGLE_CLIENT_SECRET ||
+      v.TIKTOK_APP_SECRET
+    ) {
       const why = v.META_APP_SECRET
         ? 'META_APP_SECRET is set'
         : v.GOOGLE_CLIENT_SECRET
           ? 'GOOGLE_CLIENT_SECRET is set'
-          : `APP_ENV=${v.APP_ENV}`;
+          : v.TIKTOK_APP_SECRET
+            ? 'TIKTOK_APP_SECRET is set'
+            : `APP_ENV=${v.APP_ENV}`;
       ctx.addIssue({ code: 'custom', path: ['TOKEN_ENC_KEY'], message: `required when ${why}` });
     }
     return;
@@ -124,6 +139,7 @@ export const apiSchema = shared
   .extend(crypto.shape)
   .extend(metaGroup.shape)
   .extend(googleGroup.shape)
+  .extend(tiktokGroup.shape)
   .extend(metaCommon.shape)
   .extend({
     PORT: z.coerce.number().int().positive().default(4000),
@@ -142,6 +158,7 @@ export const apiSchema = shared
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(apiMetaKeys))
   .superRefine(requireAllOrNone(googleKeys))
+  .superRefine(requireAllOrNone(tiktokKeys))
   .superRefine(requireKeyring);
 
 export const workerSchema = shared
@@ -151,9 +168,11 @@ export const workerSchema = shared
   .extend({ META_GRAPH_VERSION: metaCommon.shape.META_GRAPH_VERSION })
   .extend({ APP_URL: z.url().optional() }) // reminder emails link to the web app; the task.reminder job fails loudly without it
   .extend(googleGroup.shape)
+  .extend(tiktokGroup.shape)
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(workerMetaKeys))
   .superRefine(requireAllOrNone(googleKeys))
+  .superRefine(requireAllOrNone(tiktokKeys))
   .superRefine(requireKeyring);
 
 // Meta Conversions API test events (F11a). Honoured on staging only: the sender ignores it everywhere else.
@@ -173,8 +192,10 @@ export const integrationEnvSchema = shared
   .extend(metaGroup.shape)
   .extend(metaCommon.shape)
   .extend(googleGroup.shape)
+  .extend(tiktokGroup.shape)
   .superRefine(requireAllOrNone(workerMetaKeys))
   .superRefine(requireAllOrNone(googleKeys))
+  .superRefine(requireAllOrNone(tiktokKeys))
   .superRefine(requireKeyring);
 
 // What lib/email needs; the api and the worker both send mail.
@@ -288,3 +309,13 @@ export const googleEnvOf = (
     ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
     : null;
 export const getGoogleEnv = (): GoogleEnv | null => googleEnvOf(getIntegrationEnv());
+
+/** TikTok app (F9a), or null when the feature is off (Connect stays disabled, "Awaiting access"). */
+export type TiktokEnv = { appId: string; appSecret: string };
+export const tiktokEnvOf = (
+  e: Partial<Pick<ApiEnv, 'TIKTOK_APP_ID' | 'TIKTOK_APP_SECRET'>>,
+): TiktokEnv | null =>
+  e.TIKTOK_APP_ID && e.TIKTOK_APP_SECRET
+    ? { appId: e.TIKTOK_APP_ID, appSecret: e.TIKTOK_APP_SECRET }
+    : null;
+export const getTiktokEnv = (): TiktokEnv | null => tiktokEnvOf(getIntegrationEnv());

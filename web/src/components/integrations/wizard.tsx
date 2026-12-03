@@ -59,6 +59,9 @@ const REASONS = new Set([
   'graph_unavailable',
   'invalid_customer',
   'google_unavailable',
+  'advertiser_missing',
+  'tiktok_unavailable',
+  'leads_permission_missing',
 ]);
 
 export function useIntegrationError() {
@@ -142,7 +145,8 @@ export function ConnectWizard({
   const region = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
 
-  const leadSource = platform === 'meta' || platform === 'google' ? platform : null;
+  const leadSource =
+    platform === 'meta' || platform === 'google' || platform === 'tiktok' ? platform : null;
   const step = steps[index];
   // Meta and Google change the hub card as they go (choices, fields): refresh its data after each save and when
   // the dialog closes, so the card says Connected with its account at once, without a manual reload.
@@ -165,9 +169,11 @@ export function ConnectWizard({
   const stageKeys: string[] | null =
     leadSource === 'meta'
       ? ['oauth', 'page', 'forms', 'fields']
-      : leadSource === 'google'
-        ? ['oauth', 'account', 'fields']
-        : null;
+      : leadSource === 'tiktok'
+        ? ['oauth', 'advertiser', 'forms', 'fields']
+        : leadSource === 'google'
+          ? ['oauth', 'account', 'fields']
+          : null;
   const staged =
     stageKeys !== null && step !== undefined && ['oauth', 'select', 'mapping'].includes(step.kind);
   const current =
@@ -178,7 +184,7 @@ export function ConnectWizard({
         : step.kind === 'oauth'
           ? 0
           : step.kind === 'select'
-            ? leadSource === 'meta' && metaStage === 'forms'
+            ? leadSource !== 'google' && metaStage === 'forms'
               ? 2
               : 1
             : stageKeys.length - 1;

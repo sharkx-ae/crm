@@ -119,11 +119,30 @@ describe('sweepUnprocessed', () => {
 
   it('never touches a processed row or another provider', async () => {
     const done = await row({ processed: true });
-    const other = await row({ provider: 'tiktok' });
+    const other = await row({ provider: 'linkedin' }); // a provider `webhook.process` does not consume
     const r = recorder();
     await sweepUnprocessed(new Date(), r.fn);
     expect(asked(r.calls, done)).toEqual([]);
     expect(asked(r.calls, other)).toEqual([]);
+  });
+
+  it('F9a T9: also re-queues an unprocessed google and tiktok row, each with its own sweep key', async () => {
+    const google = await row({ provider: 'google' });
+    const tiktok = await row({ provider: 'tiktok' });
+    const r = recorder();
+    await sweepUnprocessed(new Date(), r.fn);
+    expect(asked(r.calls, google)).toEqual([{ id: google, key: `${google}:s1` }]);
+    expect(asked(r.calls, tiktok)).toEqual([{ id: tiktok, key: `${tiktok}:s1` }]);
+    expect(await stateOf(tiktok)).toEqual({ swept: true, sweep_count: 1 });
+  });
+
+  it('F9a T9: a stuck tiktok or google row counts in the stuck alert', async () => {
+    await row({ provider: 'tiktok', sweepCount: MAX_SWEEPS });
+    const base = await sweepUnprocessed(new Date(), recorder().fn);
+    await row({ provider: 'google', sweepCount: MAX_SWEEPS });
+    const more = await sweepUnprocessed(new Date(), recorder().fn);
+    expect(base.stuck).toBeGreaterThanOrEqual(1);
+    expect(more.stuck).toBe(base.stuck + 1);
   });
 
   it('gives up re-queueing a row after the sweep limit, and alerts once per run with a count only', async () => {

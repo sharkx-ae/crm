@@ -1,11 +1,12 @@
 import { hmacSha256, safeEqual } from '../../../lib/crypto/index.ts';
+import type { OauthPlatform } from '../_shared/adapter.ts';
 
 // OAuth `state` (F5/F6 plan §3.3): an HMAC-signed, short-lived claim of who started the connect and for which client.
 // Nothing is stored: the callback only trusts a state this server signed and that has not expired. The secret is the
 // internal token, which never leaves api and web.
 export const STATE_TTL_MS = 10 * 60 * 1000;
 
-export type StateClaim = { projectId: string; userId: string; platform: 'meta' | 'google' };
+export type StateClaim = { projectId: string; userId: string; platform: OauthPlatform };
 
 const mac = (secret: string, payload: string): string =>
   hmacSha256(secret, `oauth-state:${payload}`).toString('base64url');
