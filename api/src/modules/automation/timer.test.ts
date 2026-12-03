@@ -172,22 +172,50 @@ describe('scheduleNoReply', () => {
 });
 
 describe('processTimer', () => {
-  const run = (leadId: string, now: Date, send = sendOf()) =>
-    processTimer(payload(leadId), { now, appUrl: 'https://app.test', send });
+  // The queue holds the job until startAfter. The handler does not recompute that instant:
+  // a later edit to the hours or the window must not swallow an alert already queued.
+  const run = (leadId: string, send = sendOf()) =>
+    processTimer(payload(leadId), { appUrl: 'https://app.test', send });
 
-  it('does nothing before the instant', async () => {
+  it('still alerts at the queued instant after every day is closed', async () => {
     const lead = await makeLead();
     const send = sendOf();
-    expect(await run(lead.leadId, new Date(fire.getTime() - 1), send)).toBe('not_due');
-    expect(await bells(lead.leadId, managerId)).toBe(0);
-    expect(send).not.toHaveBeenCalled();
+    const closed = DEFAULT_BUSINESS_HOURS.map((d) => ({ ...d, open: false }));
+    try {
+      await db.query('update projects set business_hours = $2::jsonb where id = $1', [
+        projectId,
+        JSON.stringify(closed),
+      ]);
+      expect(await run(lead.leadId, send)).toBe('sent');
+      expect(await bells(lead.leadId, managerId)).toBe(1);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      await db.query('update projects set business_hours = $2::jsonb where id = $1', [
+        projectId,
+        JSON.stringify(DEFAULT_BUSINESS_HOURS),
+      ]);
+    }
+  });
+
+  it('still alerts at the queued instant after the reply window is lengthened', async () => {
+    const lead = await makeLead();
+    const send = sendOf();
+    try {
+      await db.query('update projects set first_reply_minutes = 240 where id = $1', [projectId]);
+      // Called at the instant queued for a 15-minute window, after the window was raised to 240.
+      const deps = { now: fire, appUrl: 'https://app.test', send };
+      expect(await processTimer(payload(lead.leadId), deps)).toBe('sent');
+      expect(await bells(lead.leadId, managerId)).toBe(1);
+    } finally {
+      await db.query('update projects set first_reply_minutes = 15 where id = $1', [projectId]);
+    }
   });
 
   it('at the instant: one bell for the owner, one no-reply email, no audit, nothing for the client', async () => {
     const lead = await makeLead();
     const send = sendOf();
     const before = await audits();
-    expect(await run(lead.leadId, fire, send)).toBe('sent');
+    expect(await run(lead.leadId, send)).toBe('sent');
     expect(await bells(lead.leadId, managerId)).toBe(1);
     expect(await bells(lead.leadId, clientId)).toBe(0);
     expect(await audits()).toBe(before);
@@ -211,8 +239,8 @@ describe('processTimer', () => {
   it('a second run adds no bell and reuses the email key', async () => {
     const lead = await makeLead();
     const send = sendOf();
-    expect(await run(lead.leadId, fire, send)).toBe('sent');
-    expect(await run(lead.leadId, fire, send)).toBe('already_sent');
+    expect(await run(lead.leadId, send)).toBe('sent');
+    expect(await run(lead.leadId, send)).toBe('already_sent');
     expect(await bells(lead.leadId, managerId)).toBe(1);
     const keys = send.mock.calls.map(
       (call) => (call as unknown as [string, unknown, { singletonKey: string }])[2].singletonKey,
@@ -225,7 +253,7 @@ describe('processTimer', () => {
     const lead = await makeLead();
     await outbound(lead.contactId, new Date(since.getTime() + 60_000), 'app', 'out');
     const send = sendOf();
-    expect(await run(lead.leadId, fire, send)).toBe('replied');
+    expect(await run(lead.leadId, send)).toBe('replied');
     expect(await bells(lead.leadId, managerId)).toBe(0);
     expect(send).not.toHaveBeenCalled();
   });
@@ -234,7 +262,7 @@ describe('processTimer', () => {
     const lead = await makeLead();
     await outbound(lead.contactId, new Date(since.getTime() + 60_000), 'history', 'out');
     const send = sendOf();
-    expect(await run(lead.leadId, fire, send)).toBe('sent');
+    expect(await run(lead.leadId, send)).toBe('sent');
     expect(await bells(lead.leadId, managerId)).toBe(1);
   });
 
@@ -242,7 +270,7 @@ describe('processTimer', () => {
     const lead = await makeLead();
     await outbound(lead.contactId, new Date(since.getTime() + 60_000), 'customer', 'in');
     const send = sendOf();
-    expect(await run(lead.leadId, fire, send)).toBe('superseded');
+    expect(await run(lead.leadId, send)).toBe('superseded');
     expect(await bells(lead.leadId, managerId)).toBe(0);
     expect(send).not.toHaveBeenCalled();
   });
@@ -250,7 +278,7 @@ describe('processTimer', () => {
   it('no owner sends nothing', async () => {
     const lead = await makeLead({ ownerId: null });
     const send = sendOf();
-    expect(await run(lead.leadId, fire, send)).toBe('no_owner');
+    expect(await run(lead.leadId, send)).toBe('no_owner');
     expect(await bells(lead.leadId, managerId)).toBe(0);
     expect(send).not.toHaveBeenCalled();
   });
@@ -259,7 +287,7 @@ describe('processTimer', () => {
     const owner = await seedUser({ role: 'manager', status: 'disabled' });
     const lead = await makeLead({ ownerId: owner.id });
     const send = sendOf();
-    expect(await run(lead.leadId, fire, send)).toBe('no_owner');
+    expect(await run(lead.leadId, send)).toBe('no_owner');
     expect(await bells(lead.leadId, owner.id)).toBe(0);
     expect(send).not.toHaveBeenCalled();
   });

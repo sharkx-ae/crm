@@ -14,8 +14,9 @@ import { projects } from '../projects/schema.ts';
 import { waConversations, waMessages } from '../whatsapp/schema.ts';
 import { nextFireAt } from './hours.ts';
 
-// Built-in no-reply alert (F12). The job stores an absolute instant. Saving hours later does not move it.
-// The handler re-reads the lead, the messages and the hours, so a missed cancel sends nothing.
+// Built-in no-reply alert (F12). The job stores an absolute instant (`startAfter`). Saving hours or the
+// reply window later does not move that instant and must not drop the alert: the handler does not
+// recompute it. It re-reads the lead and the messages, so a missed cancel sends nothing.
 // A timer firing writes no audit row.
 
 type Send = typeof enqueue;
@@ -31,7 +32,6 @@ type TimerQueue = {
 };
 
 export type TimerDeps = {
-  now?: Date;
   appUrl?: string;
   send?: Send;
   queue?: TimerQueue;
@@ -165,7 +165,6 @@ export async function cancelNoReply(leadId: string, deps: TimerDeps = {}): Promi
 export type TimerOutcome =
   | 'sent'
   | 'already_sent'
-  | 'not_due'
   | 'replied'
   | 'superseded'
   | 'no_owner'
@@ -182,33 +181,15 @@ export async function processTimer(
 ): Promise<TimerOutcome> {
   const data = jobs['automation.timer'].parse(raw);
   if (data.kind !== 'no_reply' || !data.since) return 'skipped';
-  const now = deps.now ?? new Date();
   const since = new Date(data.since);
   const send = deps.send ?? enqueue;
 
   const result = await withSystem(data.projectId, async (tx) => {
     const [project] = await tx
-      .select({
-        name: projects.name,
-        timezone: projects.timezone,
-        businessHours: projects.businessHours,
-        firstReplyMinutes: projects.firstReplyMinutes,
-      })
+      .select({ name: projects.name })
       .from(projects)
       .where(eq(projects.id, data.projectId));
     if (!project) return { outcome: 'missing' as const };
-    let due: Date;
-    try {
-      due = nextFireAt(
-        since,
-        project.firstReplyMinutes,
-        toDailyHours(project.businessHours),
-        project.timezone,
-      );
-    } catch {
-      return { outcome: 'not_due' as const };
-    }
-    if (now < due) return { outcome: 'not_due' as const };
 
     const [lead] = await tx
       .select({
