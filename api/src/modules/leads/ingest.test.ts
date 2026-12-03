@@ -364,7 +364,9 @@ describe('round-robin', () => {
     expect(owners).not.toContain(disabled.id);
     expect(owners).not.toContain(client.id);
     for (const id of active) expect(owners.filter((o) => o === id)).toHaveLength(2);
-  });
+    // Two leads for every active manager already in the database. The full suite creates
+    // well over a hundred, which does not fit in the default 20s.
+  }, 90_000);
 
   it('no active manager → unassigned (inside a rolled-back transaction, other files keep their managers)', async () => {
     const p = await newProject();
