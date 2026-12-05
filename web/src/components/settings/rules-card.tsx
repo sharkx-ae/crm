@@ -26,6 +26,15 @@ const ACTIONS = ['assign', 'notify', 'create_task', 'move_stage'] as const;
 
 type Trigger = (typeof TRIGGERS)[number];
 type ActionKind = (typeof ACTIONS)[number];
+type Issue = 'sources' | 'minutes' | 'hours' | 'title' | 'stage' | null;
+
+/** A whole number inside the range, or null when the field should be rejected. */
+function whole(raw: string, min: number, max: number): number | null {
+  if (!/^\d+$/.test(raw.trim())) return null;
+  const n = Number(raw);
+  if (n < min || n > max) return null;
+  return n;
+}
 
 /** The rules list and the add form. Save on the settings card stays the only red button. */
 export function RulesCard({
@@ -43,7 +52,7 @@ export function RulesCard({
   const showError = useErrorToast();
   const [rows, setRows] = useState(rules);
   const [trigger, setTrigger] = useState<Trigger>('new_lead');
-  const [leadSource, setLeadSource] = useState<Source>('meta');
+  const [sources, setSources] = useState<Source[]>(['meta']);
   const [minutes, setMinutes] = useState('15');
   const [status, setStatus] = useState<LeadStatus>('mql');
   const [hours, setHours] = useState('24');
@@ -51,13 +60,10 @@ export function RulesCard({
   const [title, setTitle] = useState('');
   const [stageId, setStageId] = useState(stages[0]?.id ?? '');
   const [enabled, setEnabled] = useState(true);
+  const [issue, setIssue] = useState<Issue>(null);
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const sourceOptions = source.options.map((value) => ({
-    value,
-    label: t(`sourceName.${value}`),
-  }));
   const statusOptions = leadStatus.options.map((value) => ({
     value,
     label: t(`statusName.${value}`),
@@ -66,10 +72,12 @@ export function RulesCard({
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
-    if (action === 'move_stage' && !stageId) {
-      toast(t('needStage'));
+    const problem = invalid();
+    if (problem) {
+      setIssue(problem);
       return;
     }
+    setIssue(null);
     start(async () => {
       const res = await createAutomationRule({ projectId, enabled, ...body() });
       if (!res.ok) {
@@ -81,18 +89,45 @@ export function RulesCard({
     });
   };
 
+  const picked = source.options.filter((value) => sources.includes(value));
+
+  const invalid = (): Issue => {
+    if (trigger === 'new_lead' && picked.length === 0) return 'sources';
+    if (
+      trigger === 'no_reply' &&
+      whole(minutes, FIRST_REPLY_MINUTES_MIN, FIRST_REPLY_MINUTES_MAX) === null
+    ) {
+      return 'minutes';
+    }
+    if (trigger === 'unreviewed' && whole(hours, RULE_HOURS_MIN, RULE_HOURS_MAX) === null)
+      return 'hours';
+    if (action === 'create_task' && title.trim().length === 0) return 'title';
+    if (action === 'move_stage' && !stageId) return 'stage';
+    return null;
+  };
+
   const body = () => {
     const actions = actionOf();
     if (trigger === 'new_lead') {
-      return { trigger, conditions: { sources: [leadSource] }, actions } as const;
+      return { trigger, conditions: { sources: picked }, actions } as const;
     }
     if (trigger === 'no_reply') {
-      return { trigger, conditions: { minutes: Number(minutes) }, actions } as const;
+      return {
+        trigger,
+        conditions: {
+          minutes: whole(minutes, FIRST_REPLY_MINUTES_MIN, FIRST_REPLY_MINUTES_MAX) ?? 0,
+        },
+        actions,
+      } as const;
     }
     if (trigger === 'status_changed') {
       return { trigger, conditions: { status }, actions } as const;
     }
-    return { trigger, conditions: { hours: Number(hours) }, actions } as const;
+    return {
+      trigger,
+      conditions: { hours: whole(hours, RULE_HOURS_MIN, RULE_HOURS_MAX) ?? 0 },
+      actions,
+    } as const;
   };
 
   const actionOf = () => {
@@ -125,20 +160,51 @@ export function RulesCard({
             <Select
               options={TRIGGERS.map((value) => ({ value, label: t(`trigger.${value}`) }))}
               value={trigger}
-              onValueChange={(value) => setTrigger(value as Trigger)}
+              onValueChange={(value) => {
+                setTrigger(value as Trigger);
+                setIssue(null);
+              }}
             />
           </Field>
           {trigger === 'new_lead' ? (
-            <Field label={t('source')}>
-              <Select
-                options={sourceOptions}
-                value={leadSource}
-                onValueChange={(value) => setLeadSource(value as Source)}
-              />
-            </Field>
+            <fieldset className="flex min-w-0 flex-col gap-1.5">
+              <legend className="font-label text-label">{t('source')}</legend>
+              <div className="flex flex-col gap-2">
+                {source.options.map((value) => (
+                  <label
+                    key={value}
+                    className="flex cursor-pointer items-center gap-3 font-label text-sx-black"
+                  >
+                    <input
+                      type="checkbox"
+                      className="focus-ring size-4 accent-sx-red"
+                      checked={sources.includes(value)}
+                      onChange={() => {
+                        setSources((current) =>
+                          current.includes(value)
+                            ? current.filter((item) => item !== value)
+                            : [...current, value],
+                        );
+                        setIssue((current) => (current === 'sources' ? null : current));
+                      }}
+                    />
+                    {t(`sourceName.${value}`)}
+                  </label>
+                ))}
+              </div>
+              {issue === 'sources' ? (
+                <p role="alert" className="font-heading text-label text-sx-bad">
+                  {t('needSource')}
+                </p>
+              ) : null}
+            </fieldset>
           ) : null}
           {trigger === 'no_reply' ? (
-            <Field label={t('waitMinutes')} hint={t('minutesRuleHint')}>
+            <Field
+              label={t('waitMinutes')}
+              hint={t('minutesRuleHint')}
+              error={issue === 'minutes' ? t('minutesInvalid') : undefined}
+            >
               <Input
                 type="number"
                 inputMode="numeric"
@@ -146,7 +212,10 @@ export function RulesCard({
                 max={FIRST_REPLY_MINUTES_MAX}
                 step={1}
                 value={minutes}
-                onChange={(e) => setMinutes(e.target.value)}
+                onChange={(e) => {
+                  setMinutes(e.target.value);
+                  setIssue((current) => (current === 'minutes' ? null : current));
+                }}
               />
             </Field>
           ) : null}
@@ -160,7 +229,11 @@ export function RulesCard({
             </Field>
           ) : null}
           {trigger === 'unreviewed' ? (
-            <Field label={t('hours')} hint={t('hoursHint')}>
+            <Field
+              label={t('hours')}
+              hint={t('hoursHint')}
+              error={issue === 'hours' ? t('hoursInvalid') : undefined}
+            >
               <Input
                 type="number"
                 inputMode="numeric"
@@ -168,7 +241,10 @@ export function RulesCard({
                 max={RULE_HOURS_MAX}
                 step={1}
                 value={hours}
-                onChange={(e) => setHours(e.target.value)}
+                onChange={(e) => {
+                  setHours(e.target.value);
+                  setIssue((current) => (current === 'hours' ? null : current));
+                }}
               />
             </Field>
           ) : null}
@@ -176,17 +252,34 @@ export function RulesCard({
             <Select
               options={ACTIONS.map((value) => ({ value, label: t(`action.${value}`) }))}
               value={action}
-              onValueChange={(value) => setAction(value as ActionKind)}
+              onValueChange={(value) => {
+                setAction(value as ActionKind);
+                setIssue(null);
+              }}
             />
           </Field>
           {action === 'create_task' ? (
-            <Field label={t('taskTitle')}>
-              <Input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+            <Field label={t('taskTitle')} error={issue === 'title' ? t('needTitle') : undefined}>
+              <Input
+                value={title}
+                maxLength={200}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setIssue((current) => (current === 'title' ? null : current));
+                }}
+              />
             </Field>
           ) : null}
           {action === 'move_stage' ? (
-            <Field label={t('stage')}>
-              <Select options={stageOptions} value={stageId} onValueChange={setStageId} />
+            <Field label={t('stage')} error={issue === 'stage' ? t('needStage') : undefined}>
+              <Select
+                options={stageOptions}
+                value={stageId}
+                onValueChange={(value) => {
+                  setStageId(value);
+                  setIssue((current) => (current === 'stage' ? null : current));
+                }}
+              />
             </Field>
           ) : null}
           <div className="flex items-center gap-3">
@@ -200,7 +293,10 @@ export function RulesCard({
           </div>
         </form>
         {rows.length === 0 ? (
-          <p className="text-label text-sx-muted">{t('empty')}</p>
+          <div className="flex flex-col gap-1">
+            <p className="text-label text-sx-black">{t('empty')}</p>
+            <p className="text-label text-sx-muted">{t('emptyBody')}</p>
+          </div>
         ) : (
           <ul className="flex flex-col gap-4">
             {rows.map((rule) => (
