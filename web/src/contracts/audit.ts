@@ -50,6 +50,7 @@ export const knownAuditActions = [
   'conversion.mapping_saved',
   'automation.settings_saved',
   'automation.rule_saved',
+  'integration.health_changed',
 ] as const;
 
 export const auditQuery = z.object({
