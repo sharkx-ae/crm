@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SHARKX CRM · Meta go-live checklist</title>
+<title>SHARKX CRM · Go-live checklist (outside the code)</title>
 <style>
 :root{--red:#e70101;--black:#1c0f0f;--canvas:#fafafa;--card:#fff;--shell:#f5f5f5;--line:#e6e1e1;--mut:#6b6060;--soft:#fde6e6;--ok:#1c0f0f}
 *{box-sizing:border-box}
@@ -61,6 +61,12 @@ footer{color:var(--mut);font-size:13px;margin-top:28px}
 </header>
 <p class="intro" id="intro"></p>
 
+<section class="card">
+  <h2>Every connector at a glance</h2>
+  <p class="lead">What is built in code, what still has to happen outside it, and what gates it.</p>
+  <div class="tablewrap"><table><thead><tr><th>Connector</th><th>Code</th><th>Work outside the code</th><th>Biggest blocker</th></tr></thead><tbody id="glance"></tbody></table></div>
+</section>
+
 <section class="kpis" id="kpis" aria-label="Progress"></section>
 <div class="progress" aria-hidden="true"><i id="bar"></i></div>
 
@@ -79,7 +85,13 @@ footer{color:var(--mut);font-size:13px;margin-top:28px}
 <div id="parts"></div>
 
 <section class="card">
-  <h2>Troubleshooting (Part F)</h2>
+  <h2>Sources</h2>
+  <p class="lead">Where the Part G to J research came from. Items marked (check) above are not settled by these pages: read the platform's own docs before acting.</p>
+  <ul class="trouble" id="sources"></ul>
+</section>
+
+<section class="card">
+  <h2>Troubleshooting</h2>
   <ul class="trouble" id="trouble"></ul>
 </section>
 
@@ -111,7 +123,13 @@ footer{color:var(--mut);font-size:13px;margin-top:28px}
   var items = [], byId = {};
   D.parts.forEach(function(p){p.items.forEach(function(i){items.push(i);byId[i.id]=i})});
 
-  $("title").innerHTML = esc(D.title)+'<small>SHARKX Agency CRM · Release 2 · F3, F5</small>';
+  $("title").innerHTML = esc(D.title)+'<small>SHARKX Agency CRM · F3, F5, F6, F9, F11</small>';
+  $("glance").innerHTML = (D.glance||[]).map(function(g){
+    return '<tr><td class="id">'+esc(g[0])+'</td><td>'+esc(g[1])+'</td><td>'+esc(g[2])+'</td><td>'+esc(g[3])+'</td></tr>';
+  }).join('');
+  $("sources").innerHTML = (D.sources||[]).map(function(s){
+    return '<li><a href="'+esc(s[1])+'" target="_blank" rel="noopener">'+esc(s[0])+'</a> <span class="mono">'+esc(s[2])+'</span></li>';
+  }).join('');
   $("intro").textContent = D.intro;
   $("updated").textContent = D.updated;
 

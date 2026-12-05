@@ -12,20 +12,38 @@
   NEVER put keys, tokens, app secret, phone number ids or account ids in this file. They live in the password manager and Railway.
 */
 window.META_GO_LIVE = {
-  "updated": "2026-11-30",
-  "title": "Meta go-live: WhatsApp and Lead Ads",
-  "intro": "One Meta app (SHARKX CRM) and one webhook callback serve both products. Code is on master and verified on fixtures only; nothing has run against real Meta yet.",
+  "updated": "2026-12-05",
+  "title": "Go-live: outside-the-code work for every connector",
+  "intro": "This page tracks only work done outside the code: platform dashboards, approvals, Railway, and what SHARKX or clients must provide. Meta (one app, one webhook callback) serves WhatsApp and Lead Ads. Google is built; TikTok, LinkedIn and Snapchat are not built yet. Everything built is verified on fixtures only; nothing has run against a real platform. Parts G to J were researched on 2026-12-01; items marked (check) rest on third-party sources or memory and must be confirmed in the platform's own docs.",
+  "glance": [
+    ["Meta Lead Ads (F5)", "Built (100%), fixture-verified", "Release to main (C3), Page webhook (C5), testers (D1), Lead Ads Testing Tool, App Review", "App Review for 4 permissions (business verification done)"],
+    ["WhatsApp (F3)", "Built (100%), fixture-verified", "Tech Provider (B5), Embedded Signup configuration (B7), real Business-app number, App Review", "Tech Provider step 2 (business verification done)"],
+    ["Google Ads and YouTube lead forms (F6)", "Built (100%), fixture-verified. Conversion feedback to Google (F11.3) at 85%", "Google Cloud OAuth client, consent screen publish and verification, client Ads admin pastes a webhook URL and key into each form", "Google OAuth verification, and a client Google Ads admin"],
+    ["TikTok (F9.2)", "Not built (0%)", "Developer app and approval, advertiser authorisation", "Approval terms unclear"],
+    ["LinkedIn (F9.3)", "Not built (0%)", "Ads Lead Sync API access application (separate from the Advertising API)", "LinkedIn decides, no response time promised"],
+    ["Snapchat (F9.4)", "Not built (0%)", "OAuth app from Business Manager, client id allowlisted by Snap, Organization Admin of the client", "Needs a Snap contact for allowlisting"]
+  ],
   "log": [
+    ["2026-12-05", "C2 and C3 done, checked on Railway: Meta variables set on api and worker, production runs main f728401 with migrations 0005 to 0013, webhook route live (wrong verify token returns 403, unsigned post returns 401). C4 and C5 can start."],
+    ["2026-12-05", "A1 done: Meta Business verification is Verified for SHARKX L.L.C FZ (use cases: Meta for Developers permissions, WhatsApp Business account). Gate 1 done; B5 (Tech Provider) can start. Still open: App Review, A4 pages, real phone and Page, and access verification (E3), which is separate."],
+    ["2026-12-01", "Research added: Parts G (Google Ads and YouTube), H (TikTok), I (LinkedIn), J (Snapchat), platform summary and source list. TikTok, LinkedIn and Snapchat rest partly on third-party sources: confirm each (check) item."],
+    ["2026-12-01", "B6 done on the temporary Railway web host: JS SDK login, allowed domain, redirect URIs incl. /api/oauth/meta/callback."],
+    ["2026-12-01", "B3 done on the temporary Railway host: category, icon, app domain, Privacy, Terms and data-deletion URLs. Redo when the final domain is chosen. B6 unblocked for the same host."],
+    ["2026-12-01", "C1 done: TOKEN_ENC_KEY (production and staging, different) and META_WEBHOOK_VERIFY_TOKEN generated and stored in the password manager."],
+    ["2026-11-30", "B9 done in Meta: Lead Ads configuration created. Added the Page use case for pages_manage_metadata. Next: C2 sets META_LEAD_CONFIG_ID on the production api."],
+    ["2026-11-30", "B8 done: use case \"Capture & manage ad leads with Marketing API\" added. No permissions requested."],
     ["2026-11-30", "B2 done: own phone added as recipient, test message sent."],
     ["2026-11-30", "B4 done: Require app secret is on."],
     ["2026-11-30", "B9: code ready, behind META_LEAD_CONFIG_ID (api only, production). Create the Lead Ads configuration, set the id, then run L1 and L2."],
     ["2026-11-30", "B9 code verified on master (25e61fc): env, loginUrl, metaStart, tests, docs. Open: Meta configuration, production variable, L1, L2."]
   ],
   "gates": [
-    { "name": "1 · Business verification", "state": "In review, not Verified. Gates everything below.", "status": "waiting" },
-    { "name": "2 · Tech Provider", "state": "Independent; needs Gate 1, then App Review.", "status": "blocked" },
-    { "name": "3 · App Review", "state": "WhatsApp: 2 permissions. Lead Ads: 4 permissions.", "status": "blocked" },
-    { "name": "4 · A real phone and a real Page", "state": "WhatsApp Business app number 7+ days old; a Page with a lead form.", "status": "waiting" }
+    { "name": "1 · Business verification", "state": "Verified on 2026-12-05 for SHARKX L.L.C FZ, for both use cases: app permissions on Meta for Developers, and setting up a WhatsApp Business account.", "status": "done" },
+    { "name": "2 · Tech Provider", "state": "Gate 1 is done. Start step 2 (App Review) in Become a Tech Provider.", "status": "todo" },
+    { "name": "3 · App Review", "state": "WhatsApp: 2 permissions. Lead Ads: 4 permissions. Gate 1 is done; still needs the A4 pages, real tests (D3, L2) and screen recordings.", "status": "blocked" },
+    { "name": "4 · A real phone and a real Page", "state": "WhatsApp Business app number 7+ days old; a Page with a lead form.", "status": "waiting" },
+    { "name": "5 · Google OAuth verification", "state": "While the consent screen is in Testing, a client's Google connection expires after 7 days. Publish it, and complete verification if Google asks (about 3 to 5 business days, can be longer).", "status": "blocked" },
+    { "name": "6 · TikTok, LinkedIn, Snapchat access", "state": "Each platform approves our app separately. LinkedIn and TikTok promise no response time. Code for all three is not built yet (F9).", "status": "waiting" }
   ],
   "parts": [
     {
@@ -33,7 +51,7 @@ window.META_GO_LIVE = {
       "title": "Part A · SHARKX confirms",
       "lead": "Send SHARKX the open rows of this part.",
       "items": [
-        { "id": "A1", "status": "waiting", "who": "SHARKX admin", "where": "business.facebook.com/settings, Security Center", "what": "Verification is In review. Watch the submitter's email, answer document requests the same day, send a screenshot when it shows Verified." },
+        { "id": "A1", "status": "done", "who": "SHARKX admin", "where": "business.facebook.com/settings, Security Center", "what": "Business verification is Verified (originally verified 2026-12-05, SHARKX L.L.C FZ), for the use cases \"App requires access to permissions on Meta for Developers\" and \"Setting up a WhatsApp Business account\"." },
         { "id": "A2", "status": "done", "who": "SHARKX admin", "where": "Business Settings, Users, People", "what": "Developer account (and admin@conalytic.com) added as Full control (Admin)." },
         { "id": "A3", "status": "check", "who": "SHARKX admin", "where": "Business Settings, Brand Safety, Domains", "what": "Company domain added and Verified." },
         { "id": "A4", "status": "waiting", "who": "SHARKX", "where": "SHARKX website", "what": "Three live pages: Privacy policy, Terms of service, Data-deletion instructions. Needed by B3 and by both App Reviews.", "blocks": ["B3", "E1", "E1b", "E2"] },
@@ -48,13 +66,13 @@ window.META_GO_LIVE = {
       "items": [
         { "id": "B1", "status": "done", "who": "Dev", "where": "My Apps, Create App", "what": "App \"SHARKX CRM\", Business SharkX L.L.C-FZ, use case Connect with customers through WhatsApp." },
         { "id": "B2", "status": "done", "who": "Dev", "where": "Use cases, left menu", "what": "whatsapp_business_management and whatsapp_business_messaging added (Ready for testing). Meta test number claimed, own phone added as recipient, test message sent. IDs and token are in the password manager.", "note": "Do not click \"Add to App Review\" yet." },
-        { "id": "B3", "status": "todo", "who": "Dev", "where": "App settings, Basic", "what": "App domains (production web host), Privacy, Terms and User data deletion URLs (A4), a category. Copy App ID and App secret into the password manager.", "after": ["A4"], "note": "Can fill the domain and category now; the three URLs wait for A4." },
+        { "id": "B3", "status": "done", "who": "Dev", "where": "App settings, Basic", "what": "App domains (production web host), Privacy, Terms and User data deletion URLs (A4), a category. Copy App ID and App secret into the password manager.", "note": "App ID and secret saved, category and icon set, domain and Privacy URL entered on the temporary Railway host (pages live on the portal: /en/privacy, /en/terms, /en/privacy#deletion). Redo domain and URLs (and B6, C2, C4) when the final domain is chosen." },
         { "id": "B4", "status": "done", "who": "Dev", "where": "App settings, Advanced", "what": "Require app secret is on. Our Graph calls send appsecret_proof, so both products keep working." },
-        { "id": "B5", "status": "waiting", "who": "Dev + SHARKX", "where": "Customize, Become a Tech Provider", "what": "Independent Tech Provider. Step 1 verification (In review), step 2 App Review. SHARKX confirms the Terms accepted for SharkX L.L.C-FZ. Coexistence needs this status.", "after": ["A1"] },
-        { "id": "B6", "status": "blocked", "who": "Dev", "where": "Facebook Login for Business, Settings", "what": "JavaScript SDK login on. Allowed Domains: production web host. Valid OAuth Redirect URIs: the production web origin and exactly https://<web>/api/oauth/meta/callback (needed by Lead Ads). HTTPS only.", "after": ["A5"] },
+        { "id": "B5", "status": "todo", "who": "Dev + SHARKX", "where": "Customize, Become a Tech Provider", "what": "Independent Tech Provider. Step 1 verification is done (A1); step 2 is App Review. SHARKX confirms the Terms accepted for SharkX L.L.C-FZ. Coexistence needs this status.", "after": ["A1"] },
+        { "id": "B6", "status": "done", "who": "Dev", "where": "Facebook Login for Business, Settings", "what": "JavaScript SDK login on. Allowed Domains: production web host. Valid OAuth Redirect URIs: the production web origin and exactly https://<web>/api/oauth/meta/callback (needed by Lead Ads). HTTPS only.", "note": "Done on the temporary Railway web host; redo when the final domain is chosen (A5)." },
         { "id": "B7", "status": "blocked", "who": "Dev", "where": "Facebook Login for Business, Configurations, Create", "what": "Only the \"General\" variation is offered and cannot be changed later: do not create it. After Tech Provider onboarding or verification, create variation Embedded Signup, products Cloud API and WhatsApp Business app onboarding, permissions whatsapp_business_management and whatsapp_business_messaging. Copy the Configuration ID (META_ES_CONFIG_ID).", "after": ["B5"] },
-        { "id": "B8", "status": "todo", "who": "Dev", "where": "Use cases, Add use case (Lead Ads)", "what": "Add the lead-ads use case on its own. Do not request permissions yet." },
-        { "id": "B9", "status": "todo", "who": "Dev", "where": "Facebook Login for Business, Configurations, Create", "what": "Code is ready, behind META_LEAD_CONFIG_ID (api only). Create a second configuration: user access token, permissions pages_show_list, pages_manage_metadata, leads_retrieval, pages_read_engagement. Copy the configuration id. Unset keeps the classic scope dialog.", "note": "Code done and on master (25e61fc, typecheck re-checked). Still open in Meta: the configuration, then set the id. Set it on the production api only, then run L1 and L2. Plan: docs/specs/F5-B9-login-product-plan.md." }
+        { "id": "B8", "status": "done", "who": "Dev", "where": "Use cases, Add use case (Lead Ads)", "what": "Use case \"Capture & manage ad leads with Marketing API\" added on its own. No permissions requested yet.", "note": "Do not click \"Add to App Review\" yet." },
+        { "id": "B9", "status": "done", "who": "Dev", "where": "Facebook Login for Business, Configurations, Create", "what": "Lead Ads configuration created (General variation, user access token, permissions pages_show_list, pages_manage_metadata, leads_retrieval, pages_read_engagement). The id is in the password manager and goes into META_LEAD_CONFIG_ID in C2.", "note": "Needed the \"Manage everything on your Page\" use case for pages_manage_metadata; it also attached business_management (left out of the configuration). Set the id on the production api only, then run L1 and L2. Plan: docs/specs/F5-B9-login-product-plan.md." }
       ]
     },
     {
@@ -62,11 +80,11 @@ window.META_GO_LIVE = {
       "title": "Part C · Production setup (Railway and the repo)",
       "lead": "Leave every META_* unset on staging: Meta allows one callback per app, so real platform checks run in production only.",
       "items": [
-        { "id": "C1", "status": "todo", "who": "Dev", "where": "Your terminal", "what": "Generate TOKEN_ENC_KEY: node -e \"console.log('k1:'+require('node:crypto').randomBytes(32).toString('base64'))\". Generate META_WEBHOOK_VERIFY_TOKEN: openssl rand -base64 32. A different TOKEN_ENC_KEY on staging and production. Keys live only in Railway and the password manager." },
-        { "id": "C2", "status": "todo", "who": "Dev", "where": "Railway, production, each service, Variables", "what": "Set the variable table below, then redeploy api, worker and web.", "after": ["C1", "B3"] },
-        { "id": "C3", "status": "todo", "who": "Dev", "where": "GitHub", "what": "Open the release PR master to main and merge it (never push to main). Six migrations (0005 to 0010) run on the api's first boot. Before deploying, check production has no empty wa_numbers.phone_number_id, wa_numbers.waba_id, integration_tokens.account_ref (migration 0005 makes them NOT NULL). Check https://<api>/health and web /api/health.", "after": ["C2"] },
-        { "id": "C4", "status": "blocked", "who": "Dev", "where": "Meta, WhatsApp, Configuration, Webhook", "what": "Callback https://<production api>/webhooks/meta, verify token = META_WEBHOOK_VERIFY_TOKEN, Verify and save (proves F3.2). Subscribe messages, account_update, history, smb_app_state_sync, smb_message_echoes.", "after": ["C3"] },
-        { "id": "C5", "status": "blocked", "who": "Dev", "where": "Meta, Webhooks, object Page", "what": "Same callback URL and verify token, subscribe the field leadgen. (We also subscribe each client Page to the app when it connects.)", "after": ["C3"] }
+        { "id": "C1", "status": "done", "who": "Dev", "where": "Your terminal", "what": "Generate TOKEN_ENC_KEY: node -e \"console.log('k1:'+require('node:crypto').randomBytes(32).toString('base64'))\". Generate META_WEBHOOK_VERIFY_TOKEN: openssl rand -base64 32. A different TOKEN_ENC_KEY on staging and production. Keys live only in Railway and the password manager." },
+        { "id": "C2", "status": "done", "who": "Dev", "where": "Railway, production, each service, Variables", "what": "Set the variable table below, Set the variable table below, then redeploy api, worker and web.", "after": ["C1", "B3"], "note": "Checked on Railway 2026-12-05 (names and lengths only): all set on production api and worker; TOKEN_ENC_KEY, app id and secret identical on both. META_APP_ID on web stays unset on purpose until B7 (set it with META_ES_CONFIG_ID)." },
+        { "id": "C3", "status": "done", "who": "Dev", "where": "GitHub", "what": "Open the release PR master to main and merge it (never push to main). Six migrations (0005 to 0010) run on the api's first boot. Before deploying, check production has no empty wa_numbers.phone_number_id, wa_numbers.waba_id, integration_tokens.account_ref (migration 0005 makes them NOT NULL). Check https://<api>/health and web /api/health.", "after": ["C2"], "note": "Production deploys from main f728401 (PR #6, 2026-12-02), which holds migrations 0005 to 0013. Api and web health return 200. Migration state was confirmed by you; the database is internal-only so we did not query it. Newer master work (F12, migrations 0014 and 0015) is not released yet and is not needed for Meta." },
+        { "id": "C4", "status": "todo", "who": "Dev", "where": "Meta, WhatsApp, Configuration, Webhook", "what": "Callback https://<production api>/webhooks/meta, verify token = META_WEBHOOK_VERIFY_TOKEN, Verify and save (proves F3.2). Subscribe messages, account_update, history, smb_app_state_sync, smb_message_echoes.", "after": ["C3"] },
+        { "id": "C5", "status": "todo", "who": "Dev", "where": "Meta, Webhooks, object Page", "what": "Same callback URL and verify token, subscribe the field leadgen. (We also subscribe each client Page to the app when it connects.)", "after": ["C3"] }
       ],
       "vars": [
         ["TOKEN_ENC_KEY", "yes", "yes", "", "From C1. Required on production and staging; same on api and worker."],
@@ -116,7 +134,76 @@ window.META_GO_LIVE = {
         { "id": "E3", "status": "blocked", "who": "Dev", "where": "Railway, production", "what": "Only after Meta confirms access verification: delete META_ONBOARDING_LIMITED on the api (until then the card shows the limit notice, about 10 new connections a week).", "after": ["E2"] },
         { "id": "E4", "status": "blocked", "who": "Dev", "where": "Repo", "what": "After D5 and L2 to L4 pass, change release to 'live' for whatsapp and meta in api/src/modules/integrations/hub/registry.ts and ship it as a normal master to main release. Until then the cards keep \"Fixture-verified\".", "after": ["D5", "L4"] }
       ]
+    },
+    {
+      "key": "G",
+      "title": "Part G · Google Ads and YouTube lead forms (code built, F6; conversion feedback F11.3)",
+      "lead": "YouTube leads are Google Ads lead form assets on Video campaigns, so they arrive through the same webhook as Search. No Google Ads developer token is needed. Google pushes each lead to our URL with a key; there is no pick-list of forms.",
+      "items": [
+        { "id": "G1", "status": "done", "who": "Dev", "where": "console.cloud.google.com, Google Auth Platform", "what": "Production project \"SHARKS CRM\" in the sharkx.ae organization (staging kept separate). Data Manager API enabled. Consent screen: External, app name SHARKX CRM, support and contact email, scopes openid, email (non-sensitive) and https://www.googleapis.com/auth/datamanager (sensitive; nothing restricted). Status Testing; SharkX staff added as test users.", "note": "Branding (home page, Privacy and Terms URLs, authorized domain) left empty on purpose: up.railway.app is on the Public Suffix List, so the Railway host is not a domain SharkX can verify. Fill Branding once on the final domain (ideally on sharkx.ae). Logo: the 120x120 red X icon (from web/public/brand/icon-red-white-x.png); Google shows it on the consent screen only after brand verification." },
+        { "id": "G2", "status": "done", "who": "Dev", "where": "Google Auth Platform, Clients, Create client (Web application)", "what": "Web client \"SHARKX CRM web (production)\", no JavaScript origins, redirect URI https://web-production-94c552b4.up.railway.app/api/oauth/google/callback. GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set on production api and worker (not web, not staging). Client ID and secret are in the password manager.", "after": ["G1"], "note": "On the final domain: add the new redirect URI and update APP_URL on the api; the client ID and secret stay the same. Remove the Railway URI only after the new one is tested." },
+        { "id": "G3", "status": "blocked", "who": "Dev", "where": "Google Auth Platform, Verification centre, then Audience, Publish app", "what": "In Testing mode a refresh token expires after 7 days, so every client's Google connection would drop weekly, and only listed test users can connect. Google's Data Manager docs confirm the datamanager scope is sensitive, so OAuth app verification is required before external users connect (no security assessment: that is for restricted scopes only). Prepare: a home page on a verified domain with a visible link to the privacy policy (the same URL as on Branding), a written scope justification, and an unlisted English YouTube demo showing the full consent screen with the datamanager scope and the conversion feature that uses it. Submit in the Verification centre, then Publish. About 3 to 5 business days, longer if Google asks questions.", "after": ["G1", "A4"], "note": "Waiting for the final domain. Interim option if a real client must connect first: Publish without verification (tokens stop expiring, but users see an unverified-app warning and the app is capped at 100 users total)." },
+        { "id": "G4", "status": "waiting", "who": "SHARKX and each client", "where": "Google Ads, each client's account", "what": "Per client: a Google Ads admin who can edit lead forms, the 10-digit customer ID, a live lead form asset. Google's lead form eligibility: good policy history, an eligible vertical (sensitive verticals are not eligible), a privacy policy link inside the form. Check each client's vertical (clinics, aesthetics, real estate) against Google's policy before promising leads.", "blocks": ["G7", "G8"] },
+        { "id": "G5", "status": "check", "who": "Dev and SHARKX", "where": "Decision", "what": "Google Ads developer token: not needed for leads or conversion feedback (Data Manager only). It would only add a pick-list of accounts and forms in the wizard. Default: do not apply." },
+        { "id": "G6", "status": "blocked", "who": "Dev", "where": "CRM, SHARKX test client, Integrations", "what": "Connect Google with a test user (add them under the consent screen's test users while it is in Testing). Type the customer ID. Copy the webhook URL and the key the wizard shows. A reconnect issues a new key, so it must be pasted into every form again.", "after": ["C3", "G2"] },
+        { "id": "G7", "status": "blocked", "who": "Dev with a Google Ads admin", "where": "Google Ads, Assets, Lead form, Lead delivery (webhook)", "what": "Paste the URL and key into the form, press Send test data. The test arrives with dummy values and is_test true: confirm a test lead appears in the CRM. Re-record the payloads into api/tests/fixtures/google/. Wrong key must return 401 and store nothing.", "after": ["G6", "G4"] },
+        { "id": "G8", "status": "blocked", "who": "Dev and client", "where": "Google Ads, live campaigns", "what": "One real lead for each form type: Search, YouTube (Video campaign). Demand Gen: (check) Google's Display and Video 360 help says lead forms are not supported on Demand Gen; the Google Ads side is unclear. If Demand Gen cannot carry a lead form, remove it from the wizard text.", "after": ["G7"] },
+        { "id": "G9", "status": "blocked", "who": "Dev and client", "where": "Per client, Settings, Conversion feedback", "what": "Conversion feedback to Google (F11.3): per client the Google Ads customer ID and a conversion action of type UPLOAD_CLICKS; the connected Google user must have access to that account (through a manager account, the login account id is needed). Leads without a gclid are skipped. Confirm with one real lead marked MQL.", "after": ["G8"], "note": "Code is fixture-verified only (85%). The real Google call is the open item." },
+        { "id": "G10", "status": "blocked", "who": "Dev", "where": "Repo", "what": "After G7 to G9 pass, change release to 'live' for google in api/src/modules/integrations/hub/registry.ts and ship it as a normal master to main release. Until then the card keeps its fixture badge.", "after": ["G9"] }
+      ]
+    },
+    {
+      "key": "H",
+      "title": "Part H · TikTok lead forms (code NOT built, F9.2)",
+      "lead": "No code exists yet. Do the access steps first because approval timing is unknown. Everything on TikTok's side rests on partial research: read TikTok's own docs before relying on a name or a step.",
+      "items": [
+        { "id": "T1", "status": "todo", "who": "Dev", "where": "business-api.tiktok.com portal", "what": "Register as a developer and create an app under SharkX's TikTok for Business account. Request the permission that reads leads (name unconfirmed). Set the redirect URI and the lead webhook callback <api>/webhooks/tiktok. Submit it for review with a read-only use case (we receive leads, we never post or manage ads). Copy app id and secret into the password manager.", "after": ["A4"], "note": "(check) ARCHITECTURE calls the approval terms unclear. Apply early; the review length is unknown." },
+        { "id": "T2", "status": "waiting", "who": "SHARKX and each client", "where": "TikTok Ads Manager, Business Center", "what": "Per client: an ad account admin who can authorise our app, and a live Instant Form (Lead Generation) campaign. (check) TikTok's help ties lead collection to a Verified Business Account: confirm whether the client's account needs it." },
+        { "id": "T3", "status": "check", "who": "Dev", "where": "TikTok docs, then spec F9a", "what": "Read the official lead pages once. TikTok documents two ways to get leads: subscribe to a lead webhook (near real time) or create an asynchronous download task; test-lead endpoints exist. Confirm the event name, how a delivery is signed, the exact scope, and then decide webhook or polling for the F9a spec." },
+        { "id": "T4", "status": "blocked", "who": "Dev", "where": "CRM, then TikTok", "what": "After the F9.2 code exists and the app is approved: connect a test advertiser, send a test lead, record the payload fixtures.", "after": ["T1", "T3"] },
+        { "id": "T5", "status": "blocked", "who": "Dev and pilot client", "where": "Pilot client", "what": "One real TikTok lead end to end, then switch the card to live.", "after": ["T4", "T2"] }
+      ]
+    },
+    {
+      "key": "I",
+      "title": "Part I · LinkedIn Lead Gen Forms (code NOT built, F9.3)",
+      "lead": "LinkedIn decides and promises no response time. Lead Sync API is a separate programme from the Advertising API: having one does not give the other. If an application is rejected, that app cannot reapply: a new app and a new request are needed, so prepare it carefully.",
+      "items": [
+        { "id": "LI1", "status": "todo", "who": "Dev and a SharkX Page admin", "where": "linkedin.com/developers, Create app", "what": "Create an app tied to SharkX's LinkedIn Company Page, and have the Page admin verify the app against that Page. LinkedIn requires the app to be verified by a Page of the same organisation." },
+        { "id": "LI2", "status": "blocked", "who": "Dev", "where": "App, Products tab", "what": "Add Ads Lead Sync API and complete the access form: read-only sync of Lead Gen Form responses for clients, our privacy and terms URLs, company details. Permission needed: r_marketing_leadgen_automation. Approval needs an approved use case and compliance with LinkedIn's terms and security requirements.", "after": ["LI1", "A4"], "note": "(check) A registered legal entity or extra documents may be asked for; the research did not find a list." },
+        { "id": "LI3", "status": "check", "who": "Dev", "where": "LinkedIn docs, Integration Requirements for the Ads Lead Sync Program", "what": "Read it before building. Our design is polling, with notifications if LinkedIn grants them. LinkedIn also has a newer Lead Sync API that covers both sponsored and organic forms: confirm which one the F9.3 spec should target." },
+        { "id": "LI4", "status": "waiting", "who": "SHARKX and each client", "where": "LinkedIn Campaign Manager", "what": "Per client: the ad account, a person whose role allows reading Lead Gen Form responses, and live Lead Gen Form ads. (check) Exact role names are not confirmed." },
+        { "id": "LI5", "status": "blocked", "who": "Dev", "where": "CRM, then LinkedIn", "what": "After the F9.3 code exists and access is granted: connect a test ad account, pull a test lead, record fixtures.", "after": ["LI2", "LI3"] },
+        { "id": "LI6", "status": "blocked", "who": "Dev and pilot client", "where": "Pilot client", "what": "One real LinkedIn lead end to end, then switch the card to live.", "after": ["LI5", "LI4"] }
+      ]
+    },
+    {
+      "key": "J",
+      "title": "Part J · Snapchat lead ads (code NOT built, F9.4)",
+      "lead": "Snap allowlists each OAuth app by hand, so we need a Snap contact. Webhook details below come from third-party sources only.",
+      "items": [
+        { "id": "S1", "status": "todo", "who": "Dev with a SharkX Organization Admin", "where": "Snap Business Manager, Business Details, OAuth Apps", "what": "Create or confirm the business account. Create the OAuth app in Business Manager, not in the Developer Portal. Set the redirect URI and request the Marketing API scope. The client secret is shown once: store it straight in the password manager." },
+        { "id": "S2", "status": "blocked", "who": "Dev", "where": "Snap contact", "what": "Send the app's client id (never the secret) to a Snap contact so the app is allowlisted for the Marketing API. We need a contact: SHARKX's Snap account rep, or Snap support.", "after": ["S1"], "note": "(check) Approval timeline after the client id is sent is not published." },
+        { "id": "S3", "status": "waiting", "who": "SHARKX and each client", "where": "Snap Ads Manager", "what": "Per client: an Organization Admin of the Snap ad account connects (without it the connect fails with a clear message), and live Lead Generation ads." },
+        { "id": "S4", "status": "check", "who": "Dev", "where": "Snap Lead Generation Ads guide, then spec F9b", "what": "Third-party sources say Snap webhooks cover lead forms only, one webhook per form, signed with HMAC-SHA256, and keep a lead for at most 30 days. Confirm in Snap's own docs, then decide webhook or polling. With a 30-day limit, polling is a safety net against a missed webhook." },
+        { "id": "S5", "status": "blocked", "who": "Dev", "where": "CRM, then Snapchat", "what": "After the F9.4 code exists and the app is allowlisted: connect a test ad account, send a test lead, record fixtures.", "after": ["S2", "S4"] },
+        { "id": "S6", "status": "blocked", "who": "Dev and pilot client", "where": "Pilot client", "what": "One real Snapchat lead end to end, then switch the card to live.", "after": ["S5", "S3"] }
+      ]
     }
+  ],
+  "sources": [
+    ["Google Ads webhook: testing", "https://developers.google.com/google-ads/webhook/docs/testing", "official"],
+    ["Google Ads webhook: FAQ", "https://developers.google.com/google-ads/webhook/docs/faq", "official"],
+    ["Google Ads: About lead form assets", "https://support.google.com/google-ads/answer/9423234", "official"],
+    ["Google OAuth: sensitive scope verification", "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification", "official"],
+    ["Google Data Manager: OAuth app verification", "https://developers.google.com/data-manager/api/devguides/concepts/oauth-verification", "official"],
+    ["Google Data Manager: events.ingest", "https://developers.google.com/data-manager/api/reference/rest/v1/events/ingest", "official"],
+    ["LinkedIn: Getting access to Lead Sync API", "https://learn.microsoft.com/en-us/linkedin/marketing/lead-sync/getting-access-leadsync", "official"],
+    ["LinkedIn: Integration requirements, Ads Lead Sync", "https://learn.microsoft.com/en-gb/linkedin/marketing/integrations/lead-sync/integration-requirements?view=li-lms-2023-07", "official"],
+    ["Snap: Lead Generation Ads guide", "https://developers.snap.com/marketing-api/Ads-API/lead-generation-ads", "official, webhook details not shown"],
+    ["Snap: Marketing API get started", "https://developers.snap.com/marketing-api/Public-Profile-API/GetStarted", "official"],
+    ["TikTok API for Business portal", "https://business-api.tiktok.com/portal", "official, lead pages need reading"],
+    ["TikTok Ads help: CRM integrations for Lead Generation", "https://ads.tiktok.com/help/article/available-crm-integrations-tiktok-lead-generation?lang=en", "official help"]
   ],
   "troubleshooting": [
     ["Verify and save fails", "Wrong or missing META_APP_ID / META_APP_SECRET / META_WEBHOOK_VERIFY_TOKEN on the api (the route then answers 404), token typed differently, callback is the staging address, or the api is not deployed. Check /health and the api log."],
@@ -127,6 +214,8 @@ window.META_GO_LIVE = {
     ["Lead Ads login dialog errors or returns no Page permissions", "B9: set META_LEAD_CONFIG_ID on the production api to the Lead Ads Login for Business configuration. Unset keeps the classic scope dialog, which this app does not honour."],
     ["Lead Ads: Page connects but no lead arrives", "C5 missing (Page object leadgen not subscribed), the Page is not subscribed to the app (reconnect), or the Page connection was made by someone without lead access."],
     ["Messages stored but never appear / history missing", "Worker not running (check the worker log for queues registered), or wa.history.sync not requested within 24 h: reconnect the number."],
+    ["Google connection breaks after about a week", "G3: the consent screen is still in Testing mode, where refresh tokens expire after 7 days. Publish it (and complete verification if Google asks)."],
+    ["Google test data is refused (401)", "The key in the Google Ads form does not match the one the CRM shows. A reconnect issues a new key: paste it into every form again."],
     ["Reminder emails fail", "APP_URL is missing on the worker (the task.reminder job fails and alerts)."]
   ]
 };
