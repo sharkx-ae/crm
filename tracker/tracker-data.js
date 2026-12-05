@@ -107,8 +107,8 @@ window.TRACKER = {
 ]},
 {"id":"F15","name":"Testing, deploy and handover","spec":"docs/PRD.md#f15","owner":"A+B","subs":[
 {"id":"F15.1","name":"CI/CD and staging deploy","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F15.2","name":"Security and isolation suite","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F15.3","name":"Adapter fixture suite","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F15.2","name":"Security and isolation suite","status":"done","pct":100,"note":"isolation roles and events","updated":"2026-12-05T11:55:49.790Z"},
+{"id":"F15.3","name":"Adapter fixture suite","status":"done","pct":100,"note":"one payload per adapter","updated":"2026-12-05T11:55:49.865Z"},
 {"id":"F15.4","name":"Playwright smoke flows","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
 {"id":"F15.5","name":"Seed demo data","status":"done","pct":100,"note":"db:seed: 5 clients, 64 leads, expected.json frozen","updated":"2026-11-24T18:40:29.241Z"},
 {"id":"F15.6","name":"Backups and restore drill","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
@@ -117,8 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-29T14:09:49.684Z","m":"F10.6 done 100% settings tab, routes, tests, e2e green"},
-{"t":"2026-11-29T15:00:01.151Z","m":"F3.6 doing 40% inbox api, store done; UI T10-T13 pending"},
 {"t":"2026-11-29T19:49:26.374Z","m":"F11.1 done 100% outbox, queue, retries, alert verified"},
 {"t":"2026-11-29T19:49:34.684Z","m":"F11.2 doing 85% fixture-verified; real Meta pending"},
 {"t":"2026-11-29T19:49:34.899Z","m":"F11.5 done 100% event log screen and alert verified"},
@@ -146,6 +144,8 @@ window.TRACKER = {
 {"t":"2026-12-05T10:38:24.923Z","m":"F12.2 done 100% assign task stage and owner bell"},
 {"t":"2026-12-05T11:47:21.532Z","m":"F14.1 done 100% health check every five minutes"},
 {"t":"2026-12-05T11:47:21.608Z","m":"F14.5 done 100% one alert per state change"},
-{"t":"2026-12-05T11:47:21.757Z","m":"F14.4 done 100% events endpoint and bell"}
+{"t":"2026-12-05T11:47:21.757Z","m":"F14.4 done 100% events endpoint and bell"},
+{"t":"2026-12-05T11:55:49.790Z","m":"F15.2 done 100% isolation roles and events"},
+{"t":"2026-12-05T11:55:49.865Z","m":"F15.3 done 100% one payload per adapter"}
 ]
 };
