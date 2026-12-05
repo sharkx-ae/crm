@@ -6,6 +6,7 @@ import { getPool } from '../../db/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
+import { assignLeadTx } from '../leads/index.ts';
 import { leadEvents, leads } from '../leads/schema.ts';
 import { notifications } from '../notifications/schema.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
@@ -229,6 +230,36 @@ describe.each(triggers)('%s', (trigger) => {
 });
 
 describe('rule actions and the round-robin cursor', () => {
+  it('assign waits on the client row so two leads cannot take the same turn', async () => {
+    const { projectId, stageA } = await projectWith(managerA);
+    const leadId = await makeLead(projectId, stageA, null);
+    await db.query('BEGIN');
+    await db.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+    let settled = false;
+    let failure = '';
+    const pending = withSystem(projectId, (tx) =>
+      assignLeadTx(tx, { projectId, leadId, fromRule: true }),
+    ).then(
+      () => {
+        settled = true;
+      },
+      (err: unknown) => {
+        settled = true;
+        failure = err instanceof Error ? err.message : 'failed';
+      },
+    );
+    try {
+      // A table-level lock check misses the row wait. If the row is not locked, assign finishes at once.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(settled).toBe(false);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    await pending;
+    expect(failure).toBe('');
+    expect(settled).toBe(true);
+  });
+
   it('assign leaves an owned lead and the cursor alone', async () => {
     const { projectId, stageA } = await projectWith(managerA);
     const leadId = await makeLead(projectId, stageA, managerA);

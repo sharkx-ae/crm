@@ -14,7 +14,7 @@ import { leadEvents, leads } from './schema.ts';
 
 // Round-robin among active managers, across all clients (F4a S3). Each client keeps its own cursor (the manager who
 // got its last lead); the next lead goes to the next active manager after the cursor, wrapping around. Client users,
-// the super admin and disabled or invited managers are never picked. The caller holds the client's row lock.
+// the super admin and disabled or invited managers are never picked. `nextManager` locks the client row.
 
 async function chooseNextManager(tx: Tx, projectId: string): Promise<string | null> {
   // Disabled and invited managers stay in this order. The next lead goes to the next active
@@ -41,8 +41,17 @@ async function chooseNextManager(tx: Tx, projectId: string): Promise<string | nu
   return next;
 }
 
-/** The next active manager, and the cursor moves to them. Nobody active: the cursor stays. */
+/**
+ * The next active manager, and the cursor moves to them. Nobody active: the cursor stays.
+ * Locks the client row first. Two leads arriving together must not both read the same cursor.
+ */
 export async function nextManager(tx: Tx, projectId: string): Promise<string | null> {
+  const [project] = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .for('update');
+  if (!project) return null;
   const next = await peekNextManager(tx, projectId);
   if (!next) return null;
   await tx.update(projects).set({ assignCursor: next }).where(eq(projects.id, projectId));
