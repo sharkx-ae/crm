@@ -7,6 +7,7 @@ import {
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import { emitChange, type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
+import { runRules } from '../automation/engine.ts';
 import { findOrCreateContact, normaliseEmail } from '../contacts/index.ts';
 import { notifyTx } from '../notifications/index.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
@@ -247,12 +248,15 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
     // Test leads never notify (F4a S4); everyone else who works on this client hears about a new lead.
     afterCommit: input.isTest
       ? nothing
-      : () =>
-          withSystem(projectId, async (ntx) => {
+      : async () => {
+          await withSystem(projectId, async (ntx) => {
             for (const role of ['manager', 'super_admin', 'client'] as const) {
               await notifyTx(ntx, { projectId, role, kind: 'new_lead', refId: leadId });
             }
-          }),
+          });
+          // After the lead is committed. A test lead never reaches here. A merge returns earlier.
+          await runRules({ projectId, leadId, kind: 'new_lead', source: input.source });
+        },
   };
 }
 

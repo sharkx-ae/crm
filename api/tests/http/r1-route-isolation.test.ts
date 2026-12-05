@@ -951,9 +951,28 @@ describe('client of A, every route', () => {
 
   it('automation settings are staff-only: 403 on A, hidden on B', async () => {
     const body = { roundRobin: false, firstReplyMinutes: 30 };
+    const rule = {
+      trigger: 'new_lead',
+      conditions: { sources: ['meta'] },
+      actions: [{ kind: 'notify' }],
+      enabled: true,
+    };
     const routes = (id: string): [string, Method, string, object?][] => [
       ['GET /projects/:projectId/automation', 'GET', `/projects/${id}/automation`],
       ['PATCH /projects/:projectId/automation', 'PATCH', `/projects/${id}/automation`, body],
+      ['GET /projects/:projectId/automation/rules', 'GET', `/projects/${id}/automation/rules`],
+      [
+        'POST /projects/:projectId/automation/rules',
+        'POST',
+        `/projects/${id}/automation/rules`,
+        rule,
+      ],
+      [
+        'PATCH /projects/:projectId/automation/rules/:ruleId',
+        'PATCH',
+        `/projects/${id}/automation/rules/${UNKNOWN}`,
+        { enabled: false },
+      ],
     ];
     for (const [key, method, url, payload] of routes(w.a.projectId)) {
       await expectForbidden(key, method, url, payload);

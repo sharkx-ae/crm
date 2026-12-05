@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rawClient } from '../../../tests/helpers/db.ts';
 import type { RecordMessageInput } from '../../contracts/functions.ts';
@@ -11,6 +12,7 @@ import { processWhatsappPayload } from '../whatsapp/process.ts';
 import { recordMessage } from '../whatsapp/record-message.ts';
 import { waNumbers } from '../whatsapp/schema.ts';
 import { nextFireAt } from './hours.ts';
+import { automationRules } from './schema.ts';
 
 // A stored live message is what arms the built-in alert. History and a duplicate do not.
 // An outbound after that drops the waiting job. The worker path (processWhatsappPayload) does the same.
@@ -132,6 +134,66 @@ describe('onLiveMessage', () => {
       }),
     );
     expect((await jobsFor(leadId)).map((j) => j.state)).toEqual(['cancelled']);
+  });
+
+  it('a live message runs a new-lead rule and arms a no-reply rule, then an outbound cancels both', async () => {
+    const c = await newClient();
+    const newLead = randomUUID();
+    const noReply = randomUUID();
+    await withSystem(c.projectId, async (tx) => {
+      await tx.insert(automationRules).values([
+        {
+          id: newLead,
+          projectId: c.projectId,
+          trigger: 'new_lead',
+          conditions: { sources: ['whatsapp'] },
+          actions: [{ kind: 'notify' }],
+        },
+        {
+          id: noReply,
+          projectId: c.projectId,
+          trigger: 'no_reply',
+          conditions: { minutes: 15 },
+          actions: [{ kind: 'assign' }],
+        },
+      ]);
+    });
+    const customer = phone();
+    const stored = await recordMessage(msg(c, { customerPhone: customer }));
+    const leadId = stored.leadId ?? '';
+    const queued = await db.query<{ state: string; rule_id: string | null }>(
+      `select state, data->>'ruleId' as rule_id
+       from pgboss.job
+       where name = 'automation.timer' and data->>'leadId' = $1
+       order by created_on`,
+      [leadId],
+    );
+    expect(queued.rows).toHaveLength(2);
+    expect(queued.rows.filter((row) => row.rule_id === null)).toHaveLength(1);
+    expect(queued.rows.filter((row) => row.rule_id === noReply)).toHaveLength(1);
+    const [count] = await withSystem(c.projectId, (tx) =>
+      tx
+        .select({ runCount: automationRules.runCount })
+        .from(automationRules)
+        .where(eq(automationRules.id, newLead)),
+    );
+    expect(count?.runCount).toBe(1);
+
+    await recordMessage(
+      msg(c, {
+        customerPhone: customer,
+        direction: 'out',
+        origin: 'app',
+        ts: new Date(since.getTime() + 60_000).toISOString(),
+      }),
+    );
+    const after = await db.query<{ state: string }>(
+      `select state from pgboss.job
+       where name = 'automation.timer' and data->>'leadId' = $1
+       order by created_on`,
+      [leadId],
+    );
+    expect(after.rows.map((row) => row.state).sort()).toEqual(['cancelled', 'cancelled']);
   });
 
   it('the worker path arms a job for a live customer message', async () => {

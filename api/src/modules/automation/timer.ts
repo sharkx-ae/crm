@@ -1,4 +1,5 @@
 import { and, eq, gt, gte, ne } from 'drizzle-orm';
+import { automationRule } from '../../contracts/automation.ts';
 import { type JobPayload, jobs } from '../../contracts/jobs.ts';
 import { getWorkerEnv } from '../../lib/env.ts';
 import { reportError } from '../../lib/errors/index.ts';
@@ -12,7 +13,9 @@ import { notifications } from '../notifications/schema.ts';
 import { toDailyHours } from '../projects/hours.ts';
 import { projects } from '../projects/schema.ts';
 import { waConversations, waMessages } from '../whatsapp/schema.ts';
+import { runRules } from './engine.ts';
 import { nextFireAt } from './hours.ts';
+import { automationRules } from './schema.ts';
 
 // Built-in no-reply alert (F12). The job stores an absolute instant (`startAfter`). Saving hours or the
 // reply window later does not move that instant and must not drop the alert: the handler does not
@@ -35,9 +38,13 @@ export type TimerDeps = {
   appUrl?: string;
   send?: Send;
   queue?: TimerQueue;
+  /** Injected clock for a rule the timer runs. The built-in alert does not read it. */
+  now?: Date;
 };
 
 const timerKey = (leadId: string, since: string) => `no-reply:${leadId}:${since}`;
+const ruleTimerKey = (leadId: string, ruleId: string, since: string) =>
+  `no-reply-rule:${leadId}:${ruleId}:${since}`;
 const emailKey = (leadId: string, since: string, userId: string) =>
   `no-reply-email:${leadId}:${since}:${userId}`;
 
@@ -126,8 +133,94 @@ export async function scheduleNoReply(
 }
 
 /**
- * After a stored message commits. A live inbound arms the built-in alert. A live outbound drops it.
- * History never starts a timer. A test lead is ignored inside `scheduleNoReply`.
+ * One waiting job per enabled no-reply rule. The built-in alert stays its own job.
+ * A test lead queues nothing. The handler runs the rule; this function does not.
+ */
+export async function scheduleRuleTimers(
+  input: { projectId: string; leadId: string; since: Date },
+  deps: TimerDeps = {},
+): Promise<void> {
+  const send = deps.send ?? enqueue;
+  const since = input.since.toISOString();
+  try {
+    const queued = await withSystem(input.projectId, async (tx) => {
+      const [lead] = await tx
+        .select({ isTest: leads.isTest })
+        .from(leads)
+        .where(and(eq(leads.id, input.leadId), eq(leads.projectId, input.projectId)));
+      if (!lead || lead.isTest) return [];
+      const [project] = await tx
+        .select({
+          timezone: projects.timezone,
+          businessHours: projects.businessHours,
+        })
+        .from(projects)
+        .where(eq(projects.id, input.projectId));
+      if (!project) return [];
+      const rows = await tx
+        .select({
+          id: automationRules.id,
+          trigger: automationRules.trigger,
+          conditions: automationRules.conditions,
+          actions: automationRules.actions,
+          enabled: automationRules.enabled,
+          runCount: automationRules.runCount,
+          createdAt: automationRules.createdAt,
+        })
+        .from(automationRules)
+        .where(
+          and(
+            eq(automationRules.projectId, input.projectId),
+            eq(automationRules.enabled, true),
+            eq(automationRules.trigger, 'no_reply'),
+          ),
+        );
+      const hours = toDailyHours(project.businessHours);
+      const jobsForRules: { ruleId: string; startAfter: Date }[] = [];
+      for (const row of rows) {
+        const parsed = automationRule.safeParse({
+          ...row,
+          createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+        });
+        if (!parsed.success || parsed.data.trigger !== 'no_reply') continue;
+        jobsForRules.push({
+          ruleId: parsed.data.id,
+          startAfter: nextFireAt(
+            input.since,
+            parsed.data.conditions.minutes,
+            hours,
+            project.timezone,
+          ),
+        });
+      }
+      return jobsForRules;
+    });
+    for (const job of queued) {
+      await send(
+        'automation.timer',
+        {
+          projectId: input.projectId,
+          leadId: input.leadId,
+          since,
+          kind: 'no_reply',
+          ruleId: job.ruleId,
+        },
+        { startAfter: job.startAfter, singletonKey: ruleTimerKey(input.leadId, job.ruleId, since) },
+      );
+    }
+  } catch (err) {
+    await reportError({
+      source: 'api',
+      fingerprint: 'automation:schedule-rule-timer',
+      message: `could not queue a no-reply rule (${err instanceof Error ? err.name : 'error'})`,
+      context: { projectId: input.projectId, leadId: input.leadId },
+    });
+  }
+}
+
+/**
+ * After a stored message commits. A live inbound arms the built-in alert and each no-reply rule.
+ * A live outbound drops them. History never starts a timer. A test lead is ignored.
  */
 export async function onLiveMessage(
   input: {
@@ -142,6 +235,10 @@ export async function onLiveMessage(
   if (input.origin === 'history') return;
   if (input.direction === 'in') {
     await scheduleNoReply(
+      { projectId: input.projectId, leadId: input.leadId, since: input.ts },
+      deps,
+    );
+    await scheduleRuleTimers(
       { projectId: input.projectId, leadId: input.leadId, since: input.ts },
       deps,
     );
@@ -160,6 +257,38 @@ export async function cancelNoReply(leadId: string, deps: TimerDeps = {}): Promi
   } catch {
     // a stale job re-reads the messages and sends nothing
   }
+}
+
+/** A rule's own timer. Same reply checks as the built-in alert, then that one rule. No built-in bell or email. */
+async function runRuleTimer(
+  data: { projectId: string; leadId: string; since: string; ruleId: string },
+  deps: TimerDeps,
+): Promise<TimerOutcome> {
+  const since = new Date(data.since);
+  const gate = await withSystem(data.projectId, async (tx) => {
+    const [project] = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.id, data.projectId));
+    if (!project) return 'missing' as const;
+    const [lead] = await tx
+      .select({ isTest: leads.isTest, contactId: leads.contactId })
+      .from(leads)
+      .where(and(eq(leads.id, data.leadId), eq(leads.projectId, data.projectId)));
+    if (!lead || lead.isTest) return 'skipped' as const;
+    if (await repliedAfter(tx, data.projectId, lead.contactId, since)) return 'replied' as const;
+    if (await newerInbound(tx, data.projectId, lead.contactId, since)) return 'superseded' as const;
+    return 'go' as const;
+  });
+  if (gate !== 'go') return gate;
+  const ran = await runRules({
+    projectId: data.projectId,
+    leadId: data.leadId,
+    kind: 'no_reply',
+    ruleId: data.ruleId,
+    now: deps.now,
+  });
+  return ran.length > 0 ? 'sent' : 'skipped';
 }
 
 export type TimerOutcome =
@@ -181,6 +310,17 @@ export async function processTimer(
 ): Promise<TimerOutcome> {
   const data = jobs['automation.timer'].parse(raw);
   if (data.kind !== 'no_reply' || !data.since) return 'skipped';
+  if (data.ruleId) {
+    return runRuleTimer(
+      {
+        projectId: data.projectId,
+        leadId: data.leadId,
+        since: data.since,
+        ruleId: data.ruleId,
+      },
+      deps,
+    );
+  }
   const since = new Date(data.since);
   const send = deps.send ?? enqueue;
 

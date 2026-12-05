@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { rawClient } from '../../../tests/helpers/db.ts';
 import { seedUser } from '../../../tests/helpers/http.ts';
@@ -9,7 +10,8 @@ import { leads } from '../leads/schema.ts';
 import { DEFAULT_BUSINESS_HOURS, projects } from '../projects/schema.ts';
 import { waConversations, waMessages, waNumbers } from '../whatsapp/schema.ts';
 import { nextFireAt } from './hours.ts';
-import { cancelNoReply, processTimer, scheduleNoReply } from './timer.ts';
+import { automationRules } from './schema.ts';
+import { cancelNoReply, onLiveMessage, processTimer, scheduleNoReply } from './timer.ts';
 
 // F12 no-reply timer. `now` is passed in. Dubai, Mon–Fri 09:00–18:00, N = 15.
 // Friday 27 Nov 2026 17:50 → Monday 30 Nov 09:05.
@@ -308,5 +310,88 @@ describe('cancelNoReply', () => {
     });
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(cancel).toHaveBeenCalledWith('automation.timer', ['drop']);
+  });
+});
+
+describe('no-reply rules', () => {
+  async function addRule() {
+    const id = randomUUID();
+    await withSystem(projectId, (tx) =>
+      tx.insert(automationRules).values({
+        id,
+        projectId,
+        trigger: 'no_reply',
+        conditions: { minutes: 15 },
+        actions: [{ kind: 'notify' }],
+      }),
+    );
+    return id;
+  }
+
+  const countOf = async (id: string) => {
+    const [row] = await withSystem(projectId, (tx) =>
+      tx
+        .select({ runCount: automationRules.runCount })
+        .from(automationRules)
+        .where(eq(automationRules.id, id)),
+    );
+    return row?.runCount;
+  };
+
+  it('a live inbound queues the rule beside the built-in alert', async () => {
+    const lead = await makeLead();
+    const ruleId = await addRule();
+    const send = sendOf();
+    await onLiveMessage(
+      { projectId, leadId: lead.leadId, direction: 'in', origin: 'customer', ts: since },
+      { send },
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+    const ruleCall = send.mock.calls.find((call) => {
+      const data = call[1] as { ruleId?: string };
+      return data.ruleId === ruleId;
+    });
+    expect(ruleCall?.[0]).toBe('automation.timer');
+    expect(ruleCall?.[2]).toMatchObject({
+      startAfter: fire,
+      singletonKey: `no-reply-rule:${lead.leadId}:${ruleId}:${since.toISOString()}`,
+    });
+  });
+
+  it('the rule timer runs that rule and does not send the built-in alert', async () => {
+    const lead = await makeLead();
+    const ruleId = await addRule();
+    const send = sendOf();
+    expect(
+      await processTimer(
+        { ...payload(lead.leadId), ruleId },
+        { appUrl: 'https://app.test', send, now: fire },
+      ),
+    ).toBe('sent');
+    expect(await bells(lead.leadId, managerId)).toBe(0);
+    expect(send).not.toHaveBeenCalled();
+    expect(await countOf(ruleId)).toBe(1);
+    const ruleBells = Number(
+      (
+        await db.query<{ n: string }>(
+          "select count(*) n from notifications where ref_id = $1 and kind = 'rule'",
+          [lead.leadId],
+        )
+      ).rows[0]?.n,
+    );
+    expect(ruleBells).toBe(1);
+  });
+
+  it('a reply keeps the rule from running', async () => {
+    const lead = await makeLead();
+    const ruleId = await addRule();
+    await outbound(lead.contactId, new Date(since.getTime() + 1000), 'app', 'out');
+    expect(
+      await processTimer(
+        { ...payload(lead.leadId), ruleId },
+        { appUrl: 'https://app.test', send: sendOf() },
+      ),
+    ).toBe('replied');
+    expect(await countOf(ruleId)).toBe(0);
   });
 });

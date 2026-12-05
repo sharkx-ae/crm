@@ -2,11 +2,12 @@ import { and, eq } from 'drizzle-orm';
 import type { LeadStatus } from '../../contracts/common.ts';
 import type { StatusChanged } from '../../contracts/functions.ts';
 import type { MarkLeadRequest, MarkLeadResponse } from '../../contracts/leads.ts';
-import { AppError } from '../../lib/errors/index.ts';
+import { AppError, reportError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { emitChange, type Tx, withSystem, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/index.ts';
+import { runRules } from '../automation/engine.ts';
 import { enqueuePendingConversions } from '../conversion/index.ts';
 import { conversionEvents, conversionMappings } from '../conversion/schema.ts';
 import { assertCan } from './access.ts';
@@ -182,6 +183,18 @@ export async function markLead(
     };
   });
   // After commit (D9): hand the new pending rows to the sender. A miss is recovered by the minute sweep (F11a).
-  if (queued !== null) await afterCommit(projectId, id, queued);
+  // A real status change then runs rules. A repeat of the same status does not. A rule failure leaves the mark.
+  if (queued !== null) {
+    await afterCommit(projectId, id, queued);
+    await runRules({ projectId, leadId: id, kind: 'status_changed', status: body.to }).catch(
+      (err: unknown) =>
+        reportError({
+          source: 'api',
+          fingerprint: 'markLead:rules',
+          message: err instanceof Error ? err.name : 'rules failed',
+          context: { projectId },
+        }),
+    );
+  }
   return response;
 }
