@@ -5,6 +5,7 @@ import { rawClient } from '../../tests/helpers/db.ts';
 import { asSession, buildTestApp, seedUser, signIn } from '../../tests/helpers/http.ts';
 import { getPool } from '../db/index.ts';
 import { emitChange, withSystem } from '../lib/tenant/index.ts';
+import { notifyTx } from '../modules/notifications/index.ts';
 import { projects } from '../modules/projects/schema.ts';
 
 const raw = rawClient();
@@ -110,6 +111,49 @@ describe('GET /events', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().refresh).toBe(true);
     expect(res.json().changes).toEqual([]);
+    await app.close();
+  });
+
+  it('a client does not receive a task id dressed up as a notification', async () => {
+    const { app, mail } = await buildTestApp();
+    const projectId = randomUUID();
+    await withSystem(projectId, async (tx) => {
+      await tx.insert(projects).values({ id: projectId, name: `Bell ${projectId.slice(0, 8)}` });
+    });
+    const client = await seedUser({ role: 'client', projectId });
+    const manager = await seedUser({ role: 'manager' });
+    const token = (await signIn(app, mail, client.email)).token;
+    const start = await app.inject({
+      method: 'GET',
+      url: '/events',
+      headers: asSession(token),
+    });
+    const since = start.json().cursor as string;
+    const taskId = randomUUID();
+    const connectionId = randomUUID();
+    await withSystem(projectId, async (tx) => {
+      await notifyTx(tx, {
+        projectId,
+        userIds: [manager.id],
+        kind: 'task_due',
+        refId: taskId,
+      });
+      await notifyTx(tx, {
+        projectId,
+        userIds: [client.id],
+        kind: 'connection_issue',
+        refId: connectionId,
+      });
+    });
+    const page = await app.inject({
+      method: 'GET',
+      url: `/events?since=${since}`,
+      headers: asSession(token),
+    });
+    expect(page.statusCode).toBe(200);
+    const ids = page.json().changes.map((c: { id: string }) => c.id);
+    expect(ids).toContain(connectionId);
+    expect(ids).not.toContain(taskId);
     await app.close();
   });
 });

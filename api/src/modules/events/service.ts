@@ -46,6 +46,25 @@ export async function listEvents(
       limit ${PAGE}
     `);
     const allowed = session.role === 'client' ? new Set<string>(clientChangeKinds) : null;
+    // A task reminder is stored as kind `notification` with the task id as its ref. The bell already
+    // hides task_due from client users. The feed does the same: a client only sees a notification
+    // ref that is one of their own connection, lead, or message bells.
+    const visibleNotifs = new Set<string>();
+    if (session.role === 'client') {
+      const refs = page.rows.filter((row) => row.kind === 'notification').map((row) => row.ref_id);
+      if (refs.length > 0) {
+        const found = await tx.execute<{ ref_id: string }>(sql`
+          select distinct ref_id::text as ref_id from notifications
+          where user_id = ${session.userId}::uuid
+            and kind in ('connection_issue', 'new_lead', 'new_message')
+            and ref_id::text in (${sql.join(
+              refs.map((id) => sql`${id}`),
+              sql`, `,
+            )})
+        `);
+        for (const row of found.rows) visibleNotifs.add(row.ref_id);
+      }
+    }
     const changes: EventsResponse['changes'] = [];
     let cursor = since;
     for (const row of page.rows) {
@@ -53,6 +72,13 @@ export async function listEvents(
       const kind = changeKind.safeParse(row.kind);
       if (!kind.success) continue;
       if (allowed && !allowed.has(kind.data)) continue;
+      if (
+        session.role === 'client' &&
+        kind.data === 'notification' &&
+        !visibleNotifs.has(row.ref_id)
+      ) {
+        continue;
+      }
       if (!uuid.safeParse(row.ref_id).success || !uuid.safeParse(row.project_id).success) continue;
       changes.push({ kind: kind.data, projectId: row.project_id, id: row.ref_id });
     }
