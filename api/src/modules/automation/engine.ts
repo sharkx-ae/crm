@@ -33,7 +33,9 @@ export type RuleEffect = {
   now: Date;
 };
 
-export type RulePerformer = (tx: Tx, effect: RuleEffect) => Promise<void>;
+export type RuleResult = { taskId: string; dueAt: Date } | undefined | null;
+
+export type RulePerformer = (tx: Tx, effect: RuleEffect) => Promise<RuleResult>;
 
 type StoredRule = {
   id: string;
@@ -74,8 +76,42 @@ function conditionsMatch(
   return parsed.trigger === event.kind;
 }
 
-/** T9 replaces this with assign, notify, create task, and move stage. */
-export async function applyRuleAction(_tx: Tx, _effect: RuleEffect): Promise<void> {}
+/** The four rule actions. Imported at call time so a lead ingest can call `runRules` without a cycle. */
+export async function applyRuleAction(tx: Tx, effect: RuleEffect): Promise<RuleResult> {
+  const { projectId, leadId, action, now } = effect;
+  switch (action.kind) {
+    case 'assign': {
+      const { assignLeadTx } = await import('../leads/index.ts');
+      await assignLeadTx(tx, { projectId, leadId, fromRule: true });
+      return;
+    }
+    case 'notify': {
+      const { notifyLeadOwnerTx } = await import('../notifications/index.ts');
+      await notifyLeadOwnerTx(tx, { projectId, leadId, fromRule: true });
+      return;
+    }
+    case 'create_task': {
+      const { createTaskTx } = await import('../tasks/index.ts');
+      const created = await createTaskTx(tx, {
+        projectId,
+        leadId,
+        title: action.title,
+        now,
+        fromRule: true,
+      });
+      return created ? { taskId: created.id, dueAt: created.dueAt } : null;
+    }
+    case 'move_stage': {
+      const { moveLeadStageTx } = await import('../pipeline/index.ts');
+      await moveLeadStageTx(tx, { projectId, leadId, stageId: action.stageId, fromRule: true });
+      return;
+    }
+    default: {
+      const _never: never = action;
+      return _never;
+    }
+  }
+}
 
 /**
  * Runs every enabled rule that matches `event`, in `created_at, id` order.
@@ -86,16 +122,28 @@ export async function runRules(
   deps: { perform?: RulePerformer } = {},
 ): Promise<string[]> {
   if (passing.getStore()) return [];
-  return passing.run(true, () => pass(event, deps.perform ?? applyRuleAction));
+  const { ran, reminders } = await passing.run(true, () =>
+    pass(event, deps.perform ?? applyRuleAction),
+  );
+  if (reminders.length > 0) {
+    const { scheduleReminder } = await import('../tasks/index.ts');
+    for (const reminder of reminders) {
+      await scheduleReminder(event.projectId, reminder.taskId, reminder.dueAt);
+    }
+  }
+  return ran;
 }
 
-async function pass(event: RuleEvent, perform: RulePerformer): Promise<string[]> {
+async function pass(
+  event: RuleEvent,
+  perform: RulePerformer,
+): Promise<{ ran: string[]; reminders: { taskId: string; dueAt: Date }[] }> {
   return withSystem(event.projectId, async (tx) => {
     const [lead] = await tx
       .select({ isTest: leads.isTest })
       .from(leads)
       .where(and(eq(leads.id, event.leadId), eq(leads.projectId, event.projectId)));
-    if (!lead || lead.isTest) return [];
+    if (!lead || lead.isTest) return { ran: [], reminders: [] };
 
     const rows = await tx
       .select({
@@ -112,13 +160,14 @@ async function pass(event: RuleEvent, perform: RulePerformer): Promise<string[]>
       .orderBy(asc(automationRules.createdAt), asc(automationRules.id));
 
     const ran: string[] = [];
+    const reminders: { taskId: string; dueAt: Date }[] = [];
     const now = event.now ?? new Date();
     for (const row of rows) {
       const parsed = parseRow(row);
       if (!parsed) continue;
       if (!matches(row, event, parsed) || !conditionsMatch(parsed, event)) continue;
       const action = parsed.actions[0];
-      await perform(tx, {
+      const result = await perform(tx, {
         projectId: event.projectId,
         leadId: event.leadId,
         ruleId: parsed.id,
@@ -126,13 +175,14 @@ async function pass(event: RuleEvent, perform: RulePerformer): Promise<string[]>
         fromRule: true,
         now,
       });
+      if (result?.taskId && result.dueAt) reminders.push(result);
       await tx
         .update(automationRules)
         .set({ runCount: sql`${automationRules.runCount} + 1` })
         .where(eq(automationRules.id, parsed.id));
       ran.push(parsed.id);
     }
-    return ran;
+    return { ran, reminders };
   });
 }
 

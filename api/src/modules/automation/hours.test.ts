@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BusinessHoursDay } from '../../contracts/projects.ts';
 import { localToUtc } from '../tasks/time.ts';
-import { nextFireAt } from './hours.ts';
+import { nextFireAt, nextOpening } from './hours.ts';
 
 // Mon–Fri 09:00–18:00. Saturday and Sunday closed. Dubai unless a case names Casablanca.
 
@@ -56,6 +56,17 @@ describe('nextFireAt', () => {
     const hours = week().map((d) => ({ ...d, open: false }));
     expect(() => nextFireAt(at('2026-12-04T12:00'), 15, hours, 'Asia/Dubai')).toThrow(
       /no open hours/,
+    );
+  });
+});
+
+describe('nextOpening', () => {
+  it('stays put during open hours and waits out a closed night', () => {
+    expect(nextOpening(at('2026-12-04T17:50'), week(), 'Asia/Dubai').toISOString()).toBe(
+      at('2026-12-04T17:50').toISOString(),
+    );
+    expect(nextOpening(at('2026-12-04T19:00'), week(), 'Asia/Dubai').toISOString()).toBe(
+      at('2026-12-07T09:00').toISOString(),
     );
   });
 });

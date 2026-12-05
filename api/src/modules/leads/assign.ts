@@ -16,7 +16,7 @@ import { leadEvents, leads } from './schema.ts';
 // got its last lead); the next lead goes to the next active manager after the cursor, wrapping around. Client users,
 // the super admin and disabled or invited managers are never picked. The caller holds the client's row lock.
 
-export async function nextManager(tx: Tx, projectId: string): Promise<string | null> {
+async function chooseNextManager(tx: Tx, projectId: string): Promise<string | null> {
   // Disabled and invited managers stay in this order. The next lead goes to the next active
   // manager after the cursor, including when that cursor manager is disabled or invited.
   const managers = await tx
@@ -38,11 +38,67 @@ export async function nextManager(tx: Tx, projectId: string): Promise<string | n
       break;
     }
   }
-  // Nobody active: leave the cursor. Turning that manager back on continues from here.
-  if (!next) return null;
+  return next;
+}
 
+/** The next active manager, and the cursor moves to them. Nobody active: the cursor stays. */
+export async function nextManager(tx: Tx, projectId: string): Promise<string | null> {
+  const next = await peekNextManager(tx, projectId);
+  if (!next) return null;
   await tx.update(projects).set({ assignCursor: next }).where(eq(projects.id, projectId));
   return next;
+}
+
+/**
+ * The manager `nextManager` would pick, without moving the cursor.
+ * A rule that only needs a task assignee uses this so a lead's turn is not skipped.
+ */
+export async function peekNextManager(tx: Tx, projectId: string): Promise<string | null> {
+  return chooseNextManager(tx, projectId);
+}
+
+/**
+ * Rule action "assign". Calls `nextManager` only when the lead has no owner, so a lead round-robin
+ * already placed does not take a second turn. System actor. Does not call the rules engine.
+ */
+export async function assignLeadTx(
+  tx: Tx,
+  input: { projectId: string; leadId: string; fromRule: true },
+): Promise<void> {
+  const [current] = await tx
+    .select({ ownerId: leads.ownerId })
+    .from(leads)
+    .where(
+      and(
+        eq(leads.id, input.leadId),
+        eq(leads.projectId, input.projectId),
+        eq(leads.isTest, false),
+      ),
+    )
+    .for('update');
+  if (!current || current.ownerId) return;
+
+  const ownerId = await nextManager(tx, input.projectId);
+  if (!ownerId) return;
+
+  await tx.update(leads).set({ ownerId }).where(eq(leads.id, input.leadId));
+  await tx.insert(leadEvents).values({
+    projectId: input.projectId,
+    leadId: input.leadId,
+    kind: 'assigned',
+    data: { from: null, to: ownerId },
+    actorKind: 'system',
+    actorId: null,
+  });
+  await audit(tx, {
+    actor: { kind: 'system' },
+    action: 'lead.assigned',
+    projectId: input.projectId,
+    entity: 'lead',
+    entityId: input.leadId,
+    meta: { from: null, to: ownerId },
+  });
+  await emitChange(tx, 'lead', input.projectId, input.leadId);
 }
 
 /**

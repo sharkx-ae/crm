@@ -93,3 +93,23 @@ export function nextFireAt(
   if (left > 0) throw new Error('no open hours');
   return wallToUtc(cursor, zone);
 }
+
+/** The first instant at or after `now` that sits inside an open window. `to` is the close, not itself open. */
+export function nextOpening(now: Date, hours: readonly BusinessHoursDay[], zone: string): Date {
+  const byDay = new Map(hours.map((d) => [d.day, d]));
+  let cursor = wallMs(now, zone);
+  for (let step = 0; step < 400; step++) {
+    const dayStart = cursor - (cursor % DAY_MS);
+    const msOfDay = cursor - dayStart;
+    const spec = byDay.get(isoDay(cursor));
+    const from = spec?.open ? hhmmMs(spec.from) : 0;
+    const to = spec?.open ? hhmmMs(spec.to) : 0;
+    if (spec?.open && msOfDay < from) {
+      cursor = dayStart + from;
+      continue;
+    }
+    if (spec?.open && msOfDay < to) return wallToUtc(cursor, zone);
+    cursor = dayStart + DAY_MS;
+  }
+  throw new Error('no open hours');
+}

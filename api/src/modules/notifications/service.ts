@@ -3,6 +3,7 @@ import { type NotifyInput, notifyInput } from '../../contracts/functions.ts';
 import { emitChange, type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { projectMembers } from '../../lib/tenant/schema.ts';
 import { users } from '../auth/schema.ts';
+import { leads } from '../leads/schema.ts';
 import { notifications } from './schema.ts';
 
 // notify() (CONTRACTS §4, owner John): one in-app notification row per recipient, plus one change-feed row so open
@@ -52,6 +53,36 @@ export async function notifyTx(tx: Tx, raw: NotifyInput): Promise<number> {
   );
   await emitChange(tx, 'notification', input.projectId, input.refId);
   return known.length;
+}
+
+/** Rule action "notify". One bell for the lead's active manager, kind `rule`, no email. */
+export async function notifyLeadOwnerTx(
+  tx: Tx,
+  input: { projectId: string; leadId: string; fromRule: true },
+): Promise<number> {
+  const [lead] = await tx
+    .select({ ownerId: leads.ownerId })
+    .from(leads)
+    .where(
+      and(
+        eq(leads.id, input.leadId),
+        eq(leads.projectId, input.projectId),
+        eq(leads.isTest, false),
+      ),
+    );
+  if (!lead?.ownerId) return 0;
+  const [manager] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, lead.ownerId), eq(users.role, 'manager'), eq(users.status, 'active')));
+  if (!manager) return 0;
+  return notifyTx(tx, {
+    projectId: input.projectId,
+    userIds: [manager.id],
+    kind: 'rule',
+    refId: input.leadId,
+    email: false,
+  });
 }
 
 export function notify(input: NotifyInput): Promise<number> {
