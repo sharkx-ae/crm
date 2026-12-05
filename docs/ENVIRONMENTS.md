@@ -166,5 +166,5 @@ Plan: [F5-F6-technical-plan](specs/F5-F6-technical-plan.md). **The release is sa
 6. Go live after one real lead per form type (Search, YouTube, Demand Gen): change `release` to `'live'` for `google` in the same registry file.
 
 **Still open after this release** (see the plan, §12–§13)
-- The `integration.health` job (F14a) does not yet call `metaHealth` / `googleHealth`: expiry warnings and "Broken" alerts will not fire on their own until it does.
+- The `integration.health` job (F14a) calls each adapter's `health()` every five minutes, including Meta and Google. A platform probe, where the adapter has one, runs about once an hour and only in Live mode. Meta Lead Ads has no probe.
 - Meta App Review, the Lead Ads Testing Tool check, a real Google form, and the Google developer-token decision.

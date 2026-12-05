@@ -43,7 +43,7 @@ node -e "console.log('k1:'+require('node:crypto').randomBytes(32).toString('base
 
 1. Create the Postgres service and copy its `DATABASE_URL` into api and worker.
 2. Set every required variable above. Confirm `TOKEN_ENC_KEY` starts with `k1:` and is not a bare base64 string.
-3. Deploy the api. On boot it applies pending migrations and logs `migrations applied`. Do not run `pnpm db:migrate` from a laptop against this database.
+3. Deploy the api. Railway runs `pnpm db:migrate` as that service's pre-deploy command (`api/railway.json`), then starts the api. The migrate command logs `migrations applied`. The api process does not migrate on boot. Do not run `pnpm db:migrate` from a laptop against this database.
 4. Deploy the worker. Confirm `queues registered`, including `integration.health`.
 5. Deploy the web. Open `/api/health` and expect `status: ok` with `checks.api` and `checks.db` both `ok`.
 6. Smoke, in this order: sign in with the password and the emailed code; open one client; open Leads; open the integrations hub (cards may say "Awaiting access"); confirm the worker is still logging.
@@ -52,7 +52,7 @@ Seed, if you want the demo clients: a Railway one-off command in the api service
 
 ## Rollback
 
-Railway keeps the previous deployment. Roll back api, worker, and web to that deployment together. Migrations in this release only add tables, columns, and indexes (see ENVIRONMENTS.md for the 0005–0015 notes, including the `NOT NULL` check on 0005). Do not write a down migration by hand. If a migration has already been applied, rolling the code back is safe only when the new code does not depend on a dropped column. Take a Railway backup before the first staging migrate.
+Railway keeps the previous deployment. Roll back api, worker, and web to that deployment together. Most migrations only add tables, columns, and indexes. Migration 0013 also inserts conversion-mapping rows (ENVIRONMENTS.md, 0005–0015 notes, including the `NOT NULL` check on 0005). Do not write a down migration by hand. If a migration has already been applied, rolling the code back is safe only when the new code does not depend on a dropped column. Take a Railway backup before the first staging migrate.
 
 ## CI
 

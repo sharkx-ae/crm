@@ -8,7 +8,8 @@ SharkX CRM for the SHARKX agency. English only in this release. Three roles, and
 |---|---|---|---|
 | Clients home | every client, and Add client | every client, no Add client | no. Sign-in opens that user's own client |
 | Team, audit log | yes | no | no |
-| Overview, Leads, Inbox, Reports, Integrations | every client | every client | own client only |
+| Overview, Leads, Reports | every client | every client | own client only |
+| Inbox, Integrations | every client | every client | no. The client rail is WhatsApp and Connectors |
 | Pipeline, Tasks, Contacts, Settings | every client | every client | not found |
 | Lead fields | owner, stage, notes | owner, stage, notes | no owner, stage, notes, or internal events |
 | Mark MQL / SQL / Not qualified | yes | yes | yes, on own leads |
@@ -21,9 +22,9 @@ A client user who opens another client's address, or a staff-only address, gets 
 2. **Add a client** (super admin). Clients → Add client. Name, city, industry, and the first client's email. Create client. The new client opens on Overview, with the pipeline New, Contacted, Qualified, Visit booked, Won, Lost, and an invite email goes to that address.
 3. **Invite a manager** (super admin). Team → Invite manager. They accept from the email, set a password, and then sign in with a code like everyone else.
 4. **Invite another client user** (super admin or manager). Open the client → Settings → Client users → Invite. One client per person.
-5. **Connect a source.** Open the client → Integrations. A card that says Awaiting access is waiting on platform approval. Website and CSV can be connected without Meta or Google. Test mode (below) uses recorded data and does not spend or send.
+5. **Connect a source.** Open the client → Integrations. A card that says Awaiting access is waiting on platform approval. Website and CSV can be connected without Meta or Google. Test mode (below) uses recorded data for the connector and does not spend.
 6. **Read a new lead.** Leads. A new lead is already assigned to a manager when round-robin is on (the default). Open the row for the source, the campaign, and the answers.
-7. **Mark a lead.** On the row: MQL, SQL, or Not qualified. Not qualified asks for a reason from that client's list (Settings → Lead qualification). The mark is saved with the history and, when a mapping is on, queued to Meta and Google. Nothing is sent while those platforms are in Test mode.
+7. **Mark a lead.** On the row: MQL, SQL, or Not qualified. Not qualified asks for a reason from that client's list (Settings → Lead qualification). The mark is saved with the history and, when a mapping is on, a conversion row is queued. The hub card saying Test mode does not by itself stop that send. See Known limits.
 8. **Reply path.** Inbox shows the WhatsApp thread. The CRM does not send WhatsApp messages. Staff notes on a chat are internal and are never shown to the client user.
 9. **Follow up.** Tasks, on the client. A reminder email goes to the owner when a task is due. Business hours for that client are under Settings → Business hours.
 10. **Turn a rule on.** Automation. A rule is a when (new lead from a source, no reply for N minutes, the client marks a status, unreviewed for N hours) and a then (assign, notify, create a task, move a stage). Each rule shows how many times it has run. Hours follow that client's business hours.
@@ -46,7 +47,7 @@ Round-robin is on for a new client: each new lead goes to the next active manage
 
 ## Test mode
 
-A connection in Test mode uses recorded or demo data. It does not call Meta or Google to send a conversion, and it does not spend. The hub shows the mode on the card. Health checks still read the stored token expiry and the last data time. A live token probe runs about once an hour, and only when the connection is in Live mode. WhatsApp's probe is the same: the five-minute job only reads; the Graph probe is about once an hour.
+The hub ribbon "Test mode" is the adapter's release flag. Meta and Google are still on recorded data for connecting and for pulling leads. That ribbon is not a switch the conversion sender reads. If a Meta dataset or a Google conversion action is saved for the client, a mark is posted. If neither is saved, the outbox row is marked skipped, and a skip is not retried. The CRM does not spend. Health checks still read the stored token expiry and the last data time. A live token probe runs about once an hour, and only when that connection's own mode is Live. Meta Lead Ads has no token probe. WhatsApp's probe is the same idea: the five-minute job only reads; the Graph probe is about once an hour.
 
 ## Known limits
 
@@ -62,7 +63,7 @@ A connection in Test mode uses recorded or demo data. It does not call Meta or G
 |---|---|
 | 0–5 | Sign in with a password and the emailed code. Point out the role in the top bar and Sign out. |
 | 5–10 | Clients home. Open one client. Show that a manager sees every client and a client user sees only theirs. |
-| 10–16 | Leads: search, the status tabs, mark SQL, and where Not qualified asks for a reason. Mention the outbox stays queued in Test mode. |
+| 10–16 | Leads: search, the status tabs, mark SQL, and where Not qualified asks for a reason. The mark is saved. A conversion is posted only when a dataset or conversion action is saved; otherwise the row is skipped. |
 | 16–20 | Overview numbers, using the MQL and SQL definitions above. Switch Reports to 7 days and read one source row. |
 | 20–24 | Inbox: a thread, and the fact that notes are internal. Integrations: Connected, Needs attention, Broken, Not connected. |
 | 24–28 | Automation: one rule, business hours, and a task with a reminder. |
@@ -80,7 +81,7 @@ The worker logs a line with the job name and no personal data. The alert inbox r
 
 ### Rotate a secret
 
-Create the new value first. For `TOKEN_ENC_KEY`, add the old key to `TOKEN_ENC_KEYS_OLD` on api and worker, deploy, then set the new `k1:` key, deploy again, and remove the old key only after a day of successful decrypts. For `INTERNAL_API_TOKEN`, set the same new value on api and web and redeploy both. For `META_APP_SECRET` or a platform client secret, set it on api and worker together. Never put a secret in git, in a log, or in an alert email.
+Create the new value first, with a new key id (`k2:`, not another `k1:`). Set `TOKEN_ENC_KEY` to that new value and move the previous value into `TOKEN_ENC_KEYS_OLD` in the same change, on api and worker together. The api refuses to boot if the same key id is in both. Remove the old key only after a day of successful decrypts, and only when no stored token still uses it. For `INTERNAL_API_TOKEN`, set the same new value on api and web and redeploy both. For `META_APP_SECRET` or a platform client secret, set it on api and worker together. Never put a secret in git, in a log, or in an alert email.
 
 ### Restore a backup
 
