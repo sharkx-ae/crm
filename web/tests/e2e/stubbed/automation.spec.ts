@@ -13,6 +13,26 @@ async function signIn(page: Page, email: string) {
   await expect(page).not.toHaveURL(/\/code$/);
 }
 
+test('staff sees no rules, adds one, and the run count stays 0 after a toggle', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await signIn(page, 'admin@example.test');
+  await page.goto(`/p/${lumiere}/settings/automation`);
+  const rules = page.getByRole('region', { name: 'Rules' });
+  await expect(rules.getByText('No rules yet')).toBeVisible();
+  await rules.getByRole('button', { name: 'Add rule' }).click();
+  await expect(page.getByText('Rule added').first()).toBeVisible();
+  await expect(rules.getByText('No rules yet')).toHaveCount(0);
+  await expect(rules.getByText('New lead from Meta. Notify the owner.')).toBeVisible();
+  await expect(rules.getByText('Ran 0 times')).toBeVisible();
+  const enabled = rules.getByRole('switch', { name: 'Enabled: New lead' });
+  await expect(enabled).toBeChecked();
+  await enabled.click();
+  await expect(enabled).not.toBeChecked();
+  await expect(rules.getByText('Ran 0 times')).toBeVisible();
+});
+
 test('staff turns round-robin off, sets 30, and sees it after reload; a client gets not-found', async ({
   page,
 }) => {

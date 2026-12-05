@@ -8,12 +8,20 @@ export default async function AutomationLoading() {
   return (
     <div role="status" aria-busy="true">
       <span className="sr-only">{t('loading')}</span>
-      <Card>
-        <Skeleton className="mb-2 h-6 w-40" />
-        <Skeleton className="mb-5 h-4 w-full max-w-md" />
-        <Skeleton className="mb-4 h-6 w-48" />
-        <Skeleton className="h-10 w-full max-w-md" />
-      </Card>
+      <div className="flex flex-col gap-4">
+        <Card>
+          <Skeleton className="mb-2 h-6 w-40" />
+          <Skeleton className="mb-5 h-4 w-full max-w-md" />
+          <Skeleton className="mb-4 h-6 w-48" />
+          <Skeleton className="h-10 w-full max-w-md" />
+        </Card>
+        <Card>
+          <Skeleton className="mb-4 h-6 w-24" />
+          <Skeleton className="mb-3 h-10 w-full max-w-md" />
+          <Skeleton className="mb-3 h-10 w-full max-w-md" />
+          <Skeleton className="h-4 w-32" />
+        </Card>
+      </div>
     </div>
   );
 }
