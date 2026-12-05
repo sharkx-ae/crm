@@ -108,7 +108,7 @@ Jobs (pg-boss; a `singletonKey` dedupes only inside a time window, so `enqueue()
 | meta.sweep | cron every 5 min | re-queue unprocessed Meta rows and watch a stalled sync. No retry |
 | conversion.send | statusChanged | 8×, exponential from 10 s (first send ≤60 s) |
 | integration.health | cron 5 min | none |
-| automation.timer | delayed (no-reply 15 min, unreviewed 48 h) | 3× |
+| automation.timer | delayed (no-reply: N min per client, default 15; unreviewed: N open hours per rule; both counted in business hours) | 3× |
 | task.reminder | delayed to due_at | 3× |
 | email.send | alerts and reminders (never invite, code or reset mails: they carry a secret and are sent directly) | 5×, 30 s backoff, kept 1 day |
 | csv.import | upload | none; row errors reported |

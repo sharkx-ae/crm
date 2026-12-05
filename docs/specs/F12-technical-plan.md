@@ -173,3 +173,27 @@ Web UI steps also run `pnpm build` in `web`. Push only after `git pull --rebase`
 2. `registry.ts` gains a handler import from `modules/automation/index.ts`. The empty slot's comment says F9; the consumer is F12.
 3. `recordMessage`, after the notification callback, calls `onLiveMessage` for an inserted message whose origin is not `history`. John owns that function. History, duplicates, and collisions do not call it.
 4. No edit to WhatsApp tables. The timer reads `last_inbound_at` / `last_outbound_at` and the message `ts` under `withSystem`.
+
+## As built
+
+Written 5 Dec 2026, after the build. All three tiers shipped (T1 to T13); this section records what differs from the plan above.
+
+**Tier 1 (T1 to T6).** As planned: `projects.round_robin` (migration 0014, default on), `projects.first_reply_minutes` as N, `GET` and `PATCH /projects/:id/automation`, `nextFireAt` for business minutes, the `automation.timer` job armed by a live inbound message and cancelled by an outbound one, one bell and one `no_reply` email to the lead's active owner, and the Settings > Automation card.
+
+**Tier 2 (T7 to T11).**
+- Contracts: `createAutomationRuleRequest`, `automationRule`, `automationRulesResponse`, `patchAutomationRuleRequest`; four triggers (`new_lead`, `no_reply`, `status_changed`, `unreviewed`), four actions (`assign`, `notify`, `create_task`, `move_stage`), exactly one action per rule. Notification kind `rule`, staff only (migration 0015, `ALTER TYPE`). Audit action `automation.rule_saved`.
+- Engine (`api/src/modules/automation/engine.ts`): snapshots the enabled rules at the start of a pass, runs them in `created_at, id` order, increments `run_count` once per run, and never re-enters from its own actions (loop guard, D8). Test leads never match.
+- Actions call the lead, task, pipeline and notification modules through their `index.ts`. Assign only takes a lead that has no owner (D9). Notify is a bell to the lead's active owner (kind `rule`, D10).
+- Routes: `GET` and `POST /projects/:id/automation/rules`, `PATCH /projects/:id/automation/rules/:ruleId` (toggle or edit). `automation.manage`; a client user cannot reach any of them.
+- Web: a rules card on the Automation page with an empty state, add form, enable switch and run count.
+
+**Tier 3 (T12 and T13).** The `unreviewed` trigger counts N open business hours (1 to 168). It arms when a lead arrives, including CSV imports, and is cancelled when someone marks the lead. The builder lets a `new_lead` rule name several sources and says which field was rejected and why.
+
+**Differences from the plan.**
+- Per-rule rollback: a failed rule leaves no partial writes and the next rule still runs. Added in review.
+- Round-robin assignment locks the client row, so two simultaneous leads cannot take the same turn. Added in review.
+- `sources` is a non-empty list of unique sources on every `new_lead` rule (the plan had one source in tier 2).
+
+**Not done or not verified here.** Automatic proof that a real WhatsApp, Meta or Google lead reaches a rule needs live platform data. The tests cover the engine, the actions, the timers and the routes on seeded data.
+
+**Tell Alex.** Contracts (rule shapes, notification kind `rule`, audit action), migrations 0014 and 0015, and the lead, task, pipeline, notification and CSV files the rules call.

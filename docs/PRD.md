@@ -117,6 +117,7 @@
 - Response-time alert: no reply in N min (default 15, set per client in Automation) during business hours → notify the lead's owner (a manager; bell + email).
 - Simple rules: when (new lead from source, no reply N min, client marks status, unreviewed N h) → then (assign, notify, create task, move stage); enable/disable; run count.
 - Business hours per client drive the timers.
+- As built: a rule has one trigger and one action; rules are staff only (a client never sees Automation).
 
 ### F13
 **Reports and agency dashboard** · B · SOW: Reports, Agency workspace (8h) · Mockup: Overview, Reports, Clients home
