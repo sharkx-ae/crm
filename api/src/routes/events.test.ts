@@ -43,6 +43,15 @@ describe('GET /events', () => {
     expect(start.statusCode).toBe(200);
     const since = start.json().cursor as string;
     expect(start.json()).toMatchObject({ refresh: false, changes: [] });
+    // A client cursor is the newest row that client can see. Staff see every row, so the staff
+    // assertion needs the staff cursor taken before the inserts, or a full table hides the new rows
+    // behind the 100-row page.
+    const staffStart = await app.inject({
+      method: 'GET',
+      url: '/events',
+      headers: asSession(managerToken),
+    });
+    const staffSince = staffStart.json().cursor as string;
 
     const leadA = randomUUID();
     const taskA = randomUUID();
@@ -70,7 +79,7 @@ describe('GET /events', () => {
 
     const staff = await app.inject({
       method: 'GET',
-      url: `/events?since=${since}`,
+      url: `/events?since=${staffSince}`,
       headers: asSession(managerToken),
     });
     expect(staff.json().changes.map((c: { id: string }) => c.id)).toEqual(
