@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-03T17:09:42.305Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-05T11:11:38.225Z","file":"web/tests/e2e/stubbed/walk-automation.tmp.spec.ts"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -85,11 +85,11 @@ window.TRACKER = {
 {"id":"F11.5","name":"Event log and failure alerts","status":"done","pct":100,"note":"event log screen and alert verified","updated":"2026-11-29T19:49:34.899Z"}
 ]},
 {"id":"F12","name":"Routing and automation","spec":"docs/PRD.md#f12","owner":"B","subs":[
-{"id":"F12.1","name":"Rule model and engine","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F12.2","name":"Actions: assign, notify, task, stage","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F12.1","name":"Rule model and engine","status":"done","pct":100,"note":"rules run once in creation order","updated":"2026-12-05T10:38:24.757Z"},
+{"id":"F12.2","name":"Actions: assign, notify, task, stage","status":"done","pct":100,"note":"assign task stage and owner bell","updated":"2026-12-05T10:38:24.923Z"},
 {"id":"F12.3","name":"Response-time alerts","status":"done","pct":100,"note":"Built-in no-reply alert works","updated":"2026-12-03T18:38:28.085Z"},
-{"id":"F12.4","name":"Rules UI","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F12.5","name":"Business-hours timers","status":"doing","pct":50,"note":"Reply window counts open minutes","updated":"2026-12-03T18:38:28.262Z"}
+{"id":"F12.4","name":"Rules UI","status":"done","pct":100,"note":"source picker and field errors","updated":"2026-12-05T10:35:25.004Z"},
+{"id":"F12.5","name":"Business-hours timers","status":"done","pct":100,"note":"unreviewed hours timer","updated":"2026-12-05T10:30:14.540Z"}
 ]},
 {"id":"F13","name":"Reports and agency dashboard","spec":"docs/PRD.md#f13","owner":"B","subs":[
 {"id":"F13.1","name":"Overview KPIs and charts","status":"done","pct":100,"note":"Overview KPIs, SVG charts, waiting card, e2e green","updated":"2026-11-29T06:25:27.875Z"},
@@ -117,12 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-29T07:14:28.976Z","m":"F3.4 done 100% Dev done; real Meta checks pending"},
-{"t":"2026-11-29T07:14:29.055Z","m":"F3.8 done 100% Dev done; real Meta checks pending"},
-{"t":"2026-11-29T07:14:29.146Z","m":"F3.5 done 100% Dev done; real Meta checks pending"},
-{"t":"2026-11-29T07:40:57.247Z","m":"F8.3 done 100% tasks list, drawer, create, edit, done shipped"},
-{"t":"2026-11-29T07:40:57.351Z","m":"F8.4 done 100% reminder job, fake-clock tests pass"},
-{"t":"2026-11-29T07:40:57.466Z","m":"F8.5 done 100% overdue counts feed Clients home"},
 {"t":"2026-11-29T13:56:49.613Z","m":"F10.4 doing 80% mark/export verified, rollback test added"},
 {"t":"2026-11-29T14:09:49.264Z","m":"F10.4 done 100% mark tests re-run, rollback test added"},
 {"t":"2026-11-29T14:09:49.347Z","m":"F10.5 done 100% client export tests re-run, green"},
@@ -146,6 +140,12 @@ window.TRACKER = {
 {"t":"2026-12-03T18:38:27.732Z","m":"F1.6 done 100% Audit log screen shipped"},
 {"t":"2026-12-03T18:38:27.929Z","m":"F13.2 done 100% Reports by source and campaign"},
 {"t":"2026-12-03T18:38:28.085Z","m":"F12.3 done 100% Built-in no-reply alert works"},
-{"t":"2026-12-03T18:38:28.262Z","m":"F12.5 doing 50% Reply window counts open minutes"}
+{"t":"2026-12-03T18:38:28.262Z","m":"F12.5 doing 50% Reply window counts open minutes"},
+{"t":"2026-12-05T07:57:36.151Z","m":"F12.1 doing 0%"},
+{"t":"2026-12-05T08:25:52.828Z","m":"F12.2 doing 0%"},
+{"t":"2026-12-05T10:30:14.540Z","m":"F12.5 done 100% unreviewed hours timer"},
+{"t":"2026-12-05T10:35:25.004Z","m":"F12.4 done 100% source picker and field errors"},
+{"t":"2026-12-05T10:38:24.757Z","m":"F12.1 done 100% rules run once in creation order"},
+{"t":"2026-12-05T10:38:24.923Z","m":"F12.2 done 100% assign task stage and owner bell"}
 ]
 };
