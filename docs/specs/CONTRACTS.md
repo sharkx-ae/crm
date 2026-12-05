@@ -14,6 +14,7 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 - Change 2026-12-03 (additive, F13b; tell Alex before pushing): `reports.ts` adds `reportsQuery` (`projectId`, `range` 7|30|90, default 30) and `reportsBreakdown` (`range`, `from`, `to`, `bySource`, `byCampaign`; each row is leads, mql count, sql count, sqlRate). One shape for staff and client. No owner, stage, notes, events, tasks or per-manager data. `overviewResponse` is unchanged. Route: `GET /reports/breakdown` (`report.read`, no audit).
 - Change 2026-12-03 (F12 Tier 1): `projects.round_robin` boolean not null default true (migration 0014). Off: a new lead is not assigned and `assign_cursor` stays. The field is not on `projectDetail`.
 - Change 2026-12-03 (additive, F12 Tier 1; tell Alex before pushing): new `automation.ts` — `automationSettings` / `automationSettingsResponse` / `saveAutomationSettingsRequest` are `{ roundRobin: boolean, firstReplyMinutes: int 1-240 }`. Routes `GET|PATCH /projects/:projectId/automation` (`automation.manage`; PATCH audits `automation.settings_saved` with `{ roundRobin, firstReplyMinutes }`, no phone, message or lead name). `emailTemplate` += `no_reply` (client name and a link; no phone, no message body). `automation.timer` payload is `{ projectId, leadId, since: iso, kind: no_reply|unreviewed, ruleId? }`. The built-in alert sends no `ruleId`. Nothing produces this job yet.
+- Change 2026-12-05 (additive, F12 Tier 2; tell Alex before pushing): `notificationKind` += `rule` (staff bell only; not a client kind; migration 0015 `ALTER TYPE`). `knownAuditActions` += `automation.rule_saved` (meta `{ ruleId, enabled, trigger }`, no lead data). `automation.ts` adds `createAutomationRuleRequest`, `patchAutomationRuleRequest`, `automationRule`, `automationRulesResponse`. Triggers: `new_lead` (`conditions.sources`, non-empty unique list), `no_reply` (`conditions.minutes` 1–240), `status_changed` (`conditions.status`), `unreviewed` (`conditions.hours` 1–168). Exactly one action: `assign`, `notify` (bell only), `create_task` (`title`), or `move_stage` (`stageId`). A patch is either `{ enabled }` or the full create body. Routes `GET|POST /projects/:projectId/automation/rules`, `PATCH /projects/:projectId/automation/rules/:ruleId` (`automation.manage`).
 - Notation: `?` = optional, `uuid`, `iso` = ISO-8601 UTC string, `e164` = `+9715…`.
 
 ## 1 Session and permissions
@@ -40,7 +41,7 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 - `direction`: in, out · `origin`: customer, app, history · `msgType`: text, image, audio, video, document, sticker, location, other
 - `actorKind`: user, client, system (`client` = a user with the client role; actor id = userId) · `conversionState`: pending, sent, retrying, failed, skipped
 - `changeKind`: lead, message, task, health, notification (the client role receives lead, message, health, notification only)
-- `notificationKind`: new_lead, new_message, no_reply, task_due, connection_issue, client_marked
+- `notificationKind`: new_lead, new_message, no_reply, task_due, connection_issue, client_marked, rule (`rule` is staff-only; a client bell never includes it)
 
 ## 3 Tables (base versions created once in F1b; then each owner evolves its own)
 Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, timestamps `timestamptz` UTC.

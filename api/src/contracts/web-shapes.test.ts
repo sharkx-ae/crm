@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  automationRule,
   automationSettings,
   businessHours,
   type ChangeKind,
@@ -7,12 +8,15 @@ import {
   clientLeadKeys,
   clientLeadRow,
   contactsQuery,
+  createAutomationRuleRequest,
   emailTemplate,
   jobs,
   knownAuditActions,
   leadsPage,
   leadsQuery,
+  notificationKind,
   overviewResponse,
+  patchAutomationRuleRequest,
   projectScope,
   reportsBreakdown,
   reportsQuery,
@@ -227,6 +231,7 @@ describe('additive lists', () => {
         'lead.exported',
         'form.mapping_saved',
         'automation.settings_saved',
+        'automation.rule_saved',
       ]),
     );
   });
@@ -272,5 +277,124 @@ describe('F12 automation settings', () => {
     expect(jobs['automation.timer'].safeParse({ ...base, since: 'Friday' }).success).toBe(false);
     expect(jobs['automation.timer'].safeParse({ ...base, ruleId: null }).success).toBe(false);
     expect(emailTemplate.options).toContain('no_reply');
+  });
+});
+
+describe('F12 automation rules', () => {
+  const createdAt = '2026-12-05T08:00:00.000Z';
+
+  it('accepts one condition and one action for each trigger', () => {
+    expect(notificationKind.options).toContain('rule');
+    const samples = [
+      {
+        trigger: 'new_lead' as const,
+        conditions: { sources: ['meta' as const] },
+        actions: [{ kind: 'assign' as const }],
+      },
+      {
+        trigger: 'no_reply' as const,
+        conditions: { minutes: 15 },
+        actions: [{ kind: 'notify' as const }],
+      },
+      {
+        trigger: 'status_changed' as const,
+        conditions: { status: 'sql' as const },
+        actions: [{ kind: 'create_task' as const, title: 'Call them' }],
+      },
+      {
+        trigger: 'unreviewed' as const,
+        conditions: { hours: 4 },
+        actions: [{ kind: 'move_stage' as const, stageId: ID }],
+      },
+    ];
+    for (const sample of samples) {
+      expect(createAutomationRuleRequest.parse(sample)).toEqual({ ...sample, enabled: true });
+      expect(
+        automationRule.parse({ ...sample, enabled: false, id: ID, runCount: 0, createdAt }),
+      ).toEqual({
+        ...sample,
+        enabled: false,
+        id: ID,
+        runCount: 0,
+        createdAt,
+      });
+    }
+  });
+
+  it('rejects a missing condition, a second action, and a toggle that also edits', () => {
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'new_lead',
+        conditions: { sources: ['meta', 'meta'] },
+        actions: [{ kind: 'assign' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'new_lead',
+        conditions: { sources: [] },
+        actions: [{ kind: 'assign' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'no_reply',
+        conditions: { minutes: 0 },
+        actions: [{ kind: 'notify' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'no_reply',
+        conditions: { minutes: 241 },
+        actions: [{ kind: 'notify' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'unreviewed',
+        conditions: { hours: 169 },
+        actions: [{ kind: 'assign' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'status_changed',
+        conditions: { status: 'won' },
+        actions: [{ kind: 'assign' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'new_lead',
+        conditions: { sources: ['website'], note: 'secret' },
+        actions: [{ kind: 'assign' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'status_changed',
+        conditions: { status: 'mql' },
+        actions: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'status_changed',
+        conditions: { status: 'mql' },
+        actions: [{ kind: 'notify' }, { kind: 'assign' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationRuleRequest.safeParse({
+        trigger: 'status_changed',
+        conditions: { status: 'mql' },
+        actions: [{ kind: 'create_task', title: '   ' }],
+      }).success,
+    ).toBe(false);
+    expect(patchAutomationRuleRequest.parse({ enabled: false })).toEqual({ enabled: false });
+    expect(
+      patchAutomationRuleRequest.safeParse({ enabled: false, trigger: 'new_lead' }).success,
+    ).toBe(false);
   });
 });

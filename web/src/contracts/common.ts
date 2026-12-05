@@ -46,6 +46,7 @@ export const notificationKind = z.enum([
   'task_due',
   'connection_issue',
   'client_marked',
+  'rule',
 ]);
 // Roles do not nest (CONTRACTS §1): what each may do lives in session.ts `actionRoles`.
 export const role = z.enum(['super_admin', 'manager', 'client']);

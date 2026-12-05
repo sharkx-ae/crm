@@ -34,6 +34,7 @@ const TITLES: Record<NotificationKind, string> = {
   task_due: 'Task reminder',
   connection_issue: 'Connection needs attention',
   client_marked: 'A client marked a lead',
+  rule: 'Automation rule',
 };
 
 function assertProject(session: ResolvedSession, projectId: string | undefined): void {
