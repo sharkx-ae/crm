@@ -1,3 +1,6 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { defineConfig, devices } from '@playwright/test';
 
 // E2E runs against production builds: `pnpm build && pnpm test:e2e` (in web/).
@@ -8,6 +11,35 @@ const WEB_PORT = 3100;
 const API_PORT = 4100;
 const STUB_WEB_PORT = 3200;
 const STUB_API_PORT = 4200;
+
+// Set only for the scratch-database run (F15b). Unset, the api starts exactly as before, from api/.env.local.
+// The scratch run does not load that file, so a Resend key there cannot send the sign-in codes.
+const E2E_DB = process.env.E2E_DATABASE_URL;
+const e2eApiEnv: Record<string, string> = E2E_DB
+  ? {
+      PORT: String(API_PORT),
+      APP_ENV: 'local',
+      APP_URL: `http://localhost:${WEB_PORT}`,
+      DATABASE_URL: E2E_DB,
+      EMAIL_FROM: 'SharkX CRM <no-reply@sharkx.local>',
+      INTERNAL_API_TOKEN: internalToken(),
+      TOKEN_ENC_KEY: `k1:${randomBytes(32).toString('base64')}`,
+      META_APP_ID: '123456789012345',
+      META_APP_SECRET: 'e2e-meta-secret-not-real',
+      META_WEBHOOK_VERIFY_TOKEN: 'e2e-verify-token-32chars-minimum',
+      LOG_LEVEL: 'info',
+    }
+  : { PORT: String(API_PORT) };
+
+function internalToken(): string {
+  const file = new URL('./.env.local', import.meta.url);
+  if (!existsSync(file)) {
+    throw new Error('web/.env.local is required so the scratch api can share INTERNAL_API_TOKEN');
+  }
+  const token = parseEnv(readFileSync(file, 'utf8')).INTERNAL_API_TOKEN;
+  if (!token || token.length < 32) throw new Error('INTERNAL_API_TOKEN missing in web/.env.local');
+  return token;
+}
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -31,9 +63,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'pnpm --dir ../api start',
+      command: E2E_DB ? 'node tests/e2e/support/start-api.mjs' : 'pnpm --dir ../api start',
       url: `http://localhost:${API_PORT}/health`,
-      env: { PORT: String(API_PORT) },
+      env: e2eApiEnv,
       reuseExistingServer: false,
       timeout: 60_000,
     },

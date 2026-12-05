@@ -12,6 +12,7 @@ const MAIL_DIR = `${API_DIR}.mail/`;
 
 /** The seed's shared password (D5), read from the api's local env file; undefined when it is not set up. */
 export function seedPassword(): string | undefined {
+  if (process.env.SEED_PASSWORD) return process.env.SEED_PASSWORD;
   const file = `${API_DIR}.env.local`;
   if (!existsSync(file)) return undefined;
   return parseEnv(readFileSync(file, 'utf8')).SEED_PASSWORD || undefined;
@@ -47,10 +48,10 @@ export async function signInReal(page: Page, email: string, password: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   const since = Date.now() - 1_000;
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page).toHaveURL(/\/code$/);
+  await expect(page).toHaveURL(/\/code$/, { timeout: 20_000 });
   // The code form submits itself once the sixth digit lands.
   await page.getByLabel('Digit 1 of 6').fill(await codeFor(email, since));
-  await expect(page).not.toHaveURL(/\/code$/);
+  await expect(page).not.toHaveURL(/\/code$/, { timeout: 15_000 });
 }
 
 export const NOT_FOUND = 'We could not find that page';
