@@ -6,7 +6,7 @@ import { localeEnabled } from '../support/locales.ts';
 const { lumiere, pearl } = FIXTURE.ids;
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/');
+  await page.goto('/login');
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(FIXTURE.password);
