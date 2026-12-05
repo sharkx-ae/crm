@@ -227,6 +227,9 @@ describe('F9a TikTok refresh (probes TikTok)', () => {
     expect(calls).toBe(1);
     stub({ [PATHS.advertisers]: () => json(200, fixture('error-token')) });
     expect(await tiktokRefresh(ref(), cfg)).toEqual({ status: 'broken', note: 'tiktok_access' });
+    await set(`update integrations set status = 'broken', note = 'tiktok_access' where id = $1`);
+    stub();
+    expect(await tiktokRefresh(ref(), cfg)).toMatchObject({ status: 'connected', note: null });
   });
 
   it('TikTok being down, throttling, or refusing a permission is not proof the token is bad', async () => {

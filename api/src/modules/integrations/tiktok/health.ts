@@ -28,6 +28,7 @@ export async function tiktokHealth(
   ref: { projectId: string; integrationId: string },
   cfg: ConnectConfig,
   now: Date = new Date(),
+  opts?: { sticky?: boolean },
 ): Promise<Result> {
   const ring = cfg.ring;
   const { projectId, integrationId } = ref;
@@ -45,7 +46,11 @@ export async function tiktokHealth(
   });
   if (!state) return { status: 'not_connected', note: null };
   const { integration, token } = state;
-  if (integration.status === 'broken' && integration.note === NOTE_ACCESS) {
+  if (
+    opts?.sticky !== false &&
+    integration.status === 'broken' &&
+    integration.note === NOTE_ACCESS
+  ) {
     return { status: 'broken', note: NOTE_ACCESS };
   }
   if (!token || !openSecret(token.value).advertiserId)
@@ -92,6 +97,7 @@ export async function tiktokRefresh(
     if (!(err instanceof TiktokError)) throw err;
     if (err.kind === 'auth') return { status: 'broken', note: NOTE_ACCESS };
     // permission, rate limit, TikTok down: not proof the token is bad. Leave the connection as it is.
+    return tiktokHealth(ref, cfg);
   }
-  return tiktokHealth(ref, cfg);
+  return tiktokHealth(ref, cfg, new Date(), { sticky: false });
 }

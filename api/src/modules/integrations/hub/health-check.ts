@@ -29,6 +29,14 @@ const ALERT = { limit: 3, windowSec: 3600 } as const;
 const REFRESH_WINDOW = { limit: 1, windowSec: 3600 } as const;
 const CODE = /^[a-z0-9_]{1,80}$/;
 
+// Notes health() repeats until refresh() has seen the platform accept the token.
+const ACCESS_NOTES = new Set([
+  'google_access',
+  'tiktok_access',
+  'linkedin_access',
+  'snapchat_access',
+]);
+
 const RANK: Record<HealthState, number> = {
   broken: 0,
   needs_attention: 1,
@@ -270,7 +278,15 @@ async function checkOne(
   const health = adapter.health;
   if (!health) return null;
   let result = norm(await health(ref, cfg, now));
-  if (probed) result = worstOf([result, probed]);
+  if (probed) {
+    // health() keeps a stored access failure (google_access and the same notes) until a probe
+    // clears it. Taking the worst of the two would leave the connection Broken after a good probe.
+    // Any other health() result still wins when it is worse, so a token expiry the probe did not
+    // see is not dropped.
+    const stickyAccess =
+      result.status === 'broken' && result.note != null && ACCESS_NOTES.has(result.note);
+    result = stickyAccess ? probed : worstOf([result, probed]);
+  }
 
   if (row.platform !== 'whatsapp') {
     const extra: Result[] = [];

@@ -644,8 +644,13 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
 
   type Result = { status: HealthState; note: string | null };
 
-  /** A cheap read of our own tables (safe every 5 minutes). */
-  const health: AccountFormsSlots['health'] = async (r, cfg, now = new Date()): Promise<Result> => {
+  /** A cheap read of our own tables (safe every 5 minutes). `sticky` keeps a stored access failure. */
+  const readHealth = async (
+    r: { projectId: string; integrationId: string },
+    cfg: ConnectConfig,
+    now: Date,
+    sticky: boolean,
+  ): Promise<Result> => {
     const ring = cfg.ring;
     const { projectId, integrationId } = r;
     const state = await withSystem(projectId, async (tx) => {
@@ -662,7 +667,7 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
     });
     if (!state) return { status: 'not_connected', note: null };
     const { integration, token } = state;
-    if (integration.status === 'broken' && integration.note === driver.noteAccess) {
+    if (sticky && integration.status === 'broken' && integration.note === driver.noteAccess) {
       return { status: 'broken', note: driver.noteAccess };
     }
     if (!token || !openSecret(token.value).accountId)
@@ -672,6 +677,8 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
       quietHealth(integration.lastDataAt, integration.createdAt, now),
     ]);
   };
+  const health: AccountFormsSlots['health'] = (r, cfg, now = new Date()) =>
+    readHealth(r, cfg, now, true);
 
   /**
    * The platform probe, about once an hour: the ad account list with the stored token. A refused token is `broken`; the
@@ -696,8 +703,9 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
       if (!(err instanceof LeadApiError)) throw err;
       if (err.kind === 'auth') return { status: 'broken', note: driver.noteAccess };
       // permission, rate limit, the platform down: not proof the token is bad. Leave the connection as it is.
+      return health(r, cfg);
     }
-    return health(r, cfg);
+    return readHealth(r, cfg, new Date(), false);
   };
 
   return { oauth, choices, saveChoices, poll, health, refresh };

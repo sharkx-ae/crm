@@ -192,10 +192,11 @@ describe('integration health', () => {
           .set({ expiresAt: new Date(now.getTime() + (expired ? -1 : 30) * DAY) })
           .where(eq(integrationTokens.integrationId, row.integrationId)),
       );
-    let alerts = 0;
+    let down = 0;
+    let up = 0;
     for (let i = 0; i < 4; i++) {
       await setExpiry(true);
-      alerts += (await run()).alerted;
+      down += (await run()).alerted;
       await setExpiry(false);
       await withSystem(row.projectId, (tx) =>
         tx
@@ -203,9 +204,10 @@ describe('integration health', () => {
           .set({ lastDataAt: now })
           .where(eq(integrations.id, row.integrationId)),
       );
-      alerts += (await run()).alerted;
+      up += (await run()).alerted;
     }
-    expect(alerts).toBe(3);
+    expect(down).toBe(3);
+    expect(up).toBe(0);
     expect(sent.filter((s) => s.to === 'alerts@sharkx.test')).toHaveLength(3);
   });
 
@@ -290,5 +292,44 @@ describe('integration health', () => {
     expect(out.alerted).toBe(1);
     expect(sent.some((s) => JSON.stringify(s.data).includes('token_expired'))).toBe(true);
     expect(await statusOf(row.projectId, row.integrationId)).toMatchObject({ status: 'broken' });
+  });
+
+  it('a good probe clears a stored access failure and does not email the recovery', async () => {
+    const row = await clientWithMeta({
+      expiresAt: new Date(now.getTime() + 30 * DAY),
+      lastDataAt: now,
+      platform: 'google',
+    });
+    await withSystem(row.projectId, (tx) =>
+      tx
+        .update(integrations)
+        .set({ status: 'broken', note: 'google_access' })
+        .where(eq(integrations.id, row.integrationId)),
+    );
+    const adapter = {
+      platform: 'google',
+      release: 'fixture',
+      steps: [],
+      connectEnabled: () => false,
+      reasonKey: null,
+      health: async () => ({ status: 'broken' as const, note: 'google_access' }),
+      refresh: async () => ({ status: 'connected' as const, note: null }),
+    } as LeadAdapter;
+    const { sent, enqueue } = capture();
+    const out = await checkIntegrationHealth({
+      now,
+      cfg,
+      enqueue,
+      refresh: true,
+      alertTo: 'alerts@sharkx.test',
+      only: { projectId: row.projectId },
+      adapters: [adapter],
+    });
+    expect(out.alerted).toBe(0);
+    expect(sent).toEqual([]);
+    expect(await statusOf(row.projectId, row.integrationId)).toEqual({
+      status: 'connected',
+      note: null,
+    });
   });
 });

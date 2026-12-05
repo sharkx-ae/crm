@@ -170,6 +170,11 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       pack.stub({ accounts: () => pack.fail.auth() });
       expect(await refresh(ref(), polledCfg)).toEqual({ status: 'broken', note: NOTE });
 
+      await set(`status = 'broken', note = '${NOTE}', last_data_at = now()`);
+      pack.stub();
+      expect(await refresh(ref(), polledCfg)).toEqual({ status: 'connected', note: null });
+      await set(`status = 'connected', note = null`);
+
       for (const answer of [pack.fail.down, pack.fail.rateLimit, pack.fail.permission]) {
         pack.stub({ accounts: () => answer() });
         expect(await refresh(ref(), polledCfg)).toEqual({ status: 'connected', note: null });
