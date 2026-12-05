@@ -235,6 +235,7 @@ test('client: waiting tab first, inline mark, no staff chrome, contacts not foun
     'Overview',
     'Leads',
     'WhatsApp',
+    'Reports',
     'Connectors',
   ]);
   await expect(rail.getByRole('link', { name: 'Contacts' })).toHaveCount(0);
@@ -307,7 +308,9 @@ for (const size of SIZES) {
         };
 
         await page.goto(at(`/p/${lumiere}/leads`, lang));
-        await expect(page.locator('#main').getByText(/leads waiting for your review/)).toBeVisible();
+        await expect(
+          page.locator('#main').getByText(/leads waiting for your review/),
+        ).toBeVisible();
         await shot('leads');
 
         await page.goto(at(`/p/${lumiere}/leads?lead=${sara}`, lang));
