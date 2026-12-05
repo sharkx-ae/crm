@@ -9,7 +9,7 @@ Production is a different Railway environment. It deploys only from `main`, and 
 | Service | What it runs | Health |
 |---|---|---|
 | Postgres | Railway Postgres, Europe West, its own database | Railway's database status |
-| api | `api/`, Fastify, port 8080. Applies migrations on boot | `GET /health` on the api |
+| api | `api/`, Fastify, port 8080. Railway runs `pnpm db:migrate` before the process starts | `GET /health` on the api |
 | worker | `api/` worker entry. No port. Same database and `TOKEN_ENC_KEY` as the api | log line `queues registered` |
 | web | `web/`, Next.js, port 8080. Calls the api over the private network | `GET /api/health` |
 
