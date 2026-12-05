@@ -1,0 +1,7 @@
+{
+  "fields": [
+    { "name": "name", "value": "Ada" },
+    { "name": "phone", "value": "+971501112233" },
+    { "name": "email", "value": "ada@example.test" }
+  ]
+}
