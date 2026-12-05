@@ -65,7 +65,12 @@
       "connected": "Connected an integration",
       "connect_started": "Started connecting an integration",
       "reconnected": "Reconnected an integration",
-      "choices_saved": "Saved integration choices"
+      "choices_saved": "Saved integration choices",
+      "health_changed": "Connection health changed"
+    },
+    "automation": {
+      "settings_saved": "Saved automation settings",
+      "rule_saved": "Saved an automation rule"
     },
     "csv": {
       "staged": "Staged a CSV file",

@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { AuditEntry } from '../contracts/audit.ts';
+import { type AuditEntry, knownAuditActions } from '../contracts/audit.ts';
 import { actionLabel, actorLine, toAuditTable } from './audit-present.ts';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -104,6 +105,16 @@ describe('actionLabel', () => {
   it('uses the catalog label, and the raw key when the catalog has none', () => {
     expect(actionLabel('lead.status_changed', actionT)).toBe('Marked a lead');
     expect(actionLabel('user.locale_changed', actionT)).toBe('user.locale_changed');
+  });
+
+  it('every known action has an English sentence', () => {
+    const catalog = JSON.parse(
+      readFileSync(new URL('../../messages/en/audit.json', import.meta.url), 'utf8'),
+    ) as { actions: Record<string, Record<string, string>> };
+    for (const action of knownAuditActions) {
+      const [group, name] = action.split('.');
+      expect(catalog.actions[group ?? '']?.[name ?? ''], action).toEqual(expect.any(String));
+    }
   });
 
   it('never includes the row meta', () => {
