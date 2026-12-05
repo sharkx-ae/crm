@@ -48,6 +48,8 @@ export default defineConfig({
   outputDir: './test-results/artifacts',
   timeout: 30_000,
   retries: 0,
+  // One browser at a time. The sign-in limit is 5 attempts per 15 minutes, and this machine is short on RAM.
+  workers: 1,
   reporter: 'list',
   projects: [
     {
