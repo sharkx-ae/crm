@@ -6,7 +6,9 @@ import { actionRoles, can, type Role } from '../../src/contracts/session.ts';
 import { getPool } from '../../src/db/index.ts';
 import { emitChange, withSystem, withTenant } from '../../src/lib/tenant/index.ts';
 import { parseCsv } from '../../src/modules/integrations/csv/parse.ts';
+import { fieldsOf } from '../../src/modules/integrations/website/service.ts';
 import { verifyMetaSignature } from '../../src/modules/webhooks/signature.ts';
+import { parseEnvelope } from '../../src/modules/whatsapp/payload.ts';
 import { seedWorld, type World } from '../helpers/db.ts';
 
 // F15a: the gaps the route sweep does not already name. Client A never reads client B on the
@@ -79,17 +81,23 @@ describe('one recorded payload per adapter', () => {
   it('meta, google, whatsapp, tiktok, linkedin and snapchat fixtures parse', () => {
     expect(fixture('meta/leadgen-webhook.json').entry).toBeTruthy();
     expect(fixture('google/lead-search.json')).toBeTruthy();
-    expect(fixture('whatsapp/webhooks/messages-text.json').object).toBe(
-      'whatsapp_business_account',
-    );
+    const envelope = parseEnvelope(fixture('whatsapp/webhooks/messages-text.json'));
+    expect(envelope.ok).toBe(true);
+    if (envelope.ok) {
+      expect(envelope.changes.some((change) => change.field === 'messages')).toBe(true);
+    }
     expect(fixture('tiktok/webhook-lead.json')).toBeTruthy();
     expect(fixture('linkedin/lead-form-responses.json')).toBeTruthy();
     expect(fixture('snapchat/leads.json')).toBeTruthy();
   });
 
   it('the website form body and the csv sample are the hand-built fixtures those adapters accept', () => {
-    const form = fixture('website/form-post.json') as { fields: { name: string; value: string }[] };
-    expect(form.fields.map((field) => field.name)).toEqual(['name', 'phone', 'email']);
+    const form = JSON.stringify(fixture('website/form-post.json'));
+    expect(fieldsOf(form)).toEqual({
+      name: 'Ada',
+      phone: '+971501112233',
+      email: 'ada@example.test',
+    });
     const csv = readFileSync(join(import.meta.dirname, '../fixtures/csv/sample.csv'), 'utf8');
     expect(parseCsv(csv).rows).toEqual([['Ada', '+971501112233', 'ada@example.test']]);
   });

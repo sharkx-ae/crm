@@ -209,7 +209,7 @@ export async function rotateKey(
 
 const quiet = { ok: true as const };
 
-function fieldsOf(raw: string): Record<string, string> | null {
+export function fieldsOf(raw: string): Record<string, string> | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
