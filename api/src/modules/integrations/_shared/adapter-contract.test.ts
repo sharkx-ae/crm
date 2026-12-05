@@ -189,6 +189,14 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
 
     it('reports broken once the platform refuses the stored token', async () => {
       await pack.revoke({ ...ctx(), integrationId });
+      if (pack.platform === 'google') {
+        // health() only reads the stored row. Google notices a revoked grant on refresh(), and
+        // that probe runs only when the connection is in live mode.
+        await raw.query(`update integrations set mode = 'live' where id = $1`, [integrationId]);
+        const probed = await adapter?.refresh?.({ projectId: projectId(), integrationId }, cfg);
+        expect(probed).toMatchObject({ status: 'broken', note: 'google_access' });
+        return;
+      }
       const health = await adapter?.health?.({ projectId: projectId(), integrationId }, cfg);
       expect(health).toMatchObject({ status: 'broken' });
     });
