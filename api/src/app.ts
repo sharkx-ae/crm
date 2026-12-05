@@ -22,6 +22,7 @@ import { projectRoutes } from './modules/projects/index.ts';
 import { reportRoutes } from './modules/reports/index.ts';
 import { taskRoutes } from './modules/tasks/index.ts';
 import { whatsappRoutes } from './modules/whatsapp/index.ts';
+import { eventRoutes } from './routes/events.ts';
 import { formRoutes } from './routes/forms.ts';
 import { healthRoutes } from './routes/health.ts';
 import { oauthRoutes } from './routes/oauth.ts';
@@ -44,6 +45,7 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
     onUnexpected: deps.onUnexpected ?? reportUnexpected,
   });
   await app.register(healthRoutes, { env });
+  await app.register(eventRoutes);
   await app.register(metaWebhookRoutes, { env, enqueue: deps.enqueue });
   await app.register(googleWebhookRoutes, { env, enqueue: deps.enqueue });
   await app.register(tiktokWebhookRoutes, { env, enqueue: deps.enqueue });

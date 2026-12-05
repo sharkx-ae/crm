@@ -117,6 +117,7 @@ describe('the queue registry', () => {
       'conversion.sweep',
       'csv.import',
       'email.send',
+      'integration.health',
       'lead.poll',
       'lead.poll.sweep',
       'maintenance',
@@ -132,7 +133,7 @@ describe('the queue registry', () => {
     expect(schedules).toContain('meta.sweep');
     expect(schedules).toContain('conversion.sweep'); // F11a, every minute
     expect(schedules).toContain('lead.poll.sweep'); // F9a, every 15 minutes
-    expect(schedules).not.toContain('integration.health'); // no handler yet (F14a)
+    expect(schedules).toContain('integration.health'); // F14a, every 5 minutes
     await boss.stop({ graceful: true, close: true });
   });
 });

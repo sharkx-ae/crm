@@ -4,6 +4,7 @@ import { reportsBreakdown } from '../../src/contracts/reports.ts';
 import { getPool } from '../../src/db/index.ts';
 import { setEmailTransport } from '../../src/lib/email/index.ts';
 import { routeSpecs } from '../../src/lib/http/route.ts';
+import { emitChange, withSystem } from '../../src/lib/tenant/index.ts';
 import { expectClientSafe } from '../helpers/client-safe.ts';
 import { rawClient, seedWorld, type World } from '../helpers/db.ts';
 import { asSession, buildTestApp, internal, type Mail, seedUser, signIn } from '../helpers/http.ts';
@@ -89,7 +90,36 @@ describe('client of A, every route', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).not.toContain(w.a.projectId);
     expect(res.body).not.toContain(w.b.projectId);
-    expect(res.json().checks.integrations).toEqual({});
+    for (const state of Object.values(res.json().checks.integrations as Record<string, string>)) {
+      expect(['connected', 'needs_attention', 'broken']).toContain(state);
+    }
+  });
+
+  it('GET /events returns this client only, and never a task', async () => {
+    const start = await call('GET /events', 'GET', '/events');
+    expect(start.statusCode).toBe(200);
+    const since = start.json().cursor as string;
+    const leadA = '11111111-1111-4111-8111-111111111111';
+    const taskA = '22222222-2222-4222-8222-222222222222';
+    const leadB = '33333333-3333-4333-8333-333333333333';
+    await withSystem(w.a.projectId, async (tx) => {
+      await emitChange(tx, 'lead', w.a.projectId, leadA);
+      await emitChange(tx, 'task', w.a.projectId, taskA);
+    });
+    await withSystem(w.b.projectId, async (tx) => {
+      await emitChange(tx, 'lead', w.b.projectId, leadB);
+    });
+    const res = await call('GET /events', 'GET', `/events?since=${since}`);
+    expect(res.statusCode).toBe(200);
+    const ids = res.json().changes.map((c: { id: string }) => c.id);
+    expect(ids).toContain(leadA);
+    expect(ids).not.toContain(taskA);
+    expect(ids).not.toContain(leadB);
+    expect(res.body).not.toContain(w.b.projectId);
+    for (const c of res.json().changes as { projectId: string; kind: string }[]) {
+      expect(c.projectId).toBe(w.a.projectId);
+      expect(c.kind).not.toBe('task');
+    }
   });
 
   it('GET /me and the project switcher are A only', async () => {

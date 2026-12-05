@@ -3,6 +3,7 @@ import {
   googleCallback,
   googleHealth,
   googleProcessEvent,
+  googleRefresh,
   googleSaveAccount,
   googleStart,
 } from './service.ts';
@@ -21,4 +22,5 @@ export const googleAdapter: LeadAdapter = {
   processEvent: (event) => googleProcessEvent(event),
   health: ({ projectId, integrationId }, cfg, now) =>
     googleHealth(projectId, integrationId, cfg, now),
+  refresh: ({ projectId, integrationId }, cfg) => googleRefresh(projectId, integrationId, cfg),
 };

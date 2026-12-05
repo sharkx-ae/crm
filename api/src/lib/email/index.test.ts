@@ -61,6 +61,19 @@ describe('templates', () => {
     },
   );
 
+  it('a lead-source connection alert carries a reason code and no address', () => {
+    const out = renderTemplate('connection_issue', 'en', {
+      state: 'broken',
+      platform: 'meta',
+      reason: 'token_expired',
+      reconnectUrlPath: '/p/11111111-1111-4111-8111-111111111111/integrations',
+    });
+    expect(out.text).toContain('token_expired');
+    expect(out.text).toContain('meta');
+    expect(out.text).not.toMatch(/@/);
+    expect(out.html).not.toMatch(/@/);
+  });
+
   it('the code and the links are in both the text and the html part', () => {
     const code = renderTemplate('code', 'en', samples.code);
     expect(code.text).toContain('042517');

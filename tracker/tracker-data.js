@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-05T11:11:38.225Z","file":"web/tests/e2e/stubbed/walk-automation.tmp.spec.ts"},
+"lastActivity":{"time":"2026-12-05T11:23:48.127Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -98,11 +98,11 @@ window.TRACKER = {
 {"id":"F13.4","name":"Agency-wide view","status":"done","pct":100,"note":"Agency view with zone labels, permissions tested","updated":"2026-11-29T06:25:27.974Z"}
 ]},
 {"id":"F14","name":"Integrations hub and live updates","spec":"docs/PRD.md#f14","owner":"A","subs":[
-{"id":"F14.1","name":"Health model and 5-minute checks","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F14.1","name":"Health model and 5-minute checks","status":"done","pct":100,"note":"health check every five minutes","updated":"2026-12-05T11:47:21.532Z"},
 {"id":"F14.2","name":"Hub UI and cross-client table","status":"done","pct":100,"note":"Hub cards and connections table","updated":"2026-11-28T16:34:26.218Z"},
 {"id":"F14.3","name":"Reconnect and test lead","status":"done","pct":100,"note":"Reconnect wizard; test lead later","updated":"2026-11-28T16:34:26.418Z"},
-{"id":"F14.4","name":"Polling events endpoint and bell","status":"done","pct":100,"note":"Bell lists and marks read","updated":"2026-11-28T16:34:26.646Z"},
-{"id":"F14.5","name":"Alert emails","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F14.4","name":"Polling events endpoint and bell","status":"done","pct":100,"note":"events endpoint and bell","updated":"2026-12-05T11:47:21.757Z"},
+{"id":"F14.5","name":"Alert emails","status":"done","pct":100,"note":"one alert per state change","updated":"2026-12-05T11:47:21.608Z"},
 {"id":"F14.6","name":"Generic connect wizard UI","status":"done","pct":100,"note":"Wizard steps; oauth awaits access","updated":"2026-11-28T16:34:26.815Z"}
 ]},
 {"id":"F15","name":"Testing, deploy and handover","spec":"docs/PRD.md#f15","owner":"A+B","subs":[
@@ -117,9 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-29T13:56:49.613Z","m":"F10.4 doing 80% mark/export verified, rollback test added"},
-{"t":"2026-11-29T14:09:49.264Z","m":"F10.4 done 100% mark tests re-run, rollback test added"},
-{"t":"2026-11-29T14:09:49.347Z","m":"F10.5 done 100% client export tests re-run, green"},
 {"t":"2026-11-29T14:09:49.684Z","m":"F10.6 done 100% settings tab, routes, tests, e2e green"},
 {"t":"2026-11-29T15:00:01.151Z","m":"F3.6 doing 40% inbox api, store done; UI T10-T13 pending"},
 {"t":"2026-11-29T19:49:26.374Z","m":"F11.1 done 100% outbox, queue, retries, alert verified"},
@@ -146,6 +143,9 @@ window.TRACKER = {
 {"t":"2026-12-05T10:30:14.540Z","m":"F12.5 done 100% unreviewed hours timer"},
 {"t":"2026-12-05T10:35:25.004Z","m":"F12.4 done 100% source picker and field errors"},
 {"t":"2026-12-05T10:38:24.757Z","m":"F12.1 done 100% rules run once in creation order"},
-{"t":"2026-12-05T10:38:24.923Z","m":"F12.2 done 100% assign task stage and owner bell"}
+{"t":"2026-12-05T10:38:24.923Z","m":"F12.2 done 100% assign task stage and owner bell"},
+{"t":"2026-12-05T11:47:21.532Z","m":"F14.1 done 100% health check every five minutes"},
+{"t":"2026-12-05T11:47:21.608Z","m":"F14.5 done 100% one alert per state change"},
+{"t":"2026-12-05T11:47:21.757Z","m":"F14.4 done 100% events endpoint and bell"}
 ]
 };

@@ -13,7 +13,7 @@ import { leadForms } from '../../leads/schema.ts';
 import { storeWebhook } from '../../webhooks/index.ts';
 import { webhookEvents } from '../../webhooks/schema.ts';
 import type { AdapterLog, WebhookEvent } from '../_shared/adapter.ts';
-import { quietHealth } from '../_shared/health.ts';
+import { healthOfExpiry, quietHealth, worstOf } from '../_shared/health.ts';
 import { addLeadForms, touchLastData } from '../_shared/leads.ts';
 import {
   type CallbackResult,
@@ -25,7 +25,7 @@ import {
 } from '../connect/config.ts';
 import { signState, verifyState } from '../connect/state.ts';
 import { ensureIntegration, findIntegration, getToken, putToken } from '../connect/store.ts';
-import { integrations } from '../hub/schema.ts';
+import { integrations, integrationTokens } from '../hub/schema.ts';
 import { accountEmail, authUrl, exchangeCode, GoogleError, refreshAccessToken } from './oauth.ts';
 
 // F6 · Google lead forms: connect (OAuth), the webhook key, the receiver and the processor.
@@ -369,16 +369,63 @@ export async function googleProcessEvent(event: WebhookEvent): Promise<{ note: s
 
 // ---- 4. health --------------------------------------------------------------------------------------------------------
 
+type GoogleHealth = {
+  status: 'not_connected' | 'connected' | 'needs_attention' | 'broken';
+  note: string | null;
+};
+
+/** Database only (safe every 5 minutes). A stored `google_access` break stays until a live probe clears it. */
+async function readGoogle(
+  projectId: string,
+  integrationId: string,
+  now: Date,
+  sticky: boolean,
+): Promise<GoogleHealth> {
+  return withSystem(projectId, async (tx) => {
+    const [integration] = await tx
+      .select()
+      .from(integrations)
+      .where(eq(integrations.id, integrationId));
+    if (!integration || integration.status === 'not_connected') {
+      return { status: 'not_connected', note: null };
+    }
+    if (sticky && integration.status === 'broken' && integration.note === 'google_access') {
+      return { status: 'broken', note: 'google_access' };
+    }
+    const [tok] = await tx
+      .select({ expiresAt: integrationTokens.expiresAt })
+      .from(integrationTokens)
+      .where(eq(integrationTokens.integrationId, integrationId));
+    if (!tok) return { status: 'not_connected', note: null };
+    return worstOf<GoogleHealth>([
+      healthOfExpiry(tok.expiresAt, now),
+      quietHealth(integration.lastDataAt, integration.createdAt, now),
+    ]);
+  });
+}
+
+/** The health F14a's job writes on the 5-minute pass. No call to Google. */
 export async function googleHealth(
+  projectId: string,
+  integrationId: string,
+  _cfg: ConnectConfig,
+  now = new Date(),
+): Promise<GoogleHealth> {
+  return readGoogle(projectId, integrationId, now, true);
+}
+
+/**
+ * The token probe, about once an hour, and only in live mode. A revoked grant is `broken`; Google being down
+ * leaves the stored state. Fixture mode (Test mode) skips the probe and returns the database read.
+ */
+export async function googleRefresh(
   projectId: string,
   integrationId: string,
   cfg: ConnectConfig,
   now = new Date(),
-): Promise<{
-  status: 'not_connected' | 'connected' | 'needs_attention' | 'broken';
-  note: string | null;
-}> {
-  if (!cfg.google || !cfg.ring) return { status: 'not_connected', note: null };
+): Promise<GoogleHealth> {
+  const stored = await readGoogle(projectId, integrationId, now, true);
+  if (!cfg.google || !cfg.ring) return stored;
   const ring = cfg.ring;
   const google = cfg.google;
   const state = await withSystem(projectId, async (tx) => {
@@ -386,11 +433,11 @@ export async function googleHealth(
       .select()
       .from(integrations)
       .where(eq(integrations.id, integrationId));
-    if (!integration || integration.status === 'not_connected') return null;
+    if (integration?.mode !== 'live') return null;
     const token = await getToken(tx, ring, { projectId, integrationId, accountRef: OAUTH_REF });
-    return { integration, token };
+    return token ? { integration, token } : null;
   });
-  if (!state?.token) return { status: 'not_connected', note: null };
+  if (!state?.token) return stored;
   try {
     await refreshAccessToken(google, state.token.value);
   } catch (err) {
@@ -399,5 +446,5 @@ export async function googleHealth(
     }
     return { status: 'broken', note: 'google_access' };
   }
-  return quietHealth(state.integration.lastDataAt, state.integration.createdAt, now);
+  return readGoogle(projectId, integrationId, now, false);
 }

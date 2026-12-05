@@ -13,7 +13,11 @@ import type { ConnectConfig } from '../../src/modules/integrations/connect/confi
 import { signState } from '../../src/modules/integrations/connect/state.ts';
 import { putToken } from '../../src/modules/integrations/connect/store.ts';
 import { setGoogleFetch } from '../../src/modules/integrations/google/oauth.ts';
-import { googleHealth, processGoogleLead } from '../../src/modules/integrations/google/service.ts';
+import {
+  googleHealth,
+  googleRefresh,
+  processGoogleLead,
+} from '../../src/modules/integrations/google/service.ts';
 import { integrations } from '../../src/modules/integrations/hub/schema.ts';
 import {
   healthOfExpiry,
@@ -726,17 +730,18 @@ describe('F6 Google: health', () => {
   const now = new Date();
   it('connected while the grant works; broken on invalid_grant; unchanged when Google is down', async () => {
     stubGoogle();
-    expect(await googleHealth(w.a.projectId, googleIntegrationId, cfg(), now)).toEqual({
+    await raw.query(`update integrations set mode = 'live' where id = $1`, [googleIntegrationId]);
+    expect(await googleRefresh(w.a.projectId, googleIntegrationId, cfg(), now)).toEqual({
       status: 'connected',
       note: null,
     });
     stubGoogle({ token: json(400, fixture('google', 'token-revoked')) });
-    expect(await googleHealth(w.a.projectId, googleIntegrationId, cfg(), now)).toEqual({
+    expect(await googleRefresh(w.a.projectId, googleIntegrationId, cfg(), now)).toEqual({
       status: 'broken',
       note: 'google_access',
     });
     stubGoogle({ token: json(503, {}) });
-    expect((await googleHealth(w.a.projectId, googleIntegrationId, cfg(), now)).status).toBe(
+    expect((await googleRefresh(w.a.projectId, googleIntegrationId, cfg(), now)).status).toBe(
       'connected',
     );
   });
