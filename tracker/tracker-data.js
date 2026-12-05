@@ -106,22 +106,17 @@ window.TRACKER = {
 {"id":"F14.6","name":"Generic connect wizard UI","status":"done","pct":100,"note":"Wizard steps; oauth awaits access","updated":"2026-11-28T16:34:26.815Z"}
 ]},
 {"id":"F15","name":"Testing, deploy and handover","spec":"docs/PRD.md#f15","owner":"A+B","subs":[
-{"id":"F15.1","name":"CI/CD and staging deploy","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F15.1","name":"CI/CD and staging deploy","status":"doing","pct":70,"note":"ci matches verify, staging doc","updated":"2026-12-05T12:42:40.634Z"},
 {"id":"F15.2","name":"Security and isolation suite","status":"done","pct":100,"note":"isolation roles and events","updated":"2026-12-05T11:55:49.790Z"},
 {"id":"F15.3","name":"Adapter fixture suite","status":"done","pct":100,"note":"one payload per adapter","updated":"2026-12-05T11:55:49.865Z"},
-{"id":"F15.4","name":"Playwright smoke flows","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
+{"id":"F15.4","name":"Playwright smoke flows","status":"doing","pct":70,"note":"smoke written, one full run left","updated":"2026-12-05T12:42:40.447Z"},
 {"id":"F15.5","name":"Seed demo data","status":"done","pct":100,"note":"db:seed: 5 clients, 64 leads, expected.json frozen","updated":"2026-11-24T18:40:29.241Z"},
-{"id":"F15.6","name":"Backups and restore drill","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F15.7","name":"Handover docs and training","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"},
-{"id":"F15.8","name":"UAT checklist and production go-live","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
+{"id":"F15.6","name":"Backups and restore drill","status":"done","pct":100,"note":"local restore drill passed","updated":"2026-12-05T12:42:40.857Z"},
+{"id":"F15.7","name":"Handover docs and training","status":"done","pct":100,"note":"handover training and runbook","updated":"2026-12-05T12:42:41.604Z"},
+{"id":"F15.8","name":"UAT checklist and production go-live","status":"doing","pct":80,"note":"checklist written, not executed","updated":"2026-12-05T12:42:42.538Z"}
 ]}
 ],
 "log":[
-{"t":"2026-11-29T19:49:26.374Z","m":"F11.1 done 100% outbox, queue, retries, alert verified"},
-{"t":"2026-11-29T19:49:34.684Z","m":"F11.2 doing 85% fixture-verified; real Meta pending"},
-{"t":"2026-11-29T19:49:34.899Z","m":"F11.5 done 100% event log screen and alert verified"},
-{"t":"2026-11-29T20:12:50.525Z","m":"F3.6 done 100% dev done; real chats unchecked"},
-{"t":"2026-11-29T20:12:50.836Z","m":"F3.7 done 100% assign + staff notes; real chats unchecked"},
 {"t":"2026-11-30T13:00:08.520Z","m":"F11.4 done 100% mapping table, defaults, backfill verified"},
 {"t":"2026-11-30T13:00:08.589Z","m":"F11.3 doing 85% fixture-verified; real Google pending"},
 {"t":"2026-12-02T14:24:52.655Z","m":"F9.1 doing 0% Adapter interface refactor started"},
@@ -146,6 +141,11 @@ window.TRACKER = {
 {"t":"2026-12-05T11:47:21.608Z","m":"F14.5 done 100% one alert per state change"},
 {"t":"2026-12-05T11:47:21.757Z","m":"F14.4 done 100% events endpoint and bell"},
 {"t":"2026-12-05T11:55:49.790Z","m":"F15.2 done 100% isolation roles and events"},
-{"t":"2026-12-05T11:55:49.865Z","m":"F15.3 done 100% one payload per adapter"}
+{"t":"2026-12-05T11:55:49.865Z","m":"F15.3 done 100% one payload per adapter"},
+{"t":"2026-12-05T12:42:40.447Z","m":"F15.4 doing 70% smoke written, one full run left"},
+{"t":"2026-12-05T12:42:40.634Z","m":"F15.1 doing 70% ci matches verify, staging doc"},
+{"t":"2026-12-05T12:42:40.857Z","m":"F15.6 done 100% local restore drill passed"},
+{"t":"2026-12-05T12:42:41.604Z","m":"F15.7 done 100% handover training and runbook"},
+{"t":"2026-12-05T12:42:42.538Z","m":"F15.8 doing 80% checklist written, not executed"}
 ]
 };
