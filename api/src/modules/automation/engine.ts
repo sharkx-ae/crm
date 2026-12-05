@@ -2,12 +2,14 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { automationRule, type RuleAction } from '../../contracts/automation.ts';
 import type { LeadStatus, Source } from '../../contracts/common.ts';
+import { reportError } from '../../lib/errors/index.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { leads } from '../leads/schema.ts';
 import { automationRules } from './schema.ts';
 
 // One pass over the rules that match one event (F12). The rows are read once, in creation order, so a
-// rule that a pass inserts cannot join this pass. Actions run with `fromRule`: a stage move is not an
+// rule that a pass inserts cannot join this pass. Each action then commits on its own: a throw rolls
+// that rule back and the next rule still runs. Actions run with `fromRule`: a stage move is not an
 // event, and a call back into this function during the pass does nothing. A test lead matches nothing.
 // `run_count` goes up by one when that rule's action returns. A firing timer writes no audit row.
 
@@ -138,12 +140,12 @@ async function pass(
   event: RuleEvent,
   perform: RulePerformer,
 ): Promise<{ ran: string[]; reminders: { taskId: string; dueAt: Date }[] }> {
-  return withSystem(event.projectId, async (tx) => {
+  const planned = await withSystem(event.projectId, async (tx) => {
     const [lead] = await tx
       .select({ isTest: leads.isTest })
       .from(leads)
       .where(and(eq(leads.id, event.leadId), eq(leads.projectId, event.projectId)));
-    if (!lead || lead.isTest) return { ran: [], reminders: [] };
+    if (!lead || lead.isTest) return [];
 
     const rows = await tx
       .select({
@@ -159,31 +161,49 @@ async function pass(
       .where(and(eq(automationRules.projectId, event.projectId), eq(automationRules.enabled, true)))
       .orderBy(asc(automationRules.createdAt), asc(automationRules.id));
 
-    const ran: string[] = [];
-    const reminders: { taskId: string; dueAt: Date }[] = [];
-    const now = event.now ?? new Date();
+    const matched: NonNullable<ReturnType<typeof parseRow>>[] = [];
     for (const row of rows) {
       const parsed = parseRow(row);
       if (!parsed) continue;
       if (!matches(row, event, parsed) || !conditionsMatch(parsed, event)) continue;
-      const action = parsed.actions[0];
-      const result = await perform(tx, {
-        projectId: event.projectId,
-        leadId: event.leadId,
-        ruleId: parsed.id,
-        action,
-        fromRule: true,
-        now,
+      matched.push(parsed);
+    }
+    return matched;
+  });
+
+  const ran: string[] = [];
+  const reminders: { taskId: string; dueAt: Date }[] = [];
+  const now = event.now ?? new Date();
+  for (const parsed of planned) {
+    try {
+      const result = await withSystem(event.projectId, async (tx) => {
+        const outcome = await perform(tx, {
+          projectId: event.projectId,
+          leadId: event.leadId,
+          ruleId: parsed.id,
+          action: parsed.actions[0],
+          fromRule: true,
+          now,
+        });
+        await tx
+          .update(automationRules)
+          .set({ runCount: sql`${automationRules.runCount} + 1` })
+          .where(eq(automationRules.id, parsed.id));
+        return outcome ?? null;
       });
       if (result?.taskId && result.dueAt) reminders.push(result);
-      await tx
-        .update(automationRules)
-        .set({ runCount: sql`${automationRules.runCount} + 1` })
-        .where(eq(automationRules.id, parsed.id));
       ran.push(parsed.id);
+    } catch (err) {
+      // The action's writes roll back with its transaction. The name only: a message can echo a phone.
+      await reportError({
+        source: 'api',
+        fingerprint: 'automation:rule',
+        message: err instanceof Error ? err.name : 'rules failed',
+        context: { projectId: event.projectId, ruleId: parsed.id },
+      });
     }
-    return { ran, reminders };
-  });
+  }
+  return { ran, reminders };
 }
 
 function parseRow(row: StoredRule) {

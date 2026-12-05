@@ -287,6 +287,54 @@ describe('runRules', () => {
     expect(await countOf(projectId, otherWait)).toBe(0);
   });
 
+  it('a rule that throws rolls back and the next rule still runs', async () => {
+    const projectId = await fresh();
+    const leadId = await makeLead(projectId);
+    const at = new Date('2026-12-05T09:00:00.000Z');
+    const early = await addRule(projectId, {
+      trigger: 'new_lead',
+      conditions: { sources: ['meta'] },
+      createdAt: at,
+    });
+    const late = await addRule(projectId, {
+      trigger: 'new_lead',
+      conditions: { sources: ['meta'] },
+      createdAt: new Date(at.getTime() + 1000),
+    });
+    const planted = randomUUID();
+    const secret = '+971501112233';
+
+    const ran = await runRules(
+      { projectId, leadId, kind: 'new_lead', source: 'meta', now: at },
+      {
+        perform: async (tx, effect) => {
+          if (effect.ruleId !== early) return;
+          await tx.insert(automationRules).values({
+            id: planted,
+            projectId,
+            trigger: 'new_lead',
+            conditions: { sources: ['meta'] },
+            actions: [{ kind: 'notify' }],
+          });
+          throw new Error(`owner ${secret}`);
+        },
+      },
+    );
+
+    expect(ran).toEqual([late]);
+    expect(await countOf(projectId, early)).toBe(0);
+    expect(await countOf(projectId, late)).toBe(1);
+    expect(await countOf(projectId, planted)).toBeUndefined();
+    const logged = await db.query<{ message: string; context: string }>(
+      `select message, context::text as context from error_log
+       where fingerprint = 'automation:rule' and context->>'ruleId' = $1`,
+      [early],
+    );
+    expect(logged.rows).toHaveLength(1);
+    expect(logged.rows[0]?.message).toBe('Error');
+    expect(JSON.stringify(logged.rows[0])).not.toContain(secret);
+  });
+
   it('skips a rule whose stored shape is not one action', async () => {
     const projectId = await fresh();
     const leadId = await makeLead(projectId);
