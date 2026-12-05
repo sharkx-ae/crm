@@ -8,6 +8,7 @@ import { emitChange, type Tx, withSystem, withTenant } from '../../lib/tenant/in
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/index.ts';
 import { runRules } from '../automation/engine.ts';
+import { cancelUnreviewed } from '../automation/timer.ts';
 import { enqueuePendingConversions } from '../conversion/index.ts';
 import { conversionEvents, conversionMappings } from '../conversion/schema.ts';
 import { assertCan } from './access.ts';
@@ -183,9 +184,10 @@ export async function markLead(
     };
   });
   // After commit (D9): hand the new pending rows to the sender. A miss is recovered by the minute sweep (F11a).
-  // A real status change then runs rules. A repeat of the same status does not. A rule failure leaves the mark.
+  // A real status change drops an unreviewed timer, then runs rules. A repeat does not. A rule failure leaves the mark.
   if (queued !== null) {
     await afterCommit(projectId, id, queued);
+    await cancelUnreviewed(id);
     await runRules({ projectId, leadId: id, kind: 'status_changed', status: body.to }).catch(
       (err: unknown) =>
         reportError({

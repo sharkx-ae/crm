@@ -7,10 +7,12 @@ import { asSession, buildTestApp, seedUser, signIn } from '../../../tests/helper
 import { getPool } from '../../db/index.ts';
 import { setEmailTransport } from '../../lib/email/index.ts';
 import { routeSpecs } from '../../lib/http/route.ts';
+import { stopQueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { ingestLead } from '../leads/index.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
 import { projects } from '../projects/schema.ts';
+import { localToUtc } from '../tasks/time.ts';
 import { automationRules } from './schema.ts';
 
 // Rule routes (F12). Staff only. A save audits the rule id, the switch and the trigger, nothing about a lead.
@@ -47,6 +49,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close();
+  await stopQueue();
   await db.end();
   setEmailTransport(undefined);
   await getPool().end();
@@ -234,6 +237,66 @@ describe('automation rules', () => {
     });
     expect(repeat.statusCode, repeat.body).toBe(200);
     expect(await runCount(otherId, ruleId)).toBe(1);
+  });
+
+  it('a new lead arms an unreviewed rule across a closed night, and a mark cancels it', async () => {
+    const created = await call('POST', listUrl(otherId), managerToken, {
+      trigger: 'unreviewed',
+      conditions: { hours: 1 },
+      actions: [{ kind: 'notify' }],
+      enabled: true,
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const ruleId = (created.json() as { id: string }).id;
+    const arrived = localToUtc('2026-12-04T19:00', 'Asia/Dubai');
+    const lead = await ingestLead({
+      projectId: otherId,
+      source: 'meta',
+      phone: phone(),
+      answers: {},
+      receivedAt: arrived.toISOString(),
+    });
+    const queued = await db.query<{ state: string; start_after: Date; rule_id: string }>(
+      `select state, start_after, data->>'ruleId' as rule_id
+       from pgboss.job
+       where name = 'automation.timer' and data->>'leadId' = $1`,
+      [lead.leadId],
+    );
+    expect(queued.rows).toHaveLength(1);
+    expect(queued.rows[0]?.rule_id).toBe(ruleId);
+    expect(queued.rows[0]?.state).toBe('created');
+    expect(new Date(queued.rows[0]?.start_after ?? 0).toISOString()).toBe(
+      localToUtc('2026-12-07T10:00', 'Asia/Dubai').toISOString(),
+    );
+    expect(await runCount(otherId, ruleId)).toBe(0);
+
+    const marked = await call('POST', `/leads/${lead.leadId}/status`, managerToken, {
+      projectId: otherId,
+      to: 'mql',
+    });
+    expect(marked.statusCode, marked.body).toBe(200);
+    const after = await db.query<{ state: string }>(
+      `select state from pgboss.job
+       where name = 'automation.timer' and data->>'leadId' = $1`,
+      [lead.leadId],
+    );
+    expect(after.rows.map((row) => row.state)).toEqual(['cancelled']);
+    expect(await runCount(otherId, ruleId)).toBe(0);
+
+    const testLead = await ingestLead({
+      projectId: otherId,
+      source: 'meta',
+      phone: phone(),
+      answers: {},
+      receivedAt: arrived.toISOString(),
+      isTest: true,
+    });
+    const testJobs = await db.query<{ n: string }>(
+      `select count(*) n from pgboss.job
+       where name = 'automation.timer' and data->>'leadId' = $1`,
+      [testLead.leadId],
+    );
+    expect(testJobs.rows[0]?.n).toBe('0');
   });
 
   it('a disabled rule stays at zero when a matching lead arrives', async () => {

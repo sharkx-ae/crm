@@ -8,6 +8,7 @@ import { AppError, reportError } from '../../lib/errors/index.ts';
 import { emitChange, type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { runRules } from '../automation/engine.ts';
+import { scheduleUnreviewed } from '../automation/timer.ts';
 import { findOrCreateContact, normaliseEmail } from '../contacts/index.ts';
 import { notifyTx } from '../notifications/index.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
@@ -256,6 +257,8 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
           });
           // After the lead is committed. A test lead never reaches here. A merge returns earlier.
           await runRules({ projectId, leadId, kind: 'new_lead', source: input.source });
+          // Still `new`. A later mark drops these jobs. Hours are open time, from receivedAt.
+          await scheduleUnreviewed({ projectId, leadId, since: receivedAt });
         },
   };
 }

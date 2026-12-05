@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rawClient } from '../../../tests/helpers/db.ts';
 import { seedUser } from '../../../tests/helpers/http.ts';
 import { getPool } from '../../db/index.ts';
@@ -8,10 +8,18 @@ import { withSystem } from '../../lib/tenant/index.ts';
 import { contacts } from '../contacts/schema.ts';
 import { leads } from '../leads/schema.ts';
 import { DEFAULT_BUSINESS_HOURS, projects } from '../projects/schema.ts';
+import { localToUtc } from '../tasks/time.ts';
 import { waConversations, waMessages, waNumbers } from '../whatsapp/schema.ts';
 import { nextFireAt } from './hours.ts';
 import { automationRules } from './schema.ts';
-import { cancelNoReply, onLiveMessage, processTimer, scheduleNoReply } from './timer.ts';
+import {
+  cancelNoReply,
+  cancelUnreviewed,
+  onLiveMessage,
+  processTimer,
+  scheduleNoReply,
+  scheduleUnreviewed,
+} from './timer.ts';
 
 // F12 no-reply timer. `now` is passed in. Dubai, Mon–Fri 09:00–18:00, N = 15.
 // Friday 27 Nov 2026 17:50 → Monday 30 Nov 09:05.
@@ -393,5 +401,140 @@ describe('no-reply rules', () => {
       ),
     ).toBe('replied');
     expect(await countOf(ruleId)).toBe(0);
+  });
+});
+
+describe('unreviewed rules', () => {
+  // Friday 4 Dec 2026 19:00 Dubai is closed. One open hour resumes Monday 10:00.
+  const closed = localToUtc('2026-12-04T19:00', ZONE);
+  const mondayTen = localToUtc('2026-12-07T10:00', ZONE);
+
+  beforeEach(async () => {
+    await withSystem(projectId, (tx) =>
+      tx.delete(automationRules).where(eq(automationRules.projectId, projectId)),
+    );
+  });
+
+  async function addRule(hours = 1, enabled = true) {
+    const id = randomUUID();
+    await withSystem(projectId, (tx) =>
+      tx.insert(automationRules).values({
+        id,
+        projectId,
+        trigger: 'unreviewed',
+        conditions: { hours },
+        actions: [{ kind: 'notify' }],
+        enabled,
+      }),
+    );
+    return id;
+  }
+
+  const countOf = async (id: string) => {
+    const [row] = await withSystem(projectId, (tx) =>
+      tx
+        .select({ runCount: automationRules.runCount })
+        .from(automationRules)
+        .where(eq(automationRules.id, id)),
+    );
+    return row?.runCount;
+  };
+
+  it('arms one open hour across a closed night', async () => {
+    const lead = await makeLead();
+    const ruleId = await addRule();
+    const send = sendOf();
+    await scheduleUnreviewed({ projectId, leadId: lead.leadId, since: closed }, { send });
+    expect(send).toHaveBeenCalledTimes(1);
+    const call = send.mock.calls[0];
+    expect(call?.[1]).toMatchObject({
+      kind: 'unreviewed',
+      ruleId,
+      leadId: lead.leadId,
+      since: closed.toISOString(),
+    });
+    expect(call?.[2]).toMatchObject({
+      startAfter: mondayTen,
+      singletonKey: `unreviewed:${lead.leadId}:${ruleId}`,
+    });
+    expect(mondayTen.toISOString()).toBe(
+      nextFireAt(closed, 60, DEFAULT_BUSINESS_HOURS, ZONE).toISOString(),
+    );
+  });
+
+  it('a test lead and a lead that is no longer new queue nothing', async () => {
+    const testLead = await makeLead({ isTest: true });
+    const marked = await makeLead();
+    await withSystem(projectId, (tx) =>
+      tx.update(leads).set({ status: 'mql' }).where(eq(leads.id, marked.leadId)),
+    );
+    await addRule();
+    const send = sendOf();
+    await scheduleUnreviewed({ projectId, leadId: testLead.leadId, since: closed }, { send });
+    await scheduleUnreviewed({ projectId, leadId: marked.leadId, since: closed }, { send });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('a disabled rule queues nothing', async () => {
+    const lead = await makeLead();
+    await addRule(1, false);
+    const send = sendOf();
+    await scheduleUnreviewed({ projectId, leadId: lead.leadId, since: closed }, { send });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('fires while the lead is still new and does not send the built-in alert', async () => {
+    const lead = await makeLead();
+    const ruleId = await addRule();
+    const send = sendOf();
+    expect(
+      await processTimer(
+        {
+          projectId,
+          leadId: lead.leadId,
+          since: closed.toISOString(),
+          kind: 'unreviewed',
+          ruleId,
+        },
+        { send },
+      ),
+    ).toBe('sent');
+    expect(await countOf(ruleId)).toBe(1);
+    expect(send).not.toHaveBeenCalled();
+    expect(await bells(lead.leadId, managerId)).toBe(0);
+  });
+
+  it('a mark before the deadline sends nothing', async () => {
+    const lead = await makeLead();
+    const ruleId = await addRule();
+    await withSystem(projectId, (tx) =>
+      tx.update(leads).set({ status: 'sql' }).where(eq(leads.id, lead.leadId)),
+    );
+    expect(
+      await processTimer({
+        projectId,
+        leadId: lead.leadId,
+        since: closed.toISOString(),
+        kind: 'unreviewed',
+        ruleId,
+      }),
+    ).toBe('skipped');
+    expect(await countOf(ruleId)).toBe(0);
+  });
+
+  it('cancel drops the unreviewed job and leaves the no-reply job', async () => {
+    const cancel = vi.fn(async () => undefined);
+    const leadId = randomUUID();
+    await cancelUnreviewed(leadId, {
+      queue: {
+        findJobs: async () => [
+          { id: 'keep', data: { kind: 'no_reply' } },
+          { id: 'drop', data: { kind: 'unreviewed' } },
+        ],
+        cancel,
+      },
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledWith('automation.timer', ['drop']);
   });
 });

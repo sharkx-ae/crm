@@ -45,6 +45,7 @@ export type TimerDeps = {
 const timerKey = (leadId: string, since: string) => `no-reply:${leadId}:${since}`;
 const ruleTimerKey = (leadId: string, ruleId: string, since: string) =>
   `no-reply-rule:${leadId}:${ruleId}:${since}`;
+const unreviewedKey = (leadId: string, ruleId: string) => `unreviewed:${leadId}:${ruleId}`;
 const emailKey = (leadId: string, since: string, userId: string) =>
   `no-reply-email:${leadId}:${since}:${userId}`;
 
@@ -219,8 +220,108 @@ export async function scheduleRuleTimers(
 }
 
 /**
+ * One waiting job per enabled unreviewed rule, counted from when the lead arrived.
+ * N hours are N×60 open minutes, so a closed night pauses the clock the same way N minutes do.
+ * A test lead, a lead that is no longer `new`, and a disabled rule queue nothing.
+ */
+export async function scheduleUnreviewed(
+  input: { projectId: string; leadId: string; since: Date },
+  deps: TimerDeps = {},
+): Promise<void> {
+  const send = deps.send ?? enqueue;
+  const since = input.since.toISOString();
+  try {
+    const queued = await withSystem(input.projectId, async (tx) => {
+      const [lead] = await tx
+        .select({ isTest: leads.isTest, status: leads.status })
+        .from(leads)
+        .where(and(eq(leads.id, input.leadId), eq(leads.projectId, input.projectId)));
+      if (!lead || lead.isTest || lead.status !== 'new') return [];
+      const [project] = await tx
+        .select({
+          timezone: projects.timezone,
+          businessHours: projects.businessHours,
+        })
+        .from(projects)
+        .where(eq(projects.id, input.projectId));
+      if (!project) return [];
+      const rows = await tx
+        .select({
+          id: automationRules.id,
+          trigger: automationRules.trigger,
+          conditions: automationRules.conditions,
+          actions: automationRules.actions,
+          enabled: automationRules.enabled,
+          runCount: automationRules.runCount,
+          createdAt: automationRules.createdAt,
+        })
+        .from(automationRules)
+        .where(
+          and(
+            eq(automationRules.projectId, input.projectId),
+            eq(automationRules.enabled, true),
+            eq(automationRules.trigger, 'unreviewed'),
+          ),
+        );
+      const hours = toDailyHours(project.businessHours);
+      const jobsForRules: { ruleId: string; startAfter: Date }[] = [];
+      for (const row of rows) {
+        const parsed = automationRule.safeParse({
+          ...row,
+          createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+        });
+        if (!parsed.success || parsed.data.trigger !== 'unreviewed') continue;
+        jobsForRules.push({
+          ruleId: parsed.data.id,
+          startAfter: nextFireAt(
+            input.since,
+            parsed.data.conditions.hours * 60,
+            hours,
+            project.timezone,
+          ),
+        });
+      }
+      return jobsForRules;
+    });
+    for (const job of queued) {
+      await send(
+        'automation.timer',
+        {
+          projectId: input.projectId,
+          leadId: input.leadId,
+          since,
+          kind: 'unreviewed',
+          ruleId: job.ruleId,
+        },
+        { startAfter: job.startAfter, singletonKey: unreviewedKey(input.leadId, job.ruleId) },
+      );
+    }
+  } catch (err) {
+    await reportError({
+      source: 'api',
+      fingerprint: 'automation:schedule-unreviewed',
+      message: `could not queue an unreviewed rule (${err instanceof Error ? err.name : 'error'})`,
+      context: { projectId: input.projectId, leadId: input.leadId },
+    });
+  }
+}
+
+/** Drops a waiting unreviewed job. A mark that wins the race leaves the handler to send nothing. */
+export async function cancelUnreviewed(leadId: string, deps: TimerDeps = {}): Promise<void> {
+  try {
+    const queue = deps.queue ?? ((await getBoss()) as TimerQueue);
+    const waiting = await queue.findJobs('automation.timer', { data: { leadId }, queued: true });
+    const ids = waiting.filter((job) => job.data?.kind === 'unreviewed').map((job) => job.id);
+    if (ids.length) await queue.cancel('automation.timer', ids);
+  } catch {
+    // a stale job re-reads the lead and sends nothing
+  }
+}
+
+/**
  * After a stored message commits. A live inbound arms the built-in alert and each no-reply rule.
  * A live outbound drops them. History never starts a timer. A test lead is ignored.
+ * Unreviewed rules are not armed here: they start when the lead is created, and a mark drops them.
  */
 export async function onLiveMessage(
   input: {
@@ -257,6 +358,35 @@ export async function cancelNoReply(leadId: string, deps: TimerDeps = {}): Promi
   } catch {
     // a stale job re-reads the messages and sends nothing
   }
+}
+
+/** An unreviewed rule's timer. The lead must still be `new`. No built-in bell or email. */
+async function runUnreviewedTimer(
+  data: { projectId: string; leadId: string; ruleId: string },
+  deps: TimerDeps,
+): Promise<TimerOutcome> {
+  const gate = await withSystem(data.projectId, async (tx) => {
+    const [project] = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.id, data.projectId));
+    if (!project) return 'missing' as const;
+    const [lead] = await tx
+      .select({ isTest: leads.isTest, status: leads.status })
+      .from(leads)
+      .where(and(eq(leads.id, data.leadId), eq(leads.projectId, data.projectId)));
+    if (!lead || lead.isTest || lead.status !== 'new') return 'skipped' as const;
+    return 'go' as const;
+  });
+  if (gate !== 'go') return gate;
+  const ran = await runRules({
+    projectId: data.projectId,
+    leadId: data.leadId,
+    kind: 'unreviewed',
+    ruleId: data.ruleId,
+    now: deps.now,
+  });
+  return ran.length > 0 ? 'sent' : 'skipped';
 }
 
 /** A rule's own timer. Same reply checks as the built-in alert, then that one rule. No built-in bell or email. */
@@ -309,7 +439,15 @@ export async function processTimer(
   deps: TimerDeps = {},
 ): Promise<TimerOutcome> {
   const data = jobs['automation.timer'].parse(raw);
-  if (data.kind !== 'no_reply' || !data.since) return 'skipped';
+  if (!data.since) return 'skipped';
+  if (data.kind === 'unreviewed') {
+    if (!data.ruleId) return 'skipped';
+    return runUnreviewedTimer(
+      { projectId: data.projectId, leadId: data.leadId, ruleId: data.ruleId },
+      deps,
+    );
+  }
+  if (data.kind !== 'no_reply') return 'skipped';
   if (data.ruleId) {
     return runRuleTimer(
       {
