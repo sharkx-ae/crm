@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import integrations from '../../../messages/en/integrations.json';
 import leads from '../../../messages/en/leads.json';
@@ -271,6 +272,50 @@ describe('F5/F6 wizard steps', () => {
     answer(ok({ ok: true as const }));
     await new Promise((r) => setTimeout(r, 20));
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('meta: Back to the read-only Page while a save runs: the answer does not jump on to the fields', async () => {
+    let answer: (v: unknown) => void = () => {};
+    vi.mocked(saveChoices).mockReset();
+    vi.mocked(saveChoices).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }) as never,
+    );
+    const forms = [
+      { ...page, saved: true },
+      { id: '2', label: 'Botox enquiry', kind: 'form' as const },
+    ];
+    vi.mocked(listChoices).mockReset();
+    vi.mocked(listChoices).mockResolvedValue(ok({ choices: forms, stage: 'forms' as const }));
+    const onDone = vi.fn();
+    // The wizard keeps this step mounted when Back shows the Page: only `showPage` changes.
+    function Harness() {
+      const [showPage, setShowPage] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setShowPage(true)}>
+            go back
+          </button>
+          <LeadSourceSelect
+            projectId={P}
+            platform="meta"
+            onError={vi.fn()}
+            onDone={onDone}
+            showPage={showPage}
+          />
+        </>
+      );
+    }
+    wrap(<Harness />);
+    fireEvent.click(await screen.findByLabelText('Botox enquiry'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'go back' }));
+    answer(ok({ ok: true as const }));
+    await waitFor(() => expect(listChoices).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(onDone).not.toHaveBeenCalled();
+    expect(saveChoices).toHaveBeenCalledTimes(1);
   });
 
   it('meta: Back from the forms shows the saved Page read-only, and Continue does not call the api', async () => {

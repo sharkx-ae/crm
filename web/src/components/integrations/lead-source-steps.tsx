@@ -295,6 +295,8 @@ function AccountThenForms({
   }, []);
   const stageOf = useLatest(onStage);
   const words = useLatest({ t, reason });
+  // Back to the read-only Page keeps this step mounted, so `alive` cannot tell that a save still running is now stale.
+  const pageShown = useLatest(showPage);
   const w = WORDS[platform];
   const why = useId();
   const allBox = useRef<HTMLInputElement>(null);
@@ -367,6 +369,11 @@ function AccountThenForms({
         return;
       }
       onSaved?.();
+      if (pageShown.current && !single) {
+        // Saved, but the person stepped Back to the Page meanwhile: stay there, and reload so the forms show as saved.
+        await load(true);
+        return;
+      }
       // A saved Page reveals its forms; saved forms move on to the fields.
       if (single) {
         toast(t(w.saved));
