@@ -34,6 +34,7 @@ import {
   retrieveLead,
   subscribePage,
   tokenExpiry,
+  unsubscribePage,
 } from './graph.ts';
 
 // F5 · Meta Lead Ads: connect (OAuth), Page and form choice, and the leadgen processor. See docs/specs/F5-F6-technical-plan.md.
@@ -330,6 +331,106 @@ export async function metaSaveChoices(
     });
     await emitChange(tx, 'health', projectId, integration.id);
   });
+}
+
+// ---- 2b. disconnect (L6) --------------------------------------------------------------------------------------------
+
+/**
+ * Takes the connection apart. One transaction removes the stored Page tokens and the chosen forms and puts the row back
+ * to "not connected"; then, only after it has committed, Meta is asked (best effort) to stop sending the Page's leads.
+ * Leads, contacts and conversations are never touched. Idempotent: a second call finds nothing and still answers ok.
+ * It writes exactly one audit row, counts only (no token, no Page or form name).
+ */
+export async function metaDisconnect(
+  session: ResolvedSession,
+  projectId: string,
+  cfg: ConnectConfig,
+  log: Log,
+): Promise<{ pages: number; forms: number }> {
+  const ring = cfg.ring;
+  const gc = cfg.meta && ring ? gcOf(cfg) : null;
+  const out = await withSystem(projectId, async (tx) => {
+    const found = await findIntegration(tx, projectId, 'meta');
+    if (!found) {
+      await audit(tx, {
+        actor: actorOf(session),
+        action: 'integration.disconnected',
+        projectId,
+        entity: 'integration',
+        meta: { platform: 'meta', pages: 0, forms: 0 },
+      });
+      return { pages: 0, forms: 0, unsubscribe: [] as { pageId: string; token: string }[] };
+    }
+    // Two disconnects (or a disconnect and a sign-in coming back) take turns on the row.
+    const [integration] = await tx
+      .select()
+      .from(integrations)
+      .where(eq(integrations.id, found.id))
+      .for('update');
+    if (!integration) throw new AppError('NOT_FOUND');
+    const refs = await tx
+      .select({ ref: integrationTokens.accountRef })
+      .from(integrationTokens)
+      .where(eq(integrationTokens.integrationId, integration.id));
+    // A Page is subscribed only once it was chosen (status moves off not_connected); before that the tokens are just
+    // the list the person could pick from, and unsubscribing them would touch Pages this CRM never subscribed.
+    const unsubscribe: { pageId: string; token: string }[] = [];
+    if (integration.status !== 'not_connected' && ring) {
+      for (const r of refs) {
+        try {
+          const tok = await getToken(tx, ring, {
+            projectId,
+            integrationId: integration.id,
+            accountRef: r.ref,
+          });
+          if (tok) unsubscribe.push({ pageId: r.ref, token: openPage(tok.value).token });
+        } catch {
+          // A token that no longer opens cannot be used to unsubscribe; the disconnect still goes ahead.
+        }
+      }
+    }
+    const removedForms = await tx
+      .delete(leadForms)
+      .where(eq(leadForms.integrationId, integration.id))
+      .returning({ id: leadForms.id });
+    await tx.delete(integrationTokens).where(eq(integrationTokens.integrationId, integration.id));
+    await tx
+      .update(integrations)
+      .set({
+        status: 'not_connected',
+        mode: 'awaiting',
+        accountLabel: null,
+        note: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(integrations.id, integration.id));
+    await audit(tx, {
+      actor: actorOf(session),
+      action: 'integration.disconnected',
+      projectId,
+      entity: 'integration',
+      entityId: integration.id,
+      meta: { platform: 'meta', pages: refs.length, forms: removedForms.length },
+    });
+    await emitChange(tx, 'health', projectId, integration.id);
+    return { pages: refs.length, forms: removedForms.length, unsubscribe };
+  });
+
+  // After the commit: Meta stops sending. A failure here must never undo or fail the disconnect, and the log carries
+  // no token, no Page id and no body.
+  if (gc) {
+    for (const p of out.unsubscribe) {
+      try {
+        await unsubscribePage(gc, p.token, p.pageId);
+      } catch {
+        log.warn(
+          { route: 'meta.disconnect', reason: 'unsubscribe_failed' },
+          'meta unsubscribe failed',
+        );
+      }
+    }
+  }
+  return { pages: out.pages, forms: out.forms };
 }
 
 // ---- 3. leadgen processing -------------------------------------------------------------------------------------------

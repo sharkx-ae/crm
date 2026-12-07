@@ -4,6 +4,7 @@ import { okResponse } from '../../../contracts/auth.ts';
 import {
   connectionsQuery,
   connectionsResponse,
+  disconnectResponse,
   googleWebhookResponse,
   hubPlatform,
   hubResponse,
@@ -18,7 +19,14 @@ import { defineRoute } from '../../../lib/http/route.ts';
 import { connectConfigOf } from '../connect/config.ts';
 import { googleWebhookInfo, listConnectedForms } from '../google/service.ts';
 import { adapterByPlatform } from './registry.ts';
-import { listChoices, listConnections, listHub, saveChoices, startConnect } from './service.ts';
+import {
+  disconnect,
+  listChoices,
+  listConnections,
+  listHub,
+  saveChoices,
+  startConnect,
+} from './service.ts';
 
 const projectParams = z.object({ projectId: z.uuid() });
 const platformParams = projectParams.extend({ platform: hubPlatform });
@@ -77,6 +85,28 @@ export const hubRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env 
         throw new AppError('VALIDATION', { details: { path: 'projectId' } });
       }
       return startConnect(session, params.projectId, params.platform, meta, cfg);
+    },
+  );
+
+  // L6: remove the stored access and the chosen forms; every lead already received stays.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/projects/:projectId/integrations/:platform/disconnect',
+      access: 'session',
+      params: platformParams,
+      body: startBody,
+      action: ({ params }) => ({ action: 'integration.manage', projectId: params.projectId }),
+      response: disconnectResponse,
+      audit: 'one',
+    },
+    async ({ params, body, session, req }) => {
+      if (body.projectId !== params.projectId) {
+        throw new AppError('VALIDATION', { details: { path: 'projectId' } });
+      }
+      const log = { warn: (o: Record<string, unknown>, m: string) => req.log.warn(o, m) };
+      return disconnect(session, params.projectId, params.platform, cfg, log);
     },
   );
 

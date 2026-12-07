@@ -2,6 +2,7 @@ import { type LeadAdapter, oauthSteps } from '../_shared/adapter.ts';
 import {
   metaCallback,
   metaChoices,
+  metaDisconnect,
   metaHealth,
   metaProcessEvent,
   metaSaveChoices,
@@ -18,6 +19,7 @@ export const metaAdapter: LeadAdapter = {
   oauth: { start: metaStart, callback: metaCallback },
   choices: metaChoices,
   saveChoices: metaSaveChoices,
+  disconnect: metaDisconnect,
   webhookProvider: 'meta',
   processEvent: metaProcessEvent,
   health: ({ projectId, integrationId }, _cfg, now) => metaHealth(projectId, integrationId, now),

@@ -71,6 +71,16 @@ export type LeadAdapter = {
     ids: string[],
     cfg: ConnectConfig,
   ): Promise<void>;
+  /**
+   * L6: take the connection apart (stored tokens and chosen forms out, row back to "not connected"; leads stay).
+   * One transaction, one audit row, idempotent. Only Meta fills it today; the hub route and dialog are generic.
+   */
+  disconnect?(
+    session: ResolvedSession,
+    projectId: string,
+    cfg: ConnectConfig,
+    log: AdapterLog,
+  ): Promise<{ pages: number; forms: number }>;
 
   /** `webhook_events.provider` this adapter consumes. */
   webhookProvider?: string;
