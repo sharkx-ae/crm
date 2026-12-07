@@ -46,6 +46,17 @@ const fail = (reason: ConnectReason): never => {
   });
 };
 
+/**
+ * Why Graph refused a Page call, in the person's words: the token is dead (190) so they must sign in again; the person
+ * is not an admin of the Page (200, 10); anything else is Facebook's own trouble and worth a retry (L6).
+ */
+const graphReason = (err: GraphError): ConnectReason =>
+  err.kind === 'rejected' && err.code === 190
+    ? 'page_access_lost'
+    : err.kind === 'rejected' && (err.code === 200 || err.code === 10)
+      ? 'page_role_missing'
+      : 'graph_unavailable';
+
 const gcOf = (cfg: ConnectConfig): GraphConfig => {
   if (!cfg.meta || !cfg.ring) return fail('not_configured');
   return {
@@ -161,16 +172,29 @@ export async function metaCallback(
 
 // ---- 2. choices -----------------------------------------------------------------------------------------------------
 
-/** Pages the person can pick; once a Page is chosen, also its active lead forms. */
+/**
+ * Pages the person can pick; once a Page is chosen, also its active lead forms. `stage` says which list is being
+ * chosen from (a connected Page with no forms is still the forms stage); `saved` marks what is already stored, so Back
+ * shows the person's earlier choices instead of an empty list (L6).
+ */
 export async function metaChoices(
   projectId: string,
   cfg: ConnectConfig,
-): Promise<{ choices: Choice[] }> {
+): Promise<{ choices: Choice[]; stage: 'account' | 'forms' }> {
   const gc = gcOf(cfg);
   const ring = cfg.ring as NonNullable<ConnectConfig['ring']>;
   return withSystem(projectId, async (tx) => {
     const integration = await findIntegration(tx, projectId, 'meta');
-    if (!integration) return { choices: [] };
+    if (!integration) return { choices: [], stage: 'account' as const };
+    const chosen = integration.status !== 'not_connected';
+    const storedForms = new Set(
+      (
+        await tx
+          .select({ id: leadForms.externalFormId })
+          .from(leadForms)
+          .where(eq(leadForms.integrationId, integration.id))
+      ).map((f) => f.id),
+    );
     const rows = await tx
       .select({ ref: integrationTokens.accountRef })
       .from(integrationTokens)
@@ -184,19 +208,29 @@ export async function metaChoices(
       });
       if (!tok) continue;
       const page = openPage(tok.value);
-      choices.push({ id: r.ref, label: page.name, kind: 'page' });
-      if (integration.status !== 'not_connected') {
+      choices.push({
+        id: r.ref,
+        label: page.name,
+        kind: 'page',
+        ...(chosen ? { saved: true } : {}),
+      });
+      if (chosen) {
         try {
           for (const f of await listLeadForms(gc, page.token, r.ref)) {
-            choices.push({ id: f.id, label: f.name, kind: 'form' });
+            choices.push({
+              id: f.id,
+              label: f.name,
+              kind: 'form',
+              ...(storedForms.has(f.id) ? { saved: true } : {}),
+            });
           }
         } catch (err) {
-          if (err instanceof GraphError) return fail('graph_unavailable');
+          if (err instanceof GraphError) return fail(graphReason(err));
           throw err;
         }
       }
     }
-    return { choices };
+    return { choices, stage: chosen ? ('forms' as const) : ('account' as const) };
   });
 }
 
@@ -224,7 +258,8 @@ export async function metaSaveChoices(
   const unique = [...new Set(ids)];
   return withSystem(projectId, async (tx) => {
     const integration = await findIntegration(tx, projectId, 'meta');
-    if (!integration) throw new AppError('NOT_FOUND');
+    // Nothing stored to choose from (the sign-in is gone or was cleared elsewhere): say so, so the person signs in again.
+    if (!integration) return fail('signin_expired');
     const tokens = await tx
       .select({ ref: integrationTokens.accountRef })
       .from(integrationTokens)
@@ -232,6 +267,7 @@ export async function metaSaveChoices(
 
     if (integration.status === 'not_connected') {
       const pageId = unique[0];
+      if (tokens.length === 0) return fail('signin_expired');
       if (unique.length !== 1 || !pageId || !tokens.some((t) => t.ref === pageId)) {
         throw new AppError('VALIDATION', { details: { reason: 'choose_one_page' } });
       }
@@ -247,9 +283,7 @@ export async function metaSaveChoices(
         subscribed = await subscribePage(gc, page.token, pageId);
       } catch (err) {
         if (!(err instanceof GraphError)) throw err;
-        if (err.kind === 'rejected' && (err.code === 200 || err.code === 10))
-          return fail('page_role_missing');
-        return fail('graph_unavailable');
+        return fail(graphReason(err));
       }
       if (!subscribed) return fail('subscribe_failed');
       await tx
@@ -277,7 +311,7 @@ export async function metaSaveChoices(
     }
 
     const pageId = tokens[0]?.ref;
-    if (!pageId || tokens.length !== 1) throw new AppError('NOT_FOUND');
+    if (!pageId || tokens.length !== 1) return fail('signin_expired');
     const tok = await getToken(tx, ring, {
       projectId,
       integrationId: integration.id,
@@ -289,7 +323,7 @@ export async function metaSaveChoices(
     try {
       available = await listLeadForms(gc, page.token, pageId);
     } catch (err) {
-      if (err instanceof GraphError) return fail('graph_unavailable');
+      if (err instanceof GraphError) return fail(graphReason(err));
       throw err;
     }
     const chosen = available.filter((f) => unique.includes(f.id));

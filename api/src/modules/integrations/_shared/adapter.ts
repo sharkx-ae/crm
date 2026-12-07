@@ -64,7 +64,10 @@ export type LeadAdapter = {
       log: AdapterLog,
     ): Promise<CallbackResult>;
   };
-  choices?(projectId: string, cfg: ConnectConfig): Promise<{ choices: Choice[] }>;
+  choices?(
+    projectId: string,
+    cfg: ConnectConfig,
+  ): Promise<{ choices: Choice[]; stage?: 'account' | 'forms' }>;
   saveChoices?(
     session: ResolvedSession,
     projectId: string,

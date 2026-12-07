@@ -77,6 +77,8 @@ export type ConnectReason =
   | 'subscribe_failed'
   | 'form_taken'
   | 'graph_unavailable'
+  | 'signin_expired'
+  | 'page_access_lost'
   | 'invalid_customer'
   | 'google_unavailable'
   | 'advertiser_missing'

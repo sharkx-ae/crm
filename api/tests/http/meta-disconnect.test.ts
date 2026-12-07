@@ -21,7 +21,8 @@ const fixture = <T = unknown>(name: string): T =>
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 const PAGE = '100000000000001';
-const FORM = '200000000000001';
+// A form id of this file's own: the platform id is globally unique, and other test files hold the fixture's one.
+const FORM = `29${Date.now()}${Math.floor(Math.random() * 1000)}`;
 const enqueue = vi.fn(async () => 'job-1');
 const mail = memoryTransport();
 const raw = rawClient();
@@ -51,7 +52,8 @@ function stubMeta(over: Partial<Record<string, () => Response>> = {}) {
     if (path === '/oauth/access_token') return json(200, fixture('oauth-token'));
     if (path === '/me/accounts') return json(200, fixture('pages'));
     if (path === '/debug_token') return json(200, fixture('debug-token'));
-    if (path.endsWith('/leadgen_forms')) return json(200, fixture('forms'));
+    if (path.endsWith('/leadgen_forms'))
+      return json(200, { data: [{ id: FORM, name: 'Botox enquiry', status: 'ACTIVE' }] });
     if (path.endsWith('/subscribed_apps')) return json(200, fixture('subscribe'));
     if (path === `/${FORM}`) return json(200, fixture('form-questions'));
     return json(404, { error: { code: 100 } });
