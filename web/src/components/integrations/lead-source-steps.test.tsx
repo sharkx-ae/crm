@@ -29,6 +29,25 @@ const wrap = (node: React.ReactNode) =>
   renderIntl(<ToastProvider>{node}</ToastProvider>, { extra: { integrations, leads } });
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 
+// The wizard keeps the select step mounted when Back shows the saved Page: only `showPage` changes.
+function BackHarness({ onDone }: { onDone: () => void }) {
+  const [showPage, setShowPage] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setShowPage(true)}>
+        go back
+      </button>
+      <LeadSourceSelect
+        projectId={P}
+        platform="meta"
+        onError={vi.fn()}
+        onDone={onDone}
+        showPage={showPage}
+      />
+    </>
+  );
+}
+
 describe('F5/F6 wizard steps', () => {
   it('oauth: the button sends the browser to the platform sign-in', () => {
     const assign = vi.fn();
@@ -289,25 +308,7 @@ describe('F5/F6 wizard steps', () => {
     vi.mocked(listChoices).mockReset();
     vi.mocked(listChoices).mockResolvedValue(ok({ choices: forms, stage: 'forms' as const }));
     const onDone = vi.fn();
-    // The wizard keeps this step mounted when Back shows the Page: only `showPage` changes.
-    function Harness() {
-      const [showPage, setShowPage] = useState(false);
-      return (
-        <>
-          <button type="button" onClick={() => setShowPage(true)}>
-            go back
-          </button>
-          <LeadSourceSelect
-            projectId={P}
-            platform="meta"
-            onError={vi.fn()}
-            onDone={onDone}
-            showPage={showPage}
-          />
-        </>
-      );
-    }
-    wrap(<Harness />);
+    wrap(<BackHarness onDone={onDone} />);
     fireEvent.click(await screen.findByLabelText('Botox enquiry'));
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     fireEvent.click(screen.getByRole('button', { name: 'go back' }));
