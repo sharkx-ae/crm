@@ -189,11 +189,11 @@ describe('connect wizard flow', () => {
     // Choose forms, with what was saved before still ticked.
     const botox = (await screen.findByLabelText(/Botox enquiry/)) as HTMLInputElement;
     expect(botox.checked).toBe(true);
-    expect(stage()).toContain('Choose forms');
+    await waitFor(() => expect(stage()).toContain('Choose forms'));
     back();
     // The Page: read-only, nothing to submit.
     expect(await screen.findByText(integrations.source.pageLocked)).toBeTruthy();
-    expect(stage()).toContain('Choose Page');
+    await waitFor(() => expect(stage()).toContain('Choose Page'));
     back();
     expect(await screen.findByRole('button', { name: /Continue to Meta Lead Ads/ })).toBeTruthy();
     expect(saveChoices).not.toHaveBeenCalled();
@@ -213,6 +213,13 @@ describe('connect wizard flow', () => {
     );
     open('meta');
     await screen.findByLabelText(/Botox enquiry/);
+    // Back means "to the Page" only once the dialog knows it is on the forms part.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('list', { name: /Step [0-9] of 4/ }).querySelector('[aria-current="step"]')
+          ?.textContent,
+      ).toContain('Choose forms'),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(
       await screen.findByRole('button', { name: integrations.source.continueWithPage }),
