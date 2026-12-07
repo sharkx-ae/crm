@@ -137,12 +137,9 @@ describe('connect wizard flow', () => {
     expect(list.querySelector('[aria-current="step"]')?.textContent).toContain('Choose Page');
   });
 
-  it('Esc steps back until the first step, where it closes', async () => {
+  it('Esc closes the dialog at once, at any step (only the Back button goes back)', async () => {
     const onOpenChange = open('meta');
     await screen.findByLabelText('Lumiere Page');
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    expect(await screen.findByRole('button', { name: /Continue to Meta Lead Ads/ })).toBeTruthy();
-    expect(onOpenChange).not.toHaveBeenCalled();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
@@ -152,6 +149,76 @@ describe('connect wizard flow', () => {
     await screen.findByLabelText('Lumiere Page');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('button', { name: /Continue to Meta Lead Ads/ })).toBeTruthy();
+  });
+
+  it('Back at every Meta step: fields → forms → the saved Page (read-only) → sign in, and never saves', async () => {
+    vi.mocked(saveChoices).mockReset();
+    vi.mocked(listChoices).mockResolvedValue(
+      ok({
+        choices: [
+          { id: '1', label: 'Lumiere Page', kind: 'page' as const, saved: true },
+          { id: '2', label: 'Botox enquiry', kind: 'form' as const, saved: true },
+        ],
+        stage: 'forms' as const,
+      }),
+    );
+    renderIntl(
+      <ToastProvider>
+        <ConnectWizard
+          open
+          onOpenChange={vi.fn()}
+          projectId={P}
+          platform="meta"
+          meta={null}
+          scriptOrigin="https://app.sharkx.test"
+          numbers={[]}
+          initialSteps={[...LEAD_SOURCE_STEPS]}
+          initialIndex={2}
+        />
+      </ToastProvider>,
+      { extra: { integrations, leads } },
+    );
+    const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const stage = () =>
+      screen.getByRole('list', { name: /Step [0-9] of 4/ }).querySelector('[aria-current="step"]')
+        ?.textContent;
+
+    await screen.findByRole('button', { name: 'Save fields' });
+    expect(stage()).toContain('Check fields');
+    back();
+    // Choose forms, with what was saved before still ticked.
+    const botox = (await screen.findByLabelText(/Botox enquiry/)) as HTMLInputElement;
+    expect(botox.checked).toBe(true);
+    expect(stage()).toContain('Choose forms');
+    back();
+    // The Page: read-only, nothing to submit.
+    expect(await screen.findByText(integrations.source.pageLocked)).toBeTruthy();
+    expect(stage()).toContain('Choose Page');
+    back();
+    expect(await screen.findByRole('button', { name: /Continue to Meta Lead Ads/ })).toBeTruthy();
+    expect(saveChoices).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalledWith(expect.anything());
+  });
+
+  it('Continue with this Page goes forward to the forms without calling the api', async () => {
+    vi.mocked(saveChoices).mockReset();
+    vi.mocked(listChoices).mockResolvedValue(
+      ok({
+        choices: [
+          { id: '1', label: 'Lumiere Page', kind: 'page' as const, saved: true },
+          { id: '2', label: 'Botox enquiry', kind: 'form' as const },
+        ],
+        stage: 'forms' as const,
+      }),
+    );
+    open('meta');
+    await screen.findByLabelText(/Botox enquiry/);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: integrations.source.continueWithPage }),
+    );
+    expect(await screen.findByLabelText(/Botox enquiry/)).toBeTruthy();
+    expect(saveChoices).not.toHaveBeenCalled();
   });
 
   it('after the fields are saved: a Done state that closes by itself', async () => {

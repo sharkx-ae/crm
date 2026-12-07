@@ -58,6 +58,8 @@ const REASONS = new Set([
   'subscribe_failed',
   'form_taken',
   'graph_unavailable',
+  'signin_expired',
+  'page_access_lost',
   'invalid_customer',
   'google_unavailable',
   'advertiser_missing',
@@ -99,6 +101,7 @@ export function ConnectWizard({
   returnFocusTo,
   loading = false,
   onFinished,
+  onSignInAgain,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -118,6 +121,8 @@ export function ConnectWizard({
   loading?: boolean;
   /** Called once when a Meta or Google connect reaches Done. */
   onFinished?: () => void;
+  /** A sign-in that lasted too long, or a resumed dialog that holds no sign-in link: starts a fresh one. */
+  onSignInAgain?: () => Promise<void> | void;
 }) {
   const t = useTranslations('integrations');
   const toast = useIntegrationError();
@@ -148,6 +153,8 @@ export function ConnectWizard({
     if (started?.snippet) setSnippet({ ...started.snippet, scriptPath: '/forms.js' });
   }, [started]);
   const [metaStage, setMetaStage] = useState<MetaStage>('page');
+  // Back from "Choose forms" shows the saved Page again (read-only: choosing a Page already dropped the other Pages).
+  const [pageView, setPageView] = useState(false);
   const region = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
 
@@ -189,13 +196,21 @@ export function ConnectWizard({
         : step.kind === 'oauth'
           ? 0
           : step.kind === 'select'
-            ? leadSource !== 'google' && metaStage === 'forms'
+            ? leadSource !== 'google' && metaStage === 'forms' && !pageView
               ? 2
               : 1
             : stageKeys.length - 1;
-  // Back and Esc step back inside the connect flow; at the first step they close.
+  // The Back button steps back inside the connect flow. Esc always closes the dialog (nothing is lost: the card keeps
+  // saying Setup not finished, with Continue and Disconnect).
   const canBack = staged && !done && index > 0;
-  const goBack = () => setIndex((i) => Math.max(0, i - 1));
+  const goBack = () => {
+    if (step?.kind === 'select' && leadSource === 'meta' && metaStage === 'forms' && !pageView) {
+      setPageView(true);
+      return;
+    }
+    setPageView(false);
+    setIndex((i) => Math.max(0, i - 1));
+  };
 
   // Each new step takes the focus, so a keyboard or screen-reader user starts at its top. Done has its own button.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step or stage changes, not on every render
@@ -205,7 +220,7 @@ export function ConnectWizard({
       return;
     }
     if (!done) region.current?.focus({ preventScroll: true });
-  }, [index, metaStage, done]);
+  }, [index, metaStage, pageView, done]);
 
   // The success state closes the dialog by itself; the Done button does it sooner.
   useEffect(() => {
@@ -220,11 +235,6 @@ export function ConnectWizard({
       onOpenChange={(next) => {
         if (!next && leadSource) refresh();
         onOpenChange(next);
-      }}
-      onEscapeKeyDown={(e) => {
-        if (!canBack) return;
-        e.preventDefault();
-        goBack();
       }}
       title={t('wizard.title', { platform: t(`platform.${platform}`) })}
       returnFocusTo={returnFocusTo}
@@ -244,7 +254,11 @@ export function ConnectWizard({
           {done ? <DoneState platform={platform} onDone={leave} /> : null}
           {done ? null : step.kind === 'oauth' ? (
             leadSource ? (
-              <LeadSourceOauth platform={leadSource} oauthUrl={started?.oauthUrl} />
+              <LeadSourceOauth
+                platform={leadSource}
+                oauthUrl={started?.oauthUrl}
+                onSignIn={onSignInAgain}
+              />
             ) : (
               <OauthStep onClose={close} />
             )
@@ -257,6 +271,9 @@ export function ConnectWizard({
                 onError={toast}
                 onSaved={refresh}
                 onStage={setMetaStage}
+                showPage={pageView}
+                onContinueFromPage={() => setPageView(false)}
+                onSignIn={onSignInAgain}
                 onDone={() => setIndex((i) => Math.min(i + 1, steps.length - 1))}
               />
             ) : (

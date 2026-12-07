@@ -47,7 +47,18 @@ function useLatest<T>(value: T): { current: T } {
 }
 
 /** What went wrong, in the person's words: the step's own title, the platform's reason when it gave one, and a retry. */
-type Problem = { title: string; detail: string | null; retry: () => void };
+type Problem = {
+  title: string;
+  detail: string | null;
+  retry: () => void;
+  /** The sign-in is gone or the platform took access back: the way forward is to sign in again, not to retry. */
+  signIn?: boolean;
+};
+
+/** Reasons whose answer is a fresh sign-in. */
+const SIGN_IN_REASONS = new Set(['signin_expired', 'page_access_lost']);
+const needsSignIn = (error: ActionError) =>
+  typeof error.details?.reason === 'string' && SIGN_IN_REASONS.has(error.details.reason);
 
 /** The plain reason an api error carries (`details.reason`), when the catalog has words for it. */
 function useReason() {
@@ -58,8 +69,15 @@ function useReason() {
   };
 }
 
-function ProblemNote({ problem }: { problem: Problem }) {
+function ProblemNote({
+  problem,
+  onSignIn,
+}: {
+  problem: Problem;
+  onSignIn?: (() => Promise<void> | void) | undefined;
+}) {
   const t = useTranslations('integrations');
+  const [signing, setSigning] = useState(false);
   return (
     <div
       role="alert"
@@ -72,9 +90,23 @@ function ProblemNote({ problem }: { problem: Problem }) {
           <p className="text-label">{problem.detail ?? t('source.error.generic')}</p>
         </div>
       </div>
-      <Button size="sm" icon="refresh" onClick={problem.retry}>
-        {t('source.retry')}
-      </Button>
+      {problem.signIn && onSignIn ? (
+        <Button
+          variant="primary"
+          size="sm"
+          loading={signing}
+          onClick={() => {
+            setSigning(true);
+            void Promise.resolve(onSignIn()).finally(() => setSigning(false));
+          }}
+        >
+          {t('source.signInAgain')}
+        </Button>
+      ) : (
+        <Button size="sm" icon="refresh" onClick={problem.retry}>
+          {t('source.retry')}
+        </Button>
+      )}
     </div>
   );
 }
@@ -101,21 +133,32 @@ function WhyOff({ id, children }: { id: string; children: ReactNode }) {
 export function LeadSourceOauth({
   platform,
   oauthUrl,
+  onSignIn,
 }: {
   platform: LeadSource;
   oauthUrl: string | undefined;
+  /** A resumed dialog holds no sign-in link: this asks for a fresh one and goes to the platform. */
+  onSignIn?: (() => Promise<void> | void) | undefined;
 }) {
   const t = useTranslations('integrations');
   const why = useId();
+  const [signing, setSigning] = useState(false);
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-sx-muted">{t(`source.oauth.${platform}`)}</p>
       <Button
         variant="primary"
-        disabled={!oauthUrl}
+        loading={signing}
+        disabled={!oauthUrl && !onSignIn}
         aria-describedby={oauthUrl ? undefined : why}
         onClick={() => {
-          if (oauthUrl) window.location.assign(oauthUrl);
+          if (oauthUrl) {
+            window.location.assign(oauthUrl);
+            return;
+          }
+          if (!onSignIn || signing) return;
+          setSigning(true);
+          void Promise.resolve(onSignIn()).finally(() => setSigning(false));
         }}
       >
         {t('source.oauth.button', { platform: t(`platform.${platform}`) })}
@@ -132,6 +175,9 @@ export function LeadSourceSelect({
   onDone,
   onSaved,
   onStage,
+  showPage,
+  onContinueFromPage,
+  onSignIn,
 }: {
   projectId: string;
   platform: LeadSource;
@@ -141,6 +187,11 @@ export function LeadSourceSelect({
   onSaved?: () => void;
   /** Meta and TikTok: which part of the choose step is showing (the wizard's stage indicator follows it). */
   onStage?: (stage: MetaStage) => void;
+  /** Meta: Back from the forms shows the saved Page, read-only. */
+  showPage?: boolean;
+  onContinueFromPage?: () => void;
+  /** The stored sign-in is gone: starts a fresh one. */
+  onSignIn?: (() => Promise<void> | void) | undefined;
 }) {
   return platform === 'google' ? (
     <GoogleSelect projectId={projectId} onError={onError} onDone={onDone} onSaved={onSaved} />
@@ -151,6 +202,9 @@ export function LeadSourceSelect({
       onDone={onDone}
       onSaved={onSaved}
       onStage={onStage}
+      showPage={showPage ?? false}
+      onContinueFromPage={onContinueFromPage}
+      onSignIn={onSignIn}
     />
   );
 }
@@ -208,12 +262,18 @@ function AccountThenForms({
   onDone,
   onSaved,
   onStage,
+  showPage,
+  onContinueFromPage,
+  onSignIn,
 }: {
   projectId: string;
   platform: TwoPart;
   onDone: () => void;
   onSaved: (() => void) | undefined;
   onStage: ((stage: MetaStage) => void) | undefined;
+  showPage: boolean;
+  onContinueFromPage: (() => void) | undefined;
+  onSignIn: (() => Promise<void> | void) | undefined;
 }) {
   const t = useTranslations('integrations');
   const reason = useReason();
@@ -222,7 +282,17 @@ function AccountThenForms({
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [pageSaved, setPageSaved] = useState(false);
+  // What the api says is being chosen (Meta). Without it (other platforms) the stage is guessed from the forms, as before.
+  const [apiStage, setApiStage] = useState<'account' | 'forms' | undefined>(undefined);
   const [problem, setProblem] = useState<Problem | null>(null);
+  // Back can unmount this step while a save is in flight: the answer must then not move the dialog forward again.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const stageOf = useLatest(onStage);
   const words = useLatest({ t, reason });
   const w = WORDS[platform];
@@ -242,11 +312,14 @@ function AccountThenForms({
           title: tr(afterPage ? w.loadForms : w.loadFirst),
           detail: why(res.error),
           retry: () => void load(afterPage),
+          signIn: needsSignIn(res.error),
         });
         return;
       }
       setChoices(res.data.choices);
-      setPicked([]);
+      setApiStage(res.data.stage);
+      // What was saved before comes back ticked (Back from the fields, or a Continue after a reload).
+      setPicked(res.data.choices.filter((c) => c.kind === 'form' && c.saved).map((c) => c.id));
     },
     [projectId, platform, w, words],
   );
@@ -257,7 +330,7 @@ function AccountThenForms({
   const forms = (choices ?? []).filter((c) => c.kind === 'form');
   const pages = (choices ?? []).filter((c) => c.kind === w.kind);
   // Before a Page is chosen the api returns only Pages; after, the Page together with its forms.
-  const single = !pageSaved && forms.length === 0;
+  const single = apiStage ? apiStage === 'account' : !pageSaved && forms.length === 0;
   const stage: MetaStage = single ? 'page' : 'forms';
   useEffect(() => {
     if (choices) stageOf.current?.(stage);
@@ -272,18 +345,24 @@ function AccountThenForms({
   if (!choices) {
     return <Loading>{t(pageSaved ? 'source.loadingForms' : w.loading)}</Loading>;
   }
-  if (problem) return <ProblemNote problem={problem} />;
+  if (problem) return <ProblemNote problem={problem} onSignIn={onSignIn} />;
 
   const save = () => {
     setBusy(true);
     setProblem(null);
     void saveChoices({ projectId, platform, ids: picked }).then(async (res) => {
       setBusy(false);
+      if (!alive.current) {
+        // The person went Back while this was saving: it is saved, the card is refreshed, and the dialog stays where it is.
+        if (res.ok) onSaved?.();
+        return;
+      }
       if (!res.ok) {
         setProblem({
           title: t(single ? w.saveFirst : w.saveForms),
           detail: reason(res.error),
           retry: save,
+          signIn: needsSignIn(res.error),
         });
         return;
       }
@@ -299,6 +378,27 @@ function AccountThenForms({
       }
     });
   };
+
+  // Back from the forms: the Page that is already saved, nothing to change here (the api is not called).
+  if (showPage && !single && pages[0]) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="font-label text-sx-black">{t(w.heading)}</p>
+        <div className="flex min-h-11 items-start gap-3 rounded-card border border-sx-border bg-sx-red-soft px-3 py-2.5 text-sx-black">
+          <Icon name="check" className="mt-0.5 flex-none" />
+          <span className="min-w-0 break-words">
+            <UserText>{pages[0].label}</UserText>
+          </span>
+        </div>
+        <p className="text-label text-sx-muted">{t('source.pageLocked')}</p>
+        <div className="flex justify-end">
+          <Button variant="primary" onClick={onContinueFromPage}>
+            {t('source.continueWithPage')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -317,9 +417,16 @@ function AccountThenForms({
         <div className="flex flex-col items-start gap-3 rounded-card bg-sx-shell px-4 py-4">
           <p className="text-sx-black">{t(single ? w.none : w.noForms)}</p>
           <p className="text-label text-sx-muted">{t(single ? w.noneHint : w.noFormsHint)}</p>
-          <Button size="sm" icon="refresh" onClick={() => void load(!single)}>
-            {t('source.checkAgain')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            {single && onSignIn ? (
+              <Button variant="primary" size="sm" onClick={() => void onSignIn()}>
+                {t('source.signInAgain')}
+              </Button>
+            ) : null}
+            <Button size="sm" icon="refresh" onClick={() => void load(!single)}>
+              {t('source.checkAgain')}
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
@@ -354,6 +461,8 @@ function AccountThenForms({
                     name={`${platform}-choice`}
                     className="mt-0.5 size-4 flex-none accent-sx-red"
                     checked={picked.includes(c.id)}
+                    // A form already connected stays ticked: this step only adds forms, it never takes one away.
+                    disabled={!single && c.saved === true}
                     onChange={(e) =>
                       setPicked((p) =>
                         single
@@ -366,6 +475,11 @@ function AccountThenForms({
                   />
                   <span className="min-w-0 break-words">
                     <UserText>{c.label}</UserText>
+                    {!single && c.saved ? (
+                      <span className="ms-2 text-label text-sx-muted">
+                        {t('source.alreadyConnected')}
+                      </span>
+                    ) : null}
                   </span>
                 </label>
               </li>

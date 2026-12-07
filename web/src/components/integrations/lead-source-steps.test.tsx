@@ -202,8 +202,163 @@ describe('F5/F6 wizard steps', () => {
     fireEvent.click(await screen.findByLabelText('Botox enquiry'));
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     expect(await screen.findByText('We could not save your forms.')).toBeTruthy();
-    expect(screen.getByText('That form is already connected to another client.')).toBeTruthy();
+    expect(screen.getByText(integrations.reason.form_taken)).toBeTruthy();
+    // It says who can fix it, and never which client holds the form.
+    expect(integrations.reason.form_taken).toMatch(/disconnect it there|SharkX support/);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  // ---- L6 S2 ----------------------------------------------------------------------------------------------------------
+  const page = { id: '1', label: 'Falcon Page', kind: 'page' as const };
+
+  it('meta: a Page with no active forms shows "no forms yet", never the Page picker', async () => {
+    vi.mocked(listChoices).mockResolvedValueOnce(
+      ok({ choices: [{ ...page, saved: true }], stage: 'forms' as const }),
+    );
+    wrap(<LeadSourceSelect projectId={P} platform="meta" onError={vi.fn()} onDone={vi.fn()} />);
+    expect(await screen.findByText(integrations.source.noForms)).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(saveChoices).not.toHaveBeenCalled();
+  });
+
+  it('meta: forms saved before come back ticked and locked, and Save continues without sending anything new to break', async () => {
+    vi.mocked(saveChoices).mockReset();
+    vi.mocked(saveChoices).mockResolvedValue(ok({ ok: true as const }));
+    const onDone = vi.fn();
+    vi.mocked(listChoices).mockResolvedValueOnce(
+      ok({
+        choices: [
+          { ...page, saved: true },
+          { id: '2', label: 'Botox enquiry', kind: 'form' as const, saved: true },
+          { id: '3', label: 'Filler enquiry', kind: 'form' as const },
+        ],
+        stage: 'forms' as const,
+      }),
+    );
+    wrap(<LeadSourceSelect projectId={P} platform="meta" onError={vi.fn()} onDone={onDone} />);
+    const saved = (await screen.findByLabelText(/Botox enquiry/)) as HTMLInputElement;
+    expect(saved.checked).toBe(true);
+    expect(saved.disabled).toBe(true);
+    expect(screen.getByText(integrations.source.alreadyConnected)).toBeTruthy();
+    expect((screen.getByLabelText('Filler enquiry') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(saveChoices).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(saveChoices).mock.calls[0]?.[0]).toMatchObject({ ids: ['2'] });
+  });
+
+  it('meta: Back then a late answer does not move the dialog forward again', async () => {
+    let answer: (v: unknown) => void = () => {};
+    vi.mocked(saveChoices).mockReset();
+    vi.mocked(saveChoices).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }) as never,
+    );
+    const onDone = vi.fn();
+    vi.mocked(listChoices).mockResolvedValueOnce(
+      ok({
+        choices: [page, { id: '2', label: 'Botox enquiry', kind: 'form' as const }],
+        stage: 'forms' as const,
+      }),
+    );
+    const view = wrap(
+      <LeadSourceSelect projectId={P} platform="meta" onError={vi.fn()} onDone={onDone} />,
+    );
+    fireEvent.click(await screen.findByLabelText('Botox enquiry'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    view.unmount(); // the person went Back
+    answer(ok({ ok: true as const }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('meta: Back from the forms shows the saved Page read-only, and Continue does not call the api', async () => {
+    vi.mocked(saveChoices).mockReset();
+    const onContinue = vi.fn();
+    vi.mocked(listChoices).mockResolvedValueOnce(
+      ok({ choices: [{ ...page, saved: true }], stage: 'forms' as const }),
+    );
+    wrap(
+      <LeadSourceSelect
+        projectId={P}
+        platform="meta"
+        onError={vi.fn()}
+        onDone={vi.fn()}
+        showPage
+        onContinueFromPage={onContinue}
+      />,
+    );
+    expect(await screen.findByText('Falcon Page')).toBeTruthy();
+    expect(screen.getByText(integrations.source.pageLocked)).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: integrations.source.continueWithPage }));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    expect(saveChoices).not.toHaveBeenCalled();
+  });
+
+  it('meta: with no stored Pages the step offers a fresh sign-in', async () => {
+    const onSignIn = vi.fn();
+    vi.mocked(listChoices).mockResolvedValueOnce(ok({ choices: [], stage: 'account' as const }));
+    wrap(
+      <LeadSourceSelect
+        projectId={P}
+        platform="meta"
+        onError={vi.fn()}
+        onDone={vi.fn()}
+        onSignIn={onSignIn}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: integrations.source.signInAgain }));
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['signin_expired', 'page_access_lost'])(
+    'meta: %s on save says it in plain words and offers a sign-in, not Try again',
+    async (reason) => {
+      const onSignIn = vi.fn();
+      vi.mocked(saveChoices).mockReset();
+      vi.mocked(saveChoices).mockResolvedValueOnce(err(reason));
+      vi.mocked(listChoices).mockResolvedValueOnce(
+        ok({ choices: [page], stage: 'account' as const }),
+      );
+      wrap(
+        <LeadSourceSelect
+          projectId={P}
+          platform="meta"
+          onError={vi.fn()}
+          onDone={vi.fn()}
+          onSignIn={onSignIn}
+        />,
+      );
+      fireEvent.click(await screen.findByLabelText('Falcon Page'));
+      fireEvent.click(screen.getByRole('button', { name: /Connect this Page|Save/ }));
+      expect(await screen.findByText(integrations.reason[reason as 'signin_expired'])).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: integrations.source.signInAgain }));
+      expect(onSignIn).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([['page_role_missing'], ['graph_unavailable'], ['no_pages'], ['subscribe_failed']])(
+    'meta: %s on loading has words and a retry',
+    async (reason) => {
+      vi.mocked(listChoices).mockResolvedValueOnce(err(reason));
+      wrap(<LeadSourceSelect projectId={P} platform="meta" onError={vi.fn()} onDone={vi.fn()} />);
+      expect(await screen.findByText(integrations.reason[reason as 'no_pages'])).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    },
+  );
+
+  it('oauth: with no link, a live button asks for a fresh sign-in once', async () => {
+    const onSignIn = vi.fn(() => new Promise<void>(() => {}));
+    wrap(<LeadSourceOauth platform="meta" oauthUrl={undefined} onSignIn={onSignIn} />);
+    const button = screen.getByRole('button', { name: /Continue to/ });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText(integrations.source.oauth.expired)).toBeTruthy();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(onSignIn).toHaveBeenCalledTimes(1);
   });
 
   it('google: the customer id must have 10 digits, and says so', async () => {

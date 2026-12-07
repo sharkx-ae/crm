@@ -57,6 +57,14 @@ function disconnectButtonFor(name: string) {
   return within(item).queryByRole('button', { name: integrations.disconnect.button });
 }
 
+async function hubActions() {
+  return (await import('../../lib/actions/hub.ts')) as unknown as {
+    startConnect: ReturnType<typeof vi.fn>;
+    listChoices: ReturnType<typeof vi.fn>;
+  };
+}
+const ok = (data: unknown) => ({ ok: true as const, data });
+
 describe('integration hub', () => {
   it('says Reconnect when a connector is broken or needs attention', () => {
     renderIntl(
@@ -236,13 +244,104 @@ describe('hub card buttons and unfinished connects', () => {
     expect(screen.getAllByText(integrations.release.live).length).toBeGreaterThan(0);
   });
 
-  it('coming back from sign-in opens nothing: the card offers Continue, and the address is cleaned', async () => {
+  // L6 S2: coming back from the sign-in opens the wizard at Choose Page by itself.
+  it('coming back from sign-in opens Choose Page by itself, and the address is cleaned', async () => {
+    const { listChoices } = await hubActions();
+    listChoices.mockResolvedValue(
+      ok({ choices: [{ id: '1', label: 'Falcon Page', kind: 'page' }], stage: 'account' }),
+    );
     show({ resume: 'meta' });
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/p/x/integrations'));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    const stages = within(dialog).getByRole('list', { name: 'Step 2 of 4' });
+    expect(stages.querySelector('[aria-current="step"]')?.textContent).toContain('Choose Page');
+    expect(await within(dialog).findByLabelText('Falcon Page')).toBeTruthy();
+  });
+
+  it('closing it with Esc mid-flow leaves Setup not finished, with Continue and Disconnect, and focus on the card', async () => {
+    const { listChoices } = await hubActions();
+    listChoices.mockResolvedValue(
+      ok({ choices: [{ id: '1', label: 'Falcon Page', kind: 'page' }], stage: 'account' }),
+    );
+    show({ resume: 'meta' });
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByLabelText('Falcon Page');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.continue);
-    expect(screen.getByText(integrations.hub.unfinished)).toBeTruthy();
     expect(buttonFor(integrations.platform.meta).className).toContain('bg-sx-red');
+    expect(screen.getByText(integrations.hub.unfinished)).toBeTruthy();
+    expect(disconnectButtonFor(integrations.platform.meta)).not.toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(buttonFor(integrations.platform.meta)));
+  });
+
+  it('opening the page later or reloading opens nothing: Continue is on the card', async () => {
+    window.localStorage.setItem(`sharkx:connect-pending:${P}:meta`, String(Date.now()));
+    show();
+    await waitFor(() =>
+      expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.continue),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a stale Continue offers a fresh sign-in, and a double click starts exactly one', async () => {
+    const { listChoices, startConnect } = await hubActions();
+    listChoices.mockResolvedValue(ok({ choices: [], stage: 'account' }));
+    startConnect.mockReset();
+    startConnect.mockResolvedValue(
+      ok({
+        platform: 'meta',
+        steps: [],
+        oauthUrl: 'https://www.facebook.com/dialog/oauth?state=s',
+      }),
+    );
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, 'location', { value: { ...original, assign }, writable: true });
+    try {
+      window.localStorage.setItem(`sharkx:connect-pending:${P}:meta`, String(Date.now()));
+      show();
+      await waitFor(() =>
+        expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.continue),
+      );
+      fireEvent.click(buttonFor(integrations.platform.meta));
+      const dialog = await screen.findByRole('dialog');
+      const again = await within(dialog).findByRole('button', {
+        name: integrations.source.signInAgain,
+      });
+      fireEvent.click(again);
+      fireEvent.click(again);
+      await waitFor(() =>
+        expect(assign).toHaveBeenCalledWith('https://www.facebook.com/dialog/oauth?state=s'),
+      );
+      expect(startConnect).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, 'location', { value: original, writable: true });
+    }
+  });
+
+  it('going Back from a resumed dialog to the sign-in step gives a live button, not a dead end', async () => {
+    const { listChoices } = await hubActions();
+    listChoices.mockResolvedValue(
+      ok({ choices: [{ id: '1', label: 'Falcon Page', kind: 'page' }], stage: 'account' }),
+    );
+    show({ resume: 'meta' });
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByLabelText('Falcon Page');
+    fireEvent.click(within(dialog).getByRole('button', { name: integrations.wizard.back }));
+    const go = await within(dialog).findByRole('button', { name: /Continue to Meta Lead Ads/ });
+    expect((go as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a double click on Connect starts one connect', async () => {
+    const { startConnect } = await hubActions();
+    startConnect.mockReset();
+    startConnect.mockReturnValue(new Promise(() => {}));
+    show();
+    const connect = buttonFor(integrations.platform.google);
+    fireEvent.click(connect);
+    fireEvent.click(connect);
+    expect(startConnect).toHaveBeenCalledTimes(1);
   });
 
   it('an unfinished connect is remembered after a reload, and Continue opens at the choose step', async () => {
@@ -385,11 +484,16 @@ describe('TikTok card (F9a)', () => {
     expect(within(item).getByText('Lumiere Aesthetics')).toBeTruthy();
   });
 
-  it('coming back from TikTok sign-in opens nothing: the card offers Continue', async () => {
+  it('coming back from TikTok sign-in opens the second step; closing it leaves Continue on the card', async () => {
+    const { listChoices } = await hubActions();
+    listChoices.mockResolvedValue(ok({ choices: [], stage: 'account' }));
     replace.mockClear();
     showCards([tiktok({ release: 'fixture', connectEnabled: true, reasonKey: null })], 'tiktok');
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/p/x/integrations'));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('list', { name: 'Step 2 of 4' })).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const item = itemOf(integrations.platform.tiktok);
     expect(within(item).getByRole('button').textContent).toBe(integrations.hub.continue);
     expect(within(item).getByText(integrations.hub.unfinished)).toBeTruthy();
@@ -519,11 +623,16 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     expect(within(item).getByText('Falcon Properties')).toBeTruthy();
   });
 
-  it('coming back from its sign-in opens nothing: the card offers Continue', async () => {
+  it('coming back from its sign-in opens the second step; closing it leaves Continue on the card', async () => {
+    const { listChoices } = await hubActions();
+    listChoices.mockResolvedValue(ok({ choices: [], stage: 'account' }));
     replace.mockClear();
     showCards([polled({ release: 'fixture', connectEnabled: true, reasonKey: null })], platform);
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/p/x/integrations'));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('list', { name: 'Step 2 of 4' })).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const item = itemOf();
     expect(within(item).getByRole('button').textContent).toBe(integrations.hub.continue);
     expect(within(item).getByText(integrations.hub.unfinished)).toBeTruthy();
