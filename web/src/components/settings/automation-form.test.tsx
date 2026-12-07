@@ -55,6 +55,8 @@ describe('AutomationForm', () => {
       firstReplyMinutes: 30,
     });
     await screen.findByText('Automation saved');
+    // The label stays "Saving..." until the transition finishes. Wait for it to return.
+    await screen.findByRole('button', { name: 'Save' });
     expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
   });
 });
