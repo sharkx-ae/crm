@@ -81,6 +81,14 @@ export const oauthCompleteResponse = z.object({
   reason: z.string().nullable(),
 });
 
+// L6: take a connection apart. The platform comes from the path; counts only, never a token or a name.
+export const disconnectRequest = z.object({ projectId: z.uuid(), platform: hubPlatform });
+export const disconnectResponse = z.object({
+  ok: z.literal(true),
+  pages: z.number().int().min(0),
+  forms: z.number().int().min(0),
+});
+
 export const listChoicesQuery = z.object({ projectId: z.uuid() });
 export const listChoicesResponse = z.object({ choices: z.array(choice) });
 export const saveChoicesRequest = z.object({
@@ -101,4 +109,6 @@ export type StartConnectResponse = z.infer<typeof startConnectResponse>;
 export type ListChoicesResponse = z.infer<typeof listChoicesResponse>;
 export type LeadFormsResponse = z.infer<typeof leadFormsResponse>;
 export type GoogleWebhookResponse = z.infer<typeof googleWebhookResponse>;
+export type DisconnectRequest = z.infer<typeof disconnectRequest>;
+export type DisconnectResponse = z.infer<typeof disconnectResponse>;
 export type SaveChoicesRequest = z.infer<typeof saveChoicesRequest>;

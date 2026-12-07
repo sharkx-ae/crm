@@ -66,6 +66,7 @@
       "connect_started": "Started connecting an integration",
       "reconnected": "Reconnected an integration",
       "choices_saved": "Saved integration choices",
+      "disconnected": "Disconnected an integration",
       "health_changed": "Connection health changed"
     },
     "automation": {
