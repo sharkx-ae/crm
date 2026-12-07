@@ -111,7 +111,7 @@ export function classifyPath(
     locale: hasLocale ? first : null,
     kind: PUBLIC_SEGMENTS.has(segment)
       ? 'auth'
-      : LEGAL_SEGMENTS.has(segment)
+      : LEGAL_SEGMENTS.has(segment) || segment === ''
         ? 'public'
         : 'protected',
   };

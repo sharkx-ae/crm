@@ -217,5 +217,68 @@
   },
   "contact": {
     "email": "hello@sharkx.ae"
+  },
+  "home": {
+    "metaTitle": "SHARKX CRM",
+    "metaDescription": "SHARKX CRM is the private portal where SHARKX staff and their clients follow up leads from ads and forms and mark which ones qualified.",
+    "title": "SHARKX CRM",
+    "lead": "The private portal where SHARKX staff and their clients follow up every lead from ads and forms, and mark which ones qualified.",
+    "signIn": "Sign in",
+    "signInNote": "By invitation only. There is no public sign-up.",
+    "who": {
+      "h": "Who it is for",
+      "p": "SHARKX staff, and the clients of SHARKX. Each person is invited by SHARKX, and a client's users see only that client's data."
+    },
+    "does": {
+      "h": "What it does",
+      "p": "It gathers leads from ads and forms in one place, helps the team follow them up, and lets the client mark each lead as MQL, SQL or Not qualified. Those results are then sent back to the ad platforms so they learn which leads were good."
+    },
+    "connections": {
+      "h": "What it connects to",
+      "p": "Each connection is chosen and authorised by the client.",
+      "meta": "Meta Lead Ads: new lead form answers from Facebook and Instagram.",
+      "whatsapp": "WhatsApp Business app: chats are read next to the lead after the owner scans a QR code. The portal never sends WhatsApp messages.",
+      "google": "Google Ads lead forms, and conversion results sent back to Google Ads.",
+      "other": "Website forms and CSV uploads."
+    },
+    "privacyLine": "What personal data the portal handles, and how to ask for it to be corrected or deleted, is in the <privacy>privacy policy</privacy>.",
+    "features": {
+      "h": "What you can do",
+      "lead": "Everything from the first enquiry to the result the ad platforms learn from.",
+      "items": {
+        "leads": {
+          "h": "Every lead in one place",
+          "p": "Ads, forms and uploads land in one list. One profile per person, and duplicates merge."
+        },
+        "pipeline": {
+          "h": "Pipeline and tasks",
+          "p": "Move leads through stages and set follow-up tasks with reminders."
+        },
+        "client": {
+          "h": "Client dashboard",
+          "p": "Clients sign in to see their own leads and results, and mark each lead MQL, SQL or Not qualified."
+        },
+        "chats": {
+          "h": "WhatsApp chats",
+          "p": "Read the chats on a client's WhatsApp Business app number next to the lead, with their history. Read-only."
+        },
+        "automation": {
+          "h": "Routing and automation",
+          "p": "Rules that assign new leads to the right person and raise follow-ups on their own."
+        },
+        "reports": {
+          "h": "Reports",
+          "p": "Leads per day and by source, per client and across the agency."
+        },
+        "feedback": {
+          "h": "Results back to the platforms",
+          "p": "Each mark is sent to Meta and Google Ads, so the ads learn which leads were good."
+        },
+        "access": {
+          "h": "Roles and security",
+          "p": "Invitation-only accounts, three roles, a code sent by email at sign-in, and an audit trail of changes."
+        }
+      }
+    }
   }
 }

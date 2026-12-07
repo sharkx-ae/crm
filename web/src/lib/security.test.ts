@@ -185,8 +185,11 @@ describe('classifyPath', () => {
     }
   });
 
-  it('everything else needs a session, including the home page and unprefixed paths', () => {
-    for (const p of ['/en', '/en/clients', '/en/p/123/overview', '/clients', '/', '/en/loginx']) {
+  it('the home page is public; everything else needs a session, including unprefixed paths', () => {
+    for (const p of ['/', '/en']) {
+      expect(classifyPath(p, locales).kind, p).toBe('public');
+    }
+    for (const p of ['/en/clients', '/en/p/123/overview', '/clients', '/en/loginx']) {
       expect(classifyPath(p, locales).kind, p).toBe('protected');
     }
     expect(classifyPath('/clients', locales).locale).toBeNull();
