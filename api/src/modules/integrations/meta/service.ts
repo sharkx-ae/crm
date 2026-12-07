@@ -4,7 +4,7 @@ import type { Choice } from '../../../contracts/functions.ts';
 import { can } from '../../../contracts/session.ts';
 import { AppError } from '../../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../../lib/http/route.ts';
-import { emitChange, withSystem } from '../../../lib/tenant/index.ts';
+import { emitChange, type Tx, withSystem } from '../../../lib/tenant/index.ts';
 import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
 import { ingestLead } from '../../leads/index.ts';
@@ -21,7 +21,13 @@ import {
   redirectUriOf,
 } from '../connect/config.ts';
 import { signState, verifyState } from '../connect/state.ts';
-import { ensureIntegration, findIntegration, getToken, putToken } from '../connect/store.ts';
+import {
+  ensureIntegration,
+  findIntegration,
+  getToken,
+  type IntegrationRow,
+  putToken,
+} from '../connect/store.ts';
 import { integrations, integrationTokens } from '../hub/schema.ts';
 import {
   exchangeLoginCode,
@@ -56,6 +62,20 @@ const graphReason = (err: GraphError): ConnectReason =>
     : err.kind === 'rejected' && (err.code === 200 || err.code === 10)
       ? 'page_role_missing'
       : 'graph_unavailable';
+
+/**
+ * Takes the connection's row lock and returns the row as it is once the lock is ours. A returning sign-in, a Page or
+ * forms save and Disconnect all change this connection, so they take turns here: one that waited sees what the other
+ * left, and never writes over it with a status it read before (L6).
+ */
+const lockIntegration = async (tx: Tx, row: IntegrationRow): Promise<IntegrationRow> => {
+  const [fresh] = await tx
+    .select()
+    .from(integrations)
+    .where(eq(integrations.id, row.id))
+    .for('update');
+  return fresh ?? row;
+};
 
 const gcOf = (cfg: ConnectConfig): GraphConfig => {
   if (!cfg.meta || !cfg.ring) return fail('not_configured');
@@ -123,7 +143,10 @@ export async function metaCallback(
     const expiry = await tokenExpiry(gc, userToken);
 
     const outcome = await withSystem(projectId, async (tx) => {
-      const integration = await ensureIntegration(tx, projectId, 'meta', 'fixture');
+      const integration = await lockIntegration(
+        tx,
+        await ensureIntegration(tx, projectId, 'meta', 'fixture'),
+      );
       // Reconnect = the Page was already chosen. Before that, a second sign-in simply starts over with the new list.
       const reconnect = integration.status !== 'not_connected';
       const have = await tx
@@ -257,9 +280,10 @@ export async function metaSaveChoices(
   const ring = cfg.ring as NonNullable<ConnectConfig['ring']>;
   const unique = [...new Set(ids)];
   return withSystem(projectId, async (tx) => {
-    const integration = await findIntegration(tx, projectId, 'meta');
+    const found = await findIntegration(tx, projectId, 'meta');
     // Nothing stored to choose from (the sign-in is gone or was cleared elsewhere): say so, so the person signs in again.
-    if (!integration) return fail('signin_expired');
+    if (!found) return fail('signin_expired');
+    const integration = await lockIntegration(tx, found);
     const tokens = await tx
       .select({ ref: integrationTokens.accountRef })
       .from(integrationTokens)
@@ -396,12 +420,7 @@ export async function metaDisconnect(
       return { pages: 0, forms: 0, unsubscribe: [] as { pageId: string; token: string }[] };
     }
     // Two disconnects (or a disconnect and a sign-in coming back) take turns on the row.
-    const [integration] = await tx
-      .select()
-      .from(integrations)
-      .where(eq(integrations.id, found.id))
-      .for('update');
-    if (!integration) throw new AppError('NOT_FOUND');
+    const integration = await lockIntegration(tx, found);
     const refs = await tx
       .select({ ref: integrationTokens.accountRef })
       .from(integrationTokens)

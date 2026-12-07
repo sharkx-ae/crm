@@ -289,19 +289,75 @@ describe('L6 S1: disconnect Meta', () => {
     ).toBe(0);
   });
 
-  it('a disconnect that races a sign-in returning cannot leave a half-connected row', async () => {
+  /**
+   * Holds the connection's row lock the way Disconnect does, starts `work` (which must wait for it), lets Disconnect's
+   * changes commit, then returns what `work` answered. Without the lock a sign-in or a save that read the old status
+   * would write over the reset ("connected" again, no forms, the Page already unsubscribed).
+   */
+  async function whileBeingTakenApart<T>(projectId: string, work: () => Promise<T>): Promise<T> {
+    await raw.query('begin');
+    try {
+      await raw.query(
+        `select id from integrations where project_id = $1 and platform = 'meta' for update`,
+        [projectId],
+      );
+      let settled = false;
+      const pending = work().finally(() => {
+        settled = true;
+      });
+      await new Promise((r) => setTimeout(r, 400));
+      expect(settled, 'it must wait for the lock').toBe(false);
+      await raw.query('delete from lead_forms where project_id = $1', [projectId]);
+      await raw.query('delete from integration_tokens where project_id = $1', [projectId]);
+      await raw.query(
+        `update integrations set status = 'not_connected', mode = 'awaiting', account_label = null, note = null
+           where project_id = $1 and platform = 'meta'`,
+        [projectId],
+      );
+      await raw.query('commit');
+      return await pending;
+    } catch (err) {
+      await raw.query('rollback').catch(() => {});
+      throw err;
+    }
+  }
+
+  it('a sign-in that returns while the connection is taken apart waits its turn and starts over', async () => {
     await connectedWith(w.a.projectId);
     stubMeta();
-    await Promise.all([disconnect(w.a.projectId), connect(w.a.projectId)]);
+    const started = await call('POST', `/projects/${w.a.projectId}/integrations/meta/connect`, {
+      projectId: w.a.projectId,
+    });
+    const state = new URL(started.json().oauthUrl as string).searchParams.get('state');
+    const res = await whileBeingTakenApart(w.a.projectId, () =>
+      call('POST', '/oauth/meta/complete', { code: 'CODE', state }),
+    );
+    expect(res.statusCode).toBe(200);
     const row = await one<{ status: string }>(
       `select status from integrations where project_id = $1 and platform = 'meta'`,
       [w.a.projectId],
     );
-    const tokens = await count('select count(*) n from integration_tokens where project_id = $1', [
-      w.a.projectId,
-    ]);
-    // Either order is fine; what must never happen is a connected row without its Page token.
-    if (row?.status !== 'not_connected') expect(tokens).toBeGreaterThan(0);
+    // A fresh sign-in on a clean row: not connected, with the list of Pages to choose from again.
+    expect(row?.status).toBe('not_connected');
+    expect(
+      await count('select count(*) n from integration_tokens where project_id = $1', [
+        w.a.projectId,
+      ]),
+    ).toBeGreaterThan(0);
+    expect(
+      await count('select count(*) n from lead_forms where project_id = $1', [w.a.projectId]),
+    ).toBe(0);
+  });
+
+  it('a forms save that waits for Disconnect saves nothing and says the sign-in expired', async () => {
+    await connectedWith(w.a.projectId);
+    stubMeta();
+    const res = await whileBeingTakenApart(w.a.projectId, () => choose(w.a.projectId, [FORM]));
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    expect(res.json().error?.details?.reason).toBe('signin_expired');
+    expect(
+      await count('select count(*) n from lead_forms where project_id = $1', [w.a.projectId]),
+    ).toBe(0);
   });
 
   it('never writes a token, a Page id or a name to the log', async () => {
