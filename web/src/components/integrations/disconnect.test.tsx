@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import integrations from '../../../messages/en/integrations.json';
+import type { HealthState } from '../../contracts/common.ts';
+import type { HubCard } from '../../contracts/hub.ts';
+import { renderIntl } from '../../test/render.tsx';
+import { ProjectProvider } from '../shell/project-context.tsx';
+import { ToastProvider } from '../ui/toast.tsx';
+import { HubGrid } from './hub-grid.tsx';
+
+// L6 S1: the Disconnect button and its confirm dialog (docs/specs/L6-meta-disconnect-and-connect-flow.md).
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/i18n/navigation.ts', () => ({
+  useRouter: () => ({ refresh, replace: vi.fn() }),
+  usePathname: () => '/p/x/integrations',
+}));
+vi.mock('../../lib/actions/hub.ts', () => ({
+  startConnect: vi.fn(),
+  listChoices: vi.fn(),
+  readGoogleWebhook: vi.fn(),
+  listConnectedForms: vi.fn(),
+  saveChoices: vi.fn(),
+  disconnectIntegration: vi.fn(),
+}));
+vi.mock('../../lib/actions/leads.ts', () => ({ saveFormMapping: vi.fn() }));
+
+const P = '11111111-1111-4111-8111-111111111111';
+const project = {
+  id: P,
+  name: 'Falcon Properties',
+  city: 'Dubai',
+  industry: 'Real estate',
+  color: '#e70101',
+  timezone: 'Asia/Dubai',
+};
+const card = (platform: HubCard['platform'], status: HealthState): HubCard => ({
+  platform,
+  release: 'fixture',
+  status,
+  accountLabel: null,
+  lastDataAt: null,
+  note: null,
+  connectEnabled: true,
+  reasonKey: null,
+});
+const pendingKey = `sharkx:connect-pending:${P}:meta`;
+
+function show(cards: HubCard[]) {
+  renderIntl(
+    <ProjectProvider value={project}>
+      <ToastProvider>
+        <HubGrid
+          projectId={P}
+          cards={cards}
+          numbers={{ numbers: [], connect: { ready: false, limited: false } }}
+          meta={null}
+          scriptOrigin="https://app.sharkx.test"
+        />
+      </ToastProvider>
+    </ProjectProvider>,
+    { extra: { integrations } },
+  );
+}
+const itemOf = (name: string) => {
+  const item = screen.getByRole('heading', { name }).closest('li');
+  if (!item) throw new Error(`missing card for ${name}`);
+  return item;
+};
+const disconnectIn = (name: string) =>
+  within(itemOf(name)).queryByRole('button', { name: integrations.disconnect.button });
+const meta = integrations.platform.meta;
+
+async function actions() {
+  return (await import('../../lib/actions/hub.ts')) as unknown as {
+    disconnectIntegration: ReturnType<typeof vi.fn>;
+  };
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  refresh.mockClear();
+});
+
+describe('Disconnect button', () => {
+  it.each(['connected', 'needs_attention', 'broken'] as const)(
+    'shows on a %s Meta card, outlined (never the red primary)',
+    (status) => {
+      show([card('meta', status), card('google', 'connected')]);
+      const button = disconnectIn(meta);
+      expect(button).not.toBeNull();
+      expect(button?.className).not.toContain('bg-sx-red');
+    },
+  );
+
+  it('is not offered on a Meta card that is not connected, nor on connectors without a disconnect yet', () => {
+    show([card('meta', 'not_connected'), card('google', 'connected'), card('csv', 'connected')]);
+    expect(disconnectIn(meta)).toBeNull();
+    expect(disconnectIn(integrations.platform.google)).toBeNull();
+    expect(disconnectIn(integrations.platform.csv)).toBeNull();
+  });
+
+  it('shows on a card whose setup was not finished, next to Continue', async () => {
+    window.localStorage.setItem(pendingKey, String(Date.now()));
+    show([card('meta', 'not_connected')]);
+    await waitFor(() => expect(disconnectIn(meta)).not.toBeNull());
+    expect(
+      within(itemOf(meta)).getByRole('button', { name: integrations.hub.continue }),
+    ).toBeTruthy();
+  });
+
+  it('leaves exactly one red button on the card', () => {
+    show([card('meta', 'not_connected')]);
+    const red = within(itemOf(meta))
+      .getAllByRole('button')
+      .filter((b) => b.className.includes('bg-sx-red'));
+    expect(red).toHaveLength(1);
+  });
+});
+
+describe('the confirm dialog', () => {
+  const open = () => {
+    show([card('meta', 'connected')]);
+    fireEvent.click(disconnectIn(meta) as HTMLElement);
+    return screen.findByRole('dialog');
+  };
+
+  it('says what is removed, what stays, and that the client can connect again', async () => {
+    const dialog = await open();
+    expect(
+      within(dialog).getByText(integrations.disconnect.title.replace('{platform}', meta)),
+    ).toBeTruthy();
+    expect(within(dialog).getByText(integrations.disconnect.removes)).toBeTruthy();
+    expect(within(dialog).getByText(integrations.disconnect.stays)).toBeTruthy();
+    expect(within(dialog).getByText(integrations.disconnect.after)).toBeTruthy();
+  });
+
+  it('has Cancel in focus, both buttons outlined, and Cancel changes nothing', async () => {
+    const { disconnectIntegration } = await actions();
+    const dialog = await open();
+    const cancel = within(dialog).getByRole('button', { name: integrations.disconnect.cancel });
+    const confirm = within(dialog).getByRole('button', { name: integrations.disconnect.confirm });
+    expect(document.activeElement).toBe(cancel);
+    expect(confirm.className).not.toContain('bg-sx-red');
+    fireEvent.click(cancel);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(disconnectIntegration).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('Esc closes it and focus goes back to the Disconnect button', async () => {
+    await open();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(disconnectIn(meta)));
+  });
+
+  it('sends one request on a double click, then clears the marker, says so, and refreshes the card', async () => {
+    window.localStorage.setItem(pendingKey, String(Date.now()));
+    const { disconnectIntegration } = await actions();
+    let answer: (v: unknown) => void = () => {};
+    disconnectIntegration.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const dialog = await open();
+    const confirm = within(dialog).getByRole('button', { name: integrations.disconnect.confirm });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(disconnectIntegration).toHaveBeenCalledTimes(1);
+    expect(disconnectIntegration).toHaveBeenCalledWith({ projectId: P, platform: 'meta' });
+
+    // While it runs the dialog cannot be dismissed.
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    await act(async () => answer({ ok: true, data: { ok: true, pages: 1, forms: 2 } }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(pendingKey)).toBeNull();
+    expect(
+      await screen.findByText(integrations.disconnect.done.replace('{platform}', meta)),
+    ).toBeTruthy();
+  });
+
+  it('keeps the dialog open on a failure and says what went wrong', async () => {
+    const { disconnectIntegration } = await actions();
+    disconnectIntegration.mockResolvedValue({ ok: false, error: { code: 'FORBIDDEN' } });
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByRole('button', { name: integrations.disconnect.confirm }));
+    await waitFor(() => expect(disconnectIntegration).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: integrations.disconnect.confirm,
+        }),
+      ).toHaveProperty('disabled', false),
+    );
+    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText(/disconnected\./)).toBeNull();
+  });
+});

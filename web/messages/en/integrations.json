@@ -103,6 +103,19 @@
     "change": "Change",
     "unfinished": "Setup not finished"
   },
+  "disconnect": {
+    "button": "Disconnect",
+    "title": "Disconnect {platform}?",
+    "removesTitle": "This removes",
+    "removes": "The saved access to the client's Facebook Page, and the lead forms you chose.",
+    "staysTitle": "This stays",
+    "stays": "Every lead and contact you already received. Nothing is deleted from the CRM.",
+    "after": "New leads from that Page stop arriving here. You can connect again any time.",
+    "cancel": "Cancel",
+    "confirm": "Disconnect",
+    "working": "Disconnecting…",
+    "done": "{platform} disconnected. Your leads were kept."
+  },
   "release": {
     "live": "Live",
     "fixture": "Fixture-verified",

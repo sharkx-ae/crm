@@ -20,6 +20,7 @@ vi.mock('../../lib/actions/hub.ts', () => ({
   readGoogleWebhook: vi.fn(),
   listConnectedForms: vi.fn(),
   saveChoices: vi.fn(),
+  disconnectIntegration: vi.fn(),
 }));
 vi.mock('../../lib/actions/leads.ts', () => ({ saveFormMapping: vi.fn() }));
 
@@ -42,7 +43,18 @@ function buttonFor(name: string) {
   const heading = screen.getByRole('heading', { name });
   const item = heading.closest('li');
   if (!item) throw new Error(`missing card for ${name}`);
-  return within(item).getByRole('button');
+  // The card's main button; Disconnect (L6) is the other one on a connected Meta card.
+  const main = within(item)
+    .getAllByRole('button')
+    .filter((b) => b.textContent !== integrations.disconnect.button);
+  if (main.length !== 1) throw new Error(`expected one main button on ${name}, got ${main.length}`);
+  return main[0] as HTMLElement;
+}
+
+function disconnectButtonFor(name: string) {
+  const item = screen.getByRole('heading', { name }).closest('li');
+  if (!item) throw new Error(`missing card for ${name}`);
+  return within(item).queryByRole('button', { name: integrations.disconnect.button });
 }
 
 describe('integration hub', () => {

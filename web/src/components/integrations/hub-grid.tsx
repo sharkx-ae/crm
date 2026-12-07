@@ -15,6 +15,7 @@ import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
 import { useToast } from '../ui/toast.tsx';
+import { DisconnectDialog } from './disconnect-dialog.tsx';
 import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
 import { WaNumberList } from './wa-number-list.tsx';
 import { ConnectWizard, useIntegrationError } from './wizard.tsx';
@@ -42,6 +43,9 @@ const ORDER: HubPlatform[] = [
 const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {
   whatsapp: 'development',
 };
+
+// Connectors the api can take apart (L6). Google and TikTok join this list when their adapters get a `disconnect`.
+const DISCONNECTABLE: HubPlatform[] = ['meta'];
 
 // The connectors that work come first, then the ones behind a label; each group keeps ORDER.
 const rank = (platform: HubPlatform) => {
@@ -122,6 +126,9 @@ export function HubGrid({
   // connect starts, and a disabled button can drop focus, so it is remembered here and not read at open time.
   const opener = useRef<HTMLElement | null>(null);
   const [starting, setStarting] = useState<HubPlatform | null>(null);
+  const [disconnecting, setDisconnecting] = useState<HubPlatform | null>(null);
+  // Where focus goes when the confirm dialog closes: the Disconnect button, or after a success the card's main button.
+  const disconnectOpener = useRef<HTMLElement | null>(null);
   const shownError = useRef<string | null>(null);
   // Read what was left unfinished, and take in a sign-in that has just come back (then clean the address, so a
   // reload or a return to this tab does not repeat it).
@@ -271,8 +278,22 @@ export function HubGrid({
                     />
                   </div>
                 ) : null}
-                <div className="mt-auto flex justify-end">
+                <div className="mt-auto flex flex-wrap justify-end gap-3">
+                  {DISCONNECTABLE.includes(card.platform) &&
+                  !mask &&
+                  (card.status !== 'not_connected' || unfinished) ? (
+                    <Button
+                      disabled={starting !== null}
+                      onClick={(e) => {
+                        disconnectOpener.current = e.currentTarget;
+                        setDisconnecting(card.platform);
+                      }}
+                    >
+                      {t('disconnect.button')}
+                    </Button>
+                  ) : null}
                   <Button
+                    data-hub-primary={card.platform}
                     variant={red ? 'primary' : 'secondary'}
                     loading={starting === card.platform && !open}
                     disabled={!card.connectEnabled || Boolean(mask) || starting !== null}
@@ -290,6 +311,24 @@ export function HubGrid({
           );
         })}
       </ul>
+      {disconnecting ? (
+        <DisconnectDialog
+          projectId={projectId}
+          platform={disconnecting}
+          returnFocusTo={disconnectOpener}
+          onClose={() => setDisconnecting(null)}
+          onDisconnected={() => {
+            // The Disconnect button leaves the card now, so focus moves to the card's main button (Connect).
+            disconnectOpener.current = document.querySelector<HTMLElement>(
+              `[data-hub-primary="${disconnecting}"]`,
+            );
+            writePending(projectId, disconnecting, false);
+            setPending(readPending(projectId));
+            setDisconnecting(null);
+            router.refresh();
+          }}
+        />
+      ) : null}
       {open ? (
         <ConnectWizard
           open

@@ -6,6 +6,8 @@ import { okResponse } from '../../contracts/auth.ts';
 import { csvImportResponse, csvStartRequest } from '../../contracts/csv.ts';
 import { formSnippetResponse, saveOriginsRequest } from '../../contracts/forms.ts';
 import {
+  disconnectRequest,
+  disconnectResponse,
   googleWebhookResponse,
   leadFormsResponse,
   listChoicesResponse,
@@ -143,4 +145,16 @@ export const readGoogleWebhook = defineAction(
   { input: z.object({ projectId: z.uuid() }), action: manage },
   async ({ input }) =>
     apiCall(googleWebhookResponse, `/projects/${input.projectId}/integrations/google/webhook`),
+);
+
+// L6: take a connection apart (Meta first). The api re-checks `integration.manage` and the client's own project, does it
+// in one transaction and writes the one audit row. Leads and contacts are never touched.
+export const disconnectIntegration = defineAction(
+  { input: disconnectRequest, action: manage },
+  async ({ input }) =>
+    apiCall(
+      disconnectResponse,
+      `/projects/${input.projectId}/integrations/${input.platform}/disconnect`,
+      { method: 'POST', body: { projectId: input.projectId } },
+    ),
 );
