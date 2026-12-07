@@ -99,6 +99,8 @@ export const choice = z.object({
   id: text,
   label: text,
   kind: z.enum(['account', 'page', 'form', 'number']),
+  // L6: already stored for this connection (the chosen Page, the forms saved so far). Absent means false.
+  saved: z.boolean().optional(),
 });
 
 export type IngestLeadInput = z.infer<typeof ingestLeadInput>;

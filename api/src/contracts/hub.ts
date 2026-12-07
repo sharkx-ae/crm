@@ -90,7 +90,12 @@ export const disconnectResponse = z.object({
 });
 
 export const listChoicesQuery = z.object({ projectId: z.uuid() });
-export const listChoicesResponse = z.object({ choices: z.array(choice) });
+// L6: `stage` says which list the person is choosing from: the account (Meta Page) or, once one is saved, its forms.
+// A connected Page with no forms is still the forms stage. Absent for connectors that do not say (the UI then guesses as before).
+export const listChoicesResponse = z.object({
+  choices: z.array(choice),
+  stage: z.enum(['account', 'forms']).optional(),
+});
 export const saveChoicesRequest = z.object({
   projectId: z.uuid(),
   ids: z.array(z.string().min(1).max(64)).max(50),
