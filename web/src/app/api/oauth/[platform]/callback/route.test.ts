@@ -53,6 +53,31 @@ describe('oauth callback route', () => {
     expect(apiCall).not.toHaveBeenCalled();
   });
 
+  // L6: a return that is not the sign-in this browser last started is "expired", and never throws the person to a blank page.
+  const stateFor = (projectId: string) =>
+    `${Buffer.from(JSON.stringify({ p: projectId, u: 'u', k: 'meta', e: 1 })).toString('base64url')}.sig`;
+
+  it('says the sign-in expired, on the client’s own page, when the state names one', async () => {
+    const state = stateFor(PROJECT);
+    const none = await GET(back(`code=C&state=${state}`), ctx('meta'));
+    expect(where(none).pathname).toBe(`/p/${PROJECT}/integrations`);
+    expect(where(none).search).toBe('?error=signin_expired');
+    // A newer sign-in in another tab: its cookie stays, so that tab can still finish.
+    jar.value = stateFor('22222222-2222-4222-8222-222222222222');
+    const other = await GET(back(`code=C&state=${state}`), ctx('meta'));
+    expect(where(other).search).toBe('?error=signin_expired');
+    expect(jar.deleted).toBe(false);
+    expect(apiCall).not.toHaveBeenCalled();
+  });
+
+  it('never lands anywhere but its own origin, whatever the state claims', async () => {
+    const evil = `${Buffer.from(JSON.stringify({ p: '../../evil', e: 1 })).toString('base64url')}.sig`;
+    const res = await GET(back(`code=C&state=${evil}`), ctx('meta'));
+    expect(where(res).origin).toBe('http://localhost:3000');
+    expect(where(res).pathname).toBe('/clients');
+    expect(where(res).search).toBe('?error=denied');
+  });
+
   it('carries the api reason back as ?error= and never leaves the app origin', async () => {
     jar.value = 's.s';
     vi.mocked(apiCall).mockResolvedValue({

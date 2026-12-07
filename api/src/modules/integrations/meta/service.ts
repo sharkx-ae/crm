@@ -4,7 +4,7 @@ import type { Choice } from '../../../contracts/functions.ts';
 import { can } from '../../../contracts/session.ts';
 import { AppError } from '../../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../../lib/http/route.ts';
-import { emitChange, withSystem } from '../../../lib/tenant/index.ts';
+import { emitChange, type Tx, withSystem } from '../../../lib/tenant/index.ts';
 import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
 import { ingestLead } from '../../leads/index.ts';
@@ -21,7 +21,13 @@ import {
   redirectUriOf,
 } from '../connect/config.ts';
 import { signState, verifyState } from '../connect/state.ts';
-import { ensureIntegration, findIntegration, getToken, putToken } from '../connect/store.ts';
+import {
+  ensureIntegration,
+  findIntegration,
+  getToken,
+  type IntegrationRow,
+  putToken,
+} from '../connect/store.ts';
 import { integrations, integrationTokens } from '../hub/schema.ts';
 import {
   exchangeLoginCode,
@@ -34,6 +40,7 @@ import {
   retrieveLead,
   subscribePage,
   tokenExpiry,
+  unsubscribePage,
 } from './graph.ts';
 
 // F5 · Meta Lead Ads: connect (OAuth), Page and form choice, and the leadgen processor. See docs/specs/F5-F6-technical-plan.md.
@@ -43,6 +50,31 @@ const fail = (reason: ConnectReason): never => {
   throw new AppError(reason === 'form_taken' ? 'CONFLICT' : 'INTEGRATION_ERROR', {
     details: { reason },
   });
+};
+
+/**
+ * Why Graph refused a Page call, in the person's words: the token is dead (190) so they must sign in again; the person
+ * is not an admin of the Page (200, 10); anything else is Facebook's own trouble and worth a retry (L6).
+ */
+const graphReason = (err: GraphError): ConnectReason =>
+  err.kind === 'rejected' && err.code === 190
+    ? 'page_access_lost'
+    : err.kind === 'rejected' && (err.code === 200 || err.code === 10)
+      ? 'page_role_missing'
+      : 'graph_unavailable';
+
+/**
+ * Takes the connection's row lock and returns the row as it is once the lock is ours. A returning sign-in, a Page or
+ * forms save and Disconnect all change this connection, so they take turns here: one that waited sees what the other
+ * left, and never writes over it with a status it read before (L6).
+ */
+const lockIntegration = async (tx: Tx, row: IntegrationRow): Promise<IntegrationRow> => {
+  const [fresh] = await tx
+    .select()
+    .from(integrations)
+    .where(eq(integrations.id, row.id))
+    .for('update');
+  return fresh ?? row;
 };
 
 const gcOf = (cfg: ConnectConfig): GraphConfig => {
@@ -111,7 +143,10 @@ export async function metaCallback(
     const expiry = await tokenExpiry(gc, userToken);
 
     const outcome = await withSystem(projectId, async (tx) => {
-      const integration = await ensureIntegration(tx, projectId, 'meta', 'fixture');
+      const integration = await lockIntegration(
+        tx,
+        await ensureIntegration(tx, projectId, 'meta', 'fixture'),
+      );
       // Reconnect = the Page was already chosen. Before that, a second sign-in simply starts over with the new list.
       const reconnect = integration.status !== 'not_connected';
       const have = await tx
@@ -160,16 +195,29 @@ export async function metaCallback(
 
 // ---- 2. choices -----------------------------------------------------------------------------------------------------
 
-/** Pages the person can pick; once a Page is chosen, also its active lead forms. */
+/**
+ * Pages the person can pick; once a Page is chosen, also its active lead forms. `stage` says which list is being
+ * chosen from (a connected Page with no forms is still the forms stage); `saved` marks what is already stored, so Back
+ * shows the person's earlier choices instead of an empty list (L6).
+ */
 export async function metaChoices(
   projectId: string,
   cfg: ConnectConfig,
-): Promise<{ choices: Choice[] }> {
+): Promise<{ choices: Choice[]; stage: 'account' | 'forms' }> {
   const gc = gcOf(cfg);
   const ring = cfg.ring as NonNullable<ConnectConfig['ring']>;
   return withSystem(projectId, async (tx) => {
     const integration = await findIntegration(tx, projectId, 'meta');
-    if (!integration) return { choices: [] };
+    if (!integration) return { choices: [], stage: 'account' as const };
+    const chosen = integration.status !== 'not_connected';
+    const storedForms = new Set(
+      (
+        await tx
+          .select({ id: leadForms.externalFormId })
+          .from(leadForms)
+          .where(eq(leadForms.integrationId, integration.id))
+      ).map((f) => f.id),
+    );
     const rows = await tx
       .select({ ref: integrationTokens.accountRef })
       .from(integrationTokens)
@@ -183,19 +231,29 @@ export async function metaChoices(
       });
       if (!tok) continue;
       const page = openPage(tok.value);
-      choices.push({ id: r.ref, label: page.name, kind: 'page' });
-      if (integration.status !== 'not_connected') {
+      choices.push({
+        id: r.ref,
+        label: page.name,
+        kind: 'page',
+        ...(chosen ? { saved: true } : {}),
+      });
+      if (chosen) {
         try {
           for (const f of await listLeadForms(gc, page.token, r.ref)) {
-            choices.push({ id: f.id, label: f.name, kind: 'form' });
+            choices.push({
+              id: f.id,
+              label: f.name,
+              kind: 'form',
+              ...(storedForms.has(f.id) ? { saved: true } : {}),
+            });
           }
         } catch (err) {
-          if (err instanceof GraphError) return fail('graph_unavailable');
+          if (err instanceof GraphError) return fail(graphReason(err));
           throw err;
         }
       }
     }
-    return { choices };
+    return { choices, stage: chosen ? ('forms' as const) : ('account' as const) };
   });
 }
 
@@ -222,8 +280,10 @@ export async function metaSaveChoices(
   const ring = cfg.ring as NonNullable<ConnectConfig['ring']>;
   const unique = [...new Set(ids)];
   return withSystem(projectId, async (tx) => {
-    const integration = await findIntegration(tx, projectId, 'meta');
-    if (!integration) throw new AppError('NOT_FOUND');
+    const found = await findIntegration(tx, projectId, 'meta');
+    // Nothing stored to choose from (the sign-in is gone or was cleared elsewhere): say so, so the person signs in again.
+    if (!found) return fail('signin_expired');
+    const integration = await lockIntegration(tx, found);
     const tokens = await tx
       .select({ ref: integrationTokens.accountRef })
       .from(integrationTokens)
@@ -231,6 +291,7 @@ export async function metaSaveChoices(
 
     if (integration.status === 'not_connected') {
       const pageId = unique[0];
+      if (tokens.length === 0) return fail('signin_expired');
       if (unique.length !== 1 || !pageId || !tokens.some((t) => t.ref === pageId)) {
         throw new AppError('VALIDATION', { details: { reason: 'choose_one_page' } });
       }
@@ -246,9 +307,7 @@ export async function metaSaveChoices(
         subscribed = await subscribePage(gc, page.token, pageId);
       } catch (err) {
         if (!(err instanceof GraphError)) throw err;
-        if (err.kind === 'rejected' && (err.code === 200 || err.code === 10))
-          return fail('page_role_missing');
-        return fail('graph_unavailable');
+        return fail(graphReason(err));
       }
       if (!subscribed) return fail('subscribe_failed');
       await tx
@@ -276,7 +335,7 @@ export async function metaSaveChoices(
     }
 
     const pageId = tokens[0]?.ref;
-    if (!pageId || tokens.length !== 1) throw new AppError('NOT_FOUND');
+    if (!pageId || tokens.length !== 1) return fail('signin_expired');
     const tok = await getToken(tx, ring, {
       projectId,
       integrationId: integration.id,
@@ -288,7 +347,7 @@ export async function metaSaveChoices(
     try {
       available = await listLeadForms(gc, page.token, pageId);
     } catch (err) {
-      if (err instanceof GraphError) return fail('graph_unavailable');
+      if (err instanceof GraphError) return fail(graphReason(err));
       throw err;
     }
     const chosen = available.filter((f) => unique.includes(f.id));
@@ -330,6 +389,101 @@ export async function metaSaveChoices(
     });
     await emitChange(tx, 'health', projectId, integration.id);
   });
+}
+
+// ---- 2b. disconnect (L6) --------------------------------------------------------------------------------------------
+
+/**
+ * Takes the connection apart. One transaction removes the stored Page tokens and the chosen forms and puts the row back
+ * to "not connected"; then, only after it has committed, Meta is asked (best effort) to stop sending the Page's leads.
+ * Leads, contacts and conversations are never touched. Idempotent: a second call finds nothing and still answers ok.
+ * It writes exactly one audit row, counts only (no token, no Page or form name).
+ */
+export async function metaDisconnect(
+  session: ResolvedSession,
+  projectId: string,
+  cfg: ConnectConfig,
+  log: Log,
+): Promise<{ pages: number; forms: number }> {
+  const ring = cfg.ring;
+  const gc = cfg.meta && ring ? gcOf(cfg) : null;
+  const out = await withSystem(projectId, async (tx) => {
+    const found = await findIntegration(tx, projectId, 'meta');
+    if (!found) {
+      await audit(tx, {
+        actor: actorOf(session),
+        action: 'integration.disconnected',
+        projectId,
+        entity: 'integration',
+        meta: { platform: 'meta', pages: 0, forms: 0 },
+      });
+      return { pages: 0, forms: 0, unsubscribe: [] as { pageId: string; token: string }[] };
+    }
+    // Two disconnects (or a disconnect and a sign-in coming back) take turns on the row.
+    const integration = await lockIntegration(tx, found);
+    const refs = await tx
+      .select({ ref: integrationTokens.accountRef })
+      .from(integrationTokens)
+      .where(eq(integrationTokens.integrationId, integration.id));
+    // A Page is subscribed only once it was chosen (status moves off not_connected); before that the tokens are just
+    // the list the person could pick from, and unsubscribing them would touch Pages this CRM never subscribed.
+    const unsubscribe: { pageId: string; token: string }[] = [];
+    if (integration.status !== 'not_connected' && ring) {
+      for (const r of refs) {
+        try {
+          const tok = await getToken(tx, ring, {
+            projectId,
+            integrationId: integration.id,
+            accountRef: r.ref,
+          });
+          if (tok) unsubscribe.push({ pageId: r.ref, token: openPage(tok.value).token });
+        } catch {
+          // A token that no longer opens cannot be used to unsubscribe; the disconnect still goes ahead.
+        }
+      }
+    }
+    const removedForms = await tx
+      .delete(leadForms)
+      .where(eq(leadForms.integrationId, integration.id))
+      .returning({ id: leadForms.id });
+    await tx.delete(integrationTokens).where(eq(integrationTokens.integrationId, integration.id));
+    await tx
+      .update(integrations)
+      .set({
+        status: 'not_connected',
+        mode: 'awaiting',
+        accountLabel: null,
+        note: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(integrations.id, integration.id));
+    await audit(tx, {
+      actor: actorOf(session),
+      action: 'integration.disconnected',
+      projectId,
+      entity: 'integration',
+      entityId: integration.id,
+      meta: { platform: 'meta', pages: refs.length, forms: removedForms.length },
+    });
+    await emitChange(tx, 'health', projectId, integration.id);
+    return { pages: refs.length, forms: removedForms.length, unsubscribe };
+  });
+
+  // After the commit: Meta stops sending. A failure here must never undo or fail the disconnect, and the log carries
+  // no token, no Page id and no body.
+  if (gc) {
+    for (const p of out.unsubscribe) {
+      try {
+        await unsubscribePage(gc, p.token, p.pageId);
+      } catch {
+        log.warn(
+          { route: 'meta.disconnect', reason: 'unsubscribe_failed' },
+          'meta unsubscribe failed',
+        );
+      }
+    }
+  }
+  return { pages: out.pages, forms: out.forms };
 }
 
 // ---- 3. leadgen processing -------------------------------------------------------------------------------------------

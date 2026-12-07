@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { oauthCompleteResponse } from '../../../../../contracts/hub.ts';
 import { apiCall } from '../../../../../lib/api/client.ts';
 import { getWebEnv } from '../../../../../lib/env.ts';
-import { OAUTH_COOKIE, oauthPlatform } from '../../../../../lib/oauth-cookie.ts';
+import { OAUTH_COOKIE, oauthPlatform, projectOfState } from '../../../../../lib/oauth-cookie.ts';
 
 // F5/F6: where Facebook, Google and TikTok send the browser back. Two checks happen here that the api cannot make: the browser
 // must hold the cookie set when this same person pressed Connect (so a link sent to someone else completes nothing),
@@ -22,13 +22,22 @@ export async function GET(
 
   const jar = await cookies();
   const cookie = jar.get(OAUTH_COOKIE(platform))?.value;
-  jar.delete({ name: OAUTH_COOKIE(platform), path: '/api/oauth' });
 
   const q = request.nextUrl.searchParams;
   const state = q.get('state') ?? undefined;
   // TikTok names its authorization code `auth_code`; the others say `code`. The api only knows `code`.
   const code = q.get('code') ?? q.get('auth_code') ?? undefined;
-  if (!cookie || !state || cookie !== state) return go('/clients?error=denied');
+  if (!cookie || !state || cookie !== state) {
+    // Not the sign-in this browser last started: an old tab, a second tab that started a newer one, a link that
+    // sat past its 10 minutes, or one forwarded to someone else. Nothing is completed. The cookie is left alone when it
+    // belongs to a newer sign-in (it is still good for that tab). The person is told it expired, on their client's page
+    // when the state names one (that page checks their access), never "cancelled".
+    const project = projectOfState(state ?? cookie);
+    return go(
+      project ? `/p/${project}/integrations?error=signin_expired` : '/clients?error=denied',
+    );
+  }
+  jar.delete({ name: OAUTH_COOKIE(platform), path: '/api/oauth' }); // one use
 
   try {
     const res = await apiCall(oauthCompleteResponse, `/oauth/${platform}/complete`, {

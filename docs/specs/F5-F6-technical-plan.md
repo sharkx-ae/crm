@@ -126,7 +126,7 @@ Meta facts below are from Meta's public docs as I know them; **items marked ⚑ 
 - Page tokens sealed with AES-256-GCM through `sealToken`, aad = `integration_id:account_ref`; the keyring supports rotation (F3a). Nothing is logged.
 - **Expiry:** `debug_token` on the stored user-token data gives `expires_at` / `data_access_expires_at` ⚑. We store the earliest as `integration_tokens.expires_at`. The daily check (and `health()`, §7) marks `needs_attention` with note `expires_in_<n>_days` when ≤**5 days** remain (PRD: warned ≥5 days ahead; I use a 7-day window so the warning exists for at least 5 days of working time).
 - **One-click reconnect:** the hub Reconnect button runs `startConnect` again; the callback refreshes the tokens and keeps `lead_forms`. No data loss.
-- Disconnect is out of scope (not in the PRD).
+- Disconnect was out of scope here (not in the PRD). Meta disconnect and the smoother connect flow were added later as an Extra: see [L6](L6-meta-disconnect-and-connect-flow.md).
 **Done when:** the PRD line "Tokens encrypted; expiry warned ≥5 days ahead; one-click reconnect."
 
 ### 4.4 S4 · Dev-mode testing and fixtures (F5.4)
@@ -254,7 +254,7 @@ Transitions are bell + alert-email events by F14a (no PII: platform, client name
 
 ## 11 · Out of scope
 
-Ad spend and campaign management; Click-to-WhatsApp tags; Google Ads offline conversion import and spend data; sending conversions back (that is F11a/F11b); disconnect/delete a connection; TikTok, LinkedIn, Snapchat (F9); anything not in PRD F5/F6.
+Ad spend and campaign management; Click-to-WhatsApp tags; Google Ads offline conversion import and spend data; sending conversions back (that is F11a/F11b); delete a client's data (disconnect for Meta is L6); TikTok, LinkedIn, Snapchat (F9); anything not in PRD F5/F6.
 
 ## 12 · Things I could not confirm from the repo (⚑ summary)
 

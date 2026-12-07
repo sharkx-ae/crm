@@ -103,6 +103,19 @@
     "change": "Change",
     "unfinished": "Setup not finished"
   },
+  "disconnect": {
+    "button": "Disconnect",
+    "title": "Disconnect {platform}?",
+    "removesTitle": "This removes",
+    "removes": "The saved access to the client's Facebook Page, and the lead forms you chose.",
+    "staysTitle": "This stays",
+    "stays": "Every lead and contact you already received. Nothing is deleted from the CRM.",
+    "after": "New leads from that Page stop arriving here. You can connect again any time.",
+    "cancel": "Cancel",
+    "confirm": "Disconnect",
+    "working": "Disconnecting…",
+    "done": "{platform} disconnected. Your leads were kept."
+  },
   "release": {
     "live": "Live",
     "fixture": "Fixture-verified",
@@ -128,12 +141,14 @@
     "awaiting": "Awaiting access. Connect stays off until the platform approves SharkX.",
     "platform_role": "You need to be an admin on that platform (Facebook Page, Google Ads, or Snapchat organization) before this connection can finish.",
     "not_configured": "This connection is not set up on this environment yet. Ask the SharkX team.",
-    "denied": "Sign-in was cancelled, so nothing was connected.",
+    "denied": "Sign-in was cancelled, so nothing was connected. Select Connect to try again.",
     "code_expired": "The sign-in expired before it finished. Try again.",
     "page_role_missing": "You need to be an admin of that Facebook Page to connect it. Ask the Page owner to add you, then try again.",
     "no_pages": "That Facebook account does not manage any Page. Sign in again with the account that manages the client's Page.",
     "subscribe_failed": "Facebook did not accept the Page. Wait a minute, then try again.",
-    "form_taken": "That form is already connected to another client.",
+    "form_taken": "That form is already connected to another client. Ask whoever manages it to disconnect it there, or contact SharkX support.",
+    "signin_expired": "Your sign-in has expired. Sign in again to carry on.",
+    "page_access_lost": "Facebook no longer lets SharkX use this Page. Sign in again to give access back.",
     "graph_unavailable": "Facebook is not responding right now. Nothing was changed. Try again in a minute.",
     "invalid_customer": "A Google Ads customer ID has 10 digits, for example 123-456-7890.",
     "google_unavailable": "Google is not responding right now. Nothing was changed. Try again in a minute.",
@@ -255,7 +270,7 @@
       "meta": "Sign in with the Facebook account that manages the client's Page. SharkX only reads the leads of the forms you choose.",
       "google": "Sign in with the Google account that manages the client's Google Ads. Google then sends each lead to a link you set up next.",
       "button": "Continue to {platform}",
-      "expired": "This sign-in link has expired. Close this window and select Connect again.",
+      "expired": "This sign-in has expired. Continue to start a fresh one.",
       "tiktok": "Sign in with the TikTok account that manages the client's TikTok ad account. SharkX only reads the leads of the forms you choose.",
       "linkedin": "Sign in with the LinkedIn account that manages the client's LinkedIn ad account. SharkX only reads the leads of the forms you choose, and new leads arrive about every 15 minutes.",
       "snapchat": "Sign in with the Snapchat account that is an Organization Admin of the client's Snapchat ad account. SharkX only reads the leads of the forms you choose, and new leads arrive about every 15 minutes."
@@ -290,6 +305,10 @@
     "skip": "Skip for now",
     "retry": "Try again",
     "checkAgain": "Check again",
+    "pageLocked": "This Page is already saved. To use a different Page, disconnect this connection and connect again.",
+    "continueWithPage": "Continue with this Page",
+    "signInAgain": "Sign in again",
+    "alreadyConnected": "Already connected",
     "needPage": "Choose a Page to continue.",
     "needForm": "Choose at least one form to continue.",
     "selectAll": "Select all ({n})",
@@ -308,7 +327,6 @@
       "loadFields": "We could not load the forms to check.",
       "saveFields": "We could not save the fields for {form}."
     },
-    "signedIn": "Signed in. Select Continue on the card to finish setting up.",
     "tiktok": {
       "accounts": "Choose the TikTok ad account",
       "noAccounts": "TikTok did not share any ad account.",
@@ -368,6 +386,7 @@
     "webhook_off": "TikTok did not accept the live lead link, so new leads arrive every 15 minutes instead of at once.",
     "tiktok_access": "TikTok no longer accepts this connection. Select Reconnect to sign in again.",
     "linkedin_access": "LinkedIn no longer accepts this connection. Select Reconnect to sign in again.",
-    "snapchat_access": "Snapchat no longer accepts this connection. Select Reconnect to sign in again."
+    "snapchat_access": "Snapchat no longer accepts this connection. Select Reconnect to sign in again.",
+    "page_access": "Facebook no longer accepts this connection. Select Reconnect to sign in again."
   }
 }

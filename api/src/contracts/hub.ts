@@ -81,8 +81,21 @@ export const oauthCompleteResponse = z.object({
   reason: z.string().nullable(),
 });
 
+// L6: take a connection apart. The platform comes from the path; counts only, never a token or a name.
+export const disconnectRequest = z.object({ projectId: z.uuid(), platform: hubPlatform });
+export const disconnectResponse = z.object({
+  ok: z.literal(true),
+  pages: z.number().int().min(0),
+  forms: z.number().int().min(0),
+});
+
 export const listChoicesQuery = z.object({ projectId: z.uuid() });
-export const listChoicesResponse = z.object({ choices: z.array(choice) });
+// L6: `stage` says which list the person is choosing from: the account (Meta Page) or, once one is saved, its forms.
+// A connected Page with no forms is still the forms stage. Absent for connectors that do not say (the UI then guesses as before).
+export const listChoicesResponse = z.object({
+  choices: z.array(choice),
+  stage: z.enum(['account', 'forms']).optional(),
+});
 export const saveChoicesRequest = z.object({
   projectId: z.uuid(),
   ids: z.array(z.string().min(1).max(64)).max(50),
@@ -101,4 +114,6 @@ export type StartConnectResponse = z.infer<typeof startConnectResponse>;
 export type ListChoicesResponse = z.infer<typeof listChoicesResponse>;
 export type LeadFormsResponse = z.infer<typeof leadFormsResponse>;
 export type GoogleWebhookResponse = z.infer<typeof googleWebhookResponse>;
+export type DisconnectRequest = z.infer<typeof disconnectRequest>;
+export type DisconnectResponse = z.infer<typeof disconnectResponse>;
 export type SaveChoicesRequest = z.infer<typeof saveChoicesRequest>;

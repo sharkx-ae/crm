@@ -16,7 +16,7 @@ import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
 import { assertCan } from '../../leads/index.ts';
 import { projects } from '../../projects/schema.ts';
-import type { Configured, LeadAdapter } from '../_shared/adapter.ts';
+import type { AdapterLog, Configured, LeadAdapter } from '../_shared/adapter.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { startCsv } from '../csv/service.ts';
 import { startWebsite } from '../website/service.ts';
@@ -210,4 +210,22 @@ export async function saveChoices(
   const save = adapterByPlatform.get(platform)?.saveChoices;
   if (!save) throw new AppError('VALIDATION', { details: { reason: 'no_select_step' } });
   return save(session, projectId, ids, cfg);
+}
+
+/**
+ * L6: take a connection apart. The adapter does the work in one transaction and writes the one audit row; a platform
+ * without a `disconnect` slot answers a validation error (the web app never offers the button for those).
+ */
+export async function disconnect(
+  session: ResolvedSession,
+  projectId: string,
+  platform: HubPlatform,
+  cfg: ConnectConfig,
+  log: AdapterLog,
+): Promise<{ ok: true; pages: number; forms: number }> {
+  assertCan(session, 'integration.manage', projectId);
+  const run = adapterByPlatform.get(platform)?.disconnect;
+  if (!run) throw new AppError('VALIDATION', { details: { reason: 'no_disconnect' } });
+  const counts = await run(session, projectId, cfg, log);
+  return { ok: true, ...counts };
 }

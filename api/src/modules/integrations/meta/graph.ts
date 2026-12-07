@@ -156,6 +156,17 @@ export async function subscribePage(
   return out.success;
 }
 
+/** L6: stops Meta sending this Page's leads to our webhook. Idempotent: a Page that is not subscribed answers success. */
+export async function unsubscribePage(
+  c: GraphConfig,
+  pageToken: string,
+  pageId: string,
+): Promise<boolean> {
+  const url = withToken(c, pageToken, `${encodeURIComponent(pageId)}/subscribed_apps`, {});
+  const out = await call(successResponse, url, { method: 'DELETE', headers: bearer(pageToken) });
+  return out.success;
+}
+
 const leadResponse = z.object({
   id: z.string(),
   created_time: z.string().optional(),

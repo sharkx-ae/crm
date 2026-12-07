@@ -15,6 +15,7 @@ import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
 import { useToast } from '../ui/toast.tsx';
+import { DisconnectDialog } from './disconnect-dialog.tsx';
 import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
 import { WaNumberList } from './wa-number-list.tsx';
 import { ConnectWizard, useIntegrationError } from './wizard.tsx';
@@ -43,6 +44,9 @@ const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {
   whatsapp: 'development',
 };
 
+// Connectors the api can take apart (L6). Google and TikTok join this list when their adapters get a `disconnect`.
+const DISCONNECTABLE: HubPlatform[] = ['meta'];
+
 // The connectors that work come first, then the ones behind a label; each group keeps ORDER.
 const rank = (platform: HubPlatform) => {
   const i = ORDER.indexOf(platform);
@@ -59,7 +63,8 @@ const inTestMode = (card: HubCard) => card.release === 'fixture' && !MASK[card.p
 /**
  * A Meta, Google or TikTok sign-in that came back but whose setup was not finished (Page, forms or fields still to do).
  * It is remembered in this browser, per client, until the wizard reaches Done, and the card then offers Continue.
- * Nothing opens by itself: coming back to the tab must not throw a dialog at the person.
+ * Coming back from the sign-in opens the wizard at its second step by itself (the person has just asked for it). Opening
+ * the tab later, or reloading, opens nothing: the card offers Continue instead, so a dialog is never thrown at the person.
  */
 const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
 const pendingKey = (projectId: string, platform: HubPlatform) =>
@@ -102,7 +107,7 @@ export function HubGrid({
   meta: Meta | null;
   nonce?: string;
   scriptOrigin: string;
-  /** Back from Facebook, Google or TikTok sign-in: the card offers Continue (nothing opens by itself). */
+  /** Back from a sign-in: the wizard opens at its second step; closing it leaves the card offering Continue. */
   resume?: LeadSource | null;
   /** Why the sign-in did not finish (`?error=` from the callback). */
   error?: string | null;
@@ -122,15 +127,25 @@ export function HubGrid({
   // connect starts, and a disabled button can drop focus, so it is remembered here and not read at open time.
   const opener = useRef<HTMLElement | null>(null);
   const [starting, setStarting] = useState<HubPlatform | null>(null);
+  const [disconnecting, setDisconnecting] = useState<HubPlatform | null>(null);
+  // Where focus goes when the confirm dialog closes: the Disconnect button, or after a success the card's main button.
+  const disconnectOpener = useRef<HTMLElement | null>(null);
   const shownError = useRef<string | null>(null);
+  // A ref, not only state: two clicks in one tick must start one connect, and one fresh sign-in.
+  const busyStart = useRef(false);
   // Read what was left unfinished, and take in a sign-in that has just come back (then clean the address, so a
   // reload or a return to this tab does not repeat it).
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per arriving page
   useEffect(() => {
     if (resume) {
       writePending(projectId, resume, true);
-      note(t('source.signedIn'));
+      // No toast: the dialog is the answer, and a toast on top of it would take the first Esc.
       router.replace(pathname);
+      // Straight on to choosing the Page. The card's button gets the focus back when the dialog closes.
+      opener.current = document.querySelector<HTMLElement>(`[data-hub-primary="${resume}"]`);
+      setStarted(null);
+      setResumed(true);
+      setOpen(resume);
     }
     setPending(readPending(projectId));
   }, []);
@@ -144,7 +159,8 @@ export function HubGrid({
     [cards],
   );
   const begin = (platform: HubPlatform, from?: HTMLElement) => {
-    if (starting) return;
+    if (starting || busyStart.current) return;
+    busyStart.current = true;
     if (from) opener.current = from;
     // A new connect starts from the sign-in again, so an unfinished one is let go.
     writePending(projectId, platform, false);
@@ -155,6 +171,7 @@ export function HubGrid({
     setOpen(platform);
     setStarting(platform);
     void startConnect({ projectId, platform }).then((res) => {
+      busyStart.current = false;
       setStarting(null);
       if (!res.ok) {
         setOpen(null);
@@ -163,6 +180,20 @@ export function HubGrid({
       }
       setStarted(res.data);
     });
+  };
+  // A resumed dialog whose stored sign-in is gone (or that holds no sign-in link): get a fresh one and go to the platform.
+  // The unfinished marker stays; the return from the platform sets it again.
+  const signInAgain = async (platform: HubPlatform) => {
+    if (busyStart.current) return;
+    busyStart.current = true;
+    const res = await startConnect({ projectId, platform });
+    if (!res.ok) {
+      busyStart.current = false;
+      toast(res.error);
+      return;
+    }
+    if (res.data.oauthUrl) window.location.assign(res.data.oauthUrl);
+    else busyStart.current = false;
   };
   const carryOn = (platform: HubPlatform, from: HTMLElement) => {
     opener.current = from;
@@ -271,8 +302,22 @@ export function HubGrid({
                     />
                   </div>
                 ) : null}
-                <div className="mt-auto flex justify-end">
+                <div className="mt-auto flex flex-wrap justify-end gap-3">
+                  {DISCONNECTABLE.includes(card.platform) &&
+                  !mask &&
+                  (card.status !== 'not_connected' || unfinished) ? (
+                    <Button
+                      disabled={starting !== null}
+                      onClick={(e) => {
+                        disconnectOpener.current = e.currentTarget;
+                        setDisconnecting(card.platform);
+                      }}
+                    >
+                      {t('disconnect.button')}
+                    </Button>
+                  ) : null}
                   <Button
+                    data-hub-primary={card.platform}
                     variant={red ? 'primary' : 'secondary'}
                     loading={starting === card.platform && !open}
                     disabled={!card.connectEnabled || Boolean(mask) || starting !== null}
@@ -290,6 +335,24 @@ export function HubGrid({
           );
         })}
       </ul>
+      {disconnecting ? (
+        <DisconnectDialog
+          projectId={projectId}
+          platform={disconnecting}
+          returnFocusTo={disconnectOpener}
+          onClose={() => setDisconnecting(null)}
+          onDisconnected={() => {
+            // The Disconnect button leaves the card now, so focus moves to the card's main button (Connect).
+            disconnectOpener.current = document.querySelector<HTMLElement>(
+              `[data-hub-primary="${disconnecting}"]`,
+            );
+            writePending(projectId, disconnecting, false);
+            setPending(readPending(projectId));
+            setDisconnecting(null);
+            router.refresh();
+          }}
+        />
+      ) : null}
       {open ? (
         <ConnectWizard
           open
@@ -309,6 +372,7 @@ export function HubGrid({
           numbers={numbers.numbers}
           started={started}
           loading={starting === open}
+          onSignInAgain={() => signInAgain(open)}
           onFinished={() => {
             writePending(projectId, open, false);
             setPending(readPending(projectId));

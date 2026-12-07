@@ -29,6 +29,7 @@ export const knownAuditActions = [
   'integration.connect_started',
   'integration.reconnected',
   'integration.choices_saved',
+  'integration.disconnected',
   'form.key_rotated',
   'form.origins_saved',
   'csv.staged',

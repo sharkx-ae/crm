@@ -672,6 +672,21 @@ describe('client of A, every route', () => {
     });
     expect(saveUnknown.json()).toEqual(NOT_FOUND);
 
+    // L6: a client cannot take another client's connection apart, and an unknown project looks the same.
+    await expectHidden(
+      'POST /projects/:projectId/integrations/:platform/disconnect',
+      'POST',
+      `/projects/${w.b.projectId}/integrations/meta/disconnect`,
+      { projectId: w.b.projectId },
+    );
+    const disconnectUnknown = await app.inject({
+      method: 'POST',
+      url: `/projects/${UNKNOWN}/integrations/meta/disconnect`,
+      headers: asSession(token),
+      payload: { projectId: UNKNOWN },
+    });
+    expect(disconnectUnknown.json()).toEqual(NOT_FOUND);
+
     // F5/F6: the connected forms and the Google webhook link belong to one client; another client's are hidden.
     await expectHidden(
       'GET /projects/:projectId/integrations/:platform/forms',
