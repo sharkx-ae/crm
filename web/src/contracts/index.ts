@@ -5,6 +5,7 @@
 // Files here may import only `zod` and each other (relative, with .ts extension).
 export * from './audit.ts';
 export * from './auth.ts';
+export * from './automation.ts';
 export * from './common.ts';
 export * from './contacts.ts';
 export * from './conversion.ts';

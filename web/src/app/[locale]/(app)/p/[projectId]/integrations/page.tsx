@@ -7,6 +7,7 @@ import { getProject } from '../../../../../../lib/data/projects.ts';
 import { getWaNumbers } from '../../../../../../lib/data/whatsapp.ts';
 import { getMetaWebEnv, getWebEnv } from '../../../../../../lib/env.ts';
 import { guardRoute } from '../../../../../../lib/nav/guard.ts';
+import { oauthPlatform } from '../../../../../../lib/oauth-cookie.ts';
 
 // Integrations hub (F14b). Replaces the temporary WhatsApp-only page. The Facebook SDK CSP still applies on this
 // path only, because the wizard's qr step mounts WhatsAppConnect here.
@@ -37,7 +38,7 @@ export default async function IntegrationsPage({
       meta={getMetaWebEnv()}
       nonce={requestHeaders.get('x-nonce') ?? undefined}
       scriptOrigin={getWebEnv().APP_URL.replace(/\/$/, '')}
-      resume={connected === 'meta' || connected === 'google' ? connected : null}
+      resume={connected ? oauthPlatform(connected) : null}
       error={error ?? null}
     />
   );

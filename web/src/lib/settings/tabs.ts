@@ -5,5 +5,6 @@ export const SETTINGS_TABS = [
   { slug: 'qualification', labelKey: 'tab.qualification' },
   { slug: 'conversion', labelKey: 'tab.conversion' },
   { slug: 'hours', labelKey: 'tab.hours' },
+  { slug: 'automation', labelKey: 'tab.automation' },
   { slug: 'stages', labelKey: 'tab.stages' },
 ] as const;

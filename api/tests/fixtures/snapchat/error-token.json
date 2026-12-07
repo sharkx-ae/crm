@@ -1,0 +1,8 @@
+{
+  "_shape": "docs, not recorded",
+  "request_status": "ERROR",
+  "request_id": "fixture-1",
+  "debug_message": "Authentication failed",
+  "display_message": "Authentication failed",
+  "error_code": "E1002"
+}

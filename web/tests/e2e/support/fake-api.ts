@@ -5,6 +5,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { z } from 'zod';
+import { auditPage, auditQuery } from '../../../src/contracts/audit.ts';
 import {
   activeSessionResponse,
   inviteRequest,
@@ -18,8 +19,26 @@ import {
   updateMeRequest,
   userSummary,
 } from '../../../src/contracts/auth.ts';
+import {
+  type AutomationRule,
+  type AutomationSettings,
+  automationRule,
+  automationRulesResponse,
+  automationSettingsResponse,
+  createAutomationRuleRequest,
+  patchAutomationRuleRequest,
+  saveAutomationSettingsRequest,
+} from '../../../src/contracts/automation.ts';
 import type { Locale } from '../../../src/contracts/common.ts';
 import { contactProfile, contactsPage, contactsQuery } from '../../../src/contracts/contacts.ts';
+import {
+  type ConversionMappingRow,
+  conversionEventsPage,
+  conversionMappingParams,
+  conversionMappingRow,
+  conversionMappingsResponse,
+  saveConversionMappingRequest,
+} from '../../../src/contracts/conversion.ts';
 import {
   inboxChatsPage,
   inboxSummary,
@@ -38,6 +57,7 @@ import {
   markLeadResponse,
   projectScope,
 } from '../../../src/contracts/leads.ts';
+import { stagesResponse } from '../../../src/contracts/pipeline.ts';
 import {
   createProjectRequest,
   createProjectResponse,
@@ -47,19 +67,15 @@ import {
   updateProjectSettingsRequest,
 } from '../../../src/contracts/projects.ts';
 import {
-  type ConversionMappingRow,
-  conversionEventsPage,
-  conversionMappingParams,
-  conversionMappingRow,
-  conversionMappingsResponse,
-  saveConversionMappingRequest,
-} from '../../../src/contracts/conversion.ts';
-import {
   type QualificationSettings,
   qualificationResponse,
   saveQualificationRequest,
 } from '../../../src/contracts/qualification.ts';
-import { overviewResponse } from '../../../src/contracts/reports.ts';
+import {
+  overviewResponse,
+  reportsBreakdown,
+  reportsQuery,
+} from '../../../src/contracts/reports.ts';
 import {
   createTaskRequest,
   type Task,
@@ -93,6 +109,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type User = (typeof FIXTURE.users)[number];
 const fakeTasks: Task[] = [];
+/** Automation settings per client (F12). Defaults match the project columns. */
+const automations = new Map<string, AutomationSettings>();
+const DEFAULT_AUTOMATION: AutomationSettings = { roundRobin: true, firstReplyMinutes: 15 };
+const automationOf = (projectId: string) => automations.get(projectId) ?? DEFAULT_AUTOMATION;
+/** Rules per client (F12). The stub never runs them, so runCount stays 0. */
+const ruleLists = new Map<string, AutomationRule[]>();
+const rulesOf = (projectId: string) => ruleLists.get(projectId) ?? [];
+/** One stage per client so a move-stage rule has a real id. The stub does not edit the board. */
+const stageLists = new Map<
+  string,
+  { id: string; name: string; position: number; leadCount: number }[]
+>();
+const stagesOf = (projectId: string) => {
+  const existing = stageLists.get(projectId);
+  if (existing) return existing;
+  const created = [{ id: randomUUID(), name: 'New', position: 1, leadCount: 0 }];
+  stageLists.set(projectId, created);
+  return created;
+};
+
 /** Lead qualification per client: saved by the settings screen, read by the lead drawer and the mark check. */
 const DEFAULT_QUALIFICATION: QualificationSettings = {
   mqlDefinition: 'A lead who asked for a consultation.',
@@ -304,6 +340,37 @@ const server = createServer(async (req, res) => {
       ),
     });
   }
+  // Audit log (F1e). Super admin only; a manager or a client user is 403, matching `audit.read`.
+  if (route === 'GET /audit') {
+    if (session.user.role !== 'super_admin') return fail(res, 403, 'FORBIDDEN');
+    const query = auditQuery.safeParse({
+      userId: url.searchParams.get('userId') ?? undefined,
+      action: url.searchParams.get('action') ?? undefined,
+      projectId: url.searchParams.get('projectId') ?? undefined,
+      from: url.searchParams.get('from') ?? undefined,
+      to: url.searchParams.get('to') ?? undefined,
+      cursor: url.searchParams.get('cursor') ?? undefined,
+      limit: url.searchParams.get('limit') ?? undefined,
+    });
+    if (!query.success) return fail(res, 422, 'VALIDATION');
+    const q = query.data;
+    let rows = FIXTURE.audit.filter((row) => {
+      if (q.userId && row.actorId !== q.userId) return false;
+      if (q.action && row.action !== q.action) return false;
+      if (q.projectId && row.projectId !== q.projectId) return false;
+      if (q.from && row.at < q.from) return false;
+      if (q.to && row.at > q.to) return false;
+      return true;
+    });
+    rows.sort((a, b) => (a.at === b.at ? (a.id < b.id ? 1 : -1) : a.at < b.at ? 1 : -1));
+    if (q.cursor) {
+      const at = rows.findIndex((row) => row.id === q.cursor);
+      rows = at >= 0 ? rows.slice(at + 1) : [];
+    }
+    const entries = rows.slice(0, q.limit);
+    const nextCursor = rows.length > q.limit ? (entries[entries.length - 1]?.id ?? null) : null;
+    return ok(res, auditPage, { entries, nextCursor });
+  }
   if (route === 'POST /users/invite') {
     const parsed = inviteRequest.safeParse(await readJson(req));
     if (!parsed.success) return fail(res, 422, 'VALIDATION');
@@ -376,6 +443,80 @@ const server = createServer(async (req, res) => {
     const { projectId: _id, ...saved } = parsed.data;
     qualifications.set(projectId, saved);
     return ok(res, qualificationResponse, saved);
+  }
+  // Pipeline stages for the automation builder's move-stage field. Staff only.
+  const stagesRoute = /^GET \/projects\/([^/]+)\/stages$/.exec(route);
+  if (stagesRoute) {
+    const projectId = stagesRoute[1] ?? '';
+    if (session.user.role === 'client') {
+      const own = session.user.projectIds.includes(projectId);
+      return fail(res, own ? 403 : 404, own ? 'FORBIDDEN' : 'NOT_FOUND');
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    return ok(res, stagesResponse, { stages: stagesOf(projectId) });
+  }
+  // Settings → Automation rules (F12, staff). A saved rule stays at run count 0 in the stub.
+  const rulesListRoute = /^(GET|POST) \/projects\/([^/]+)\/automation\/rules$/.exec(route);
+  const rulePatchRoute = /^PATCH \/projects\/([^/]+)\/automation\/rules\/([^/]+)$/.exec(route);
+  if (rulesListRoute || rulePatchRoute) {
+    const projectId = (rulesListRoute?.[2] ?? rulePatchRoute?.[1]) || '';
+    if (session.user.role === 'client') {
+      const own = session.user.projectIds.includes(projectId);
+      return fail(res, own ? 403 : 404, own ? 'FORBIDDEN' : 'NOT_FOUND');
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    const list = rulesOf(projectId);
+    if (rulesListRoute?.[1] === 'GET') return ok(res, automationRulesResponse, { rules: list });
+    if (rulesListRoute?.[1] === 'POST') {
+      const parsed = createAutomationRuleRequest.safeParse(await readJson(req));
+      if (!parsed.success) return fail(res, 422, 'VALIDATION');
+      const saved = automationRule.parse({
+        ...parsed.data,
+        id: randomUUID(),
+        runCount: 0,
+        createdAt: new Date().toISOString(),
+      });
+      const next = [...list, saved];
+      ruleLists.set(projectId, next);
+      return ok(res, automationRule, saved);
+    }
+    const ruleId = rulePatchRoute?.[2] ?? '';
+    if (!UUID.test(ruleId)) return fail(res, 404, 'NOT_FOUND');
+    const parsed = patchAutomationRuleRequest.safeParse(await readJson(req));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    const index = list.findIndex((row) => row.id === ruleId);
+    if (index < 0) return fail(res, 404, 'NOT_FOUND');
+    const current = list[index];
+    if (!current) return fail(res, 404, 'NOT_FOUND');
+    const saved = automationRule.parse(
+      'trigger' in parsed.data
+        ? {
+            ...parsed.data,
+            id: current.id,
+            runCount: current.runCount,
+            createdAt: current.createdAt,
+          }
+        : { ...current, enabled: parsed.data.enabled },
+    );
+    const next = list.map((row) => (row.id === ruleId ? saved : row));
+    ruleLists.set(projectId, next);
+    return ok(res, automationRule, saved);
+  }
+  // Settings → Automation (F12, staff): the round-robin switch and the reply window.
+  const automationRoute = /^(GET|PATCH) \/projects\/([^/]+)\/automation$/.exec(route);
+  if (automationRoute) {
+    const projectId = automationRoute[2] ?? '';
+    if (session.user.role === 'client') {
+      const own = session.user.projectIds.includes(projectId);
+      return fail(res, own ? 403 : 404, own ? 'FORBIDDEN' : 'NOT_FOUND');
+    }
+    if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
+    if (automationRoute[1] === 'GET')
+      return ok(res, automationSettingsResponse, automationOf(projectId));
+    const parsed = saveAutomationSettingsRequest.safeParse(await readJson(req));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    automations.set(projectId, parsed.data);
+    return ok(res, automationSettingsResponse, parsed.data);
   }
   // Settings → Conversion feedback, mapping table (F11b, staff): validated with the contract, kept per client.
   const mappingRoute = /^(GET|PUT) \/projects\/([^/]+)\/conversion\/mappings(?:\/([^/]+))?$/.exec(
@@ -518,6 +659,18 @@ const server = createServer(async (req, res) => {
       ...series,
       waiting: waiting.slice(0, 5).map(clientRow),
     });
+  }
+  // Reports (F13b): Lumière's two tables per range; every other client is an empty window.
+  if (route === 'GET /reports/breakdown') {
+    const parsed = reportsQuery.safeParse(Object.fromEntries(url.searchParams));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    const denied = seeProject(parsed.data.projectId);
+    if (denied) return denied;
+    const lum = parsed.data.projectId === FIXTURE.ids.lumiere;
+    const body = lum
+      ? FIXTURE.breakdown.lumiere[parsed.data.range]
+      : FIXTURE.breakdown.empty(parsed.data.range);
+    return ok(res, reportsBreakdown, body);
   }
   if (route === 'GET /leads') {
     const parsed = leadsQuery.safeParse(Object.fromEntries(url.searchParams));

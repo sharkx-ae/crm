@@ -1,11 +1,14 @@
 import type { PgBoss } from 'pg-boss';
 import type { JobName, JobPayload } from '../contracts/jobs.ts';
 import { queuePolicies } from '../lib/queue/policy.ts';
+import { processTimer } from '../modules/automation/index.ts';
 import { csvImport } from '../modules/integrations/csv/import-job.ts';
 import { processReminder } from '../modules/tasks/index.ts';
 import { conversionSend, conversionTag } from './jobs/conversion-send.ts';
 import { conversionSweep, conversionSweepTag } from './jobs/conversion-sweep.ts';
 import { emailSend, emailTag } from './jobs/email.ts';
+import { integrationHealth } from './jobs/health.ts';
+import { leadPoll, leadPollSweep, leadPollSweepTag, leadPollTag } from './jobs/lead-poll.ts';
 import { maintenance } from './jobs/maintenance.ts';
 import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
 import { waHistorySync, waHistorySyncTag } from './jobs/wa-history-sync.ts';
@@ -27,8 +30,13 @@ export const registry: Registry = {
   'meta.sweep': { handler: metaSweep, tag: metaSweepTag },
   'conversion.send': { handler: conversionSend, tag: conversionTag }, // F11a: Meta; the Google sender is F11b
   'conversion.sweep': { handler: conversionSweep, tag: conversionSweepTag }, // F11a, cron every minute
-  'integration.health': {}, // F14a
-  'automation.timer': {}, // F9
+  'integration.health': { handler: integrationHealth }, // F14a, cron every 5 minutes
+  'lead.poll': { handler: leadPoll, tag: leadPollTag }, // F9a: polls one connected integration (TikTok; LinkedIn in F9b)
+  'lead.poll.sweep': { handler: leadPollSweep, tag: leadPollSweepTag }, // F9a, cron every 15 minutes
+  'automation.timer': {
+    handler: (data) => processTimer(data).then(() => undefined),
+    tag: (data) => data.kind,
+  }, // F12
   'task.reminder': {
     handler: (data) => processReminder(data).then(() => undefined),
     tag: () => 'reminder',

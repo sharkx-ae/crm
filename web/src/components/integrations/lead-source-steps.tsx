@@ -14,6 +14,7 @@ import {
 } from '../../lib/actions/hub.ts';
 import { saveFormMapping } from '../../lib/actions/leads.ts';
 import { cx } from '../../lib/cx.ts';
+import type { OauthPlatform } from '../../lib/oauth-cookie.ts';
 import { MappingStep } from '../mapping/mapping-step.tsx';
 import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
@@ -22,11 +23,13 @@ import { Icon } from '../ui/icons.tsx';
 import { Input } from '../ui/input.tsx';
 import { useToast } from '../ui/toast.tsx';
 
-// F5 (Meta) and F6 (Google): the steps the generic wizard renders for these two platforms.
-// Sign in → choose (a Page and its forms, or the Ads customer id plus the webhook link) → check the fields.
+// F5 (Meta), F6 (Google) and F9a (TikTok): the steps the generic wizard renders for these platforms.
+// Sign in → choose (an account and its forms, or the Ads customer id plus the webhook link) → check the fields.
 
-export type LeadSource = 'meta' | 'google';
-/** Meta's choose step has two parts: first the Page, then its forms. The wizard shows them as two stages. */
+export type LeadSource = OauthPlatform;
+/** The platforms whose choose step has two parts: first the account (a Meta Page, a TikTok ad account), then its forms. */
+type TwoPart = Exclude<LeadSource, 'google'>;
+/** Meta's and TikTok's choose step has two parts. The wizard shows them as two stages. */
 export type MetaStage = 'page' | 'forms';
 export const LEAD_SOURCE_STEPS = [
   { kind: 'oauth', labelKey: 'wizard.step.oauth' },
@@ -136,23 +139,78 @@ export function LeadSourceSelect({
   onDone: () => void;
   /** Called after every successful save, so the page behind the dialog can show the new state at once. */
   onSaved?: () => void;
-  /** Meta only: which part of the choose step is showing (the wizard's stage indicator follows it). */
+  /** Meta and TikTok: which part of the choose step is showing (the wizard's stage indicator follows it). */
   onStage?: (stage: MetaStage) => void;
 }) {
-  return platform === 'meta' ? (
-    <MetaSelect projectId={projectId} onDone={onDone} onSaved={onSaved} onStage={onStage} />
-  ) : (
+  return platform === 'google' ? (
     <GoogleSelect projectId={projectId} onError={onError} onDone={onDone} onSaved={onSaved} />
+  ) : (
+    <AccountThenForms
+      projectId={projectId}
+      platform={platform}
+      onDone={onDone}
+      onSaved={onSaved}
+      onStage={onStage}
+    />
   );
 }
 
-function MetaSelect({
+/** The words of an "ad account, then forms" platform (TikTok, LinkedIn, Snapchat): its own block under `source.<platform>`. */
+const accountWords = <P extends 'tiktok' | 'linkedin' | 'snapchat'>(p: P) =>
+  ({
+    kind: 'account',
+    heading: `source.${p}.accounts`,
+    none: `source.${p}.noAccounts`,
+    noneHint: `source.${p}.noAccountsHint`,
+    loading: `source.${p}.loadingAccounts`,
+    saved: `source.${p}.accountSaved`,
+    connect: `source.${p}.connectAccount`,
+    need: `source.${p}.needAccount`,
+    from: `source.${p}.onAccount`,
+    noForms: `source.${p}.noForms`,
+    noFormsHint: `source.${p}.noFormsHint`,
+    loadFirst: `source.${p}.error.loadAccounts`,
+    loadForms: `source.${p}.error.loadForms`,
+    saveFirst: `source.${p}.error.saveAccount`,
+    saveForms: `source.${p}.error.saveForms`,
+  }) as const;
+
+/**
+ * The words of the two-part choose step, by platform. Meta's are the original keys (unchanged); TikTok has its own under
+ * `source.tiktok`. `kind` is what the api calls the first list (`page` for Meta, `account` for a TikTok ad account).
+ */
+const WORDS = {
+  meta: {
+    kind: 'page',
+    heading: 'source.pages',
+    none: 'source.noPages',
+    noneHint: 'source.noPagesHint',
+    loading: 'source.loadingPages',
+    saved: 'source.pageSaved',
+    connect: 'source.connectPage',
+    need: 'source.needPage',
+    from: 'source.onPage',
+    noForms: 'source.noForms',
+    noFormsHint: 'source.noFormsHint',
+    loadFirst: 'source.error.loadPages',
+    loadForms: 'source.error.loadForms',
+    saveFirst: 'source.error.savePage',
+    saveForms: 'source.error.saveForms',
+  },
+  tiktok: accountWords('tiktok'),
+  linkedin: accountWords('linkedin'),
+  snapchat: accountWords('snapchat'),
+} as const satisfies Record<TwoPart, Record<string, string>>;
+
+function AccountThenForms({
   projectId,
+  platform,
   onDone,
   onSaved,
   onStage,
 }: {
   projectId: string;
+  platform: TwoPart;
   onDone: () => void;
   onSaved: (() => void) | undefined;
   onStage: ((stage: MetaStage) => void) | undefined;
@@ -167,6 +225,7 @@ function MetaSelect({
   const [problem, setProblem] = useState<Problem | null>(null);
   const stageOf = useLatest(onStage);
   const words = useLatest({ t, reason });
+  const w = WORDS[platform];
   const why = useId();
   const allBox = useRef<HTMLInputElement>(null);
 
@@ -175,12 +234,12 @@ function MetaSelect({
     async (afterPage: boolean) => {
       setProblem(null);
       setChoices(null);
-      const res = await listChoices({ projectId, platform: 'meta' });
+      const res = await listChoices({ projectId, platform });
       if (!res.ok) {
         const { t: tr, reason: why } = words.current;
         setChoices([]);
         setProblem({
-          title: tr(afterPage ? 'source.error.loadForms' : 'source.error.loadPages'),
+          title: tr(afterPage ? w.loadForms : w.loadFirst),
           detail: why(res.error),
           retry: () => void load(afterPage),
         });
@@ -189,14 +248,14 @@ function MetaSelect({
       setChoices(res.data.choices);
       setPicked([]);
     },
-    [projectId, words],
+    [projectId, platform, w, words],
   );
   useEffect(() => {
     void load(false);
   }, [load]);
 
   const forms = (choices ?? []).filter((c) => c.kind === 'form');
-  const pages = (choices ?? []).filter((c) => c.kind === 'page');
+  const pages = (choices ?? []).filter((c) => c.kind === w.kind);
   // Before a Page is chosen the api returns only Pages; after, the Page together with its forms.
   const single = !pageSaved && forms.length === 0;
   const stage: MetaStage = single ? 'page' : 'forms';
@@ -211,18 +270,18 @@ function MetaSelect({
   }, [picked, everyPicked]);
 
   if (!choices) {
-    return <Loading>{t(pageSaved ? 'source.loadingForms' : 'source.loadingPages')}</Loading>;
+    return <Loading>{t(pageSaved ? 'source.loadingForms' : w.loading)}</Loading>;
   }
   if (problem) return <ProblemNote problem={problem} />;
 
   const save = () => {
     setBusy(true);
     setProblem(null);
-    void saveChoices({ projectId, platform: 'meta', ids: picked }).then(async (res) => {
+    void saveChoices({ projectId, platform, ids: picked }).then(async (res) => {
       setBusy(false);
       if (!res.ok) {
         setProblem({
-          title: t(single ? 'source.error.savePage' : 'source.error.saveForms'),
+          title: t(single ? w.saveFirst : w.saveForms),
           detail: reason(res.error),
           retry: save,
         });
@@ -231,7 +290,7 @@ function MetaSelect({
       onSaved?.();
       // A saved Page reveals its forms; saved forms move on to the fields.
       if (single) {
-        toast(t('source.pageSaved'));
+        toast(t(w.saved));
         setPageSaved(true);
         await load(true);
       } else {
@@ -244,10 +303,10 @@ function MetaSelect({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <p className="font-label text-sx-black">{t(single ? 'source.pages' : 'source.forms')}</p>
+        <p className="font-label text-sx-black">{t(single ? w.heading : 'source.forms')}</p>
         {single || !pages[0] ? null : (
           <p className="text-label text-sx-muted">
-            {t.rich('source.onPage', {
+            {t.rich(w.from, {
               page: pages[0].label,
               b: (chunks) => <UserText>{chunks}</UserText>,
             })}
@@ -256,10 +315,8 @@ function MetaSelect({
       </div>
       {list.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-card bg-sx-shell px-4 py-4">
-          <p className="text-sx-black">{t(single ? 'source.noPages' : 'source.noForms')}</p>
-          <p className="text-label text-sx-muted">
-            {t(single ? 'source.noPagesHint' : 'source.noFormsHint')}
-          </p>
+          <p className="text-sx-black">{t(single ? w.none : w.noForms)}</p>
+          <p className="text-label text-sx-muted">{t(single ? w.noneHint : w.noFormsHint)}</p>
           <Button size="sm" icon="refresh" onClick={() => void load(!single)}>
             {t('source.checkAgain')}
           </Button>
@@ -294,7 +351,7 @@ function MetaSelect({
                 >
                   <input
                     type={single ? 'radio' : 'checkbox'}
-                    name="meta-choice"
+                    name={`${platform}-choice`}
                     className="mt-0.5 size-4 flex-none accent-sx-red"
                     checked={picked.includes(c.id)}
                     onChange={(e) =>
@@ -319,7 +376,7 @@ function MetaSelect({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           {list.length > 0 && picked.length === 0 ? (
-            <WhyOff id={why}>{t(single ? 'source.needPage' : 'source.needForm')}</WhyOff>
+            <WhyOff id={why}>{t(single ? w.need : 'source.needForm')}</WhyOff>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-3">
@@ -335,7 +392,7 @@ function MetaSelect({
             aria-describedby={picked.length === 0 ? why : undefined}
             onClick={save}
           >
-            {t(single ? 'source.connectPage' : 'source.saveContinue')}
+            {t(single ? w.connect : 'source.saveContinue')}
           </Button>
         </div>
       </div>

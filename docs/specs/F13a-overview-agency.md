@@ -5,7 +5,7 @@ Owner: B (John) · full stack (web + api + db + tests) · Days 11–11 · Releas
 Each client's health and the whole agency's workload are readable in seconds.
 
 ## Acceptance criteria
-- [ ] Overview KPIs: Leads (30 d), New today, Median first reply, MQL rate, SQL rate; leads per day; leads by source; client users also get a waiting-for-review list.
+- [ ] Overview KPIs: Leads (30 d), New today, Median first reply, MQL rate, SQL rate; leads per day; leads by source; client users also get a waiting-for-review list, placed under the charts (charts first, then the review list).
 - [ ] Definitions: MQL rate = (MQL+SQL)/leads; SQL rate = SQL/leads; first reply = first customer message → first outbound message.
 - [ ] Agency view (super admin and managers): new leads, unreplied chats, overdue follow-ups, connection health across clients.
 - [ ] Client users see the same Overview for their own client only; no agency view.

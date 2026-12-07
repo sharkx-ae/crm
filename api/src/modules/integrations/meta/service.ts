@@ -9,6 +9,9 @@ import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
 import { ingestLead } from '../../leads/index.ts';
 import { leadForms } from '../../leads/schema.ts';
+import type { AdapterLog, WebhookEvent } from '../_shared/adapter.ts';
+import { healthOfExpiry } from '../_shared/health.ts';
+import { addLeadForms, markBroken, touchLastData } from '../_shared/leads.ts';
 import {
   type CallbackResult,
   type ConnectConfig,
@@ -35,7 +38,7 @@ import {
 
 // F5 · Meta Lead Ads: connect (OAuth), Page and form choice, and the leadgen processor. See docs/specs/F5-F6-technical-plan.md.
 
-type Log = { warn(obj: Record<string, unknown>, msg: string): void };
+type Log = AdapterLog;
 const fail = (reason: ConnectReason): never => {
   throw new AppError(reason === 'form_taken' ? 'CONFLICT' : 'INTEGRATION_ERROR', {
     details: { reason },
@@ -59,22 +62,8 @@ const openPage = (raw: string): { token: string; name: string } => {
   return { token: p.t, name: p.n };
 };
 
-/** Days before expiry at which the connection asks for attention (the PRD asks for at least 5 days of warning). */
-export const EXPIRY_WARN_DAYS = 7;
-
-/** Pure: the health a token with this expiry deserves. */
-export function healthOfExpiry(
-  expiresAt: Date | null,
-  now: Date,
-): { status: 'connected' | 'needs_attention' | 'broken'; note: string | null } {
-  if (!expiresAt) return { status: 'connected', note: null };
-  const ms = expiresAt.getTime() - now.getTime();
-  if (ms <= 0) return { status: 'broken', note: 'token_expired' };
-  const days = Math.ceil(ms / 86_400_000);
-  return days <= EXPIRY_WARN_DAYS
-    ? { status: 'needs_attention', note: `expires_in_${days}_days` }
-    : { status: 'connected', note: null };
-}
+// Moved to _shared/health.ts in F9a; tests and callers keep importing them from here.
+export { EXPIRY_WARN_DAYS, healthOfExpiry } from '../_shared/health.ts';
 
 // ---- 1. connect -----------------------------------------------------------------------------------------------------
 
@@ -210,11 +199,6 @@ export async function metaChoices(
   });
 }
 
-const isUniqueViolation = (err: unknown): boolean => {
-  const e = err as { code?: string; cause?: { code?: string } } | null;
-  return e?.code === '23505' || e?.cause?.code === '23505';
-};
-
 const defaultTarget = (type: string | null): 'name' | 'email' | 'phone' | 'custom' =>
   type === 'FULL_NAME'
     ? 'name'
@@ -318,6 +302,7 @@ export async function metaSaveChoices(
       .where(inArray(leadForms.externalFormId, unique));
     if (taken.some((t) => t.integrationId !== integration.id)) return fail('form_taken');
     const have = new Set(taken.map((t) => t.id));
+    const forms: { externalFormId: string; name: string; mapping: Record<string, string> }[] = [];
     for (const f of chosen) {
       if (have.has(f.id)) continue;
       let mapping: Record<string, string> = {};
@@ -327,21 +312,13 @@ export async function metaSaveChoices(
       } catch (err) {
         if (!(err instanceof GraphError)) throw err; // questions are a convenience: the form still connects
       }
-      try {
-        await tx.transaction(async (sp) => {
-          await sp.insert(leadForms).values({
-            projectId,
-            integrationId: integration.id,
-            externalFormId: f.id,
-            name: f.name,
-            mapping,
-          });
-        });
-      } catch (err) {
-        // Another client already holds this form: the global unique key refuses it. Nothing about them is revealed.
-        if (isUniqueViolation(err)) return fail('form_taken');
-        throw err;
-      }
+      forms.push({ externalFormId: f.id, name: f.name, mapping });
+    }
+    // Another client may already hold a form: the global unique key refuses it, and nothing about them is revealed.
+    if (
+      (await addLeadForms(tx, { projectId, integrationId: integration.id, forms })) === 'form_taken'
+    ) {
+      return fail('form_taken');
     }
     await audit(tx, {
       actor: actorOf(session),
@@ -515,12 +492,7 @@ export async function processLeadgen(
           receivedAt: receivedAtOf(lead.createdTime, v.created_time),
           isTest: isTestLead(lead.fields),
         });
-        await withSystem(projectId, (tx) =>
-          tx
-            .update(integrations)
-            .set({ lastDataAt: new Date() })
-            .where(eq(integrations.id, integrationId)),
-        );
+        await touchLastData(projectId, integrationId);
         out.ingested += 1;
       } catch (err) {
         // One bad item must not hold back the others in the same delivery (or mark the row failed for good).
@@ -536,14 +508,16 @@ export async function processLeadgen(
   return out;
 }
 
-async function markBroken(projectId: string, integrationId: string, note: string): Promise<void> {
-  await withSystem(projectId, async (tx) => {
-    await tx
-      .update(integrations)
-      .set({ status: 'broken', note, updatedAt: new Date() })
-      .where(eq(integrations.id, integrationId));
-    await emitChange(tx, 'health', projectId, integrationId);
-  });
+/** The adapter's webhook entry: a Lead Ads delivery. Anything else (WhatsApp has its own processor) is not ours: null. */
+export async function metaProcessEvent(
+  event: WebhookEvent,
+  cfg: ConnectConfig,
+  log: Log,
+): Promise<{ note: string | null } | null> {
+  if (!isLeadgenPayload(event.payload)) return null;
+  const out = await processLeadgen(event.payload, cfg, log);
+  const skipped = Object.entries(out.skipped).map(([k, n]) => `${k}:${n}`);
+  return { note: skipped.length > 0 ? skipped.join(',') : null };
 }
 
 // ---- 4. health --------------------------------------------------------------------------------------------------------

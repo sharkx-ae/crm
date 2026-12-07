@@ -1,11 +1,20 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useReducer, useRef, useState, useTransition } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import type { InboxChatsPage, InboxSummary, InboxThreadPage } from '../../contracts/inbox.ts';
 import { cx } from '../../lib/cx.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { inboxPollResponse } from '../../lib/inbox/poll-schema.ts';
+import { eventsSource } from '../../lib/inbox/signal.ts';
 import { inboxReducer, inboxViewKey, initialInboxState } from '../../lib/inbox/store.ts';
 import { type InboxUrlState, inboxSearch } from '../../lib/inbox/url.ts';
 import { useInboxPoll } from '../../lib/inbox/use-inbox-poll.ts';
@@ -253,7 +262,8 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
     [applyPoll],
   );
 
-  useInboxPoll({ projectId, body, paused, post, onData });
+  const source = useMemo(() => eventsSource(), []);
+  useInboxPoll({ projectId, body, paused, post, onData, source });
 
   // Open-chat: fetch the thread immediately (RSC can lag under load; search skips the full list snapshot).
   const openFetchRef = useRef<string | null>(null);

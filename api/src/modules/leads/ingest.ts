@@ -7,6 +7,8 @@ import {
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import { emitChange, type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
+import { runRules } from '../automation/engine.ts';
+import { scheduleUnreviewed } from '../automation/timer.ts';
 import { findOrCreateContact, normaliseEmail } from '../contacts/index.ts';
 import { notifyTx } from '../notifications/index.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
@@ -46,7 +48,7 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
   const { projectId } = input;
 
   const [project] = await tx
-    .select({ id: projects.id, city: projects.city })
+    .select({ id: projects.id, city: projects.city, roundRobin: projects.roundRobin })
     .from(projects)
     .where(eq(projects.id, projectId))
     .for('update');
@@ -176,14 +178,14 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
     };
   }
 
-  // 5. New lead: first pipeline stage; round-robin owner unless it is a test lead.
+  // 5. New lead: first pipeline stage. Round-robin unless it is a test lead or the client turned it off.
   const [stage] = await tx
     .select({ id: pipelineStages.id })
     .from(pipelineStages)
     .where(eq(pipelineStages.projectId, projectId))
     .orderBy(asc(pipelineStages.position))
     .limit(1);
-  const ownerId = input.isTest ? null : await nextManager(tx, projectId);
+  const ownerId = input.isTest || !project.roundRobin ? null : await nextManager(tx, projectId);
   const receivedAt = new Date(input.receivedAt);
 
   const [lead] = await tx
@@ -247,12 +249,17 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
     // Test leads never notify (F4a S4); everyone else who works on this client hears about a new lead.
     afterCommit: input.isTest
       ? nothing
-      : () =>
-          withSystem(projectId, async (ntx) => {
+      : async () => {
+          await withSystem(projectId, async (ntx) => {
             for (const role of ['manager', 'super_admin', 'client'] as const) {
               await notifyTx(ntx, { projectId, role, kind: 'new_lead', refId: leadId });
             }
-          }),
+          });
+          // After the lead is committed. A test lead never reaches here. A merge returns earlier.
+          await runRules({ projectId, leadId, kind: 'new_lead', source: input.source });
+          // Still `new`. A later mark drops these jobs. Hours are open time, from receivedAt.
+          await scheduleUnreviewed({ projectId, leadId, since: receivedAt });
+        },
   };
 }
 

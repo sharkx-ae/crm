@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { backoffMs, jitter, pollingSource, TICK } from './signal.ts';
+import {
+  backoffMs,
+  eventsSource,
+  jitter,
+  pollingSource,
+  signalFromEvents,
+  TICK,
+} from './signal.ts';
 
 type FakeDoc = {
   visibilityState: 'visible' | 'hidden';
@@ -82,5 +89,47 @@ describe('inbox poll signal', () => {
     });
     vi.advanceTimersByTime(20_000);
     expect(seen).toEqual([]);
+  });
+});
+
+describe('events source', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('maps a message to its conversation, and a lead or a stale cursor to everything', () => {
+    expect(signalFromEvents({ changes: [{ kind: 'message', id: 'c1' }] })).toEqual({
+      conversationIds: ['c1'],
+      summary: true,
+    });
+    expect(signalFromEvents({ changes: [{ kind: 'lead', id: 'l1' }] })).toEqual(TICK);
+    expect(signalFromEvents({ changes: [{ kind: 'health', id: 'h1' }] })).toEqual(TICK);
+    expect(signalFromEvents({ refresh: true, changes: [] })).toEqual(TICK);
+    expect(signalFromEvents({ changes: [{ kind: 'task', id: 't1' }] })).toBeNull();
+    expect(signalFromEvents({ changes: [] })).toBeNull();
+  });
+
+  it('polls at 5s and signals the conversations that changed', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    vi.useFakeTimers();
+    installDom();
+    const seen: unknown[] = [];
+    const calls: (string | null)[] = [];
+    const stop = eventsSource({
+      fetchEvents: async (since) => {
+        calls.push(since);
+        if (since === null) return { cursor: '4', changes: [] };
+        return { cursor: '5', changes: [{ kind: 'message', id: 'conv-1' }] };
+      },
+    })({ projectId: 'p', paused: () => false, onSignal: (s) => seen.push(s) });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toEqual([null]);
+    expect(seen).toEqual([]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toEqual([null, '4']);
+    expect(seen).toEqual([{ conversationIds: ['conv-1'], summary: true }]);
+    stop();
   });
 });

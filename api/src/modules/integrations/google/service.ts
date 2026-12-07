@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, like, not } from 'drizzle-orm';
 import { z } from 'zod';
-import type { LeadFormsResponse } from '../../../contracts/hub.ts';
+import type { HubPlatform, LeadFormsResponse } from '../../../contracts/hub.ts';
 import { can } from '../../../contracts/session.ts';
 import { randomToken, sha256 } from '../../../lib/crypto/index.ts';
 import { AppError } from '../../../lib/errors/index.ts';
@@ -12,6 +12,9 @@ import { ingestLead } from '../../leads/index.ts';
 import { leadForms } from '../../leads/schema.ts';
 import { storeWebhook } from '../../webhooks/index.ts';
 import { webhookEvents } from '../../webhooks/schema.ts';
+import type { AdapterLog, WebhookEvent } from '../_shared/adapter.ts';
+import { healthOfExpiry, quietHealth, worstOf } from '../_shared/health.ts';
+import { addLeadForms, touchLastData } from '../_shared/leads.ts';
 import {
   type CallbackResult,
   type ConnectConfig,
@@ -22,14 +25,14 @@ import {
 } from '../connect/config.ts';
 import { signState, verifyState } from '../connect/state.ts';
 import { ensureIntegration, findIntegration, getToken, putToken } from '../connect/store.ts';
-import { integrations } from '../hub/schema.ts';
+import { integrations, integrationTokens } from '../hub/schema.ts';
 import { accountEmail, authUrl, exchangeCode, GoogleError, refreshAccessToken } from './oauth.ts';
 
 // F6 · Google lead forms: connect (OAuth), the webhook key, the receiver and the processor.
 // See docs/specs/F5-F6-technical-plan.md §5. ⚑ Payload field names follow Google's lead form webhook docs; the
 // recorded shapes are in tests/fixtures/google.
 
-type Log = { warn(obj: Record<string, unknown>, msg: string): void };
+type Log = AdapterLog;
 const fail = (reason: ConnectReason): never => {
   throw new AppError('INTEGRATION_ERROR', { details: { reason } });
 };
@@ -46,9 +49,6 @@ const KEY_REF = 'webhook-key';
 const OAUTH_REF = 'oauth';
 
 export const webhookUrl = (cfg: ConnectConfig): string => `${cfg.apiUrl}/webhooks/google`;
-
-/** Days without a lead after which a connected account asks for attention (D-G3 default). */
-export const QUIET_DAYS = 14;
 
 // ---- 1. connect -----------------------------------------------------------------------------------------------------
 
@@ -205,7 +205,7 @@ export async function googleWebhookInfo(
 export async function listConnectedForms(
   session: ResolvedSession,
   projectId: string,
-  platform: 'meta' | 'google',
+  platform: HubPlatform,
 ): Promise<LeadFormsResponse> {
   return withTenant(session, async (tx) => {
     const rows = await tx
@@ -289,11 +289,6 @@ const targetOf = (columnId: string | undefined): 'name' | 'email' | 'phone' | 'c
         ? 'phone'
         : 'custom';
 
-const isUniqueViolation = (err: unknown): boolean => {
-  const e = err as { code?: string; cause?: { code?: string } } | null;
-  return e?.code === '23505' || e?.cause?.code === '23505';
-};
-
 /** One stored delivery → one lead. The form is created on its first lead (no Ads API to list it), with a default mapping. */
 export async function processGoogleLead(event: {
   payload: unknown;
@@ -316,21 +311,19 @@ export async function processGoogleLead(event: {
     if (!integration) return null;
     const [form] = await tx.select().from(leadForms).where(eq(leadForms.externalFormId, formKey));
     if (!form) {
-      try {
-        await tx.transaction(async (sp) => {
-          await sp.insert(leadForms).values({
-            projectId,
-            integrationId: integration.id,
+      const added = await addLeadForms(tx, {
+        projectId,
+        integrationId: integration.id,
+        forms: [
+          {
             externalFormId: formKey,
             name: `Google form ${lead.form_id.slice(-4)}`,
             mapping: Object.fromEntries(columns.map((c) => [c.key, targetOf(c.id)])),
-          });
-        });
-      } catch (err) {
-        // Another client holds this id (hidden from here by RLS): permanent, so recorded and not retried.
-        if (isUniqueViolation(err)) return 'form_taken' as const;
-        throw err;
-      }
+          },
+        ],
+      });
+      // Another client holds this id (hidden from here by RLS): permanent, so recorded and not retried.
+      if (added === 'form_taken') return 'form_taken' as const;
     } else if (form.integrationId === integration.id) {
       // New questions since the last lead are added as custom answers; saved choices are never overwritten.
       const added = columns.filter((c) => !(c.key in form.mapping));
@@ -364,27 +357,75 @@ export async function processGoogleLead(event: {
     receivedAt: new Date().toISOString(),
     isTest: lead.is_test === true,
   });
-  await withSystem(projectId, (tx) =>
-    tx
-      .update(integrations)
-      .set({ lastDataAt: new Date() })
-      .where(eq(integrations.id, integrationId)),
-  );
+  await touchLastData(projectId, integrationId);
   return { ingested: true };
+}
+
+/** The adapter's webhook entry: the note for the row's `error` column. */
+export async function googleProcessEvent(event: WebhookEvent): Promise<{ note: string | null }> {
+  const out = await processGoogleLead(event);
+  return { note: out.ingested ? null : (out.reason ?? 'no_integration') };
 }
 
 // ---- 4. health --------------------------------------------------------------------------------------------------------
 
+type GoogleHealth = {
+  status: 'not_connected' | 'connected' | 'needs_attention' | 'broken';
+  note: string | null;
+};
+
+/** Database only (safe every 5 minutes). A stored `google_access` break stays until a live probe clears it. */
+async function readGoogle(
+  projectId: string,
+  integrationId: string,
+  now: Date,
+  sticky: boolean,
+): Promise<GoogleHealth> {
+  return withSystem(projectId, async (tx) => {
+    const [integration] = await tx
+      .select()
+      .from(integrations)
+      .where(eq(integrations.id, integrationId));
+    if (!integration || integration.status === 'not_connected') {
+      return { status: 'not_connected', note: null };
+    }
+    if (sticky && integration.status === 'broken' && integration.note === 'google_access') {
+      return { status: 'broken', note: 'google_access' };
+    }
+    const [tok] = await tx
+      .select({ expiresAt: integrationTokens.expiresAt })
+      .from(integrationTokens)
+      .where(eq(integrationTokens.integrationId, integrationId));
+    if (!tok) return { status: 'not_connected', note: null };
+    return worstOf<GoogleHealth>([
+      healthOfExpiry(tok.expiresAt, now),
+      quietHealth(integration.lastDataAt, integration.createdAt, now),
+    ]);
+  });
+}
+
+/** The health F14a's job writes on the 5-minute pass. No call to Google. */
 export async function googleHealth(
+  projectId: string,
+  integrationId: string,
+  _cfg: ConnectConfig,
+  now = new Date(),
+): Promise<GoogleHealth> {
+  return readGoogle(projectId, integrationId, now, true);
+}
+
+/**
+ * The token probe, about once an hour, and only in live mode. A revoked grant is `broken`; Google being down
+ * leaves the stored state. Fixture mode (Test mode) skips the probe and returns the database read.
+ */
+export async function googleRefresh(
   projectId: string,
   integrationId: string,
   cfg: ConnectConfig,
   now = new Date(),
-): Promise<{
-  status: 'not_connected' | 'connected' | 'needs_attention' | 'broken';
-  note: string | null;
-}> {
-  if (!cfg.google || !cfg.ring) return { status: 'not_connected', note: null };
+): Promise<GoogleHealth> {
+  const stored = await readGoogle(projectId, integrationId, now, true);
+  if (!cfg.google || !cfg.ring) return stored;
   const ring = cfg.ring;
   const google = cfg.google;
   const state = await withSystem(projectId, async (tx) => {
@@ -392,11 +433,11 @@ export async function googleHealth(
       .select()
       .from(integrations)
       .where(eq(integrations.id, integrationId));
-    if (!integration || integration.status === 'not_connected') return null;
+    if (integration?.mode !== 'live') return null;
     const token = await getToken(tx, ring, { projectId, integrationId, accountRef: OAUTH_REF });
-    return { integration, token };
+    return token ? { integration, token } : null;
   });
-  if (!state?.token) return { status: 'not_connected', note: null };
+  if (!state?.token) return stored;
   try {
     await refreshAccessToken(google, state.token.value);
   } catch (err) {
@@ -405,9 +446,5 @@ export async function googleHealth(
     }
     return { status: 'broken', note: 'google_access' };
   }
-  const since = state.integration.lastDataAt ?? state.integration.createdAt;
-  const quiet = now.getTime() - since.getTime() > QUIET_DAYS * 86_400_000;
-  return quiet
-    ? { status: 'needs_attention', note: `no_leads_${QUIET_DAYS}_days` }
-    : { status: 'connected', note: null };
+  return readGoogle(projectId, integrationId, now, false);
 }

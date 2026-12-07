@@ -69,7 +69,7 @@ The Facebook and Instagram lead-form connector. **Code: done and on master (28 N
 
 | Area | State |
 |---|---|
-| F5 code (OAuth connect, Page and form choice, mapping, `leadgen` processing, hub card) | Done on master. Tested on hand-built fixtures; hub badge reads "Fixture-verified" |
+| F5 code (OAuth connect, Page and form choice, mapping, `leadgen` processing, hub card) | Done on master. Tested on hand-built fixtures; hub card carries the **Test mode** ribbon (was the "Fixture-verified" chip until 2 Dec) |
 | Same Meta app as WhatsApp ("SHARKX CRM") | Yes: one app, one callback `<api>/webhooks/meta`. Lead Ads adds the **Page** webhook object and the field `leadgen` |
 | Facebook Login product | The app menu shows **Facebook Login for Business**. Risk 1: code ready, behind `META_LEAD_CONFIG_ID` |
 | Lead Ads permissions | Not added, not requested. Needed: `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement` |

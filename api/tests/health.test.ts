@@ -19,9 +19,12 @@ describe('GET /health', () => {
     expect(body).toMatchObject({
       status: 'ok',
       service: 'api',
-      checks: { db: 'ok', queue: 'ok', integrations: {} },
-      lastWebhookAt: null,
+      checks: { db: 'ok', queue: 'ok' },
     });
+    for (const state of Object.values(body.checks.integrations)) {
+      expect(['connected', 'needs_attention', 'broken']).toContain(state);
+    }
+    if (body.lastWebhookAt) expect(body.lastWebhookAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(body.version).toBeTruthy();
     await app.close();
   });

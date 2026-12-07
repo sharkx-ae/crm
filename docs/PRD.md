@@ -117,10 +117,11 @@
 - Response-time alert: no reply in N min (default 15, set per client in Automation) during business hours → notify the lead's owner (a manager; bell + email).
 - Simple rules: when (new lead from source, no reply N min, client marks status, unreviewed N h) → then (assign, notify, create task, move stage); enable/disable; run count.
 - Business hours per client drive the timers.
+- As built: a rule has one trigger and one action; rules are staff only (a client never sees Automation).
 
 ### F13
 **Reports and agency dashboard** · B · SOW: Reports, Agency workspace (8h) · Mockup: Overview, Reports, Clients home
-- Overview KPIs: Leads (30 d), New today, Median first reply, MQL rate, SQL rate; leads per day; leads by source; client users also get a waiting-for-review list.
+- Overview KPIs: Leads (30 d), New today, Median first reply, MQL rate, SQL rate; leads per day; leads by source; client users also get a waiting-for-review list, shown under the charts.
 - Reports: 7/30/90 days; performance by source **and** campaign (SQL rate per row).
 - Definitions: MQL rate = (MQL+SQL)/leads; SQL rate = SQL/leads; first reply = first customer message → first outbound message.
 - Agency view: new leads, unreplied chats, overdue follow-ups, connection health across clients (super admin and managers). Client users see Overview and Reports for their own client only, without the by-manager table.
@@ -128,7 +129,7 @@
 ### F14
 **Integrations hub and live updates** · A · SOW: Integrations hub (8h shared with F2.6) · Mockup: Integrations, Connections, bell
 - Four health states (Connected, Needs attention, Broken, Not connected) from token expiry, last data, webhook errors; checked every 5 min.
-- Per-client hub as one card per platform (authentic platform icon, health state, account, last lead); one-click Reconnect; each adapter labelled Live / Fixture-verified / Awaiting access. Client users get their own client's hub and can connect and reconnect there. Cross-client health is the connection dots on Clients home.
+- Per-client hub as one card per platform (authentic platform icon, health state, account, last lead); one-click Change / Reconnect; each adapter labelled Live or Awaiting access, and a **Test mode** ribbon on connectors that run on test data until the platform approves SharkX (Meta Lead Ads, Google). Connect and Continue are the red buttons. Client users get their own client's hub and can connect and reconnect there. Cross-client health is the connection dots on Clients home.
 - Bell: connection issues, new leads, new messages, task reminders (client users: connection issues, new leads, new messages). Polling `/api/events` ≤5 s on inbox and leads, ≤30 s elsewhere.
 - Alert emails to the alert inbox for broken connections and job failures (rate-limited, no personal data); connection issues also go to that client's users.
 
@@ -184,7 +185,7 @@
 | 18 | Native Arabic and French reviewers | F2.6 |
 
 ## Demo success criteria
-- Day 21, staging, scripted; each integration labelled Live or Fixture-verified:
+- Day 21, staging, scripted; each integration labelled Live or Test mode:
   1. Create a client project → default pipeline.
   2. Connect Meta (dev mode) → test lead appears ≤10 s with source, campaign, answers, auto-assigned.
   3. WhatsApp: customer message arrives; a message sent from the Business app appears; a new chat becomes a lead.

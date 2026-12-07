@@ -50,7 +50,7 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
       - name: Lint (Biome)
-        run: pnpm exec biome ci .
+        run: pnpm lint
       - name: Unit and DB tests (Vitest)
         run: pnpm test
       - name: Audit production dependencies
@@ -86,8 +86,8 @@ jobs:
         run: node scripts/sync-contracts.mjs --check
       - name: Typecheck
         run: pnpm typecheck
-      - name: Lint (Biome + logical CSS)
-        run: pnpm exec biome ci . && node scripts/check-logical-css.mjs
+      - name: Lint (Biome + logical CSS + hardcoded strings)
+        run: pnpm lint
       - name: Unit tests (Vitest)
         run: pnpm test
       - name: Audit production dependencies

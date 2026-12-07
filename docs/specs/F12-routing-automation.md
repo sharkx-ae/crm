@@ -5,11 +5,13 @@ Owner: B (John) · full stack (web + api + db + tests) · Days 17–17 · Releas
 Leads are routed automatically, slow replies raise alerts, and simple when/then rules run per client.
 
 ## Acceptance criteria
-- [ ] Auto-assignment (round-robin) configurable per client.
+- [x] Auto-assignment (round-robin) configurable per client.
   - Round-robin assigns **leads** to managers. It never restricts which clients a manager may open: every manager sees every client.
-- [ ] Response-time alert: no reply in N min (default 15, set per client in Automation) during business hours → notify the lead's owner (a manager; bell + email).
-- [ ] Simple rules: when (new lead from source, no reply N min, client marks status, unreviewed N h) → then (assign, notify, create task, move stage); enable/disable; run count.
-- [ ] Business hours per client drive the timers.
+- [x] Response-time alert: no reply in N min (default 15, set per client in Automation) during business hours → notify the lead's owner (a manager; bell + email).
+- [x] Simple rules: when (new lead from source, no reply N min, client marks status, unreviewed N h) → then (assign, notify, create task, move stage); enable/disable; run count.
+- [x] Business hours per client drive the timers.
+
+**Status, 5 Dec 2026:** built and covered by automated tests (api and web) and the stubbed e2e. Shipped in three tiers: the round-robin switch, the built-in no-reply alert and Settings > Automation (tier 1); the rules engine with four triggers and four actions, enable/disable and run count (tier 2); the "unreviewed N hours" trigger and the source picker with field errors in the builder (tier 3). As built, a rule has one trigger and one action. A rule that fails rolls back on its own and the next rule still runs. Round-robin assignment locks the client row, so two leads cannot take the same turn. See [the technical plan](F12-technical-plan.md#as-built).
 
 ## Data model / API / job changes
 - automation_rules (`automation.manage`); engine subscribes to lead created, message in, statusChanged.

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, type SQL, sql } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import type { Source } from '../../contracts/common.ts';
 import type { OverviewResponse } from '../../contracts/reports.ts';
 import { AppError } from '../../lib/errors/index.ts';
@@ -10,6 +10,7 @@ import { assertCan } from '../leads/access.ts';
 import { leadContactJoin, leadOwnerJoin, leadRowColumns } from '../leads/projection.ts';
 import { leads } from '../leads/schema.ts';
 import { projectOverview } from './projection.ts';
+import { reportWindow } from './window.ts';
 
 // GET /reports/overview (F13a S1–S3). Read-only aggregates in one withTenant transaction, never cached.
 // - Window: the last 30 calendar days in the client's own time zone, today included. The bounds are computed once and
@@ -27,30 +28,13 @@ type DayRow = { date: string; count: number; qualified: number; sql_count: numbe
 type SourceRow = { source: Source; count: number };
 type MedianRow = { median_s: number | null };
 
-/** CTE `b` (the client's zone and today) and `w` (this client's real leads in the window, with their local day). */
-function windowCtes(projectId: string, now: Date): SQL {
-  return sql`
-    b as (
-      select p.timezone as tz, (${now.toISOString()}::timestamptz at time zone p.timezone)::date as today
-      from projects p where p.id = ${projectId}
-    ),
-    w as (
-      select l.id, l.contact_id, l.created_at, l.status, l.source,
-        (l.created_at at time zone b.tz)::date as day
-      from leads l, b
-      where l.project_id = ${projectId} and not l.is_test
-        and l.created_at >= ((b.today - 29)::timestamp at time zone b.tz)
-        and l.created_at < ((b.today + 1)::timestamp at time zone b.tz)
-    )`;
-}
-
 export async function getOverview(
   session: ResolvedSession,
   projectId: string,
   now: Date = new Date(),
 ): Promise<OverviewResponse> {
   assertCan(session, 'report.read', projectId);
-  const ctes = windowCtes(projectId, now);
+  const ctes = reportWindow(projectId, now, 30);
 
   return withTenant(session, async (tx) => {
     // 1. Thirty zero-filled buckets, with the status counts the rates need.

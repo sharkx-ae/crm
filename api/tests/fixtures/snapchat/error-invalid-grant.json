@@ -1,0 +1,5 @@
+{
+  "_shape": "docs, not recorded",
+  "error": "invalid_grant",
+  "error_description": "refresh token revoked"
+}

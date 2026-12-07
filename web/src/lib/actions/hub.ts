@@ -19,6 +19,7 @@ import { getWebEnv } from '../env.ts';
 import {
   OAUTH_COOKIE,
   OAUTH_COOKIE_TTL_SEC,
+  OAUTH_PLATFORMS,
   oauthPlatform,
   stateOfOauthUrl,
 } from '../oauth-cookie.ts';
@@ -104,7 +105,10 @@ export const startCsvImport = defineAction(
 
 // F5/F6: the select and mapping steps of the Meta and Google wizards. The api re-checks everything (integration.manage,
 // the client's own project); a Meta or Google refusal comes back as INTEGRATION_ERROR with `details.reason`.
-const leadSource = z.object({ projectId: z.uuid(), platform: z.enum(['meta', 'google']) });
+const leadSource = z.object({
+  projectId: z.uuid(),
+  platform: z.enum(OAUTH_PLATFORMS),
+});
 const manage = (i: { projectId: string }) => ({
   action: 'integration.manage' as const,
   projectId: i.projectId,

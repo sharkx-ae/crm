@@ -29,3 +29,31 @@ export const overviewResponse = z.discriminatedUnion('view', [
 ]);
 
 export type OverviewResponse = z.infer<typeof overviewResponse>;
+
+// F13b. Last 7, 30 or 90 local calendar days. One shape for staff and client: no owner, stage,
+// notes, events, tasks or per-manager data. `campaign: null` is the "(no campaign)" bucket.
+export const reportRange = z.union([z.literal(7), z.literal(30), z.literal(90)]);
+const quality = {
+  leads: count,
+  mql: count,
+  sql: count,
+  // A row always has at least one lead, so the rate is a number. Null is the empty-window case, which has no row.
+  sqlRate: z.number().min(0).max(1),
+};
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const reportsQuery = z.object({
+  projectId: z.uuid(),
+  range: z.coerce.number().pipe(reportRange).default(30),
+});
+
+export const reportsBreakdown = z.object({
+  range: reportRange,
+  from: day,
+  to: day,
+  bySource: z.array(z.object({ source, ...quality })),
+  byCampaign: z.array(z.object({ campaign: z.string().min(1).nullable(), ...quality })),
+});
+
+export type ReportsQuery = z.infer<typeof reportsQuery>;
+export type ReportsBreakdown = z.infer<typeof reportsBreakdown>;

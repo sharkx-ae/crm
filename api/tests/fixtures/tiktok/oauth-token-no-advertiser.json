@@ -1,0 +1,7 @@
+{
+  "_shape": "docs, not recorded",
+  "code": 0,
+  "message": "OK",
+  "request_id": "FIXTURE-0002",
+  "data": { "access_token": "TTFIXTUREaccess0123456789", "scope": [4, 5, 20], "advertiser_ids": [] }
+}

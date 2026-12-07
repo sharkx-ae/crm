@@ -1,0 +1,13 @@
+{
+  "_shape": "docs, not recorded",
+  "code": 0,
+  "message": "OK",
+  "request_id": "FIXTURE-0004",
+  "data": {
+    "list": [
+      { "page_id": "7200000000000000001", "page_name": "Botox enquiry" },
+      { "page_id": "7200000000000000002", "page_name": "Fillers enquiry" }
+    ],
+    "page_info": { "page": 1, "page_size": 100, "total_number": 2, "total_page": 1 }
+  }
+}

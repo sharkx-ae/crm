@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reportsBreakdown } from '../../src/contracts/reports.ts';
 import { getPool } from '../../src/db/index.ts';
 import { setEmailTransport } from '../../src/lib/email/index.ts';
 import { routeSpecs } from '../../src/lib/http/route.ts';
+import { emitChange, withSystem } from '../../src/lib/tenant/index.ts';
 import { expectClientSafe } from '../helpers/client-safe.ts';
 import { rawClient, seedWorld, type World } from '../helpers/db.ts';
 import { asSession, buildTestApp, internal, type Mail, seedUser, signIn } from '../helpers/http.ts';
@@ -88,7 +90,36 @@ describe('client of A, every route', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).not.toContain(w.a.projectId);
     expect(res.body).not.toContain(w.b.projectId);
-    expect(res.json().checks.integrations).toEqual({});
+    for (const state of Object.values(res.json().checks.integrations as Record<string, string>)) {
+      expect(['connected', 'needs_attention', 'broken']).toContain(state);
+    }
+  });
+
+  it('GET /events returns this client only, and never a task', async () => {
+    const start = await call('GET /events', 'GET', '/events');
+    expect(start.statusCode).toBe(200);
+    const since = start.json().cursor as string;
+    const leadA = '11111111-1111-4111-8111-111111111111';
+    const taskA = '22222222-2222-4222-8222-222222222222';
+    const leadB = '33333333-3333-4333-8333-333333333333';
+    await withSystem(w.a.projectId, async (tx) => {
+      await emitChange(tx, 'lead', w.a.projectId, leadA);
+      await emitChange(tx, 'task', w.a.projectId, taskA);
+    });
+    await withSystem(w.b.projectId, async (tx) => {
+      await emitChange(tx, 'lead', w.b.projectId, leadB);
+    });
+    const res = await call('GET /events', 'GET', `/events?since=${since}`);
+    expect(res.statusCode).toBe(200);
+    const ids = res.json().changes.map((c: { id: string }) => c.id);
+    expect(ids).toContain(leadA);
+    expect(ids).not.toContain(taskA);
+    expect(ids).not.toContain(leadB);
+    expect(res.body).not.toContain(w.b.projectId);
+    for (const c of res.json().changes as { projectId: string; kind: string }[]) {
+      expect(c.projectId).toBe(w.a.projectId);
+      expect(c.kind).not.toBe('task');
+    }
   });
 
   it('GET /me and the project switcher are A only', async () => {
@@ -318,6 +349,27 @@ describe('client of A, every route', () => {
       `/reports/overview?projectId=${w.b.projectId}`,
     );
     await expectForbidden('GET /audit', 'GET', '/audit');
+  });
+
+  it('breakdown is client-safe for A and 404 for B', async () => {
+    const own = await call(
+      'GET /reports/breakdown',
+      'GET',
+      `/reports/breakdown?projectId=${w.a.projectId}&range=30`,
+    );
+    expect(own.statusCode).toBe(200);
+    const body = reportsBreakdown.parse(own.json());
+    expect(body.range).toBe(30);
+    expectClientSafe(own.body);
+    expect(own.body).not.toContain('"view"');
+    expect(own.body).not.toContain('"medianFirstReplyMin"');
+    expect(own.body).not.toContain(w.b.leadId);
+    expect(own.body).not.toContain(w.b.contactId);
+    await expectHidden(
+      'GET /reports/breakdown',
+      'GET',
+      `/reports/breakdown?projectId=${w.b.projectId}&range=7`,
+    );
   });
 
   it("WhatsApp (F3a): A's own numbers and connect work for A, B's are hidden, the Meta webhook is closed here", async () => {
@@ -648,6 +700,14 @@ describe('client of A, every route', () => {
       payload: '{}',
     });
     expect(google.statusCode).toBe(404); // Google is not configured on this app
+    touched.add('POST /webhooks/tiktok'); // F9a: trusts only its signature, and is 404 while TikTok is not configured
+    const tiktok = await app.inject({
+      method: 'POST',
+      url: '/webhooks/tiktok',
+      headers: { 'content-type': 'application/json' },
+      payload: '{}',
+    });
+    expect(tiktok.statusCode).toBe(404); // TikTok is not configured on this app
 
     await expectHidden(
       'PUT /projects/:projectId/forms/origins',
@@ -913,6 +973,47 @@ describe('client of A, every route', () => {
         url: url.replaceAll(w.b.projectId, UNKNOWN),
         headers: asSession(token),
         payload: unknownPayload,
+      });
+      expect(unknown.statusCode, key).toBe(404);
+      expect(foreign.json(), key).toEqual(unknown.json());
+    }
+  });
+
+  it('automation settings are staff-only: 403 on A, hidden on B', async () => {
+    const body = { roundRobin: false, firstReplyMinutes: 30 };
+    const rule = {
+      trigger: 'new_lead',
+      conditions: { sources: ['meta'] },
+      actions: [{ kind: 'notify' }],
+      enabled: true,
+    };
+    const routes = (id: string): [string, Method, string, object?][] => [
+      ['GET /projects/:projectId/automation', 'GET', `/projects/${id}/automation`],
+      ['PATCH /projects/:projectId/automation', 'PATCH', `/projects/${id}/automation`, body],
+      ['GET /projects/:projectId/automation/rules', 'GET', `/projects/${id}/automation/rules`],
+      [
+        'POST /projects/:projectId/automation/rules',
+        'POST',
+        `/projects/${id}/automation/rules`,
+        rule,
+      ],
+      [
+        'PATCH /projects/:projectId/automation/rules/:ruleId',
+        'PATCH',
+        `/projects/${id}/automation/rules/${UNKNOWN}`,
+        { enabled: false },
+      ],
+    ];
+    for (const [key, method, url, payload] of routes(w.a.projectId)) {
+      await expectForbidden(key, method, url, payload);
+    }
+    for (const [key, method, url, payload] of routes(w.b.projectId)) {
+      const foreign = await expectHidden(key, method, url, payload);
+      const unknown = await app.inject({
+        method,
+        url: url.replaceAll(w.b.projectId, UNKNOWN),
+        headers: asSession(token),
+        payload,
       });
       expect(unknown.statusCode, key).toBe(404);
       expect(foreign.json(), key).toEqual(unknown.json());

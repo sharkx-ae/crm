@@ -1,0 +1,39 @@
+{
+  "_shape": "docs, not recorded",
+  "code": 0,
+  "message": "OK",
+  "request_id": "FIXTURE-0009",
+  "data": {
+    "list": [
+      {
+        "lead_id": "7300000000000000001",
+        "page_id": "7200000000000000001",
+        "create_time": 1795860000,
+        "campaign_id": "7400000000000000001",
+        "campaign_name": "Botox Nov",
+        "ad_id": "7500000000000000001",
+        "is_test": false,
+        "fields": [
+          { "field_name": "Full name", "field_type": "name", "value": "Layla Mansour" },
+          { "field_name": "Email", "field_type": "email", "value": "layla@example.test" },
+          { "field_name": "Phone number", "field_type": "phone_number", "value": "+971501112233" },
+          { "field_name": "Which treatment?", "field_type": "custom", "value": "Botox" }
+        ]
+      },
+      {
+        "lead_id": "7300000000000000002",
+        "page_id": "7200000000000000001",
+        "create_time": 1795860300,
+        "campaign_id": "7400000000000000001",
+        "campaign_name": "Botox Nov",
+        "ad_id": "7500000000000000001",
+        "is_test": true,
+        "fields": [
+          { "field_name": "Full name", "field_type": "name", "value": "Test Lead" },
+          { "field_name": "Email", "field_type": "email", "value": "test@example.test" },
+          { "field_name": "Phone number", "field_type": "phone_number", "value": "+971500000000" }
+        ]
+      }
+    ]
+  }
+}

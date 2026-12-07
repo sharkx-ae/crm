@@ -51,6 +51,7 @@
     "tab": {
       "clientUsers": "Client users",
       "hours": "Business hours",
+      "automation": "Automation",
       "stages": "Stages",
       "qualification": "Lead qualification",
       "conversion": "Conversion feedback"

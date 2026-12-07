@@ -1,0 +1,54 @@
+{
+  "_shape": "docs, not recorded",
+  "request_status": "SUCCESS",
+  "leads": [
+    {
+      "sub_request_status": "SUCCESS",
+      "lead": {
+        "id": "SC-LEAD-0001",
+        "form_id": "f1000000-0000-4000-8000-000000000001",
+        "created_at": "2026-12-02T10:15:00.000Z",
+        "campaign_id": "c0000000-0000-4000-8000-000000000001",
+        "campaign_name": "Villas December",
+        "ad_id": "ab000000-0000-4000-8000-000000000001",
+        "fields": [
+          { "name": "FIRST_NAME", "value": "Omar" },
+          { "name": "LAST_NAME", "value": "Haddad" },
+          { "name": "EMAIL", "value": "omar@example.test" },
+          { "name": "PHONE_NUMBER", "value": "+971502223344" },
+          { "name": "Budget", "value": "2M AED" }
+        ]
+      }
+    },
+    {
+      "sub_request_status": "SUCCESS",
+      "lead": {
+        "id": "SC-LEAD-0002",
+        "form_id": "f1000000-0000-4000-8000-000000000001",
+        "created_at": "2026-12-02T11:15:00.000Z",
+        "is_test": true,
+        "fields": [
+          { "name": "FIRST_NAME", "value": "Test" },
+          { "name": "LAST_NAME", "value": "Lead" },
+          { "name": "EMAIL", "value": "test.lead@example.test" },
+          { "name": "PHONE_NUMBER", "value": "+971502223355" }
+        ]
+      }
+    },
+    {
+      "sub_request_status": "SUCCESS",
+      "lead": {
+        "id": "SC-LEAD-0003",
+        "form_id": "f1000000-0000-4000-8000-000000000002",
+        "created_at": "2026-12-02T12:15:00.000Z",
+        "fields": [
+          { "name": "FIRST_NAME", "value": "Mariam" },
+          { "name": "LAST_NAME", "value": "Saleh" },
+          { "name": "EMAIL", "value": "mariam@example.test" },
+          { "name": "PHONE_NUMBER", "value": "+971502223366" }
+        ]
+      }
+    }
+  ],
+  "paging": {}
+}

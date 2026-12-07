@@ -1,0 +1,27 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
+import { Tabs, TabsList, TabsPanel, TabsTrigger } from '../ui/tabs.tsx';
+
+const RANGES = ['7', '30', '90'] as const;
+export type RangeTab = (typeof RANGES)[number];
+
+/** 7 / 30 / 90. The address holds the choice, so a refresh keeps it. */
+export function RangeTabs({ value }: { value: RangeTab }) {
+  const t = useTranslations('reports.breakdown');
+  const router = useRouter();
+  const pathname = usePathname();
+  return (
+    <Tabs value={value} onValueChange={(next) => router.replace(`${pathname}?range=${next}`)}>
+      <TabsList label={t('rangeLabel')}>
+        {RANGES.map((range) => (
+          <TabsTrigger key={range} value={range}>
+            {t(`days.${range}`)}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <TabsPanel value={value}>{null}</TabsPanel>
+    </Tabs>
+  );
+}

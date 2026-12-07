@@ -1,10 +1,18 @@
 import { eq } from 'drizzle-orm';
-import { getCryptoEnv, getGoogleEnv, getMetaEnv } from '../../lib/env.ts';
+import {
+  getCryptoEnv,
+  getGoogleEnv,
+  getLinkedinEnv,
+  getMetaEnv,
+  getSnapchatEnv,
+  getTiktokEnv,
+} from '../../lib/env.ts';
 import { createLogger } from '../../lib/log/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
+import type { WebhookEvent } from '../../modules/integrations/_shared/adapter.ts';
 import type { ConnectConfig } from '../../modules/integrations/connect/config.ts';
-import { processGoogleLead } from '../../modules/integrations/google/service.ts';
-import { isLeadgenPayload, processLeadgen } from '../../modules/integrations/meta/service.ts';
+import { adapterByProvider } from '../../modules/integrations/hub/registry.ts';
+import { isLeadgenPayload } from '../../modules/integrations/meta/service.ts';
 import {
   objectHandlers,
   processWebhookRow,
@@ -15,28 +23,39 @@ import { webhookEvents } from '../../modules/webhooks/schema.ts';
 import { processWhatsappPayload } from '../../modules/whatsapp/index.ts';
 import type { JobHandler } from '../run-job.ts';
 
-// `webhook.process` (CONTRACTS §5): one dispatcher, one module per kind of delivery (F5/F6 plan §3.2).
-//   meta   + object 'page'                       → Lead Ads (F5)
+// `webhook.process` (CONTRACTS §5): one dispatcher. A delivery goes to the adapter that registered its provider
+// (`adapterByProvider`, F9a); WhatsApp is the one exception and is checked first:
 //   meta   + object 'whatsapp_business_account'  → WhatsApp (F3b): `processWebhookRow` owns the lease, the heartbeat and
 //                                                  finalising the row, so this dispatcher does not touch `processed_at`
-//   google                                       → lead forms (F6)
-// For Lead Ads and Google, `processed_at` is set only after every item succeeded. A permanent miss (a lead already deleted,
+//   any other provider                           → its adapter's `processEvent` (Meta Lead Ads, Google, TikTok...). An adapter
+//                                                  answers null for a delivery that is not its own: the row stays unprocessed.
+// For adapter deliveries, `processed_at` is set only after every item succeeded. A permanent miss (a lead already deleted,
 // a form nobody connected) is counted and recorded in `error`, never retried forever; transient trouble throws so the
 // queue retries. The log line carries the row id, a status and integer counts: never a phone number, a name or text.
 const log = createLogger('info', { service: 'worker' });
 
 registerObjectHandler('whatsapp_business_account', processWhatsappPayload);
 
-const configOfWorker = (): ConnectConfig => ({
+export const configOfWorker = (): ConnectConfig => ({
   meta: getMetaEnv(),
   google: getGoogleEnv(),
+  tiktok: getTiktokEnv(),
+  linkedin: getLinkedinEnv(),
+  snapchat: getSnapchatEnv(),
   ring: getCryptoEnv(),
   stateSecret: '',
   apiUrl: '',
   appUrl: '',
 });
 
-export type Handlers = {
+/** One provider's processor: the note for the row's `error` column, or null when the delivery is not its own. */
+export type EventHandler = (event: WebhookEvent) => Promise<{ note: string | null } | null>;
+
+/** The processors by `webhook_events.provider`. Tests inject their own. */
+export type Handlers = Map<string, EventHandler>;
+
+/** The older shape tests inject: one handler for Lead Ads payloads, one for Google. Still accepted. */
+export type LegacyHandlers = {
   leadgen: (payload: unknown) => Promise<{ note: string | null }>;
   google: (event: {
     payload: unknown;
@@ -44,19 +63,28 @@ export type Handlers = {
   }) => Promise<{ note: string | null }>;
 };
 
-const realHandlers = (): Handlers => ({
-  leadgen: async (payload) => {
-    const out = await processLeadgen(payload, configOfWorker(), {
-      warn: (o, m) => log.warn(m, o),
-    });
-    const skipped = Object.entries(out.skipped).map(([k, n]) => `${k}:${n}`);
-    return { note: skipped.length > 0 ? skipped.join(',') : null };
-  },
-  google: async (event) => {
-    const out = await processGoogleLead(event);
-    return { note: out.ingested ? null : (out.reason ?? 'no_integration') };
-  },
-});
+const fromLegacy = (h: LegacyHandlers): Handlers =>
+  new Map<string, EventHandler>([
+    ['google', (event) => h.google(event)],
+    ['meta', async (event) => (isLeadgenPayload(event.payload) ? h.leadgen(event.payload) : null)],
+  ]);
+
+const realHandlers = (): Handlers =>
+  new Map(
+    [...adapterByProvider].flatMap(([provider, adapter]) =>
+      adapter.processEvent
+        ? [
+            [
+              provider,
+              (event: WebhookEvent) =>
+                adapter.processEvent?.(event, configOfWorker(), {
+                  warn: (o, m) => log.warn(m, o),
+                }) ?? Promise.resolve(null),
+            ] as const,
+          ]
+        : [],
+    ),
+  );
 
 const isWhatsappPayload = (payload: unknown): boolean =>
   typeof payload === 'object' &&
@@ -67,10 +95,11 @@ const realWhatsapp = (id: string): Promise<RowOutcome> => processWebhookRow(id, 
 
 export const makeWebhookProcess =
   (
-    handlers: Handlers = realHandlers(),
+    handlers: Handlers | LegacyHandlers = realHandlers(),
     whatsapp: (id: string) => Promise<RowOutcome> = realWhatsapp,
   ): JobHandler<'webhook.process'> =>
   async ({ webhookEventId }) => {
+    const byProvider = handlers instanceof Map ? handlers : fromLegacy(handlers);
     const event = await withSystem(null, async (tx) => {
       const [row] = await tx
         .select()
@@ -91,11 +120,10 @@ export const makeWebhookProcess =
       return;
     }
 
-    let note: string | null;
-    if (event.provider === 'google') note = (await handlers.google(event)).note;
-    else if (event.provider === 'meta' && isLeadgenPayload(event.payload)) {
-      note = (await handlers.leadgen(event.payload)).note;
-    } else return; // an unknown delivery: left unprocessed for its owner
+    const handler = byProvider.get(event.provider);
+    const outcome = handler ? await handler(event) : null;
+    if (!outcome) return; // an unknown delivery: left unprocessed for its owner
+    const note = outcome.note;
 
     await withSystem(null, (tx) =>
       tx

@@ -1,0 +1,6 @@
+{
+  "_shape": "docs, not recorded",
+  "code": 40105,
+  "message": "Access token is incorrect or has been revoked.",
+  "request_id": "FIXTURE-E1"
+}

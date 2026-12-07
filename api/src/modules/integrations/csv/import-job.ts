@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { csvMapping } from '../../../contracts/csv.ts';
 import { withSystem } from '../../../lib/tenant/index.ts';
 import type { JobHandler } from '../../../worker/run-job.ts';
+import { scheduleUnreviewed } from '../../automation/timer.ts';
 import { normaliseEmail } from '../../contacts/index.ts';
 import { applyMapping, ingestLeadTx, normalisePhone } from '../../leads/index.ts';
 import { notes } from '../../leads/schema.ts';
@@ -11,6 +12,7 @@ import { type CsvSummary, csvImports } from './schema.ts';
 
 // One row per transaction, together with the cursor. A crash rolls both back, so a later run retries
 // that row. `ingestLeadTx` is not followed by `afterCommit`: a file must not write one bell row per lead.
+// A created lead still arms unreviewed rules, after the row commits.
 
 function nextSummary(
   summary: CsvSummary,
@@ -40,6 +42,8 @@ export const csvImport: JobHandler<'csv.import'> = async (data) => {
 
   try {
     for (;;) {
+      const receivedAt = new Date();
+      const armed: { leadId: string }[] = [];
       const finished = await withSystem(data.projectId, async (tx) => {
         const [row] = await tx
           .select()
@@ -112,8 +116,9 @@ export const csvImport: JobHandler<'csv.import'> = async (data) => {
           phone: mapped.phone,
           email: mapped.email,
           answers: mapped.custom,
-          receivedAt: new Date().toISOString(),
+          receivedAt: receivedAt.toISOString(),
         });
+        if (result.created) armed.push({ leadId: result.leadId });
         if ((result.created || result.merged) && mapped.notes.length > 0) {
           await tx.insert(notes).values({
             projectId: data.projectId,
@@ -128,6 +133,14 @@ export const csvImport: JobHandler<'csv.import'> = async (data) => {
           .where(eq(csvImports.id, row.id));
         return false;
       });
+      const created = armed[0];
+      if (created) {
+        await scheduleUnreviewed({
+          projectId: data.projectId,
+          leadId: created.leadId,
+          since: receivedAt,
+        });
+      }
       if (finished) return;
     }
   } catch (err) {

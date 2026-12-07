@@ -6,7 +6,7 @@ import type { Me } from '../../contracts/auth.ts';
 import type { LeadDetail, LeadsPage } from '../../contracts/leads.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { type LeadFilters, leadsSearch } from '../../lib/leads-url.ts';
-import { useAutoRefresh } from '../../lib/use-auto-refresh.ts';
+import { useEventsRefresh } from '../../lib/use-events-refresh.ts';
 import { useToast } from '../ui/toast.tsx';
 import { ClientMarkCell } from './client-mark-cell.tsx';
 import { ExportButton } from './export-button.tsx';
@@ -80,7 +80,7 @@ function Workspace({
       router.replace(`${pathname}${leadsSearch(filters, change, leadId)}`, { scroll: false }),
     );
 
-  useAutoRefresh({
+  useEventsRefresh({
     intervalMs: REFRESH_MS,
     paused: pending || heldByAction,
     onRefresh: () => start(() => router.refresh()),

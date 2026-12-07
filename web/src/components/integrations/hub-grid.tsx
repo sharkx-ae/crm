@@ -8,6 +8,7 @@ import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
 import { startConnect } from '../../lib/actions/hub.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
+import { OAUTH_PLATFORMS, oauthPlatform } from '../../lib/oauth-cookie.ts';
 import { SourceMark } from '../leads/source-badge.tsx';
 import { useProject } from '../shell/project-context.tsx';
 import { Button } from '../ui/button.tsx';
@@ -40,9 +41,6 @@ const ORDER: HubPlatform[] = [
 // (the website form and the CSV import) work.
 const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {
   whatsapp: 'development',
-  tiktok: 'soon',
-  linkedin: 'soon',
-  snapchat: 'soon',
 };
 
 // The connectors that work come first, then the ones behind a label; each group keeps ORDER.
@@ -59,14 +57,14 @@ const rank = (platform: HubPlatform) => {
 const inTestMode = (card: HubCard) => card.release === 'fixture' && !MASK[card.platform];
 
 /**
- * A Meta or Google sign-in that came back but whose setup was not finished (Page, forms or fields still to do).
+ * A Meta, Google or TikTok sign-in that came back but whose setup was not finished (Page, forms or fields still to do).
  * It is remembered in this browser, per client, until the wizard reaches Done, and the card then offers Continue.
  * Nothing opens by itself: coming back to the tab must not throw a dialog at the person.
  */
 const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
 const pendingKey = (projectId: string, platform: HubPlatform) =>
   `sharkx:connect-pending:${projectId}:${platform}`;
-const PENDING_PLATFORMS: HubPlatform[] = ['meta', 'google'];
+const PENDING_PLATFORMS: HubPlatform[] = [...OAUTH_PLATFORMS];
 function readPending(projectId: string): HubPlatform[] {
   try {
     return PENDING_PLATFORMS.filter((platform) => {
@@ -104,7 +102,7 @@ export function HubGrid({
   meta: Meta | null;
   nonce?: string;
   scriptOrigin: string;
-  /** Back from Facebook or Google sign-in: the card offers Continue (nothing opens by itself). */
+  /** Back from Facebook, Google or TikTok sign-in: the card offers Continue (nothing opens by itself). */
   resume?: LeadSource | null;
   /** Why the sign-in did not finish (`?error=` from the callback). */
   error?: string | null;
@@ -191,8 +189,7 @@ export function HubGrid({
               ? t('hub.connect')
               : card.platform === 'website'
                 ? t('hub.addNew')
-                : (card.platform === 'meta' || card.platform === 'google') &&
-                    card.status === 'connected'
+                : oauthPlatform(card.platform) && card.status === 'connected'
                   ? t('hub.change')
                   : t('hub.reconnect');
           return (
@@ -258,6 +255,11 @@ export function HubGrid({
                 {explain ? (
                   <p className="rounded-btn bg-sx-shell px-3 py-2 text-label text-sx-muted">
                     {t('reason.awaiting')}
+                  </p>
+                ) : null}
+                {!explain && card.note && t.has(`note.${card.note}`) ? (
+                  <p className="rounded-btn bg-sx-shell px-3 py-2 text-label text-sx-muted">
+                    {t(`note.${card.note}`)}
                   </p>
                 ) : null}
                 {card.platform === 'whatsapp' && numbers.numbers.length > 0 && !mask ? (

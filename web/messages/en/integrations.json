@@ -136,7 +136,15 @@
     "form_taken": "That form is already connected to another client.",
     "graph_unavailable": "Facebook is not responding right now. Nothing was changed. Try again in a minute.",
     "invalid_customer": "A Google Ads customer ID has 10 digits, for example 123-456-7890.",
-    "google_unavailable": "Google is not responding right now. Nothing was changed. Try again in a minute."
+    "google_unavailable": "Google is not responding right now. Nothing was changed. Try again in a minute.",
+    "advertiser_missing": "Your TikTok account did not share any ad account. Sign in with a user who has access to the client's TikTok ad account.",
+    "tiktok_unavailable": "TikTok is not responding right now. Nothing was changed. Try again in a minute.",
+    "leads_permission_missing": "TikTok has not given SharkX permission to read leads for this ad account. Ask the person who owns the ad account to allow it, then try again.",
+    "linkedin_account_missing": "Your LinkedIn account did not share any ad account. Sign in with a user who has access to the client's LinkedIn ad account.",
+    "linkedin_permission_missing": "LinkedIn has not given SharkX permission to read lead gen forms for this ad account. Ask the ad account's admin to give you lead gen access, then try again.",
+    "linkedin_unavailable": "LinkedIn is not responding right now. Nothing was changed. Try again in a minute.",
+    "snapchat_org_admin_missing": "Snapchat shows no ad account for this user. Sign in as an Organization Admin of the client's Snapchat ad account.",
+    "snapchat_unavailable": "Snapchat is not responding right now. Nothing was changed. Try again in a minute."
   },
   "connections": {
     "needs": "Needs attention",
@@ -179,7 +187,8 @@
       "page": "Choose Page",
       "forms": "Choose forms",
       "account": "Add customer ID",
-      "fields": "Check fields"
+      "fields": "Check fields",
+      "advertiser": "Choose ad account"
     },
     "done": {
       "title": "{platform} is connected",
@@ -246,7 +255,10 @@
       "meta": "Sign in with the Facebook account that manages the client's Page. SharkX only reads the leads of the forms you choose.",
       "google": "Sign in with the Google account that manages the client's Google Ads. Google then sends each lead to a link you set up next.",
       "button": "Continue to {platform}",
-      "expired": "This sign-in link has expired. Close this window and select Connect again."
+      "expired": "This sign-in link has expired. Close this window and select Connect again.",
+      "tiktok": "Sign in with the TikTok account that manages the client's TikTok ad account. SharkX only reads the leads of the forms you choose.",
+      "linkedin": "Sign in with the LinkedIn account that manages the client's LinkedIn ad account. SharkX only reads the leads of the forms you choose, and new leads arrive about every 15 minutes.",
+      "snapchat": "Sign in with the Snapchat account that is an Organization Admin of the client's Snapchat ad account. SharkX only reads the leads of the forms you choose, and new leads arrive about every 15 minutes."
     },
     "google": {
       "customer": "Google Ads customer ID",
@@ -296,6 +308,66 @@
       "loadFields": "We could not load the forms to check.",
       "saveFields": "We could not save the fields for {form}."
     },
-    "signedIn": "Signed in. Select Continue on the card to finish setting up."
+    "signedIn": "Signed in. Select Continue on the card to finish setting up.",
+    "tiktok": {
+      "accounts": "Choose the TikTok ad account",
+      "noAccounts": "TikTok did not share any ad account.",
+      "noAccountsHint": "Sign in with a user who has access to the client's TikTok ad account, or check again if you were just given access.",
+      "loadingAccounts": "Checking your TikTok account…",
+      "accountSaved": "Ad account connected",
+      "connectAccount": "Connect this ad account",
+      "needAccount": "Choose an ad account to continue.",
+      "onAccount": "From the ad account <b>{page}</b>",
+      "noForms": "This ad account has no lead forms yet.",
+      "noFormsHint": "Create an instant form in TikTok Ads Manager, then check again.",
+      "error": {
+        "loadAccounts": "We could not load your TikTok ad accounts.",
+        "loadForms": "The ad account is connected, but we could not load its lead forms.",
+        "saveAccount": "We could not connect that ad account.",
+        "saveForms": "We could not save your forms."
+      }
+    },
+    "linkedin": {
+      "accounts": "Choose the LinkedIn ad account",
+      "noAccounts": "LinkedIn did not share any ad account.",
+      "noAccountsHint": "Sign in with a user who has access to the client's LinkedIn ad account, or check again if you were just given access.",
+      "loadingAccounts": "Checking your LinkedIn account…",
+      "accountSaved": "Ad account connected",
+      "connectAccount": "Connect this ad account",
+      "needAccount": "Choose an ad account to continue.",
+      "onAccount": "From the ad account <b>{page}</b>",
+      "noForms": "This ad account has no lead gen forms yet.",
+      "noFormsHint": "Create a Lead Gen Form in LinkedIn Campaign Manager, then check again.",
+      "error": {
+        "loadAccounts": "We could not load your LinkedIn ad accounts.",
+        "loadForms": "The ad account is connected, but we could not load its lead forms.",
+        "saveAccount": "We could not connect that ad account.",
+        "saveForms": "We could not save your forms."
+      }
+    },
+    "snapchat": {
+      "accounts": "Choose the Snapchat ad account",
+      "noAccounts": "Snapchat did not share any ad account.",
+      "noAccountsHint": "Sign in with a user who has access to the client's Snapchat ad account, or check again if you were just given access.",
+      "loadingAccounts": "Checking your Snapchat account…",
+      "accountSaved": "Ad account connected",
+      "connectAccount": "Connect this ad account",
+      "needAccount": "Choose an ad account to continue.",
+      "onAccount": "From the ad account <b>{page}</b>",
+      "noForms": "This ad account has no lead forms yet.",
+      "noFormsHint": "Create an Instant Form in Snapchat Ads Manager, then check again.",
+      "error": {
+        "loadAccounts": "We could not load your Snapchat ad accounts.",
+        "loadForms": "The ad account is connected, but we could not load its lead forms.",
+        "saveAccount": "We could not connect that ad account.",
+        "saveForms": "We could not save your forms."
+      }
+    }
+  },
+  "note": {
+    "webhook_off": "TikTok did not accept the live lead link, so new leads arrive every 15 minutes instead of at once.",
+    "tiktok_access": "TikTok no longer accepts this connection. Select Reconnect to sign in again.",
+    "linkedin_access": "LinkedIn no longer accepts this connection. Select Reconnect to sign in again.",
+    "snapchat_access": "Snapchat no longer accepts this connection. Select Reconnect to sign in again."
   }
 }

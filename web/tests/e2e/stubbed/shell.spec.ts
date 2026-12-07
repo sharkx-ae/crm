@@ -31,6 +31,7 @@ test('client user: lands on its overview, sees only its own areas, gets not-foun
     'Overview',
     'Leads',
     'WhatsApp',
+    'Reports',
     'Connectors',
   ]);
   await expect(page.getByText('Client dashboard')).toBeVisible();

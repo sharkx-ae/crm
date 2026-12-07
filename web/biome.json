@@ -16,7 +16,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/lib/env.ts", "*.config.ts", "*.config.mjs", "scripts/**"],
+      "includes": ["src/lib/env.ts", "*.config.ts", "*.config.mjs", "scripts/**", "tests/e2e/**"],
       "linter": { "rules": { "style": { "noProcessEnv": "off" } } }
     }
   ],

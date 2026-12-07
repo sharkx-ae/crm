@@ -8,7 +8,7 @@ import type {
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { emitChange, type Tx, withTenant } from '../../lib/tenant/index.ts';
-import { audit } from '../audit/index.ts';
+import { type Actor, audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
@@ -260,6 +260,71 @@ export async function deleteStage(
   });
 }
 
+async function writeStageMove(
+  tx: Tx,
+  input: {
+    projectId: string;
+    leadId: string;
+    stageId: string;
+    actor: Actor;
+  },
+): Promise<MoveLeadStageResponse> {
+  const [lead] = await tx
+    .select({ id: leads.id, stageId: leads.stageId, status: leads.status })
+    .from(leads)
+    .where(and(eq(leads.id, input.leadId), eq(leads.projectId, input.projectId)))
+    .for('update');
+  if (!lead) throw new AppError('NOT_FOUND');
+  const [to] = await tx
+    .select({ id: pipelineStages.id, name: pipelineStages.name })
+    .from(pipelineStages)
+    .where(
+      and(eq(pipelineStages.id, input.stageId), eq(pipelineStages.projectId, input.projectId)),
+    );
+  if (!to) throw new AppError('VALIDATION', { details: { reason: 'stage' } });
+  const changed = lead.stageId !== to.id;
+  if (changed) {
+    const [from] = lead.stageId
+      ? await tx
+          .select({ id: pipelineStages.id, name: pipelineStages.name })
+          .from(pipelineStages)
+          .where(eq(pipelineStages.id, lead.stageId))
+      : [];
+    await tx.update(leads).set({ stageId: to.id }).where(eq(leads.id, lead.id));
+    await tx.insert(leadEvents).values({
+      projectId: input.projectId,
+      leadId: lead.id,
+      kind: 'stage_changed',
+      data: {
+        fromStageId: from?.id ?? null,
+        toStageId: to.id,
+        fromName: from?.name ?? null,
+        toName: to.name,
+      },
+      actorKind: input.actor.kind,
+      actorId: input.actor.id ?? null,
+    });
+    await emitChange(tx, 'lead', input.projectId, lead.id);
+  }
+  await audit(tx, {
+    actor: input.actor,
+    action: 'lead.stage_changed',
+    projectId: input.projectId,
+    entity: 'lead',
+    entityId: lead.id,
+    meta: { from: lead.stageId, to: to.id, changed },
+  });
+  return { leadId: lead.id, stageId: to.id, changed };
+}
+
+/** Rule action "move stage". System actor. A stage move is not a trigger and this does not call the engine. */
+export async function moveLeadStageTx(
+  tx: Tx,
+  input: { projectId: string; leadId: string; stageId: string; fromRule: true },
+): Promise<MoveLeadStageResponse> {
+  return writeStageMove(tx, { ...input, actor: { kind: 'system' } });
+}
+
 export async function moveLeadStage(
   session: ResolvedSession,
   projectId: string,
@@ -267,52 +332,9 @@ export async function moveLeadStage(
   stageId: string,
 ): Promise<MoveLeadStageResponse> {
   assertCan(session, 'lead.update', projectId);
-  return withTenant(session, async (tx) => {
-    const [lead] = await tx
-      .select({ id: leads.id, stageId: leads.stageId, status: leads.status })
-      .from(leads)
-      .where(and(eq(leads.id, leadId), eq(leads.projectId, projectId)))
-      .for('update');
-    if (!lead) throw new AppError('NOT_FOUND');
-    const [to] = await tx
-      .select({ id: pipelineStages.id, name: pipelineStages.name })
-      .from(pipelineStages)
-      .where(and(eq(pipelineStages.id, stageId), eq(pipelineStages.projectId, projectId)));
-    if (!to) throw new AppError('VALIDATION', { details: { reason: 'stage' } });
-    const changed = lead.stageId !== to.id;
-    if (changed) {
-      const [from] = lead.stageId
-        ? await tx
-            .select({ id: pipelineStages.id, name: pipelineStages.name })
-            .from(pipelineStages)
-            .where(eq(pipelineStages.id, lead.stageId))
-        : [];
-      await tx.update(leads).set({ stageId: to.id }).where(eq(leads.id, lead.id));
-      await tx.insert(leadEvents).values({
-        projectId,
-        leadId: lead.id,
-        kind: 'stage_changed',
-        data: {
-          fromStageId: from?.id ?? null,
-          toStageId: to.id,
-          fromName: from?.name ?? null,
-          toName: to.name,
-        },
-        actorKind: 'user',
-        actorId: session.userId,
-      });
-      await emitChange(tx, 'lead', projectId, lead.id);
-    }
-    await audit(tx, {
-      actor: actorOf(session),
-      action: 'lead.stage_changed',
-      projectId,
-      entity: 'lead',
-      entityId: lead.id,
-      meta: { from: lead.stageId, to: to.id, changed },
-    });
-    return { leadId: lead.id, stageId: to.id, changed };
-  });
+  return withTenant(session, (tx) =>
+    writeStageMove(tx, { projectId, leadId, stageId, actor: actorOf(session) }),
+  );
 }
 
 export async function board(session: ResolvedSession, projectId: string): Promise<BoardResponse> {

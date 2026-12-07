@@ -11,7 +11,7 @@ A client's Facebook/Instagram lead forms deliver leads into the CRM within secon
 - [ ] Verified with Meta's lead testing tool (dev mode) and fixtures; live on approval.
 
 ## Data model / API / job changes
-- Meta adapter (CONTRACTS §4): descriptor steps oauth → select (Page, forms) → mapping.
+- Meta adapter (CONTRACTS §4): descriptor steps oauth → select (Page, forms) → mapping. The dialog shows them as four stages: Sign in, Choose Page, Choose forms, Check fields (see F14b).
 - integrations row (platform meta), lead_forms per form (mapping saved via John's `saveFormMapping`).
 - `leadgen` events on `/api/webhooks/meta` → `webhook.process` → Graph retrieve → `ingestLead` (attribution: ad id, campaign).
 - Token expiry feeds F14a health.

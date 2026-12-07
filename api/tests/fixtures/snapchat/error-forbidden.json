@@ -1,0 +1,8 @@
+{
+  "_shape": "docs, not recorded",
+  "request_status": "ERROR",
+  "request_id": "fixture-2",
+  "debug_message": "Not authorized to access this resource",
+  "display_message": "Not authorized",
+  "error_code": "E3002"
+}

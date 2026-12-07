@@ -315,6 +315,17 @@ describe('F13a overview: a client user of A', () => {
     );
   });
 
+  it("reads A's source and campaign report, client-safe; B's is 404", async () => {
+    const own = await call('GET', `/reports/breakdown?projectId=${lumiere}&range=30`, lina.token);
+    expect(own.statusCode).toBe(200);
+    expectClientSafe(own.body);
+    expect(own.body).not.toContain('"medianFirstReplyMin"');
+    expect(own.body).not.toContain('"view"');
+    expect(
+      (await call('GET', `/reports/breakdown?projectId=${pearl}`, lina.token)).statusCode,
+    ).toBe(404);
+  });
+
   it("reads none of B's WhatsApp messages in the database", async () => {
     const rows = await withTenant({ userId: lina.userId, role: 'client' }, (tx) =>
       tx

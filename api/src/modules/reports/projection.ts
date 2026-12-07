@@ -1,5 +1,5 @@
-import type { Role } from '../../contracts/common.ts';
-import type { OverviewResponse } from '../../contracts/reports.ts';
+import type { Role, Source } from '../../contracts/common.ts';
+import type { OverviewResponse, ReportsBreakdown } from '../../contracts/reports.ts';
 import { type LeadRow, leadViewFor, toClientLead, visibleTo } from '../leads/projection.ts';
 
 // Client-safe projection for the overview (F10a S3; F13a fills the numbers). Neither role gets per-manager data;
@@ -38,5 +38,35 @@ export function projectOverview(session: { role: Role }, data: OverviewData): Ov
     kpis: { ...kpis, waiting: data.waitingCount },
     ...series,
     waiting: data.waiting.filter((r) => visibleTo('client', r)).map(toClientLead),
+  };
+}
+
+// F13b. Staff and client get the same fields. Copied one by one so a column the query selects
+// (owner, stage, a test flag) cannot ride along. SQL rate is sql / leads; MQL is the status count.
+
+type QualityCounts = { leads: number; mql: number; sql: number };
+
+export type BreakdownData = {
+  range: ReportsBreakdown['range'];
+  from: string;
+  to: string;
+  bySource: ({ source: Source } & QualityCounts)[];
+  byCampaign: ({ campaign: string | null } & QualityCounts)[];
+};
+
+const quality = (row: QualityCounts) => ({
+  leads: row.leads,
+  mql: row.mql,
+  sql: row.sql,
+  sqlRate: row.sql / row.leads,
+});
+
+export function projectBreakdown(data: BreakdownData): ReportsBreakdown {
+  return {
+    range: data.range,
+    from: data.from,
+    to: data.to,
+    bySource: data.bySource.map((row) => ({ source: row.source, ...quality(row) })),
+    byCampaign: data.byCampaign.map((row) => ({ campaign: row.campaign, ...quality(row) })),
   };
 }

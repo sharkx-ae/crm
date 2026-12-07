@@ -104,16 +104,22 @@ describe('the queue registry', () => {
     });
     expect(queuePolicies['meta.sweep']).toMatchObject({ retryLimit: 0, cron: '*/5 * * * *' });
     expect(queuePolicies['conversion.sweep']).toMatchObject({ retryLimit: 0, cron: '* * * * *' });
+    expect(queuePolicies['lead.poll']).toMatchObject({ retryLimit: 2, retryBackoff: true });
+    expect(queuePolicies['lead.poll.sweep']).toMatchObject({ retryLimit: 0, cron: '*/15 * * * *' });
   });
 
   it('creates every queue in pg-boss and schedules the crons that have a handler', async () => {
     const boss = await newBoss();
     const working = await registerQueues(boss, quiet);
     expect(working.sort()).toEqual([
+      'automation.timer',
       'conversion.send',
       'conversion.sweep',
       'csv.import',
       'email.send',
+      'integration.health',
+      'lead.poll',
+      'lead.poll.sweep',
       'maintenance',
       'meta.sweep',
       'task.reminder',
@@ -126,7 +132,8 @@ describe('the queue registry', () => {
     expect(schedules).toContain('maintenance');
     expect(schedules).toContain('meta.sweep');
     expect(schedules).toContain('conversion.sweep'); // F11a, every minute
-    expect(schedules).not.toContain('integration.health'); // no handler yet (F14a)
+    expect(schedules).toContain('lead.poll.sweep'); // F9a, every 15 minutes
+    expect(schedules).toContain('integration.health'); // F14a, every 5 minutes
     await boss.stop({ graceful: true, close: true });
   });
 });

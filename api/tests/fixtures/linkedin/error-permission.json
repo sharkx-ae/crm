@@ -1,0 +1,6 @@
+{
+  "_shape": "docs, not recorded",
+  "status": 403,
+  "code": "ACCESS_DENIED",
+  "message": "Not enough permissions to access: leadFormResponses.FINDER-owner"
+}

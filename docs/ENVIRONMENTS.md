@@ -4,13 +4,13 @@
 | | local | staging | production |
 |---|---|---|---|
 | Runs on | your machine (`pnpm dev` in `api/` and `web/`, Docker Postgres on :5433) | Railway env `staging` | Railway env `production` |
-| Deploys | — | automatically from `master` after CI passes | from `main`, which only changes through a `master` → `main` release PR of a commit already verified on staging; deployed by hand |
+| Deploys | — | from `master` on Railway, automatic. GitHub CI is manual until billing is restored, so "Wait for CI" stays off | from `main`, which only changes through a `master` → `main` release PR of a commit already verified on staging; deployed by hand |
 | URLs | web :3000, api :4000 | Railway staging domains (custom later) | `app.<domain>`, `api.<domain>` |
 | Database | `sharkx` (+ `sharkx_test` for Vitest) | own Railway Postgres | own Railway Postgres + backups |
 | Secrets/keys | dummy or none (`.env.local`) | staging-only values | production-only values |
 | Email sender | none required | Resend, test sender/domain | Resend, SHARKX verified domain |
 | Log level | `debug` | `info` | `info` |
-| Platform accounts | fixtures | Meta dev mode, CAPI `test_event_code`, test ad accounts | live client accounts |
+| Platform accounts | fixtures | Meta, Google, TikTok, LinkedIn and Snapchat left unset until approval. The hub stays in Test mode. `META_CAPI_TEST_EVENT_CODE` only after a staging test dataset exists | live client accounts |
 
 - Staging and production never share a database, `INTERNAL_API_TOKEN`, `TOKEN_ENC_KEY` or any API key.
 - `APP_ENV` (local | staging | production) drives behaviour. `NODE_ENV` stays `production` on Railway.
@@ -56,20 +56,34 @@ One table for the `master` → `main` release that carries release 2 (F3a, F3b, 
 | `META_LEAD_CONFIG_ID` | Opt | | | Lead Ads Login for Business configuration id; public. Not part of the all-or-none group; unset keeps the classic scope dialog |
 | `META_ONBOARDING_LIMITED` | Opt | | | `true` until Meta verification is done |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Opt | Opt | | both or neither. The worker needs them since F11b: it exchanges the client's stored refresh token for an access token to send conversions to Google (without them every Google conversion row is skipped as "no google account") |
+| `TIKTOK_APP_ID`, `TIKTOK_APP_SECRET` | Opt | Opt | | both or neither (F9a). The worker needs them to poll and re-read leads. Needs `TOKEN_ENC_KEY`. Unset: the TikTok card says "Awaiting access", Connect is off and `POST /webhooks/tiktok` answers 404. Redirect URI in the TikTok app: `<APP_URL>/api/oauth/tiktok/callback` |
+| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Opt | Opt | | both or neither (F9b). The worker needs them to poll. Needs `TOKEN_ENC_KEY`. Unset: the LinkedIn card says "Awaiting access" and Connect is off. Redirect URI in the LinkedIn app: `<APP_URL>/api/oauth/linkedin/callback`. LinkedIn gives no response time for the Lead Sync product: the card stays on "Awaiting access" until it is approved (note it in the dependency log) |
+| `SNAPCHAT_CLIENT_ID`, `SNAPCHAT_CLIENT_SECRET` | Opt | Opt | | both or neither (F9b). The worker needs them to poll and to renew the 30-minute access token. Needs `TOKEN_ENC_KEY`. Unset: the Snapchat card says "Awaiting access" and Connect is off. Redirect URI in the Snapchat app: `<APP_URL>/api/oauth/snapchat/callback`; the person who signs in must be an Organization Admin of the client's ad account |
 | `META_CAPI_TEST_EVENT_CODE` | Opt | Opt | | **staging only** (F11a): the "Test events" code from Meta Events Manager, 1 to 64 letters, digits, `_` or `-`. The sender ignores it unless `APP_ENV=staging`; never set it on production. It is a `META_*` name but, unlike the others, it belongs on staging |
 | `SEED_PASSWORD` | staging only | | | for `pnpm db:seed`; never in production |
 | `RAILWAY_GIT_COMMIT_SHA` | auto | auto | auto | set by Railway |
 
-Conversion feedback (F11a Meta, F11b Google) needs no other variable: the per-client Meta dataset id and token, the Google Ads customer ID and the Google conversion action IDs are entered per client (dataset and token through the staff route, the Ads customer ID in the Google card, the conversion action IDs in Settings → Conversion feedback), never in Railway. Not read by any service yet (do not set): `TIKTOK_*` (placeholders in `api/.env.example`, F9/F11), `LEADS_URL` (web schema only, unused).
+Conversion feedback (F11a Meta, F11b Google) needs no other variable: the per-client Meta dataset id and token, the Google Ads customer ID and the Google conversion action IDs are entered per client (dataset and token through the staff route, the Ads customer ID in the Google card, the conversion action IDs in Settings → Conversion feedback), never in Railway. `LINKEDIN_*` and `SNAPCHAT_*` are read by the api and the worker; leave them unset until those apps are approved. Not read by any service yet (do not set): `LEADS_URL` (web schema only, unused).
 
 **What this release changes in the running system**
-- **Nine database migrations (0005 to 0013)** run when the api boots (`migrations applied` in the log): WhatsApp routing keys and sync/health columns, trusted devices, website forms and CSV imports, the stage uniqueness rule, pending contact names, the inbox read marks (0011, F3c), `conversion_events.last_attempt_at` (0012, F11a), and the default conversion mapping rows (0013, F11b). Back up the production database first (or confirm Railway's backup) and never run `db:migrate` from a laptop. They only add tables, columns and indexes, except 0005, which sets `NOT NULL` on `wa_numbers.phone_number_id`, `wa_numbers.waba_id` and `integration_tokens.account_ref`: it fails if production already holds rows with those empty (run `select count(*) from wa_numbers where phone_number_id is null or waba_id is null` and the same for `integration_tokens.account_ref` first). Check the api log, then web `/api/health`.
+- **Eleven database migrations (0005 to 0015)** run as the api service's pre-deploy command (`pnpm db:migrate` in `api/railway.json`). That command logs `migrations applied`. The api process does not migrate on boot. They cover WhatsApp routing keys and sync/health columns, trusted devices, website forms and CSV imports, the stage uniqueness rule, pending contact names, the inbox read marks (0011, F3c), `conversion_events.last_attempt_at` (0012, F11a), and the default conversion mapping rows (0013, F11b), `projects.round_robin` (0014, F12; default on, so every existing client keeps round-robin) and the staff-only `rule` notification kind (0015, F12). Back up the production database first (or confirm Railway's backup) and never run `db:migrate` from a laptop. They only add tables, columns and indexes, except 0005, which sets `NOT NULL` on `wa_numbers.phone_number_id`, `wa_numbers.waba_id` and `integration_tokens.account_ref`: it fails if production already holds rows with those empty (run `select count(*) from wa_numbers where phone_number_id is null or waba_id is null` and the same for `integration_tokens.account_ref` first). Check the migrate log, then web `/api/health`.
 - **Migration 0013 inserts data:** every existing client gets four `conversion_mappings` rows (New, MQL, SQL on, Not qualified off; Meta event names from the mockup, Google empty). It adds rows only where none exist, so it is safe to run twice and never overwrites an edited row. From the first mark after the deploy, a client with no Meta dataset queues events that are **skipped as "no dataset", and a skipped row is final** (it is not re-sent when the dataset is added later). Set a client's dataset before its leads are marked, or accept that earlier marks are not sent. Switch a status off in Settings → Conversion feedback to queue nothing for it.
-- **The worker now does real work:** `webhook.process` (WhatsApp, Meta Lead Ads, Google), `wa.history.sync`, `meta.sweep` (cron every 5 minutes), `task.reminder`, `conversion.send` (Meta and Google, retries from 10 s, 8 times) and `conversion.sweep` (cron every minute, re-queues a lost send), plus `email.send` and `csv.import`. A worker that is down means no incoming WhatsApp messages or leads are processed and no reminders go out (webhook rows are stored, then picked up when it is back). Watch the `worker` service logs after the deploy for `queues registered`.
-- **First boot with the Meta variables unset is fine:** webhook answers 404, WhatsApp, Meta and Google cards say "Awaiting access". Turning each platform on is the Meta and Google checklists in this file and `docs/specs/F3a-meta-setup-log.md`.
+- **The worker now does real work:** `webhook.process` (WhatsApp, Meta Lead Ads, Google), `wa.history.sync`, `meta.sweep` (cron every 5 minutes; it also re-queues stuck Google and TikTok webhook rows), `lead.poll.sweep` (cron every 15 minutes) and `lead.poll` (TikTok leads, F9a; LinkedIn and Snapchat leads, F9b: they have no webhook, so a worker that is down for a day is backfilled from the stored cursor, up to 14 days), `task.reminder`, `conversion.send` (Meta and Google, retries from 10 s, 8 times) and `conversion.sweep` (cron every minute, re-queues a lost send), `integration.health` (cron every 5 minutes: each adapter's `health()`, and a platform probe about once an hour when that connection is in Live mode; Meta Lead Ads has no probe), plus `email.send` and `csv.import`. A worker that is down means no incoming WhatsApp messages or leads are processed and no reminders go out (webhook rows are stored, then picked up when it is back). Watch the `worker` service logs after the deploy for `queues registered`, including `integration.health`.
+- **First boot with the Meta variables unset is fine:** webhook answers 404, WhatsApp, Meta, Google, TikTok, LinkedIn and Snapchat cards say "Awaiting access". Turning each platform on is the Meta and Google checklists in this file and `docs/specs/F3a-meta-setup-log.md`.
 - **Single language:** the language switcher is off and URLs have no locale prefix (R2); email links are built the same way.
 
-**Release gate:** staging boots from `master` with the table above (Meta and Google unset), web `/api/health` is ok, one real sign-in with a code email works, the worker log shows the queues registered; then open the `master` → `main` PR.
+**Release gate:** deploy staging from `master` with the table above (Meta, Google, TikTok, LinkedIn and Snapchat unset). CI is manual and Railway "Wait for CI" stays off while GitHub Actions billing is paused. Then web `/api/health` is ok, one real sign-in with a code email works, and the worker log shows the queues registered, including `integration.health`. Then open the `master` → `main` PR.
+
+## Demo data for one client (Railway database)
+
+Railway's Postgres has no public address, so `pnpm db:seed` cannot be run from a laptop against it, and it must never be (it resets). For a demo on one real client, use the generated SQL: it only adds rows for the one client named inside, it never resets or changes users, and it queues nothing (no Meta or Google conversion event, nothing sent to WhatsApp).
+
+1. `railway connect Postgres` (opens psql through Railway).
+2. `\i api/sql/falcon-demo-apply.sql`. About 255 leads for Falcon Properties over the last 30 Dubai days (0 to 18 a day, six days near 15), about 580 WhatsApp messages, 5 follow-up tasks. It stops at the first error and rolls everything back.
+3. Re-run it any time: it first deletes its own earlier rows (every lead id starts with `demo-falcon-`), then adds the new ones. Timestamps are relative to the moment it runs, so run it shortly before a demo.
+4. `\i api/sql/falcon-demo-remove.sql` deletes exactly those rows (and the demo WhatsApp number it created, if the client had none).
+
+Notes: leads are shared round robin among the active managers, so real staff names show as owners; people are made up (`@example.com` emails, `555` phone blocks), and a demo phone that a real contact already has is moved to another block. Regenerate the files with `node src/db/seed-falcon-demo.ts --sql > api/sql/falcon-demo-apply.sql` (and `--sql-remove`), writing them with a plain redirect: a byte-order mark makes psql fail on the first line.
 
 ## Where secrets live
 - Railway variables, per environment and per service. This is the only source for staging/production.
@@ -93,7 +107,7 @@ Conversion feedback (F11a Meta, F11b Google) needs no other variable: the per-cl
 **GitHub**
 1. Create a private repository (Conalytic or SHARKX organisation). Push `master` (the working branch) and `main` (the release branch, created from it).
 2. Settings → Rules → Rulesets, two branch rulesets:
-   - `master`: **only** block force pushes and deletions. Do **not** require pull requests or status checks: the team pushes straight to `master`, and those rules would block that. The gates are `node scripts/verify.mjs` before each push, CI after it, and Railway's "Wait for CI" so staging only deploys green commits.
+   - `master`: **only** block force pushes and deletions. Do **not** require pull requests or status checks: the team pushes straight to `master`, and those rules would block that. The gate before a push is `node scripts/verify.mjs`. GitHub CI is manual until billing is restored, so keep Railway "Wait for CI" off and turn it on again when CI is re-enabled in `.github/workflows/ci.yml`.
    - `main`: block force pushes and deletions and **require a pull request before merging**, so nothing is pushed to `main` directly. It only changes through a `master` → `main` release PR.
 3. Actions: keep enabled for the repository; no secrets needed now.
 
@@ -111,8 +125,8 @@ Conversion feedback (F11a Meta, F11b Google) needs no other variable: the per-cl
    - `worker`: `NODE_ENV=production`, `APP_ENV`, `LOG_LEVEL=info`, `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `RESEND_API_KEY`, `EMAIL_FROM`, `ALERT_EMAIL`, `APP_URL` (same as the api; task reminder emails link to it), **`TOKEN_ENC_KEY`** (the same value as the api; required). Optional: the `META_*` (minus the verify token) and `GOOGLE_*` groups, same values as the api
    - `web`: `NODE_ENV=production`, `APP_ENV`, `APP_URL`, `PORT=8080`, `API_URL=http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8080`, `INTERNAL_API_TOKEN` (the same random value as the api, new per environment)
 6. Networking: generate public domains for `web` and `api` (api is public only for webhooks/OAuth/forms). No public domain for `worker`. Custom domains when SHARKX gives DNS access.
-7. First deploy: check api logs show `migrations applied`, then open web `/api/health` → `"status":"ok"`.
-8. Later (F15c): enable Postgres backups in production and run one restore drill.
+7. First deploy: the api pre-deploy command logs `migrations applied`, then open web `/api/health` → `"status":"ok"`. The api process does not migrate on boot.
+8. Turn on Postgres backups in the production Railway database by hand. The local rehearsal is `node scripts/backup-drill.mjs` (see `docs/BACKUP-RESTORE.md`). Do not run `pg_dump` or `db:migrate` against production from a laptop.
 9. If Railway cannot build Node 26: set `RAILPACK_NODE_VERSION=24` on all three services and tell the team.
 
 ## Release checklist: F5 (Meta Lead Ads) and F6 (Google lead forms), phase 1
@@ -139,7 +153,7 @@ Plan: [F5-F6-technical-plan](specs/F5-F6-technical-plan.md). **The release is sa
 1. Use cases / products: add Facebook Login (and keep WhatsApp). Facebook Login → Settings → **Valid OAuth Redirect URIs**: `<APP_URL>/api/oauth/meta/callback`.
 2. Webhooks → object **Page** → callback `<API_PUBLIC_URL>/webhooks/meta` (the same callback WhatsApp uses: one per app) with `META_WEBHOOK_VERIFY_TOKEN` → subscribe the field **`leadgen`**.
 3. Permissions to request in **App Review** (screen recording per permission): `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement` (add `business_management` only if the Review asks for it). Business verification must be complete.
-4. Until approved the app is in dev mode: only people with a role on the app can connect, and the hub badge stays **Fixture-verified**.
+4. Until approved the app is in dev mode: only people with a role on the app can connect, and the connector keeps its **Test mode** ribbon on the hub.
 5. Test: Facebook's **Lead Ads Testing Tool** on a Page with a lead form. The lead must appear in the CRM in ≤30 s and be flagged as a test lead. Confirm the real marker text and Graph error codes marked ⚑ in the plan, then re-record `api/tests/fixtures/meta/`.
 6. Go live: app mode **Live**, then change `release` to `'live'` for `meta` in `api/src/modules/integrations/hub/registry.ts`.
 
@@ -152,5 +166,5 @@ Plan: [F5-F6-technical-plan](specs/F5-F6-technical-plan.md). **The release is sa
 6. Go live after one real lead per form type (Search, YouTube, Demand Gen): change `release` to `'live'` for `google` in the same registry file.
 
 **Still open after this release** (see the plan, §12–§13)
-- The `integration.health` job (F14a) does not yet call `metaHealth` / `googleHealth`: expiry warnings and "Broken" alerts will not fire on their own until it does.
+- The `integration.health` job (F14a) calls each adapter's `health()` every five minutes, including Meta and Google. A platform probe, where the adapter has one, runs about once an hour and only in Live mode. Meta Lead Ads has no probe.
 - Meta App Review, the Lead Ads Testing Tool check, a real Google form, and the Google developer-token decision.

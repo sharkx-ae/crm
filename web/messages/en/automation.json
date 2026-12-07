@@ -1,0 +1,78 @@
+{
+  "title": "Automation",
+  "help": "Round-robin gives each new lead to the next active manager. The no-reply alert waits this many open minutes, counted inside <hours>Business hours</hours>.",
+  "roundRobin": "Round-robin assignment",
+  "on": "On",
+  "off": "Off",
+  "minutes": "First reply window (minutes)",
+  "minutesHint": "From 1 to 240. A lead that arrives while closed starts at the next opening.",
+  "save": "Save",
+  "saving": "Saving...",
+  "saved": "Automation saved",
+  "rulesTitle": "Rules",
+  "empty": "No rules yet",
+  "emptyBody": "A rule runs on its own when its trigger matches.",
+  "when": "When",
+  "then": "Then",
+  "source": "Source",
+  "needSource": "Choose at least one source.",
+  "minutesInvalid": "Enter a whole number from 1 to 240.",
+  "hoursInvalid": "Enter a whole number from 1 to 168.",
+  "needTitle": "Enter a task title.",
+  "waitMinutes": "Minutes",
+  "minutesRuleHint": "Open minutes, from 1 to 240.",
+  "status": "Status",
+  "hours": "Hours",
+  "hoursHint": "Open hours, from 1 to 168.",
+  "taskTitle": "Task title",
+  "stage": "Stage",
+  "enabled": "Enabled",
+  "enabledFor": "Enabled: {name}",
+  "add": "Add rule",
+  "adding": "Adding...",
+  "added": "Rule added",
+  "needStage": "Add a pipeline stage before a rule can move a lead.",
+  "runCount": "Ran {count} times",
+  "summary": "{when}. {then}.",
+  "trigger": {
+    "new_lead": "New lead",
+    "no_reply": "No reply",
+    "status_changed": "Status change",
+    "unreviewed": "Unreviewed"
+  },
+  "whenText": {
+    "new_lead": "New lead from {source}",
+    "no_reply": "No reply for {minutes} open minutes",
+    "status_changed": "Status becomes {status}",
+    "unreviewed": "Still unreviewed after {hours} open hours"
+  },
+  "action": {
+    "assign": "Assign",
+    "notify": "Notify",
+    "create_task": "Create task",
+    "move_stage": "Move stage"
+  },
+  "thenText": {
+    "assign": "Assign the next manager",
+    "notify": "Notify the owner",
+    "create_task": "Create task \"{title}\"",
+    "move_stage": "Move to {stage}"
+  },
+  "sourceName": {
+    "meta": "Meta",
+    "google": "Google",
+    "youtube": "YouTube",
+    "tiktok": "TikTok",
+    "linkedin": "LinkedIn",
+    "snapchat": "Snapchat",
+    "website": "Website",
+    "whatsapp": "WhatsApp",
+    "csv": "CSV"
+  },
+  "statusName": {
+    "new": "New",
+    "mql": "MQL",
+    "sql": "SQL",
+    "not_qualified": "Not qualified"
+  }
+}

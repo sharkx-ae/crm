@@ -13,9 +13,11 @@ import { emitChange, type Tx, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
 import { users } from '../auth/schema.ts';
+import { nextOpening } from '../automation/hours.ts';
 import { contacts } from '../contacts/schema.ts';
-import { assertCan } from '../leads/index.ts';
+import { assertCan, peekNextManager } from '../leads/index.ts';
 import { leads } from '../leads/schema.ts';
+import { toDailyHours } from '../projects/hours.ts';
 import { projects } from '../projects/schema.ts';
 import { cancelReminders, scheduleReminder } from './reminder.ts';
 import { tasks } from './schema.ts';
@@ -212,6 +214,70 @@ export async function createTask(
   });
   await scheduleReminder(projectId, created.id, created.dueAt);
   return withTenant(session, (tx) => load(tx, projectId, created.id));
+}
+
+/**
+ * Rule action "create task". Assignee is the active owner, otherwise the next active manager
+ * without moving the round-robin cursor. Due is the next open instant. System actor.
+ * The caller schedules the reminder after this transaction commits. Does not call the rules engine.
+ */
+export async function createTaskTx(
+  tx: Tx,
+  input: { projectId: string; leadId: string; title: string; now: Date; fromRule: true },
+): Promise<{ id: string; dueAt: Date } | null> {
+  const [lead] = await tx
+    .select({ ownerId: leads.ownerId })
+    .from(leads)
+    .where(
+      and(
+        eq(leads.id, input.leadId),
+        eq(leads.projectId, input.projectId),
+        eq(leads.isTest, false),
+      ),
+    );
+  if (!lead) return null;
+
+  const owner = lead.ownerId
+    ? (
+        await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(
+            and(eq(users.id, lead.ownerId), eq(users.role, 'manager'), eq(users.status, 'active')),
+          )
+      )[0]
+    : undefined;
+  const assigneeId = owner?.id ?? (await peekNextManager(tx, input.projectId));
+  if (!assigneeId) return null;
+
+  const [project] = await tx
+    .select({ timezone: projects.timezone, businessHours: projects.businessHours })
+    .from(projects)
+    .where(eq(projects.id, input.projectId));
+  if (!project) return null;
+  const dueAt = nextOpening(input.now, toDailyHours(project.businessHours), project.timezone);
+
+  const [row] = await tx
+    .insert(tasks)
+    .values({
+      projectId: input.projectId,
+      leadId: input.leadId,
+      assigneeId,
+      title: input.title,
+      dueAt,
+    })
+    .returning({ id: tasks.id });
+  if (!row) throw new AppError('INTERNAL');
+  await audit(tx, {
+    actor: { kind: 'system' },
+    action: 'task.created',
+    projectId: input.projectId,
+    entity: 'task',
+    entityId: row.id,
+    meta: { leadId: input.leadId, dueAt: dueAt.toISOString() },
+  });
+  await emitChange(tx, 'task', input.projectId, row.id);
+  return { id: row.id, dueAt };
 }
 
 export async function updateTask(

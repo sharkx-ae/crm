@@ -1,8 +1,16 @@
 import { z } from 'zod';
-import { locale } from './common.ts';
+import { iso, locale } from './common.ts';
 
-// Later templates (task_due, connection_issue…) are added by their owners as new enum values.
-export const emailTemplate = z.enum(['invite', 'code', 'reset', 'alert', 'connection_issue', 'task_due']);
+// Later templates (task_due, connection_issue, no_reply…) are added by their owners as new enum values.
+export const emailTemplate = z.enum([
+  'invite',
+  'code',
+  'reset',
+  'alert',
+  'connection_issue',
+  'task_due',
+  'no_reply',
+]);
 
 // CONTRACTS §5: pg-boss job name → payload.
 export const jobs = {
@@ -16,10 +24,18 @@ export const jobs = {
   // Cron every minute (worker): re-queues pending/retrying conversion rows whose job was lost (F11a).
   'conversion.sweep': z.object({}),
   'integration.health': z.object({}),
+  // F9a: one poll of one connected integration (TikTok now, LinkedIn in F9b). `projectId` opens the row under RLS.
+  'lead.poll': z.object({ integrationId: z.uuid(), projectId: z.uuid() }),
+  // Cron every 15 minutes (worker): enqueues one `lead.poll` per connected integration whose adapter can poll (F9a D2).
+  'lead.poll.sweep': z.object({}),
+  // `ruleId` is set by a Tier 2 rule timer. The built-in no-reply alert sends none.
+  // `since` is the inbound timestamp the alert is waiting on.
   'automation.timer': z.object({
-    ruleId: z.uuid(),
+    projectId: z.uuid(),
     leadId: z.uuid(),
+    since: iso,
     kind: z.enum(['no_reply', 'unreviewed']),
+    ruleId: z.uuid().optional(),
   }),
   'task.reminder': z.object({ taskId: z.uuid(), projectId: z.uuid() }),
   'email.send': z.object({

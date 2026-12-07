@@ -1,0 +1,17 @@
+{
+  "_shape": "docs, not recorded",
+  "request_status": "SUCCESS",
+  "organizations": [
+    {
+      "sub_request_status": "SUCCESS",
+      "organization": {
+        "id": "f0000000-0000-4000-8000-0000000000a1",
+        "name": "Falcon Properties",
+        "ad_accounts": [
+          { "id": "ad000000-0000-4000-8000-000000000001", "name": "Falcon Properties (Snapchat)" },
+          { "id": "ad000000-0000-4000-8000-000000000002", "name": "Falcon Second Account" }
+        ]
+      }
+    }
+  ]
+}

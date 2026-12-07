@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { apiSchema, metaEnvOf, parseEnv, testSchema, workerSchema } from './env.ts';
+import {
+  apiSchema,
+  linkedinEnvOf,
+  metaEnvOf,
+  parseEnv,
+  snapchatEnvOf,
+  testSchema,
+  tiktokEnvOf,
+  workerSchema,
+} from './env.ts';
 
 const base = {
   DATABASE_URL: 'postgres://u:p@localhost:5433/sharkx',
@@ -149,5 +158,113 @@ describe('Meta and token key env (F3a)', () => {
         META_LEAD_CONFIG_ID: id,
       })?.leadConfigId,
     ).toBe(id);
+  });
+});
+
+describe('TikTok env (F9a)', () => {
+  const tiktok = { TIKTOK_APP_ID: '7000000000000', TIKTOK_APP_SECRET: 's'.repeat(16) };
+
+  it('is off by default, and valid on production without it', () => {
+    const env = parseEnv(apiSchema, base, 'api');
+    expect(env.TIKTOK_APP_ID).toBeUndefined();
+    const prod = { ...base, ...email, APP_ENV: 'production', TOKEN_ENC_KEY: KEY };
+    expect(() => parseEnv(apiSchema, prod, 'api')).not.toThrow();
+  });
+
+  it('is all-or-none, on the api and on the worker', () => {
+    for (const schema of [apiSchema, workerSchema]) {
+      const label = schema === apiSchema ? 'api' : 'worker';
+      expect(() =>
+        parseEnv(schema, { ...base, ...tiktok, TOKEN_ENC_KEY: KEY }, label),
+      ).not.toThrow();
+      expect(() =>
+        parseEnv(schema, { ...base, TIKTOK_APP_ID: tiktok.TIKTOK_APP_ID }, label),
+      ).toThrow(/TIKTOK_APP_SECRET: required when/);
+      expect(() =>
+        parseEnv(schema, { ...base, TIKTOK_APP_SECRET: tiktok.TIKTOK_APP_SECRET }, label),
+      ).toThrow(/TIKTOK_APP_ID: required when/);
+    }
+  });
+
+  it('needs TOKEN_ENC_KEY when the secret is set (the access token is stored sealed)', () => {
+    expect(() => parseEnv(apiSchema, { ...base, ...tiktok }, 'api')).toThrow(
+      /TOKEN_ENC_KEY: required when TIKTOK_APP_SECRET is set/,
+    );
+  });
+
+  it('tiktokEnvOf is null unless the app id and secret are both present', () => {
+    expect(tiktokEnvOf({})).toBeNull();
+    expect(tiktokEnvOf({ TIKTOK_APP_ID: tiktok.TIKTOK_APP_ID })).toBeNull();
+    expect(tiktokEnvOf(tiktok)).toEqual({
+      appId: tiktok.TIKTOK_APP_ID,
+      appSecret: tiktok.TIKTOK_APP_SECRET,
+    });
+  });
+});
+
+describe.each([
+  [
+    'LinkedIn',
+    { LINKEDIN_CLIENT_ID: 'li-client-0001', LINKEDIN_CLIENT_SECRET: 's'.repeat(16) },
+    'LINKEDIN_CLIENT_ID',
+    'LINKEDIN_CLIENT_SECRET',
+    linkedinEnvOf,
+  ],
+  [
+    'Snapchat',
+    { SNAPCHAT_CLIENT_ID: 'sc-client-0001', SNAPCHAT_CLIENT_SECRET: 's'.repeat(16) },
+    'SNAPCHAT_CLIENT_ID',
+    'SNAPCHAT_CLIENT_SECRET',
+    snapchatEnvOf,
+  ],
+] as const)('%s env (F9b)', (_name, rawCreds, idKey, secretKey, rawEnvOf) => {
+  const creds: Record<string, string> = rawCreds;
+  const envOf = rawEnvOf as (e: Record<string, string | undefined>) => unknown;
+  it('is off by default, and valid on production without it', () => {
+    const env = parseEnv(apiSchema, base, 'api') as Record<string, unknown>;
+    expect(env[idKey]).toBeUndefined();
+    const prod = { ...base, ...email, APP_ENV: 'production', TOKEN_ENC_KEY: KEY };
+    expect(() => parseEnv(apiSchema, prod, 'api')).not.toThrow();
+  });
+
+  it('is all-or-none, on the api and on the worker', () => {
+    for (const schema of [apiSchema, workerSchema]) {
+      const label = schema === apiSchema ? 'api' : 'worker';
+      expect(() =>
+        parseEnv(schema, { ...base, ...creds, TOKEN_ENC_KEY: KEY }, label),
+      ).not.toThrow();
+      expect(() => parseEnv(schema, { ...base, [idKey]: creds[idKey] }, label)).toThrow(
+        new RegExp(`${secretKey}: required when`),
+      );
+      expect(() => parseEnv(schema, { ...base, [secretKey]: creds[secretKey] }, label)).toThrow(
+        new RegExp(`${idKey}: required when`),
+      );
+    }
+  });
+
+  it('needs TOKEN_ENC_KEY when the secret is set (the access token is stored sealed)', () => {
+    expect(() => parseEnv(apiSchema, { ...base, ...creds }, 'api')).toThrow(
+      new RegExp(`TOKEN_ENC_KEY: required when ${secretKey} is set`),
+    );
+  });
+
+  it('is read only when the id and the secret are both present', () => {
+    expect(envOf({})).toBeNull();
+    expect(envOf({ [idKey]: creds[idKey] })).toBeNull();
+    expect(envOf(creds)).toEqual({ clientId: creds[idKey], clientSecret: creds[secretKey] });
+  });
+});
+
+describe('the other lead platforms keep their own groups apart (F9b)', () => {
+  it('a LinkedIn pair does not satisfy a Snapchat pair, and neither needs TikTok', () => {
+    const li = { LINKEDIN_CLIENT_ID: 'li-client-0001', LINKEDIN_CLIENT_SECRET: 's'.repeat(16) };
+    expect(() =>
+      parseEnv(
+        apiSchema,
+        { ...base, ...li, SNAPCHAT_CLIENT_ID: 'sc-client-0001', TOKEN_ENC_KEY: KEY },
+        'api',
+      ),
+    ).toThrow(/SNAPCHAT_CLIENT_SECRET: required when/);
+    expect(() => parseEnv(apiSchema, { ...base, ...li, TOKEN_ENC_KEY: KEY }, 'api')).not.toThrow();
   });
 });

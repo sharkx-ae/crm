@@ -9,7 +9,7 @@ export const healthResponse = z.object({
   status: z.enum(['ok', 'error']),
   service: z.string(),
   version: z.string(),
-  // partialRecord: no integration key until F14a fills them in
+  // Platform → worst state. A platform that is only `not_connected` is omitted (F14a).
   checks: z.object({
     db: checkState,
     queue: checkState,
@@ -19,10 +19,21 @@ export const healthResponse = z.object({
 });
 
 // GET /api/events?since=<cursor>. The cursor is a string because change_feed.id is a bigint.
+// `refresh` is true when `since` is older than a pruned gap: the rows in between are gone, so the
+// client reloads instead of trusting an incremental page (F14a).
+export const eventsQuery = z.object({
+  since: z
+    .string()
+    .regex(/^\d{1,20}$/)
+    .optional(),
+});
+
 export const eventsResponse = z.object({
   cursor: z.string(),
+  refresh: z.boolean(),
   changes: z.array(z.object({ kind: changeKind, projectId: z.uuid(), id: z.uuid() })),
 });
 
 export type HealthResponse = z.infer<typeof healthResponse>;
+export type EventsQuery = z.infer<typeof eventsQuery>;
 export type EventsResponse = z.infer<typeof eventsResponse>;

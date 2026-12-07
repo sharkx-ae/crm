@@ -119,11 +119,30 @@ describe('sweepUnprocessed', () => {
 
   it('never touches a processed row or another provider', async () => {
     const done = await row({ processed: true });
-    const other = await row({ provider: 'tiktok' });
+    const other = await row({ provider: 'linkedin' }); // a provider `webhook.process` does not consume
     const r = recorder();
     await sweepUnprocessed(new Date(), r.fn);
     expect(asked(r.calls, done)).toEqual([]);
     expect(asked(r.calls, other)).toEqual([]);
+  });
+
+  it('F9a T9: also re-queues an unprocessed google and tiktok row, each with its own sweep key', async () => {
+    const google = await row({ provider: 'google' });
+    const tiktok = await row({ provider: 'tiktok' });
+    const r = recorder();
+    await sweepUnprocessed(new Date(), r.fn);
+    expect(asked(r.calls, google)).toEqual([{ id: google, key: `${google}:s1` }]);
+    expect(asked(r.calls, tiktok)).toEqual([{ id: tiktok, key: `${tiktok}:s1` }]);
+    expect(await stateOf(tiktok)).toEqual({ swept: true, sweep_count: 1 });
+  });
+
+  it('F9a T9: a stuck tiktok or google row counts in the stuck alert', async () => {
+    await row({ provider: 'tiktok', sweepCount: MAX_SWEEPS });
+    const base = await sweepUnprocessed(new Date(), recorder().fn);
+    await row({ provider: 'google', sweepCount: MAX_SWEEPS });
+    const more = await sweepUnprocessed(new Date(), recorder().fn);
+    expect(base.stuck).toBeGreaterThanOrEqual(1);
+    expect(more.stuck).toBe(base.stuck + 1);
   });
 
   it('gives up re-queueing a row after the sweep limit, and alerts once per run with a count only', async () => {
@@ -131,25 +150,29 @@ describe('sweepUnprocessed', () => {
     const r = recorder();
     const before = (
       await db.query<{ n: string }>(
-        `select count(*) as n from error_log where fingerprint = 'meta.sweep:stuck'`,
+        `select count(*) as n from error_log where fingerprint = 'webhook.sweep:stuck'`,
       )
     ).rows[0]?.n;
     const out = await sweepUnprocessed(new Date(), r.fn);
     expect(asked(r.calls, stuck)).toEqual([]);
     expect(out.stuck).toBeGreaterThanOrEqual(1);
     const logged = await db.query<{ message: string; context: Record<string, unknown> }>(
-      `select message, context from error_log where fingerprint = 'meta.sweep:stuck' order by created_at desc limit 1`,
+      `select message, context from error_log where fingerprint = 'webhook.sweep:stuck' order by created_at desc limit 1`,
     );
     expect(Number(before) + 1).toBe(
       Number(
         (
           await db.query<{ n: string }>(
-            `select count(*) as n from error_log where fingerprint = 'meta.sweep:stuck'`,
+            `select count(*) as n from error_log where fingerprint = 'webhook.sweep:stuck'`,
           )
         ).rows[0]?.n,
       ),
     );
     expect(logged.rows[0]?.context.count).toBe(out.stuck);
+    // the alert says WHICH provider is stuck, as counts only
+    const by = logged.rows[0]?.context.byProvider as Record<string, number>;
+    expect(Object.values(by).reduce((a, b) => a + b, 0)).toBe(out.stuck);
+    expect(by.meta).toBeGreaterThanOrEqual(1);
     expect(JSON.stringify(logged.rows[0])).not.toContain(stuck); // no row id in the alert
     // still there, unprocessed: nothing is lost
     expect((await stateOf(stuck))?.sweep_count).toBe(MAX_SWEEPS);
