@@ -184,7 +184,7 @@ Nothing is pushed without your word; commits stay local on `master`.
 Q1–Q5 were answered with the defaults. Commits: `contracts:` (disconnect shapes + audit action) and one for choices `stage`/`saved`; `L6:` Graph DELETE widening, S1 api, S1 web, S2 api, S2 web (see `git log --grep L6`).
 
 **Differences from the text above**
-- No "Page shared with another client" check (RLS, see S1 rules). Risk: two clients that both connected the **same** Page would lose each other's leads if either disconnects. A Page normally belongs to one client; if that ever happens, reconnecting the other client re-subscribes it.
+- No "Page shared with another client" check (RLS, see S1 rules). Risk: two clients that both connected the **same** Page would lose each other's leads if either disconnects. A Page normally belongs to one client. If two do share one, "Sign in again" on the other client does **not** re-subscribe it (only choosing the Page does): that client must Disconnect and connect again. When testing with one Page on two test clients, disconnect the first before connecting the second.
 - Saved forms come back ticked **and locked** ("Already connected"): the step only adds forms, it never removes one, so an untick would have been a lie.
 - No "Signed in" toast on auto-open: a toast stacked above the dialog took the first Esc press.
 - The OAuth callback now deletes the cookie only for a matching return (it used to delete it first, which let a stale tab break the newer tab's sign-in), and a mismatch lands on the client's own page with `signin_expired` (the project id is read from the unsigned state only to choose the page; that page still checks access).
