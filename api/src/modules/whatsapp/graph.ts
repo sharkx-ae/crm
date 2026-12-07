@@ -69,7 +69,7 @@ export const appSecretProof = (c: GraphConfig, token: string): string =>
 export async function call<T extends z.ZodType>(
   schema: T,
   url: string,
-  init: { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string },
+  init: { method: 'GET' | 'POST' | 'DELETE'; headers?: Record<string, string>; body?: string },
 ): Promise<z.infer<T>> {
   let res: Response;
   try {
