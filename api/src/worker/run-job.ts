@@ -44,6 +44,7 @@ export function runJob<N extends JobName>(name: N, handler: JobHandler<N>, o: Op
             of: job.retryLimit + 1,
             last,
             errorName: err instanceof Error ? err.name : 'unknown',
+            reason: reasonOf(err),
           });
           if (last) {
             await reportError({
@@ -58,6 +59,17 @@ export function runJob<N extends JobName>(name: N, handler: JobHandler<N>, o: Op
       });
     }
   };
+}
+
+/**
+ * The error's message and its cause's message, so a failing attempt can be diagnosed from the log. A failed query
+ * echoes its bound values after `params:` (lead answers, names), so the text is cut there before the usual redaction.
+ */
+function reasonOf(err: unknown): string {
+  const e = err instanceof Error ? err : new Error(String(err));
+  const cut = (text: string) => text.replace(/params:[\s\S]*$/i, 'params: [cut]');
+  const cause = e.cause instanceof Error ? ` <- ${cut(e.cause.message)}` : '';
+  return redactString(`${cut(e.message)}${cause}`).slice(0, 300);
 }
 
 /** Error name, the cause's message when there is one, all redacted: provider errors can echo an address. */
