@@ -179,6 +179,8 @@ Adapter (`modules/integrations/<platform>`): one `LeadAdapter` shape in `_shared
 | Client login replaces the secure client link | One auth path and one host; clients get analytics, chats, connectors and marking in one place; SOW change order pending (§10) |
 | Statuses New/MQL/SQL/Not qualified | SOW; Won/Junk are Extras |
 | Biome only | One tool, one config |
+| Production runs on our own domain: web `tech.sharkx.ae`, api `api.tech.sharkx.ae` (DNS on Cloudflare, DNS only, not proxied; decided 2026-12-05) | Meta allows one webhook callback per app and Google needs a fixed redirect URI: a domain we own means these are registered once and never change when the host does. The `*.up.railway.app` addresses are on the Public Suffix List, so Google cannot verify them |
+| WhatsApp goes through Meta Tech Provider status (Embedded Signup with Coexistence), not a plain app in development mode (decided 2026-12-05) | Coexistence (the client keeps using the WhatsApp Business app while we read the chats) needs Tech Provider; it follows Business verification, which was completed 2026-12-05. The CRM stays read-only: no sending |
 
 ## 10 SOW deviations (written SHARKX approval requested; see `docs/CONTACT-SHARKX.md`)
 | SOW §4–5 | Plan | Why |
