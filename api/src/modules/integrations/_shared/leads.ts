@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { emitChange, type Tx, withSystem } from '../../../lib/tenant/index.ts';
 import { leadForms } from '../../leads/schema.ts';
 import { integrations } from '../hub/schema.ts';
@@ -27,11 +27,14 @@ export async function markBroken(
   note: string,
 ): Promise<void> {
   await withSystem(projectId, async (tx) => {
-    await tx
+    // A connection that was taken apart (Disconnect) has no token left to be refused: a lead that was already in flight
+    // when it happened must not turn the card into "Broken" (L6).
+    const hit = await tx
       .update(integrations)
       .set({ status: 'broken', note, updatedAt: new Date() })
-      .where(eq(integrations.id, integrationId));
-    await emitChange(tx, 'health', projectId, integrationId);
+      .where(and(eq(integrations.id, integrationId), ne(integrations.status, 'not_connected')))
+      .returning({ id: integrations.id });
+    if (hit.length > 0) await emitChange(tx, 'health', projectId, integrationId);
   });
 }
 

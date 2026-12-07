@@ -366,3 +366,24 @@ describe('L6 S1: who may disconnect', () => {
     expect(google.json().error.details.reason).toBe('no_disconnect');
   });
 });
+
+describe('L6 S1: a lead in flight while the connection is taken apart', () => {
+  it('a refused token after Disconnect does not turn the card into Broken', async () => {
+    const { markBroken } = await import('../../src/modules/integrations/_shared/leads.ts');
+    await connectedWith(w.a.projectId);
+    const row = await one<{ id: string }>(
+      `select id from integrations where project_id = $1 and platform = 'meta'`,
+      [w.a.projectId],
+    );
+    await disconnect(w.a.projectId);
+    await markBroken(w.a.projectId, row?.id as string, 'page_access');
+    expect(
+      (
+        await one<{ status: string; note: string | null }>(
+          `select status, note from integrations where id = $1`,
+          [row?.id],
+        )
+      )?.status,
+    ).toBe('not_connected');
+  });
+});
