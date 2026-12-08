@@ -200,10 +200,36 @@ describe('requestHistorySync', () => {
       sync_attempt_at: null,
     });
     // the retry meets the same refusal and fails the same way: it is not mistaken for a repeat of an accepted request
+    // (each run asks for the contacts, then, because the two requests are independent, for the history)
     await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
       kind: 'rejected',
     });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(4);
+    expect((await rowOf(n)).sync_history_at).toBeNull();
+  });
+
+  it('a refused contacts request does not stop the history request, and is reported once by code', async () => {
+    const n = await newNumber();
+    const calls = stubGraph([REFUSED, OK]);
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('requested');
+    expect(calls.map((c) => (c.body as { sync_type: string }).sync_type)).toEqual([
+      'smb_app_state_sync',
+      'history',
+    ]);
+    const row = await rowOf(n);
+    expect(row.sync_contacts_at).toBeNull();
+    expect(row.sync_history_at).not.toBeNull();
+    expect(row.sync_state).toBe('syncing');
+  });
+
+  it('a dead token on the contacts request still ends the run before the history request', async () => {
+    const n = await newNumber();
+    const calls = stubGraph([{ fixture: 'error-token-190', status: 400 }, OK]);
+    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
+      kind: 'rejected',
+      code: 190,
+    });
+    expect(calls).toHaveLength(1);
     expect((await rowOf(n)).sync_history_at).toBeNull();
   });
 

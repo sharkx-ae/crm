@@ -127,10 +127,23 @@ export async function requestHistorySync(
   if (claim === 'missing') return 'missing';
   if (claim === 'busy') return 'skipped';
 
-  // Step 1: contacts.
+  // Step 1: contacts. They only give the address-book names, so a failure here must not stop the history request (the
+  // two requests are independent). A dead token or a removed permission is not that case: history would fail the same
+  // way, so it still ends the run. Anything else is reported once by code and not retried: a retry would be read as a
+  // repeat of an accepted request and a refusal would be counted as accepted.
   if (!row.syncContactsAt) {
     const repeat = row.syncAttemptAt !== null;
-    await step(row, routed, gc, token, 'smb_app_state_sync', repeat, null);
+    try {
+      await step(row, routed, gc, token, 'smb_app_state_sync', repeat, null);
+    } catch (err) {
+      if (!(err instanceof GraphError) || hardRefusal(err)) throw err;
+      await reportError({
+        source: 'job',
+        fingerprint: 'wa.sync:contacts_failed',
+        message: 'the contacts request failed; the history request goes on',
+        context: { kind: err.kind, graphCode: err.code },
+      });
+    }
   }
   // Step 2: history. A repeat is only an attempt that, before this call claimed the row, started after contacts were
   // accepted. The claim itself writes a fresh attempt, so it must not be read back as that signal.
