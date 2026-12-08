@@ -20,8 +20,11 @@ import { setSyncState } from './sync-state.ts';
 
 const HOUR = 3_600_000;
 const WINDOW_MS = 24 * HOUR; // Meta: the sync can be requested within 24 h of onboarding
-const STALL_MS = 12 * HOUR; // no chunk for this long while progress < 100: the sync is stuck
+const STALL_MS = 12 * HOUR; // the request was accepted and NO chunk ever arrived for this long: the sync is stuck
 const QUIET_MS = 10 * 60_000; // progress 100 and no chunk for this long: finished
+// Chunks arrived but progress never reached 100 (an empty phase sends no webhook, ledger A4): quiet this long is finished.
+// A chunk that still arrives later is imported anyway; only the percentage moves.
+const PARTIAL_QUIET_MS = HOUR;
 const RETRY_GAP_MS = 10 * 60_000; // the watchdog does not re-queue a request more often than this
 // Shorter than pg-boss's 60s retry and longer than two Graph calls (10s each). A second worker that sees an attempt
 // this fresh is still inside the request, so it must not send another. A retry after the job has returned is older.
@@ -322,15 +325,17 @@ export async function watchSyncs(
         return recentAttempt ? null : ('enqueue' as const);
       }
       if (row.syncState === 'syncing') {
-        const lastSeen = row.syncLastChunkAt ?? row.syncHistoryAt;
-        if (row.syncPct < 100 && lastSeen && t - lastSeen.getTime() > STALL_MS) {
+        const chunkAt = row.syncLastChunkAt;
+        // No chunk ever arrived: Meta accepted the request and sent nothing for 12 h.
+        if (!chunkAt && row.syncHistoryAt && t - row.syncHistoryAt.getTime() > STALL_MS) {
           await setSyncState(tx, projectId, numberId, { to: 'missed' });
           return 'missed' as const;
         }
+        // Data arrived and then went quiet: 100 % after 10 minutes, a partial run after an hour.
+        const quietFor = row.syncPct >= 100 ? QUIET_MS : PARTIAL_QUIET_MS;
         if (
-          row.syncPct >= 100 &&
-          row.syncLastChunkAt &&
-          t - row.syncLastChunkAt.getTime() > QUIET_MS &&
+          chunkAt &&
+          t - chunkAt.getTime() > quietFor &&
           !(await historyPending(tx, row.phoneNumberId, row.onboardedAt))
         ) {
           await setSyncState(tx, projectId, numberId, { to: 'done' });

@@ -437,20 +437,43 @@ describe('watchSyncs', () => {
     expect(q.sent.filter((s) => s.id === seed.numberId)).toEqual([]);
   });
 
-  it('marks a stalled sync missed after 12 hours without a chunk, not before', async () => {
-    const stalled = await newNumber({ state: 'syncing', pct: 40 });
-    const active = await newNumber({ state: 'syncing', pct: 40 });
+  it('marks missed a sync whose request was accepted but sent no chunk for 12 hours, not before', async () => {
+    const stalled = await newNumber({ state: 'syncing', pct: 0 });
+    const waiting = await newNumber({ state: 'syncing', pct: 0 });
     await raw.query(
-      `update wa_numbers set sync_last_chunk_at = now() - interval '12 hours 1 minute' where id = $1`,
+      `update wa_numbers set sync_history_at = now() - interval '12 hours 1 minute' where id = $1`,
       [stalled.numberId],
     );
     await raw.query(
-      `update wa_numbers set sync_last_chunk_at = now() - interval '11 hours' where id = $1`,
-      [active.numberId],
+      `update wa_numbers set sync_history_at = now() - interval '11 hours' where id = $1`,
+      [waiting.numberId],
     );
     await watchSyncs(new Date(), stubEnqueue().fn);
     expect((await rowOf(stalled)).sync_state).toBe('missed');
-    expect((await rowOf(active)).sync_state).toBe('syncing');
+    expect((await rowOf(waiting)).sync_state).toBe('syncing');
+  });
+
+  it('finishes a partial sync (progress below 100, an empty last phase) after an hour of quiet instead of marking it missed', async () => {
+    const quiet = await newNumber({ state: 'syncing', pct: 40 });
+    const recent = await newNumber({ state: 'syncing', pct: 40 });
+    const oldQuiet = await newNumber({ state: 'syncing', pct: 40 });
+    await raw.query(
+      `update wa_numbers set sync_last_chunk_at = now() - interval '61 minutes' where id = $1`,
+      [quiet.numberId],
+    );
+    await raw.query(
+      `update wa_numbers set sync_last_chunk_at = now() - interval '30 minutes' where id = $1`,
+      [recent.numberId],
+    );
+    await raw.query(
+      `update wa_numbers set sync_last_chunk_at = now() - interval '13 hours' where id = $1`,
+      [oldQuiet.numberId],
+    );
+    await watchSyncs(new Date(), stubEnqueue().fn);
+    expect((await rowOf(quiet)).sync_state).toBe('done');
+    expect((await rowOf(recent)).sync_state).toBe('syncing');
+    expect((await rowOf(oldQuiet)).sync_state).toBe('done'); // data arrived: never "Reconnect needed"
+    expect(await audits(quiet)).toEqual(['syncing>done']);
   });
 
   it('marks a sync done at 100 % after 10 quiet minutes, unless a history row for that number is still unprocessed', async () => {
