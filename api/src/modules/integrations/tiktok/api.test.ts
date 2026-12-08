@@ -146,11 +146,15 @@ describe('advertisers, forms, fields, subscription', () => {
 
   it('subscribes to leads with our callback url', async () => {
     const seen = stub({ [PATHS.subscribe]: () => json(200, fixture('subscribe')) });
-    await subscribeLeads(TOKEN, '7100000000000000001', 'https://api.test/webhooks/tiktok');
+    await subscribeLeads(app, TOKEN, '7100000000000000001', 'https://api.test/webhooks/tiktok');
+    expect(seen[0]?.path).toBe(PATHS.subscribe);
+    expect(seen[0]?.query.toString()).not.toContain(app.appSecret);
     expect(JSON.parse(seen[0]?.body ?? '{}')).toEqual({
-      advertiser_id: '7100000000000000001',
+      app_id: app.appId,
+      secret: app.appSecret,
       subscribe_entity: 'LEAD',
       callback_url: 'https://api.test/webhooks/tiktok',
+      subscription_detail: { access_token: TOKEN, advertiser_id: '7100000000000000001' },
     });
   });
 });

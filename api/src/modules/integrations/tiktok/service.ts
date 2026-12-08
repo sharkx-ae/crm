@@ -287,7 +287,7 @@ export async function tiktokSaveChoices(
     // A refused subscription does not fail the connect: polling still brings the leads (plan §4.2).
     let note: string | null = null;
     try {
-      await subscribeLeads(s.token, advertiserId, `${cfg.apiUrl}/webhooks/tiktok`);
+      await subscribeLeads(app, s.token, advertiserId, `${cfg.apiUrl}/webhooks/tiktok`);
     } catch (err) {
       if (!(err instanceof TiktokError)) throw err;
       note = NOTE_WEBHOOK_OFF;
