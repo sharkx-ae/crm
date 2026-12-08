@@ -222,6 +222,50 @@ describe('requestHistorySync', () => {
     expect(row.sync_state).toBe('syncing');
   });
 
+  it('a refused history request on a reconnect of a number that already has chats is done, not a failure', async () => {
+    const n = await newNumber();
+    const contactId = randomUUID();
+    await raw.query(`insert into contacts (id, project_id, phone_e164) values ($1, $2, $3)`, [
+      contactId,
+      n.projectId,
+      `+9715${digits(8)}`,
+    ]);
+    await raw.query(
+      `insert into wa_conversations (project_id, number_id, contact_id, last_message_at) values ($1, $2, $3, now())`,
+      [n.projectId, n.numberId, contactId],
+    );
+    const calls = stubGraph([REFUSED]);
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('requested');
+    expect(calls).toHaveLength(2); // contacts, then history: both refused, neither throws
+    const row = await rowOf(n);
+    expect(row.sync_state).toBe('done');
+    expect(row.sync_history_at).toBeNull();
+    expect(await audits(n)).toEqual(['none>done']);
+    // nothing is left for the watchdog or the retry to start again
+    const again = stubGraph([REFUSED]);
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('skipped');
+    expect(again).toHaveLength(0);
+  });
+
+  it('a refused history request on a reconnect still fails when a token or permission is the reason', async () => {
+    const n = await newNumber();
+    const contactId = randomUUID();
+    await raw.query(`insert into contacts (id, project_id, phone_e164) values ($1, $2, $3)`, [
+      contactId,
+      n.projectId,
+      `+9715${digits(8)}`,
+    ]);
+    await raw.query(
+      `insert into wa_conversations (project_id, number_id, contact_id, last_message_at) values ($1, $2, $3, now())`,
+      [n.projectId, n.numberId, contactId],
+    );
+    stubGraph([{ fixture: 'error-token-190', status: 400 }]);
+    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
+      code: 190,
+    });
+    expect((await rowOf(n)).sync_state).toBe('none');
+  });
+
   it('a dead token on the contacts request still ends the run before the history request', async () => {
     const n = await newNumber();
     const calls = stubGraph([{ fixture: 'error-token-190', status: 400 }, OK]);

@@ -9,7 +9,7 @@ import { integrations, integrationTokens } from '../integrations/hub/schema.ts';
 import { GraphError, requestSmbSync } from './graph.ts';
 import { applyHealthTransitions, mapProbeRefusal } from './health.ts';
 import { type RoutedNumber, routeById, routeUnsynced } from './route-number.ts';
-import { waNumbers } from './schema.ts';
+import { waConversations, waNumbers } from './schema.ts';
 import { setSyncState } from './sync-state.ts';
 
 // F3b (plan §6.4, §7.9): asking Meta for the Business app's contacts and chat history, and watching the sync afterwards.
@@ -188,6 +188,25 @@ async function step(
         graphSubcode: err.subcode,
         fbtraceId: err.fbtraceId,
       });
+    } else if (
+      syncType === 'history' &&
+      err instanceof GraphError &&
+      err.kind === 'rejected' &&
+      !hardRefusal(err) &&
+      (await hasChats(projectId, numberId))
+    ) {
+      // A reconnect of a number we already hold chats for: Meta may not take a second history request (ledger A8, not
+      // documented). The chats we have stay, so this is "done", not a failure to retry or alert. A first connect has no
+      // chats and still fails below.
+      await clearAttemptIfOurs(projectId, numberId, attemptAt, beforeAttempt);
+      await withSystem(projectId, (tx) => setSyncState(tx, projectId, numberId, { to: 'done' }));
+      log.warn('wa history request refused on a reconnect, kept the chats we have', {
+        numberId,
+        graphCode: err.code,
+        graphSubcode: err.subcode,
+        fbtraceId: err.fbtraceId,
+      });
+      return;
     } else {
       if (err instanceof GraphError && err.kind === 'rejected' && (!repeat || hardRefusal(err))) {
         // Meta answered, so nothing was requested. Clear the marker only if it is still the one this call wrote:
@@ -221,6 +240,18 @@ async function step(
     ),
   );
   log.info('wa sync request accepted', { numberId, syncType, requestId });
+}
+
+/** True when this number already has at least one chat stored (it was connected and synced before). */
+async function hasChats(projectId: string, numberId: string): Promise<boolean> {
+  return withSystem(projectId, async (tx) => {
+    const [c] = await tx
+      .select({ id: waConversations.id })
+      .from(waConversations)
+      .where(eq(waConversations.numberId, numberId))
+      .limit(1);
+    return c !== undefined;
+  });
 }
 
 /** A refusal Meta did not accept: a dead token, a removed permission, or HTTP 429. An unknown 4xx is not one of these. */
