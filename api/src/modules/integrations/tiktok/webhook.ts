@@ -1,6 +1,7 @@
 import { hmacSha256, safeEqual } from '../../../lib/crypto/index.ts';
 import type { TiktokEnv } from '../../../lib/env.ts';
 import { type StoredWebhook, storeWebhook } from '../../webhooks/index.ts';
+import { parseJsonExact } from '../_shared/http.ts';
 
 // F9a · TikTok's lead webhook receiver. House order: verify the signature → store the raw event → (the route queues it) → 200.
 // Nothing is stored for a request whose signature does not check out.
@@ -53,7 +54,7 @@ export async function acceptTiktokWebhook(
   if (!verifyTiktokSignature(app.appSecret, header, raw)) return null;
   let body: unknown;
   try {
-    body = JSON.parse(raw.toString('utf8'));
+    body = parseJsonExact(raw.toString('utf8'));
   } catch {
     return null;
   }
