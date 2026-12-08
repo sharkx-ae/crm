@@ -40,9 +40,7 @@ const ORDER: HubPlatform[] = [
 ];
 // Connectors that are not open yet: the card is greyed out behind a label and cannot be used. The other connectors
 // (the website form and the CSV import) work.
-const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {
-  whatsapp: 'development',
-};
+const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {};
 
 // Connectors the api can take apart (L6). Google and TikTok join this list when their adapters get a `disconnect`.
 const DISCONNECTABLE: HubPlatform[] = ['meta'];

@@ -114,7 +114,7 @@ describe('Test mode ribbon', () => {
   const cards: HubCard[] = [
     { ...card('meta', 'not_connected'), release: 'fixture' },
     { ...card('google', 'connected'), release: 'fixture' },
-    // WhatsApp is fixture-verified too, but its card sits behind "Under development": no ribbon.
+    // WhatsApp is fixture-verified too, and its card is open (no mask), so it carries the ribbon.
     { ...card('whatsapp', 'not_connected'), release: 'fixture' },
     { ...card('website', 'connected'), release: 'live' },
     { ...card('csv', 'connected'), release: 'live' },
@@ -145,14 +145,17 @@ describe('Test mode ribbon', () => {
     return within(item).queryByTestId('test-mode-ribbon');
   };
 
-  it.each(['en', 'ar'] as const)('shows on Meta and Google only (%s)', (locale) => {
+  it.each(['en', 'ar'] as const)('shows on WhatsApp, Meta and Google only (%s)', (locale) => {
     show(locale);
-    for (const name of [integrations.platform.meta, integrations.platform.google]) {
+    for (const name of [
+      integrations.platform.whatsapp,
+      integrations.platform.meta,
+      integrations.platform.google,
+    ]) {
       const ribbon = ribbonOf(name);
       expect(ribbon?.textContent).toBe(integrations.hub.testMode);
     }
     for (const name of [
-      integrations.platform.whatsapp,
       integrations.platform.website,
       integrations.platform.csv,
       integrations.platform.tiktok,
