@@ -14,6 +14,7 @@ import { storeWebhook } from '../../webhooks/index.ts';
 import { webhookEvents } from '../../webhooks/schema.ts';
 import type { AdapterLog, WebhookEvent } from '../_shared/adapter.ts';
 import { healthOfExpiry, quietHealth, worstOf } from '../_shared/health.ts';
+import { parseJsonExact } from '../_shared/http.ts';
 import { addLeadForms, touchLastData } from '../_shared/leads.ts';
 import {
   type CallbackResult,
@@ -237,7 +238,7 @@ export type AcceptedGoogle = { id: string; duplicate: boolean; processed: boolea
 export async function acceptGoogleWebhook(raw: Buffer): Promise<AcceptedGoogle | null> {
   let body: unknown;
   try {
-    body = JSON.parse(raw.toString('utf8'));
+    body = parseJsonExact(raw.toString('utf8'));
   } catch {
     return null;
   }
@@ -269,6 +270,8 @@ const googleLead = z.object({
   campaign_id: z.union([z.string(), z.number()]).transform(String).optional(),
   gcl_id: z.string().optional(),
   is_test: z.boolean().optional(),
+  /** ISO-8601 submit time from the lead-form webhook. Absent on older payloads. */
+  lead_submit_time: z.string().optional(),
   user_column_data: z
     .array(
       z.object({
@@ -288,6 +291,12 @@ const targetOf = (columnId: string | undefined): 'name' | 'email' | 'phone' | 'c
       : columnId === 'PHONE_NUMBER'
         ? 'phone'
         : 'custom';
+
+/** The lead's own submit time when Google sent one, otherwise the moment we accepted it. */
+export function googleReceivedAt(submitTime: string | undefined, now = new Date()): string {
+  const ms = submitTime ? Date.parse(submitTime) : Number.NaN;
+  return new Date(Number.isFinite(ms) ? ms : now.getTime()).toISOString();
+}
 
 /** One stored delivery → one lead. The form is created on its first lead (no Ads API to list it), with a default mapping. */
 export async function processGoogleLead(event: {
@@ -354,7 +363,7 @@ export async function processGoogleLead(event: {
     ...(lead.campaign_id ? { campaign: lead.campaign_id } : {}),
     answers,
     ...(lead.gcl_id ? { attribution: { gclid: lead.gcl_id } } : {}),
-    receivedAt: new Date().toISOString(),
+    receivedAt: googleReceivedAt(lead.lead_submit_time),
     isTest: lead.is_test === true,
   });
   await touchLastData(projectId, integrationId);
