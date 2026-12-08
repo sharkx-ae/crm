@@ -259,7 +259,8 @@ const phoneNumberResponse = z.object({
   platform_type: z.string().optional(),
 });
 
-export type GraphPhoneNumberState = { isOnBizApp: boolean; platformType: string | null };
+/** `isOnBizApp` is null when Meta left the field out: unknown, never read as "not on the app". */
+export type GraphPhoneNumberState = { isOnBizApp: boolean | null; platformType: string | null };
 
 /** `GET /<phone_number_id>?fields=id,is_on_biz_app,platform_type`. */
 export async function getPhoneNumber(
@@ -271,5 +272,5 @@ export async function getPhoneNumber(
     fields: 'id,is_on_biz_app,platform_type',
   });
   const out = await call(phoneNumberResponse, url, { method: 'GET', headers: bearer(token) });
-  return { isOnBizApp: out.is_on_biz_app === true, platformType: out.platform_type ?? null };
+  return { isOnBizApp: out.is_on_biz_app ?? null, platformType: out.platform_type ?? null };
 }
