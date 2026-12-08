@@ -188,7 +188,8 @@ describe('leads', () => {
     );
     const off = await listLeads(TOKEN, FORM_1, window);
     expect(off.leads).toHaveLength(1);
-    expect(off.truncated).toBe(false);
+    // Not followed, and not treated as the last page: the cursor must stay put.
+    expect(off.truncated).toBe(true);
     expect(reqs).toHaveLength(1);
   });
 
