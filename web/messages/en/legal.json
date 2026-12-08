@@ -14,8 +14,8 @@
   "privacy": {
     "metaTitle": "Privacy policy",
     "title": "Privacy policy",
-    "date": "29 November 2026",
-    "lead": "This policy explains what personal data the SharkX portal at tech.sharkx.ae handles, why, who sees it, how long we keep it, and how you can ask us to correct or delete it.",
+    "date": "9 December 2026",
+    "lead": "This policy explains what personal data the SharkX portal at tech.sharkx.ae handles, which permissions it asks Meta, Google, TikTok, LinkedIn and Snapchat for and why, who sees the data, how long we keep it, and how you can ask us to correct or delete it.",
     "sections": {
       "who": {
         "h": "Who we are and what this policy covers",
@@ -28,9 +28,12 @@
         "p1": "The portal helps a client's team see and follow up the people who ask about its services. It does this through the connections a client chooses to make:",
         "l1": "WhatsApp: a client's WhatsApp Business app number is linked by the number's owner scanning a QR code in the app. The portal then records the chats on that number (including up to six months of history the owner approves) so the team can read them next to the lead.",
         "l2": "Meta Lead Ads: when someone submits a Facebook or Instagram lead form of the client, the portal receives the answers.",
-        "l3": "Google lead forms, website forms and file imports: the same, for leads from Google Ads, the client's own website forms, or a CSV file the client uploads.",
-        "l4": "Follow-up: assigning a lead to a team member, notes, tasks and reminders, pipeline stages, and marking leads as MQL, SQL or not qualified.",
-        "p2": "The portal only reads. It never sends a WhatsApp message, never posts on a social account, and never creates or changes ads."
+        "l3": "Google Ads and YouTube lead forms: Google sends each submitted lead form to the portal.",
+        "l4": "TikTok, LinkedIn and Snapchat lead forms: the portal reads the leads submitted on the client's own lead forms on those platforms.",
+        "l5": "Website forms and file imports: leads from the client's own website forms, or a CSV file the client uploads.",
+        "l6": "Follow-up: assigning a lead to a team member, notes, tasks and reminders, pipeline stages, and marking leads as MQL, SQL or not qualified.",
+        "l7": "Results back to the platforms: when a lead is marked, the portal can tell the advertising platform the lead came from (Meta or Google Ads) how that lead turned out, as described in \"Results sent back to the ad platforms\".",
+        "p2": "The portal never sends a WhatsApp message, never posts on a social account, and never creates, edits, pauses or spends on ads or campaigns. The only thing it writes to an advertising platform is the lead result described below."
       },
       "data": {
         "h": "The data we handle",
@@ -41,17 +44,29 @@
         "l4": "An audit trail of important actions (who changed what, and when), without message text or contact details.",
         "p2": "A client's customers (leads and contacts):",
         "l5": "Name, phone number and email address, when they give them or when WhatsApp provides them.",
-        "l6": "Answers to a lead form, the campaign or form it came from, its source, status and qualification.",
+        "l6": "Answers to a lead form, the campaign, ad or form it came from, its source, status and qualification, and the platform's lead identifier and, for Google Ads, the click identifier (gclid) attached to the lead.",
         "l7": "WhatsApp messages on a linked number: the text, the time, the direction (received or sent from the app) and, for images, audio and documents, only a label of the type. We do not download or store the media itself.",
         "l8": "Internal notes, tasks and the stage a lead is in, written by the client's team.",
+        "l8b": "A log of the lead results sent to Meta and Google (the lead, its status, when it was sent and whether the platform accepted it). It holds no message text.",
         "p3": "Connections and technical data:",
-        "l9": "The access tokens that let the portal read a client's Meta and Google data. They are stored encrypted (AES-256-GCM) and are never shown.",
-        "l10": "Identifiers of the connected WhatsApp number, Facebook Page and ad forms.",
+        "l9": "The access tokens that let the portal read a client's Meta, Google, TikTok, LinkedIn and Snapchat data. They are stored encrypted (AES-256-GCM) and are never shown.",
+        "l10": "Identifiers of the connected WhatsApp number, Facebook Page, advertiser or ad account, and lead forms.",
         "l11": "Short-lived technical records for security and reliability, such as the incoming notification from Meta or Google, error records and request counts used to block abuse. They can include an IP address and are deleted on the schedule below."
       },
       "sources": {
         "h": "Where the data comes from",
-        "p1": "From you, when you are invited and when you use the portal. From the platforms a client connects: WhatsApp, Meta (Facebook and Instagram Lead Ads) and Google. From the client's own website forms and files it uploads. We do not buy contact lists and we do not collect data from sources the client has not connected."
+        "p1": "From you, when you are invited and when you use the portal. From the platforms a client connects: WhatsApp, Meta (Facebook and Instagram Lead Ads), Google Ads and YouTube, TikTok, LinkedIn and Snapchat. From the client's own website forms and files it uploads. We do not buy contact lists and we do not collect data from sources the client has not connected."
+      },
+      "permissions": {
+        "h": "What we ask each platform for",
+        "p1": "A client authorises each connection itself, on the platform's own consent screen. We ask for the narrowest permissions each platform offers for the feature, and only use it for the purpose below. We do not use them to read personal profiles, friends, emails or files, and we do not use any permission to change ads or campaigns.",
+        "l1": "Meta (Facebook and Instagram Lead Ads): pages_show_list, to list the Pages the client manages and let it pick one. pages_manage_metadata, to subscribe that Page to new lead notifications. leads_retrieval, to read the answers on the Page's lead forms. pages_read_engagement, to read the Page details needed to fetch those leads.",
+        "l2": "WhatsApp (Meta): whatsapp_business_management, to link the client's WhatsApp Business account and number and check the connection is healthy. whatsapp_business_messaging, granted with the same Meta sign-in, to receive the chats on that number. We use them only to read; the portal sends no messages.",
+        "l3": "Google: openid and email (userinfo.email), only to identify which Google account is connected. https://www.googleapis.com/auth/datamanager, only to upload lead results to the client's own Google Ads account as conversions through the Google Data Manager API. Lead form submissions arrive from Google Ads by webhook and need no Google permission.",
+        "l4": "TikTok: read access to the leads on the advertiser's own TikTok lead forms, through the TikTok for Business authorisation the client approves.",
+        "l5": "LinkedIn: r_marketing_leadgen_automation, to read leads from the client's own Lead Gen Forms. r_ads, to read the ad account those forms belong to.",
+        "l6": "Snapchat: snapchat-marketing-api, used only to read the client's lead forms and the leads submitted on them.",
+        "p2": "A client can see these permissions on each platform's consent screen before it approves, and can remove them at any time (see below)."
       },
       "why": {
         "h": "Why we use it",
@@ -62,25 +77,28 @@
         "p1": "We do not sell personal data. We do not use it to advertise SharkX or to build advertising profiles, and we do not share one client's data with another client."
       },
       "platforms": {
-        "h": "Meta and Google data",
-        "p1": "Data we receive from Meta (the WhatsApp Business Platform and Lead Ads) and from Google is used only to provide the portal's features to the client that connected it. We do not transfer it to others, sell it, or use it for unrelated advertising or to build profiles.",
-        "p2": "SharkX's use of information received from Google APIs adheres to the Google API Services User Data Policy, including its Limited Use requirements.",
-        "p3": "A client can disconnect a WhatsApp number, Page or account at any time, from the platform itself or by asking us. After that the portal stops receiving new data from it."
+        "h": "Results sent back to the ad platforms",
+        "p1": "When SharkX or the client marks a lead as MQL, SQL or not qualified, the portal can send that result to the platform the lead came from, so the client's ads learn which leads were good. It sends to Meta through the Conversions API and to Google Ads through the Google Data Manager API.",
+        "p2": "What is sent: the result (for example \"qualified lead\"), the time it was marked, and the identifiers the platform needs to match it to the ad click or lead: the Meta lead identifier and click identifier (sent as they are, not hashed), the Google click identifier (gclid), and, where the lead gave them, an email address or phone number that is hashed (SHA-256) before it leaves the portal. We do not send message text, notes, or other lead answers.",
+        "p3": "Leads that are tests, or that carry no identifier the platform can match, are skipped. The client chooses what each status sends and can switch it off, per client, in Settings.",
+        "p4": "Data we receive from Meta, Google, TikTok, LinkedIn and Snapchat is used only to provide the portal's features to the client that connected it. We do not transfer it to others, sell it, use it for unrelated advertising or to build profiles, and it is visible only to the people the client has invited and to SharkX staff who support that client, for security, or as the law requires. We do not use it to develop, improve or train generalised artificial intelligence or machine learning models.",
+        "p5": "SharkX's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. Our use of Meta data follows the Meta Platform Terms and Developer Policies. Our use of TikTok, LinkedIn and Snapchat data follows each platform's developer terms.",
+        "p6": "A client can disconnect a connection at any time, from the portal where the connection offers a Disconnect button or by asking us, and can also remove our access on the platform itself: Google at myaccount.google.com/permissions, Meta in Business Integrations in Facebook or Business settings, TikTok in its Business Center or Ads Manager authorisations, LinkedIn in its Permitted Services settings, and Snapchat in its Business Manager. After that the portal stops receiving and sending data for it, and on request we delete the stored access token and the data received through it, as set out under \"Your rights and how to delete your data\"."
       },
       "sharing": {
         "h": "Who we share data with",
         "p1": "Only as needed to run the portal:",
         "l1": "The client the data belongs to. Its invited users see its own leads and chats, and nobody else's.",
         "l2": "SharkX staff with an account (super administrator and account managers), to run and support the portal.",
-        "l3": "Railway, which hosts the portal and its database in the Netherlands (Europe West, Amsterdam).",
+        "l3": "Railway, which hosts the portal: the application servers in the Netherlands (Europe West, Amsterdam) and the database in the United States (US East).",
         "l4": "Resend, which delivers our emails.",
-        "l5": "Meta and Google, for the connections a client chooses to make.",
+        "l5": "Meta, Google, TikTok, LinkedIn and Snapchat, for the connections a client chooses to make and the results it chooses to send back.",
         "l6": "Authorities, when the law requires it.",
         "p2": "These providers handle data only for us, under agreements that restrict how they use it."
       },
       "transfers": {
         "h": "Where data is stored and transferred",
-        "p1": "The database and servers are in Amsterdam, the Netherlands. SharkX staff in the United Arab Emirates, Morocco and Colombia may access the portal to support clients. When personal data is moved between countries we rely on appropriate safeguards, such as standard contractual clauses, as required by the law that applies."
+        "p1": "The application servers are in Amsterdam, the Netherlands, and the database is in the United States (US East, Virginia). Data therefore moves between these two places whenever the portal is used. SharkX staff in the United Arab Emirates, Morocco and Colombia may access the portal to support clients. When personal data is moved between countries we rely on appropriate safeguards, such as standard contractual clauses, as required by the law that applies."
       },
       "cookies": {
         "h": "Cookies",
@@ -105,6 +123,7 @@
         "l2": "A client's leads, contacts, chats, notes and tasks: while the client's engagement with SharkX lasts. After it ends we delete the data, or return it to the client, within 90 days of the client's written request.",
         "l3": "Sign-in sessions and trusted devices: until they expire. Sign-in codes and reset links: until they are used or expire.",
         "l4": "Error records: 90 days. Raw incoming notifications from Meta and Google: removed 30 days after they are processed. Uploaded CSV files: removed 7 days after the import ends. Abuse-protection counters: about one day.",
+        "l4b": "The log of lead results sent to Meta and Google: kept with the lead it belongs to, and deleted with it.",
         "l5": "The audit trail: kept while the client relationship lasts and as long as needed for security and legal reasons.",
         "l6": "Backups: copies roll off on the hosting provider's schedule after the live data is deleted.",
         "p1": "We may keep data longer where the law requires it."
@@ -136,8 +155,8 @@
   "terms": {
     "metaTitle": "Terms of service",
     "title": "Terms of service",
-    "date": "29 November 2026",
-    "lead": "These terms govern the use of the SharkX portal at tech.sharkx.ae. They sit next to the agreement a client has with SharkX, and the Privacy policy explains how data is handled.",
+    "date": "9 December 2026",
+    "lead": "These terms govern the use of the SharkX portal at tech.sharkx.ae. They sit next to the agreement a client has with SharkX, and the Privacy policy explains how data is handled and which permissions each platform connection uses.",
     "sections": {
       "agreement": {
         "h": "Who these terms are between",
@@ -153,8 +172,8 @@
       },
       "service": {
         "h": "What the portal is",
-        "p1": "The portal collects leads from the client's connected sources, shows them with their conversations, lets the team follow them up, and lets the client mark them as qualified or not. It can also report results back to the advertising platforms the client chooses.",
-        "p2": "The portal only reads WhatsApp conversations. It does not send WhatsApp messages, post on social accounts or run ads.",
+        "p1": "The portal collects leads from the client's connected sources, shows them with their conversations, lets the team follow them up, and lets the client mark them as qualified or not. It can also send those results back to Meta and Google Ads, as the client chooses.",
+        "p2": "The portal only reads WhatsApp conversations. It does not send WhatsApp messages, post on social accounts, or create, edit or spend on ads. The only data it writes to an advertising platform is the lead result the client has chosen to send.",
         "p3": "We may improve, change or retire features. We will try to give notice of changes that matter."
       },
       "client": {
@@ -163,8 +182,17 @@
         "p2": "The client confirms and is responsible for these things:",
         "l1": "It owns, or is authorised to manage, every WhatsApp number, Facebook Page, ad account and website it connects.",
         "l2": "It has the right to collect and process the personal data of its customers through the portal, has told them that their messages and form answers are recorded and handled in this way, and has a lawful basis for doing so.",
-        "l3": "It follows the rules of the platforms it connects, including the WhatsApp Business, Meta and Google terms and policies, and applicable law on marketing and messaging.",
+        "l3": "It follows the rules of the platforms it connects, including the WhatsApp Business, Meta Platform, Google Ads, TikTok, LinkedIn and Snapchat terms and policies, and applicable law on marketing and messaging.",
         "l4": "It makes sure its own users act within these terms."
+      },
+      "results": {
+        "h": "Results sent to ad platforms",
+        "p1": "By turning on a connection and a conversion mapping, the client tells SharkX to send lead results to the platform it chose, and confirms that it may do so.",
+        "l1": "The client confirms it has a lawful basis, and any notice or consent the law and the platform's terms require, to share hashed email, phone or click identifiers of its leads with Meta or Google for advertising measurement.",
+        "l2": "The client chooses what each status sends and can switch any of it off at any time in Settings.",
+        "l2b": "The client does not name conversion events, or map lead statuses, in a way that reveals sensitive information about a person (such as health, finances, religion or sexual orientation), and follows the platforms' rules on sensitive categories. This matters for clients in health, clinic and aesthetics fields.",
+        "l3": "SharkX sends only what is described in the Privacy policy and does not use these results for any other purpose.",
+        "l4": "The client is responsible for its ad accounts, conversion actions and datasets on the platform, including their settings and any fees."
       },
       "use": {
         "h": "Acceptable use",
@@ -177,7 +205,8 @@
       },
       "platforms": {
         "h": "Connected platforms",
-        "p1": "The portal depends on services we do not control, such as WhatsApp, Meta, Google and their approval processes. They may change, limit or withdraw access, and we are not responsible for their decisions or downtime. Any fees charged by those platforms are the client's."
+        "p1": "The portal depends on services we do not control, such as WhatsApp, Meta, Google Ads and YouTube, TikTok, LinkedIn, Snapchat and their approval processes. They may change, limit or withdraw access, and we are not responsible for their decisions or downtime. Any fees charged by those platforms are the client's.",
+        "p2": "A client can withdraw SharkX's access to any platform at any time, in the portal, on the platform, or by asking us. Features that rely on that platform then stop."
       },
       "ip": {
         "h": "Ownership",
