@@ -90,7 +90,7 @@
         "p1": "Only as needed to run the portal:",
         "l1": "The client the data belongs to. Its invited users see its own leads and chats, and nobody else's.",
         "l2": "SharkX staff with an account (super administrator and account managers), to run and support the portal.",
-        "l3": "Railway, which hosts the portal and its database in the Netherlands (Europe West, Amsterdam).",
+        "l3": "Railway, which hosts the portal: the application servers in the Netherlands (Europe West, Amsterdam) and the database in the United States (US East).",
         "l4": "Resend, which delivers our emails.",
         "l5": "Meta, Google, TikTok, LinkedIn and Snapchat, for the connections a client chooses to make and the results it chooses to send back.",
         "l6": "Authorities, when the law requires it.",
@@ -98,7 +98,7 @@
       },
       "transfers": {
         "h": "Where data is stored and transferred",
-        "p1": "The database and servers are in Amsterdam, the Netherlands. SharkX staff in the United Arab Emirates, Morocco and Colombia may access the portal to support clients. When personal data is moved between countries we rely on appropriate safeguards, such as standard contractual clauses, as required by the law that applies."
+        "p1": "The application servers are in Amsterdam, the Netherlands, and the database is in the United States (US East, Virginia). Data therefore moves between these two places whenever the portal is used. SharkX staff in the United Arab Emirates, Morocco and Colombia may access the portal to support clients. When personal data is moved between countries we rely on appropriate safeguards, such as standard contractual clauses, as required by the law that applies."
       },
       "cookies": {
         "h": "Cookies",
