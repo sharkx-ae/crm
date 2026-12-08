@@ -180,8 +180,10 @@ describe('leads', () => {
     stub(() => json(200, { elements: [] }));
     await listLeads(TOKEN, '508123456', window, forms);
     const q = (reqs[0] as Req).url.searchParams;
-    expect(q.get('submittedAfterTimestamp')).toBe(String(window.from.getTime()));
-    expect(q.get('submittedBeforeTimestamp')).toBe(String(window.to.getTime()));
+    expect(q.get('submittedAtTimeRange')).toBe(
+      `(start:${window.from.getTime()},end:${window.to.getTime()})`,
+    );
+    expect(q.get('submittedAfterTimestamp')).toBeNull();
     expect(q.get('leadType')).toBe('(leadType:SPONSORED)');
     expect(q.get('owner')).toBe('(sponsoredAccount:urn:li:sponsoredAccount:508123456)');
   });

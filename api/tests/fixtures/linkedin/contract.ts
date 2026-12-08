@@ -106,8 +106,8 @@ export const linkedinPack: PolledPack = {
   windowOf(s) {
     const q = s.url.searchParams;
     return {
-      from: new Date(Number(q.get('submittedAfterTimestamp'))),
-      to: new Date(Number(q.get('submittedBeforeTimestamp'))),
+      from: new Date(Number(/start:(\d+)/.exec(q.get('submittedAtTimeRange') ?? '')?.[1])),
+      to: new Date(Number(/end:(\d+)/.exec(q.get('submittedAtTimeRange') ?? '')?.[1])),
     };
   },
   async choose({ adapter, session, projectId, cfg }) {

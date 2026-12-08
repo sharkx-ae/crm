@@ -13,8 +13,11 @@ import { fetcher, jsonFetch } from '../_shared/http.ts';
 export const AUTH_PORTAL = 'https://www.linkedin.com/oauth/v2/authorization';
 export const TOKEN_URL = 'https://www.linkedin.com/oauth/v2/accessToken';
 export const API_BASE = 'https://api.linkedin.com/rest/';
-/** ⚑4 The `Linkedin-Version` header (a YYYYMM version of the REST API). */
-export const API_VERSION = '202410';
+/**
+ * `Linkedin-Version` (YYYYMM). 202410 sunset in 2025; 202611 is active until 2027-11-16
+ * (LinkedIn Marketing versioning, checked 2026-12-08). Bump before that sunset.
+ */
+export const API_VERSION = '202611';
 /** ⚑2 Lead Sync needs the lead-gen scope; reading the ad account needs `r_ads`. */
 export const SCOPES = 'r_marketing_leadgen_automation r_ads';
 /** ⚑3 Paths under API_BASE. */
@@ -265,7 +268,8 @@ export async function listLeads(
       PATHS.responses,
       token,
       `q=owner&owner=${accountUrn(accountId)}&leadType=(leadType:SPONSORED)` +
-        `&submittedAfterTimestamp=${window.from.getTime()}&submittedBeforeTimestamp=${window.to.getTime()}` +
+        // Epoch milliseconds. The old submittedAfter/Before names are ignored, so the call returned every lead.
+        `&submittedAtTimeRange=(start:${window.from.getTime()},end:${window.to.getTime()})` +
         `&start=${page * PAGE}&count=${PAGE}`,
     );
     for (const r of d.elements) {
