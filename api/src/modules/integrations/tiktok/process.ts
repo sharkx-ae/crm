@@ -120,19 +120,69 @@ async function skipReasonOf(
 // ---- 1. webhook ------------------------------------------------------------------------------------------------------
 
 const id = z.union([z.string().min(1), z.number()]).transform(String);
+const when = z.union([z.string(), z.number()]).optional();
+type HookField = { name: string; type: string | null; value: string };
+type HookLead = {
+  leadId: string;
+  formId: string | null;
+  createTime: string | number | null;
+  campaignId: string | null;
+  campaignName: string | null;
+  adId: string | null;
+  fields: HookField[];
+};
+const empty = {
+  createTime: null,
+  campaignId: null,
+  campaignName: null,
+  adId: null,
+  fields: [] as HookField[],
+};
+/** The shape our fixtures recorded before the subscription docs were checked. */
 const hookLead = z
   .object({
     lead_id: id,
     form_id: id.optional(),
     page_id: id.optional(),
-    advertiser_id: id.optional(),
-    create_time: z.union([z.string(), z.number()]).optional(),
+    create_time: when,
   })
-  .transform((l) => ({ leadId: l.lead_id, formId: l.form_id ?? l.page_id ?? null }));
-/** One lead, or a batch (`leads: [...]`). ⚑2 the real delivery shape is unconfirmed. */
+  .transform(
+    (l): HookLead => ({
+      ...empty,
+      leadId: l.lead_id,
+      formId: l.form_id ?? l.page_id ?? null,
+      createTime: l.create_time ?? null,
+    }),
+  );
+/**
+ * The lead webhook TikTok documents for `subscribe_entity: LEAD`: `entry[]` with `id` (the lead)
+ * and `page_id` (the form). `changes` holds the answers. Used only when the lead-by-id call is refused.
+ */
+const entryLead = z
+  .object({
+    id,
+    page_id: id.optional(),
+    campaign_id: id.optional(),
+    campaign_name: z.string().optional(),
+    ad_id: id.optional(),
+    create_time: when,
+    changes: z.array(z.object({ field: z.string(), value: z.string().default('') })).optional(),
+  })
+  .transform(
+    (l): HookLead => ({
+      leadId: l.id,
+      formId: l.page_id ?? null,
+      createTime: l.create_time ?? null,
+      campaignId: l.campaign_id ?? null,
+      campaignName: l.campaign_name ?? null,
+      adId: l.ad_id ?? null,
+      fields: (l.changes ?? []).map((c) => ({ name: c.field, type: null, value: c.value })),
+    }),
+  );
 const envelope = z.union([
   hookLead.transform((l) => [l]),
   z.object({ leads: z.array(hookLead) }).transform((e) => e.leads),
+  z.object({ entry: z.array(entryLead).min(1) }).transform((e) => e.entry),
 ]);
 
 /**
@@ -194,8 +244,25 @@ export async function tiktokProcessEvent(
       try {
         lead = await getLead(secret.token, secret.advertiserId, formId, item.leadId);
       } catch (err) {
-        skip(await skipReasonOf(err, projectId, integrationId, log, 'tiktok.webhook'));
-        continue;
+        // The synchronous lead-by-id call is not a documented endpoint (⚑5). A refusal that is not
+        // "try again" and not "the token is bad" falls back to the answers TikTok put on the delivery.
+        // A 5xx or a rate limit still throws, so the queue retries and nothing is taken from a partial body.
+        const answers = item.fields.filter((f) => f.value.trim() !== '');
+        if (err instanceof TiktokError && err.kind === 'rejected' && answers.length > 0) {
+          lead = {
+            id: item.leadId,
+            formId,
+            createTime: item.createTime,
+            campaignId: item.campaignId,
+            campaignName: item.campaignName,
+            adId: item.adId,
+            isTest: false,
+            fields: answers,
+          };
+        } else {
+          skip(await skipReasonOf(err, projectId, integrationId, log, 'tiktok.webhook'));
+          continue;
+        }
       }
       await processTiktokLead({ projectId, integrationId, lead });
     } catch (err) {
