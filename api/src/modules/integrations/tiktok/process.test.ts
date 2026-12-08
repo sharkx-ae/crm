@@ -242,6 +242,47 @@ describe('F9a TikTok: webhook delivery', () => {
     await expect(tiktokProcessEvent(event(hook()), cfg, log)).rejects.toThrow();
   });
 
+  it('a documented entry is stored from its answers when the lead-by-id call is refused', async () => {
+    stub({ [`GET ${PATHS.leadGet}`]: () => json(200, { code: 50001, message: 'not found' }) });
+    await wipeLeads();
+    const out = await tiktokProcessEvent(
+      event({
+        object: 1,
+        entry: [
+          {
+            id: LEAD1,
+            page_id: FORM,
+            campaign_name: 'Botox Nov',
+            ad_id: '7500000000000000001',
+            create_time: 1795860000,
+            changes: [
+              { field: 'Full name', value: 'Layla Mansour' },
+              { field: 'Email', value: 'layla@example.test' },
+              { field: 'Phone number', value: '+971501112233' },
+            ],
+          },
+        ],
+      }),
+      cfg,
+      log,
+    );
+    expect(out).toEqual({ note: null });
+    const [lead] = await leadsOf(LEAD1);
+    expect(lead).toMatchObject({
+      source: 'tiktok',
+      formId: `tiktok:${FORM}`,
+      campaign: 'Botox Nov',
+    });
+    const contact = await raw.query('select name, phone_e164, email from contacts where id = $1', [
+      lead?.contactId,
+    ]);
+    expect(contact.rows[0]).toEqual({
+      name: 'Layla Mansour',
+      phone_e164: '+971501112233',
+      email: 'layla@example.test',
+    });
+  });
+
   it('a lead that is gone is skipped as lead_gone; a missing permission as leads_permission', async () => {
     stub({ [`GET ${PATHS.leadGet}`]: () => json(200, { code: 50001, message: 'not found' }) });
     expect(await tiktokProcessEvent(event(hook()), cfg, log)).toEqual({ note: 'lead_gone:1' });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { EXPIRY_WARN_DAYS, healthOfExpiry, QUIET_DAYS, quietHealth } from './health.ts';
-import { fetcher, type HttpFailure, jsonFetch } from './http.ts';
+import { fetcher, type HttpFailure, jsonFetch, parseJsonExact } from './http.ts';
 
 // F9a: the pure parts of _shared. (The database helpers in leads.ts are proven through the adapter contract test.)
 
@@ -59,6 +59,22 @@ describe('jsonFetch', () => {
       timeoutMs: 20,
     }).catch((e: unknown) => e)) as Boom;
     expect(out.failure.kind).toBe('unavailable');
+  });
+
+  it('keeps a 64-bit id exact, and does not touch numbers written inside strings', async () => {
+    const wide = z.object({ id: z.string(), note: z.string() });
+    const net = fetcher();
+    net.set(
+      async () =>
+        new Response('{"id":7300000000000000001,"note":"id 7300000000000000001"}', { status: 200 }),
+    );
+    await expect(
+      jsonFetch(wide, 'https://x.test/a', {}, toError, { fetch: net.fetch }),
+    ).resolves.toEqual({
+      id: '7300000000000000001',
+      note: 'id 7300000000000000001',
+    });
+    expect(parseJsonExact('{"n":15}')).toEqual({ n: 15 });
   });
 
   it('a fetcher can be reset to the real fetch', () => {

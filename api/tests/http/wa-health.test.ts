@@ -646,6 +646,23 @@ describe('whatsappRefresh (fixture-verified Graph stub)', () => {
     expect(iso(numberById(rows, live.c.number2Id).health_at)).toBe(SENTINEL.toISOString());
   });
 
+  it('a probe answer without is_on_biz_app is unknown and changes nothing', async () => {
+    const live = await ready();
+    installGraph({
+      debug: (token) => ({
+        status: 200,
+        body: debugOk(token === TOKEN1 ? live.c.t.waba1 : live.c.t.waba2),
+      }),
+      phone: (id) => ({ status: 200, body: { id } }),
+    });
+    expect(await refresh(live)).toEqual({ status: 'connected' });
+    for (const row of await loadNumbers(live.c.projectId)) {
+      expect(row).toMatchObject({ health: 'connected', health_reason: null });
+      expect(iso(row.health_at)).toBe(SENTINEL.toISOString());
+    }
+    expect(sentMail()).toHaveLength(0);
+  });
+
   it('does not call Graph when there is no token or the mode is not live', async () => {
     const calls: string[] = [];
     setGraphFetch(async (url) => {

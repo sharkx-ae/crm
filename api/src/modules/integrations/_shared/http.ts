@@ -27,6 +27,49 @@ export type HttpFailure = {
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
 
+/**
+ * `JSON.parse`, except an integer of 16 digits or more is kept as a string. Platform ids are 64-bit
+ * (`7300000000000000001`); `JSON.parse` rounds those, and a rounded id is a different lead.
+ * Numbers inside strings are left alone.
+ */
+export function parseJsonExact(text: string): unknown {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i] ?? '';
+    if (c === '"') {
+      const start = i;
+      i += 1;
+      while (i < text.length) {
+        if (text[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (text[i] === '"') {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      out += text.slice(start, i);
+      continue;
+    }
+    if (c === '-' || (c >= '0' && c <= '9')) {
+      const start = i;
+      if (text[i] === '-') i += 1;
+      const digits = i;
+      while (i < text.length && (text[i] ?? '') >= '0' && (text[i] ?? '') <= '9') i += 1;
+      const next = text[i];
+      const wide = i - digits >= 16 && next !== '.' && next !== 'e' && next !== 'E';
+      out += wide ? `"${text.slice(start, i)}"` : text.slice(start, i);
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return JSON.parse(out);
+}
+
 export async function jsonFetch<T extends z.ZodType, E extends Error>(
   schema: T,
   url: string,
@@ -46,7 +89,8 @@ export async function jsonFetch<T extends z.ZodType, E extends Error>(
   }
   let json: unknown;
   try {
-    json = await res.json();
+    const text = await res.text();
+    json = text === '' ? undefined : parseJsonExact(text);
   } catch {
     json = undefined;
   }

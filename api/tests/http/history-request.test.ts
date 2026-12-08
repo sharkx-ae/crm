@@ -200,10 +200,80 @@ describe('requestHistorySync', () => {
       sync_attempt_at: null,
     });
     // the retry meets the same refusal and fails the same way: it is not mistaken for a repeat of an accepted request
+    // (each run asks for the contacts, then, because the two requests are independent, for the history)
     await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
       kind: 'rejected',
     });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(4);
+    expect((await rowOf(n)).sync_history_at).toBeNull();
+  });
+
+  it('a refused contacts request does not stop the history request, and is reported once by code', async () => {
+    const n = await newNumber();
+    const calls = stubGraph([REFUSED, OK]);
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('requested');
+    expect(calls.map((c) => (c.body as { sync_type: string }).sync_type)).toEqual([
+      'smb_app_state_sync',
+      'history',
+    ]);
+    const row = await rowOf(n);
+    expect(row.sync_contacts_at).toBeNull();
+    expect(row.sync_history_at).not.toBeNull();
+    expect(row.sync_state).toBe('syncing');
+  });
+
+  it('a refused history request on a reconnect of a number that already has chats is done, not a failure', async () => {
+    const n = await newNumber();
+    const contactId = randomUUID();
+    await raw.query(`insert into contacts (id, project_id, phone_e164) values ($1, $2, $3)`, [
+      contactId,
+      n.projectId,
+      `+9715${digits(8)}`,
+    ]);
+    await raw.query(
+      `insert into wa_conversations (project_id, number_id, contact_id, last_message_at) values ($1, $2, $3, now())`,
+      [n.projectId, n.numberId, contactId],
+    );
+    const calls = stubGraph([REFUSED]);
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('requested');
+    expect(calls).toHaveLength(2); // contacts, then history: both refused, neither throws
+    const row = await rowOf(n);
+    expect(row.sync_state).toBe('done');
+    expect(row.sync_history_at).toBeNull();
+    expect(await audits(n)).toEqual(['none>done']);
+    // nothing is left for the watchdog or the retry to start again
+    const again = stubGraph([REFUSED]);
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('skipped');
+    expect(again).toHaveLength(0);
+  });
+
+  it('a refused history request on a reconnect still fails when a token or permission is the reason', async () => {
+    const n = await newNumber();
+    const contactId = randomUUID();
+    await raw.query(`insert into contacts (id, project_id, phone_e164) values ($1, $2, $3)`, [
+      contactId,
+      n.projectId,
+      `+9715${digits(8)}`,
+    ]);
+    await raw.query(
+      `insert into wa_conversations (project_id, number_id, contact_id, last_message_at) values ($1, $2, $3, now())`,
+      [n.projectId, n.numberId, contactId],
+    );
+    stubGraph([{ fixture: 'error-token-190', status: 400 }]);
+    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
+      code: 190,
+    });
+    expect((await rowOf(n)).sync_state).toBe('none');
+  });
+
+  it('a dead token on the contacts request still ends the run before the history request', async () => {
+    const n = await newNumber();
+    const calls = stubGraph([{ fixture: 'error-token-190', status: 400 }, OK]);
+    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
+      kind: 'rejected',
+      code: 190,
+    });
+    expect(calls).toHaveLength(1);
     expect((await rowOf(n)).sync_history_at).toBeNull();
   });
 
@@ -437,20 +507,43 @@ describe('watchSyncs', () => {
     expect(q.sent.filter((s) => s.id === seed.numberId)).toEqual([]);
   });
 
-  it('marks a stalled sync missed after 12 hours without a chunk, not before', async () => {
-    const stalled = await newNumber({ state: 'syncing', pct: 40 });
-    const active = await newNumber({ state: 'syncing', pct: 40 });
+  it('marks missed a sync whose request was accepted but sent no chunk for 12 hours, not before', async () => {
+    const stalled = await newNumber({ state: 'syncing', pct: 0 });
+    const waiting = await newNumber({ state: 'syncing', pct: 0 });
     await raw.query(
-      `update wa_numbers set sync_last_chunk_at = now() - interval '12 hours 1 minute' where id = $1`,
+      `update wa_numbers set sync_history_at = now() - interval '12 hours 1 minute' where id = $1`,
       [stalled.numberId],
     );
     await raw.query(
-      `update wa_numbers set sync_last_chunk_at = now() - interval '11 hours' where id = $1`,
-      [active.numberId],
+      `update wa_numbers set sync_history_at = now() - interval '11 hours' where id = $1`,
+      [waiting.numberId],
     );
     await watchSyncs(new Date(), stubEnqueue().fn);
     expect((await rowOf(stalled)).sync_state).toBe('missed');
-    expect((await rowOf(active)).sync_state).toBe('syncing');
+    expect((await rowOf(waiting)).sync_state).toBe('syncing');
+  });
+
+  it('finishes a partial sync (progress below 100, an empty last phase) after an hour of quiet instead of marking it missed', async () => {
+    const quiet = await newNumber({ state: 'syncing', pct: 40 });
+    const recent = await newNumber({ state: 'syncing', pct: 40 });
+    const oldQuiet = await newNumber({ state: 'syncing', pct: 40 });
+    await raw.query(
+      `update wa_numbers set sync_last_chunk_at = now() - interval '61 minutes' where id = $1`,
+      [quiet.numberId],
+    );
+    await raw.query(
+      `update wa_numbers set sync_last_chunk_at = now() - interval '30 minutes' where id = $1`,
+      [recent.numberId],
+    );
+    await raw.query(
+      `update wa_numbers set sync_last_chunk_at = now() - interval '13 hours' where id = $1`,
+      [oldQuiet.numberId],
+    );
+    await watchSyncs(new Date(), stubEnqueue().fn);
+    expect((await rowOf(quiet)).sync_state).toBe('done');
+    expect((await rowOf(recent)).sync_state).toBe('syncing');
+    expect((await rowOf(oldQuiet)).sync_state).toBe('done'); // data arrived: never "Reconnect needed"
+    expect(await audits(quiet)).toEqual(['syncing>done']);
   });
 
   it('marks a sync done at 100 % after 10 quiet minutes, unless a history row for that number is still unprocessed', async () => {

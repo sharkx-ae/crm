@@ -7,6 +7,7 @@ import {
   GRAPH_TIMEOUT_MS,
   type GraphConfig,
   GraphError,
+  getPhoneNumber,
   listPhoneNumbers,
   setGraphFetch,
   setGraphTimeout,
@@ -145,6 +146,20 @@ describe('listPhoneNumbers', () => {
   it('a number without is_on_biz_app is treated as not on the app', async () => {
     stub(() => json({ data: [{ id: '1', display_phone_number: '+1 555' }] }));
     expect((await listPhoneNumbers(cfg, TOKEN, '1'))[0]?.isOnBizApp).toBe(false);
+  });
+});
+
+describe('getPhoneNumber', () => {
+  it('reads an explicit true and false as they are', async () => {
+    stub(() => json(graphFixture('phone-number-coex')));
+    expect((await getPhoneNumber(cfg, TOKEN, '110000000000001')).isOnBizApp).toBe(true);
+    stub(() => json(graphFixture('phone-number-not-on-app')));
+    expect((await getPhoneNumber(cfg, TOKEN, '110000000000001')).isOnBizApp).toBe(false);
+  });
+
+  it('a missing is_on_biz_app is unknown (null), never false', async () => {
+    stub(() => json({ id: '110000000000001' }));
+    expect((await getPhoneNumber(cfg, TOKEN, '110000000000001')).isOnBizApp).toBeNull();
   });
 });
 

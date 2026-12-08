@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-05T11:23:48.127Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-08T16:53:38.938Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -22,7 +22,7 @@ window.TRACKER = {
 {"id":"F2.6","name":"Arabic and French strings, RTL QA","status":"todo","pct":0,"note":"","updated":"2026-11-19T07:55:47.276Z"}
 ]},
 {"id":"F3","name":"WhatsApp tracking","spec":"docs/PRD.md#f3","owner":"A","subs":[
-{"id":"F3.1","name":"Meta app, Embedded Signup v4 QR onboarding","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:03.846Z"},
+{"id":"F3.1","name":"Meta app, Embedded Signup v4 QR onboarding","status":"done","pct":100,"note":"App Review submitted 2026-12-08; real connect pending","updated":"2026-12-08T04:07:11.807Z"},
 {"id":"F3.2","name":"Webhook receiver, signature, raw store","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-28T17:51:04.006Z"},
 {"id":"F3.3","name":"History sync (6 months, 24 h window)","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.892Z"},
 {"id":"F3.4","name":"Live both-side message ingest","status":"done","pct":100,"note":"Dev done; real Meta checks pending","updated":"2026-11-29T07:14:28.976Z"},
@@ -41,10 +41,10 @@ window.TRACKER = {
 {"id":"F4.7","name":"Test-lead flag","status":"done","pct":100,"note":"Flag stored; exclusion is checked in F4b, F13, F11a","updated":"2026-11-24T18:51:35.217Z"}
 ]},
 {"id":"F5","name":"Meta Lead Ads","spec":"docs/PRD.md#f5","owner":"A","subs":[
-{"id":"F5.1","name":"OAuth connect, page and form selection","status":"done","pct":100,"note":"Fixture-verified; live needs Meta App Review","updated":"2026-11-28T18:20:34.117Z"},
-{"id":"F5.2","name":"Leadgen webhook and lead retrieval","status":"done","pct":100,"note":"Fixture-verified; live needs Meta App Review","updated":"2026-11-28T18:20:34.312Z"},
+{"id":"F5.1","name":"OAuth connect, page and form selection","status":"done","pct":100,"note":"Connect and Disconnect verified on production; App Review pending","updated":"2026-12-07T16:45:45.741Z"},
+{"id":"F5.2","name":"Leadgen webhook and lead retrieval","status":"done","pct":100,"note":"Real Testing Tool lead reached CRM, app Live","updated":"2026-12-07T16:45:45.942Z"},
 {"id":"F5.3","name":"Token encryption, expiry, reconnect","status":"done","pct":100,"note":"Sealed tokens, expiry warning, reconnect","updated":"2026-11-28T18:20:34.503Z"},
-{"id":"F5.4","name":"Dev-mode testing tool and fixtures","status":"done","pct":100,"note":"Fixtures done; live testing-tool check waits for Meta","updated":"2026-11-29T05:58:11.125Z"}
+{"id":"F5.4","name":"Dev-mode testing tool and fixtures","status":"done","pct":100,"note":"Testing Tool passes; re-record fixtures from real payload","updated":"2026-12-07T16:45:46.175Z"}
 ]},
 {"id":"F6","name":"Google Ads and YouTube lead forms","spec":"docs/PRD.md#f6","owner":"A","subs":[
 {"id":"F6.1","name":"Google OAuth, account and form selection","status":"done","pct":100,"note":"Customer ID typed; listing needs developer token","updated":"2026-11-29T05:58:11.261Z"},
@@ -53,7 +53,7 @@ window.TRACKER = {
 ]},
 {"id":"F7","name":"Website forms and CSV import","spec":"docs/PRD.md#f7","owner":"A","subs":[
 {"id":"F7.1","name":"Snippet and public form endpoint","status":"done","pct":100,"note":"Snippet and public form endpoint","updated":"2026-11-28T06:22:56.843Z"},
-{"id":"F7.2","name":"Spam guard, origin allowlist, attribution capture","status":"done","pct":100,"note":"Spam guard and attribution stored","updated":"2026-11-28T06:22:56.983Z"},
+{"id":"F7.2","name":"Spam guard, origin allowlist, attribution capture","status":"done","pct":100,"note":"Contact auto-detect added; browser test passed","updated":"2026-12-08T16:59:12.833Z"},
 {"id":"F7.3","name":"CSV import with mapping and dedupe","status":"done","pct":100,"note":"CSV mapping import and dedupe","updated":"2026-11-28T06:22:57.125Z"}
 ]},
 {"id":"F8","name":"Pipeline and tasks","spec":"docs/PRD.md#f8","owner":"B","subs":[
@@ -117,11 +117,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-11-30T13:00:08.520Z","m":"F11.4 done 100% mapping table, defaults, backfill verified"},
-{"t":"2026-11-30T13:00:08.589Z","m":"F11.3 doing 85% fixture-verified; real Google pending"},
-{"t":"2026-12-02T14:24:52.655Z","m":"F9.1 doing 0% Adapter interface refactor started"},
-{"t":"2026-12-03T04:34:53.440Z","m":"F9.1 done 100% Adapter base, Meta, Google, TikTok on it"},
-{"t":"2026-12-03T14:12:30.986Z","m":"F9.2 done 100% TikTok fixture-verified; live check at go-live"},
 {"t":"2026-12-03T15:33:45.542Z","m":"F9.3 doing 5% Plan written, shared poll kit started"},
 {"t":"2026-12-03T15:49:48.851Z","m":"F9.3 doing 60% Shared kit, LinkedIn and Snapchat api built and tested"},
 {"t":"2026-12-03T15:49:48.929Z","m":"F9.4 doing 60% Snapchat client, renewal, connect and poll tested"},
@@ -146,6 +141,11 @@ window.TRACKER = {
 {"t":"2026-12-05T12:42:40.634Z","m":"F15.1 doing 70% ci matches verify, staging doc"},
 {"t":"2026-12-05T12:42:40.857Z","m":"F15.6 done 100% local restore drill passed"},
 {"t":"2026-12-05T12:42:41.604Z","m":"F15.7 done 100% handover training and runbook"},
-{"t":"2026-12-05T12:42:42.538Z","m":"F15.8 doing 80% checklist written, not executed"}
+{"t":"2026-12-05T12:42:42.538Z","m":"F15.8 doing 80% checklist written, not executed"},
+{"t":"2026-12-07T16:45:45.741Z","m":"F5.1 done 100% Connect and Disconnect verified on production; App Review pending"},
+{"t":"2026-12-07T16:45:45.942Z","m":"F5.2 done 100% Real Testing Tool lead reached CRM, app Live"},
+{"t":"2026-12-07T16:45:46.175Z","m":"F5.4 done 100% Testing Tool passes; re-record fixtures from real payload"},
+{"t":"2026-12-08T04:07:11.807Z","m":"F3.1 done 100% App Review submitted 2026-12-08; real connect pending"},
+{"t":"2026-12-08T16:59:12.833Z","m":"F7.2 done 100% Contact auto-detect added; browser test passed"}
 ]
 };

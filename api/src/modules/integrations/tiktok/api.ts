@@ -118,10 +118,12 @@ const envelope = z.object({
   data: z.unknown().optional(),
 });
 
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
 type CallOptions = {
   method?: 'GET' | 'POST';
   /** Query string of a GET, or the JSON body of a POST. Never log it: it can hold the app secret. */
-  params?: Record<string, string | number | boolean | string[]>;
+  params?: Record<string, JsonValue>;
   token?: string;
 };
 
@@ -139,7 +141,8 @@ async function call<T extends z.ZodType>(
   if (method === 'GET' && o.params) {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(o.params)) {
-      q.set(k, Array.isArray(v) ? JSON.stringify(v) : String(v));
+      const flat = typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
+      q.set(k, flat ? String(v) : JSON.stringify(v));
     }
     url += `?${q.toString()}`;
   } else if (o.params) {
@@ -252,8 +255,13 @@ export async function formFields(
   return d.list.map((f) => ({ key: f.field_name, type: f.field_type ?? null }));
 }
 
-/** Asks TikTok to push new leads to our webhook. Resolves when TikTok accepted it. */
+/**
+ * Asks TikTok to push new leads to our webhook. The body is the documented subscription:
+ * app id and secret at the top, the token and advertiser inside `subscription_detail`.
+ * Resolves when TikTok accepted it.
+ */
 export async function subscribeLeads(
+  app: TiktokEnv,
   token: string,
   advertiserId: string,
   callbackUrl: string,
@@ -261,7 +269,13 @@ export async function subscribeLeads(
   await call(z.unknown(), PATHS.subscribe, {
     method: 'POST',
     token,
-    params: { advertiser_id: advertiserId, subscribe_entity: 'LEAD', callback_url: callbackUrl },
+    params: {
+      app_id: app.appId,
+      secret: app.appSecret,
+      subscribe_entity: 'LEAD',
+      callback_url: callbackUrl,
+      subscription_detail: { access_token: token, advertiser_id: advertiserId },
+    },
   });
 }
 

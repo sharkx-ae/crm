@@ -9,7 +9,7 @@ import { integrations, integrationTokens } from '../integrations/hub/schema.ts';
 import { GraphError, requestSmbSync } from './graph.ts';
 import { applyHealthTransitions, mapProbeRefusal } from './health.ts';
 import { type RoutedNumber, routeById, routeUnsynced } from './route-number.ts';
-import { waNumbers } from './schema.ts';
+import { waConversations, waNumbers } from './schema.ts';
 import { setSyncState } from './sync-state.ts';
 
 // F3b (plan §6.4, §7.9): asking Meta for the Business app's contacts and chat history, and watching the sync afterwards.
@@ -20,8 +20,11 @@ import { setSyncState } from './sync-state.ts';
 
 const HOUR = 3_600_000;
 const WINDOW_MS = 24 * HOUR; // Meta: the sync can be requested within 24 h of onboarding
-const STALL_MS = 12 * HOUR; // no chunk for this long while progress < 100: the sync is stuck
+const STALL_MS = 12 * HOUR; // the request was accepted and NO chunk ever arrived for this long: the sync is stuck
 const QUIET_MS = 10 * 60_000; // progress 100 and no chunk for this long: finished
+// Chunks arrived but progress never reached 100 (an empty phase sends no webhook, ledger A4): quiet this long is finished.
+// A chunk that still arrives later is imported anyway; only the percentage moves.
+const PARTIAL_QUIET_MS = HOUR;
 const RETRY_GAP_MS = 10 * 60_000; // the watchdog does not re-queue a request more often than this
 // Shorter than pg-boss's 60s retry and longer than two Graph calls (10s each). A second worker that sees an attempt
 // this fresh is still inside the request, so it must not send another. A retry after the job has returned is older.
@@ -124,10 +127,23 @@ export async function requestHistorySync(
   if (claim === 'missing') return 'missing';
   if (claim === 'busy') return 'skipped';
 
-  // Step 1: contacts.
+  // Step 1: contacts. They only give the address-book names, so a failure here must not stop the history request (the
+  // two requests are independent). A dead token or a removed permission is not that case: history would fail the same
+  // way, so it still ends the run. Anything else is reported once by code and not retried: a retry would be read as a
+  // repeat of an accepted request and a refusal would be counted as accepted.
   if (!row.syncContactsAt) {
     const repeat = row.syncAttemptAt !== null;
-    await step(row, routed, gc, token, 'smb_app_state_sync', repeat, null);
+    try {
+      await step(row, routed, gc, token, 'smb_app_state_sync', repeat, null);
+    } catch (err) {
+      if (!(err instanceof GraphError) || hardRefusal(err)) throw err;
+      await reportError({
+        source: 'job',
+        fingerprint: 'wa.sync:contacts_failed',
+        message: 'the contacts request failed; the history request goes on',
+        context: { kind: err.kind, graphCode: err.code },
+      });
+    }
   }
   // Step 2: history. A repeat is only an attempt that, before this call claimed the row, started after contacts were
   // accepted. The claim itself writes a fresh attempt, so it must not be read back as that signal.
@@ -172,6 +188,25 @@ async function step(
         graphSubcode: err.subcode,
         fbtraceId: err.fbtraceId,
       });
+    } else if (
+      syncType === 'history' &&
+      err instanceof GraphError &&
+      err.kind === 'rejected' &&
+      !hardRefusal(err) &&
+      (await hasChats(projectId, numberId))
+    ) {
+      // A reconnect of a number we already hold chats for: Meta may not take a second history request (ledger A8, not
+      // documented). The chats we have stay, so this is "done", not a failure to retry or alert. A first connect has no
+      // chats and still fails below.
+      await clearAttemptIfOurs(projectId, numberId, attemptAt, beforeAttempt);
+      await withSystem(projectId, (tx) => setSyncState(tx, projectId, numberId, { to: 'done' }));
+      log.warn('wa history request refused on a reconnect, kept the chats we have', {
+        numberId,
+        graphCode: err.code,
+        graphSubcode: err.subcode,
+        fbtraceId: err.fbtraceId,
+      });
+      return;
     } else {
       if (err instanceof GraphError && err.kind === 'rejected' && (!repeat || hardRefusal(err))) {
         // Meta answered, so nothing was requested. Clear the marker only if it is still the one this call wrote:
@@ -205,6 +240,18 @@ async function step(
     ),
   );
   log.info('wa sync request accepted', { numberId, syncType, requestId });
+}
+
+/** True when this number already has at least one chat stored (it was connected and synced before). */
+async function hasChats(projectId: string, numberId: string): Promise<boolean> {
+  return withSystem(projectId, async (tx) => {
+    const [c] = await tx
+      .select({ id: waConversations.id })
+      .from(waConversations)
+      .where(eq(waConversations.numberId, numberId))
+      .limit(1);
+    return c !== undefined;
+  });
 }
 
 /** A refusal Meta did not accept: a dead token, a removed permission, or HTTP 429. An unknown 4xx is not one of these. */
@@ -322,15 +369,17 @@ export async function watchSyncs(
         return recentAttempt ? null : ('enqueue' as const);
       }
       if (row.syncState === 'syncing') {
-        const lastSeen = row.syncLastChunkAt ?? row.syncHistoryAt;
-        if (row.syncPct < 100 && lastSeen && t - lastSeen.getTime() > STALL_MS) {
+        const chunkAt = row.syncLastChunkAt;
+        // No chunk ever arrived: Meta accepted the request and sent nothing for 12 h.
+        if (!chunkAt && row.syncHistoryAt && t - row.syncHistoryAt.getTime() > STALL_MS) {
           await setSyncState(tx, projectId, numberId, { to: 'missed' });
           return 'missed' as const;
         }
+        // Data arrived and then went quiet: 100 % after 10 minutes, a partial run after an hour.
+        const quietFor = row.syncPct >= 100 ? QUIET_MS : PARTIAL_QUIET_MS;
         if (
-          row.syncPct >= 100 &&
-          row.syncLastChunkAt &&
-          t - row.syncLastChunkAt.getTime() > QUIET_MS &&
+          chunkAt &&
+          t - chunkAt.getTime() > quietFor &&
           !(await historyPending(tx, row.phoneNumberId, row.onboardedAt))
         ) {
           await setSyncState(tx, projectId, numberId, { to: 'done' });

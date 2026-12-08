@@ -215,7 +215,8 @@ export function HubGrid({
           const label = unfinished
             ? t('hub.continue')
             : card.status === 'not_connected'
-              ? t('hub.connect')
+              ? // A website form is not one link to one account: one snippet, any number of sites.
+                t(card.platform === 'website' ? 'hub.setUp' : 'hub.connect')
               : card.platform === 'website'
                 ? t('hub.addNew')
                 : oauthPlatform(card.platform) && card.status === 'connected'

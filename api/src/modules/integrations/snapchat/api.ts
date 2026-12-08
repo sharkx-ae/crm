@@ -171,6 +171,13 @@ export async function listAccounts(token: string): Promise<SnapchatAccount[]> {
   return [...seen.values()];
 }
 
+const formQuestion = z.object({
+  /** Documented name. `field_type` is the older fixture spelling, still accepted. */
+  type: z.string().optional(),
+  field_type: z.string().optional(),
+  label: z.string().optional(),
+  custom_form_field_properties: z.object({ description: z.string().optional() }).optional(),
+});
 const formList = z.object({
   lead_generation_forms: z
     .array(
@@ -178,10 +185,9 @@ const formList = z.object({
         lead_generation_form: z.object({
           id,
           name: z.string().default(''),
-          /** ⚑3 The questions of the form. `field_type` is `FIRST_NAME`, `EMAIL`… or `CUSTOM` with a `label`. */
-          fields: z
-            .array(z.object({ field_type: z.string().optional(), label: z.string().optional() }))
-            .default([]),
+          /** Documented list. `fields` is the older fixture spelling. */
+          form_fields: z.array(formQuestion).optional(),
+          fields: z.array(formQuestion).optional(),
         }),
       }),
     )
@@ -200,9 +206,10 @@ export async function listForms(token: string, accountId: string): Promise<Snapc
   return d.lead_generation_forms.map(({ lead_generation_form: f }) => ({
     id: f.id,
     name: f.name,
-    fields: f.fields.flatMap((q) => {
-      const type = q.field_type && q.field_type !== 'CUSTOM' ? q.field_type : null;
-      const key = type ?? q.label;
+    fields: (f.form_fields ?? f.fields ?? []).flatMap((q) => {
+      const named = q.type ?? q.field_type;
+      const type = named && named !== 'CUSTOM' ? named : null;
+      const key = type ?? q.custom_form_field_properties?.description ?? q.label;
       return key ? [{ key, type }] : [];
     }),
   }));
@@ -267,7 +274,12 @@ export async function listLeads(
         fields: lead.fields,
       });
     }
-    url = nextLinkOf(d.paging.next_link);
+    const rawNext = d.paging.next_link;
+    const next = nextLinkOf(rawNext);
+    // A next page we will not follow is not "the end". Treating it as the end moves the cursor
+    // past leads that were never read.
+    if (rawNext && !next) return { leads: out, truncated: true };
+    url = next;
   }
   return { leads: out, truncated: url !== null };
 }

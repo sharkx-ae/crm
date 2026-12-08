@@ -86,6 +86,7 @@ describe('integration hub', () => {
               card('google', 'broken'),
               card('tiktok', 'needs_attention'),
               card('whatsapp', 'connected'),
+              card('website', 'not_connected'),
             ]}
             numbers={{ numbers: [], connect: { ready: false, limited: false } }}
             meta={null}
@@ -99,6 +100,8 @@ describe('integration hub', () => {
     expect(buttonFor(integrations.platform.google).textContent).toBe(integrations.hub.reconnect);
     expect(buttonFor(integrations.platform.tiktok).textContent).toBe(integrations.hub.reconnect);
     expect(buttonFor(integrations.platform.whatsapp).textContent).toBe(integrations.hub.reconnect);
+    // A website form is a repeatable setup, not one link to one account: "Set up", never "Connect".
+    expect(buttonFor(integrations.platform.website).textContent).toBe(integrations.hub.setUp);
   });
 });
 

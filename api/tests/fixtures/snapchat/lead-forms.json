@@ -7,12 +7,15 @@
       "lead_generation_form": {
         "id": "f1000000-0000-4000-8000-000000000001",
         "name": "Villa enquiries",
-        "fields": [
-          { "field_type": "FIRST_NAME" },
-          { "field_type": "LAST_NAME" },
-          { "field_type": "EMAIL" },
-          { "field_type": "PHONE_NUMBER" },
-          { "field_type": "CUSTOM", "label": "Budget" }
+        "form_fields": [
+          { "type": "FIRST_NAME" },
+          { "type": "LAST_NAME" },
+          { "type": "EMAIL" },
+          { "type": "PHONE_NUMBER" },
+          {
+            "type": "CUSTOM",
+            "custom_form_field_properties": { "description": "Budget" }
+          }
         ]
       }
     },
@@ -21,11 +24,11 @@
       "lead_generation_form": {
         "id": "f1000000-0000-4000-8000-000000000002",
         "name": "Apartment viewing",
-        "fields": [
-          { "field_type": "FIRST_NAME" },
-          { "field_type": "LAST_NAME" },
-          { "field_type": "EMAIL" },
-          { "field_type": "PHONE_NUMBER" }
+        "form_fields": [
+          { "type": "FIRST_NAME" },
+          { "type": "LAST_NAME" },
+          { "type": "EMAIL" },
+          { "type": "PHONE_NUMBER" }
         ]
       }
     }

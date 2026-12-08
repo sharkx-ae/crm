@@ -649,6 +649,7 @@ describe('F6 Google: processing', () => {
     expect(await processGoogleLead(e)).toEqual({ ingested: true });
     const [row] = await leadOf('GOOGLE-LEAD-SEARCH-0001');
     expect(row).toMatchObject({ source: 'google', campaign: '8100000001', isTest: false });
+    expect(row?.createdAt.toISOString()).toBe('2026-11-28T10:00:00.000Z');
     expect(row?.attribution).toMatchObject({ gclid: 'FIXTUREgclid0001' });
     const listed = await call('GET', `/projects/${w.a.projectId}/integrations/google/forms`);
     expect(listed.json().forms).toHaveLength(1);

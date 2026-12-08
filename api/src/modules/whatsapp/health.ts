@@ -413,7 +413,8 @@ export async function whatsappRefresh(
       let numberTarget: HealthTarget = { kind: 'none' };
       try {
         const state = await getPhoneNumber(gc, token, n.phoneNumberId);
-        if (!state.isOnBizApp)
+        // Only an explicit `false` means the number left the Business app; a missing field is unknown.
+        if (state.isOnBizApp === false)
           numberTarget = { kind: 'set', health: 'needs_attention', reason: 'disconnected' };
       } catch (err) {
         numberTarget = refusal(err, t.wabaId);

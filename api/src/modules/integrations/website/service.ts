@@ -11,6 +11,7 @@ import { actorOf } from '../../auth/actor.ts';
 import { assertCan, ingestLeadTx } from '../../leads/index.ts';
 import { leadForms } from '../../leads/schema.ts';
 import { integrations } from '../hub/schema.ts';
+import { detectContact } from './detect.ts';
 
 // Website forms (F7). The snippet posts to the web app, which forwards here with the internal token.
 // Every rejection returns the same `{ ok: true }` the success path returns: no lead, no audit, no key in a log.
@@ -292,6 +293,7 @@ export async function acceptFormPost(input: AcceptInput): Promise<{ ok: true }> 
       formId: form.key,
       externalId: sha256(input.rawBody),
       answers,
+      ...detectContact(answers),
       attribution,
       receivedAt: new Date().toISOString(),
     });

@@ -6,6 +6,7 @@
   "adgroup_id": 7100000001,
   "gcl_id": "FIXTUREgclid0001",
   "is_test": false,
+  "lead_submit_time": "2026-11-28T10:00:00Z",
   "user_column_data": [
     { "column_id": "FULL_NAME", "column_name": "Full Name", "string_value": "Omar Haddad" },
     { "column_id": "EMAIL", "column_name": "User Email", "string_value": "omar@example.test" },
