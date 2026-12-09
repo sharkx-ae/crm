@@ -119,6 +119,50 @@ describe('Snapchat lead delivery', () => {
     expect((await leadsOf('SC-LEAD-TEST'))[0]?.isTest).toBe(true);
   });
 
+  it('a missing is_test is a real lead, and a non-boolean is_test is not a bad envelope', async () => {
+    const base = fixture('webhook-lead');
+    const absent = {
+      ...base,
+      lead_id: 'SC-LEAD-REAL',
+      email: 'real.flag@example.test',
+      phone_number: '+971509990001',
+    };
+    expect(await snapchatProcessEvent(event(absent), polledCfg, log)).toEqual({ note: null });
+    expect((await leadsOf('SC-LEAD-REAL'))[0]?.isTest).toBe(false);
+
+    const word = {
+      ...base,
+      lead_id: 'SC-LEAD-WORD',
+      email: 'word.flag@example.test',
+      phone_number: '+971509990002',
+      is_test: 'true',
+    };
+    expect(await snapchatProcessEvent(event(word), polledCfg, log)).toEqual({ note: null });
+    expect((await leadsOf('SC-LEAD-WORD'))[0]?.isTest).toBe(false);
+  });
+
+  it('a broken connection still ingests, so an outage does not drop the lead', async () => {
+    await raw.query(
+      `update integrations set status = 'broken' where project_id = $1 and platform = 'snapchat'`,
+      [project()],
+    );
+    try {
+      const body = {
+        ...fixture('webhook-lead'),
+        lead_id: 'SC-LEAD-BROKEN',
+        email: 'broken.status@example.test',
+        phone_number: '+971509990003',
+      };
+      expect(await snapchatProcessEvent(event(body), polledCfg, log)).toEqual({ note: null });
+      expect(await leadsOf('SC-LEAD-BROKEN')).toHaveLength(1);
+    } finally {
+      await raw.query(
+        `update integrations set status = 'connected' where project_id = $1 and platform = 'snapchat'`,
+        [project()],
+      );
+    }
+  });
+
   it('a form nobody connected is unrouted and stores no lead', async () => {
     const before = (
       await raw.query(`select 1 from leads where project_id = $1 and source = 'snapchat'`, [

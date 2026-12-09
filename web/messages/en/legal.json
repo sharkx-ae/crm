@@ -33,7 +33,7 @@
         "l5": "Website forms and file imports: leads from the client's own website forms, or a CSV file the client uploads.",
         "l6": "Follow-up: assigning a lead to a team member, notes, tasks and reminders, pipeline stages, and marking leads as MQL, SQL or not qualified.",
         "l7": "Results back to the platforms: when a lead is marked, the portal can tell the advertising platform the lead came from (Meta or Google Ads) how that lead turned out, as described in \"Results sent back to the ad platforms\".",
-        "p2": "The portal never sends a WhatsApp message, never posts on a social account, and never creates, edits, pauses or spends on ads or campaigns. The only thing it writes to an advertising platform is the lead result described below."
+        "p2": "The portal never sends a WhatsApp message, never posts on a social account, and never creates, edits, pauses or spends on ads or campaigns. Saving a chosen Snapchat form registers that form's lead-delivery webhook. The only other write to an advertising platform is the lead result described below."
       },
       "data": {
         "h": "The data we handle",
@@ -65,7 +65,7 @@
         "l3": "Google: openid and email (userinfo.email), only to identify which Google account is connected. https://www.googleapis.com/auth/datamanager, only to upload lead results to the client's own Google Ads account as conversions through the Google Data Manager API. Lead form submissions arrive from Google Ads by webhook and need no Google permission.",
         "l4": "TikTok: read access to the leads on the advertiser's own TikTok lead forms, through the TikTok for Business authorisation the client approves.",
         "l5": "LinkedIn: r_marketing_leadgen_automation, to read leads from the client's own Lead Gen Forms. r_ads, to read the ad account those forms belong to.",
-        "l6": "Snapchat: snapchat-marketing-api, used only to read the client's lead forms and the leads submitted on them.",
+        "l6": "Snapchat: snapchat-marketing-api, used to read the client's lead forms and, when a form is saved, to register that form's lead-delivery webhook.",
         "p2": "A client can see these permissions on each platform's consent screen before it approves, and can remove them at any time (see below)."
       },
       "why": {
@@ -83,7 +83,7 @@
         "p3": "Leads that are tests, or that carry no identifier the platform can match, are skipped. The client chooses what each status sends and can switch it off, per client, in Settings.",
         "p4": "Data we receive from Meta, Google, TikTok, LinkedIn and Snapchat is used only to provide the portal's features to the client that connected it. We do not transfer it to others, sell it, use it for unrelated advertising or to build profiles, and it is visible only to the people the client has invited and to SharkX staff who support that client, for security, or as the law requires. We do not use it to develop, improve or train generalised artificial intelligence or machine learning models.",
         "p5": "SharkX's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. Our use of Meta data follows the Meta Platform Terms and Developer Policies. Our use of TikTok, LinkedIn and Snapchat data follows each platform's developer terms.",
-        "p6": "A client can disconnect a connection at any time, from the portal where the connection offers a Disconnect button or by asking us, and can also remove our access on the platform itself: Google at myaccount.google.com/permissions, Meta in Business Integrations in Facebook or Business settings, TikTok in its Business Center or Ads Manager authorisations, LinkedIn in its Permitted Services settings, and Snapchat in its Business Manager. After that the portal stops receiving and sending data for it, and on request we delete the stored access token and the data received through it, as set out under \"Your rights and how to delete your data\"."
+        "p6": "A client can disconnect a connection at any time, from the portal where the connection offers a Disconnect button or by asking us, and can also remove our access on the platform itself: Google at myaccount.google.com/permissions, Meta in Business Integrations in Facebook or Business settings, TikTok in its Business Center or Ads Manager authorisations, and LinkedIn in its Permitted Services settings. After that the portal stops receiving and sending data for it, and on request we delete the stored access token and the data received through it, as set out under \"Your rights and how to delete your data\". Saving a chosen Snapchat form registers that form's lead-delivery webhook, and removing Snapchat access in its Business Manager does not stop those deliveries until the webhook is deleted."
       },
       "sharing": {
         "h": "Who we share data with",

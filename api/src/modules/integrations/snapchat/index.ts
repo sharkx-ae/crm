@@ -11,6 +11,7 @@ import {
   RENEW_BEFORE_MS,
   renewToken,
 } from './api.ts';
+import { snapchatDisconnect } from './disconnect.ts';
 import { snapchatHealth } from './health.ts';
 import { snapchatProcessEvent } from './process.ts';
 import { webhookRef } from './webhook.ts';
@@ -100,6 +101,7 @@ export const snapchatAdapter: LeadAdapter = {
   saveChoices: slots.saveChoices,
   refresh: slots.refresh,
   health: (ref, cfg, now) => snapchatHealth(slots.health, ref, cfg, now),
+  disconnect: snapchatDisconnect,
   webhookProvider: 'snapchat',
   processEvent: snapchatProcessEvent,
 };

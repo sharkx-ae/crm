@@ -108,10 +108,10 @@
     "button": "Disconnect",
     "title": "Disconnect {platform}?",
     "removesTitle": "This removes",
-    "removes": "The saved access to the client's Facebook Page, and the lead forms you chose.",
+    "removes": "The saved access for this connection, and the lead forms you chose.",
     "staysTitle": "This stays",
     "stays": "Every lead and contact you already received. Nothing is deleted from the CRM.",
-    "after": "New leads from that Page stop arriving here. You can connect again any time.",
+    "after": "New leads from that connection stop arriving here. You can connect again any time.",
     "cancel": "Cancel",
     "confirm": "Disconnect",
     "working": "Disconnecting…",
@@ -275,7 +275,7 @@
       "expired": "This sign-in has expired. Continue to start a fresh one.",
       "tiktok": "Sign in with the TikTok account that manages the client's TikTok ad account. SharkX only reads the leads of the forms you choose.",
       "linkedin": "Sign in with the LinkedIn account that manages the client's LinkedIn ad account. SharkX only reads the leads of the forms you choose, and new leads arrive about every 15 minutes.",
-      "snapchat": "Sign in with the Snapchat account that is an Organization Admin of the client's Snapchat ad account. SharkX only reads the leads of the forms you choose, and a new lead arrives as soon as the form is submitted."
+      "snapchat": "Sign in with the Snapchat account that is an Organization Admin of the client's Snapchat ad account. Saving a chosen form registers that form's lead-delivery webhook, and a new lead arrives as soon as the form is submitted."
     },
     "google": {
       "customer": "Google Ads customer ID",

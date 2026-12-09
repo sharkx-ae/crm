@@ -46,8 +46,11 @@ const delivery = z.object({
   consent_1: text,
   consent_2: text,
   lead_preferred_status: text,
-  /** ⚑9 Not in Snap's example. Present and true → a test lead. */
-  [TEST_LEAD_FIELD]: z.boolean().optional(),
+  /**
+   * ⚑9 Not in Snap's example. Only a boolean true is a test lead. A missing value, or any non-boolean, stays a real
+   * lead and does not fail the delivery.
+   */
+  [TEST_LEAD_FIELD]: z.unknown().optional(),
 });
 
 /** Webhook answer name → the key the form's default mapping uses. */
@@ -102,7 +105,8 @@ const isPermanent = (err: unknown): boolean =>
 
 /**
  * One stored delivery. A form nobody has connected, or a form that was disconnected, is `unrouted`: the dispatcher
- * closes the row, so the sweep does not replay it after the form is connected again.
+ * closes the row, so the sweep does not replay it after the form is connected again. Status `broken` still routes.
+ * A Snap outage must not close the row and drop the lead for good.
  */
 export async function snapchatProcessEvent(
   event: WebhookEvent,

@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { rawClient, seedWorld, type World } from '../../../tests/helpers/db.ts';
+import { polledCfg } from '../../../tests/helpers/polled-world.ts';
 import { metaTestEnv, TEST_ENC_KEY } from '../../../tests/helpers/whatsapp.ts';
 import { buildApp } from '../../app.ts';
 import { getPool } from '../../db/index.ts';
@@ -10,13 +12,14 @@ import { parseKeyring } from '../../lib/crypto/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { putToken } from '../../modules/integrations/connect/store.ts';
 import { integrations } from '../../modules/integrations/hub/schema.ts';
+import { snapchatProcessEvent } from '../../modules/integrations/snapchat/process.ts';
 import {
   SIGNATURE_HEADER,
   signSnapchatBody,
   TIMESTAMP_HEADER,
   webhookRef,
 } from '../../modules/integrations/snapchat/webhook.ts';
-import { leadForms } from '../../modules/leads/schema.ts';
+import { leadForms, leads } from '../../modules/leads/schema.ts';
 import { webhookEvents } from '../../modules/webhooks/schema.ts';
 
 // F9b: POST /webhooks/snapchat. Verify the per-form signature, store the raw event, queue, answer 200.
@@ -111,6 +114,32 @@ const rows = () =>
   withSystem(null, (tx) =>
     tx.select().from(webhookEvents).where(eq(webhookEvents.provider, 'snapchat')),
   );
+
+/** SQL text issued while `run` is in flight. Used to prove an unknown form does not scan `projects`. */
+async function sqlDuring(run: () => Promise<unknown>): Promise<string[]> {
+  const seen: string[] = [];
+  const proto = pg.Client.prototype as unknown as {
+    query: (this: unknown, ...args: unknown[]) => unknown;
+  };
+  const orig = proto.query;
+  proto.query = function (this: unknown, ...args: unknown[]) {
+    const first = args[0];
+    seen.push(
+      typeof first === 'string'
+        ? first
+        : first && typeof first === 'object' && 'text' in first
+          ? String((first as { text: unknown }).text)
+          : '',
+    );
+    return orig.apply(this, args);
+  };
+  try {
+    await run();
+    return seen;
+  } finally {
+    proto.query = orig;
+  }
+}
 
 describe('POST /webhooks/snapchat', () => {
   it('answers 404 while the Snapchat credentials are unset, and stores nothing', async () => {
@@ -223,6 +252,147 @@ describe('POST /webhooks/snapchat', () => {
     expect(blocked.json().error.code).toBe('RATE_LIMITED');
     const other = await deliver(on, payload, signed(payload), '203.0.113.178');
     expect(other.statusCode).toBe(200);
+  });
+
+  it('an unknown form is one lead_forms read, not a project scan, and stores nothing', async () => {
+    const before = (await rows()).length;
+    const payload = JSON.stringify({
+      form_id: randomUUID(),
+      lead_id: randomUUID(),
+      first_name: 'Noor',
+    });
+    const signedUnknown = signSnapchatBody(SECRET, payload, '1740506902');
+    let status = 0;
+    const queries = await sqlDuring(async () => {
+      status = (
+        await deliver(
+          on,
+          payload,
+          {
+            [SIGNATURE_HEADER]: signedUnknown.signature,
+            [TIMESTAMP_HEADER]: signedUnknown.timestamp,
+          },
+          '203.0.113.182',
+        )
+      ).statusCode;
+    });
+    expect(status).toBe(401);
+    expect(queries.filter((q) => /from\s+"?lead_forms"?/i.test(q))).toHaveLength(1);
+    expect(queries.filter((q) => /from\s+"?projects"?/i.test(q))).toHaveLength(0);
+    expect((await rows()).length).toBe(before);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('a known form with a wrong signature and an unknown form are the same 401', async () => {
+    const before = (await rows()).length;
+    const known = fresh();
+    const unknown = JSON.stringify({ form_id: randomUUID(), lead_id: randomUUID() });
+    const wrong = signSnapchatBody('another-secret-entirely', known, '1740506902');
+    const unknownSigned = signSnapchatBody(SECRET, unknown, '1740506902');
+    for (const [payload, headers] of [
+      [known, { [SIGNATURE_HEADER]: wrong.signature, [TIMESTAMP_HEADER]: wrong.timestamp }],
+      [
+        unknown,
+        {
+          [SIGNATURE_HEADER]: unknownSigned.signature,
+          [TIMESTAMP_HEADER]: unknownSigned.timestamp,
+        },
+      ],
+    ] as const) {
+      const res = await deliver(on, payload, headers, '203.0.113.183');
+      expect(res.statusCode).toBe(401);
+    }
+    expect((await rows()).length).toBe(before);
+  });
+
+  it("a body for form B signed with form A's secret is 401", async () => {
+    const formB = 'f2000000-0000-4000-8000-0000000000bb';
+    const secretB = 'snap-route-hmac-form-b-do-not-leak';
+    const [integration] = await withSystem(w.a.projectId, (tx) =>
+      tx
+        .select()
+        .from(integrations)
+        .where(
+          and(eq(integrations.projectId, w.a.projectId), eq(integrations.platform, 'snapchat')),
+        ),
+    );
+    if (!integration) throw new Error('no integration');
+    await withSystem(w.a.projectId, async (tx) => {
+      await putToken(tx, ring, {
+        projectId: w.a.projectId,
+        integrationId: integration.id,
+        accountRef: webhookRef(formB),
+        value: secretB,
+        expiresAt: null,
+      });
+      await tx.insert(leadForms).values({
+        projectId: w.a.projectId,
+        integrationId: integration.id,
+        externalFormId: `snapchat:${formB}`,
+        name: 'Form B',
+        mapping: {},
+      });
+    });
+    try {
+      const before = (await rows()).length;
+      const payload = JSON.stringify({ form_id: formB, lead_id: randomUUID(), first_name: 'Hana' });
+      const forged = signSnapchatBody(SECRET, payload, '1740506902');
+      const res = await deliver(
+        on,
+        payload,
+        { [SIGNATURE_HEADER]: forged.signature, [TIMESTAMP_HEADER]: forged.timestamp },
+        '203.0.113.184',
+      );
+      expect(res.statusCode).toBe(401);
+      expect((await rows()).length).toBe(before);
+    } finally {
+      await withSystem(w.a.projectId, (tx) =>
+        tx.delete(leadForms).where(eq(leadForms.externalFormId, `snapchat:${formB}`)),
+      );
+    }
+  });
+
+  it('a non-numeric or missing timestamp is 401, and the same valid bytes twice are one row and one lead', async () => {
+    const before = (await rows()).length;
+    const badTime = fresh();
+    const stamped = signSnapchatBody(SECRET, badTime, '17ab');
+    expect(
+      (
+        await deliver(
+          on,
+          badTime,
+          { [SIGNATURE_HEADER]: stamped.signature, [TIMESTAMP_HEADER]: '17ab' },
+          '203.0.113.185',
+        )
+      ).statusCode,
+    ).toBe(401);
+    expect(
+      (await deliver(on, badTime, { [SIGNATURE_HEADER]: stamped.signature }, '203.0.113.185'))
+        .statusCode,
+    ).toBe(401);
+    expect((await rows()).length).toBe(before);
+
+    const payload = fresh();
+    const headers = signed(payload);
+    expect((await deliver(on, payload, headers, '203.0.113.186')).statusCode).toBe(200);
+    expect((await deliver(on, payload, headers, '203.0.113.186')).statusCode).toBe(200);
+    const leadId = JSON.parse(payload).lead_id as string;
+    const matched = (await rows()).filter(
+      (r) => (r.payload as { lead_id?: string }).lead_id === leadId,
+    );
+    expect(matched).toHaveLength(1);
+    const ev = {
+      id: matched[0]?.id ?? '',
+      payload: matched[0]?.payload,
+      projectId: null,
+    };
+    const quiet = { warn() {} };
+    expect(await snapchatProcessEvent(ev, polledCfg, quiet)).toEqual({ note: null });
+    expect(await snapchatProcessEvent(ev, polledCfg, quiet)).toEqual({ note: null });
+    const found = await withSystem(w.a.projectId, (tx) =>
+      tx.select().from(leads).where(eq(leads.externalId, leadId)),
+    );
+    expect(found).toHaveLength(1);
   });
 
   it('nothing in the stored row or a response carries the secret or the signature', async () => {

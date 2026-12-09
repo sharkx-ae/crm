@@ -1,12 +1,10 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { hmacSha256, type Keyring, safeEqual } from '../../../lib/crypto/index.ts';
 import { withSystem } from '../../../lib/tenant/index.ts';
 import { leadForms } from '../../leads/schema.ts';
-import { projects } from '../../projects/schema.ts';
 import { type StoredWebhook, storeWebhook } from '../../webhooks/index.ts';
 import { parseJsonExact } from '../_shared/http.ts';
 import { getToken } from '../connect/store.ts';
-import { integrations } from '../hub/schema.ts';
 
 // F9b · Snapchat lead webhook. House order: verify the signature → store the raw event → (the route queues it) → 200.
 // Nothing is stored for a request whose signature does not check out.
@@ -39,13 +37,22 @@ export const FORM_PREFIX = 'snapchat:';
  */
 export const TEST_LEAD_FIELD = 'is_test';
 
+/** Snap's `t` header is a unix timestamp. Anything that is not all digits is refused. No freshness window: ⚑11. */
+const TIMESTAMP = /^\d+$/;
+
+/**
+ * Not a credential. When this form has no sealed secret, one HMAC is still computed with this key so that
+ * "no secret" and "bad signature" take the same path. It never accepts a delivery.
+ */
+const UNSIGNED_KEY = 'snapchat-webhook-unsigned';
+
 export function verifySnapchatSignature(
   secret: string,
   timestamp: string | undefined,
   signature: string | undefined,
   raw: Buffer,
 ): boolean {
-  if (!timestamp || !signature) return false;
+  if (!timestamp || !TIMESTAMP.test(timestamp) || !signature) return false;
   const expected = hmacSha256(secret, `${timestamp}.${raw.toString('utf8')}`).toString('hex');
   return safeEqual(signature.trim().toLowerCase(), expected);
 }
@@ -64,12 +71,11 @@ export function signSnapchatBody(
 }
 
 /**
- * The sealed secret for this form. A connected form is read from `lead_forms` (visible before the project is known).
- * A form row that was removed keeps its secret, so a later delivery can still be verified and then skipped: the
- * projects are scanned only in that case.
+ * The sealed secret for this form, from the one `lead_forms` row `snapchat:<form id>`. No row means no secret:
+ * projects are not scanned, and another form's secret is never tried. A 16-digit unquoted `form_id` may already
+ * have been rewritten to a string by `parseJsonExact`; only that form's secret is opened.
  */
 export async function signingSecret(ring: Keyring, formId: string): Promise<string | null> {
-  const ref = webhookRef(formId);
   const owner = await withSystem(null, async (tx) => {
     const [row] = await tx
       .select({ projectId: leadForms.projectId, integrationId: leadForms.integrationId })
@@ -77,31 +83,15 @@ export async function signingSecret(ring: Keyring, formId: string): Promise<stri
       .where(eq(leadForms.externalFormId, `${FORM_PREFIX}${formId}`));
     return row;
   });
-  const open = (projectId: string, integrationId: string) =>
-    withSystem(projectId, async (tx) => {
-      const t = await getToken(tx, ring, { projectId, integrationId, accountRef: ref });
-      return t?.value ?? null;
+  if (!owner) return null;
+  return withSystem(owner.projectId, async (tx) => {
+    const t = await getToken(tx, ring, {
+      projectId: owner.projectId,
+      integrationId: owner.integrationId,
+      accountRef: webhookRef(formId),
     });
-  if (owner) return open(owner.projectId, owner.integrationId);
-
-  const clients = await withSystem(null, (tx) => tx.select({ id: projects.id }).from(projects));
-  for (const { id: projectId } of clients) {
-    const secret = await withSystem(projectId, async (tx) => {
-      const [integration] = await tx
-        .select({ id: integrations.id })
-        .from(integrations)
-        .where(and(eq(integrations.projectId, projectId), eq(integrations.platform, 'snapchat')));
-      if (!integration) return null;
-      const t = await getToken(tx, ring, {
-        projectId,
-        integrationId: integration.id,
-        accountRef: ref,
-      });
-      return t?.value ?? null;
-    });
-    if (secret) return secret;
-  }
-  return null;
+    return t?.value ?? null;
+  });
 }
 
 /**
@@ -124,6 +114,8 @@ export async function acceptSnapchatWebhook(
   const formId = (body as { form_id?: unknown }).form_id;
   if (typeof formId !== 'string' || formId.length < 1 || formId.length > 80) return null;
   const secret = await signingSecret(ring, formId);
-  if (!secret || !verifySnapchatSignature(secret, timestamp, signature, raw)) return null;
+  // No sealed secret still runs one HMAC (against a fixed dummy key) and then refuses, same as a bad signature.
+  const signed = verifySnapchatSignature(secret ?? UNSIGNED_KEY, timestamp, signature, raw);
+  if (!secret || !signed) return null;
   return storeWebhook('snapchat', raw, body);
 }

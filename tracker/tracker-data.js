@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-09T19:02:32.747Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-09T19:18:35.077Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -125,11 +125,10 @@ window.TRACKER = {
 {"id":"F16.4","name":"Google OAuth verification, real forms, conversion upload","status":"doing","pct":20,"note":"project and client set; verification needs domain","updated":"2026-12-09T13:26:59.771Z"},
 {"id":"F16.5","name":"TikTok go-live: app, review, first lead","status":"doing","pct":10,"note":"guide written; nothing created on TikTok","updated":"2026-12-09T13:27:00.507Z"},
 {"id":"F16.6","name":"LinkedIn go-live: Lead Sync access, first lead","status":"doing","pct":15,"note":"LI3 docs checked, connector hardened on fixtures","updated":"2026-12-09T18:21:46.793Z"},
-{"id":"F16.7","name":"Snapchat go-live: allowlist, lead delivery, first lead","status":"doing","pct":60,"note":"webhook built; real form still to do","updated":"2026-12-09T16:20:42.619Z"}
+{"id":"F16.7","name":"Snapchat go-live: allowlist, lead delivery, first lead","status":"doing","pct":60,"note":"PDF fixed; real form still to do","updated":"2026-12-09T19:50:27.552Z"}
 ]}
 ],
 "log":[
-{"t":"2026-12-08T16:59:12.833Z","m":"F7.2 done 100% Contact auto-detect added; browser test passed"},
 {"t":"2026-12-09T13:19:42.093Z","m":"added F15.9 Security audit, scans and production hardening"},
 {"t":"2026-12-09T13:19:42.449Z","m":"F15.9 todo 0% spec F15e written, not started"},
 {"t":"2026-12-09T13:19:42.755Z","m":"F15e spec added: whole-portal security audit and scans"},
@@ -158,6 +157,7 @@ window.TRACKER = {
 {"t":"2026-12-09T16:20:42.472Z","m":"F9.4 done 100% webhook delivery built on fixtures"},
 {"t":"2026-12-09T16:20:42.619Z","m":"F16.7 doing 60% webhook built; real form still to do"},
 {"t":"2026-12-09T18:21:46.793Z","m":"F16.6 doing 15% LI3 docs checked, connector hardened on fixtures"},
-{"t":"2026-12-09T19:01:27.508Z","m":"F5.1 done 100% Connect verified on prod; Disconnect fixture-verified"}
+{"t":"2026-12-09T19:01:27.508Z","m":"F5.1 done 100% Connect verified on prod; Disconnect fixture-verified"},
+{"t":"2026-12-09T19:50:27.552Z","m":"F16.7 doing 60% PDF fixed; real form still to do"}
 ]
 };

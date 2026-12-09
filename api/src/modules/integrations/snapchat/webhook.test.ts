@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { signSnapchatBody, verifySnapchatSignature } from './webhook.ts';
 
@@ -26,6 +27,23 @@ describe('Snapchat webhook signature', () => {
     expect(
       verifySnapchatSignature('another-secret-entirely', signed.timestamp, signed.signature, body),
     ).toBe(false);
+  });
+
+  it('rejects a timestamp that is missing or not all digits', () => {
+    const signed = signSnapchatBody(SECRET, body, '1740506902');
+    expect(verifySnapchatSignature(SECRET, '1740506902x', signed.signature, body)).toBe(false);
+    expect(verifySnapchatSignature(SECRET, '1740506902.5', signed.signature, body)).toBe(false);
+    expect(verifySnapchatSignature(SECRET, '', signed.signature, body)).toBe(false);
+  });
+
+  it('matches the HMAC computed outside this module', () => {
+    // Snap's printed Go sample hash does not match the body as printed (the JSON is line-wrapped).
+    // This is the algorithm in that sample. It is not adjusted to hit the printed hash.
+    const timestamp = '1740506902';
+    const raw = body.toString('utf8');
+    const hex = createHmac('sha256', SECRET).update(`${timestamp}.${raw}`).digest('hex');
+    expect(hex).toBe('0ccfeeb49ad5fe40a59588abfa3fee8310ec9bf7fe171dc4b94268633f710d19');
+    expect(signSnapchatBody(SECRET, body, timestamp).signature).toBe(hex);
   });
 
   it('compares the hex without caring about letter case', () => {

@@ -22,7 +22,7 @@ export type SweepResult = { requeued: number; failed: number; stuck: number };
 type Picked = { id: string; sweep_count: number };
 
 /**
- * Picks the oldest unprocessed rows (Meta, Google, TikTok) that are old enough, not leased and not swept recently, marks
+ * Picks the oldest unprocessed rows (Meta, Google, TikTok, Snapchat) that are old enough, not leased and not swept recently, marks
  * them swept and re-queues each with a key of its own sweep generation (so the hour bucket never swallows it). A failed enqueue is
  * retried by the next generation, 30 minutes later. Rows that keep failing (`sweep_count >= 10`) stay unprocessed and are
  * never pruned; the run alerts once with their count and the count per provider (fingerprint `webhook.sweep:stuck`: it is not a Meta

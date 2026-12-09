@@ -43,7 +43,7 @@ const ORDER: HubPlatform[] = [
 const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {};
 
 // Connectors the api can take apart (L6). Google and TikTok join this list when their adapters get a `disconnect`.
-const DISCONNECTABLE: HubPlatform[] = ['meta'];
+const DISCONNECTABLE: HubPlatform[] = ['meta', 'snapchat'];
 
 // The connectors that work come first, then the ones behind a label; each group keeps ORDER.
 const rank = (platform: HubPlatform) => {

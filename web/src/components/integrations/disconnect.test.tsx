@@ -94,10 +94,16 @@ describe('Disconnect button', () => {
   );
 
   it('is not offered on a Meta card that is not connected, nor on connectors without a disconnect yet', () => {
-    show([card('meta', 'not_connected'), card('google', 'connected'), card('csv', 'connected')]);
+    show([
+      card('meta', 'not_connected'),
+      card('google', 'connected'),
+      card('csv', 'connected'),
+      card('snapchat', 'connected'),
+    ]);
     expect(disconnectIn(meta)).toBeNull();
     expect(disconnectIn(integrations.platform.google)).toBeNull();
     expect(disconnectIn(integrations.platform.csv)).toBeNull();
+    expect(disconnectIn(integrations.platform.snapchat)).not.toBeNull();
   });
 
   it('shows on a card whose setup was not finished, next to Continue', async () => {
