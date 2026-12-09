@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-09T18:16:21.587Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-09T18:47:42.337Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -124,12 +124,11 @@ window.TRACKER = {
 {"id":"F16.3","name":"Meta Lead Ads and Conversions API go-live","status":"doing","pct":45,"note":"test lead ok; review clips and pilot lead left","updated":"2026-12-09T13:26:59.439Z"},
 {"id":"F16.4","name":"Google OAuth verification, real forms, conversion upload","status":"doing","pct":20,"note":"project and client set; verification needs domain","updated":"2026-12-09T13:26:59.771Z"},
 {"id":"F16.5","name":"TikTok go-live: app, review, first lead","status":"doing","pct":10,"note":"guide written; nothing created on TikTok","updated":"2026-12-09T13:27:00.507Z"},
-{"id":"F16.6","name":"LinkedIn go-live: Lead Sync access, first lead","status":"doing","pct":10,"note":"guide written; nothing created on LinkedIn","updated":"2026-12-09T13:27:00.972Z"},
+{"id":"F16.6","name":"LinkedIn go-live: Lead Sync access, first lead","status":"doing","pct":15,"note":"LI3 docs checked, connector hardened on fixtures","updated":"2026-12-09T18:21:46.793Z"},
 {"id":"F16.7","name":"Snapchat go-live: allowlist, lead delivery, first lead","status":"doing","pct":60,"note":"webhook built; real form still to do","updated":"2026-12-09T16:20:42.619Z"}
 ]}
 ],
 "log":[
-{"t":"2026-12-07T16:45:46.175Z","m":"F5.4 done 100% Testing Tool passes; re-record fixtures from real payload"},
 {"t":"2026-12-08T04:07:11.807Z","m":"F3.1 done 100% App Review submitted 2026-12-08; real connect pending"},
 {"t":"2026-12-08T16:59:12.833Z","m":"F7.2 done 100% Contact auto-detect added; browser test passed"},
 {"t":"2026-12-09T13:19:42.093Z","m":"added F15.9 Security audit, scans and production hardening"},
@@ -158,6 +157,7 @@ window.TRACKER = {
 {"t":"2026-12-09T13:27:01.613Z","m":"F16 platform go-live specs added (Meta, WhatsApp, Google, TikTok, LinkedIn, Snapchat)"},
 {"t":"2026-12-09T15:55:51.330Z","m":"F16.7 doing 40% App live, sign-in tested; webhook delivery not built"},
 {"t":"2026-12-09T16:20:42.472Z","m":"F9.4 done 100% webhook delivery built on fixtures"},
-{"t":"2026-12-09T16:20:42.619Z","m":"F16.7 doing 60% webhook built; real form still to do"}
+{"t":"2026-12-09T16:20:42.619Z","m":"F16.7 doing 60% webhook built; real form still to do"},
+{"t":"2026-12-09T18:21:46.793Z","m":"F16.6 doing 15% LI3 docs checked, connector hardened on fixtures"}
 ]
 };
