@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-08T16:53:38.938Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-09T18:16:21.587Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -67,7 +67,7 @@ window.TRACKER = {
 {"id":"F9.1","name":"Adapter interface and connect descriptors","status":"done","pct":100,"note":"Adapter base, Meta, Google, TikTok on it","updated":"2026-12-03T04:34:53.440Z"},
 {"id":"F9.2","name":"TikTok adapter","status":"done","pct":100,"note":"TikTok fixture-verified; live check at go-live","updated":"2026-12-03T14:12:30.986Z"},
 {"id":"F9.3","name":"LinkedIn adapter","status":"done","pct":100,"note":"LinkedIn fixture-verified; live check at go-live","updated":"2026-12-03T16:09:19.318Z"},
-{"id":"F9.4","name":"Snapchat adapter","status":"done","pct":100,"note":"Snapchat fixture-verified; live check at go-live","updated":"2026-12-03T16:09:19.676Z"}
+{"id":"F9.4","name":"Snapchat adapter","status":"done","pct":100,"note":"webhook delivery built on fixtures","updated":"2026-12-09T16:20:42.472Z"}
 ]},
 {"id":"F10","name":"Client lead link","spec":"docs/PRD.md#f10","owner":"B","subs":[
 {"id":"F10.1","name":"Token issue, revoke, regenerate","status":"done","pct":100,"note":"Client users tab: invite, disable, enable","updated":"2026-11-25T13:04:35.935Z"},
@@ -113,39 +113,51 @@ window.TRACKER = {
 {"id":"F15.5","name":"Seed demo data","status":"done","pct":100,"note":"db:seed: 5 clients, 64 leads, expected.json frozen","updated":"2026-11-24T18:40:29.241Z"},
 {"id":"F15.6","name":"Backups and restore drill","status":"done","pct":100,"note":"local restore drill passed","updated":"2026-12-05T12:42:40.857Z"},
 {"id":"F15.7","name":"Handover docs and training","status":"done","pct":100,"note":"handover training and runbook","updated":"2026-12-05T12:42:41.604Z"},
-{"id":"F15.8","name":"UAT checklist and production go-live","status":"doing","pct":80,"note":"checklist written, not executed","updated":"2026-12-05T12:42:42.538Z"}
+{"id":"F15.8","name":"UAT checklist and production go-live","status":"doing","pct":80,"note":"checklist written, not executed","updated":"2026-12-05T12:42:42.538Z"},
+{"id":"F15.9","name":"Security audit, scans and production hardening","status":"todo","pct":0,"note":"spec F15e written, not started","updated":"2026-12-09T13:19:42.449Z"},
+{"id":"F15.10","name":"Test coverage to 90% in api and web","status":"todo","pct":0,"note":"spec F15f written, needs coverage tool approval","updated":"2026-12-09T13:24:27.292Z"},
+{"id":"F15.11","name":"Optimization and production-practice review","status":"todo","pct":0,"note":"spec F15g written, not started","updated":"2026-12-09T13:24:27.517Z"}
+]},
+{"id":"F16","name":"Platform go-live (outside the code)","spec":"docs/specs/F16a-meta-platform-foundation.md","owner":"A","subs":[
+{"id":"F16.1","name":"Meta app, verification and production wiring","status":"doing","pct":80,"note":"verified, Live, wired; Tech Provider pending","updated":"2026-12-09T13:26:58.145Z"},
+{"id":"F16.2","name":"WhatsApp go-live: Tech Provider, review, first real number","status":"doing","pct":20,"note":"review submitted; connect blocked 3441107","updated":"2026-12-09T13:26:59.058Z"},
+{"id":"F16.3","name":"Meta Lead Ads and Conversions API go-live","status":"doing","pct":45,"note":"test lead ok; review clips and pilot lead left","updated":"2026-12-09T13:26:59.439Z"},
+{"id":"F16.4","name":"Google OAuth verification, real forms, conversion upload","status":"doing","pct":20,"note":"project and client set; verification needs domain","updated":"2026-12-09T13:26:59.771Z"},
+{"id":"F16.5","name":"TikTok go-live: app, review, first lead","status":"doing","pct":10,"note":"guide written; nothing created on TikTok","updated":"2026-12-09T13:27:00.507Z"},
+{"id":"F16.6","name":"LinkedIn go-live: Lead Sync access, first lead","status":"doing","pct":10,"note":"guide written; nothing created on LinkedIn","updated":"2026-12-09T13:27:00.972Z"},
+{"id":"F16.7","name":"Snapchat go-live: allowlist, lead delivery, first lead","status":"doing","pct":60,"note":"webhook built; real form still to do","updated":"2026-12-09T16:20:42.619Z"}
 ]}
 ],
 "log":[
-{"t":"2026-12-03T15:33:45.542Z","m":"F9.3 doing 5% Plan written, shared poll kit started"},
-{"t":"2026-12-03T15:49:48.851Z","m":"F9.3 doing 60% Shared kit, LinkedIn and Snapchat api built and tested"},
-{"t":"2026-12-03T15:49:48.929Z","m":"F9.4 doing 60% Snapchat client, renewal, connect and poll tested"},
-{"t":"2026-12-03T16:09:19.318Z","m":"F9.3 done 100% LinkedIn fixture-verified; live check at go-live"},
-{"t":"2026-12-03T16:09:19.676Z","m":"F9.4 done 100% Snapchat fixture-verified; live check at go-live"},
-{"t":"2026-12-03T18:38:27.732Z","m":"F1.6 done 100% Audit log screen shipped"},
-{"t":"2026-12-03T18:38:27.929Z","m":"F13.2 done 100% Reports by source and campaign"},
-{"t":"2026-12-03T18:38:28.085Z","m":"F12.3 done 100% Built-in no-reply alert works"},
-{"t":"2026-12-03T18:38:28.262Z","m":"F12.5 doing 50% Reply window counts open minutes"},
-{"t":"2026-12-05T07:57:36.151Z","m":"F12.1 doing 0%"},
-{"t":"2026-12-05T08:25:52.828Z","m":"F12.2 doing 0%"},
-{"t":"2026-12-05T10:30:14.540Z","m":"F12.5 done 100% unreviewed hours timer"},
-{"t":"2026-12-05T10:35:25.004Z","m":"F12.4 done 100% source picker and field errors"},
-{"t":"2026-12-05T10:38:24.757Z","m":"F12.1 done 100% rules run once in creation order"},
-{"t":"2026-12-05T10:38:24.923Z","m":"F12.2 done 100% assign task stage and owner bell"},
-{"t":"2026-12-05T11:47:21.532Z","m":"F14.1 done 100% health check every five minutes"},
-{"t":"2026-12-05T11:47:21.608Z","m":"F14.5 done 100% one alert per state change"},
-{"t":"2026-12-05T11:47:21.757Z","m":"F14.4 done 100% events endpoint and bell"},
-{"t":"2026-12-05T11:55:49.790Z","m":"F15.2 done 100% isolation roles and events"},
-{"t":"2026-12-05T11:55:49.865Z","m":"F15.3 done 100% one payload per adapter"},
-{"t":"2026-12-05T12:42:40.447Z","m":"F15.4 doing 70% smoke written, one full run left"},
-{"t":"2026-12-05T12:42:40.634Z","m":"F15.1 doing 70% ci matches verify, staging doc"},
-{"t":"2026-12-05T12:42:40.857Z","m":"F15.6 done 100% local restore drill passed"},
-{"t":"2026-12-05T12:42:41.604Z","m":"F15.7 done 100% handover training and runbook"},
-{"t":"2026-12-05T12:42:42.538Z","m":"F15.8 doing 80% checklist written, not executed"},
-{"t":"2026-12-07T16:45:45.741Z","m":"F5.1 done 100% Connect and Disconnect verified on production; App Review pending"},
-{"t":"2026-12-07T16:45:45.942Z","m":"F5.2 done 100% Real Testing Tool lead reached CRM, app Live"},
 {"t":"2026-12-07T16:45:46.175Z","m":"F5.4 done 100% Testing Tool passes; re-record fixtures from real payload"},
 {"t":"2026-12-08T04:07:11.807Z","m":"F3.1 done 100% App Review submitted 2026-12-08; real connect pending"},
-{"t":"2026-12-08T16:59:12.833Z","m":"F7.2 done 100% Contact auto-detect added; browser test passed"}
+{"t":"2026-12-08T16:59:12.833Z","m":"F7.2 done 100% Contact auto-detect added; browser test passed"},
+{"t":"2026-12-09T13:19:42.093Z","m":"added F15.9 Security audit, scans and production hardening"},
+{"t":"2026-12-09T13:19:42.449Z","m":"F15.9 todo 0% spec F15e written, not started"},
+{"t":"2026-12-09T13:19:42.755Z","m":"F15e spec added: whole-portal security audit and scans"},
+{"t":"2026-12-09T13:24:26.793Z","m":"added F15.10 Test coverage to 90% in api and web"},
+{"t":"2026-12-09T13:24:27.038Z","m":"added F15.11 Optimization and production-practice review"},
+{"t":"2026-12-09T13:24:27.292Z","m":"F15.10 todo 0% spec F15f written, needs coverage tool approval"},
+{"t":"2026-12-09T13:24:27.517Z","m":"F15.11 todo 0% spec F15g written, not started"},
+{"t":"2026-12-09T13:24:27.738Z","m":"F15f coverage and F15g optimization specs added"},
+{"t":"2026-12-09T13:26:51.302Z","m":"added F16 Platform go-live (outside the code)"},
+{"t":"2026-12-09T13:26:52.003Z","m":"added F16.1 Meta app, verification and production wiring"},
+{"t":"2026-12-09T13:26:52.405Z","m":"added F16.2 WhatsApp go-live: Tech Provider, review, first real number"},
+{"t":"2026-12-09T13:26:53.063Z","m":"added F16.3 Meta Lead Ads and Conversions API go-live"},
+{"t":"2026-12-09T13:26:53.780Z","m":"added F16.4 Google OAuth verification, real forms, conversion upload"},
+{"t":"2026-12-09T13:26:54.425Z","m":"added F16.5 TikTok go-live: app, review, first lead"},
+{"t":"2026-12-09T13:26:55.186Z","m":"added F16.6 LinkedIn go-live: Lead Sync access, first lead"},
+{"t":"2026-12-09T13:26:57.019Z","m":"added F16.7 Snapchat go-live: allowlist, lead delivery, first lead"},
+{"t":"2026-12-09T13:26:58.145Z","m":"F16.1 doing 80% verified, Live, wired; Tech Provider pending"},
+{"t":"2026-12-09T13:26:59.058Z","m":"F16.2 doing 20% review submitted; connect blocked 3441107"},
+{"t":"2026-12-09T13:26:59.439Z","m":"F16.3 doing 45% test lead ok; review clips and pilot lead left"},
+{"t":"2026-12-09T13:26:59.771Z","m":"F16.4 doing 20% project and client set; verification needs domain"},
+{"t":"2026-12-09T13:27:00.507Z","m":"F16.5 doing 10% guide written; nothing created on TikTok"},
+{"t":"2026-12-09T13:27:00.972Z","m":"F16.6 doing 10% guide written; nothing created on LinkedIn"},
+{"t":"2026-12-09T13:27:01.342Z","m":"F16.7 doing 10% guide written; lead delivery design unconfirmed"},
+{"t":"2026-12-09T13:27:01.613Z","m":"F16 platform go-live specs added (Meta, WhatsApp, Google, TikTok, LinkedIn, Snapchat)"},
+{"t":"2026-12-09T15:55:51.330Z","m":"F16.7 doing 40% App live, sign-in tested; webhook delivery not built"},
+{"t":"2026-12-09T16:20:42.472Z","m":"F9.4 done 100% webhook delivery built on fixtures"},
+{"t":"2026-12-09T16:20:42.619Z","m":"F16.7 doing 60% webhook built; real form still to do"}
 ]
 };

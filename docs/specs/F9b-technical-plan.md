@@ -210,7 +210,7 @@ Both TikTok tests were proved to fail on the old code and pass on the new.
 **Seed row:** a seeded `awaiting` row becomes `fixture` on connect (test T4). F9a's TikTok still has that gap (review finding 3).
 
 **Known gaps, none blocking:**
-- No webhook and no LinkedIn lead notifications (D1): the latency is up to 15 minutes plus the platform's own delay.
+- LinkedIn has no webhook and no lead notifications (D1): the latency is up to 15 minutes plus the platform's own delay. Snapchat's poll-only gap was closed on 2026-12-09 (§14).
 - LinkedIn has no token renewal (⚑1): health asks for a new sign-in 7 days before the 60-day end.
 - All paths, field names and error shapes are ⚑ constants (§11), unconfirmed.
 - A single day with more than 50 pages (5 000) of leads for one client stops the backfill at that day with the note `truncated:N` (and the same on every later run until the platform stops answering more than a run reads); far above what one client produces in a day. The note reaches the worker log only, not the hub card.
@@ -218,3 +218,16 @@ Both TikTok tests were proved to fail on the old code and pass on the new.
 - F9a's TikTok has not moved onto the shared kit (D8).
 
 **Alex needs to be told about** (not yet done: this plan cannot message anyone): `lib/env.ts` and `lib/env.test.ts` (two new optional groups), `hub/{registry,routes}.ts` (two adapters, two `Configured` fields), `connect/config.ts` (config fields and five reasons), `connect/state.ts`/`store.ts` through the `OauthPlatform` union (widened in F9a, now five values), `worker/jobs/webhook-process.ts` (config only), and the contract-test helper (`tests/helpers/adapter-contract.ts`, `ContractPack.deliver`). No job, contract or schema change.
+
+## 14 · Snapchat lead delivery, as built (2026-12-09)
+
+D1 (poll only) is wrong for Snapchat. Snap's Lead Generation guide has no list-leads call. The path the first build polled is not in that guide, so a successful empty poll was a false success. It is no longer called. LinkedIn stays on the poll.
+
+What shipped, fixture-verified, card still `release: 'fixture'`:
+
+- Saving a chosen form calls `POST /v1/lead_gen/integrations/public_webhook` and seals the returned `hmacSecret` on `account_ref = snap_wh:<form id>`, in the same transaction as the form and the `integration.choices_saved` audit. A form that already points at another address is not deleted (`snapchat_webhook_taken`).
+- `POST /webhooks/snapchat` verifies HMAC-SHA256 of `t + "." + raw body` with that form's secret, stores the raw event, queues `webhook.process`, answers 200. A bad signature is 401 and stores nothing. Unset credentials answer 404. `meta.sweep` re-queues an unprocessed Snapchat row.
+- The processor routes by `form_id`, maps with the form's default mapping, and ingests (source `snapchat`, deduped on the lead id). A disconnected form is `unrouted` and is not replayed. A chosen form with no sealed secret shows `snapchat_webhook_missing`.
+- The Measurement guide's Lead Gen report confirms a 30-day retention window. It has no lead id, so it is not a catch-up poll.
+
+Still ⚑, because no real delivery has been recorded: the create response is camelCase while other Marketing API responses are snake_case; `is_test` is not in Snap's example; retry timing is not documented; the printed Go sample hash does not match the body as printed. Fixtures carry `"_shape": "docs, not recorded"`.
