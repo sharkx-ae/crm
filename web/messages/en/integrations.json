@@ -160,7 +160,8 @@
     "linkedin_permission_missing": "LinkedIn has not given SharkX permission to read lead gen forms for this ad account. Ask the ad account's admin to give you lead gen access, then try again.",
     "linkedin_unavailable": "LinkedIn is not responding right now. Nothing was changed. Try again in a minute.",
     "snapchat_org_admin_missing": "Snapchat shows no ad account for this user. Sign in as an Organization Admin of the client's Snapchat ad account.",
-    "snapchat_unavailable": "Snapchat is not responding right now. Nothing was changed. Try again in a minute."
+    "snapchat_unavailable": "Snapchat is not responding right now. Nothing was changed. Try again in a minute.",
+    "snapchat_webhook_taken": "That form already sends its leads to another address. Remove that webhook in Snapchat Ads Manager, then save the form here again."
   },
   "connections": {
     "needs": "Needs attention",
@@ -274,7 +275,7 @@
       "expired": "This sign-in has expired. Continue to start a fresh one.",
       "tiktok": "Sign in with the TikTok account that manages the client's TikTok ad account. SharkX only reads the leads of the forms you choose.",
       "linkedin": "Sign in with the LinkedIn account that manages the client's LinkedIn ad account. SharkX only reads the leads of the forms you choose, and new leads arrive about every 15 minutes.",
-      "snapchat": "Sign in with the Snapchat account that is an Organization Admin of the client's Snapchat ad account. SharkX only reads the leads of the forms you choose, and new leads arrive about every 15 minutes."
+      "snapchat": "Sign in with the Snapchat account that is an Organization Admin of the client's Snapchat ad account. SharkX only reads the leads of the forms you choose, and a new lead arrives as soon as the form is submitted."
     },
     "google": {
       "customer": "Google Ads customer ID",
@@ -388,6 +389,7 @@
     "tiktok_access": "TikTok no longer accepts this connection. Select Reconnect to sign in again.",
     "linkedin_access": "LinkedIn no longer accepts this connection. Select Reconnect to sign in again.",
     "snapchat_access": "Snapchat no longer accepts this connection. Select Reconnect to sign in again.",
+    "snapchat_webhook_missing": "A chosen Snapchat form is not sending leads to SharkX yet. Save the forms again so delivery can start.",
     "page_access": "Facebook no longer accepts this connection. Select Reconnect to sign in again."
   }
 }

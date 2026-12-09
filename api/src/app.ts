@@ -28,6 +28,7 @@ import { healthRoutes } from './routes/health.ts';
 import { oauthRoutes } from './routes/oauth.ts';
 import { googleWebhookRoutes } from './routes/webhooks/google.ts';
 import { metaWebhookRoutes } from './routes/webhooks/meta.ts';
+import { snapchatWebhookRoutes } from './routes/webhooks/snapchat.ts';
 import { tiktokWebhookRoutes } from './routes/webhooks/tiktok.ts';
 
 export type AppDeps = {
@@ -49,6 +50,7 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(metaWebhookRoutes, { env, enqueue: deps.enqueue });
   await app.register(googleWebhookRoutes, { env, enqueue: deps.enqueue });
   await app.register(tiktokWebhookRoutes, { env, enqueue: deps.enqueue });
+  await app.register(snapchatWebhookRoutes, { env, enqueue: deps.enqueue });
   await app.register(oauthRoutes, { env });
   await app.register(authRoutes, { env });
   await app.register(auditRoutes);

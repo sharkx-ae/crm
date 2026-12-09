@@ -42,12 +42,14 @@ const CASES = [
     name: 'LinkedIn',
     url: 'https://www.linkedin.com/oauth/v2/authorization?state=s',
     permissionReason: 'linkedin_permission_missing',
+    leadLine: /every 15 minutes/,
   },
   {
     platform: 'snapchat',
     name: 'Snapchat',
     url: 'https://accounts.snapchat.com/login/oauth2/authorize?state=s',
     permissionReason: 'snapchat_org_admin_missing',
+    leadLine: /as soon as the form is submitted/,
   },
 ] as const;
 
@@ -61,7 +63,7 @@ beforeEach(() => {
   vi.mocked(saveFormMapping).mockResolvedValue(ok({ ok: true as const }));
 });
 
-describe.each(CASES)('$name wizard stages', ({ platform, name, url }) => {
+describe.each(CASES)('$name wizard stages', ({ platform, name, url, leadLine }) => {
   function open(index = 1) {
     renderIntl(
       <ToastProvider>
@@ -116,7 +118,7 @@ describe.each(CASES)('$name wizard stages', ({ platform, name, url }) => {
     expect(saveChoices).toHaveBeenCalledWith({ projectId: P, platform, ids: ['71'] });
   });
 
-  it(`the sign-in step names ${name}, never Facebook, says leads come about every 15 minutes, and sends the browser there`, () => {
+  it(`the sign-in step names ${name}, never Facebook, says when leads arrive, and sends the browser there`, () => {
     const assign = vi.fn();
     Object.defineProperty(window, 'location', { value: { assign }, writable: true });
     renderIntl(
@@ -126,7 +128,7 @@ describe.each(CASES)('$name wizard stages', ({ platform, name, url }) => {
       { extra: { integrations, leads } },
     );
     expect(screen.getByText(new RegExp(`${name} ad account`))).toBeTruthy();
-    expect(screen.getByText(/every 15 minutes/)).toBeTruthy();
+    expect(screen.getByText(leadLine)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Facebook|Page/);
     fireEvent.click(screen.getByRole('button', { name: `Continue to ${name}` }));
     expect(assign).toHaveBeenCalledWith(url);

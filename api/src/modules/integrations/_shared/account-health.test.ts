@@ -181,5 +181,27 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       }
       await set(`mode = 'fixture'`);
     });
+
+    it.runIf(pack.platform === 'snapchat')(
+      'a chosen form with no webhook asks for attention',
+      async () => {
+        const external = `${pack.prefix}health-no-webhook`;
+        await set(`status = 'connected', note = null, last_data_at = now(), mode = 'fixture'`);
+        await raw.query(
+          `insert into lead_forms (project_id, integration_id, external_form_id, name, mapping) values ($1, $2, $3, 'Villa', '{}')`,
+          [project(), integrationId, external],
+        );
+        try {
+          expect(await health(ref(), polledCfg)).toEqual({
+            status: 'needs_attention',
+            note: 'snapchat_webhook_missing',
+          });
+          expect(pack.seen()).toHaveLength(0);
+        } finally {
+          await raw.query(`delete from lead_forms where external_form_id = $1`, [external]);
+        }
+        expect(await health(ref(), polledCfg)).toEqual({ status: 'connected', note: null });
+      },
+    );
   },
 );

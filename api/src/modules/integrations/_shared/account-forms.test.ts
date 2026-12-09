@@ -296,6 +296,19 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       expect(await audits('integration.choices_saved')).toBe(2);
     });
 
+    it.runIf(pack.platform === 'snapchat')(
+      'the saved form has a sealed webhook secret, and the missing leads path was not called',
+      async () => {
+        pack.stub();
+        await saveChoices(session, project(), [pack.forms[0]], polledCfg);
+        const refs = await tokens();
+        expect(refs.some((t) => t.account_ref === `snap_wh:${pack.forms[0]}`)).toBe(true);
+        expect(JSON.stringify(refs)).not.toContain('SC-HMAC-FIXTURE');
+        expect(pack.seen().some((s) => s.url.pathname.includes('/leads'))).toBe(false);
+        expect(pack.seen().some((s) => s.call === 'webhook')).toBe(true);
+      },
+    );
+
     it('the form still connects when the platform cannot give its questions (empty mapping)', async () => {
       let calls = 0;
       // The first forms call lists the forms; the one that follows (the questions) fails.

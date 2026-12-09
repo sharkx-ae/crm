@@ -12,9 +12,9 @@ const MIN_AGE = '10 minutes'; // a healthy row (job queued seconds ago) is never
 const LEASE = '15 minutes'; // same lease as processWebhookRow
 const RESWEEP = '30 minutes';
 export const MAX_SWEEPS = 10; // about 5 hours of failures
-// Every provider whose rows are processed by `webhook.process`: Meta (Lead Ads, WhatsApp), Google (F6) and TikTok (F9a).
-// Google was missing until F9a, so a lost Google job could leave its row unprocessed for good.
-const PROVIDERS = ['meta', 'google', 'tiktok'];
+// Every provider whose rows are processed by `webhook.process`: Meta (Lead Ads, WhatsApp), Google (F6), TikTok (F9a)
+// and Snapchat (F9b). A provider missing here can leave a stored row unprocessed for good.
+const PROVIDERS = ['meta', 'google', 'tiktok', 'snapchat'];
 const BATCH = 100;
 
 export type SweepResult = { requeued: number; failed: number; stuck: number };

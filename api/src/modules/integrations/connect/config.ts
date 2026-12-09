@@ -88,4 +88,5 @@ export type ConnectReason =
   | 'linkedin_permission_missing'
   | 'linkedin_unavailable'
   | 'snapchat_org_admin_missing'
-  | 'snapchat_unavailable';
+  | 'snapchat_unavailable'
+  | 'snapchat_webhook_taken';

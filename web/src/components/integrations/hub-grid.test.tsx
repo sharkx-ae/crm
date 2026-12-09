@@ -662,4 +662,17 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     ).toBeTruthy();
     expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
   });
+
+  it.runIf(platform === 'snapchat')('says when a chosen form has no lead webhook', () => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'needs_attention',
+        connectEnabled: true,
+        reasonKey: null,
+        note: 'snapchat_webhook_missing',
+      }),
+    ]);
+    expect(within(itemOf()).getByText(integrations.note.snapchat_webhook_missing)).toBeTruthy();
+  });
 });

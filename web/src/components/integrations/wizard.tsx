@@ -70,6 +70,7 @@ const REASONS = new Set([
   'linkedin_unavailable',
   'snapchat_org_admin_missing',
   'snapchat_unavailable',
+  'snapchat_webhook_taken',
 ]);
 
 export function useIntegrationError() {

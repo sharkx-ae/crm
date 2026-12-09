@@ -5,7 +5,7 @@ import type { ContractCtx, ContractPack } from './adapter-contract.ts';
 // tests/fixtures/<platform>/contract.ts. The network is stubbed with docs-shape fixtures: no real call is ever made.
 
 /** The logical calls a polled platform's client makes. */
-export type Call = 'token' | 'refresh' | 'accounts' | 'forms' | 'leads';
+export type Call = 'token' | 'refresh' | 'accounts' | 'forms' | 'leads' | 'webhook';
 
 export type Seen = { call: Call; method: string; url: URL; body: string | null; headers: Headers };
 

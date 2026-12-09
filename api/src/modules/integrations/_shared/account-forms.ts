@@ -136,6 +136,22 @@ export type AccountFormsDriver = {
     secret: Secret,
     o: { accountId: string; formId: string | null; window: { from: Date; to: Date } },
   ): Promise<{ leads: PlatformLead[]; truncated: boolean }>;
+  /**
+   * Snapchat: the sealed-row key for this form's webhook signing secret. Absent on a platform that does not
+   * subscribe a webhook when forms are saved.
+   */
+  webhookAccountRef?(formId: string): string;
+  /**
+   * Create or confirm the form's webhook. Returns a new signing secret to seal, or null when the one already
+   * sealed is still the one Snap is using. Runs before the database write, under the same `integration.manage`
+   * check and audit row as saving the forms.
+   */
+  subscribe?(
+    secret: Secret,
+    formId: string,
+    webhookUrl: string,
+    o: { haveSecret: boolean },
+  ): Promise<string | null>;
 };
 
 /** The adapter slots this flow fills; each platform's `index.ts` adds its own `platform`, `steps` and the rest. */
@@ -462,6 +478,26 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
       }
       forms.push({ externalFormId: driver.formPrefix + f.id, name: f.name || f.id, mapping });
     }
+    // Snapchat: one webhook per chosen form, created before anything is written. The signing secret is sealed in the
+    // same transaction as the forms and the one audit row. A failure here writes nothing.
+    const toSeal: { accountRef: string; value: string }[] = [];
+    if (driver.subscribe && driver.webhookAccountRef) {
+      const webhookUrl = `${cfg.apiUrl}/webhooks/${platform}`;
+      for (const f of chosen) {
+        const accountRef = driver.webhookAccountRef(f.id);
+        const have = await withSystem(projectId, (tx) =>
+          getToken(tx, ring, { projectId, integrationId: integration.id, accountRef }),
+        );
+        let next: string | null;
+        try {
+          next = await driver.subscribe(secret, f.id, webhookUrl, { haveSecret: have !== null });
+        } catch (err) {
+          if (err instanceof AppError) throw err;
+          return fail(reasonOf(err));
+        }
+        if (next) toSeal.push({ accountRef, value: next });
+      }
+    }
     await withSystem(projectId, async (tx) => {
       // A form that belongs to another client is hidden here by RLS, but the global unique key still refuses it.
       if (
@@ -470,13 +506,21 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
       ) {
         return fail('form_taken');
       }
+      for (const row of toSeal) {
+        await putToken(tx, ring, {
+          ...base,
+          accountRef: row.accountRef,
+          value: row.value,
+          expiresAt: null,
+        });
+      }
       await audit(tx, {
         actor: actorOf(session),
         action: 'integration.choices_saved',
         projectId,
         entity: 'integration',
         entityId: integration.id,
-        meta: { platform, accounts: 0, forms: chosen.length },
+        meta: { platform, accounts: 0, forms: chosen.length, webhooks: toSeal.length },
       });
       await emitChange(tx, 'health', projectId, integration.id);
     });
