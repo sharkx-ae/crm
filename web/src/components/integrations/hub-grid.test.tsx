@@ -590,6 +590,11 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     if (!item) throw new Error(`missing card for ${platform}`);
     return item;
   };
+  const primary = (item: ParentNode) => {
+    const button = item.querySelector<HTMLButtonElement>(`[data-hub-primary="${platform}"]`);
+    if (!button) throw new Error(`missing primary button for ${platform}`);
+    return button;
+  };
 
   it('without credentials: Awaiting access with Connect off and its reason, not "Coming soon"', () => {
     showCards([polled({})]);
@@ -625,7 +630,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
       }),
     ]);
     const item = itemOf();
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.change);
+    expect(primary(item).textContent).toBe(integrations.hub.change);
     expect(within(item).getByText('Falcon Properties')).toBeTruthy();
   });
 
@@ -640,7 +645,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const item = itemOf();
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.continue);
+    expect(primary(item).textContent).toBe(integrations.hub.continue);
     expect(within(item).getByText(integrations.hub.unfinished)).toBeTruthy();
   });
 
@@ -660,7 +665,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
         integrations.note[`${platform}_access` as 'linkedin_access' | 'snapchat_access'],
       ),
     ).toBeTruthy();
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
+    expect(primary(item).textContent).toBe(integrations.hub.reconnect);
   });
 
   it.each([
@@ -679,7 +684,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     ]);
     const item = itemOf();
     expect(within(item).getByText(integrations.note[note])).toBeTruthy();
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
+    expect(primary(item).textContent).toBe(integrations.hub.reconnect);
   });
 
   it('an expired sign-in says so and offers Reconnect', () => {
@@ -694,7 +699,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     ]);
     const item = itemOf();
     expect(within(item).getByText(integrations.note.token_expired)).toBeTruthy();
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
+    expect(primary(item).textContent).toBe(integrations.hub.reconnect);
   });
 
   it.runIf(platform === 'snapchat')('says when a chosen form has no lead webhook', () => {
