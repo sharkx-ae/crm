@@ -157,7 +157,7 @@
     "tiktok_unavailable": "TikTok is not responding right now. Nothing was changed. Try again in a minute.",
     "leads_permission_missing": "TikTok has not given SharkX permission to read leads for this ad account. Ask the person who owns the ad account to allow it, then try again.",
     "linkedin_account_missing": "Your LinkedIn account did not share any ad account. Sign in with a user who has access to the client's LinkedIn ad account.",
-    "linkedin_permission_missing": "LinkedIn has not given SharkX permission to read lead gen forms for this ad account. Ask the ad account's admin to give you lead gen access, then try again.",
+    "linkedin_permission_missing": "LinkedIn has not given SharkX permission to read lead gen forms for this ad account. The person who signs in needs a role on the ad account and on the company page linked to it (for example Lead Gen Forms Manager), and the app must be approved for Lead Sync. Ask the ad account's admin, then try again.",
     "linkedin_unavailable": "LinkedIn is not responding right now. Nothing was changed. Try again in a minute.",
     "snapchat_org_admin_missing": "Snapchat shows no ad account for this user. Sign in as an Organization Admin of the client's Snapchat ad account.",
     "snapchat_unavailable": "Snapchat is not responding right now. Nothing was changed. Try again in a minute.",
@@ -385,6 +385,14 @@
     }
   },
   "note": {
+    "expires_in_7_days": "The sign-in ends in 7 days. Select Reconnect to renew it.",
+    "expires_in_6_days": "The sign-in ends in 6 days. Select Reconnect to renew it.",
+    "expires_in_5_days": "The sign-in ends in 5 days. Select Reconnect to renew it.",
+    "expires_in_4_days": "The sign-in ends in 4 days. Select Reconnect to renew it.",
+    "expires_in_3_days": "The sign-in ends in 3 days. Select Reconnect to renew it.",
+    "expires_in_2_days": "The sign-in ends in 2 days. Select Reconnect to renew it.",
+    "expires_in_1_days": "The sign-in ends within a day. Select Reconnect to renew it.",
+    "token_expired": "This sign-in has ended. Select Reconnect to sign in again.",
     "webhook_off": "TikTok did not accept the live lead link, so new leads arrive every 15 minutes instead of at once.",
     "tiktok_access": "TikTok no longer accepts this connection. Select Reconnect to sign in again.",
     "linkedin_access": "LinkedIn no longer accepts this connection. Select Reconnect to sign in again.",

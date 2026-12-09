@@ -1,8 +1,10 @@
 import { type AccountFormsDriver, makeAccountFormsSlots } from '../_shared/account-forms.ts';
 import { type LeadAdapter, oauthSteps } from '../_shared/adapter.ts';
+import { LeadApiError } from '../_shared/api-error.ts';
 import {
   authUrl,
   exchangeCode,
+  LEAD_SCOPE,
   listAccountIds,
   listAccounts,
   listForms,
@@ -29,6 +31,10 @@ export const linkedinDriver: AccountFormsDriver = {
   authUrl,
   async exchange(app, redirectUri, code, now) {
     const grant = await exchangeCode(app, redirectUri, code, now);
+    // Read what LinkedIn granted. Without the lead scope no lead could ever arrive: stop, and store nothing (the caller turns
+    // this into "linkedin_permission_missing"). A response that does not list scopes cannot be checked and is let through: the
+    // docs say `scope` is returned, and a connection that still cannot read leads is reported by the poll.
+    if (grant.scopes && !grant.scopes.includes(LEAD_SCOPE)) throw new LeadApiError('permission');
     const ids = await listAccountIds(grant.accessToken);
     return {
       secret: {

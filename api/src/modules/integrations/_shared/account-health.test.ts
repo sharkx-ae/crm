@@ -111,6 +111,25 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       },
     );
 
+    it.runIf(pack.platform === 'linkedin')(
+      'the warning starts inside the last 7 days of the 60-day sign-in and not before',
+      async () => {
+        const setExpiry = (ms: number) =>
+          raw.query(
+            `update integration_tokens set expires_at = $2 where integration_id = $1 and account_ref = 'oauth'`,
+            [integrationId, new Date(Date.now() + ms)],
+          );
+        await setExpiry(7 * DAY - 60_000);
+        expect(await health(ref(), polledCfg)).toEqual({
+          status: 'needs_attention',
+          note: 'expires_in_7_days',
+        });
+        await setExpiry(7 * DAY + 60_000);
+        expect(await health(ref(), polledCfg)).toEqual({ status: 'connected', note: null });
+        await setExpiry(40 * DAY);
+      },
+    );
+
     it.runIf(pack.platform === 'snapchat')(
       'a 30-minute access token is renewed in the background: its end is never a health problem',
       async () => {

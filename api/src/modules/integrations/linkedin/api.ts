@@ -6,7 +6,8 @@ import { fetcher, jsonFetch } from '../_shared/http.ts';
 // F9b · LinkedIn Lead Sync over `fetch`. Same rules as the other clients: a bounded timeout, Zod down to the fields we use,
 // and an error with no URL, token, header or body (a kind and the HTTP status). See docs/specs/F9b-technical-plan.md §3.
 //
-// EVERYTHING marked ⚑ is NOT confirmed against a real LinkedIn app (no credentials yet). It is a named constant or one
+// Checked against LinkedIn's docs on 2026-12-09 (F16f LI3; pages listed in docs/specs/F16f-linkedin-go-live.md). Everything
+// still marked ⚑ is NOT confirmed by the docs and NOT by a real LinkedIn app (no credentials yet). It is a named constant or one
 // small schema so that confirming it is a one-line change. The fixtures in tests/fixtures/linkedin say
 // `"_shape": "docs, not recorded"` until a real payload replaces them.
 
@@ -14,13 +15,24 @@ export const AUTH_PORTAL = 'https://www.linkedin.com/oauth/v2/authorization';
 export const TOKEN_URL = 'https://www.linkedin.com/oauth/v2/accessToken';
 export const API_BASE = 'https://api.linkedin.com/rest/';
 /**
- * `Linkedin-Version` (YYYYMM). 202410 sunset in 2025; 202611 is active until 2027-11-16
- * (LinkedIn Marketing versioning, checked 2026-12-08). Bump before that sunset.
+ * `Linkedin-Version` (YYYYMM). CONFIRMED 2026-12-09: 202611 is the latest version and Active; LinkedIn supports each version
+ * for at least a year (learn.microsoft.com/en-us/linkedin/marketing/versioning and .../marketing/integrations/migrations).
+ * A sunset version answers 426 NONEXISTENT_VERSION (docs example), which this client reads as `rejected`, so the poll would
+ * stop quietly. REMINDER: bump API_VERSION (re-check the fixtures and the ⚑ items) before API_VERSION_SUNSET; put it in the
+ * calendar for 2027-10-01.
  */
 export const API_VERSION = '202611';
-/** ⚑2 Lead Sync needs the lead-gen scope; reading the ad account needs `r_ads`. */
+/** The day LinkedIn stops serving API_VERSION (migrations page, "API Migration Status"). Documentation only: nothing reads it. */
+export const API_VERSION_SUNSET = '2027-11-16';
+/**
+ * CONFIRMED: `r_marketing_leadgen_automation` (Lead Sync product) is the scope that reads leadForms and leadFormResponses;
+ * `r_ads` (read) is what adAccountUsers needs. The docs say `r_ads` and `rw_ads` alone "cannot retrieve leads". Never rw_ads.
+ * The scope parameter is space-delimited (authorization-code-flow, Step 2).
+ */
 export const SCOPES = 'r_marketing_leadgen_automation r_ads';
-/** ⚑3 Paths under API_BASE. */
+/** The scope without which a connection could never return a lead. */
+export const LEAD_SCOPE = 'r_marketing_leadgen_automation';
+/** CONFIRMED paths under API_BASE (Lead Sync and Ad Account Users pages, li-lms-2026-11). */
 export const PATHS = {
   accountUsers: 'adAccountUsers',
   account: 'adAccounts',
@@ -75,18 +87,28 @@ export function authUrl(app: LinkedinEnv, redirectUri: string, state: string): s
     state,
     scope: SCOPES,
   });
-  return `${AUTH_PORTAL}?${q.toString()}`;
+  // LinkedIn's docs write the separator as %20; URLSearchParams would write "+".
+  return `${AUTH_PORTAL}?${q.toString().replaceAll('+', '%20')}`;
 }
 
 const tokenData = z.object({
   access_token: z.string().min(1),
   expires_in: z.number().positive().optional(),
   refresh_token: z.string().min(1).optional(),
+  /** CONFIRMED returned: "URL-encoded, space-delimited list of member permissions" (the fixtures once used commas: both are read). */
+  scope: z.string().optional(),
 });
 export type LinkedinGrant = {
   accessToken: string;
+  /**
+   * CONFIRMED: programmatic refresh tokens go only to approved Marketing Developer Platform partners, so this is normally
+   * null. It is stored but never used: nothing renews the 60-day access token in the background.
+   */
   refreshToken: string | null;
+  /** CONFIRMED: every access token lives 60 days (`expires_in` 5184000). */
   expiresAt: Date | null;
+  /** What LinkedIn actually granted, or null when the response did not say. */
+  scopes: string[] | null;
 };
 
 /** The `code` LinkedIn returned → an access token (form-encoded POST: the secret travels in the body only). */
@@ -118,6 +140,7 @@ export async function exchangeCode(
     accessToken: d.access_token,
     refreshToken: d.refresh_token ?? null,
     expiresAt: d.expires_in ? new Date(now.getTime() + d.expires_in * 1000) : null,
+    scopes: d.scope === undefined ? null : d.scope.split(/[\s,]+/).filter(Boolean),
   };
 }
 
@@ -217,11 +240,14 @@ const answer = z.object({
     })
     .default({}),
 });
+// ⚑ The schema page and the sample disagree about the `answerDetails` wrapper around an answer; the sample (with it) is read.
+// ⚑ A multiple-choice answer is a list of option ids; the option text lives in the form's question definition, which this client
+// does not read yet, so the stored value is the ids ("1, 3"). Check on the first real lead.
 const rawResponse = z.object({
   id,
   submittedAt: z.number().optional(),
   versionedLeadGenFormUrn: z.string().min(1),
-  /** ⚑6 How a test lead is marked. */
+  /** CONFIRMED: `testLead` on the response (test leads come from Campaign Manager and are returned by the same call). */
   testLead: z.boolean().optional(),
   formResponse: z.object({ answers: z.array(answer).default([]) }).default({ answers: [] }),
   leadMetadata: z
@@ -231,8 +257,12 @@ const rawResponse = z.object({
         .optional(),
     })
     .optional(),
+  /** CONFIRMED: the docs put the creative here (`associatedEntity.associatedCreative`), not under leadMetadata. */
+  associatedEntity: z.object({ associatedCreative: z.string().optional() }).optional(),
 });
 const responsePage = z.object({ elements: z.array(rawResponse).default([]) });
+// ⚑ The docs do not state that leadFormResponses takes `start`/`count` (the response does carry a `paging` object), and do not
+// state the maximum count. `listLeads` therefore refuses to trust paging that has no effect (see there).
 
 export type LinkedinLead = {
   id: string;
@@ -262,27 +292,38 @@ export async function listLeads(
   const out: LinkedinLead[] = [];
   let truncated = false;
   const byForm = new Map(forms.map((f) => [f.id, f]));
+  const seen = new Set<string>();
   for (let page = 0; page < MAX_PAGES; page++) {
     const d = await get(
       responsePage,
       PATHS.responses,
       token,
       `q=owner&owner=${accountUrn(accountId)}&leadType=(leadType:SPONSORED)` +
-        // Epoch milliseconds. The old submittedAfter/Before names are ignored, so the call returned every lead.
+        // ⚑ Docs: `submittedAtTimeRange` "accepts Epoch format only". NOT stated: the `(start:…,end:…)` syntax and ms vs seconds
+        // (sample `submittedAt` values are 13-digit ms). The old submittedAfter/Before names are ignored, so the call returned every lead.
         `&submittedAtTimeRange=(start:${window.from.getTime()},end:${window.to.getTime()})` +
         `&start=${page * PAGE}&count=${PAGE}`,
     );
-    for (const r of d.elements) {
+    // ⚑ `start`/`count` are not documented for this finder. If a page brings nothing we have not seen, the parameters are being
+    // ignored: stop, and say the window was NOT read in full, so the cursor stays and no lead is reported as read when it was not.
+    const fresh = d.elements.filter((r) => !seen.has(r.id));
+    if (page > 0 && d.elements.length > 0 && fresh.length === 0) {
+      truncated = true;
+      break;
+    }
+    for (const r of fresh) {
+      seen.add(r.id);
       const formId = formIdOfUrn(r.versionedLeadGenFormUrn);
       if (!formId) continue;
       const questions = byForm.get(formId)?.questions;
       const meta = r.leadMetadata?.sponsoredLeadMetadata;
+      const creative = r.associatedEntity?.associatedCreative ?? meta?.creative;
       out.push({
         id: r.id,
         formId,
         createdAt: r.submittedAt ? new Date(r.submittedAt).toISOString() : null,
         campaign: meta?.campaign ? lastSegment(meta.campaign) : null,
-        adId: meta?.creative ? lastSegment(meta.creative) : null,
+        adId: creative ? lastSegment(creative) : null,
         isTest: r.testLead === true,
         fields: r.formResponse.answers.map((a) => ({
           name: questions?.get(a.questionId)?.key ?? `question_${a.questionId}`,

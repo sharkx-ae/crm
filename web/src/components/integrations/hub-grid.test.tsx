@@ -542,10 +542,10 @@ describe('TikTok card (F9a)', () => {
         status: 'needs_attention',
         connectEnabled: true,
         reasonKey: null,
-        note: 'expires_in_3_days',
+        note: 'some_code_without_words',
       }),
     ]);
-    expect(screen.queryByText(/expires_in_3_days/)).toBeNull();
+    expect(screen.queryByText(/some_code_without_words/)).toBeNull();
   });
 });
 
@@ -660,6 +660,40 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
         integrations.note[`${platform}_access` as 'linkedin_access' | 'snapchat_access'],
       ),
     ).toBeTruthy();
+    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
+  });
+
+  it.each([
+    [7, 'expires_in_7_days'],
+    [3, 'expires_in_3_days'],
+    [1, 'expires_in_1_days'],
+  ] as const)('%s days before the sign-in ends it says so and offers Reconnect', (_d, note) => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'needs_attention',
+        connectEnabled: true,
+        reasonKey: null,
+        note,
+      }),
+    ]);
+    const item = itemOf();
+    expect(within(item).getByText(integrations.note[note])).toBeTruthy();
+    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
+  });
+
+  it('an expired sign-in says so and offers Reconnect', () => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'broken',
+        connectEnabled: true,
+        reasonKey: null,
+        note: 'token_expired',
+      }),
+    ]);
+    const item = itemOf();
+    expect(within(item).getByText(integrations.note.token_expired)).toBeTruthy();
     expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
   });
 
