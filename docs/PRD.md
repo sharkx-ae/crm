@@ -138,6 +138,9 @@
 - CI: typecheck, Biome, Vitest (Postgres), audit; runs on every push to `master` (devs run `node scripts/verify.mjs` first). Staging auto-deploys from `master` only after green CI (Railway "Wait for CI"); production promoted manually.
 - Tests: isolation + permission suite (super admin, manager, client), webhook signature and idempotency, adapter fixtures, 6 Playwright flows; manual UAT checklist.
 - Seed/demo data from the mockup (5 clients, ~64 leads) plus a super admin, two managers and one client user per client.
+- Coverage: both apps at 90%+ statements, lines and functions and 85%+ branches (95% on auth, tenant, crypto, rate-limit, webhooks), enforced by thresholds (F15f); the dev dependency `@vitest/coverage-v8` needs Vansh's approval first.
+- Platform go-live (F16): dashboards, approvals and real-account tests for Meta, WhatsApp, Google, TikTok, LinkedIn and Snapchat, tracked outside the code in `docs/specs/F16*.md`; any code it needs is built under the F-spec that owns it, with approval. Optimization review: indexing, rate limiting, pooling, bundles, observability, ranked backlog (F15g).
+- Security audit before production: dependency, secret, static-code, configuration and container scans (Trivy, Gitleaks, Semgrep; SonarQube Community optional), a staging dynamic scan (OWASP ZAP), manual review of every surface, and a signed production-readiness checklist (F15e).
 - Backups on; restore drill passed before production.
 - Handover: runbook, env/secrets list, reconnect guide, team training session.
 

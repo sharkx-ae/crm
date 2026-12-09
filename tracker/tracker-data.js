@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-09T18:47:42.337Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-09T19:02:32.747Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -41,7 +41,7 @@ window.TRACKER = {
 {"id":"F4.7","name":"Test-lead flag","status":"done","pct":100,"note":"Flag stored; exclusion is checked in F4b, F13, F11a","updated":"2026-11-24T18:51:35.217Z"}
 ]},
 {"id":"F5","name":"Meta Lead Ads","spec":"docs/PRD.md#f5","owner":"A","subs":[
-{"id":"F5.1","name":"OAuth connect, page and form selection","status":"done","pct":100,"note":"Connect and Disconnect verified on production; App Review pending","updated":"2026-12-07T16:45:45.741Z"},
+{"id":"F5.1","name":"OAuth connect, page and form selection","status":"done","pct":100,"note":"Connect verified on prod; Disconnect fixture-verified","updated":"2026-12-09T19:01:27.508Z"},
 {"id":"F5.2","name":"Leadgen webhook and lead retrieval","status":"done","pct":100,"note":"Real Testing Tool lead reached CRM, app Live","updated":"2026-12-07T16:45:45.942Z"},
 {"id":"F5.3","name":"Token encryption, expiry, reconnect","status":"done","pct":100,"note":"Sealed tokens, expiry warning, reconnect","updated":"2026-11-28T18:20:34.503Z"},
 {"id":"F5.4","name":"Dev-mode testing tool and fixtures","status":"done","pct":100,"note":"Testing Tool passes; re-record fixtures from real payload","updated":"2026-12-07T16:45:46.175Z"}
@@ -129,7 +129,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-12-08T04:07:11.807Z","m":"F3.1 done 100% App Review submitted 2026-12-08; real connect pending"},
 {"t":"2026-12-08T16:59:12.833Z","m":"F7.2 done 100% Contact auto-detect added; browser test passed"},
 {"t":"2026-12-09T13:19:42.093Z","m":"added F15.9 Security audit, scans and production hardening"},
 {"t":"2026-12-09T13:19:42.449Z","m":"F15.9 todo 0% spec F15e written, not started"},
@@ -158,6 +157,7 @@ window.TRACKER = {
 {"t":"2026-12-09T15:55:51.330Z","m":"F16.7 doing 40% App live, sign-in tested; webhook delivery not built"},
 {"t":"2026-12-09T16:20:42.472Z","m":"F9.4 done 100% webhook delivery built on fixtures"},
 {"t":"2026-12-09T16:20:42.619Z","m":"F16.7 doing 60% webhook built; real form still to do"},
-{"t":"2026-12-09T18:21:46.793Z","m":"F16.6 doing 15% LI3 docs checked, connector hardened on fixtures"}
+{"t":"2026-12-09T18:21:46.793Z","m":"F16.6 doing 15% LI3 docs checked, connector hardened on fixtures"},
+{"t":"2026-12-09T19:01:27.508Z","m":"F5.1 done 100% Connect verified on prod; Disconnect fixture-verified"}
 ]
 };
