@@ -34,10 +34,19 @@ TikTok approves the app, a client admin connects an ad account, Instant Form lea
 ## Dependencies
 F9a (code), F16a (production domains). Added 2026-12-09 to track go-live work outside the code; it is not in the PRD (STATUS.md). Any item here that needs new code (a screen, a job, a rule) is built under its own F-spec and needs Vansh's approval first (CLAUDE.md: anything outside the PRD is an Extra).
 
+## Code check (2026-12-10)
+Checked against TikTok's own pages. `release` stays `fixture`. Nothing was called on a real app.
+
+Confirmed and applied: Marketing API tokens do not expire and no refresh token is issued ([Obtain a long-term access token](https://business-api.tiktok.com/portal/docs/obtain-a-long-term-access-token/v1.3), [Authorization FAQs](https://business-api.tiktok.com/portal/docs/marketing-api-authorization-faqs/v1.3)). Paths are `page/get/` with `business_type` `LEAD_GEN`, `subscription/subscribe/`, `page/lead/task/` (POST, status `SUCCEED` or `FAILED`), `page/lead/task/download/`, and `lead/get/` ([API reference](https://business-api.tiktok.com/portal/docs/api-reference/v1.3), [Create a lead download task](https://business-api.tiktok.com/portal/docs/create-a-lead-download-task/v1.3), [Download leads](https://business-api.tiktok.com/portal/docs/download-leads/v1.3), [Subscribe to ad account webhook events](https://business-api.tiktok.com/portal/docs/subscribe-to-ad-account-webhook-events-via-subscription-api/v1.3)). The task has no time filter, so the 48-hour window is applied to the file. A successful download is a CSV (UTC+0), not JSON. Return codes follow the [appendix](https://business-api.tiktok.com/portal/docs/return-codes-appendix/v1.3): 40001 and 40125 are permission, 40102 and 40105 are Reconnect, 40016/40100/40133 retry, 5xxxx retries. 40300 is a bad advertiser id, not a missing permission.
+
+Safety: the lead-subscription page does not document a signature. The `TikTok-Signature` scheme is [TikTok for Developers webhooks](https://developers.tiktok.com/docs/en/webhooks-verification), a different product. The check stays fail-closed on that scheme. Lead content in the webhook body is never stored: a refused `lead/get/` creates nothing, and the 15-minute export is the backup.
+
+Still needs a real account: the real lead-webhook header name, whether `is_test` appears, the `lead/get/` response wrapper, `x-lead-region` for EU or US ads, and a zip download over 10MB.
+
 ## Edge cases
 - Rejection: TikTok's terms are unclear; keep the card on "Awaiting access" and log the dated dependency (SOW T&C 4).
-- The long-term Marketing API token is used; the one-day user token is not.
-- A signature mismatch on the webhook means the stored secret is wrong; do not disable the check.
+- The long-term Marketing API token is used; the one-day user token is not. Confirmed 2026-12-10: it does not expire and there is no refresh token.
+- A signature mismatch on the webhook means the stored secret is wrong, or the header is not the one this product sends. Do not disable the check. Do not accept lead answers from the body.
 
 ## Out of scope
 Campaign creation, audiences, Spark Ads, pixel, sending messages.

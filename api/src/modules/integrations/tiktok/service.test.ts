@@ -329,7 +329,7 @@ describe('F9a TikTok connect: advertiser, then forms', () => {
 describe('F9a TikTok connect: webhook subscription', () => {
   it('a refused subscription does not fail the connect: it is noted, and polling still works', async () => {
     const w2 = await seedWorld();
-    stub({ [PATHS.subscribe]: () => json(200, { code: 50001, message: 'refused' }) });
+    stub({ [PATHS.subscribe]: () => json(200, { code: 40002, message: 'refused' }) });
     await signIn(w2.a.projectId);
     await saveChoices(session, w2.a.projectId, [ADV_B], cfg);
     expect(await tiktokRow(w2.a.projectId)).toMatchObject({

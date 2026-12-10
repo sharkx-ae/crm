@@ -3,5 +3,10 @@
   "code": 0,
   "message": "OK",
   "request_id": "FIXTURE-0008",
-  "data": { "status": "SUCCEED" }
+  "data": {
+    "status": "SUCCEED",
+    "task_id": "TASK-0001",
+    "file_name": "lead_generation_fixture.csv",
+    "file_type": "csv"
+  }
 }

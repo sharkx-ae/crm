@@ -18,14 +18,13 @@ import {
 } from './api.ts';
 
 // F9a T3: the TikTok client on docs-shape fixtures (tests/fixtures/tiktok). No network.
+const fixtureDir = join(import.meta.dirname, '../../../../tests/fixtures/tiktok');
 const fixture = <T = unknown>(name: string): T =>
-  JSON.parse(
-    readFileSync(
-      join(import.meta.dirname, '../../../../tests/fixtures/tiktok', `${name}.json`),
-      'utf8',
-    ),
-  ) as T;
+  JSON.parse(readFileSync(join(fixtureDir, `${name}.json`), 'utf8')) as T;
+const leadCsv = readFileSync(join(fixtureDir, 'lead-download.csv'), 'utf8');
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+const csv = (body: string) =>
+  new Response(body, { status: 200, headers: { 'content-type': 'text/csv' } });
 const app = { appId: '7000000000000', appSecret: 'app-secret-for-tests' };
 const TOKEN = 'TTFIXTUREaccess0123456789';
 const noSleep = async () => undefined;
@@ -178,19 +177,19 @@ describe('leads', () => {
     expect(lead.fields.map((f) => f.type)).toEqual(['name', 'email', 'phone_number', 'custom']);
   });
 
-  it('downloads leads through the export task: create, wait for SUCCEED, download', async () => {
+  it('downloads leads through the export task: create, wait for SUCCEED, read the CSV', async () => {
     let polls = 0;
     const seen = stub({
       [PATHS.leadTask]: () => {
-        // the same path serves create (POST) and status (GET): the stub tells them apart by call order
+        // create and status are both POST; the stub tells them apart by call order
         polls += 1;
         return polls === 1
           ? json(200, fixture('lead-task-create'))
           : polls === 2
-            ? json(200, { code: 0, data: { status: 'PROCESSING' } })
+            ? json(200, { code: 0, data: { status: 'RUNNING', task_id: 'TASK-0001' } })
             : json(200, fixture('lead-task-status'));
       },
-      [PATHS.leadTaskDownload]: () => json(200, fixture('lead-download')),
+      [PATHS.leadTaskDownload]: () => csv(leadCsv),
     });
     const leads = await downloadLeads(
       TOKEN,
@@ -199,20 +198,83 @@ describe('leads', () => {
       { from: new Date('2026-11-30T00:00:00Z'), to: new Date('2026-12-02T00:00:00Z') },
       { sleep: noSleep },
     );
-    expect(leads.map((l) => [l.id, l.isTest])).toEqual([
-      ['7300000000000000001', false],
-      ['7300000000000000002', true],
+    // The 2020 row in the file is outside the window. The sample has no is_test column.
+    expect(leads.map((l) => [l.id, l.isTest, l.campaignName])).toEqual([
+      ['7300000000000000001', false, 'Botox Nov'],
+      ['7300000000000000002', false, 'Botox Nov'],
     ]);
-    expect(seen.map((s) => s.path)).toEqual([
-      PATHS.leadTask,
-      PATHS.leadTask,
-      PATHS.leadTask,
-      PATHS.leadTaskDownload,
+    expect(leads[0]?.fields.map((f) => [f.name, f.value])).toEqual([
+      ['Full name', 'Layla Mansour'],
+      ['Email', 'layla@example.test'],
+      ['Phone number', '+971501112233'],
+      ['Which treatment?', 'Botox'],
     ]);
-    expect(JSON.parse(seen[0]?.body ?? '{}')).toMatchObject({
-      start_time: '2026-11-30T00:00:00.000Z',
-      end_time: '2026-12-02T00:00:00.000Z',
+    expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual([
+      `POST ${PATHS.leadTask}`,
+      `POST ${PATHS.leadTask}`,
+      `POST ${PATHS.leadTask}`,
+      `GET ${PATHS.leadTaskDownload}`,
+    ]);
+    expect(JSON.parse(seen[0]?.body ?? '{}')).toEqual({
+      advertiser_id: '7100000000000000001',
+      page_id: '7200000000000000001',
     });
+    expect(JSON.parse(seen[1]?.body ?? '{}')).toMatchObject({ task_id: 'TASK-0001' });
+    expect(seen[3]?.query.get('page_id')).toBeNull();
+    expect(seen[3]?.query.get('task_id')).toBe('TASK-0001');
+  });
+
+  it('a quoted comma in a CSV cell stays one answer', async () => {
+    stub({
+      [PATHS.leadTask]: () => json(200, fixture('lead-task-status')),
+      [PATHS.leadTaskDownload]: () =>
+        csv(
+          [
+            'lead id,created_time,ad_id,ad_name,adgroup_id,adgroup_name,campaign_id,campaign_name,form_id,form_name,Address',
+            '7300000000000000001,2026-12-01 12:00:00(UTC+00:00),7500000000000000001,,0,,7400000000000000001,Botox Nov,7200000000000000001,Botox,"Dubai, UAE"',
+          ].join('\n'),
+        ),
+    });
+    const leads = await downloadLeads(
+      TOKEN,
+      'a',
+      'f',
+      { from: new Date('2026-11-30T00:00:00Z'), to: new Date('2026-12-02T00:00:00Z') },
+      { sleep: noSleep },
+    );
+    expect(leads[0]?.fields).toEqual([{ name: 'Address', type: null, value: 'Dubai, UAE' }]);
+  });
+
+  it('a zip download is unavailable and is not read as leads', async () => {
+    let n = 0;
+    const seen = stub({
+      [PATHS.leadTask]: () => {
+        n += 1;
+        return n === 1
+          ? json(200, fixture('lead-task-create'))
+          : json(200, {
+              code: 0,
+              data: { status: 'SUCCEED', task_id: 'TASK-0001', file_type: 'zip' },
+            });
+      },
+      [PATHS.leadTaskDownload]: () => csv(leadCsv),
+    });
+    const out = await kindOf(
+      downloadLeads(TOKEN, 'a', 'f', { from: new Date(), to: new Date() }, { sleep: noSleep }),
+    );
+    expect(out.kind).toBe('unavailable');
+    expect(seen.some((s) => s.path === PATHS.leadTaskDownload)).toBe(false);
+  });
+
+  it('a JSON error from the download is that error, not a lead', async () => {
+    stub({
+      [PATHS.leadTask]: () => json(200, fixture('lead-task-status')),
+      [PATHS.leadTaskDownload]: () => json(200, fixture('error-permission')),
+    });
+    const out = await kindOf(
+      downloadLeads(TOKEN, 'a', 'f', { from: new Date(), to: new Date() }, { sleep: noSleep }),
+    );
+    expect(out).toEqual({ kind: 'permission', code: 40001 });
   });
 
   it('a task that never finishes is unavailable after the bounded wait (the next poll retries)', async () => {
@@ -260,16 +322,50 @@ describe('leads', () => {
   });
 });
 
-describe('errors (⚑6 codes)', () => {
+describe('errors (return codes)', () => {
   const call = () => listAdvertisers(app, TOKEN);
   const cases: [string, () => Response, TiktokErrorKind, number | null][] = [
     ['an auth code in a 200 body', () => json(200, fixture('error-token')), 'auth', 40105],
-    ['a permission code', () => json(200, fixture('error-permission')), 'permission', 40300],
+    ['an expired-token code', () => json(200, { code: 40102, message: 'x' }), 'auth', 40102],
+    ['a permission code', () => json(200, fixture('error-permission')), 'permission', 40001],
+    [
+      'a developer permission code',
+      () => json(200, { code: 40125, message: 'x' }),
+      'permission',
+      40125,
+    ],
+    [
+      'a missing advertiser is not a permission',
+      () => json(200, { code: 40300, message: 'x' }),
+      'rejected',
+      40300,
+    ],
     ['a rate-limit code', () => json(200, fixture('error-rate-limit')), 'rate_limit', 40100],
+    [
+      'the other app rate-limit code',
+      () => json(200, { code: 40016, message: 'x' }),
+      'rate_limit',
+      40016,
+    ],
+    [
+      'an advertiser rate-limit code',
+      () => json(200, { code: 40133, message: 'x' }),
+      'rate_limit',
+      40133,
+    ],
     ['HTTP 401 with no code', () => json(401, {}), 'auth', null],
     ['HTTP 403 with no code', () => json(403, {}), 'permission', null],
     ['HTTP 429 with no code', () => json(429, {}), 'rate_limit', null],
-    ['an unknown refusal code', () => json(200, { code: 50001, message: 'x' }), 'rejected', 50001],
+    ['a parameter refusal', () => json(200, { code: 40002, message: 'x' }), 'rejected', 40002],
+    ['a missing object', () => json(200, { code: 40007, message: 'x' }), 'rejected', 40007],
+    ['a service error', () => json(200, { code: 50000, message: 'x' }), 'unavailable', 50000],
+    [
+      'a task that is not ready',
+      () => json(200, { code: 40201, message: 'x' }),
+      'unavailable',
+      40201,
+    ],
+    ['maintenance', () => json(200, { code: 60001, message: 'x' }), 'unavailable', 60001],
     ['HTTP 503', () => json(503, {}), 'unavailable', null],
     ['an unreadable success body', () => json(200, { nope: true }), 'unavailable', null],
     [

@@ -9,7 +9,14 @@ import { markBroken, touchLastData } from '../_shared/leads.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { getToken } from '../connect/store.ts';
 import { integrations } from '../hub/schema.ts';
-import { downloadLeads, getLead, isTransient, TiktokError, type TiktokLead } from './api.ts';
+import {
+  createTimeMs,
+  downloadLeads,
+  getLead,
+  isTransient,
+  TiktokError,
+  type TiktokLead,
+} from './api.ts';
 import { OAUTH_REF, openSecret, TIKTOK_FORM_PREFIX, tiktokFormId } from './service.ts';
 
 // F9a · TikTok leads → `ingestLead` (source `tiktok`), from the webhook (`processEvent`) and from the poll (`poll`). Both
@@ -27,26 +34,15 @@ export const POLL_WINDOW_MS = 48 * 3_600_000;
 // ---- one lead --------------------------------------------------------------------------------------------------------
 
 /**
- * TikTok's `create_time` as an ISO instant: epoch seconds or milliseconds (a number or a numeric string), or a date string.
- * A date string with no zone is read as UTC (⚑ not confirmed). Unreadable → `fallback` (now).
+ * TikTok's `create_time` as an ISO instant. The lead webhook documents unix seconds. The download file documents
+ * `YYYY-MM-DD HH:MM:SS(UTC+00:00)` and says the file is UTC+0, so a string with no zone is UTC. Unreadable → `fallback`.
  */
 export function receivedAtOf(
   createTime: string | number | null,
   fallback: Date = new Date(),
 ): string {
-  const asNumber =
-    typeof createTime === 'number'
-      ? createTime
-      : typeof createTime === 'string' && /^\d+$/.test(createTime.trim())
-        ? Number(createTime)
-        : null;
-  let ms = Number.NaN;
-  if (asNumber !== null) ms = asNumber > 1e12 ? asNumber : asNumber * 1000;
-  else if (typeof createTime === 'string' && createTime.trim() !== '') {
-    const raw = createTime.trim();
-    ms = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw.replace(' ', 'T')}Z`);
-  }
-  return new Date(Number.isFinite(ms) ? ms : fallback.getTime()).toISOString();
+  const ms = createTimeMs(createTime);
+  return new Date(ms ?? fallback.getTime()).toISOString();
 }
 
 /** One lead → `ingestLead`, then (when it is new) the hub's "last lead" time. The answers are keyed by question; the form's mapping decides name, phone, email. */
@@ -120,63 +116,34 @@ async function skipReasonOf(
 // ---- 1. webhook ------------------------------------------------------------------------------------------------------
 
 const id = z.union([z.string().min(1), z.number()]).transform(String);
-const when = z.union([z.string(), z.number()]).optional();
-type HookField = { name: string; type: string | null; value: string };
-type HookLead = {
-  leadId: string;
-  formId: string | null;
-  createTime: string | number | null;
-  campaignId: string | null;
-  campaignName: string | null;
-  adId: string | null;
-  fields: HookField[];
-};
-const empty = {
-  createTime: null,
-  campaignId: null,
-  campaignName: null,
-  adId: null,
-  fields: [] as HookField[],
-};
-/** The shape our fixtures recorded before the subscription docs were checked. */
+type HookLead = { leadId: string; formId: string | null };
+/** The shape our fixtures recorded before the subscription docs were checked. Only the ids are read. */
 const hookLead = z
   .object({
     lead_id: id,
     form_id: id.optional(),
     page_id: id.optional(),
-    create_time: when,
   })
   .transform(
     (l): HookLead => ({
-      ...empty,
       leadId: l.lead_id,
       formId: l.form_id ?? l.page_id ?? null,
-      createTime: l.create_time ?? null,
     }),
   );
 /**
- * The lead webhook TikTok documents for `subscribe_entity: LEAD`: `entry[]` with `id` (the lead)
- * and `page_id` (the form). `changes` holds the answers. Used only when the lead-by-id call is refused.
+ * The lead webhook for `subscribe_entity: LEAD` (Subscribe to leads): `entry[]` with `id` and `page_id`.
+ * `changes` is the answers. They are not read. The signature scheme for this product is not in that page
+ * (⚑2), so a delivery is never a source of lead content.
  */
 const entryLead = z
   .object({
     id,
     page_id: id.optional(),
-    campaign_id: id.optional(),
-    campaign_name: z.string().optional(),
-    ad_id: id.optional(),
-    create_time: when,
-    changes: z.array(z.object({ field: z.string(), value: z.string().default('') })).optional(),
   })
   .transform(
     (l): HookLead => ({
       leadId: l.id,
       formId: l.page_id ?? null,
-      createTime: l.create_time ?? null,
-      campaignId: l.campaign_id ?? null,
-      campaignName: l.campaign_name ?? null,
-      adId: l.ad_id ?? null,
-      fields: (l.changes ?? []).map((c) => ({ name: c.field, type: null, value: c.value })),
     }),
   );
 const envelope = z.union([
@@ -186,9 +153,10 @@ const envelope = z.union([
 ]);
 
 /**
- * One stored delivery → leads. The body is used only to say WHICH lead and form (D9); the lead itself is re-read from
- * TikTok with the client's own token. Transient trouble throws so the queue retries; a lead that is gone, a form nobody
- * connected, or a refused token is counted and skipped, never retried forever.
+ * One stored delivery → leads. The body says which lead and which form. The lead itself is re-read from TikTok
+ * with the client's token. A refusal never copies answers out of the body: the 15-minute export is the backup.
+ * Transient trouble throws so the queue retries; a lead that is gone, a form nobody connected, or a refused
+ * token is counted and skipped, never retried forever.
  */
 export async function tiktokProcessEvent(
   event: WebhookEvent,
@@ -244,25 +212,10 @@ export async function tiktokProcessEvent(
       try {
         lead = await getLead(secret.token, secret.advertiserId, formId, item.leadId);
       } catch (err) {
-        // The synchronous lead-by-id call is not a documented endpoint (⚑5). A refusal that is not
-        // "try again" and not "the token is bad" falls back to the answers TikTok put on the delivery.
-        // A 5xx or a rate limit still throws, so the queue retries and nothing is taken from a partial body.
-        const answers = item.fields.filter((f) => f.value.trim() !== '');
-        if (err instanceof TiktokError && err.kind === 'rejected' && answers.length > 0) {
-          lead = {
-            id: item.leadId,
-            formId,
-            createTime: item.createTime,
-            campaignId: item.campaignId,
-            campaignName: item.campaignName,
-            adId: item.adId,
-            isTest: false,
-            fields: answers,
-          };
-        } else {
-          skip(await skipReasonOf(err, projectId, integrationId, log, 'tiktok.webhook'));
-          continue;
-        }
+        // Never the webhook body. A forged or unsigned delivery cannot create a person, and a refused
+        // read (the endpoint, a missing lead) does not either. The export task brings the lead in later.
+        skip(await skipReasonOf(err, projectId, integrationId, log, 'tiktok.webhook'));
+        continue;
       }
       await processTiktokLead({ projectId, integrationId, lead });
     } catch (err) {
