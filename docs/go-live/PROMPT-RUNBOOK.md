@@ -15,10 +15,10 @@ Updated 2026-12-10. This file holds the prompts, in the order to run them, with 
 
 | # | Connector | Prompt | Kind | State |
 |---|---|---|---|---|
-| S1 | Snapchat | Lead webhook build | BUILD | **Done.** Commits 4f88962 and 2ecc7b8, local, not pushed |
-| S2 | Snapchat | Review of the webhook build | REVIEW | **Next** (prompt R-S below) |
+| S1 | Snapchat | Lead webhook build | BUILD | **Done.** Commits 4f88962 and 2ecc7b8, on `origin/master` |
+| S2 | Snapchat | Review of the webhook build | REVIEW | **Done.** Fixes bbd0819 and a2093e5, on `origin/master`. What is left is in `docs/specs/F16g-2-snapchat-finish.md` |
 | S3 | Snapchat | Real account steps (list below) | You | After S2 is clean and the build is deployed |
-| L1 | LinkedIn | Check the code against LinkedIn's docs | CODE CHECK | **Done.** Commits af032c1 and 556aa67, local, not pushed |
+| L1 | LinkedIn | Check the code against LinkedIn's docs | CODE CHECK | **Done.** Commits af032c1 and 556aa67, on `origin/master` |
 | L2 | LinkedIn | Review of that check | REVIEW | **Next** (prompt R-L below) |
 | L3 | LinkedIn | Platform setup guide | GUIDE | Start now: approval has no published time (prompt G-L below) |
 | L4 | LinkedIn | Real account steps (list below) | You | After approval |

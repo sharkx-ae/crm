@@ -149,7 +149,19 @@ tr.detail ul.subs li{border-top-color:var(--line)}
   function detailRow(s) {
     var tr = el('tr', 'detail'), td = el('td'); td.colSpan = 7;
     var ss = subsFull(s), done = ss.filter(function (x) { return x.status === 'done'; }), left = ss.filter(function (x) { return x.status !== 'done'; });
-    td.append(el('div', 'dhead', done.length + ' of ' + ss.length + ' sub-features done · ' + specPct(s) + '% · ' + (left.length ? left.length + ' left' : 'nothing left')));
+    var split = (s.dev || s.portal) ? ' · Dev left: ' + (s.dev ? s.dev.length : 0) + ' · Portal left: ' + (s.portal ? s.portal.length : 0) : '';
+    td.append(el('div', 'dhead', done.length + ' of ' + ss.length + ' sub-features done · ' + specPct(s) + '% · ' + (left.length ? left.length + ' left' : 'nothing left') + split));
+    // Who has to act: Dev = our code, deploys and Railway; Portal = platform dashboards, approvals, clients and SHARKX.
+    // Optional per spec in plan-data.js (`dev` and `portal`, arrays of short lines). An empty array reads "none left".
+    [['Dev work left · code, deploy, Railway', s.dev, 'doing', 'No dev work left'],
+     ['Portal and platform work left · dashboards, approvals, clients', s.portal, 'blocked', 'No portal work left']].forEach(function (g) {
+      if (!g[1]) return;
+      td.append(el('div', 'dgroup', g[0] + ' (' + g[1].length + ')'));
+      if (!g[1].length) { td.append(el('div', 'none', g[3])); return; }
+      var ul = el('ul', 'subs');
+      g[1].forEach(function (t) { var li = el('li'); li.append(el('i', g[2])); li.append(el('span', '', t)); ul.append(li); });
+      td.append(ul);
+    });
     [['Left to do', left], ['Done', done]].forEach(function (g) {
       if (!g[1].length) return;
       td.append(el('div', 'dgroup', g[0] + ' (' + g[1].length + ')'));
