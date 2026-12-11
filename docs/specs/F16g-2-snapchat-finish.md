@@ -90,8 +90,8 @@ One real lead from a client's real form arrives once, mapped, end to end. Then `
 - The prompt run book: tick S3.
 
 ## Acceptance criteria
-- [ ] D1 the whole verify passes after a2093e5.
-- [ ] D2 every review item is fixed, accepted with a reason, or a follow-up.
+- [x] D1 the whole verify passes after a2093e5. Passed 2026-12-11. Baseline: api 2214 passed (11 skipped), web 1104 passed (4 skipped). After the D2 tests: api 2220 passed (11 skipped), web 1104 passed (4 skipped), contracts in sync.
+- [x] D2 every review item is fixed, accepted with a reason, or a follow-up.
 - [ ] D3 and D4 pushed (D3 done) and released; `POST /webhooks/snapchat` answers 401 (not 404) on production for an unsigned post.
 - [ ] S5b to S5c a saved test form creates its webhook; one test lead arrives once; a tampered request stores nothing.
 - [ ] S5d fixtures re-recorded; the ⚑ list settled.
@@ -110,6 +110,23 @@ Campaign management, audiences, creative upload, Snap Kit, payment or billing se
 
 ## Review log
 Add the review report's items here under D2: item, fixed / accepted / follow-up, and the reason or commit.
-- bbd0819: an unknown form is no longer checked against every project; Disconnect deletes our webhook. Fixed.
-- a2093e5: the card's main action stays Change or Reconnect beside Disconnect. Fixed.
-- (remaining items from the report: to be listed)
+- Unknown form scanned every project, and Disconnect left the webhook in place. Fixed, bbd0819.
+- Card main action disappeared beside Disconnect. Fixed, a2093e5.
+- Replay window: `t` has no freshness check. Accepted. Snap's guide does not document retry timing (⚑11), so no tolerance until a real delivery (S5d). A captured post can be sent again; the same bytes are one raw row and the same lead id is one person. Test: `a years-old timestamp is accepted, and replaying that delivery makes one person`.
+- Missing or non-numeric `t`. Fixed. `TIMESTAMP` refuses them before any secret is used. Route test in `snapchat.test.ts`.
+- Form-existence oracle (unknown form, no secret, bad signature). Fixed. `signingSecret` always does the second token read; an unknown form is read under `withSystem(null)`, which matches no row. The three cases return the same 401 body and the same number of token reads. Opening a stored secret is required to check the signature; that decrypt does not change the answer. Test: `unknown form, no secret and a bad signature are the same 401 and the same token read`.
+- Saved twice. Accepted. When Snap already lists our URL and a secret is sealed, `ensureFormWebhook` returns no new secret: no second POST and the ciphertext is unchanged. Test: `saving the same form twice does not create a second webhook or replace the sealed secret`.
+- Partial failure on save. Accepted. The create runs before the database write. If sealing throws, the form row and the secret roll back together and the card stays the account connection, not a healthy form. If the create fails, nothing is stored. A form row left without a secret is `snapchat_webhook_missing`. Tests in `save.test.ts`.
+- `is_test` that is not a boolean failed the whole delivery. Fixed. Only boolean true is a test lead; a missing or non-boolean value stays a real lead. `process.test.ts`.
+- Signatures were only checked with `signSnapchatBody`. Fixed. `webhook.test.ts` compares a hex computed with `node:crypto`. The printed Go sample hash still does not match the body beside it; the code follows the documented algorithm. S5d confirms it on a real delivery.
+- Privacy and terms said the Snapchat scope was read-only and that removing access stops delivery. Fixed in `web/messages/en/legal.json` (the save registers the lead-delivery webhook; removing Business Manager access does not stop it until the webhook is deleted). Those pages go live at D4. Not edited in this pass.
+- Sweep docstring omitted Snapchat. Fixed. `sweep.ts` names Snapchat in the provider list and the picker comment.
+- No JSON depth cap on the webhook body. Follow-up. `parseJsonExact` is shared, outside this module. The body is capped at 1 MB and rejected requests are limited to 20 per 10 minutes.
+- `form_id` smuggling and duplicate JSON keys. Accepted. Only a string selects a secret, and the signature covers the raw body, so a second key cannot be swapped in without that secret. A 16-digit integer is kept as that same digit string, not another form's id.
+- Constant-time compare. Accepted. `safeEqual` hashes both sides and uses `timingSafeEqual`.
+- Secret scope across clients. Accepted. `lead_forms.external_form_id` is unique, the sealed row is this project and integration (`snap_wh:<form id>`), and `integration_tokens` is `client_access` none.
+- `can()` and audit on save. Accepted. The choices route requires `integration.manage`, and the save writes one `integration.choices_saved` row whose meta is counts, not the secret.
+- Status `broken` still ingests. Accepted. Disconnect sets `not_connected` and deletes our webhook. A broken token must not drop a lead Snap is still sending. `process.test.ts`.
+- A queue failure or a retry creates a second lead. Accepted. A 500 leaves the row for Snap to retry; the same bytes are one row; a processed row is not queued again; ingest of that lead id is one person. Route tests.
+- A form with no webhook looked healthy. Fixed. `snapchatHealth` returns `snapchat_webhook_missing`. Covered by the shared health test and `a form without a secret is not a healthy card`.
+- Setup PDF still says allowlist, and still says to leave every webhook empty. Follow-up. DOC in this spec, after S5d. Not a code change.
