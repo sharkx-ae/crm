@@ -11,7 +11,7 @@ export function SettingsTabs({ projectId }: { projectId: string }) {
   return (
     <nav
       aria-label={t('tabsLabel')}
-      className="flex gap-6 overflow-x-auto overflow-y-hidden border-b border-sx-border"
+      className="flex gap-6 overflow-x-auto overflow-y-hidden border-b border-role-line"
     >
       {SETTINGS_TABS.map((tab) => {
         const href = `/p/${projectId}/settings/${tab.slug}`;
@@ -21,7 +21,7 @@ export function SettingsTabs({ projectId }: { projectId: string }) {
             key={tab.slug}
             href={href}
             aria-current={current ? 'page' : undefined}
-            className="focus-ring -mb-px whitespace-nowrap border-b-2 border-transparent py-2.5 font-label text-sx-muted no-underline hover:text-sx-black aria-[current=page]:border-sx-red aria-[current=page]:font-heading aria-[current=page]:text-sx-black"
+            className="focus-ring -mb-px whitespace-nowrap border-b-2 border-transparent py-2.5 font-label text-role-ink-muted no-underline hover:text-role-ink aria-[current=page]:border-role-accent aria-[current=page]:font-heading aria-[current=page]:text-role-ink"
           >
             {t(tab.labelKey)}
           </Link>

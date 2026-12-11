@@ -15,12 +15,13 @@ import { usePauseRefresh } from './refresh-pause.tsx';
 export type MarkTarget = { id: string; label: string; status: LeadStatus };
 type Mark = Exclude<LeadStatus, 'new'>;
 
-const RING = 'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-sx-red';
+const RING =
+  'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-role-accent';
 const ON: Record<LeadStatus, string> = {
-  new: 'bg-sx-border font-heading',
-  mql: 'bg-sx-red-soft font-heading',
-  sql: 'bg-sx-red font-heading text-white',
-  not_qualified: 'bg-sx-black font-heading text-white',
+  new: 'bg-role-line font-heading',
+  mql: 'bg-yan-blue font-heading text-yan-void',
+  sql: 'bg-yan-violet font-heading text-yan-void',
+  not_qualified: 'bg-role-danger font-heading text-role-on-accent',
 };
 
 /**
@@ -106,7 +107,7 @@ export function MarkControl({
 
   return (
     <>
-      <fieldset className="m-0 inline-flex min-w-0 max-w-full overflow-hidden rounded-field border border-sx-line bg-sx-paper p-0">
+      <fieldset className="m-0 inline-flex min-w-0 max-w-full overflow-hidden rounded-field border border-role-line-strong bg-role-panel p-0">
         <legend className="sr-only">{t('mark.group')}</legend>
         {buttons.map((s) => {
           const on = !inline && lead.status === s;
@@ -121,10 +122,12 @@ export function MarkControl({
               }
               onClick={() => s !== 'new' && choose(s)}
               className={cx(
-                'cursor-pointer whitespace-nowrap px-3 font-label text-label not-first:border-s not-first:border-sx-line hover:bg-sx-shell disabled:cursor-default disabled:opacity-100',
+                'cursor-pointer whitespace-nowrap px-3 font-label text-label not-first:border-s not-first:border-role-line-strong disabled:cursor-default disabled:opacity-100',
                 size === 'lg' ? 'h-[38px] px-4 text-body' : 'h-[30px]',
                 RING,
-                on ? ON[s] : s === 'new' ? 'text-sx-muted' : 'text-sx-black',
+                on
+                  ? ON[s]
+                  : cx('hover:bg-role-hover', s === 'new' ? 'text-role-ink-muted' : 'text-role-ink'),
                 pending && 'opacity-60',
               )}
             >

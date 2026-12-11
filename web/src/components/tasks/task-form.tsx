@@ -159,7 +159,7 @@ export function TaskForm({
             <Input type="time" step={60} value={time} onChange={(e) => setTime(e.target.value)} />
           </Field>
         </div>
-        <p className="-mt-2 text-label text-sx-muted">{t('dueHint', { zone: timezone })}</p>
+        <p className="-mt-2 text-label text-role-ink-muted">{t('dueHint', { zone: timezone })}</p>
       </form>
     </Modal>
   );

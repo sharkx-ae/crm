@@ -29,7 +29,7 @@ export function ThreadHeader({
   const name = chat.contactName?.trim() || chat.contactPhoneDisplay;
 
   return (
-    <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-sx-border border-b px-3 py-2.5">
+    <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-role-line border-b px-3 py-2.5">
       {showBack ? (
         <IconButton label={t('back')} icon="left" onClick={onBack} className="rtl:rotate-180" />
       ) : null}
@@ -38,7 +38,7 @@ export function ThreadHeader({
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="truncate font-heading text-body text-sx-black outline-none"
+          className="truncate font-heading text-body text-role-ink outline-none"
         >
           {chat.contactName?.trim() ? (
             <UserText>{chat.contactName}</UserText>
@@ -46,7 +46,7 @@ export function ThreadHeader({
             <Phone>{chat.contactPhoneDisplay}</Phone>
           )}
         </h2>
-        <p className="truncate text-label text-sx-muted">
+        <p className="truncate text-label text-role-ink-muted">
           <Phone>{chat.contactPhoneDisplay}</Phone>
           {chat.numberLabel ? ` · ${chat.numberLabel}` : null}
         </p>
@@ -59,7 +59,7 @@ export function ThreadHeader({
           />
           <Link
             href={`/p/${projectId}/leads?lead=${chat.lead.id}`}
-            className="font-label text-sx-red underline-offset-2 hover:underline focus-visible:outline-3 focus-visible:outline-sx-red"
+            className="font-label text-role-accent underline-offset-2 hover:underline focus-visible:outline-3 focus-visible:outline-role-accent"
           >
             {tDetails('openLead')}
           </Link>

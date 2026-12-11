@@ -18,12 +18,21 @@ export const SCOPE = 'snapchat-marketing-api';
 export const PATHS = {
   organizations: 'me/organizations',
   forms: (accountId: string) => `adaccounts/${encodeURIComponent(accountId)}/lead_generation_forms`,
-  leads: (formId: string) => `lead_generation_forms/${encodeURIComponent(formId)}/leads`,
+  /** Documented: one public webhook per lead form. The response carries that form's `hmacSecret`. */
+  webhookCreate: 'lead_gen/integrations/public_webhook',
+  webhookList: (formId: string) => `lead_gen/forms/${encodeURIComponent(formId)}/integrations`,
+  webhookDelete: (integrationId: string) =>
+    `lead_gen/integrations/${encodeURIComponent(integrationId)}`,
 } as const;
 
 const PAGE = 100;
-/** One run reads at most this many pages of one form's leads. */
-export const MAX_PAGES = 50;
+/**
+ * Confirmed in Snap's Measurement guide (Create Lead Gen Report): lead data is not kept for more than 30 days.
+ * There is no synchronous list-leads call. The report is an async CSV with no lead id and a date truncated to
+ * midnight, so it cannot dedupe a missed webhook. The old `lead_generation_forms/{id}/leads` path is not in the
+ * Lead Generation guide and is not called.
+ */
+export const LEAD_RETENTION_DAYS = 30;
 /** The access token lives 30 minutes: it is renewed when less than this is left. */
 export const RENEW_BEFORE_MS = 60_000;
 
@@ -215,81 +224,117 @@ export async function listForms(token: string, accountId: string): Promise<Snapc
   }));
 }
 
-// ---- leads -----------------------------------------------------------------------------------------------------------
+// ---- lead webhook (one per form) ------------------------------------------------------------------------------------
+// Snap's Lead Generation guide: POST /v1/lead_gen/integrations/public_webhook creates the webhook and returns
+// `hmacSecret`. The request body is snake_case (the curl example); the response objects are camelCase (the same
+// example). ⚑10 Other Marketing API responses are snake_case. Only this schema changes if a real response differs.
+// Retry timing for a failed delivery is not in the guide.
 
-const rawLead = z.object({
-  id,
-  form_id: id.optional(),
-  created_at: z.string().optional(),
-  campaign_id: id.optional(),
-  campaign_name: z.string().optional(),
-  ad_id: id.optional(),
-  /** ⚑6 How a test lead is marked. */
-  is_test: z.boolean().optional(),
-  fields: z.array(z.object({ name: z.string(), value: z.string().default('') })).default([]),
-});
-const leadPage = z.object({
-  leads: z.array(z.object({ lead: rawLead })).default([]),
-  paging: z.object({ next_link: z.string().url().optional() }).default({}),
-});
+const okStatus = (s: string | undefined): boolean =>
+  s === undefined || s === '200' || s === 'SUCCESS';
 
-export type SnapchatLead = {
-  id: string;
-  formId: string;
-  createdAt: string | null;
-  campaign: string | null;
-  adId: string | null;
-  isTest: boolean;
-  fields: { name: string; value: string }[];
-};
-
-const isoOf = (s: string | undefined): string | null => {
-  const ms = s ? Date.parse(s) : Number.NaN;
-  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
-};
-
-/**
- * Leads of one form submitted inside the window, following `paging.next_link` (at most MAX_PAGES pages). `truncated` is
- * true when there was still a next page after the last one allowed: the caller must not treat the window as read.
- */
-export async function listLeads(
+function call<T extends z.ZodType>(
+  schema: T,
+  url: string,
   token: string,
-  formId: string,
-  window: { from: Date; to: Date },
-): Promise<{ leads: SnapchatLead[]; truncated: boolean }> {
-  const out: SnapchatLead[] = [];
-  let url: string | null =
-    `${API_BASE}${PATHS.leads(formId)}?start_time=${encodeURIComponent(window.from.toISOString())}` +
-    `&end_time=${encodeURIComponent(window.to.toISOString())}&limit=${PAGE}`;
-  for (let page = 0; url && page < MAX_PAGES; page++) {
-    const d: z.infer<typeof leadPage> = await get(leadPage, url, token);
-    for (const { lead } of d.leads) {
-      out.push({
-        id: lead.id,
-        formId: lead.form_id ?? formId,
-        createdAt: isoOf(lead.created_at),
-        campaign: lead.campaign_name ?? lead.campaign_id ?? null,
-        adId: lead.ad_id ?? null,
-        isTest: lead.is_test === true,
-        fields: lead.fields,
-      });
-    }
-    const rawNext = d.paging.next_link;
-    const next = nextLinkOf(rawNext);
-    // A next page we will not follow is not "the end". Treating it as the end moves the cursor
-    // past leads that were never read.
-    if (rawNext && !next) return { leads: out, truncated: true };
-    url = next;
-  }
-  return { leads: out, truncated: url !== null };
+  init: RequestInit,
+): Promise<z.infer<T>> {
+  const headers = new Headers(init.headers);
+  headers.set('accept', 'application/json');
+  headers.set('authorization', `Bearer ${token}`);
+  if (init.body) headers.set('content-type', 'application/json');
+  return jsonFetch(schema, url, { ...init, headers }, fromHttp, { fetch: net.fetch });
 }
 
-/** A next link must stay on Snapchat's own API host: the bearer token is never sent anywhere else. */
-function nextLinkOf(link: string | undefined): string | null {
-  if (!link) return null;
-  try {
-    return new URL(link).origin === new URL(API_BASE).origin ? link : null;
-  } catch {
-    return null;
-  }
+const webhookRow = z.object({
+  integrationId: z.string().min(1),
+  genericWebhookHandlerInfo: z.object({ webhookUrl: z.string().optional() }).optional(),
+});
+const webhookList = z.object({
+  partnerIntegrations: z.array(webhookRow).default([]),
+});
+
+export type SnapchatWebhook = { integrationId: string; webhookUrl: string | null };
+
+/** The public webhooks already attached to one form. The secret is not in this response. */
+export async function listFormWebhooks(token: string, formId: string): Promise<SnapchatWebhook[]> {
+  const d = await call(
+    webhookList,
+    `${API_BASE}${PATHS.webhookList(formId)}?partner_type=PUBLIC_WEBHOOK`,
+    token,
+    { method: 'GET' },
+  );
+  return d.partnerIntegrations.map((row) => ({
+    integrationId: row.integrationId,
+    webhookUrl: row.genericWebhookHandlerInfo?.webhookUrl ?? null,
+  }));
+}
+
+const createdWebhook = z.object({
+  webhookIntegrations: z
+    .array(
+      z.object({
+        subRequestStatus: z.string().optional(),
+        webhookIntegration: z.object({
+          integrationId: z.string().min(1),
+          hmacSecret: z.string().min(1),
+        }),
+      }),
+    )
+    .min(1),
+});
+
+export type CreatedWebhook = { integrationId: string; hmacSecret: string };
+
+/** Creates the form's webhook. The signing secret is only in this response. */
+export async function createFormWebhook(
+  token: string,
+  formId: string,
+  webhookUrl: string,
+): Promise<CreatedWebhook> {
+  const d = await call(createdWebhook, `${API_BASE}${PATHS.webhookCreate}`, token, {
+    method: 'POST',
+    body: JSON.stringify({
+      webhook_integrations: [{ form_id: formId, webhook_url: webhookUrl }],
+    }),
+  });
+  const row = d.webhookIntegrations[0];
+  if (!row || !okStatus(row.subRequestStatus)) throw new LeadApiError('rejected', 200);
+  return {
+    integrationId: row.webhookIntegration.integrationId,
+    hmacSecret: row.webhookIntegration.hmacSecret,
+  };
+}
+
+/** Stops delivery for one webhook. Used only to replace a webhook that already points at us but whose secret we lost. */
+export async function deleteFormWebhook(token: string, integrationId: string): Promise<void> {
+  await call(
+    z.object({ request_status: z.string().optional(), requestStatus: z.string().optional() }),
+    `${API_BASE}${PATHS.webhookDelete(integrationId)}`,
+    token,
+    { method: 'DELETE' },
+  );
+}
+
+export type WebhookEnsure = { secret: string | null } | { taken: true };
+
+/**
+ * Makes sure this form sends leads to `webhookUrl`. Returns the new secret to seal, null when the sealed secret is
+ * still the one Snap is using, or `{ taken: true }` when some other address already owns the form's only webhook.
+ * A foreign webhook is not deleted.
+ */
+export async function ensureFormWebhook(
+  token: string,
+  formId: string,
+  webhookUrl: string,
+  haveSecret: boolean,
+): Promise<WebhookEnsure> {
+  const existing = await listFormWebhooks(token, formId);
+  const ours = existing.find((w) => w.webhookUrl === webhookUrl);
+  const other = existing.find((w) => w.webhookUrl !== webhookUrl);
+  if (other && !ours) return { taken: true };
+  if (ours && haveSecret) return { secret: null };
+  if (ours) await deleteFormWebhook(token, ours.integrationId);
+  const created = await createFormWebhook(token, formId, webhookUrl);
+  return { secret: created.hmacSecret };
 }

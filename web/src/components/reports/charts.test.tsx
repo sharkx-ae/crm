@@ -34,8 +34,8 @@ describe('DayChart', () => {
     expect(cols).toHaveLength(4);
     const best = cols.filter((p) => p.hasAttribute('data-peak'));
     expect(best).toHaveLength(1);
-    expect(best[0]?.getAttribute('class')).toBe('fill-sx-red');
-    expect(cols.filter((p) => p.getAttribute('class') === 'fill-sx-red-mid')).toHaveLength(3);
+    expect(best[0]?.getAttribute('class')).toBe('fill-role-accent');
+    expect(cols.filter((p) => p.getAttribute('class') === 'fill-role-accent-mid')).toHaveLength(3);
   });
 
   it('is one series with no line, no legend and no gradient: only the sentence that explains it', () => {
@@ -134,7 +134,7 @@ describe('Leads by source', () => {
     expect(rows.reduce((n, r) => n + r.count, 0)).toBe(15);
   });
 
-  it('renders direct values, the top bar red, the others grey, widths as logical sizes', () => {
+  it('renders direct values, the top bar Spectrum, the others Mist at low opacity, widths as logical sizes', () => {
     const { container } = renderIntl(
       <RankedBars
         rows={foldSources(
@@ -150,8 +150,8 @@ describe('Leads by source', () => {
     const items = [...container.querySelectorAll('li')];
     expect(items.map((li) => li.textContent)).toEqual(['meta4', 'google2']);
     const fills = items.map((li) => li.querySelector('[style]') as HTMLElement);
-    expect(fills[0]?.className).toContain('bg-sx-red');
-    expect(fills[1]?.className).toContain('bg-sx-faint');
+    expect(fills[0]?.className).toContain('bg-spectrum');
+    expect(fills[1]?.className).toContain('bg-role-ink/30');
     expect(fills[0]?.style.inlineSize).toBe('100%');
     expect(fills[1]?.style.inlineSize).toBe('50%');
   });

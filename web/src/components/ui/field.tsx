@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, type ReactNode, useContext, useId } from 'react';
+import { Icon } from './icons.tsx';
 
 type FieldA11y = { id: string; describedBy: string | undefined; invalid: boolean };
 const FieldContext = createContext<FieldA11y | null>(null);
@@ -53,13 +54,18 @@ export function Field({
         </label>
         {children}
         {hint ? (
-          <p id={hintId ?? undefined} className="text-label text-sx-muted">
+          <p id={hintId ?? undefined} className="text-label text-role-ink-muted">
             {hint}
           </p>
         ) : null}
         {error ? (
-          <p id={errorId ?? undefined} role="alert" className="font-heading text-label text-sx-bad">
-            {error}
+          <p
+            id={errorId ?? undefined}
+            role="alert"
+            className="flex items-start gap-1.5 font-heading text-label text-role-ink"
+          >
+            <Icon name="alert" size="sm" className="mt-0.5 flex-none text-role-danger" />
+            <span>{error}</span>
           </p>
         ) : null}
       </div>

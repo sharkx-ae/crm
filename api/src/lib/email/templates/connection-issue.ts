@@ -23,7 +23,7 @@ const genericSchema = z.object({
 export const schema = z.union([waSchema, genericSchema]);
 
 const REASONS: Record<z.infer<typeof waHealthReason>, string> = {
-  disconnected: 'The number was disconnected from SharkX.',
+  disconnected: 'The number was disconnected from YAN CRM.',
   re_registered: 'The number was registered again on another device.',
   number_changed: 'The phone number was changed.',
   downgraded: 'The WhatsApp Business account was downgraded.',
@@ -47,7 +47,7 @@ export const render = (_locale: Locale, d: z.infer<typeof schema>): Rendered => 
         paragraphs: [
           `A WhatsApp number for ${d.projectName} is ${d.state === 'broken' ? 'no longer connected' : 'at risk'}.`,
           REASONS[d.reasonKey],
-          `Open ${d.reconnectUrlPath} in SharkX CRM and use Reconnect on the Integrations page.`,
+          `Open ${d.reconnectUrlPath} in YAN CRM and use Reconnect on the Integrations page.`,
         ],
         note: 'Your chats stay readable. New messages may not arrive until the number is connected again.',
       },
@@ -60,7 +60,7 @@ export const render = (_locale: Locale, d: z.infer<typeof schema>): Rendered => 
       paragraphs: [
         `A ${d.platform} connection is ${d.state === 'broken' ? 'no longer connected' : 'at risk'}.`,
         `Reason code: ${d.reason}.`,
-        `Open ${d.reconnectUrlPath} in SharkX CRM and use Reconnect on the Integrations page.`,
+        `Open ${d.reconnectUrlPath} in YAN CRM and use Reconnect on the Integrations page.`,
       ],
       note: 'This message names no person. New leads may not arrive until the connection is fixed.',
     },

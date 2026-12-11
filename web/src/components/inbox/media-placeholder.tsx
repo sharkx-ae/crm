@@ -11,7 +11,7 @@ export function MediaPlaceholder({ message }: { message: WaChatMessage }) {
   if (message.type === 'text') return null;
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2 font-heading text-sx-black">
+      <div className="flex items-center gap-2 font-heading text-role-ink">
         <MediaIcon type={message.type} />
         <span>{t(`type.${message.type}`)}</span>
       </div>
@@ -20,7 +20,7 @@ export function MediaPlaceholder({ message }: { message: WaChatMessage }) {
           <UserText>{message.text}</UserText>
         </p>
       ) : null}
-      <p className="text-label text-sx-muted">{t('media.openInApp')}</p>
+      <p className="text-label text-role-ink-muted">{t('media.openInApp')}</p>
     </div>
   );
 }

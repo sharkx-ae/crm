@@ -18,8 +18,8 @@ export async function NotFoundPanel() {
   return (
     <div className="flex justify-center pt-10">
       <Card className="w-full max-w-md text-start">
-        <h1 className="mb-3 font-heading text-figure text-sx-black">{t('title')}</h1>
-        <p className="mb-6 text-sx-muted">{t('body')}</p>
+        <h1 className="mb-3 font-heading text-figure text-role-ink">{t('title')}</h1>
+        <p className="mb-6 text-role-ink-muted">{t('body')}</p>
         <Button asChild variant="primary">
           <a href={href}>{t('cta')}</a>
         </Button>

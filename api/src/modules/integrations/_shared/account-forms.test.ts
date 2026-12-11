@@ -226,6 +226,41 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       expect(await tokens()).toEqual([]);
     });
 
+    it.runIf(pack.platform === 'linkedin')(
+      'a sign-in whose granted scopes lack the lead scope stops with a clear reason and stores nothing',
+      async () => {
+        const grant = (scope?: string) => () =>
+          new Response(
+            JSON.stringify({
+              access_token: 'LIFIXTUREaccess0123456789',
+              expires_in: 5184000,
+              ...(scope ? { scope } : {}),
+            }),
+            { status: 200 },
+          );
+        pack.stub({ token: grant('r_ads') });
+        const out = await signIn(who(), sink.log);
+        expect(out.result).toEqual({
+          projectId: project(),
+          connected: false,
+          reason: words.permission,
+        });
+        expect(await tokens()).toEqual([]);
+        expect(await audits('integration.connected')).toBe(0);
+        // the same sign-in with the lead scope (space-delimited, as the docs say) goes through; clean up for the next test
+        pack.stub({ token: grant('r_marketing_leadgen_automation r_ads') });
+        expect((await signIn(who(), sink.log)).result.connected).toBe(true);
+        await raw.query(
+          `delete from integration_tokens where integration_id in (select id from integrations where project_id = $1 and platform = $2)`,
+          [project(), pack.platform],
+        );
+        await raw.query(
+          `delete from audit_log where project_id = $1 and action = 'integration.connected'`,
+          [project()],
+        );
+      },
+    );
+
     it('the callback stores ONE sealed token, audits once, and is not connected until an ad account is chosen', async () => {
       pack.stub();
       const out = await signIn(who(), sink.log);
@@ -295,6 +330,19 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       ]);
       expect(await audits('integration.choices_saved')).toBe(2);
     });
+
+    it.runIf(pack.platform === 'snapchat')(
+      'the saved form has a sealed webhook secret, and the missing leads path was not called',
+      async () => {
+        pack.stub();
+        await saveChoices(session, project(), [pack.forms[0]], polledCfg);
+        const refs = await tokens();
+        expect(refs.some((t) => t.account_ref === `snap_wh:${pack.forms[0]}`)).toBe(true);
+        expect(JSON.stringify(refs)).not.toContain('SC-HMAC-FIXTURE');
+        expect(pack.seen().some((s) => s.url.pathname.includes('/leads'))).toBe(false);
+        expect(pack.seen().some((s) => s.call === 'webhook')).toBe(true);
+      },
+    );
 
     it('the form still connects when the platform cannot give its questions (empty mapping)', async () => {
       let calls = 0;

@@ -8,8 +8,8 @@ export const schema = z.object({
 });
 
 export const render = (_locale: Locale, d: z.infer<typeof schema>): Rendered =>
-  frame('Your SharkX CRM sign-in code', 'Your sign-in code', {
+  frame('Your YAN CRM sign-in code', 'Your sign-in code', {
     paragraphs: ['Enter this code to finish signing in.'],
     code: d.code,
-    note: `The code expires in ${d.expiresInMinutes} minutes. SharkX will never ask you for it. If you did not try to sign in, change your password.`,
+    note: `The code expires in ${d.expiresInMinutes} minutes. YAN CRM will never ask you for it. If you did not try to sign in, change your password.`,
   });

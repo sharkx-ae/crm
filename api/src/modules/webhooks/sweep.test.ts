@@ -126,14 +126,17 @@ describe('sweepUnprocessed', () => {
     expect(asked(r.calls, other)).toEqual([]);
   });
 
-  it('F9a T9: also re-queues an unprocessed google and tiktok row, each with its own sweep key', async () => {
+  it('F9a T9: also re-queues an unprocessed google, tiktok and snapchat row, each with its own sweep key', async () => {
     const google = await row({ provider: 'google' });
     const tiktok = await row({ provider: 'tiktok' });
+    const snapchat = await row({ provider: 'snapchat' });
     const r = recorder();
     await sweepUnprocessed(new Date(), r.fn);
     expect(asked(r.calls, google)).toEqual([{ id: google, key: `${google}:s1` }]);
     expect(asked(r.calls, tiktok)).toEqual([{ id: tiktok, key: `${tiktok}:s1` }]);
+    expect(asked(r.calls, snapchat)).toEqual([{ id: snapchat, key: `${snapchat}:s1` }]);
     expect(await stateOf(tiktok)).toEqual({ swept: true, sweep_count: 1 });
+    expect(await stateOf(snapchat)).toEqual({ swept: true, sweep_count: 1 });
   });
 
   it('F9a T9: a stuck tiktok or google row counts in the stuck alert', async () => {

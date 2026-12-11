@@ -15,7 +15,7 @@ export const CSV_TEMPLATE: readonly { header: string; target: MappingTarget; sam
     },
   ];
 
-export const CSV_TEMPLATE_FILE = 'sharkx-leads-template.csv';
+export const CSV_TEMPLATE_FILE = 'yan-crm-leads-template.csv';
 
 const cell = (value: string) => (/[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
 

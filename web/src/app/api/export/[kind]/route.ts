@@ -59,7 +59,7 @@ export async function GET(
       // The rows are already audited. A missing name must not turn a good export into an error.
     }
     const day = new Date().toISOString().slice(0, 10);
-    const filename = `SharkX-Leads-${clientSlug(name)}-${day}.csv`;
+    const filename = `YAN-CRM-Leads-${clientSlug(name)}-${day}.csv`;
     const csv = leadsCsv(leads.export.columns, data.rows, data.view === 'staff');
     return new NextResponse(csv, {
       status: 200,

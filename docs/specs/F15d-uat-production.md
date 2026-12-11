@@ -14,7 +14,7 @@ SHARKX tests every feature on live accounts, signs off milestones, and the CRM g
 - Both: UAT checklist, dependency log, release notes
 
 ## Dependencies
-F15c.
+F15c, F15e (signed security report), F15f (coverage report), F15g (optimization report).
 
 ## Edge cases
 - Platform access still missing → integration stays in Test mode (`release: fixture`, ribbon on the hub), logged under SOW T&C 4.

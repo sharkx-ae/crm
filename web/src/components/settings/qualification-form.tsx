@@ -90,8 +90,8 @@ export function QualificationForm({
     <Card>
       <form onSubmit={save} className="flex flex-col gap-5" noValidate>
         <div>
-          <h2 className="font-heading text-section text-sx-black">{t('title')}</h2>
-          <p className="text-label text-sx-muted">{t('help')}</p>
+          <h2 className="font-heading text-section text-role-ink">{t('title')}</h2>
+          <p className="text-label text-role-ink-muted">{t('help')}</p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label={t('mql')} hint={hint}>
@@ -113,14 +113,14 @@ export function QualificationForm({
         </div>
         <section className="flex max-w-md flex-col gap-3">
           <div>
-            <h3 className="font-heading text-body text-sx-black">{t('reasonsTitle')}</h3>
-            <p className="text-label text-sx-muted">{t('reasonsHelp')}</p>
+            <h3 className="font-heading text-body text-role-ink">{t('reasonsTitle')}</h3>
+            <p className="text-label text-role-ink-muted">{t('reasonsHelp')}</p>
           </div>
           <ul aria-label={t('reasonsList')} className="m-0 flex list-none flex-col p-0">
             {reasons.map((reason) => (
               <li
                 key={reason}
-                className="flex items-center justify-between gap-2 border-b border-sx-border py-1.5 last:border-b-0"
+                className="flex items-center justify-between gap-2 border-b border-role-line py-1.5 last:border-b-0"
               >
                 <UserText>{reason}</UserText>
                 <IconButton

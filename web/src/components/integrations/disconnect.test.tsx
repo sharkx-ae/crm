@@ -89,15 +89,21 @@ describe('Disconnect button', () => {
       show([card('meta', status), card('google', 'connected')]);
       const button = disconnectIn(meta);
       expect(button).not.toBeNull();
-      expect(button?.className).not.toContain('bg-sx-red');
+      expect(button?.className).not.toContain('bg-spectrum');
     },
   );
 
   it('is not offered on a Meta card that is not connected, nor on connectors without a disconnect yet', () => {
-    show([card('meta', 'not_connected'), card('google', 'connected'), card('csv', 'connected')]);
+    show([
+      card('meta', 'not_connected'),
+      card('google', 'connected'),
+      card('csv', 'connected'),
+      card('snapchat', 'connected'),
+    ]);
     expect(disconnectIn(meta)).toBeNull();
     expect(disconnectIn(integrations.platform.google)).toBeNull();
     expect(disconnectIn(integrations.platform.csv)).toBeNull();
+    expect(disconnectIn(integrations.platform.snapchat)).not.toBeNull();
   });
 
   it('shows on a card whose setup was not finished, next to Continue', async () => {
@@ -113,7 +119,7 @@ describe('Disconnect button', () => {
     show([card('meta', 'not_connected')]);
     const red = within(itemOf(meta))
       .getAllByRole('button')
-      .filter((b) => b.className.includes('bg-sx-red'));
+      .filter((b) => b.className.includes('bg-spectrum'));
     expect(red).toHaveLength(1);
   });
 });
@@ -141,7 +147,7 @@ describe('the confirm dialog', () => {
     const cancel = within(dialog).getByRole('button', { name: integrations.disconnect.cancel });
     const confirm = within(dialog).getByRole('button', { name: integrations.disconnect.confirm });
     expect(document.activeElement).toBe(cancel);
-    expect(confirm.className).not.toContain('bg-sx-red');
+    expect(confirm.className).not.toContain('bg-spectrum');
     fireEvent.click(cancel);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(disconnectIntegration).not.toHaveBeenCalled();

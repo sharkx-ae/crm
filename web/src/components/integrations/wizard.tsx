@@ -70,6 +70,7 @@ const REASONS = new Set([
   'linkedin_unavailable',
   'snapchat_org_admin_missing',
   'snapchat_unavailable',
+  'snapchat_webhook_taken',
 ]);
 
 export function useIntegrationError() {
@@ -249,7 +250,7 @@ export function ConnectWizard({
               current={current}
             />
           ) : (
-            <p className="font-label text-sx-black">{t(`wizard.step.${step.kind}`)}</p>
+            <p className="font-label text-role-ink">{t(`wizard.step.${step.kind}`)}</p>
           )}
           {done ? <DoneState platform={platform} onDone={leave} /> : null}
           {done ? null : step.kind === 'oauth' ? (
@@ -277,7 +278,7 @@ export function ConnectWizard({
                 onDone={() => setIndex((i) => Math.min(i + 1, steps.length - 1))}
               />
             ) : (
-              <p className="text-sx-muted">{t('wizard.selectEmpty')}</p>
+              <p className="text-role-ink-muted">{t('wizard.selectEmpty')}</p>
             )
           ) : null}
           {!done && step.kind === 'mapping' && leadSource ? (
@@ -295,7 +296,7 @@ export function ConnectWizard({
           ) : null}
           {!done && step.kind === 'qr' ? (
             <div className="flex flex-col gap-4">
-              <p className="text-start text-sx-muted">{t('wizard.qrHistory')}</p>
+              <p className="text-start text-role-ink-muted">{t('wizard.qrHistory')}</p>
               {meta ? (
                 <div className="flex flex-col gap-4">
                   <WhatsAppConnect
@@ -312,7 +313,7 @@ export function ConnectWizard({
                   <NumberList numbers={linked} />
                 </div>
               ) : (
-                <p className="text-sx-muted">{t('wizard.qrWaiting')}</p>
+                <p className="text-role-ink-muted">{t('wizard.qrWaiting')}</p>
               )}
             </div>
           ) : null}
@@ -349,8 +350,8 @@ export function ConnectWizard({
           ) : null}
           {!done && step.kind === 'mapping' && !leadSource && stage ? (
             <div className="flex flex-col gap-4">
-              <p className="text-sx-muted">{t('csv.rows', { n: stage.rowCount })}</p>
-              <p className="text-sx-muted">{t('csv.ready')}</p>
+              <p className="text-role-ink-muted">{t('csv.rows', { n: stage.rowCount })}</p>
+              <p className="text-role-ink-muted">{t('csv.ready')}</p>
               <Button
                 variant="primary"
                 loading={busy}
@@ -403,10 +404,10 @@ export function ConnectWizard({
             </div>
           ) : null}
           {!done && step.kind === 'mapping' && !leadSource && !stage ? (
-            <p className="text-sx-muted">{t('csv.help')}</p>
+            <p className="text-role-ink-muted">{t('csv.help')}</p>
           ) : null}
           {canBack ? (
-            <div className="flex justify-start border-sx-border border-t pt-3">
+            <div className="flex justify-start border-role-line border-t pt-3">
               <Button variant="ghost" onClick={goBack}>
                 <Icon name="arrow" size="sm" className="-scale-x-100 rtl:scale-x-100" />
                 {t('wizard.back')}
@@ -437,13 +438,13 @@ function DoneState({ platform, onDone }: { platform: HubPlatform; onDone: () => 
   const t = useTranslations('integrations');
   return (
     <div role="status" className="flex flex-col items-center gap-3 py-6 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-sx-red-soft text-sx-black">
+      <span className="grid size-12 place-items-center rounded-full bg-role-accent-soft text-role-ink">
         <Icon name="check" size="lg" />
       </span>
-      <p className="font-heading text-section text-sx-black">
+      <p className="font-heading text-section text-role-ink">
         {t('wizard.done.title', { platform: t(`platform.${platform}`) })}
       </p>
-      <p className="max-w-[44ch] text-sx-muted">{t('wizard.done.body')}</p>
+      <p className="max-w-[44ch] text-role-ink-muted">{t('wizard.done.body')}</p>
       <Button variant="primary" autoFocus onClick={onDone}>
         {t('wizard.done.button')}
       </Button>
@@ -455,7 +456,7 @@ function OauthStep({ onClose }: { onClose: () => void }) {
   const t = useTranslations('integrations');
   return (
     <div className="flex flex-col items-start gap-3">
-      <p className="text-sx-muted">{t('wizard.oauthBody')}</p>
+      <p className="text-role-ink-muted">{t('wizard.oauthBody')}</p>
       <Button type="button" onClick={onClose}>
         {t('wizard.close')}
       </Button>
@@ -533,7 +534,7 @@ function SnippetStep({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sx-muted">{t('snippet.help')}</p>
+      <p className="text-role-ink-muted">{t('snippet.help')}</p>
       <Field label={t('snippet.script')}>
         <Textarea readOnly rows={3} value={script} dir="ltr" />
       </Field>
@@ -546,7 +547,7 @@ function SnippetStep({
         {t('snippet.copy')}
       </Button>
       <div className="flex flex-col gap-2">
-        <p className="font-label text-label text-sx-black">{t('snippet.origins')}</p>
+        <p className="font-label text-label text-role-ink">{t('snippet.origins')}</p>
         <ul ref={rows} className="m-0 flex list-none flex-col gap-2 p-0">
           {sites.map((site, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own; they are edited in place
@@ -589,7 +590,7 @@ function SnippetStep({
             {t('snippet.addMore')}
           </Button>
         </div>
-        <p className="text-label text-sx-muted">{t('snippet.originsHint')}</p>
+        <p className="text-label text-role-ink-muted">{t('snippet.originsHint')}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -669,14 +670,14 @@ function UploadStep({
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <p className="text-sx-muted">{t('csv.help')}</p>
+      <p className="text-role-ink-muted">{t('csv.help')}</p>
       <section className="flex flex-col gap-2">
-        <h3 className="flex items-center gap-2 font-label text-sx-black">
+        <h3 className="flex items-center gap-2 font-label text-role-ink">
           <StepNumber n={1} />
           {t('csv.step1')}
         </h3>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-sx-border bg-sx-shell px-4 py-3">
-          <p className="min-w-0 flex-1 text-label text-sx-muted">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-role-line bg-role-hover px-4 py-3">
+          <p className="min-w-0 flex-1 text-label text-role-ink-muted">
             {t('csv.columns', { columns: CSV_TEMPLATE.map((c) => c.header).join(', ') })}
           </p>
           <Button icon="download" onClick={download}>
@@ -685,7 +686,7 @@ function UploadStep({
         </div>
       </section>
       <section className="flex flex-col gap-2">
-        <h3 className="flex items-center gap-2 font-label text-sx-black">
+        <h3 className="flex items-center gap-2 font-label text-role-ink">
           <StepNumber n={2} />
           {t('csv.step2')}
         </h3>
@@ -698,13 +699,13 @@ function UploadStep({
           onChange={(e) => pick(e.target.files?.[0] ?? null)}
         />
         {file ? (
-          <div className="flex items-center gap-3 rounded-card border border-sx-border bg-sx-paper px-4 py-3">
-            <span className="grid size-10 flex-none place-items-center rounded-field bg-sx-red-soft text-sx-red">
+          <div className="flex items-center gap-3 rounded-card border border-role-line bg-role-panel px-4 py-3">
+            <span className="grid size-10 flex-none place-items-center rounded-field bg-role-accent-soft text-role-accent">
               <Icon name="note" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-label text-sx-black">{file.name}</p>
-              <p className="text-label text-sx-muted">{fileSize(file.size)}</p>
+              <p className="truncate font-label text-role-ink">{file.name}</p>
+              <p className="text-label text-role-ink-muted">{fileSize(file.size)}</p>
             </div>
             <IconButton
               label={t('csv.remove')}
@@ -728,22 +729,24 @@ function UploadStep({
               if (dropped) pick(dropped);
             }}
             className={cx(
-              'flex cursor-pointer flex-col items-center gap-1.5 rounded-card border-2 border-dashed px-6 py-8 text-center transition-colors duration-150 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sx-red',
-              over ? 'border-sx-red bg-sx-red-soft' : 'border-sx-line bg-sx-paper hover:bg-sx-page',
+              'flex cursor-pointer flex-col items-center gap-1.5 rounded-card border-2 border-dashed px-6 py-8 text-center transition-colors duration-150 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-role-accent',
+              over
+                ? 'border-role-accent bg-role-accent-soft'
+                : 'border-role-line-strong bg-role-panel hover:bg-role-page',
             )}
           >
-            <span className="mb-1 grid size-12 place-items-center rounded-full bg-sx-red-soft text-sx-red">
+            <span className="mb-1 grid size-12 place-items-center rounded-full bg-role-accent-soft text-role-accent">
               <Icon name="upload" size="lg" />
             </span>
-            <span className="font-heading text-sx-black">{t('csv.drop')}</span>
-            <span className="text-label text-sx-muted">{t('csv.browse')}</span>
+            <span className="font-heading text-role-ink">{t('csv.drop')}</span>
+            <span className="text-label text-role-ink-muted">{t('csv.browse')}</span>
           </label>
         )}
       </section>
       {mismatch ? (
         <div
           role="alert"
-          className="flex w-full flex-col gap-1 rounded-btn border border-sx-bad/30 bg-sx-red-soft px-4 py-3 text-sx-black"
+          className="flex w-full flex-col gap-1 rounded-btn border border-role-danger/30 bg-role-accent-soft px-4 py-3 text-role-ink"
         >
           <p className="font-label">{t('csv.mismatch')}</p>
           {mismatch.missing.length > 0 ? (
@@ -759,7 +762,7 @@ function UploadStep({
               {t('csv.twice', { columns: mismatch.duplicate.join(', ') })}
             </p>
           ) : null}
-          <p className="text-label text-sx-muted">{t('csv.useTemplate')}</p>
+          <p className="text-label text-role-ink-muted">{t('csv.useTemplate')}</p>
         </div>
       ) : null}
       <div className="flex justify-end">
@@ -809,7 +812,7 @@ function StepNumber({ n }: { n: number }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-6 flex-none place-items-center rounded-full bg-sx-black font-label text-label text-white tabular-nums"
+      className="grid size-6 flex-none place-items-center rounded-full bg-yan-indigo font-label text-label text-white tabular-nums"
     >
       {n}
     </span>
@@ -841,7 +844,7 @@ function Summary({ summary }: { summary: CsvImportResponse }) {
             : t('csv.summary', summary.summary)}
       </p>
       {summary.skips.length > 0 ? (
-        <ul className="m-0 list-none p-0 text-sx-muted">
+        <ul className="m-0 list-none p-0 text-role-ink-muted">
           {summary.skips.map((skip) => (
             <li key={skip.row}>{t('csv.skipLine', { row: skip.row })}</li>
           ))}

@@ -18,10 +18,10 @@ export function StatusPanel({
       className={`${fullPage ? fullPageCardClass : cardClass} max-w-md text-start`}
       aria-labelledby="status-title"
     >
-      <h1 id="status-title" className="mb-3 font-heading text-figure text-sx-black">
+      <h1 id="status-title" className="mb-3 font-heading text-figure text-role-ink">
         {title}
       </h1>
-      <p className="mb-6 text-sx-muted">{body}</p>
+      <p className="mb-6 text-role-ink-muted">{body}</p>
       <a href={cta.href} className={primaryButtonClass}>
         {cta.label}
       </a>
@@ -29,7 +29,7 @@ export function StatusPanel({
   );
   if (!fullPage) return panel;
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-sx-page ps-4 pe-4 py-8 [color-scheme:light]">
+    <main className="flex min-h-dvh items-center justify-center bg-role-page ps-4 pe-4 py-8">
       {panel}
     </main>
   );

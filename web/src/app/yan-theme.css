@@ -1,0 +1,121 @@
+/*
+ * YAN CRM theme layer (R3, step P1). Source of truth: skills/yan-crm-brand-guidelines/assets/tokens.json;
+ * src/lib/design/yan-tokens.test.ts fails if a value here is not in it, or if a text pair falls below its contrast floor.
+ *
+ * Every rule below is either a brand token (yan-*, role-*) or scoped to [data-theme="yan-dark"] / [data-theme="yan-light"].
+ * Components use the ROLE utilities (bg-role-panel, text-role-ink ...) so one markup renders in both themes; the theme is chosen by the
+ * data-theme attribute on an ancestor. Decision D2 (2026-12-10): dark is the default; the light roles stay defined for a later toggle.
+ * Logical utilities only (check-logical-css.mjs).
+ */
+@import "./yan-fonts.css";
+
+/* Palette (guide p11). */
+@theme static {
+  --color-yan-indigo: #292b6f;
+  --color-yan-void: #07081f;
+  --color-yan-blue: #5b6cff;
+  --color-yan-violet: #a07cf8;
+  --color-yan-rose: #f287b7;
+  --color-yan-ember: #e0526e;
+  --color-yan-mist: #e6e5ff;
+  --color-yan-white: #fffeff;
+
+  --font-yan-display: "Sora", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-yan-text: "Manrope", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-yan-data: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --radius-yan-control: 14px;
+  --radius-yan-panel: 20px;
+}
+
+/* Roles: inlined, so a theme set on an ancestor (data-theme) reaches the utilities. */
+@theme inline {
+  --color-role-page: var(--role-page);
+  --color-role-panel: var(--role-panel);
+  --color-role-raised: var(--role-raised);
+  --color-role-line: var(--role-line);
+  --color-role-ink: var(--role-ink);
+  --color-role-ink-muted: var(--role-ink-muted);
+  --color-role-link: var(--role-link);
+  --color-role-accent: var(--role-accent);
+  --color-role-danger: var(--role-danger);
+  --color-role-focus: var(--role-focus);
+  --color-role-on-accent: var(--role-on-accent);
+  --color-role-hover: var(--role-hover);
+  --color-role-line-strong: var(--role-line-strong);
+  --color-role-accent-soft: var(--role-accent-soft);
+  --color-role-accent-mid: var(--role-accent-mid);
+  --color-role-ink-faint: var(--role-ink-faint);
+  --color-role-scrim: var(--role-scrim);
+}
+
+/* Gradients (guide p12): cool to warm, left to right, at most three stops. */
+:root {
+  --gradient-spectrum: linear-gradient(90deg, #5b6cff, #a07cf8, #f287b7);
+  --gradient-depth: linear-gradient(135deg, #07081f, #292b6f, #5b6cff);
+  --gradient-daylight: linear-gradient(160deg, #fffeff, #e6e5ff, #c9bdf7);
+}
+
+[data-theme="yan-dark"] {
+  color-scheme: dark;
+  --role-page: #07081f;
+  --role-panel: #16172c;
+  --role-raised: #292b6f;
+  --role-line: rgb(255 254 255 / 0.1);
+  --role-ink: #fffeff;
+  --role-ink-muted: #a3a5cc;
+  --role-link: #a07cf8;
+  --role-accent: #f287b7;
+  --role-danger: #e0526e;
+  --role-focus: #f287b7;
+  --role-on-accent: #07081f;
+  --role-hover: rgb(255 254 255 / 0.07);
+  --role-line-strong: rgb(255 254 255 / 0.4);
+  --role-accent-soft: #35273f;
+  --role-accent-mid: #844f72;
+  --role-ink-faint: #7a7ca8;
+  --role-scrim: rgb(7 8 31 / 0.64);
+}
+
+[data-theme="yan-light"] {
+  color-scheme: light;
+  --role-page: #e6e5ff;
+  --role-panel: #fffeff;
+  --role-raised: #e6e5ff;
+  --role-line: rgb(41 43 111 / 0.14);
+  --role-ink: #292b6f;
+  --role-ink-muted: #5a5b8e;
+  --role-link: #292b6f;
+  --role-accent: #292b6f;
+  --role-danger: #e0526e;
+  --role-focus: #292b6f;
+  --role-on-accent: #07081f;
+  --role-hover: rgb(41 43 111 / 0.06);
+  --role-line-strong: rgb(41 43 111 / 0.55);
+  --role-accent-soft: #e6e5ff;
+  --role-accent-mid: #c9bdf7;
+  --role-ink-faint: #6f70a0;
+  --role-scrim: rgb(41 43 111 / 0.45);
+}
+
+/* The Spectrum fill: the one primary button of a view, the line of a chart, an active icon. */
+@utility bg-spectrum {
+  background-image: var(--gradient-spectrum);
+}
+
+/* The label style (guide p15): JetBrains Mono, uppercase, +18% tracking. */
+@utility yan-label {
+  font-family: var(--font-yan-data);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+@utility yan-focus-ring {
+  &:focus-visible {
+    outline: 3px solid var(--role-focus);
+    outline-offset: 2px;
+  }
+}

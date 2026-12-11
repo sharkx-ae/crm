@@ -1,16 +1,16 @@
 import { z } from 'zod';
 import type { TiktokEnv } from '../../../lib/env.ts';
-import { fetcher, type HttpFailure, jsonFetch } from '../_shared/http.ts';
+import { DEFAULT_TIMEOUT_MS, fetcher, type HttpFailure, jsonFetch } from '../_shared/http.ts';
 
 // F9a · TikTok Business API (v1.3) over `fetch`. Same rules as the Graph and Google clients: a bounded timeout, Zod down
 // to the fields we use, and an error that carries no URL, token, secret, header or body: only a kind and TikTok's own
 // numeric code. See docs/specs/F9a-technical-plan.md §4 and §9.
 //
-// EVERYTHING that follows marked ⚑ is NOT confirmed against a real TikTok app (no credentials yet). It is a named
-// constant or a single small schema so that confirming it is a one-line change. The fixtures in tests/fixtures/tiktok are
-// built from the docs and say `"_shape": "docs, not recorded"` until a real payload replaces them.
+// A ⚑ is a value TikTok's own pages do not settle, so only a real app or a real lead can. Everything else in this
+// file was checked on 2026-12-10 (docs/specs/F16e-tiktok-go-live.md). No call has been made to a real TikTok app.
+// Fixtures stay `"_shape": "docs, not recorded"` until a real payload replaces them.
 
-// ---- ⚑ constants: paths, codes, field names -----------------------------------------------------------------------------
+// ---- paths, codes, field names ---------------------------------------------------------------------------------------
 
 /** Where the person signs in (a browser URL, not an API call). */
 export const AUTH_PORTAL = 'https://business-api.tiktok.com/portal/auth';
@@ -18,8 +18,9 @@ export const AUTH_PORTAL = 'https://business-api.tiktok.com/portal/auth';
 export const API_BASE = 'https://business-api.tiktok.com/open_api/v1.3/';
 
 /**
- * ⚑3 Paths under API_BASE. The docs show both `page/lead/...` and `pages/leads/...` for the lead calls; `page/...` is
- * assumed. `leadGet` (a synchronous read of one lead by id) may not exist at all (⚑5).
+ * Paths under API_BASE. v1.3 uses `page/lead/...`, not `pages/leads/...` (Create a lead download task,
+ * Download leads). `lead/get/` is the synchronous read (API reference: Leads Retrieval). ⚑5 Its response
+ * wrapper is not on a page this check could open, so the schema below stays the fixture shape.
  */
 export const PATHS = {
   token: 'oauth2/access_token/',
@@ -29,27 +30,32 @@ export const PATHS = {
   subscribe: 'subscription/subscribe/',
   leadTask: 'page/lead/task/',
   leadTaskDownload: 'page/lead/task/download/',
-  leadGet: 'page/lead/get/',
+  leadGet: 'lead/get/',
 } as const;
 
-/** The only instant forms that carry leads. (⚑3 the value of `business_type`.) */
+/** Instant forms. `page/get/` takes `business_type` `LEAD_GEN` (Get a test lead; Export leads). */
 export const LEAD_FORM_BUSINESS_TYPE = 'LEAD_GEN';
 
 /**
- * ⚑6 TikTok answers most errors with HTTP 200 and a non-zero `code` in the body. These sets name the codes we act on;
- * any other non-zero code is a plain refusal (`rejected`). The numbers come from memory of TikTok's error table, not from a
- * real response: check them on day 1 of access.
+ * TikTok answers most errors with HTTP 200 and a non-zero `code`. The sets are the return-code appendix.
+ * A token TikTok will not accept is `auth` (Reconnect, never a refresh call). 40001 and 40125 are a missing
+ * permission. 40300 and 40301 are a bad advertiser id, not a missing permission, so they stay `rejected`.
+ * 40016, 40100 and 40133 are throttling. Codes from 50000 and maintenance or "try again" task codes retry.
+ * Any other non-zero code is `rejected`.
  */
 export const CODE_OK = 0;
-export const AUTH_CODES: ReadonlySet<number> = new Set([40101, 40102, 40104, 40105]);
-export const PERMISSION_CODES: ReadonlySet<number> = new Set([40300, 40301]);
-export const RATE_LIMIT_CODES: ReadonlySet<number> = new Set([40100]);
+export const AUTH_CODES: ReadonlySet<number> = new Set([40101, 40102, 40104, 40105, 40106]);
+export const PERMISSION_CODES: ReadonlySet<number> = new Set([40001, 40125]);
+export const RATE_LIMIT_CODES: ReadonlySet<number> = new Set([40016, 40100, 40133]);
 
-/** ⚑5 The export task: how its status reads when it is done or failed. */
+/** Export task status (Create a lead download task): `SUCCEED` is done, `FAILED` is done and refused. */
 export const TASK_DONE = 'SUCCEED';
 export const TASK_FAILED = 'FAILED';
 
-/** ⚑4 How a lead made with TikTok's "Create test lead" tool is marked in a lead: a boolean flag of this name. */
+/**
+ * ⚑4 A boolean of this name on a lead read. It is not in the lead-webhook sample or the download CSV sample,
+ * so only a real test lead can confirm it. When it is present and true, the lead is stored as a test.
+ */
 export const TEST_LEAD_FLAG = 'is_test';
 
 /** How long one poll waits for the export task before giving up for this run (the next run retries). */
@@ -81,14 +87,16 @@ export class TiktokError extends Error {
 export const isTransient = (err: unknown): boolean =>
   err instanceof TiktokError && (err.kind === 'unavailable' || err.kind === 'rate_limit');
 
-const kindOfCode = (code: number): TiktokErrorKind =>
-  AUTH_CODES.has(code)
-    ? 'auth'
-    : PERMISSION_CODES.has(code)
-      ? 'permission'
-      : RATE_LIMIT_CODES.has(code)
-        ? 'rate_limit'
-        : 'rejected';
+const kindOfCode = (code: number): TiktokErrorKind => {
+  if (AUTH_CODES.has(code)) return 'auth';
+  if (PERMISSION_CODES.has(code)) return 'permission';
+  if (RATE_LIMIT_CODES.has(code)) return 'rate_limit';
+  // 5xxxx is a service error (appendix). 60001 is maintenance. 40201 is "task not ready", 40202 says retry.
+  if ((code >= 50000 && code < 60000) || code === 60001 || code === 40201 || code === 40202) {
+    return 'unavailable';
+  }
+  return 'rejected';
+};
 
 const codeOfBody = (body: unknown): number | null => {
   const parsed = z.object({ code: z.number() }).safeParse(body);
@@ -170,8 +178,9 @@ const tokenData = z.object({
   access_token: z.string().min(1),
   advertiser_ids: z.array(id).default([]),
   /**
-   * ⚑1 Do Marketing API tokens expire? Sources disagree. If TikTok sends a lifetime it is kept (seconds from now), else
-   * the token is treated as having no expiry. If they do expire, a refresh-token exchange belongs here (~1 h).
+   * Marketing API access tokens do not expire, and this response has no refresh token (Obtain a long-term
+   * access token; Authorization FAQs). A lifetime is stored only when TikTok sends one. There is no refresh
+   * exchange: refreshing a Marketing API token is return code 40107.
    */
   expires_in: z.number().positive().optional(),
 });
@@ -324,8 +333,38 @@ const leadOf = (r: z.infer<typeof rawLead>): TiktokLead => ({
 });
 
 /**
- * ⚑5 One lead by id, read synchronously. This call may not exist: if TikTok only has the export task, the webhook path
- * uses the lead content in the webhook body instead (plan §9, D9 relaxes once ⚑2 is confirmed).
+ * Unix seconds or milliseconds, or a datetime. The download sample writes
+ * `2020-06-24 12:18:11(UTC+00:00)` and the page says the file is UTC+0, so a string with no zone is UTC.
+ * Null when the value cannot be read (the caller decides; a poll must not treat that as "now").
+ */
+export function createTimeMs(createTime: string | number | null | undefined): number | null {
+  if (createTime === null || createTime === undefined) return null;
+  const asNumber =
+    typeof createTime === 'number'
+      ? createTime
+      : typeof createTime === 'string' && /^\d+$/.test(createTime.trim())
+        ? Number(createTime)
+        : null;
+  if (asNumber !== null) {
+    return Number.isFinite(asNumber) ? (asNumber > 1e12 ? asNumber : asNumber * 1000) : null;
+  }
+  if (typeof createTime !== 'string' || createTime.trim() === '') return null;
+  const raw = createTime.trim();
+  const utc = raw.match(/^(.*)\(UTC([+-]\d{2}:\d{2})\)$/);
+  const rest = (utc?.[1] ?? raw).trim();
+  const zone = utc ? (utc[2] === '+00:00' || utc[2] === '-00:00' ? 'Z' : utc[2]) : null;
+  const text = zone
+    ? `${rest.replace(' ', 'T')}${zone}`
+    : /(?:Z|[+-]\d{2}:?\d{2})$/.test(rest)
+      ? rest
+      : `${rest.replace(' ', 'T')}Z`;
+  const ms = Date.parse(text);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * ⚑5 One lead by id. The path is `lead/get/` (API reference). The method (GET, like the test-lead read) and the
+ * `data.lead` wrapper are not on a page this check could open, so both stay as the fixture has them.
  */
 export async function getLead(
   token: string,
@@ -341,15 +380,136 @@ export async function getLead(
 }
 
 const taskCreated = z.object({ task_id: id });
-const taskStatus = z.object({ status: z.string() });
-const taskDownload = z.object({ list: z.array(rawLead).default([]) });
+const taskStatus = z.object({ status: z.string(), file_type: z.string().optional() });
 
 export type DownloadWindow = { from: Date; to: Date };
 
+/** Columns before the form's own questions, in the Download leads sample. */
+const CSV_META = new Set([
+  'lead id',
+  'created_time',
+  'ad_id',
+  'ad_name',
+  'adgroup_id',
+  'adgroup_name',
+  'campaign_id',
+  'campaign_name',
+  'form_id',
+  'form_name',
+]);
+
+/** The sample writes `0` where an id is absent. */
+const idOrNull = (value: string | undefined): string | null => {
+  const t = (value ?? '').trim();
+  return t === '' || t === '0' ? null : t;
+};
+
+/** One CSV document. Quoted cells and `""` follow the usual CSV rules; the sample itself has no quotes. */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const s = text.replace(/^\uFEFF/, '');
+  const pushRow = () => {
+    row.push(cell);
+    cell = '';
+    if (row.some((c) => c.trim() !== '')) rows.push(row);
+    row = [];
+  };
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i] ?? '';
+    if (quoted) {
+      if (c === '"') {
+        if (s[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else quoted = false;
+      } else cell += c;
+      continue;
+    }
+    if (c === '"') quoted = true;
+    else if (c === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i += 1;
+      pushRow();
+    } else cell += c;
+  }
+  if (cell !== '' || row.length > 0) pushRow();
+  return rows;
+}
+
 /**
- * ⚑5 Leads of one form created inside the window. TikTok's lead API is an export task: create it, ask for its status until
- * it is done, then download. Waits at most `maxWaitMs` (the next poll retries) and throws `unavailable` when it is not
- * done by then. `sleep` is injectable so a test does not wait.
+ * The download sample: a header row, then one lead per row. Question columns are everything that is not metadata.
+ * A file that is not that header is not a lead list.
+ */
+function leadsFromCsv(text: string, formId: string): TiktokLead[] {
+  const rows = parseCsv(text);
+  const header = rows[0]?.map((h) => h.trim()) ?? [];
+  if (!header.includes('lead id') || !header.includes('created_time')) {
+    throw new TiktokError('unavailable');
+  }
+  const at = (cells: string[], name: string) => cells[header.indexOf(name)] ?? '';
+  const leads: TiktokLead[] = [];
+  for (const cells of rows.slice(1)) {
+    const leadId = at(cells, 'lead id').trim();
+    if (leadId === '') continue;
+    const fields = header.flatMap((name, i) => {
+      if (CSV_META.has(name)) return [];
+      const value = (cells[i] ?? '').trim();
+      return value === '' ? [] : [{ name, type: null, value }];
+    });
+    leads.push({
+      id: leadId,
+      formId: idOrNull(at(cells, 'form_id')) ?? formId,
+      createTime: at(cells, 'created_time').trim() || null,
+      campaignId: idOrNull(at(cells, 'campaign_id')),
+      campaignName: idOrNull(at(cells, 'campaign_name')),
+      adId: idOrNull(at(cells, 'ad_id')),
+      isTest: false,
+      fields,
+    });
+  }
+  return leads;
+}
+
+/** A download answer: a CSV file, or a JSON error envelope (Download leads). */
+async function downloadCsv(token: string, advertiserId: string, taskId: string): Promise<string> {
+  const q = new URLSearchParams({ advertiser_id: advertiserId, task_id: taskId });
+  let res: Response;
+  try {
+    res = await net.fetch(`${API_BASE}${PATHS.leadTaskDownload}?${q.toString()}`, {
+      method: 'GET',
+      headers: { 'Access-Token': token, accept: 'text/csv, application/json' },
+      signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+    });
+  } catch {
+    throw new TiktokError('unavailable');
+  }
+  const text = await res.text();
+  const trimmed = text.replace(/^\uFEFF/, '').trim();
+  if (trimmed.startsWith('{')) {
+    let body: unknown;
+    try {
+      body = JSON.parse(trimmed) as unknown;
+    } catch {
+      throw new TiktokError('unavailable');
+    }
+    const code = codeOfBody(body);
+    if (code !== null && code !== CODE_OK) throw new TiktokError(kindOfCode(code), code);
+    throw new TiktokError(res.ok ? 'unavailable' : 'rejected', code);
+  }
+  if (!res.ok) throw new TiktokError(res.status >= 500 ? 'unavailable' : 'rejected');
+  return text;
+}
+
+/**
+ * Leads of one form, then only those created inside `window`. The task itself has no time filter (Create a lead
+ * download task): it is created and polled with POST, and a finished task is a CSV file (or a zip when the file is
+ * over 10MB). ⚑ A zip is not unpacked here. ⚑ No `x-lead-region` header: `eu` and `us` are separate lead stores,
+ * and which one a client needs depends on where that ad targets. Waits at most `maxWaitMs`, then `unavailable`.
  */
 export async function downloadLeads(
   token: string,
@@ -367,26 +527,31 @@ export async function downloadLeads(
   const sleep = opts.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const base = { advertiser_id: advertiserId, page_id: formId };
 
-  const created = await call(taskCreated, PATHS.leadTask, {
-    method: 'POST',
-    token,
-    params: { ...base, start_time: window.from.toISOString(), end_time: window.to.toISOString() },
-  });
+  const created = await call(taskCreated, PATHS.leadTask, { method: 'POST', token, params: base });
   const attempts = Math.max(1, Math.ceil(maxWaitMs / intervalMs));
+  let fileType: string | null = null;
+  let done = false;
   for (let i = 0; i < attempts; i++) {
     const s = await call(taskStatus, PATHS.leadTask, {
+      method: 'POST',
       token,
       params: { ...base, task_id: created.task_id },
     });
     if (s.status === TASK_FAILED) throw new TiktokError('rejected');
     if (s.status === TASK_DONE) {
-      const d = await call(taskDownload, PATHS.leadTaskDownload, {
-        token,
-        params: { ...base, task_id: created.task_id },
-      });
-      return d.list.map(leadOf);
+      fileType = s.file_type ?? null;
+      done = true;
+      break;
     }
     if (i < attempts - 1) await sleep(intervalMs);
   }
-  throw new TiktokError('unavailable'); // not ready in time: the next run starts a fresh task
+  if (!done) throw new TiktokError('unavailable');
+  // A zip is the documented form of a CSV over 10MB. Unpacking it would be a new dependency, so this run stops
+  // and the next poll tries again. It is not a lost lead and it is not a retry loop inside this call.
+  if (fileType === 'zip') throw new TiktokError('unavailable');
+  const leads = leadsFromCsv(await downloadCsv(token, advertiserId, created.task_id), formId);
+  return leads.filter((l) => {
+    const ms = createTimeMs(l.createTime);
+    return ms !== null && ms >= window.from.getTime() && ms <= window.to.getTime();
+  });
 }

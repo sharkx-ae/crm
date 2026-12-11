@@ -1,88 +1,80 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+// The portal tokens (R3 P3–P8): globals.css holds the YAN CRM radii, shadows, type and focus defaults; the palette
+// and theme roles live in yan-theme.css (checked against tokens.json by yan-tokens.test.ts).
+
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const css = read('../../app/globals.css');
-const tokens = JSON.parse(read('../../../../skills/sharkx-brand-guidelines/assets/tokens.json'));
-
-// Normalise #rgb, #rrggbb, #rrggbbaa and rgb()/rgba() to "r,g,b,a" so notations compare equal.
-function norm(value: string): string | null {
-  const v = value.trim().toLowerCase();
-  const hex = v.match(/^#([0-9a-f]{6})([0-9a-f]{2})?$/);
-  if (hex) {
-    const n = Number.parseInt(hex[1] as string, 16);
-    const a = hex[2] ? Math.round((Number.parseInt(hex[2], 16) / 255) * 100) / 100 : 1;
-    return `${n >> 16},${(n >> 8) & 255},${n & 255},${a}`;
-  }
-  const rgb = v.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:[\s,/]+([\d.]+))?\s*\)$/);
-  if (rgb) return `${rgb[1]},${rgb[2]},${rgb[3]},${rgb[4] ?? 1}`;
-  return null;
-}
-
-function collect(node: unknown, out: Set<string>) {
-  if (typeof node === 'string') {
-    const n = norm(node);
-    if (n) out.add(n);
-  } else if (node && typeof node === 'object') {
-    for (const v of Object.values(node)) collect(v, out);
-  }
-}
-const brandColors = new Set<string>();
-collect(tokens.color, brandColors);
+const layout = read('../../app/[locale]/layout.tsx');
+const theme = read('../../app/yan-theme.css');
+const tokens = JSON.parse(read('../../../../skills/yan-crm-brand-guidelines/assets/tokens.json'));
 
 const declared = [...css.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((m) => ({
   name: m[1] as string,
   value: (m[2] as string).trim(),
 }));
+const kebab = (x: string) => x.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`);
 
 describe('globals.css tokens', () => {
-  const colors = declared.filter((d) => d.name.startsWith('color-sx-'));
-
-  it('declares the palette', () => {
-    expect(colors.length).toBeGreaterThanOrEqual(15);
+  it('has no SHARKX colour tokens left: components use roles and the palette', () => {
+    expect(css).not.toMatch(/--color-sx-/);
+    expect(css).not.toMatch(/Sharp Sans/);
+    // the Sora headings and the Spectrum fill come from the theme layer
+    expect(theme).toContain('--font-yan-display');
+    expect(theme).toContain('@utility bg-spectrum');
   });
 
-  it.each(colors)('--$name ($value) is in tokens.json', ({ value }) => {
-    const alias = value.match(/^var\((--[a-z0-9-]+)\)$/);
-    if (alias) {
-      expect(declared.map((d) => `--${d.name}`)).toContain(alias[1]);
-      return;
+  it('every role the roles utilities read exists in both themes of tokens.json', () => {
+    const used = [...theme.matchAll(/--color-role-[a-z-]+:\s*var\(--(role-[a-z-]+)\)/g)].map(
+      (m) => m[1] as string,
+    );
+    expect(used.length).toBeGreaterThanOrEqual(15);
+    for (const role of used) {
+      for (const t of ['dark', 'light']) {
+        const key = Object.keys(tokens.color.roles[t]).find((k) => `role-${kebab(k)}` === role);
+        expect(key, `${role} in tokens.json (${t})`).toBeDefined();
+      }
     }
-    const n = norm(value);
-    expect(n, `not a colour literal: ${value}`).not.toBeNull();
-    expect(brandColors.has(n as string), `${value} is not a tokens.json colour`).toBe(true);
   });
 
-  it('shadows are the two elevations of tokens.json', () => {
-    // Compare the numbers only, so rgba(…, 0.10) and rgb(… / 0.1) are the same shadow.
-    const numbers = (s: string) => (s.match(/\d*\.?\d+/g) ?? []).map(Number).join(',');
-    const elevation = Object.values(tokens.elevation as Record<string, string>).map(numbers);
-    const shadows = declared.filter((x) => x.name.startsWith('shadow-sx'));
-    expect(shadows).toHaveLength(2);
-    for (const d of shadows) expect(elevation).toContain(numbers(d.value));
+  it('shadows are a flat glass edge and one soft floating shadow', () => {
+    expect(declared.filter((x) => x.name.startsWith('shadow-sx'))).toHaveLength(2);
+    expect(declared.find((d) => d.name === 'shadow-sx')?.value).toBe('0 0 #0000');
+    expect(declared.find((d) => d.name === 'shadow-sx-md')?.value).toMatch(
+      /^0 8px 24px rgb\(0 0 0/,
+    );
   });
 
-  it('is light only: no dark theme, no light-dark(), no unloaded font', () => {
+  it('is dark by default: the root carries the dark theme, nothing forces light', () => {
+    expect(layout).toMatch(/<html[^>]*data-theme="yan-dark"/);
+    expect(theme).toMatch(/\[data-theme="yan-dark"\]\s*\{\s*color-scheme:\s*dark;/);
     expect(css).not.toMatch(/light-dark\(/);
-    expect(css).not.toMatch(/prefers-color-scheme/);
-    expect(css).not.toMatch(/color-scheme:[^;]*dark/);
-    expect(css).not.toMatch(/Manrope/);
-    expect(css).toMatch(/color-scheme:\s*light;/);
+    expect(css).not.toMatch(/color-scheme:\s*light/);
   });
 
-  it('uses the brand font stacks and the mockup geometry', () => {
+  it('uses the YAN font stacks and radii', () => {
     const get = (n: string) => declared.find((d) => d.name === n)?.value;
-    expect(get('font-sans')).toMatch(/^"Sharp Sans",\s*"Segoe UI"/);
+    expect(get('font-sans')).toMatch(/^"Manrope",\s*"Segoe UI"/);
     expect(get('font-ar')).toMatch(/^"GE Flow"/);
-    expect(get('radius-card')).toBe('16px');
-    expect(get('radius-btn')).toBe('12px');
+    expect(get('radius-card')).toBe(`${tokens.radius.panel}px`);
+    expect(get('radius-tile')).toBe(`${tokens.radius.panel}px`);
+    for (const n of ['radius-btn', 'radius-button', 'radius-field']) {
+      expect(get(n), n).toBe(`${tokens.radius.control}px`);
+    }
     expect(get('rail-w')).toBe('72px');
     expect(get('side-w')).toBe('248px');
     expect(get('top-h')).toBe('56px');
   });
 
-  it('keeps the 3px red focus ring', () => {
-    expect(css).toMatch(/outline:\s*3px solid var\(--color-sx-red\)/);
+  it('sets headings and numerals in Sora, and the focus ring on the role', () => {
+    expect(css).toMatch(
+      /@utility font-heading\s*\{\s*font-family:\s*var\(--font-yan-display\);\s*font-weight:\s*600;/,
+    );
+    expect(css).toMatch(
+      /@utility font-numeral\s*\{\s*font-family:\s*var\(--font-yan-display\);\s*font-weight:\s*300;/,
+    );
+    expect(css).toMatch(/outline:\s*3px solid var\(--role-focus\)/);
   });
 
   it('gives every focusable element the brand ring by default, below the utilities', () => {
@@ -91,7 +83,7 @@ describe('globals.css tokens', () => {
     expect(base, 'a baseline rule inside @layer base').toMatch(/:focus-visible\s*\{/);
     for (const el of ['a[href]', 'button', 'input', 'select', 'textarea'])
       expect(base).toContain(el);
-    expect(base).toMatch(/outline:\s*3px solid var\(--color-sx-red\)/);
+    expect(base).toMatch(/outline:\s*3px solid var\(--role-focus\)/);
     // programmatic focus targets (dialog, toast viewport, tab panel) are not tab stops and draw no ring
     expect(base).toContain('[tabindex]:not([tabindex="-1"])');
     // Unlayered, it would beat every Tailwind utility (the Tabs' inset ring offset, outline-none on menu items).

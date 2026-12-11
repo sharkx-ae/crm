@@ -68,7 +68,7 @@ export function ChatList({
         ))}
       </ul>
       {nextCursor ? (
-        <div className="flex-none border-sx-border border-t px-4 py-2">
+        <div className="flex-none border-role-line border-t px-4 py-2">
           <Button size="sm" loading={loadingMore} onClick={onLoadMore} className="w-full">
             {t('list.loadMore')}
           </Button>

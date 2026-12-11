@@ -115,8 +115,8 @@ export async function OverviewScreen({
       {data.view === 'client' ? (
         <>
           <div className="grid flex-none grid-cols-1 gap-6 wide:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <section className="min-w-0 border-t border-sx-border pt-5">{perDay}</section>
-            <section className="min-w-0 border-t border-sx-border pt-5">{bySource}</section>
+            <section className="min-w-0 border-t border-role-line pt-5">{perDay}</section>
+            <section className="min-w-0 border-t border-role-line pt-5">{bySource}</section>
           </div>
           <WaitingCard rows={data.waiting} projectId={projectId} />
         </>
@@ -144,9 +144,9 @@ function PanelHead({
     <div className="mb-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <h2 className="m-0 whitespace-nowrap font-heading text-section">{title}</h2>
-        <span className="text-label text-sx-muted">{caption}</span>
+        <span className="text-label text-role-ink-muted">{caption}</span>
       </div>
-      {sub ? <p className="m-0 mt-0.5 text-sx-muted">{sub}</p> : null}
+      {sub ? <p className="m-0 mt-0.5 text-role-ink-muted">{sub}</p> : null}
     </div>
   );
 }

@@ -122,7 +122,7 @@ export function MessageList({
             {t('loadEarlier')}
           </Button>
         ) : messages.length > 0 ? (
-          <span className="text-label text-sx-muted">{t('start')}</span>
+          <span className="text-label text-role-ink-muted">{t('start')}</span>
         ) : null}
       </div>
       <div className="flex flex-col gap-2">

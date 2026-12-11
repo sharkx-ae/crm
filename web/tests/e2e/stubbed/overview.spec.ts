@@ -53,8 +53,8 @@ test('staff: five tiles, leads per day with its peak, sources folded into Other'
   await expect(main.getByRole('heading', { name: 'Leads by source' })).toBeVisible();
   await expect(main.locator('li[data-rank]')).toHaveCount(5);
   await expect(main.getByText('Other (2 sources)')).toBeVisible();
-  // No primary (red) button on the Overview.
-  await expect(main.locator('button.bg-sx-red, a.bg-sx-red')).toHaveCount(0);
+  // No primary (Spectrum) button on the Overview.
+  await expect(main.locator('button.bg-spectrum, a.bg-spectrum')).toHaveCount(0);
 });
 
 test('staff: a client without leads shows dashes and the empty states', async ({ page }) => {

@@ -1,0 +1,18 @@
+{
+  "_shape": "docs, not recorded",
+  "form_id": "f1000000-0000-4000-8000-000000000001",
+  "form_name": "Villa enquiries",
+  "ad_account_id": "ad000000-0000-4000-8000-000000000001",
+  "campaign_id": "c0000000-0000-4000-8000-000000000001",
+  "campaign_name": "Villas December",
+  "ad_id": "ab000000-0000-4000-8000-000000000001",
+  "ad_name": "Villa ad",
+  "ad_squad_id": "as000000-0000-4000-8000-000000000001",
+  "ad_squad_name": "Villa squad",
+  "lead_id": "SC-LEAD-0001",
+  "create_time": "1715990163718",
+  "first_name": "Omar",
+  "last_name": "Haddad",
+  "email": "omar@example.test",
+  "phone_number": "+971502223344"
+}

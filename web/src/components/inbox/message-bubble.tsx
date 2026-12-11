@@ -18,8 +18,8 @@ export function MessageBubble({ message }: { message: WaChatMessage }) {
         'max-w-[76%] px-3.5 py-2 text-body leading-snug',
         'rounded-field',
         outgoing
-          ? 'self-end rounded-ee-sm bg-sx-red-soft'
-          : 'self-start rounded-es-sm border border-sx-border bg-sx-paper',
+          ? 'self-end rounded-ee-sm bg-role-accent-soft'
+          : 'self-start rounded-es-sm border border-role-line bg-role-panel',
       )}
       style={{ contentVisibility: 'auto', containIntrinsicSize: '0 64px' }}
     >
@@ -30,7 +30,7 @@ export function MessageBubble({ message }: { message: WaChatMessage }) {
       ) : (
         <MediaPlaceholder message={message} />
       )}
-      <small className="mt-1 block text-[12px] text-sx-muted">
+      <small className="mt-1 block text-[12px] text-role-ink-muted">
         {format.time(message.ts)}
         {outgoing ? ` · ${t('sentFromApp')}` : null}
       </small>

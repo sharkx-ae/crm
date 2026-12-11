@@ -12,14 +12,14 @@ export function SourceMark({ source, size = TILE }: { source: Source; size?: num
     width: size,
     height: size,
     borderRadius: size * 0.27,
-    background: mark?.bg ?? (source === 'csv' ? '#e8e7e7' : '#1c0f0f'),
-    color: mark?.fg ?? (source === 'csv' ? '#1c0f0f' : '#ffffff'),
+    background: mark?.bg ?? (source === 'csv' ? '#E6E5FF' : '#292B6F'),
+    color: mark?.fg ?? (source === 'csv' ? '#292B6F' : '#FFFEFF'),
   };
   return (
     <span
       aria-hidden="true"
       style={style}
-      className="inline-grid flex-none place-items-center overflow-hidden shadow-[inset_0_0_0_1px_rgb(28_15_15/0.08)]"
+      className="inline-grid flex-none place-items-center overflow-hidden shadow-[inset_0_0_0_1px_rgb(255_254_255/0.14)]"
     >
       {mark ? (
         <svg

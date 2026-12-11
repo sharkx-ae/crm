@@ -13,6 +13,7 @@ import {
   setEmailTransport,
 } from './index.ts';
 import { renderTemplate } from './templates/index.ts';
+import { withAssetBase } from './templates/layout.ts';
 
 afterEach(() => {
   setEmailTransport(undefined);
@@ -56,10 +57,43 @@ describe('templates', () => {
         expect(part).not.toMatch(/undefined|\[object|null/);
         expect(part.length).toBeGreaterThan(10);
       }
-      expect(out.html).toContain('SHARKX');
-      expect(out.html).toContain('#e70101');
+      // YAN CRM look (R3 D11): the name, the footer endorsement, the Indigo header and button; nothing of SHARKX red
+      expect(out.html).toContain('YAN CRM');
+      expect(out.html).toContain('Powered by SHARKX');
+      expect(out.html).toContain('#292b6f');
+      expect(out.html).not.toMatch(/e70101|1c0f0f|Sharp Sans/i);
+      expect(out.text).toContain('-- YAN CRM, powered by SHARKX');
+      expect([out.subject, out.text, out.html].join(' ')).not.toMatch(/SharkX CRM|SHARKX CRM/);
     },
   );
+
+  it('never uses a gradient, a web font or an exclamation mark, in any template', () => {
+    for (const name of Object.keys(samples) as (keyof typeof samples)[]) {
+      const out = renderTemplate(name, 'en', samples[name]);
+      expect(out.html, name).not.toMatch(/gradient|@font-face|fonts.googleapis|<link|<style/i);
+      expect(out.subject + out.text, name).not.toContain('!');
+    }
+  });
+
+  it('shows the hosted lockup when the web address is known, and the name as text when it is not', () => {
+    const none = renderTemplate('code', 'en', samples.code);
+    expect(none.html).not.toContain('<img');
+    expect(none.html).toContain('>YAN CRM</span>');
+    const withLogo = withAssetBase('https://app.test/', () =>
+      renderTemplate('code', 'en', samples.code),
+    );
+    expect(withLogo.html).toContain('src="https://app.test/brand/yan-logo-white@2x.png"');
+    expect(withLogo.html).toContain('alt="YAN CRM"');
+    // the base is only set around one render
+    expect(renderTemplate('code', 'en', samples.code).html).not.toContain('<img');
+  });
+
+  it('puts a solid Indigo button with a white label on the invite', () => {
+    const out = renderTemplate('invite', 'en', samples.invite);
+    expect(out.html).toMatch(
+      /<a href="[^"]+" style="[^"]*background:#292b6f;color:#fffeff;border-radius:14px/,
+    );
+  });
 
   it('a lead-source connection alert carries a reason code and no address', () => {
     const out = renderTemplate('connection_issue', 'en', {
@@ -90,7 +124,7 @@ describe('templates', () => {
       inviterName: null,
       projectName: null,
     });
-    expect(out.text).toContain('Your SharkX team invited you to SharkX CRM.');
+    expect(out.text).toContain('Your SHARKX team invited you to YAN CRM.');
   });
 
   it('escapes html in names', () => {

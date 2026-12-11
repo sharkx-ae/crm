@@ -723,6 +723,14 @@ describe('client of A, every route', () => {
       payload: '{}',
     });
     expect(tiktok.statusCode).toBe(404); // TikTok is not configured on this app
+    touched.add('POST /webhooks/snapchat'); // F9b: trusts only its signature, and is 404 while Snapchat is not configured
+    const snapchat = await app.inject({
+      method: 'POST',
+      url: '/webhooks/snapchat',
+      headers: { 'content-type': 'application/json' },
+      payload: '{}',
+    });
+    expect(snapchat.statusCode).toBe(404); // Snapchat is not configured on this app
 
     await expectHidden(
       'PUT /projects/:projectId/forms/origins',

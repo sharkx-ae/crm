@@ -9,18 +9,22 @@ const BASE =
   'inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-md text-label font-label';
 const TONE: Record<ChipTone, { chip: string; dot: string }> = {
   new: {
-    chip: 'bg-sx-paper px-2 text-sx-black shadow-[inset_0_0_0_1px_var(--color-sx-line)]',
-    dot: 'border-[1.5px] border-sx-black',
+    chip: 'bg-transparent px-2 text-role-ink shadow-[inset_0_0_0_1px_var(--color-role-line-strong)]',
+    dot: 'border-[1.5px] border-role-ink',
   },
-  mql: { chip: 'bg-sx-red-soft px-2 text-sx-black', dot: 'bg-sx-red' },
-  sql: { chip: 'bg-sx-red px-2 text-white', dot: 'bg-white' },
-  nq: { chip: 'bg-transparent px-0 text-sx-muted', dot: 'bg-sx-faint' },
-  ok: { chip: 'bg-transparent px-0 text-sx-black', dot: 'bg-sx-ok' },
-  warn: { chip: 'bg-transparent px-0 text-sx-black', dot: 'bg-sx-warn' },
-  bad: { chip: 'bg-sx-red-soft px-2 text-sx-black', dot: 'bg-sx-bad' },
-  off: { chip: 'bg-transparent px-0 text-sx-muted', dot: 'bg-sx-faint' },
+  // Blue and Violet fills carry a Deep Void label (4.7 and 6.3 : 1); Ember only draws the outline and the dot (R3 §7.4).
+  mql: { chip: 'bg-yan-blue px-2 text-yan-void', dot: 'bg-yan-void' },
+  sql: { chip: 'bg-yan-violet px-2 text-yan-void', dot: 'bg-yan-void' },
+  nq: {
+    chip: 'bg-transparent px-2 text-role-ink shadow-[inset_0_0_0_1px_var(--color-role-danger)]',
+    dot: 'bg-role-danger',
+  },
+  ok: { chip: 'bg-transparent px-0 text-role-ink', dot: 'bg-yan-blue' },
+  warn: { chip: 'bg-transparent px-0 text-role-ink', dot: 'bg-yan-rose' },
+  bad: { chip: 'bg-role-accent-soft px-2 text-role-ink', dot: 'bg-role-danger' },
+  off: { chip: 'bg-transparent px-0 text-role-ink-muted', dot: 'bg-role-ink-faint' },
   tag: {
-    chip: 'bg-sx-paper px-2 font-body text-sx-muted shadow-[inset_0_0_0_1px_var(--color-sx-border)]',
+    chip: 'bg-role-panel px-2 font-body text-role-ink-muted shadow-[inset_0_0_0_1px_var(--color-role-line)]',
     dot: '',
   },
 };

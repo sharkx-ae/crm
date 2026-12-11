@@ -110,6 +110,16 @@ export type AccountFormsDriver = {
   formPrefix: string;
   /** `integrations.note` while the platform refuses our token: the card says Reconnect. */
   noteAccess: string;
+  /**
+   * Other broken notes the 5-minute health read must keep. A successful live probe still clears them, because that
+   * read passes sticky false. LinkedIn uses this for a retired API version.
+   */
+  heldNotes?: readonly string[];
+  /**
+   * A refusal the card must show, after which the poll stops. Return the note code, or null to count it and leave
+   * the card. LinkedIn: HTTP 426, the API version is gone.
+   */
+  stopNote?(err: LeadApiError): string | null;
   /** LinkedIn lists an account's leads in one call; Snapchat lists a form's leads. */
   leadsBy: 'account' | 'form';
   /** The words of a failure at connect (`integrations.reason.<reason>`). */
@@ -136,6 +146,22 @@ export type AccountFormsDriver = {
     secret: Secret,
     o: { accountId: string; formId: string | null; window: { from: Date; to: Date } },
   ): Promise<{ leads: PlatformLead[]; truncated: boolean }>;
+  /**
+   * Snapchat: the sealed-row key for this form's webhook signing secret. Absent on a platform that does not
+   * subscribe a webhook when forms are saved.
+   */
+  webhookAccountRef?(formId: string): string;
+  /**
+   * Create or confirm the form's webhook. Returns a new signing secret to seal, or null when the one already
+   * sealed is still the one Snap is using. Runs before the database write, under the same `integration.manage`
+   * check and audit row as saving the forms.
+   */
+  subscribe?(
+    secret: Secret,
+    formId: string,
+    webhookUrl: string,
+    o: { haveSecret: boolean },
+  ): Promise<string | null>;
 };
 
 /** The adapter slots this flow fills; each platform's `index.ts` adds its own `platform`, `steps` and the rest. */
@@ -462,6 +488,26 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
       }
       forms.push({ externalFormId: driver.formPrefix + f.id, name: f.name || f.id, mapping });
     }
+    // Snapchat: one webhook per chosen form, created before anything is written. The signing secret is sealed in the
+    // same transaction as the forms and the one audit row. A failure here writes nothing.
+    const toSeal: { accountRef: string; value: string }[] = [];
+    if (driver.subscribe && driver.webhookAccountRef) {
+      const webhookUrl = `${cfg.apiUrl}/webhooks/${platform}`;
+      for (const f of chosen) {
+        const accountRef = driver.webhookAccountRef(f.id);
+        const have = await withSystem(projectId, (tx) =>
+          getToken(tx, ring, { projectId, integrationId: integration.id, accountRef }),
+        );
+        let next: string | null;
+        try {
+          next = await driver.subscribe(secret, f.id, webhookUrl, { haveSecret: have !== null });
+        } catch (err) {
+          if (err instanceof AppError) throw err;
+          return fail(reasonOf(err));
+        }
+        if (next) toSeal.push({ accountRef, value: next });
+      }
+    }
     await withSystem(projectId, async (tx) => {
       // A form that belongs to another client is hidden here by RLS, but the global unique key still refuses it.
       if (
@@ -470,13 +516,21 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
       ) {
         return fail('form_taken');
       }
+      for (const row of toSeal) {
+        await putToken(tx, ring, {
+          ...base,
+          accountRef: row.accountRef,
+          value: row.value,
+          expiresAt: null,
+        });
+      }
       await audit(tx, {
         actor: actorOf(session),
         action: 'integration.choices_saved',
         projectId,
         entity: 'integration',
         entityId: integration.id,
-        meta: { platform, accounts: 0, forms: chosen.length },
+        meta: { platform, accounts: 0, forms: chosen.length, webhooks: toSeal.length },
       });
       await emitChange(tx, 'health', projectId, integration.id);
     });
@@ -580,6 +634,15 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
           await markBroken(projectId, integrationId, driver.noteAccess);
           return { why: driver.noteAccess, stop: true };
         }
+        const stop = driver.stopNote?.(err) ?? null;
+        if (stop) {
+          log.warn(
+            { route: `${platform}.poll`, kind: err.kind, status: err.status },
+            'leads not retrievable',
+          );
+          await markBroken(projectId, integrationId, stop);
+          return { why: stop, stop: true };
+        }
         log.warn(
           { route: `${platform}.poll`, kind: err.kind, status: err.status },
           'leads not retrievable',
@@ -667,8 +730,14 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
     });
     if (!state) return { status: 'not_connected', note: null };
     const { integration, token } = state;
-    if (sticky && integration.status === 'broken' && integration.note === driver.noteAccess) {
-      return { status: 'broken', note: driver.noteAccess };
+    const held = new Set<string>([driver.noteAccess, ...(driver.heldNotes ?? [])]);
+    if (
+      sticky &&
+      integration.status === 'broken' &&
+      integration.note !== null &&
+      held.has(integration.note)
+    ) {
+      return { status: 'broken', note: integration.note };
     }
     if (!token || !openSecret(token.value).accountId)
       return { status: 'not_connected', note: null };
@@ -702,6 +771,11 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
     } catch (err) {
       if (!(err instanceof LeadApiError)) throw err;
       if (err.kind === 'auth') return { status: 'broken', note: driver.noteAccess };
+      const stop = driver.stopNote?.(err);
+      if (stop) {
+        await markBroken(projectId, integrationId, stop);
+        return { status: 'broken', note: stop };
+      }
       // permission, rate limit, the platform down: not proof the token is bad. Leave the connection as it is.
       return health(r, cfg);
     }

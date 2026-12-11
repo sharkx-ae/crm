@@ -99,8 +99,8 @@ export function ConversionMappings({
     <Card flush>
       <form onSubmit={save} noValidate>
         <div className="px-4 pt-4 pb-3 rail:px-6 rail:pt-6">
-          <h2 className="font-heading text-section text-sx-black">{t('title')}</h2>
-          <p className="mt-1 text-sx-muted">{t('help')}</p>
+          <h2 className="font-heading text-section text-role-ink">{t('title')}</h2>
+          <p className="mt-1 text-role-ink-muted">{t('help')}</p>
         </div>
         <Table aria-label={t('tableLabel')}>
           <thead>
@@ -154,7 +154,7 @@ export function ConversionMappings({
             })}
           </tbody>
         </Table>
-        <p className="px-4 pt-3 text-label text-sx-muted rail:px-6">{t('hint')}</p>
+        <p className="px-4 pt-3 text-label text-role-ink-muted rail:px-6">{t('hint')}</p>
         <div className="px-4 py-4 rail:px-6">
           <Button variant="primary" type="submit" loading={pending} disabled={!dirty}>
             {pending ? t('saving') : t('save')}

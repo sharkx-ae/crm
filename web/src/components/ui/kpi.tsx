@@ -11,16 +11,14 @@ import { cx } from '../../lib/cx.ts';
 // Brand rule: at most six KPI tiles above the fold (KpiStrip's type enforces it; at runtime a seventh is dropped).
 export const MAX_KPI_TILES = 6;
 
-// Each metric is its own stat card: two across under 900px (a lone last card across), one row of equal cards from
-// 900px. Each shows a small caps label over a large figure.
+// Each metric is its own glass card: two across under 900px (a lone last card across), one row of equal cards from
+// 900px. Each shows a small mono caps label over a large light Sora numeral (guide p18).
 const TILE = [
-  'flex min-w-0 flex-col gap-1.5 rounded-card border border-sx-border border-t-[3px] bg-sx-paper px-4 pt-3.5 pb-4 shadow-sx',
-  // The top edge takes turns through the red shades and ink.
-  'border-t-sx-red nth-[3n+2]:border-t-sx-red-strong nth-[3n]:border-t-sx-red-deep',
+  'flex min-w-0 flex-col gap-3 rounded-card border border-role-line bg-role-panel p-5 shadow-sx',
   'last:odd:col-span-full rail:last:odd:col-span-1',
 ].join(' ');
 
-/** One metric: its small caps label, then the figure. `hot` turns the figure red (something needs attention). */
+/** One metric: its small caps label, then the figure. `hot` turns the figure to the accent (something needs attention). */
 export function Kpi({
   label,
   value,
@@ -32,13 +30,11 @@ export function Kpi({
 }) {
   return (
     <div className={TILE}>
-      <span className="whitespace-nowrap font-label text-label uppercase tracking-wide text-sx-muted">
-        {label}
-      </span>
+      <span className="yan-label whitespace-nowrap text-[11px] text-role-ink-muted">{label}</span>
       <span
         className={cx(
-          'font-heading text-hero leading-none tabular-nums nth-[3n+1]:text-sx-red nth-[3n+2]:text-sx-red-strong nth-[3n]:text-sx-red-deep',
-          hot && 'text-sx-red',
+          'font-numeral text-[40px] leading-none tabular-nums',
+          hot && 'text-role-accent',
         )}
       >
         {value}

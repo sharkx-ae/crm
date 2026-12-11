@@ -37,19 +37,19 @@ export function LeadTasks({
   return (
     <div className="flex flex-col gap-3">
       {shown.tasks.length === 0 ? (
-        <p className="text-label text-sx-muted">{t('drawer.none')}</p>
+        <p className="text-label text-role-ink-muted">{t('drawer.none')}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {shown.tasks.map((task) => (
             <li
               key={task.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-btn bg-sx-shell px-3 py-2"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-btn bg-role-hover px-3 py-2"
             >
               <div className="min-w-0 flex-1">
-                <p className={task.doneAt ? 'text-sx-muted line-through' : 'font-label'}>
+                <p className={task.doneAt ? 'text-role-ink-muted line-through' : 'font-label'}>
                   <UserText>{task.title}</UserText>
                 </p>
-                <p className="flex flex-wrap items-center gap-2 text-label text-sx-muted">
+                <p className="flex flex-wrap items-center gap-2 text-label text-role-ink-muted">
                   <span>
                     {task.doneAt
                       ? t('list.doneAt', { when: format.dateTime(task.doneAt) })

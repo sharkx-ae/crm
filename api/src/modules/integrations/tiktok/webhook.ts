@@ -7,10 +7,13 @@ import { parseJsonExact } from '../_shared/http.ts';
 // Nothing is stored for a request whose signature does not check out.
 
 /**
- * ⚑2 The signature header and how it is computed are NOT confirmed against a real delivery. Assumed: a header named
- * `tiktok-signature` holding `t=<unix seconds>,s=<hex>`, where `s` is HMAC-SHA256 with the app secret over `<t>.<raw body>`.
- * Only this function and these constants change when a real one differs. Until it is confirmed the processor never
- * trusts lead content from the body (it re-reads the lead from the API, D9), so a forged delivery cannot inject a lead.
+ * ⚑2 Lead subscriptions (Subscribe to leads) document the JSON body and do not document a signature header.
+ * `TikTok-Signature: t=<unix>,s=<hex>` with HMAC-SHA256 over `<t>.<raw body>` and the app secret is the scheme on
+ * TikTok for Developers webhooks, a different product, and that page leaves any timestamp tolerance to the receiver.
+ * This check stays fail-closed on that scheme: a missing or bad signature stores nothing. It is not treated as
+ * confirmed for Marketing API lead deliveries until a real one shows the header name. The processor does not read
+ * lead content from the body either way. Replay of the same bytes is one stored row; the same lead id is one person.
+ * A tolerance window is not applied: the lead page does not define one, and a tight window would drop a later retry.
  */
 export const SIGNATURE_HEADER = 'tiktok-signature';
 

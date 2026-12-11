@@ -3,22 +3,21 @@ import type { ButtonHTMLAttributes } from 'react';
 import { cx } from '../../lib/cx.ts';
 import { Icon, type IconName } from './icons.tsx';
 
-// The sharkx.ae button, scaled for an app: 1px ink outline, 5px corners, uppercase with slightly tight tracking (-0.01em: the site's -0.05em is for 18px text), and a hover that
-// fills ink over 0.25s. One primary (red) button per view; everything else is secondary (ink outline) or ghost. The
-// default is secondary so a forgotten prop never adds a second red button. Arabic keeps its normal tracking (negative
-// tracking breaks the joined letters).
+// The YAN CRM button (guide p18): radius 14, sentence case. ONE primary per view: the Spectrum gradient with a Deep Void
+// label (white fails the contrast floor on the gradient, R3 D3). Everything else is secondary (1px outline) or ghost. The
+// default is secondary so a forgotten prop never adds a second Spectrum button. `arrow` adds the forward arrow.
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 export type ButtonSize = 'md' | 'sm';
 
 const BASE =
-  'focus-ring inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap border font-label tracking-[-0.01em] uppercase no-underline transition-[color,background-color,border-color,box-shadow,transform,filter] duration-[250ms] ease-out rtl:tracking-normal active:translate-y-px disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45';
+  'focus-ring inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap border font-semibold no-underline transition-[color,background-color,border-color,box-shadow,transform,filter] duration-200 ease-out active:translate-y-px disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45';
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'border-sx-red bg-sx-red text-white hover:brightness-90 hover:shadow-sx-md',
-  secondary: 'border-sx-black bg-sx-paper text-sx-black hover:bg-sx-black hover:text-white',
-  ghost: 'border-transparent bg-transparent text-sx-black hover:bg-sx-shell',
+  primary: 'border-transparent bg-spectrum text-role-on-accent hover:brightness-110',
+  secondary: 'border-role-ink/45 bg-transparent text-role-ink hover:bg-role-hover',
+  ghost: 'border-transparent bg-transparent text-role-ink hover:bg-role-hover',
 };
 const SIZE: Record<ButtonSize, string> = {
-  md: 'h-10 rounded-button px-5 text-label',
+  md: 'h-10 rounded-button px-5 text-body',
   sm: 'h-8 rounded-button px-3.5 text-label',
 };
 
@@ -26,6 +25,8 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   icon?: IconName;
+  /** A forward arrow after the label: use it where the action moves the person on (guide p18). */
+  arrow?: boolean;
   /** Disables the button, marks it busy and swaps the icon for a spinner. The label stays. */
   loading?: boolean;
   /** Style the single child (a link) as a button instead of rendering a <button>. */
@@ -36,6 +37,7 @@ export function Button({
   variant = 'secondary',
   size = 'md',
   icon,
+  arrow = false,
   loading = false,
   asChild = false,
   className,
@@ -63,6 +65,7 @@ export function Button({
       >
         {lead}
         <Slot.Slottable>{children}</Slot.Slottable>
+        {arrow ? <Icon name="arrow" size="sm" flip /> : null}
       </Slot.Root>
     );
   }
@@ -76,6 +79,7 @@ export function Button({
     >
       {lead}
       {children}
+      {arrow ? <Icon name="arrow" size="sm" flip /> : null}
     </button>
   );
 }
@@ -91,7 +95,7 @@ export function IconButton({
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'> & {
   label: string;
   icon: IconName;
-  /** A small red dot on the corner (unread, to fix). */
+  /** A small accent dot on the corner (unread, to fix). */
   badgeDot?: boolean;
 }) {
   return (
@@ -99,7 +103,7 @@ export function IconButton({
       type={type ?? 'button'}
       aria-label={label}
       className={cx(
-        'focus-ring relative grid size-10 cursor-pointer place-items-center rounded-field text-sx-black transition-colors duration-150 hover:bg-sx-shell disabled:cursor-default disabled:opacity-30',
+        'focus-ring relative grid size-10 cursor-pointer place-items-center rounded-field text-role-ink transition-colors duration-150 hover:bg-role-hover disabled:cursor-default disabled:opacity-30',
         className,
       )}
       {...rest}
@@ -108,7 +112,7 @@ export function IconButton({
       {badgeDot ? (
         <span
           aria-hidden="true"
-          className="absolute end-2.5 top-[9px] box-content size-[9px] rounded-full border-2 border-white bg-sx-red"
+          className="absolute end-2.5 top-[9px] box-content size-[9px] rounded-full border-2 border-role-panel bg-role-accent"
         />
       ) : null}
     </button>

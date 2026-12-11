@@ -111,6 +111,25 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       },
     );
 
+    it.runIf(pack.platform === 'linkedin')(
+      'the warning starts inside the last 7 days of the 60-day sign-in and not before',
+      async () => {
+        const setExpiry = (ms: number) =>
+          raw.query(
+            `update integration_tokens set expires_at = $2 where integration_id = $1 and account_ref = 'oauth'`,
+            [integrationId, new Date(Date.now() + ms)],
+          );
+        await setExpiry(7 * DAY - 60_000);
+        expect(await health(ref(), polledCfg)).toEqual({
+          status: 'needs_attention',
+          note: 'expires_in_7_days',
+        });
+        await setExpiry(7 * DAY + 60_000);
+        expect(await health(ref(), polledCfg)).toEqual({ status: 'connected', note: null });
+        await setExpiry(40 * DAY);
+      },
+    );
+
     it.runIf(pack.platform === 'snapchat')(
       'a 30-minute access token is renewed in the background: its end is never a health problem',
       async () => {
@@ -181,5 +200,48 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       }
       await set(`mode = 'fixture'`);
     });
+
+    it.runIf(pack.platform === 'linkedin')(
+      'a retired API version stays on the card, and the live probe sets it',
+      async () => {
+        await set(`status = 'broken', note = 'linkedin_version', last_data_at = now()`);
+        expect(await health(ref(), polledCfg)).toEqual({
+          status: 'broken',
+          note: 'linkedin_version',
+        });
+        await set(`status = 'connected', note = null, mode = 'live', last_data_at = now()`);
+        pack.stub({
+          accounts: () =>
+            new Response(JSON.stringify({ code: 'NONEXISTENT_VERSION' }), { status: 426 }),
+        });
+        expect(await refresh(ref(), polledCfg)).toEqual({
+          status: 'broken',
+          note: 'linkedin_version',
+        });
+        await set(`status = 'connected', note = null, mode = 'fixture'`);
+      },
+    );
+
+    it.runIf(pack.platform === 'snapchat')(
+      'a chosen form with no webhook asks for attention',
+      async () => {
+        const external = `${pack.prefix}health-no-webhook`;
+        await set(`status = 'connected', note = null, last_data_at = now(), mode = 'fixture'`);
+        await raw.query(
+          `insert into lead_forms (project_id, integration_id, external_form_id, name, mapping) values ($1, $2, $3, 'Villa', '{}')`,
+          [project(), integrationId, external],
+        );
+        try {
+          expect(await health(ref(), polledCfg)).toEqual({
+            status: 'needs_attention',
+            note: 'snapchat_webhook_missing',
+          });
+          expect(pack.seen()).toHaveLength(0);
+        } finally {
+          await raw.query(`delete from lead_forms where external_form_id = $1`, [external]);
+        }
+        expect(await health(ref(), polledCfg)).toEqual({ status: 'connected', note: null });
+      },
+    );
   },
 );

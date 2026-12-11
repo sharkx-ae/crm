@@ -12,9 +12,9 @@ const MIN_AGE = '10 minutes'; // a healthy row (job queued seconds ago) is never
 const LEASE = '15 minutes'; // same lease as processWebhookRow
 const RESWEEP = '30 minutes';
 export const MAX_SWEEPS = 10; // about 5 hours of failures
-// Every provider whose rows are processed by `webhook.process`: Meta (Lead Ads, WhatsApp), Google (F6) and TikTok (F9a).
-// Google was missing until F9a, so a lost Google job could leave its row unprocessed for good.
-const PROVIDERS = ['meta', 'google', 'tiktok'];
+// Every provider whose rows are processed by `webhook.process`: Meta (Lead Ads, WhatsApp), Google (F6), TikTok (F9a)
+// and Snapchat (F9b). A provider missing here can leave a stored row unprocessed for good.
+const PROVIDERS = ['meta', 'google', 'tiktok', 'snapchat'];
 const BATCH = 100;
 
 export type SweepResult = { requeued: number; failed: number; stuck: number };
@@ -22,7 +22,7 @@ export type SweepResult = { requeued: number; failed: number; stuck: number };
 type Picked = { id: string; sweep_count: number };
 
 /**
- * Picks the oldest unprocessed rows (Meta, Google, TikTok) that are old enough, not leased and not swept recently, marks
+ * Picks the oldest unprocessed rows (Meta, Google, TikTok, Snapchat) that are old enough, not leased and not swept recently, marks
  * them swept and re-queues each with a key of its own sweep generation (so the hour bucket never swallows it). A failed enqueue is
  * retried by the next generation, 30 minutes later. Rows that keep failing (`sweep_count >= 10`) stay unprocessed and are
  * never pruned; the run alerts once with their count and the count per provider (fingerprint `webhook.sweep:stuck`: it is not a Meta

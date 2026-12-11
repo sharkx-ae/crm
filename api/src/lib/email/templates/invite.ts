@@ -12,9 +12,9 @@ export const schema = z.object({
 });
 
 export const render = (_locale: Locale, d: z.infer<typeof schema>): Rendered =>
-  frame('You are invited to SharkX CRM', `Welcome to SharkX CRM, ${d.name}`, {
+  frame('You are invited to YAN CRM', `Welcome to YAN CRM, ${d.name}`, {
     paragraphs: [
-      `${d.inviterName ?? 'Your SharkX team'} invited you to SharkX CRM${d.projectName ? ` for ${d.projectName}` : ''}.`,
+      `${d.inviterName ?? 'Your SHARKX team'} invited you to YAN CRM${d.projectName ? ` for ${d.projectName}` : ''}.`,
       'Set your password to get started. You will sign in with your password and a code we email you.',
     ],
     button: { label: 'Set password and continue', url: d.link },

@@ -62,7 +62,8 @@ export async function getBreakdown(
           (count(*) filter (where w.status = 'sql'))::int as sql
         from w
         group by 1
-        order by count(*) desc, 1 asc nulls last`)
+        -- ties by code point so the order does not depend on the database locale
+        order by count(*) desc, (nullif(btrim(w.campaign), '') collate "C") asc nulls last`)
     ).rows;
 
     return projectBreakdown({

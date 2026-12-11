@@ -226,10 +226,13 @@ export function Icon({
   name,
   size = 'md',
   flip = false,
+  stroke = 1.5,
   className,
 }: {
   name: IconName;
   size?: keyof typeof SIZES;
+  /** Stroke width: 1.5, as the YAN CRM guide asks (24 grid, round joins). */
+  stroke?: number;
   /** Mirror in RTL: arrows and chevrons that point along the reading direction. */
   flip?: boolean;
   className?: string;
@@ -241,7 +244,7 @@ export function Icon({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={stroke}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={cx('flex-none', SIZES[size], flip && 'rtl:-scale-x-100', className)}

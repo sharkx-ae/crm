@@ -47,12 +47,12 @@ export function MenuItem({
 /** A muted group heading ("Client", "Language"). */
 export function MenuLabel({ children }: { children: ReactNode }) {
   return (
-    <DropdownMenu.Label className="px-2.5 py-2 font-label text-label text-sx-muted">
+    <DropdownMenu.Label className="px-2.5 py-2 font-label text-label text-role-ink-muted">
       {children}
     </DropdownMenu.Label>
   );
 }
 
 export function MenuSeparator() {
-  return <DropdownMenu.Separator className="my-1.5 h-px bg-sx-border" />;
+  return <DropdownMenu.Separator className="my-1.5 h-px bg-role-line" />;
 }

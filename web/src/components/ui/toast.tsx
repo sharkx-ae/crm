@@ -59,12 +59,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onOpenChange={(open) => {
               if (!open) setItems((current) => current.filter((i) => i.id !== item.id));
             }}
-            className="flex w-full animate-sx-toast-in items-start gap-3 rounded-btn bg-sx-black py-3 ps-4 pe-3 font-label text-white shadow-sx-md rtl:animate-sx-toast-in-rtl data-[state=closed]:animate-sx-toast-out data-[swipe=cancel]:[translate:0] data-[swipe=cancel]:transition-[translate] data-[swipe=cancel]:duration-200 data-[swipe=end]:animate-sx-toast-swipe-out data-[swipe=move]:[translate:var(--radix-toast-swipe-move-x)_0]"
+            className="flex w-full animate-sx-toast-in items-start gap-3 rounded-btn bg-yan-indigo py-3 ps-4 pe-3 font-label text-white shadow-sx-md rtl:animate-sx-toast-in-rtl data-[state=closed]:animate-sx-toast-out data-[swipe=cancel]:[translate:0] data-[swipe=cancel]:transition-[translate] data-[swipe=cancel]:duration-200 data-[swipe=end]:animate-sx-toast-swipe-out data-[swipe=move]:[translate:var(--radix-toast-swipe-move-x)_0]"
           >
             <Icon
               name={item.tone === 'error' ? 'alert' : 'check'}
               size="sm"
-              className="mt-[3px] text-sx-red-mid"
+              className="mt-[3px] text-yan-rose"
             />
             <Toast.Description className="min-w-0 flex-1 break-words">
               {item.text}

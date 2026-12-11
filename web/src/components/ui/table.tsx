@@ -2,9 +2,9 @@ import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } fr
 import { cx } from '../../lib/cx.ts';
 import { Icon } from './icons.tsx';
 
-// Brand table: red header with white text, hairline rows, numbers aligned to the end. The scroll container is
+// Brand table: Indigo header with white mono caps labels, hairline rows, numbers aligned to the end. The scroll container is
 // inside the card, so a wide table scrolls there and never makes the page scroll sideways. In a card that fills the screen
-// (`Card fill`) the box takes the free height and scrolls both ways: the red header stays pinned, and so does the
+// (`Card fill`) the box takes the free height and scrolls both ways: the Indigo header stays pinned, and so does the
 // paging footer below it, so only the rows move.
 export function Table({
   'aria-label': ariaLabel,
@@ -42,7 +42,7 @@ export function Th({
       scope="col"
       {...rest}
       className={cx(
-        'sticky top-0 z-10 whitespace-nowrap bg-sx-red px-4 py-[9px] font-label text-label text-white',
+        'yan-label sticky top-0 z-10 whitespace-nowrap bg-yan-indigo px-4 py-[11px] text-[11px] text-white',
         num ? 'text-end tabular-nums first:text-start' : 'text-start',
         className,
       )}
@@ -61,7 +61,7 @@ export function Td({
       {...rest}
       className={cx(
         // Under 900px a row never wraps: the card's table scrolls sideways instead of stacking a name on three lines.
-        'border-b border-sx-border px-4 py-2.5 align-middle max-rail:whitespace-nowrap',
+        'border-b border-role-line px-4 py-2.5 align-middle max-rail:whitespace-nowrap',
         num && 'text-end tabular-nums first:text-start',
         strong && 'font-heading',
         className,
@@ -70,10 +70,10 @@ export function Td({
   );
 }
 
-// A new, unreviewed row carries a 3px red edge on its first cell.
+// A new, unreviewed row carries a 3px accent edge on its first cell.
 export const FRESH_ROW = [
   '[&>td:first-child]:relative',
-  "[&>td:first-child]:before:absolute [&>td:first-child]:before:inset-y-0 [&>td:first-child]:before:start-0 [&>td:first-child]:before:w-[3px] [&>td:first-child]:before:bg-sx-red [&>td:first-child]:before:content-['']",
+  "[&>td:first-child]:before:absolute [&>td:first-child]:before:inset-y-0 [&>td:first-child]:before:start-0 [&>td:first-child]:before:w-[3px] [&>td:first-child]:before:bg-role-accent [&>td:first-child]:before:content-['']",
 ].join(' ');
 
 export type RowProps = HTMLAttributes<HTMLTableRowElement> & { fresh?: boolean };
@@ -114,7 +114,7 @@ export function SortTh<K extends string>({
         type="button"
         aria-label={label}
         onClick={() => onSort(sortKey)}
-        className="focus-ring -mx-1.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-inherit transition-colors duration-150 hover:bg-white/15"
+        className="focus-ring -mx-1.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-inherit [letter-spacing:inherit] [text-transform:inherit] transition-colors duration-150 hover:bg-yan-white/15"
       >
         {children}
         <Icon

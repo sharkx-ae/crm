@@ -106,7 +106,7 @@ function Workspace({
   return (
     <>
       {client ? (
-        <p className="flex-none text-sx-muted">
+        <p className="flex-none text-role-ink-muted">
           {t('waitingLine', { n: data.counts.unreviewed, total: data.counts.all })}
         </p>
       ) : null}

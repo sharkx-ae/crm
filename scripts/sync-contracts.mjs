@@ -13,12 +13,15 @@ const HEADER =
 const check = process.argv.includes('--check');
 
 const list = (dir) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.ts')).sort() : []);
-const wanted = new Map(list(src).map((f) => [f, HEADER + readFileSync(join(src, f), 'utf8')]));
+const text = (s) => s.replace(/\r\n/g, '\n');
+const wanted = new Map(
+  list(src).map((f) => [f, text(HEADER + readFileSync(join(src, f), 'utf8'))]),
+);
 const stale = [];
 
 for (const [f, content] of wanted) {
   const p = join(dst, f);
-  if (!existsSync(p) || readFileSync(p, 'utf8') !== content) stale.push(f);
+  if (!existsSync(p) || text(readFileSync(p, 'utf8')) !== content) stale.push(f);
 }
 for (const f of list(dst)) if (!wanted.has(f)) stale.push(`${f} (removed upstream)`);
 

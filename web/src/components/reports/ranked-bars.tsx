@@ -1,7 +1,7 @@
 import type { Source } from '../../contracts/common.ts';
 
 // Leads by source (F13a, mockup `hbars`): at most five ranked rows, each with its name, its value written out and a
-// thin bar. Bars grow from the inline start, so they mirror in Arabic. The top row is SHARKX Red, the rest neutral.
+// thin bar. Bars grow from the inline start, so they mirror in Arabic. The top row is the Spectrum gradient, the rest Mist at low opacity.
 
 export const MAX_ROWS = 5;
 
@@ -37,7 +37,7 @@ export function RankedBars({
     <ul className="m-0 flex list-none flex-col gap-4 p-0">
       {rows.map((r, i) => {
         const key = r.kind === 'source' ? r.source : 'other';
-        const fill = i === 0 && r.kind === 'source' ? 'bg-sx-red' : 'bg-sx-faint';
+        const fill = i === 0 && r.kind === 'source' ? 'bg-spectrum' : 'bg-role-ink/30';
         return (
           <li key={key} data-rank={key}>
             <div className="flex justify-between gap-3">
@@ -46,7 +46,7 @@ export function RankedBars({
             </div>
             <div
               aria-hidden="true"
-              className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sx-border"
+              className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-role-line"
             >
               <div
                 className={`h-full rounded-full ${fill}`}

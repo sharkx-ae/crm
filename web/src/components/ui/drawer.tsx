@@ -29,14 +29,14 @@ export function Drawer({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-90 animate-sx-fade bg-sx-black/30" />
+        <Dialog.Overlay className="fixed inset-0 z-90 animate-sx-fade bg-role-scrim" />
         <Dialog.Content
           aria-describedby={undefined}
           onOpenAutoFocus={() => focusReturn.remember()}
           onCloseAutoFocus={focusReturn.restore}
-          className="fixed inset-y-0 end-0 z-95 flex w-[min(520px,100%)] animate-sx-slide flex-col bg-sx-paper shadow-sx-md rtl:animate-sx-slide-rtl"
+          className="fixed inset-y-0 end-0 z-95 flex w-[min(520px,100%)] animate-sx-slide flex-col border-s border-role-line bg-role-panel shadow-sx-md rtl:animate-sx-slide-rtl"
         >
-          <header className="flex items-start justify-between gap-3 border-sx-border border-b px-4 pt-4 pb-4 rail:px-6 rail:pt-5">
+          <header className="flex items-start justify-between gap-3 border-role-line border-b px-4 pt-4 pb-4 rail:px-6 rail:pt-5">
             <div className="min-w-0">
               <Dialog.Title className="mb-0.5 font-heading text-xl">{title}</Dialog.Title>
               {subtitle}

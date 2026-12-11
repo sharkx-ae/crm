@@ -6,7 +6,7 @@ export function AuthHeading({ title, children }: { title: string; children?: Rea
     <div>
       <h1 className="font-display text-[28px] leading-tight">{title}</h1>
       {children ? (
-        <div className="mt-1.5 flex flex-col gap-1 text-body text-sx-muted">{children}</div>
+        <div className="mt-1.5 flex flex-col gap-1 text-body text-role-ink-muted">{children}</div>
       ) : null}
     </div>
   );

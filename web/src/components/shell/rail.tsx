@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,6 +8,7 @@ import { Link } from '../../lib/i18n/navigation.ts';
 import { visibleNav } from '../../lib/nav/config.ts';
 import { routePath } from '../../lib/nav/routes.ts';
 import { savedView, saveView } from '../../lib/saved-views.ts';
+import { YanLogo } from '../brand/yan-logo.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useShell } from './shell-context.tsx';
 
@@ -53,32 +53,29 @@ export function Rail({
       id={id}
       data-open={open}
       className={cx(
-        'group/rail fixed inset-y-0 start-0 z-90 flex w-(--side-w) flex-col overflow-hidden border-e border-sx-border bg-sx-paper transition-[width,translate,visibility] duration-150',
+        'group/rail fixed inset-y-0 start-0 z-90 flex w-(--side-w) flex-col overflow-hidden border-e border-role-line bg-role-panel transition-[width,translate,visibility] duration-150',
         // Closed drawer: off screen AND invisible, so its links leave the tab order and the accessibility tree.
         // Visibility is delayed only on close (slide out first); on open it flips at once so focus can move in.
         'invisible -translate-x-full rtl:translate-x-full data-[open=true]:visible data-[open=true]:transition-[width,translate] data-[open=true]:translate-x-0 rtl:data-[open=true]:translate-x-0',
         'desk:visible desk:w-(--rail-w) desk:translate-x-0 rtl:desk:translate-x-0 desk:hover:w-(--side-w) desk:focus-within:w-(--side-w)',
       )}
     >
-      {/* 56px brand row. The collapsed 72px rail shows the 32px icon centred (20 + 32 + 20); the open rail shows the
-          wordmark at 26px high. The wordmark is the official logo with its transparent padding cropped (scripts/trim-logo.mjs),
-          so the letters really are 26px tall and start where the icon did. */}
-      <div className="flex h-(--top-h) flex-none items-center ps-5">
-        <Image
-          src="/brand/icon-red-white-x.png"
-          alt={t('brand.logoAlt')}
+      {/* 72px brand row (decision R3 §7.3: a lockup of at least 96 px wide needs its 2X clear space, about 12 px above and
+          below). The collapsed 72px rail shows the monogram Y centred (20 + 32 + 20); the open rail shows the 104px lockup.
+          Only one of the two is ever displayed: the monogram is never paired with the wordmark. */}
+      <div className="flex h-(--brand-h) flex-none items-center border-role-line border-b ps-5">
+        <YanLogo
+          tone="white"
+          variant="monogram"
           width={32}
-          height={32}
-          className="hidden size-8 rounded-[9px] desk:block desk:group-hover/rail:hidden desk:group-focus-within/rail:hidden"
+          label={t('brand.logoAlt')}
+          className="hidden desk:block desk:group-hover/rail:hidden desk:group-focus-within/rail:hidden"
         />
-        {/* biome-ignore lint/performance/noImgElement: both densities are local files, so the browser picks 1x or 2x itself */}
-        <img
-          src="/brand/logo-red-wordmark-trim.png"
-          srcSet="/brand/logo-red-wordmark-trim.png 1x, /brand/logo-red-wordmark-trim-2x.png 2x"
-          alt={t('brand.logoAlt')}
-          width={147}
-          height={26}
-          className="block h-[26px] w-auto desk:hidden desk:group-hover/rail:block desk:group-focus-within/rail:block"
+        <YanLogo
+          tone="white"
+          width={104}
+          label={t('brand.logoAlt')}
+          className="block desk:hidden desk:group-hover/rail:block desk:group-focus-within/rail:block"
         />
       </div>
       <nav aria-label={t('nav.label')} className="flex-1 overflow-y-auto px-3 pb-4">
@@ -87,7 +84,7 @@ export function Rail({
             {g.labelKey ? (
               <p
                 className={cx(
-                  'mb-1 ps-3 font-label text-label whitespace-nowrap text-sx-muted',
+                  'mb-1 ps-3 font-label text-label whitespace-nowrap text-role-ink-muted',
                   REVEAL,
                 )}
               >
@@ -103,7 +100,7 @@ export function Rail({
                     <Link
                       href={`${href}${views[href] ?? ''}`}
                       aria-current={current ? 'page' : undefined}
-                      className="focus-ring flex h-10 items-center gap-3 rounded-field ps-3 pe-3 font-label whitespace-nowrap text-sx-black no-underline transition-colors duration-150 hover:bg-sx-shell aria-[current=page]:bg-sx-red-soft aria-[current=page]:*:[svg]:text-sx-red"
+                      className="focus-ring flex h-10 items-center gap-3 rounded-field ps-3 pe-3 font-label whitespace-nowrap text-role-ink no-underline transition-colors duration-150 hover:bg-role-hover aria-[current=page]:bg-role-accent-soft aria-[current=page]:*:[svg]:text-role-accent"
                     >
                       <Icon name={item.icon} className="flex-none" />
                       <span className={REVEAL}>{t(item.labelKey)}</span>
@@ -115,6 +112,14 @@ export function Rail({
           </div>
         ))}
       </nav>
+      <p
+        className={cx(
+          'yan-label flex-none whitespace-nowrap px-5 pb-4 text-[11px] text-role-ink-muted',
+          REVEAL,
+        )}
+      >
+        {t('brand.poweredBy')}
+      </p>
     </aside>
   );
 }

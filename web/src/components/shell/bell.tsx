@@ -52,13 +52,13 @@ export function Bell({ projectId }: { projectId: string | null }) {
         <button
           type="button"
           aria-label={unread > 0 ? t('unread', { n: unread }) : t('label')}
-          className="focus-ring relative grid size-10 cursor-pointer place-items-center rounded-field text-sx-black hover:bg-sx-shell"
+          className="focus-ring relative grid size-10 cursor-pointer place-items-center rounded-field text-role-ink hover:bg-role-hover"
         >
           <Icon name="bell" size="lg" />
           {unread > 0 ? (
             <span
               aria-hidden="true"
-              className="absolute top-0.5 end-0 grid h-4 min-w-4 place-items-center rounded-full bg-sx-red px-1 font-label text-[10px] leading-none text-white tabular-nums ring-2 ring-sx-paper"
+              className="absolute top-0.5 end-0 grid h-4 min-w-4 place-items-center rounded-full bg-role-accent px-1 font-label text-[10px] leading-none text-role-on-accent tabular-nums ring-2 ring-role-panel"
             >
               {unread > BADGE_MAX ? `${BADGE_MAX}+` : unread}
             </span>
@@ -75,18 +75,18 @@ export function Bell({ projectId }: { projectId: string | null }) {
           >
             <span
               aria-hidden="true"
-              className={`mt-[7px] size-2 flex-none rounded-full ${item.read ? 'bg-transparent' : 'bg-sx-red'}`}
+              className={`mt-[7px] size-2 flex-none rounded-full ${item.read ? 'bg-transparent' : 'bg-role-accent'}`}
             />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className={item.read ? 'text-sx-muted' : 'font-heading text-sx-black'}>
+              <span className={item.read ? 'text-role-ink-muted' : 'font-heading text-role-ink'}>
                 {item.title}
               </span>
-              <span className="text-label text-sx-muted">{item.projectName}</span>
+              <span className="text-label text-role-ink-muted">{item.projectName}</span>
             </span>
           </div>
         ))
       ) : (
-        <div className="px-2.5 py-[9px] font-label text-sx-muted">{t('empty')}</div>
+        <div className="px-2.5 py-[9px] font-label text-role-ink-muted">{t('empty')}</div>
       )}
       {remaining > 0 ? (
         <MenuItem
@@ -95,7 +95,7 @@ export function Bell({ projectId }: { projectId: string | null }) {
             e.preventDefault();
             setShown((n) => n + STEP);
           }}
-          className="justify-center font-heading text-sx-red"
+          className="justify-center font-heading text-role-accent"
         >
           {t('more', { n: Math.min(STEP, remaining) })}
         </MenuItem>

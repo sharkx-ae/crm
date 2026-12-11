@@ -16,9 +16,9 @@ import { useToast } from '../ui/toast.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
 
 const DOT: Record<UserSummary['status'], string> = {
-  active: 'bg-sx-ok',
-  invited: 'bg-sx-warn',
-  disabled: 'bg-sx-faint',
+  active: 'bg-yan-blue',
+  invited: 'bg-yan-rose',
+  disabled: 'bg-role-ink-faint',
 };
 
 // Fixed column widths: a status word of a different length never moves the other columns.

@@ -81,10 +81,10 @@ function ProblemNote({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded-card border border-sx-bad/30 bg-sx-red-soft px-4 py-3 text-sx-black"
+      className="flex flex-col items-start gap-3 rounded-card border border-role-danger/30 bg-role-accent-soft px-4 py-3 text-role-ink"
     >
       <div className="flex items-start gap-3">
-        <Icon name="alert" className="mt-0.5 flex-none text-sx-bad" />
+        <Icon name="alert" className="mt-0.5 flex-none text-role-danger" />
         <div className="flex min-w-0 flex-col gap-1">
           <p className="font-label">{problem.title}</p>
           <p className="text-label">{problem.detail ?? t('source.error.generic')}</p>
@@ -113,7 +113,7 @@ function ProblemNote({
 
 function Loading({ children }: { children: ReactNode }) {
   return (
-    <p role="status" className="flex items-center gap-2 py-6 text-sx-muted">
+    <p role="status" className="flex items-center gap-2 py-6 text-role-ink-muted">
       <Icon name="refresh" size="sm" className="animate-spin" />
       {children}
     </p>
@@ -123,7 +123,7 @@ function Loading({ children }: { children: ReactNode }) {
 /** Why the primary button is off, in plain words, tied to the button for screen readers. */
 function WhyOff({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} className="text-label text-sx-muted">
+    <p id={id} className="text-label text-role-ink-muted">
       {children}
     </p>
   );
@@ -145,7 +145,7 @@ export function LeadSourceOauth({
   const [signing, setSigning] = useState(false);
   return (
     <div className="flex flex-col items-start gap-3">
-      <p className="text-sx-muted">{t(`source.oauth.${platform}`)}</p>
+      <p className="text-role-ink-muted">{t(`source.oauth.${platform}`)}</p>
       <Button
         variant="primary"
         loading={signing}
@@ -390,14 +390,14 @@ function AccountThenForms({
   if (showPage && !single && pages[0]) {
     return (
       <div className="flex flex-col gap-4">
-        <p className="font-label text-sx-black">{t(w.heading)}</p>
-        <div className="flex min-h-11 items-start gap-3 rounded-card border border-sx-border bg-sx-red-soft px-3 py-2.5 text-sx-black">
+        <p className="font-label text-role-ink">{t(w.heading)}</p>
+        <div className="flex min-h-11 items-start gap-3 rounded-card border border-role-line bg-role-accent-soft px-3 py-2.5 text-role-ink">
           <Icon name="check" className="mt-0.5 flex-none" />
           <span className="min-w-0 break-words">
             <UserText>{pages[0].label}</UserText>
           </span>
         </div>
-        <p className="text-label text-sx-muted">{t('source.pageLocked')}</p>
+        <p className="text-label text-role-ink-muted">{t('source.pageLocked')}</p>
         <div className="flex justify-end">
           <Button variant="primary" onClick={onContinueFromPage}>
             {t('source.continueWithPage')}
@@ -410,9 +410,9 @@ function AccountThenForms({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <p className="font-label text-sx-black">{t(single ? w.heading : 'source.forms')}</p>
+        <p className="font-label text-role-ink">{t(single ? w.heading : 'source.forms')}</p>
         {single || !pages[0] ? null : (
-          <p className="text-label text-sx-muted">
+          <p className="text-label text-role-ink-muted">
             {t.rich(w.from, {
               page: pages[0].label,
               b: (chunks) => <UserText>{chunks}</UserText>,
@@ -421,9 +421,9 @@ function AccountThenForms({
         )}
       </div>
       {list.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-card bg-sx-shell px-4 py-4">
-          <p className="text-sx-black">{t(single ? w.none : w.noForms)}</p>
-          <p className="text-label text-sx-muted">{t(single ? w.noneHint : w.noFormsHint)}</p>
+        <div className="flex flex-col items-start gap-3 rounded-card bg-role-hover px-4 py-4">
+          <p className="text-role-ink">{t(single ? w.none : w.noForms)}</p>
+          <p className="text-label text-role-ink-muted">{t(single ? w.noneHint : w.noFormsHint)}</p>
           <div className="flex flex-wrap items-center gap-3">
             {single && onSignIn ? (
               <Button variant="primary" size="sm" onClick={() => void onSignIn()}>
@@ -439,34 +439,34 @@ function AccountThenForms({
         <div className="flex flex-col gap-2">
           {single ? null : (
             <div className="flex min-h-9 items-center justify-between gap-3">
-              <label className="flex cursor-pointer items-center gap-3 font-label text-sx-black">
+              <label className="flex cursor-pointer items-center gap-3 font-label text-role-ink">
                 <input
                   ref={allBox}
                   type="checkbox"
-                  className="size-4 accent-sx-red"
+                  className="size-4 accent-role-accent"
                   checked={everyPicked}
                   onChange={() => setPicked(everyPicked ? [] : list.map((c) => c.id))}
                 />
                 {t('source.selectAll', { n: list.length })}
               </label>
-              <p aria-live="polite" className="text-label text-sx-muted tabular-nums">
+              <p aria-live="polite" className="text-label text-role-ink-muted tabular-nums">
                 {t('source.selected', { n: picked.length, total: list.length })}
               </p>
             </div>
           )}
-          <ul className="m-0 flex max-h-72 list-none flex-col overflow-y-auto overscroll-contain rounded-card border border-sx-border p-0">
+          <ul className="m-0 flex max-h-72 list-none flex-col overflow-y-auto overscroll-contain rounded-card border border-role-line p-0">
             {list.map((c) => (
-              <li key={c.id} className="border-sx-border border-b last:border-b-0">
+              <li key={c.id} className="border-role-line border-b last:border-b-0">
                 <label
                   className={cx(
-                    'flex min-h-11 cursor-pointer items-start gap-3 px-3 py-2.5 text-sx-black hover:bg-sx-shell',
-                    picked.includes(c.id) && 'bg-sx-red-soft hover:bg-sx-red-soft',
+                    'flex min-h-11 cursor-pointer items-start gap-3 px-3 py-2.5 text-role-ink hover:bg-role-hover',
+                    picked.includes(c.id) && 'bg-role-accent-soft hover:bg-role-accent-soft',
                   )}
                 >
                   <input
                     type={single ? 'radio' : 'checkbox'}
                     name={`${platform}-choice`}
-                    className="mt-0.5 size-4 flex-none accent-sx-red"
+                    className="mt-0.5 size-4 flex-none accent-role-accent"
                     checked={picked.includes(c.id)}
                     // A form already connected stays ticked: this step only adds forms, it never takes one away.
                     disabled={!single && c.saved === true}
@@ -483,7 +483,7 @@ function AccountThenForms({
                   <span className="min-w-0 break-words">
                     <UserText>{c.label}</UserText>
                     {!single && c.saved ? (
-                      <span className="ms-2 text-label text-sx-muted">
+                      <span className="ms-2 text-label text-role-ink-muted">
                         {t('source.alreadyConnected')}
                       </span>
                     ) : null}
@@ -605,9 +605,9 @@ function GoogleSelect({
           placeholder="123-456-7890"
         />
       </Field>
-      <section className="flex flex-col gap-3 rounded-card border border-sx-border bg-sx-page p-4">
-        <p className="font-label text-sx-black">{t('source.google.webhookTitle')}</p>
-        <p className="text-label text-sx-muted">{t('source.google.how')}</p>
+      <section className="flex flex-col gap-3 rounded-card border border-role-line bg-role-page p-4">
+        <p className="font-label text-role-ink">{t('source.google.webhookTitle')}</p>
+        <p className="text-label text-role-ink-muted">{t('source.google.how')}</p>
         {webhookProblem ? (
           <ProblemNote problem={webhookProblem} />
         ) : info ? (
@@ -714,7 +714,7 @@ export function LeadSourceMapping({
   if (forms.length === 0) {
     return (
       <div className="flex flex-col items-start gap-4">
-        <p className="text-sx-muted">{t('source.mapping.none')}</p>
+        <p className="text-role-ink-muted">{t('source.mapping.none')}</p>
         <Button variant="primary" onClick={onDone}>
           {t('wizard.finish')}
         </Button>
@@ -748,9 +748,9 @@ export function LeadSourceMapping({
     <div className="flex flex-col gap-6">
       {forms.map((f, i) => (
         <section key={f.id} className="flex flex-col gap-3">
-          <p className="font-label text-sx-black">
+          <p className="font-label text-role-ink">
             {forms.length > 1 ? (
-              <span className="me-2 text-sx-muted tabular-nums">
+              <span className="me-2 text-role-ink-muted tabular-nums">
                 {t('source.mapping.formOf', { n: i + 1, total: forms.length })}
               </span>
             ) : null}

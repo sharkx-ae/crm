@@ -70,7 +70,7 @@ export function WaNumberList({
                     <Chip tone={PILL[n.health]}>{t(`health.${n.health}`)}</Chip>
                   )}
                   {n.healthReason ? (
-                    <p className="text-start text-label text-sx-muted">
+                    <p className="text-start text-label text-role-ink-muted">
                       {t(`healthReason.${n.healthReason}`)}
                     </p>
                   ) : null}
@@ -87,7 +87,7 @@ export function WaNumberList({
         </tbody>
       </Table>
       {numbers.some((n) => n.needsReconnect) ? (
-        <p className="px-4 py-3 text-start text-label text-sx-muted">{t('reconnectHint')}</p>
+        <p className="px-4 py-3 text-start text-label text-role-ink-muted">{t('reconnectHint')}</p>
       ) : null}
     </Card>
   );

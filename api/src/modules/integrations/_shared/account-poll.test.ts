@@ -1,6 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { linkedinPack } from '../../../../tests/fixtures/linkedin/contract.ts';
-import { snapchatPack } from '../../../../tests/fixtures/snapchat/contract.ts';
 import { rawClient, seedWorld, type World } from '../../../../tests/helpers/db.ts';
 import type { PolledPack } from '../../../../tests/helpers/polled-pack.ts';
 import {
@@ -19,10 +18,11 @@ import { adapterByPlatform } from '../hub/registry.ts';
 import { OAUTH_REF, openSecret, sealSecret } from './account-forms.ts';
 import { MAX_BACKFILL_MS, POLL_OVERLAP_MS, readCursor } from './poll.ts';
 
-// F9b T5: leads from LinkedIn and Snapchat by poll, on docs-shape fixtures: idempotent replays, only connected forms, the
-// stored cursor and the backfill after a gap, one form failing without stopping the others, a refused token, and the
-// seeded awaiting row. Real database and RLS; the network is stubbed.
-const packs: PolledPack[] = [linkedinPack, snapchatPack];
+// F9b T5: LinkedIn leads by poll, on docs-shape fixtures: idempotent replays, only connected forms, the stored cursor
+// and the backfill after a gap, one form failing without stopping the others, a refused token, and the seeded awaiting
+// row. Snapchat has no list-leads call (its leads arrive by webhook) and is not in this suite. Real database and RLS;
+// the network is stubbed.
+const packs: PolledPack[] = [linkedinPack];
 const raw = rawClient();
 let w: World;
 let session: ResolvedSession;
@@ -32,12 +32,10 @@ beforeAll(async () => {
   w = await seedWorld();
   session = superSession(w);
   await raw.query(
-    `delete from integrations where platform in ('linkedin', 'snapchat') and project_id in ($1, $2)`,
+    `delete from integrations where platform = 'linkedin' and project_id in ($1, $2)`,
     [w.a.projectId, w.b.projectId],
   );
-  await raw.query(
-    `delete from lead_forms where external_form_id like 'linkedin:%' or external_form_id like 'snapchat:%'`,
-  );
+  await raw.query(`delete from lead_forms where external_form_id like 'linkedin:%'`);
 });
 afterEach(() => {
   for (const p of packs) p.resetNetwork();
@@ -310,6 +308,22 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
         expect(await leadIds()).toHaveLength(3);
       },
     );
+
+    it('a retired API version marks the card broken and stops; it is not polled again until reconnected', async () => {
+      pack.stub({
+        leads: () =>
+          new Response(JSON.stringify({ code: 'NONEXISTENT_VERSION', message: 'gone' }), {
+            status: 426,
+          }),
+      });
+      const out = await run();
+      expect(out.note).toBe('linkedin_version:1');
+      expect(await row()).toMatchObject({ status: 'broken', note: 'linkedin_version' });
+      expect(await cursor()).toBeNull();
+      pack.stub();
+      expect(await run()).toEqual({ ingested: 0, note: 'not_connected' });
+      expect(pack.seen()).toHaveLength(0);
+    });
 
     it('a refused token marks the connection broken (Reconnect) and stops; it is not polled again until reconnected', async () => {
       pack.stub({ leads: () => pack.fail.auth() });

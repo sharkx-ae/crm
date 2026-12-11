@@ -234,9 +234,9 @@ describe('hub card buttons and unfinished connects', () => {
     expect(buttonFor(integrations.platform.google).textContent).toBe(integrations.hub.connect);
   });
 
-  it('every Connect button is the same red; Change and Add new are outlined', () => {
+  it('every Connect button is the Spectrum primary; Change and Add new are outlined', () => {
     show();
-    const red = (name: string) => buttonFor(name).className.includes('bg-sx-red');
+    const red = (name: string) => buttonFor(name).className.includes('bg-spectrum');
     expect(red(integrations.platform.google)).toBe(true);
     expect(red(integrations.platform.csv)).toBe(true);
     expect(red(integrations.platform.meta)).toBe(false);
@@ -275,7 +275,7 @@ describe('hub card buttons and unfinished connects', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.continue);
-    expect(buttonFor(integrations.platform.meta).className).toContain('bg-sx-red');
+    expect(buttonFor(integrations.platform.meta).className).toContain('bg-spectrum');
     expect(screen.getByText(integrations.hub.unfinished)).toBeTruthy();
     expect(disconnectButtonFor(integrations.platform.meta)).not.toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(buttonFor(integrations.platform.meta)));
@@ -472,7 +472,7 @@ describe('TikTok card (F9a)', () => {
     );
     const button = within(item).getByRole('button') as HTMLButtonElement;
     expect(button.disabled).toBe(false);
-    expect(button.className).toContain('bg-sx-red');
+    expect(button.className).toContain('bg-spectrum');
   });
 
   it('a connected TikTok says Change, like Meta and Google', () => {
@@ -542,10 +542,10 @@ describe('TikTok card (F9a)', () => {
         status: 'needs_attention',
         connectEnabled: true,
         reasonKey: null,
-        note: 'expires_in_3_days',
+        note: 'some_code_without_words',
       }),
     ]);
-    expect(screen.queryByText(/expires_in_3_days/)).toBeNull();
+    expect(screen.queryByText(/some_code_without_words/)).toBeNull();
   });
 });
 
@@ -590,6 +590,11 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     if (!item) throw new Error(`missing card for ${platform}`);
     return item;
   };
+  const primary = (item: ParentNode) => {
+    const button = item.querySelector<HTMLButtonElement>(`[data-hub-primary="${platform}"]`);
+    if (!button) throw new Error(`missing primary button for ${platform}`);
+    return button;
+  };
 
   it('without credentials: Awaiting access with Connect off and its reason, not "Coming soon"', () => {
     showCards([polled({})]);
@@ -611,7 +616,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     );
     const button = within(item).getByRole('button') as HTMLButtonElement;
     expect(button.disabled).toBe(false);
-    expect(button.className).toContain('bg-sx-red');
+    expect(button.className).toContain('bg-spectrum');
   });
 
   it('a connected one says Change and shows its ad account, like Meta, Google and TikTok', () => {
@@ -625,7 +630,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
       }),
     ]);
     const item = itemOf();
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.change);
+    expect(primary(item).textContent).toBe(integrations.hub.change);
     expect(within(item).getByText('Falcon Properties')).toBeTruthy();
   });
 
@@ -640,7 +645,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const item = itemOf();
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.continue);
+    expect(primary(item).textContent).toBe(integrations.hub.continue);
     expect(within(item).getByText(integrations.hub.unfinished)).toBeTruthy();
   });
 
@@ -660,6 +665,68 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
         integrations.note[`${platform}_access` as 'linkedin_access' | 'snapchat_access'],
       ),
     ).toBeTruthy();
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
+    expect(primary(item).textContent).toBe(integrations.hub.reconnect);
+  });
+
+  it.each([
+    [7, 'expires_in_7_days'],
+    [3, 'expires_in_3_days'],
+    [1, 'expires_in_1_days'],
+  ] as const)('%s days before the sign-in ends it says so and offers Reconnect', (_d, note) => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'needs_attention',
+        connectEnabled: true,
+        reasonKey: null,
+        note,
+      }),
+    ]);
+    const item = itemOf();
+    expect(within(item).getByText(integrations.note[note])).toBeTruthy();
+    expect(primary(item).textContent).toBe(integrations.hub.reconnect);
+  });
+
+  it('an expired sign-in says so and offers Reconnect', () => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'broken',
+        connectEnabled: true,
+        reasonKey: null,
+        note: 'token_expired',
+      }),
+    ]);
+    const item = itemOf();
+    expect(within(item).getByText(integrations.note.token_expired)).toBeTruthy();
+    expect(primary(item).textContent).toBe(integrations.hub.reconnect);
+  });
+
+  it.runIf(platform === 'linkedin')('a retired API version says so and offers Reconnect', () => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'broken',
+        connectEnabled: true,
+        reasonKey: null,
+        note: 'linkedin_version',
+      }),
+    ]);
+    const item = itemOf();
+    expect(within(item).getByText(integrations.note.linkedin_version)).toBeTruthy();
+    expect(primary(item).textContent).toBe(integrations.hub.reconnect);
+  });
+
+  it.runIf(platform === 'snapchat')('says when a chosen form has no lead webhook', () => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'needs_attention',
+        connectEnabled: true,
+        reasonKey: null,
+        note: 'snapchat_webhook_missing',
+      }),
+    ]);
+    expect(within(itemOf()).getByText(integrations.note.snapchat_webhook_missing)).toBeTruthy();
   });
 });

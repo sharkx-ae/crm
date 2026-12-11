@@ -11,5 +11,5 @@ export const schema = z.object({
 export const render = (_locale: Locale, d: z.infer<typeof schema>): Rendered =>
   frame(`No reply yet: ${d.clientName}`, 'A lead is waiting for a reply', {
     paragraphs: [`A lead for ${d.clientName} has had no reply inside the reply window.`],
-    button: { label: 'Open in SharkX', url: d.link },
+    button: { label: 'Open in YAN CRM', url: d.link },
   });

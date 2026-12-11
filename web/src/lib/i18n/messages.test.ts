@@ -54,6 +54,23 @@ describe('message catalogs', () => {
     }
   });
 
+  it('follows the YAN CRM voice and product-name rules (R3 §7.5 and §12)', () => {
+    // Only the legal bridging sentences may name SHARKX CRM as how the portal appears on the ad platforms.
+    const bridgingKeys = new Set([
+      'legal.privacy.sections.who.p4',
+      'legal.terms.sections.agreement.p3',
+      'legal.home.connections.p',
+    ]);
+    const banned = /\b(synergies|next-gen|ultimate|omnichannel|all-in-one)\b|360°/i;
+    for (const [key, text] of allEnglish()) {
+      expect(text, key).not.toContain('!');
+      expect(text, key).not.toMatch(banned);
+      if (!bridgingKeys.has(key)) {
+        expect(text, key).not.toMatch(/\b(SHARKX|SharkX) CRM\b/);
+      }
+    }
+  });
+
   it('only translates keys that exist in English', () => {
     for (const locale of routing.locales.filter((l) => l !== 'en')) {
       for (const f of readdirSync(join('messages', locale))) {

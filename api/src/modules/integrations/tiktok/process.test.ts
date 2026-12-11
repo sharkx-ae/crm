@@ -14,7 +14,7 @@ import { leads } from '../../leads/schema.ts';
 import { webhookEvents } from '../../webhooks/schema.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { runPoll, sweepPolls } from '../hub/poll.ts';
-import { PATHS, setTiktokFetch } from './api.ts';
+import { PATHS, setTiktokFetch, TiktokError } from './api.ts';
 import { tiktokAdapter } from './index.ts';
 import { receivedAtOf, tiktokPoll, tiktokProcessEvent } from './process.ts';
 import { tiktokCallback, tiktokSaveChoices, tiktokStart } from './service.ts';
@@ -25,6 +25,30 @@ const dir = join(import.meta.dirname, '../../../../tests/fixtures/tiktok');
 const fixture = <T = unknown>(name: string): T =>
   JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as T;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+const csv = (body: string) =>
+  new Response(body, { status: 200, headers: { 'content-type': 'text/csv' } });
+/** A download file in the documented column layout. `at` is the lead's created_time. */
+const leadFile = (
+  rows: { id: string; at: Date; name?: string; email?: string; phone?: string }[],
+) => {
+  const header =
+    'lead id,created_time,ad_id,ad_name,adgroup_id,adgroup_name,campaign_id,campaign_name,form_id,form_name,Full name,Email,Phone number';
+  const stamp = (at: Date) => `${at.toISOString().slice(0, 19).replace('T', ' ')}(UTC+00:00)`;
+  const line = (r: { id: string; at: Date; name?: string; email?: string; phone?: string }) =>
+    `${r.id},${stamp(r.at)},7500000000000000001,,0,,7400000000000000001,Botox Nov,${FORM},Botox,${r.name ?? 'Layla Mansour'},${r.email ?? 'layla@example.test'},${r.phone ?? '+971501112233'}`;
+  return [header, ...rows.map(line)].join('\n');
+};
+const freshFile = () =>
+  leadFile([
+    { id: LEAD1, at: new Date(Date.now() - 60_000) },
+    {
+      id: LEAD2,
+      at: new Date(Date.now() - 60_000),
+      name: 'Test Lead',
+      email: 'test@example.test',
+      phone: '+971500000000',
+    },
+  ]);
 
 const ADV = '7100000000000000001';
 const FORM = '7200000000000000001';
@@ -80,9 +104,14 @@ function stub(over: Answers = {}) {
       if (id === LEAD2) lead.data.lead.is_test = true;
       return json(200, lead);
     }
-    if (path === PATHS.leadTask && method === 'POST') return json(200, fixture('lead-task-create'));
-    if (path === PATHS.leadTask) return json(200, fixture('lead-task-status'));
-    if (path === PATHS.leadTaskDownload) return json(200, fixture('lead-download'));
+    if (path === PATHS.leadTask && method === 'POST') {
+      const body =
+        typeof init.body === 'string' ? (JSON.parse(init.body) as { task_id?: unknown }) : {};
+      return typeof body.task_id === 'string'
+        ? json(200, fixture('lead-task-status'))
+        : json(200, fixture('lead-task-create'));
+    }
+    if (path === PATHS.leadTaskDownload) return csv(freshFile());
     return json(404, {});
   });
 }
@@ -150,6 +179,11 @@ beforeAll(async () => {
   expect((await tiktokCallback(cfg, session, { code: 'C', state }, log)).connected).toBe(true);
   await tiktokSaveChoices(session, project(), [ADV], cfg);
   await tiktokSaveChoices(session, project(), [FORM], cfg);
+  // Older than the 48-hour window, so a lead from the last minute is inside it.
+  await raw.query(`update integrations set created_at = $2 where id = $1`, [
+    integrationId,
+    new Date(Date.now() - 30 * 86_400_000),
+  ]);
 });
 afterEach(() => setTiktokFetch(undefined));
 afterAll(async () => {
@@ -242,8 +276,8 @@ describe('F9a TikTok: webhook delivery', () => {
     await expect(tiktokProcessEvent(event(hook()), cfg, log)).rejects.toThrow();
   });
 
-  it('a documented entry is stored from its answers when the lead-by-id call is refused', async () => {
-    stub({ [`GET ${PATHS.leadGet}`]: () => json(200, { code: 50001, message: 'not found' }) });
+  it('answers in the webhook body never become a lead when the lead read is refused', async () => {
+    stub({ [`GET ${PATHS.leadGet}`]: () => json(200, { code: 40007, message: 'gone' }) });
     await wipeLeads();
     const out = await tiktokProcessEvent(
       event({
@@ -253,12 +287,10 @@ describe('F9a TikTok: webhook delivery', () => {
             id: LEAD1,
             page_id: FORM,
             campaign_name: 'Botox Nov',
-            ad_id: '7500000000000000001',
-            create_time: 1795860000,
             changes: [
-              { field: 'Full name', value: 'Layla Mansour' },
-              { field: 'Email', value: 'layla@example.test' },
-              { field: 'Phone number', value: '+971501112233' },
+              { field: 'Full name', value: 'FORGED NAME' },
+              { field: 'Email', value: 'forged@example.test' },
+              { field: 'Phone number', value: '+971500000001' },
             ],
           },
         ],
@@ -266,25 +298,34 @@ describe('F9a TikTok: webhook delivery', () => {
       cfg,
       log,
     );
-    expect(out).toEqual({ note: null });
-    const [lead] = await leadsOf(LEAD1);
-    expect(lead).toMatchObject({
-      source: 'tiktok',
-      formId: `tiktok:${FORM}`,
-      campaign: 'Botox Nov',
-    });
-    const contact = await raw.query('select name, phone_e164, email from contacts where id = $1', [
-      lead?.contactId,
-    ]);
-    expect(contact.rows[0]).toEqual({
-      name: 'Layla Mansour',
-      phone_e164: '+971501112233',
-      email: 'layla@example.test',
-    });
+    expect(out).toEqual({ note: 'lead_gone:1' });
+    expect(await allTiktokLeads()).toBe(0);
+  });
+
+  it('a service error is retried and still does not take answers from the body', async () => {
+    stub({ [`GET ${PATHS.leadGet}`]: () => json(200, { code: 50000, message: 'down' }) });
+    await wipeLeads();
+    await expect(
+      tiktokProcessEvent(
+        event({
+          object: 1,
+          entry: [
+            {
+              id: LEAD1,
+              page_id: FORM,
+              changes: [{ field: 'Full name', value: 'FORGED NAME' }],
+            },
+          ],
+        }),
+        cfg,
+        log,
+      ),
+    ).rejects.toBeInstanceOf(TiktokError);
+    expect(await allTiktokLeads()).toBe(0);
   });
 
   it('a lead that is gone is skipped as lead_gone; a missing permission as leads_permission', async () => {
-    stub({ [`GET ${PATHS.leadGet}`]: () => json(200, { code: 50001, message: 'not found' }) });
+    stub({ [`GET ${PATHS.leadGet}`]: () => json(200, { code: 40007, message: 'gone' }) });
     expect(await tiktokProcessEvent(event(hook()), cfg, log)).toEqual({ note: 'lead_gone:1' });
     stub({ [`GET ${PATHS.leadGet}`]: () => json(200, fixture('error-permission')) });
     expect(await tiktokProcessEvent(event(hook()), cfg, log)).toEqual({
@@ -305,7 +346,7 @@ describe('F9a TikTok: webhook delivery', () => {
         let n = 0;
         return () => {
           n += 1;
-          return n === 1 ? json(200, { code: 50001 }) : json(200, fixture('lead'));
+          return n === 1 ? json(200, { code: 40007 }) : json(200, fixture('lead'));
         };
       })(),
     });
@@ -347,18 +388,25 @@ describe('F9a TikTok: webhook delivery', () => {
 });
 
 describe('F9a TikTok: poll', () => {
-  it('downloads through the export task and ingests each lead (a test lead is is_test)', async () => {
+  it('downloads through the export task and ingests each lead (the CSV sample has no is_test)', async () => {
     stub();
     await wipeLeads();
     const out = await tiktokPoll(project(), integrationId, cfg, log);
     expect(out).toEqual({ ingested: 2, note: null });
     expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual([
       `POST ${PATHS.leadTask}`,
-      `GET ${PATHS.leadTask}`,
+      `POST ${PATHS.leadTask}`,
       `GET ${PATHS.leadTaskDownload}`,
     ]);
-    expect((await leadsOf(LEAD1))[0]).toMatchObject({ source: 'tiktok', isTest: false });
-    expect((await leadsOf(LEAD2))[0]?.isTest).toBe(true);
+    expect((await leadsOf(LEAD1))[0]).toMatchObject({
+      source: 'tiktok',
+      isTest: false,
+      campaign: 'Botox Nov',
+    });
+    expect((await leadsOf(LEAD2))[0]?.isTest).toBe(false);
+    const [lead] = await leadsOf(LEAD1);
+    const contact = await raw.query('select name from contacts where id = $1', [lead?.contactId]);
+    expect(contact.rows[0]?.name).toBe('Layla Mansour');
   });
 
   it('polling again is idempotent: nothing new, still one lead each', async () => {
@@ -401,19 +449,56 @@ describe('F9a TikTok: poll', () => {
     expect(await allTiktokLeads()).toBe(2);
   });
 
-  it('asks for the last 48 hours, never before the connection existed', async () => {
-    stub();
-    const created = (await row())?.created_at as Date;
-    await tiktokPoll(project(), integrationId, cfg, log, new Date(created.getTime() + 3_600_000));
-    const young = JSON.parse(seen.find((s) => s.method === 'POST')?.body ?? '{}');
-    expect(young.start_time).toBe(created.toISOString());
+  it('keeps leads from the last 48 hours and not before the connection; the task has no time filter', async () => {
+    const now = new Date();
+    await raw.query(`update integrations set created_at = $2 where id = $1`, [
+      integrationId,
+      new Date(now.getTime() - 3_600_000),
+    ]);
+    stub({
+      [`GET ${PATHS.leadTaskDownload}`]: () =>
+        csv(
+          leadFile([
+            { id: LEAD1, at: new Date(now.getTime() - 30 * 60_000) },
+            { id: LEAD2, at: new Date(now.getTime() - 2 * 3_600_000) },
+          ]),
+        ),
+    });
+    await wipeLeads();
+    expect(await tiktokPoll(project(), integrationId, cfg, log, now)).toEqual({
+      ingested: 1,
+      note: null,
+    });
+    expect(await leadsOf(LEAD1)).toHaveLength(1);
+    expect(await leadsOf(LEAD2)).toHaveLength(0);
+    const body = JSON.parse(seen.find((s) => s.method === 'POST')?.body ?? '{}');
+    expect(body).toEqual({ advertiser_id: ADV, page_id: FORM });
 
-    stub();
-    const later = new Date(created.getTime() + 10 * 86_400_000);
-    await tiktokPoll(project(), integrationId, cfg, log, later);
-    const old = JSON.parse(seen.find((s) => s.method === 'POST')?.body ?? '{}');
-    expect(old.start_time).toBe(new Date(later.getTime() - 48 * 3_600_000).toISOString());
-    expect(old.end_time).toBe(later.toISOString());
+    const later = new Date(now.getTime() + 10 * 86_400_000);
+    await raw.query(`update integrations set created_at = $2 where id = $1`, [
+      integrationId,
+      new Date(later.getTime() - 30 * 86_400_000),
+    ]);
+    stub({
+      [`GET ${PATHS.leadTaskDownload}`]: () =>
+        csv(
+          leadFile([
+            { id: LEAD1, at: new Date(later.getTime() - 3_600_000) },
+            { id: LEAD2, at: new Date(later.getTime() - 49 * 3_600_000) },
+          ]),
+        ),
+    });
+    await wipeLeads();
+    expect(await tiktokPoll(project(), integrationId, cfg, log, later)).toEqual({
+      ingested: 1,
+      note: null,
+    });
+    expect(await leadsOf(LEAD1)).toHaveLength(1);
+    expect(await leadsOf(LEAD2)).toHaveLength(0);
+    await raw.query(`update integrations set created_at = $2 where id = $1`, [
+      integrationId,
+      new Date(Date.now() - 30 * 86_400_000),
+    ]);
   });
 
   it('TikTok down, or an export that never finishes, throws so the job is retried', async () => {
@@ -549,6 +634,7 @@ describe('F9a TikTok: times and secrets', () => {
     expect(receivedAtOf(1795860000000, now)).toBe('2026-11-28T10:00:00.000Z');
     expect(receivedAtOf('1795860000', now)).toBe('2026-11-28T10:00:00.000Z');
     expect(receivedAtOf('2026-11-28 10:00:00', now)).toBe('2026-11-28T10:00:00.000Z');
+    expect(receivedAtOf('2020-06-24 12:18:11(UTC+00:00)', now)).toBe('2020-06-24T12:18:11.000Z');
     expect(receivedAtOf('2026-11-28T12:00:00+02:00', now)).toBe('2026-11-28T10:00:00.000Z');
     expect(receivedAtOf('nonsense', now)).toBe(now.toISOString());
     expect(receivedAtOf(null, now)).toBe(now.toISOString());

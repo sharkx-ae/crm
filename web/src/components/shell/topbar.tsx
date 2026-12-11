@@ -47,7 +47,7 @@ export function LanguageMenu() {
           type="button"
           aria-label={t('label')}
           aria-busy={pending || undefined}
-          className="focus-ring flex h-10 flex-none cursor-pointer items-center gap-1.5 rounded-field ps-2.5 pe-2.5 font-label text-sx-black transition-colors duration-150 hover:bg-sx-shell"
+          className="focus-ring flex h-10 flex-none cursor-pointer items-center gap-1.5 rounded-field ps-2.5 pe-2.5 font-label text-role-ink transition-colors duration-150 hover:bg-role-hover"
         >
           <Icon name="globe" />
           {/* The language name from 900px up; under it the short code (EN, AR, FR), so the 360px bar keeps room for the client. */}
@@ -67,7 +67,7 @@ export function LanguageMenu() {
           onSelect={() => choose(l)}
         >
           <span className="flex-1">{t(l)}</span>
-          {l === active ? <Icon name="check" size="sm" className="text-sx-red" /> : null}
+          {l === active ? <Icon name="check" size="sm" className="text-role-accent" /> : null}
         </MenuItem>
       ))}
     </Menu>
@@ -84,10 +84,10 @@ export function MeBlock() {
     <div className="flex flex-none items-center gap-2.5">
       <Avatar name={me.name} />
       <div className="hidden min-w-0 leading-tight wide:block">
-        <p className="truncate font-label text-sx-black">
+        <p className="truncate font-label text-role-ink">
           <UserText>{me.name}</UserText>
         </p>
-        <p className="truncate text-label text-sx-muted">{tRole(me.role)}</p>
+        <p className="truncate text-label text-role-ink-muted">{tRole(me.role)}</p>
       </div>
       <IconButton
         icon="out"
@@ -118,7 +118,7 @@ export function Topbar({
   const t = useTranslations('shell.menu');
   const { me } = useShell();
   return (
-    <header className="sticky top-0 z-80 flex h-(--top-h) items-center gap-2 border-b border-sx-border bg-sx-paper ps-3 pe-3 rail:ps-6 rail:pe-6">
+    <header className="sticky top-0 z-80 flex h-(--top-h) items-center gap-2 border-b border-role-line bg-role-panel ps-3 pe-3 rail:ps-6 rail:pe-6">
       <IconButton
         id={`${railId}-toggle`}
         icon="menu"

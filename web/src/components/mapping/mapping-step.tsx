@@ -26,7 +26,7 @@ export function MappingStep({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sx-muted">{t('help')}</p>
+      <p className="text-role-ink-muted">{t('help')}</p>
       <Table aria-label={t('label')}>
         <thead>
           <tr>
@@ -38,11 +38,11 @@ export function MappingStep({
           {questions.map((q) => (
             <tr key={q.key}>
               <Td>
-                <p className="font-label text-sx-black">
+                <p className="font-label text-role-ink">
                   <UserText>{q.key}</UserText>
                 </p>
                 {q.sample ? (
-                  <p className="text-label text-sx-muted">
+                  <p className="text-label text-role-ink-muted">
                     {t.rich('sample', {
                       answer: q.sample,
                       a: (chunks) => <UserText>{chunks}</UserText>,

@@ -100,7 +100,7 @@ export function LeadsTable({
                 <Link
                   href={href}
                   aria-label={t('open', { name })}
-                  className="flex min-w-0 flex-col leading-snug text-sx-black no-underline"
+                  className="flex min-w-0 flex-col leading-snug text-role-ink no-underline"
                 >
                   <span
                     title={name}
@@ -115,7 +115,7 @@ export function LeadsTable({
                     )}
                   </span>
                   {r.name && r.phoneDisplay ? (
-                    <Phone className="text-label text-sx-muted">{r.phoneDisplay}</Phone>
+                    <Phone className="text-label text-role-ink-muted">{r.phoneDisplay}</Phone>
                   ) : null}
                 </Link>
               </Td>
@@ -135,7 +135,7 @@ export function LeadsTable({
                   {'ownerName' in r && r.ownerName ? (
                     <UserText>{r.ownerName}</UserText>
                   ) : (
-                    <span className="text-sx-muted">{t('toolbar.unassigned')}</span>
+                    <span className="text-role-ink-muted">{t('toolbar.unassigned')}</span>
                   )}
                 </Td>
               ) : null}

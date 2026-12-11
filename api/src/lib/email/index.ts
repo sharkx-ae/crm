@@ -3,6 +3,7 @@ import type { EmailTemplate } from '../../contracts/jobs.ts';
 import { getEmailEnv } from '../env.ts';
 import { AppError } from '../errors/index.ts';
 import { renderTemplate } from './templates/index.ts';
+import { withAssetBase } from './templates/layout.ts';
 import { type EmailTransport, fileTransport, resendTransport } from './transports.ts';
 
 export type { EmailTransport } from './transports.ts';
@@ -10,7 +11,7 @@ export { fileTransport, memoryTransport, resendTransport } from './transports.ts
 
 type EmailEnv = { APP_ENV: string; RESEND_API_KEY?: string; EMAIL_FROM?: string };
 
-const LOCAL_FROM = 'SharkX CRM <no-reply@sharkx.local>';
+const LOCAL_FROM = 'YAN CRM <no-reply@sharkx.local>';
 
 /** Resend when a key is set; otherwise files, which is only allowed locally (env validation requires a key elsewhere). */
 export function pickTransport(env: EmailEnv): EmailTransport {
@@ -35,8 +36,11 @@ export async function sendEmail(msg: {
   locale: Locale;
   data: unknown;
 }): Promise<void> {
-  const rendered = renderTemplate(msg.template, msg.locale, msg.data);
   const env = getEmailEnv();
+  // The hosted lockup comes from the web app (APP_URL); without it the header shows the name as text.
+  const rendered = withAssetBase(env.APP_URL, () =>
+    renderTemplate(msg.template, msg.locale, msg.data),
+  );
   try {
     const transport = override ?? pickTransport(env);
     await transport.send({

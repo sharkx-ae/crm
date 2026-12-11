@@ -69,14 +69,14 @@ export function InboxBanners({
   const showFix = unhealthy.some((n) => n.needsReconnect || n.health !== 'connected');
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-btn bg-sx-red-soft px-4 py-3">
-      <div className="min-w-0 text-start text-body text-sx-black">
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-btn bg-role-accent-soft px-4 py-3">
+      <div className="min-w-0 text-start text-body text-role-ink">
         {lines.slice(0, MAX_SHOWN).map((line) => (
           <p key={line} className="font-heading">
             {line}
           </p>
         ))}
-        {overflow > 0 ? <p className="text-sx-muted">{t('more', { n: overflow })}</p> : null}
+        {overflow > 0 ? <p className="text-role-ink-muted">{t('more', { n: overflow })}</p> : null}
       </div>
       {showFix ? (
         <Button size="sm" asChild>
@@ -99,8 +99,8 @@ export function ThreadNumberBanner({
   const tWa = useTranslations('integrations.whatsapp');
   if (!number || (number.health === 'connected' && !number.needsReconnect)) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-sx-border border-b bg-sx-page px-4 py-2">
-      <p className="text-start text-label text-sx-muted">{t('thread')}</p>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-role-line border-b bg-role-page px-4 py-2">
+      <p className="text-start text-label text-role-ink-muted">{t('thread')}</p>
       {number.needsReconnect ? (
         <Button size="sm" asChild>
           <Link href={routePath('integrations', projectId)}>{tWa('reconnect')}</Link>

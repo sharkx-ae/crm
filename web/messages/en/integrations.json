@@ -78,7 +78,7 @@
       "no_number": "We could not find that number on the WhatsApp Business app. Check that it is active in the app, then try again.",
       "subscribe_failed": "Meta did not accept the connection. Try again in a few minutes.",
       "graph_unavailable": "WhatsApp (Meta) is not answering right now. Try again in a few minutes.",
-      "number_taken": "This number is already connected to another client in SharkX. Disconnect it there first.",
+      "number_taken": "This number is already connected to another client in YAN CRM. Disconnect it there first.",
       "generic": "WhatsApp could not finish the connection. Try again in a few minutes."
     }
   },
@@ -108,10 +108,10 @@
     "button": "Disconnect",
     "title": "Disconnect {platform}?",
     "removesTitle": "This removes",
-    "removes": "The saved access to the client's Facebook Page, and the lead forms you chose.",
+    "removes": "The saved access for this connection, and the lead forms you chose.",
     "staysTitle": "This stays",
     "stays": "Every lead and contact you already received. Nothing is deleted from the CRM.",
-    "after": "New leads from that Page stop arriving here. You can connect again any time.",
+    "after": "New leads from that connection stop arriving here. You can connect again any time.",
     "cancel": "Cancel",
     "confirm": "Disconnect",
     "working": "Disconnecting…",
@@ -157,10 +157,11 @@
     "tiktok_unavailable": "TikTok is not responding right now. Nothing was changed. Try again in a minute.",
     "leads_permission_missing": "TikTok has not given SharkX permission to read leads for this ad account. Ask the person who owns the ad account to allow it, then try again.",
     "linkedin_account_missing": "Your LinkedIn account did not share any ad account. Sign in with a user who has access to the client's LinkedIn ad account.",
-    "linkedin_permission_missing": "LinkedIn has not given SharkX permission to read lead gen forms for this ad account. Ask the ad account's admin to give you lead gen access, then try again.",
+    "linkedin_permission_missing": "LinkedIn has not given SharkX permission to read lead gen forms for this ad account. The person who signs in needs a role on the ad account and on the company page linked to it (for example Lead Gen Forms Manager), and the app must be approved for Lead Sync. Ask the ad account's admin, then try again.",
     "linkedin_unavailable": "LinkedIn is not responding right now. Nothing was changed. Try again in a minute.",
     "snapchat_org_admin_missing": "Snapchat shows no ad account for this user. Sign in as an Organization Admin of the client's Snapchat ad account.",
-    "snapchat_unavailable": "Snapchat is not responding right now. Nothing was changed. Try again in a minute."
+    "snapchat_unavailable": "Snapchat is not responding right now. Nothing was changed. Try again in a minute.",
+    "snapchat_webhook_taken": "That form already sends its leads to another address. Remove that webhook in Snapchat Ads Manager, then save the form here again."
   },
   "connections": {
     "needs": "Needs attention",
@@ -274,7 +275,7 @@
       "expired": "This sign-in has expired. Continue to start a fresh one.",
       "tiktok": "Sign in with the TikTok account that manages the client's TikTok ad account. SharkX only reads the leads of the forms you choose.",
       "linkedin": "Sign in with the LinkedIn account that manages the client's LinkedIn ad account. SharkX only reads the leads of the forms you choose, and new leads arrive about every 15 minutes.",
-      "snapchat": "Sign in with the Snapchat account that is an Organization Admin of the client's Snapchat ad account. SharkX only reads the leads of the forms you choose, and new leads arrive about every 15 minutes."
+      "snapchat": "Sign in with the Snapchat account that is an Organization Admin of the client's Snapchat ad account. Saving a chosen form registers that form's lead-delivery webhook, and a new lead arrives as soon as the form is submitted."
     },
     "google": {
       "customer": "Google Ads customer ID",
@@ -384,10 +385,20 @@
     }
   },
   "note": {
+    "expires_in_7_days": "The sign-in ends in 7 days. Select Reconnect to renew it.",
+    "expires_in_6_days": "The sign-in ends in 6 days. Select Reconnect to renew it.",
+    "expires_in_5_days": "The sign-in ends in 5 days. Select Reconnect to renew it.",
+    "expires_in_4_days": "The sign-in ends in 4 days. Select Reconnect to renew it.",
+    "expires_in_3_days": "The sign-in ends in 3 days. Select Reconnect to renew it.",
+    "expires_in_2_days": "The sign-in ends in 2 days. Select Reconnect to renew it.",
+    "expires_in_1_days": "The sign-in ends within a day. Select Reconnect to renew it.",
+    "token_expired": "This sign-in has ended. Select Reconnect to sign in again.",
     "webhook_off": "TikTok did not accept the live lead link, so new leads arrive every 15 minutes instead of at once.",
     "tiktok_access": "TikTok no longer accepts this connection. Select Reconnect to sign in again.",
     "linkedin_access": "LinkedIn no longer accepts this connection. Select Reconnect to sign in again.",
+    "linkedin_version": "LinkedIn has retired the version SharkX uses to read leads, so new leads are paused. Nothing already saved was lost. SharkX has to update the connection. Select Reconnect after that update.",
     "snapchat_access": "Snapchat no longer accepts this connection. Select Reconnect to sign in again.",
+    "snapchat_webhook_missing": "A chosen Snapchat form is not sending leads to YAN CRM yet. Save the forms again so delivery can start.",
     "page_access": "Facebook no longer accepts this connection. Select Reconnect to sign in again."
   }
 }

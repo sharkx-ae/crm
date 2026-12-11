@@ -8,14 +8,14 @@ import { cx } from '../../lib/cx.ts';
 import { Phone } from '../ui/bidi.tsx';
 
 const DOT: Record<HealthState, string> = {
-  connected: 'bg-sx-ok',
-  needs_attention: 'bg-sx-warn',
-  broken: 'bg-sx-bad',
-  not_connected: 'bg-sx-faint',
+  connected: 'bg-yan-blue',
+  needs_attention: 'bg-yan-rose',
+  broken: 'bg-role-danger',
+  not_connected: 'bg-role-ink-faint',
 };
 
 const RING =
-  'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-sx-red cursor-pointer';
+  'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-role-accent cursor-pointer';
 
 /** Toggle pills for All numbers + each WhatsApp number (incl. disconnected). */
 export function NumberChips({
@@ -48,7 +48,7 @@ export function NumberChips({
             <span className="sr-only">{t('health', { health: tHealth(n.health) })}</span>
             {n.label?.trim() ? n.label : <Phone>{n.phoneE164}</Phone>}
             {n.unreadChats > 0 ? (
-              <span className="tabular-nums text-sx-muted">
+              <span className="tabular-nums text-role-ink-muted">
                 {n.unreadChats > 99 ? '99+' : n.unreadChats}
               </span>
             ) : null}
@@ -75,8 +75,8 @@ function ChipButton({
       onClick={onClick}
       className={cx(
         RING,
-        'inline-flex items-center gap-1.5 border-transparent border-b-2 py-1 font-label text-sx-muted transition-colors duration-150 hover:text-sx-black',
-        pressed && 'border-sx-red text-sx-black',
+        'inline-flex items-center gap-1.5 border-transparent border-b-2 py-1 font-label text-role-ink-muted transition-colors duration-150 hover:text-role-ink',
+        pressed && 'border-role-accent text-role-ink',
       )}
     >
       {children}

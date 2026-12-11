@@ -1,7 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setSnapchatFetch, TOKEN_URL } from '../../../src/modules/integrations/snapchat/api.ts';
 import type { Call, PolledPack, Seen } from '../../helpers/polled-pack.ts';
+
+/** The signing secret a fixture webhook create returns. Sealed, never stored in clear. */
+export const SNAPCHAT_WEBHOOK_SECRET = 'SC-HMAC-FIXTURE-DO-NOT-LEAK-0123456789abcdef';
 
 // F9b: the Snapchat pack for the shared contract test and the polled-platform suites. Docs-shape fixtures
 // (`"_shape": "docs, not recorded"`).
@@ -26,6 +30,13 @@ function callOf(url: URL, method: string, body: string | null): Call | null {
   if (/^\/v1\/adaccounts\/[^/]+\/lead_generation_forms$/.test(url.pathname)) return 'forms';
   if (/^\/v1\/lead_generation_forms\/[^/]+\/leads$/.test(url.pathname) && method === 'GET')
     return 'leads';
+  if (
+    url.pathname === '/v1/lead_gen/integrations/public_webhook' ||
+    /^\/v1\/lead_gen\/forms\/[^/]+\/integrations$/.test(url.pathname) ||
+    (method === 'DELETE' && /^\/v1\/lead_gen\/integrations\/[^/]+$/.test(url.pathname))
+  ) {
+    return 'webhook';
+  }
   return null;
 }
 
@@ -68,9 +79,33 @@ const stub: PolledPack['stub'] = (over = {}) => {
     if (call === 'refresh') return json(200, fixture('refresh-token'));
     if (call === 'accounts') return json(200, fixture('organizations'));
     if (call === 'forms') return json(200, fixture('lead-forms'));
+    if (call === 'webhook') return webhookAnswer(s);
     return defaultLeads(s);
   });
 };
+
+/** An empty list, or the documented create response. Docs-shape: camelCase, `"_shape": "docs, not recorded"`. */
+function webhookAnswer(s: Seen): Response {
+  if (s.method === 'DELETE') return json(200, { request_status: 'SUCCESS' });
+  if (s.method === 'POST') {
+    const formId = JSON.parse(s.body ?? '{}').webhook_integrations?.[0]?.form_id ?? FORM_1;
+    return json(200, {
+      requestStatus: '200',
+      webhookIntegrations: [
+        {
+          subRequestStatus: '200',
+          webhookIntegration: {
+            formId,
+            integrationId: 'wh000000-0000-4000-8000-000000000001',
+            webhookUrl: 'http://localhost:4000/webhooks/snapchat',
+            hmacSecret: SNAPCHAT_WEBHOOK_SECRET,
+          },
+        },
+      ],
+    });
+  }
+  return json(200, { requestStatus: '200', partnerIntegrations: [] });
+}
 
 export const snapchatPack: PolledPack = {
   platform: 'snapchat',
@@ -83,6 +118,7 @@ export const snapchatPack: PolledPack = {
     'SCFIXTUREaccess0123456789',
     'SCFIXTURErefresh0123456789',
     'SCFIXTURErenewed0123456789',
+    SNAPCHAT_WEBHOOK_SECRET,
   ],
   stub,
   seen: () => seen,
@@ -124,9 +160,26 @@ export const snapchatPack: PolledPack = {
     await adapter.saveChoices?.(session, projectId, [FORM_1], cfg);
   },
   async deliver(ctx) {
-    const out = await ctx.adapter.poll?.(ctx.projectId, ctx.integrationId, ctx.cfg, {
-      warn: () => undefined,
-    });
+    // Snap delivers the lead on the webhook. The body is the documented shape with fake personal data.
+    const out = await ctx.adapter.processEvent?.(
+      {
+        id: randomUUID(),
+        projectId: null,
+        payload: {
+          form_id: FORM_1,
+          lead_id: 'SC-LEAD-0001',
+          create_time: '1715990163718',
+          campaign_name: 'Villas December',
+          ad_id: 'ab000000-0000-4000-8000-000000000001',
+          first_name: 'Omar',
+          last_name: 'Haddad',
+          email: 'omar@example.test',
+          phone_number: '+971502223344',
+        },
+      },
+      ctx.cfg,
+      { warn: () => undefined },
+    );
     return { note: out?.note ?? null };
   },
   expected: {
@@ -136,9 +189,8 @@ export const snapchatPack: PolledPack = {
     phone: '+971502223344',
     email: 'omar@example.test',
   },
-  async revoke(ctx) {
-    stub({ leads: () => json(401, fixture('error-token')) });
-    // Snapchat notices on the next poll: the token is refused, the connection is marked broken.
-    await this.deliver(ctx);
+  async revoke() {
+    // There is no list-leads call. A refused token is noticed on the hourly account probe (live mode).
+    stub({ accounts: () => json(401, fixture('error-token')) });
   },
 };

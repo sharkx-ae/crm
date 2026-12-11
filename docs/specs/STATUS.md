@@ -120,7 +120,7 @@ Specs: F14a (F14.1, F14.4 endpoint, F14.5) · F14b (F14.2, F14.3, F14.4 bell, F1
 - F14.6 | Generic connect wizard UI | todo
 
 ## F15 | Testing, deploy and handover | A+B | docs/PRD.md#f15
-Specs: F15a (F15.2, F15.3, A) · F15b (F15.4, B) · F15c (F15.1, F15.6, F15.7, Both) · F15d (F15.8, Both) · F15.5 seed lives in F4a
+Specs: F15a (F15.2, F15.3, A) · F15b (F15.4, B) · F15c (F15.1, F15.6, F15.7, Both) · F15d (F15.8, Both) · F15e (F15.9, Both) · F15f (F15.10, Both) · F15g (F15.11, Both) · F15.5 seed lives in F4a
 - F15.1 | CI/CD and staging deploy | todo
 - F15.2 | Security and isolation suite | todo
 - F15.3 | Adapter fixture suite | todo
@@ -129,3 +129,16 @@ Specs: F15a (F15.2, F15.3, A) · F15b (F15.4, B) · F15c (F15.1, F15.6, F15.7, B
 - F15.6 | Backups and restore drill | todo
 - F15.7 | Handover docs and training | todo
 - F15.8 | UAT checklist and production go-live | todo
+- F15.9 | Security audit, scans and production hardening | todo
+- F15.10 | Test coverage to 90% in api and web | todo
+- F15.11 | Optimization and production-practice review | todo
+
+## F16 | Platform go-live (outside the code) | A | docs/specs/F16a-meta-platform-foundation.md
+Specs: F16a (F16.1) · F16b (F16.2) · F16c (F16.3) · F16d (F16.4) · F16e (F16.5) · F16f (F16.6) · F16g (F16.7). Dashboards, approvals, real-account tests, release flags. Added 2026-12-09 to track go-live work outside the code; not in the PRD (see PRD F15 note). Code items inside it (dataset screen, Google customer-id screen, LinkedIn reconnect reminder, shared-Page rule) are Extras or belong to F11b/F9b and need Vansh's approval before any build. The day-by-day log is `docs/meta-go-live-data.js`.
+- F16.1 | Meta app, verification and production wiring | doing
+- F16.2 | WhatsApp go-live: Tech Provider, review, first real number | doing
+- F16.3 | Meta Lead Ads and Conversions API go-live | doing
+- F16.4 | Google OAuth verification, real forms, conversion upload | doing
+- F16.5 | TikTok go-live: app, review, first lead | doing
+- F16.6 | LinkedIn go-live: Lead Sync access, first lead | doing
+- F16.7 | Snapchat go-live: lead webhook, first real lead | doing

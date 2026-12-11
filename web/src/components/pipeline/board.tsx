@@ -145,7 +145,7 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
       <div aria-live="polite" className="sr-only">
         {live}
       </div>
-      <p className="flex-none text-label text-sx-muted">{t('hint')}</p>
+      <p className="flex-none text-label text-role-ink-muted">{t('hint')}</p>
       {/* The wrapper takes the free height; the columns are pinned inside it, so a long column scrolls in itself and
           never makes the page grow. */}
       <div className="relative min-h-[24rem] flex-1">
@@ -162,21 +162,21 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
                 key={column.stage.id}
                 data-stage-id={column.stage.id}
                 className={cx(
-                  'flex h-full w-72 flex-none flex-col rounded-card border bg-sx-shell transition-colors duration-150',
-                  hot ? 'border-sx-red bg-sx-red-soft/40' : 'border-sx-border',
+                  'flex h-full w-72 flex-none flex-col rounded-card border bg-role-hover transition-colors duration-150',
+                  hot ? 'border-role-accent bg-role-accent-soft/40' : 'border-role-line',
                 )}
               >
                 <header className="flex flex-none items-center justify-between gap-2 px-4 pt-3.5 pb-2.5">
-                  <h2 className="min-w-0 truncate font-heading text-section text-sx-black">
+                  <h2 className="min-w-0 truncate font-heading text-section text-role-ink">
                     <UserText>{column.stage.name}</UserText>
                   </h2>
-                  <span className="rounded-full border border-sx-border bg-sx-paper px-2 py-0.5 font-label text-label text-sx-muted tabular-nums">
+                  <span className="rounded-full border border-role-line bg-role-panel px-2 py-0.5 font-label text-label text-role-ink-muted tabular-nums">
                     {column.total}
                   </span>
                 </header>
                 <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-2 pt-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {column.cards.length === 0 ? (
-                    <li className="rounded-field border border-sx-line border-dashed p-4 text-center text-label text-sx-muted">
+                    <li className="rounded-field border border-role-line-strong border-dashed p-4 text-center text-label text-role-ink-muted">
                       {t('empty')}
                     </li>
                   ) : null}
@@ -198,7 +198,9 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
                     </li>
                   ))}
                   {more > 0 ? (
-                    <li className="px-1 pt-1 text-label text-sx-muted">{t('more', { n: more })}</li>
+                    <li className="px-1 pt-1 text-label text-role-ink-muted">
+                      {t('more', { n: more })}
+                    </li>
                   ) : null}
                 </ul>
               </section>
@@ -263,7 +265,7 @@ function LeadCard({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       className={cx(
-        'flex cursor-grab select-none flex-col gap-2 rounded-card border border-sx-border bg-sx-paper p-3 transition-shadow duration-150',
+        'flex cursor-grab select-none flex-col gap-2 rounded-card border border-role-line bg-role-panel p-3 transition-shadow duration-150',
         ghost ? 'shadow-sx-md' : 'shadow-sx hover:shadow-sx-md',
         lifted && 'opacity-40',
       )}
@@ -273,7 +275,7 @@ function LeadCard({
           type="button"
           data-grab=""
           aria-label={t('grab', { name })}
-          className="focus-ring min-w-0 flex-1 cursor-grab touch-none rounded-md py-0.5 text-start font-heading text-sx-black"
+          className="focus-ring min-w-0 flex-1 cursor-grab touch-none rounded-md py-0.5 text-start font-heading text-role-ink"
           onKeyDown={(e) => {
             const rtl = document.documentElement.dir === 'rtl';
             const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
@@ -292,7 +294,7 @@ function LeadCard({
             <Link
               href={`/p/${projectId}/leads?lead=${card.id}`}
               aria-label={tLeads('open', { name })}
-              className="focus-ring grid size-7 flex-none place-items-center rounded-md text-sx-muted transition-colors duration-150 hover:bg-sx-shell hover:text-sx-black"
+              className="focus-ring grid size-7 flex-none place-items-center rounded-md text-role-ink-muted transition-colors duration-150 hover:bg-role-hover hover:text-role-ink"
             >
               <Icon name="ext" size="sm" flip />
             </Link>
@@ -300,13 +302,13 @@ function LeadCard({
         )}
       </div>
       {card.campaign ? (
-        <p className="truncate text-label text-sx-muted">
+        <p className="truncate text-label text-role-ink-muted">
           <UserText>{card.campaign}</UserText>
         </p>
       ) : null}
       <div className="flex items-center justify-between gap-2">
         <Chip tone={STATUS[card.status]}>{tStatus(card.status)}</Chip>
-        <span className="flex min-w-0 items-center gap-1.5 text-label text-sx-muted">
+        <span className="flex min-w-0 items-center gap-1.5 text-label text-role-ink-muted">
           {card.ownerName ? <Avatar name={card.ownerName} size="sm" /> : null}
           <span className="truncate">
             <UserText>{card.ownerName ?? t('unassigned')}</UserText>

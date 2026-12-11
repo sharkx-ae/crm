@@ -2,7 +2,7 @@
 
 One line per acceptance criterion in the feature specs (F1 to F15). This file is the list to work through with SHARKX. It is not a test run, and nothing in it has been executed.
 
-F2c stays parked (English only). F13.3 report CSV export is cut. Real Meta and Google sending waits for platform approval; until then the evidence is Test mode and the fixture tests.
+F2c stays parked (English only). R3: the portal, its emails and public pages say YAN CRM, powered by SHARKX; check the R3 lines at the end of this file. F13.3 report CSV export is cut. Real Meta and Google sending waits for platform approval; until then the evidence is Test mode and the fixture tests.
 
 | Spec | Who checks | Criterion | Evidence to keep |
 |---|---|---|---|
@@ -101,5 +101,16 @@ F2c stays parked (English only). F13.3 report CSV export is cut. Real Meta and G
 | F8b-tasks-reminders | John | Reminders at due time via bell + email; overdue tasks feed the agency view (F13). | pass or fail note, plus a screenshot or the test name |
 | F9a-adapters-tiktok | John | One adapter interface. Per platform: connect, account/form selection, lead retrieval (webhook or polling), mapping, health, reconnect. (`LeadAdapter`, `_shared/adapter.ts`; Meta, Google and TikTok implement it.) | pass or fail note, plus a screenshot or the test name |
 | F9a-adapters-tiktok | John | Each passes its fixture suite. A platform without access shows "Awaiting platform access" and is verified live when access arrives. (Shared contract test for all three; TikTok's card reads Awaiting access until its credentials are set. **Live verification is still open**: it is the go-live checklist, plan §8.) | pass or fail note, plus a screenshot or the test name |
-| F9b-linkedin-snapchat | John | Per platform: connect, account/form selection, lead retrieval (webhook or polling), mapping, health, reconnect. (LinkedIn and Snapchat: sign in, ad account, forms, default mapping, polling every 15 minutes, health, reconnect. Polling only, plan D1.) | pass or fail note, plus a screenshot or the test name |
+| F9b-linkedin-snapchat | John | Per platform: connect, account/form selection, lead retrieval (webhook or polling), mapping, health, reconnect. (LinkedIn: sign in, ad account, forms, default mapping, polling every 15 minutes. Snapchat: the same connect, then one signed webhook per form. Health, reconnect.) | pass or fail note, plus a screenshot or the test name |
 | F9b-linkedin-snapchat | John | Each passes its fixture suite. A platform without access shows "Awaiting platform access" and is verified live when access arrives. (Shared contract test for all five adapters; both cards read Awaiting access until their credentials are set. **Live verification is still open**: it is the go-live checklist, plan §10.) | pass or fail note, plus a screenshot or the test name |
+
+## R3 YAN CRM rebrand (added 2026-12-10)
+
+| Spec | Who checks | Criterion | Evidence to keep |
+|---|---|---|---|
+| R3-yan-crm-rebrand | John | Sign-in, rail, top bar, Leads, Pipeline, Inbox, Reports, Integrations and Settings render in the dark theme with Sora, Manrope and JetBrains Mono; nothing is red, no screen has a second Spectrum button. | screenshots of ten screens, signed by the brand team |
+| R3-yan-crm-rebrand | John | The page title, favicon, apple icon, CSV file names and every string say YAN CRM; none says SHARKX CRM except the legal bridging sentence. | pass or fail note |
+| R3-yan-crm-rebrand | Alex | Every email (code, invite, reset, alert, connection issue, task due, no reply) has the Indigo header with the lockup or the YAN CRM text, an Indigo button and "Powered by SHARKX"; the From name is YAN CRM (Railway `EMAIL_FROM`). | one real email of each kind |
+| R3-yan-crm-rebrand | Both | Sign-in, session and device cookies keep their names, `forms.js` still posts, a Meta conversion still carries the old `CRM_NAME`, and connecting a platform shows SHARKX CRM there. | pass or fail note |
+| R3-yan-crm-rebrand | Vansh | The privacy policy and terms say YAN CRM, keep SHARKX L.L.C-FZ as controller, and carry the bridging sentence. Public pages are released after the platform reviews, or with that sentence. | signed text |
+| R3-yan-crm-rebrand | John | Contrast: the token tests pass; keyboard focus is visible on every control; nothing relies on colour alone. | `pnpm test` in web |

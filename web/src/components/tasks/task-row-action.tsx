@@ -16,7 +16,7 @@ export function DoneBadge() {
   return (
     <span
       role="status"
-      className="inline-flex items-center gap-1.5 rounded-btn border border-sx-ok/30 bg-sx-ok/10 px-3 py-1.5 font-label text-sx-ok"
+      className="inline-flex items-center gap-1.5 rounded-btn border border-yan-blue/30 bg-yan-blue/10 px-3 py-1.5 font-label text-role-ink"
     >
       <Icon name="check" size="sm" />
       {t('markedDone')}

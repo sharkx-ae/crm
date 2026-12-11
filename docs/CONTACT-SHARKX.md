@@ -1,6 +1,6 @@
 # Note to SHARKX product owner (draft)
 
-**To:** [SHARKX product owner] · **From:** Conalytic · **Re:** SHARKX Agency CRM: technical approach and what we need in week 1
+**To:** [SHARKX product owner] · **From:** Conalytic · **Re:** SHARKX Agency CRM (named YAN CRM in the portal, powered by SHARKX): technical approach and what we need in week 1
 
 Hello [name],
 

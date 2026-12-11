@@ -49,10 +49,10 @@ export function AppShell({
 
   return (
     <ShellProvider value={{ me, options }}>
-      <div className="relative flex h-dvh flex-col overflow-hidden bg-sx-page desk:ps-(--rail-w) desk:has-[>aside:hover]:ps-(--side-w) desk:has-[>aside:focus-within]:ps-(--side-w) desk:transition-[padding] desk:duration-150">
+      <div className="relative flex h-dvh flex-col overflow-hidden bg-role-page desk:ps-(--rail-w) desk:has-[>aside:hover]:ps-(--side-w) desk:has-[>aside:focus-within]:ps-(--side-w) desk:transition-[padding] desk:duration-150">
         <a
           href="#main"
-          className="focus-ring sr-only z-99 rounded-btn bg-sx-paper ps-4 pe-4 py-2 font-label text-sx-black focus:not-sr-only focus:fixed focus:start-3 focus:top-3"
+          className="focus-ring sr-only z-99 rounded-btn bg-role-panel ps-4 pe-4 py-2 font-label text-role-ink focus:not-sr-only focus:fixed focus:start-3 focus:top-3"
         >
           {tUi('skipToContent')}
         </a>
@@ -63,7 +63,7 @@ export function AppShell({
             tabIndex={-1}
             aria-label={t('menu.close')}
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-85 cursor-default bg-sx-black/30 desk:hidden"
+            className="fixed inset-0 z-85 cursor-default bg-role-scrim desk:hidden"
           />
         ) : null}
         <Topbar

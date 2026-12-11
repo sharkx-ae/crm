@@ -64,6 +64,10 @@ Note: F6 needs the F14b wizard (D14), so John builds F6 on fixtures D13 and wire
 | D22 | D22 | [F2c Arabic/French and RTL QA](F2c-ar-fr-rtl.md) | John | F13b |
 | D22 | D23 | [F15b Playwright smoke flows](F15b-playwright.md) | John | F13b, F10b |
 | D21 | D23 | [F15c Staging, backups, handover, demo](F15c-staging-handover-demo.md) | Both | F15a, F15b |
+| D21 | D22 | [F15f Test coverage to 90%](F15f-test-coverage.md) | Both | F15a, F9b |
+| D22 | D23 | [F15e Security audit, scans, production hardening](F15e-security-audit-scans.md) | Both | F15a, F9b, F15f, F15c (staging up by end of D22; dynamic scan on D23) |
+| D22 | D23 | [F15g Optimization and production-practice review](F15g-optimization-review.md) | Both | F15a, F9b, F15f, F15c (staging up by end of D22) |
+| D16 | D30 | [F16a Meta foundation](F16a-meta-platform-foundation.md) · [F16b WhatsApp](F16b-whatsapp-go-live.md) · [F16c Meta Lead Ads + CAPI](F16c-meta-lead-ads-conversions-go-live.md) · [F16d Google](F16d-google-go-live.md) · [F16e TikTok](F16e-tiktok-go-live.md) · [F16f LinkedIn](F16f-linkedin-go-live.md) · [F16g Snapchat](F16g-snapchat-go-live.md) | Alex (+ SHARKX) | Per spec: F16a F1d; F16b F3b, F16a; F16c F5, F11a, F16a; F16d F6, F11b; F16e F9a; F16f and F16g F9b. Platform approvals, outside the code; runs in parallel with UAT. Days per spec are in `plan-data.js` |
 | D24 | D30 | [F15d UAT and production](F15d-uat-production.md) | Both | F15c |
 
 ## Who owns what (about 70 h each)

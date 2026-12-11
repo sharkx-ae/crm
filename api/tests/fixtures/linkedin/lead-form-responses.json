@@ -9,10 +9,10 @@
       "versionedLeadGenFormUrn": "urn:li:versionedLeadGenForm:(urn:li:leadGenForm:9001,1)",
       "leadMetadata": {
         "sponsoredLeadMetadata": {
-          "campaign": "urn:li:sponsoredCampaign:7001",
-          "creative": "urn:li:sponsoredCreative:8001"
+          "campaign": "urn:li:sponsoredCampaign:7001"
         }
       },
+      "associatedEntity": { "associatedCreative": "urn:li:sponsoredCreative:8001" },
       "formResponse": {
         "answers": [
           { "questionId": 1, "answerDetails": { "textQuestionAnswer": { "answer": "Layla" } } },

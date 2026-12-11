@@ -53,13 +53,13 @@ export function ChatSearch({
         className="max-w-none"
       />
       {tooShort ? (
-        <p className="mt-1.5 text-label text-sx-muted" role="status">
+        <p className="mt-1.5 text-label text-role-ink-muted" role="status">
           {t('tooShort')}
         </p>
       ) : null}
       {broad ? (
         <div className="mt-1.5 flex flex-wrap items-center gap-2" role="status">
-          <p className="text-label text-sx-muted">{t('broad')}</p>
+          <p className="text-label text-role-ink-muted">{t('broad')}</p>
           {onClearBroad ? (
             <Button size="sm" onClick={onClearBroad}>
               {t('clear')}

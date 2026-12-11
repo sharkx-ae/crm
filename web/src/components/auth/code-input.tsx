@@ -13,7 +13,7 @@ export const digitsOnly = (s: string): string => s.replace(/\D/g, '').slice(0, C
 // their order in Arabic, which also makes ArrowLeft/ArrowRight match what is on screen. In an RTL page the row sits at
 // the inline start (the right) like the text above it. They shrink (max 52px) when the column is narrower than 362px.
 const BOX =
-  'focus-ring block h-14 min-w-0 max-w-[52px] flex-1 rounded-btn border border-sx-line bg-sx-paper p-0 text-center text-[22px] font-heading tabular-nums text-sx-black focus-visible:border-sx-black aria-invalid:border-sx-bad disabled:cursor-not-allowed disabled:opacity-60';
+  'focus-ring block h-14 min-w-0 max-w-[52px] flex-1 rounded-btn border border-role-line-strong bg-role-panel p-0 text-center text-[22px] font-heading tabular-nums text-role-ink focus-visible:border-role-ink aria-invalid:border-role-danger disabled:cursor-not-allowed disabled:opacity-60';
 export function CodeInput({
   value,
   onChange,

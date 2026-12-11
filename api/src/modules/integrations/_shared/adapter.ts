@@ -76,7 +76,7 @@ export type LeadAdapter = {
   ): Promise<void>;
   /**
    * L6: take the connection apart (stored tokens and chosen forms out, row back to "not connected"; leads stay).
-   * One transaction, one audit row, idempotent. Only Meta fills it today; the hub route and dialog are generic.
+   * One transaction, one audit row, idempotent. Meta and Snapchat fill it; the hub route is generic.
    */
   disconnect?(
     session: ResolvedSession,

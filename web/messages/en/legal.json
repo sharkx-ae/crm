@@ -1,6 +1,6 @@
 {
   "common": {
-    "logoAlt": "SHARKX",
+    "logoAlt": "YAN CRM",
     "navLabel": "Legal",
     "privacy": "Privacy policy",
     "terms": "Terms of service",
@@ -15,13 +15,14 @@
     "metaTitle": "Privacy policy",
     "title": "Privacy policy",
     "date": "9 December 2026",
-    "lead": "This policy explains what personal data the SharkX portal at tech.sharkx.ae handles, which permissions it asks Meta, Google, TikTok, LinkedIn and Snapchat for and why, who sees the data, how long we keep it, and how you can ask us to correct or delete it.",
+    "lead": "This policy explains what personal data the YAN CRM portal at tech.sharkx.ae handles, which permissions it asks Meta, Google, TikTok, LinkedIn and Snapchat for and why, who sees the data, how long we keep it, and how you can ask us to correct or delete it.",
     "sections": {
       "who": {
         "h": "Who we are and what this policy covers",
-        "p1": "The portal is a customer relationship management (CRM) tool run by SHARKX L.L.C-FZ (\"SharkX\", \"we\"), a marketing agency in Dubai, United Arab Emirates. SharkX and its clients use it to collect leads from ads and forms, follow them up, and record whether they qualified.",
+        "p1": "YAN CRM is a customer relationship management (CRM) portal run by SHARKX L.L.C-FZ (\"SharkX\", \"we\"), a marketing agency in Dubai, United Arab Emirates. SharkX and its clients use it to collect leads from ads and forms, follow them up, and record whether they qualified.",
         "p2": "The portal is private. It is not open to the public: only people invited by SharkX can sign in, and a client's users see only that client's data.",
-        "p3": "We play two roles. For the people who use the portal (SharkX staff and each client's invited users) we decide how their account data is used, so we are the controller. For the leads, contacts and chat history of a client's own customers we act on the client's instructions as a processor: the client decides why that data is collected, and SharkX handles it for the client under their agreement."
+        "p3": "We play two roles. For the people who use the portal (SharkX staff and each client's invited users) we decide how their account data is used, so we are the controller. For the leads, contacts and chat history of a client's own customers we act on the client's instructions as a processor: the client decides why that data is collected, and SharkX handles it for the client under their agreement.",
+        "p4": "YAN CRM is the portal operated by SHARKX L.L.C-FZ. On Meta, Google, TikTok, LinkedIn and Snapchat it appears as SHARKX CRM. It is the same service, the same company and the same data controller."
       },
       "does": {
         "h": "What the portal does",
@@ -33,7 +34,7 @@
         "l5": "Website forms and file imports: leads from the client's own website forms, or a CSV file the client uploads.",
         "l6": "Follow-up: assigning a lead to a team member, notes, tasks and reminders, pipeline stages, and marking leads as MQL, SQL or not qualified.",
         "l7": "Results back to the platforms: when a lead is marked, the portal can tell the advertising platform the lead came from (Meta or Google Ads) how that lead turned out, as described in \"Results sent back to the ad platforms\".",
-        "p2": "The portal never sends a WhatsApp message, never posts on a social account, and never creates, edits, pauses or spends on ads or campaigns. The only thing it writes to an advertising platform is the lead result described below."
+        "p2": "The portal never sends a WhatsApp message, never posts on a social account, and never creates, edits, pauses or spends on ads or campaigns. Saving a chosen Snapchat form registers that form's lead-delivery webhook. The only other write to an advertising platform is the lead result described below."
       },
       "data": {
         "h": "The data we handle",
@@ -65,7 +66,7 @@
         "l3": "Google: openid and email (userinfo.email), only to identify which Google account is connected. https://www.googleapis.com/auth/datamanager, only to upload lead results to the client's own Google Ads account as conversions through the Google Data Manager API. Lead form submissions arrive from Google Ads by webhook and need no Google permission.",
         "l4": "TikTok: read access to the leads on the advertiser's own TikTok lead forms, through the TikTok for Business authorisation the client approves.",
         "l5": "LinkedIn: r_marketing_leadgen_automation, to read leads from the client's own Lead Gen Forms. r_ads, to read the ad account those forms belong to.",
-        "l6": "Snapchat: snapchat-marketing-api, used only to read the client's lead forms and the leads submitted on them.",
+        "l6": "Snapchat: snapchat-marketing-api, used to read the client's lead forms and, when a form is saved, to register that form's lead-delivery webhook.",
         "p2": "A client can see these permissions on each platform's consent screen before it approves, and can remove them at any time (see below)."
       },
       "why": {
@@ -83,7 +84,7 @@
         "p3": "Leads that are tests, or that carry no identifier the platform can match, are skipped. The client chooses what each status sends and can switch it off, per client, in Settings.",
         "p4": "Data we receive from Meta, Google, TikTok, LinkedIn and Snapchat is used only to provide the portal's features to the client that connected it. We do not transfer it to others, sell it, use it for unrelated advertising or to build profiles, and it is visible only to the people the client has invited and to SharkX staff who support that client, for security, or as the law requires. We do not use it to develop, improve or train generalised artificial intelligence or machine learning models.",
         "p5": "SharkX's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. Our use of Meta data follows the Meta Platform Terms and Developer Policies. Our use of TikTok, LinkedIn and Snapchat data follows each platform's developer terms.",
-        "p6": "A client can disconnect a connection at any time, from the portal where the connection offers a Disconnect button or by asking us, and can also remove our access on the platform itself: Google at myaccount.google.com/permissions, Meta in Business Integrations in Facebook or Business settings, TikTok in its Business Center or Ads Manager authorisations, LinkedIn in its Permitted Services settings, and Snapchat in its Business Manager. After that the portal stops receiving and sending data for it, and on request we delete the stored access token and the data received through it, as set out under \"Your rights and how to delete your data\"."
+        "p6": "A client can disconnect a connection at any time, from the portal where the connection offers a Disconnect button or by asking us, and can also remove our access on the platform itself: Google at myaccount.google.com/permissions, Meta in Business Integrations in Facebook or Business settings, TikTok in its Business Center or Ads Manager authorisations, and LinkedIn in its Permitted Services settings. After that the portal stops receiving and sending data for it, and on request we delete the stored access token and the data received through it, as set out under \"Your rights and how to delete your data\". Saving a chosen Snapchat form registers that form's lead-delivery webhook, and removing Snapchat access in its Business Manager does not stop those deliveries until the webhook is deleted."
       },
       "sharing": {
         "h": "Who we share data with",
@@ -156,12 +157,13 @@
     "metaTitle": "Terms of service",
     "title": "Terms of service",
     "date": "9 December 2026",
-    "lead": "These terms govern the use of the SharkX portal at tech.sharkx.ae. They sit next to the agreement a client has with SharkX, and the Privacy policy explains how data is handled and which permissions each platform connection uses.",
+    "lead": "These terms govern the use of the YAN CRM portal at tech.sharkx.ae. They sit next to the agreement a client has with SharkX, and the Privacy policy explains how data is handled and which permissions each platform connection uses.",
     "sections": {
       "agreement": {
         "h": "Who these terms are between",
-        "p1": "The portal is provided by SHARKX L.L.C-FZ (\"SharkX\") to its clients and to its own team. By signing in you accept these terms, for yourself and, if you act for a business, for that business (\"the client\").",
-        "p2": "If SharkX and the client have a signed agreement or statement of work, that agreement applies first where it differs from these terms."
+        "p1": "YAN CRM, the portal, is provided by SHARKX L.L.C-FZ (\"SharkX\") to its clients and to its own team. By signing in you accept these terms, for yourself and, if you act for a business, for that business (\"the client\").",
+        "p2": "If SharkX and the client have a signed agreement or statement of work, that agreement applies first where it differs from these terms.",
+        "p3": "YAN CRM is the portal operated by SHARKX L.L.C-FZ. On Meta, Google, TikTok, LinkedIn and Snapchat it appears as SHARKX CRM."
       },
       "access": {
         "h": "Access and accounts",
@@ -248,9 +250,9 @@
     "email": "hello@sharkx.ae"
   },
   "home": {
-    "metaTitle": "SHARKX CRM",
-    "metaDescription": "SHARKX CRM is the private portal where SHARKX staff and their clients follow up leads from ads and forms and mark which ones qualified.",
-    "title": "SHARKX CRM",
+    "metaTitle": "YAN CRM",
+    "metaDescription": "YAN CRM is the private portal where SHARKX staff and their clients follow up leads from ads and forms and mark which ones qualified.",
+    "title": "YAN CRM",
     "lead": "The private portal where SHARKX staff and their clients follow up every lead from ads and forms, and mark which ones qualified.",
     "signIn": "Sign in",
     "signInNote": "By invitation only. There is no public sign-up.",
@@ -264,7 +266,7 @@
     },
     "connections": {
       "h": "What it connects to",
-      "p": "Each connection is chosen and authorised by the client.",
+      "p": "Each connection is chosen and authorised by the client. YAN CRM is the portal operated by SHARKX L.L.C-FZ. On Meta, Google, TikTok, LinkedIn and Snapchat it appears as SHARKX CRM.",
       "meta": "Meta Lead Ads: new lead form answers from Facebook and Instagram.",
       "whatsapp": "WhatsApp Business app: chats are read next to the lead after the owner scans a QR code. The portal never sends WhatsApp messages.",
       "google": "Google Ads lead forms, and conversion results sent back to Google Ads.",

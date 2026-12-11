@@ -18,9 +18,9 @@ const figures = (chunks: ReactNode) => (
 );
 
 const CELL =
-  'focus-ring grid size-8 flex-none place-items-center rounded-[10px] text-body tabular-nums text-sx-black no-underline transition-colors duration-150';
-const GHOST = 'hover:bg-sx-shell';
-const CURRENT = 'bg-sx-red-soft font-heading';
+  'focus-ring grid size-8 flex-none place-items-center rounded-[10px] text-body tabular-nums text-role-ink no-underline transition-colors duration-150';
+const GHOST = 'hover:bg-role-hover';
+const CURRENT = 'bg-role-accent-soft font-heading';
 const OFF = 'cursor-default opacity-45';
 
 /**
@@ -60,9 +60,9 @@ export function Pagination({
   const items = pageItems(page, last);
 
   return (
-    <div className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-sx-border px-4 py-3 rail:px-6">
+    <div className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-role-line px-4 py-3 rail:px-6">
       <div className="hidden items-center gap-2.5 sm:flex">
-        <span className="whitespace-nowrap text-label text-sx-muted">{t('rowsPerPage')}</span>
+        <span className="whitespace-nowrap text-label text-role-ink-muted">{t('rowsPerPage')}</span>
         <Select
           size="sm"
           fit
@@ -73,7 +73,7 @@ export function Pagination({
         />
       </div>
       <nav aria-label={t('label')} className="ms-auto flex items-center gap-1">
-        <p className="me-2 text-label text-sx-muted">
+        <p className="me-2 text-label text-role-ink-muted">
           {t.rich('range', { from: n(from), to: n(to), total: n(total), r: figures })}
         </p>
         <Step
@@ -194,7 +194,7 @@ function PageLink({
 }) {
   if (item === 'gap') {
     return (
-      <li aria-hidden="true" className="grid size-8 place-items-center text-sx-muted">
+      <li aria-hidden="true" className="grid size-8 place-items-center text-role-ink-muted">
         …
       </li>
     );

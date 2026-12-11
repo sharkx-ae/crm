@@ -11,8 +11,8 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="px-6 py-10 text-center text-sx-muted">
-      <p className="mb-1 font-heading text-section text-sx-black">{title}</p>
+    <div className="px-6 py-10 text-center text-role-ink-muted">
+      <p className="mb-1 font-heading text-section text-role-ink">{title}</p>
       {body ? <p>{body}</p> : null}
       {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
     </div>

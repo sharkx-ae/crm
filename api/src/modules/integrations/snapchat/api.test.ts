@@ -3,13 +3,15 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { isTransient, LeadApiError } from '../_shared/api-error.ts';
 import {
-  API_BASE,
   authUrl,
+  createFormWebhook,
+  ensureFormWebhook,
   exchangeCode,
+  LEAD_RETENTION_DAYS,
   listAccounts,
   listForms,
-  listLeads,
-  MAX_PAGES,
+  listFormWebhooks,
+  PATHS,
   renewToken,
   setSnapchatFetch,
   TOKEN_URL,
@@ -129,75 +131,104 @@ describe('ad accounts and forms', () => {
   });
 });
 
-describe('leads', () => {
-  const window = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-03T00:00:00Z') };
+describe('webhook', () => {
+  const URL_OURS = 'https://api.tech.sharkx.ae/webhooks/snapchat';
+  const SECRET = '47941324-5cae-4344-ac10-6f7a9aa93c80';
+  const created = {
+    requestStatus: '200',
+    webhookIntegrations: [
+      {
+        subRequestStatus: '200',
+        webhookIntegration: {
+          formId: FORM_1,
+          integrationId: '26ed0a8c-27fd-4d28-aec7-9d21bcd0fae1',
+          webhookUrl: URL_OURS,
+          hmacSecret: SECRET,
+        },
+      },
+    ],
+  };
+  const none = { requestStatus: '200', partnerIntegrations: [] };
+  const foreign = {
+    requestStatus: '200',
+    partnerIntegrations: [
+      {
+        integrationId: 'e8351e8d-3c39-42f7-9f65-cf3cc0a55067',
+        genericWebhookHandlerInfo: { webhookUrl: 'https://other.example.test/hook' },
+      },
+    ],
+  };
 
-  it('normalises each lead: id, form, time, campaign, ad, test flag and fields', async () => {
-    stub(() => json(200, fixture('leads')));
-    const { leads, truncated } = await listLeads(TOKEN, FORM_1, window);
-    expect(truncated).toBe(false);
-    expect(leads.map((l) => l.id)).toEqual(['SC-LEAD-0001', 'SC-LEAD-0002', 'SC-LEAD-0003']);
-    expect(leads[0]).toMatchObject({
-      formId: FORM_1,
-      createdAt: '2026-12-02T10:15:00.000Z',
-      campaign: 'Villas December',
-      adId: 'ab000000-0000-4000-8000-000000000001',
-      isTest: false,
+  it('records the documented retention window and does not call a list-leads path', () => {
+    expect(LEAD_RETENTION_DAYS).toBe(30);
+    expect(PATHS).not.toHaveProperty('leads');
+  });
+
+  it('creates a webhook and returns the signing secret, with the secret only in the response we keep', async () => {
+    stub((r) => (r.url.pathname.endsWith('/integrations') ? json(200, none) : json(200, created)));
+    const out = await ensureFormWebhook(TOKEN, FORM_1, URL_OURS, false);
+    expect(out).toEqual({ secret: SECRET });
+    const post = reqs.find((r) => r.init.method === 'POST');
+    expect(post?.url.pathname).toBe(`/v1/${PATHS.webhookCreate}`);
+    expect(JSON.parse(String(post?.init.body))).toEqual({
+      webhook_integrations: [{ form_id: FORM_1, webhook_url: URL_OURS }],
     });
-    expect(leads[0]?.fields).toContainEqual({ name: 'EMAIL', value: 'omar@example.test' });
-    expect(leads[1]?.isTest).toBe(true);
-    expect(leads[2]?.campaign).toBeNull();
+    expect(JSON.stringify(post?.init.headers)).not.toContain(SECRET);
+    expect(String(post?.init.body)).not.toContain(SECRET);
   });
 
-  it('asks for the window as ISO times, for this form', async () => {
-    stub(() => json(200, { leads: [] }));
-    await listLeads(TOKEN, FORM_1, window);
-    const r = reqs[0] as Req;
-    expect(r.url.pathname).toBe(`/v1/lead_generation_forms/${FORM_1}/leads`);
-    expect(r.url.searchParams.get('start_time')).toBe('2026-12-01T00:00:00.000Z');
-    expect(r.url.searchParams.get('end_time')).toBe('2026-12-03T00:00:00.000Z');
-  });
-
-  it('follows paging.next_link on Snapchat’s own host, and stops at the page cap', async () => {
-    const lead = (id: string) => ({ lead: { id, fields: [] } });
-    stub((r) =>
-      r.url.searchParams.get('page') === '2'
-        ? json(200, { leads: [lead('B')], paging: {} })
-        : json(200, { leads: [lead('A')], paging: { next_link: `${API_BASE}x/leads?page=2` } }),
-    );
-    const two = await listLeads(TOKEN, FORM_1, window);
-    expect(two.leads.map((l) => l.id)).toEqual(['A', 'B']);
-    expect(two.truncated).toBe(false);
-    expect(reqs).toHaveLength(2);
-
-    stub(() =>
-      json(200, { leads: [lead('Z')], paging: { next_link: `${API_BASE}x/leads?page=n` } }),
-    );
-    // A next page still promised after the last one allowed: it says the window was not read in full.
-    const capped = await listLeads(TOKEN, FORM_1, window);
-    expect(reqs).toHaveLength(MAX_PAGES);
-    expect(capped.truncated).toBe(true);
-  });
-
-  it('never sends the token to another host: an off-site next link is ignored', async () => {
+  it('keeps the sealed secret when Snap already points at us', async () => {
     stub(() =>
       json(200, {
-        leads: [{ lead: { id: 'A', fields: [] } }],
-        paging: { next_link: 'https://evil.example.test/steal' },
+        partnerIntegrations: [
+          {
+            integrationId: '26ed0a8c-27fd-4d28-aec7-9d21bcd0fae1',
+            genericWebhookHandlerInfo: { webhookUrl: URL_OURS },
+          },
+        ],
       }),
     );
-    const off = await listLeads(TOKEN, FORM_1, window);
-    expect(off.leads).toHaveLength(1);
-    // Not followed, and not treated as the last page: the cursor must stay put.
-    expect(off.truncated).toBe(true);
-    expect(reqs).toHaveLength(1);
+    expect(await ensureFormWebhook(TOKEN, FORM_1, URL_OURS, true)).toEqual({ secret: null });
+    expect(reqs.every((r) => r.init.method === 'GET')).toBe(true);
   });
 
-  it('a lead with no form id belongs to the form that was asked for; an unreadable time is null', async () => {
-    stub(() => json(200, { leads: [{ lead: { id: 'A', created_at: 'not a date', fields: [] } }] }));
-    expect((await listLeads(TOKEN, FORM_1, window)).leads).toEqual([
-      expect.objectContaining({ formId: FORM_1, createdAt: null }),
-    ]);
+  it('does not delete a webhook that points somewhere else', async () => {
+    stub(() => json(200, foreign));
+    expect(await ensureFormWebhook(TOKEN, FORM_1, URL_OURS, false)).toEqual({ taken: true });
+    expect(reqs.some((r) => r.init.method === 'DELETE' || r.init.method === 'POST')).toBe(false);
+  });
+
+  it('replaces our own webhook when the secret was lost, then stores the new one', async () => {
+    let n = 0;
+    stub((r) => {
+      n += 1;
+      if (r.init.method === 'GET') {
+        return json(200, {
+          partnerIntegrations: [
+            {
+              integrationId: '26ed0a8c-27fd-4d28-aec7-9d21bcd0fae1',
+              genericWebhookHandlerInfo: { webhookUrl: URL_OURS },
+            },
+          ],
+        });
+      }
+      if (r.init.method === 'DELETE') return json(200, { request_status: 'SUCCESS' });
+      return json(200, created);
+    });
+    expect(await ensureFormWebhook(TOKEN, FORM_1, URL_OURS, false)).toEqual({ secret: SECRET });
+    expect(reqs.map((r) => r.init.method)).toEqual(['GET', 'DELETE', 'POST']);
+    expect(n).toBe(3);
+  });
+
+  it('lists and creates with the bearer token, never the secret in the url', async () => {
+    stub(() => json(200, none));
+    await listFormWebhooks(TOKEN, FORM_1);
+    expect(reqs[0]?.url.searchParams.get('partner_type')).toBe('PUBLIC_WEBHOOK');
+    expect(reqs[0]?.url.toString()).not.toContain(TOKEN);
+    stub(() => json(200, created));
+    const made = await createFormWebhook(TOKEN, FORM_1, URL_OURS);
+    expect(made.hmacSecret).toBe(SECRET);
+    expect(reqs.at(-1)?.url.toString()).not.toContain(SECRET);
   });
 });
 

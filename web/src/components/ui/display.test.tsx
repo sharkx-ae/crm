@@ -55,7 +55,7 @@ describe('Chip', () => {
     }
   });
 
-  it('uses brand fills: SQL red, MQL red wash, bad red wash', () => {
+  it('uses brand fills: SQL Violet, MQL Blue, bad rose wash', () => {
     renderIntl(
       <>
         <Chip tone="sql">SQL</Chip>
@@ -63,9 +63,9 @@ describe('Chip', () => {
         <Chip tone="bad">Broken</Chip>
       </>,
     );
-    expect(screen.getByText('SQL').className).toContain('bg-sx-red ');
-    expect(screen.getByText('MQL').className).toContain('bg-sx-red-soft');
-    expect(screen.getByText('Broken').className).toContain('bg-sx-red-soft');
+    expect(screen.getByText('SQL').className).toContain('bg-yan-violet');
+    expect(screen.getByText('MQL').className).toContain('bg-yan-blue');
+    expect(screen.getByText('Broken').className).toContain('bg-role-accent-soft');
   });
 });
 
@@ -92,8 +92,8 @@ describe('Kpi', () => {
         <Kpi label="Connections to fix" value={3} hot />
       </>,
     );
-    expect(screen.getByText('12').classList.contains('text-sx-red')).toBe(false);
-    expect(screen.getByText('3').classList.contains('text-sx-red')).toBe(true);
+    expect(screen.getByText('12').classList.contains('text-role-accent')).toBe(false);
+    expect(screen.getByText('3').classList.contains('text-role-accent')).toBe(true);
     expect(screen.getByText('New today')).toBeTruthy();
   });
 
@@ -166,7 +166,7 @@ describe('Kpi', () => {
 
   it('puts the label above a large figure', () => {
     renderIntl(<Kpi label="Leads" value={64} />);
-    expect(screen.getByText('64').className).toContain('text-hero');
+    expect(screen.getByText('64').className).toContain('font-numeral');
   });
 });
 
@@ -201,13 +201,13 @@ describe('Avatar', () => {
   it('is a square for a client, with ink letters on a light tint and white on a dark one', () => {
     renderIntl(
       <>
-        <Avatar name="Falcon Properties" shape="square" color="#f16767" />
-        <Avatar name="Lumière Aesthetics" shape="square" color="#e70101" />
+        <Avatar name="Falcon Properties" shape="square" color="#f287b7" />
+        <Avatar name="Lumière Aesthetics" shape="square" color="#292b6f" />
       </>,
     );
-    expect(screen.getByText('FP').style.color).toBe('rgb(28, 15, 15)');
-    expect(screen.getByText('FP').style.backgroundColor).toBe('rgb(241, 103, 103)');
-    expect(screen.getByText('LA').style.color).toBe('rgb(255, 255, 255)');
+    expect(screen.getByText('FP').style.color).toBe('rgb(7, 8, 31)');
+    expect(screen.getByText('FP').style.backgroundColor).toBe('rgb(242, 135, 183)');
+    expect(screen.getByText('LA').style.color).toBe('rgb(255, 254, 255)');
     expect(screen.getByText('LA').className).toContain('rounded-lg');
   });
 });
@@ -226,7 +226,7 @@ describe('Skeleton, Dots, PageActions', () => {
     const group = screen.getByRole('img', { name: '2 connected, 1 to fix' });
     expect(group.querySelectorAll('i')).toHaveLength(4);
     expect(group.querySelectorAll('i[aria-hidden="true"]')).toHaveLength(4);
-    expect(group.querySelectorAll('i')[2]?.className).toContain('bg-sx-bad');
+    expect(group.querySelectorAll('i')[2]?.className).toContain('bg-role-danger');
   });
 
   it('PageActions sits at the inline end', () => {

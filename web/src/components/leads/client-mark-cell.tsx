@@ -10,7 +10,8 @@ import { MarkControl } from './mark-control.tsx';
  */
 export function ClientMarkCell({ row, projectId }: { row: ClientLeadRow; projectId: string }) {
   const t = useTranslations('leads');
-  if (row.status !== 'new') return <span className="text-sx-muted">{t('mark.openToChange')}</span>;
+  if (row.status !== 'new')
+    return <span className="text-role-ink-muted">{t('mark.openToChange')}</span>;
   return (
     <MarkControl
       inline

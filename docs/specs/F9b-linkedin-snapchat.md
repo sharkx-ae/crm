@@ -12,11 +12,11 @@ LinkedIn Lead Gen Forms and Snapchat lead ads deliver leads through the shared a
 
 ## Data model / API / job changes
 - LinkedIn: Lead Sync API, oauth → select (ad account, forms) → mapping; polling job (notifications if granted) → `ingestLead` (source linkedin).
-- Snapchat: Marketing API, oauth → select (ad account, forms) → mapping; webhook `POST /api/webhooks/snapchat` or polling → `ingestLead` (source snapchat).
+- Snapchat: Marketing API, oauth → select (ad account, forms) → mapping; webhook `POST /webhooks/snapchat` (api route; built, see F16g) or polling → `ingestLead` (source snapchat).
 - integrations.mode awaiting until access is granted.
 
 ## Files touched
-- A (Alex): src/modules/integrations/linkedin/*, src/modules/integrations/snapchat/*, src/app/api/webhooks/snapchat/*, tests/fixtures/{linkedin,snapchat}/*
+- A (Alex): src/modules/integrations/linkedin/*, src/modules/integrations/snapchat/*, api/src/routes/webhooks/snapchat.ts, tests/fixtures/{linkedin,snapchat}/*
 
 ## Dependencies
 F9a.

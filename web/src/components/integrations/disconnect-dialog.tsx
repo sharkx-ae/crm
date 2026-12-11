@@ -73,15 +73,15 @@ export function DisconnectDialog({
     >
       <dl className="m-0 flex flex-col gap-3 text-body">
         <div>
-          <dt className="font-label text-sx-black">{t('disconnect.removesTitle')}</dt>
-          <dd className="m-0 text-sx-muted">{t('disconnect.removes')}</dd>
+          <dt className="font-label text-role-ink">{t('disconnect.removesTitle')}</dt>
+          <dd className="m-0 text-role-ink-muted">{t('disconnect.removes')}</dd>
         </div>
         <div>
-          <dt className="font-label text-sx-black">{t('disconnect.staysTitle')}</dt>
-          <dd className="m-0 text-sx-muted">{t('disconnect.stays')}</dd>
+          <dt className="font-label text-role-ink">{t('disconnect.staysTitle')}</dt>
+          <dd className="m-0 text-role-ink-muted">{t('disconnect.stays')}</dd>
         </div>
       </dl>
-      <p className="text-sx-muted">{t('disconnect.after')}</p>
+      <p className="text-role-ink-muted">{t('disconnect.after')}</p>
     </Modal>
   );
 }

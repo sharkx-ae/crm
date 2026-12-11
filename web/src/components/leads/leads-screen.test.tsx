@@ -139,8 +139,8 @@ describe('LeadsScreen, staff', () => {
   it('unreviewed rows carry the red edge, others do not', () => {
     setup(staffPage());
     const [fresh, quiet] = screen.getAllByRole('row').slice(1);
-    expect(fresh?.className).toContain('before:bg-sx-red');
-    expect(quiet?.className).not.toContain('before:bg-sx-red');
+    expect(fresh?.className).toContain('before:bg-role-accent');
+    expect(quiet?.className).not.toContain('before:bg-role-accent');
   });
 });
 
@@ -201,8 +201,8 @@ describe('empty states, paging', () => {
     expect(nav.textContent).toContain('21–40 of 64');
     const current = within(nav).getByRole('link', { name: 'Page 2' });
     expect(current.getAttribute('aria-current')).toBe('page');
-    expect(current.className).toContain('bg-sx-red-soft');
-    expect(current.className).not.toContain('bg-sx-red ');
+    expect(current.className).toContain('bg-role-accent-soft');
+    expect(current.className).not.toContain('bg-role-accent ');
     expect(within(nav).getByRole('link', { name: 'Page 1' }).getAttribute('href')).toBe(
       '/p/x/leads?page=1',
     );

@@ -71,7 +71,7 @@ export function Select({
         className={cx(
           CONTROL_BASE,
           CONTROL_HEIGHT[size],
-          'flex cursor-pointer items-center justify-between gap-2 text-start transition-colors duration-150 hover:border-sx-black disabled:hover:border-sx-line',
+          'flex cursor-pointer items-center justify-between gap-2 text-start transition-colors duration-150 hover:border-role-ink disabled:hover:border-role-line-strong',
           // `fit`: 150px and up; where two would not fit a row (a 360px toolbar) each takes half of it instead.
           fit ? 'w-auto min-w-[min(150px,calc(50%-6px))]' : 'w-full min-w-0',
           className,
@@ -84,7 +84,7 @@ export function Select({
           </RadixSelect.Value>
         </span>
         <RadixSelect.Icon asChild>
-          <Icon name="down" size="sm" className="text-sx-muted" />
+          <Icon name="down" size="sm" className="text-role-ink-muted" />
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
       <RadixSelect.Portal>
@@ -107,7 +107,7 @@ export function Select({
               >
                 <RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>
                 <RadixSelect.ItemIndicator className="ms-auto flex-none">
-                  <Icon name="check" size="sm" className="text-sx-red" />
+                  <Icon name="check" size="sm" className="text-role-accent" />
                 </RadixSelect.ItemIndicator>
               </RadixSelect.Item>
             ))}

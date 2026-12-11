@@ -29,7 +29,7 @@ export async function ReportsScreen({
   return (
     <div className="flex flex-col gap-6">
       <RangeTabs value={range} />
-      <p className="m-0 text-label text-sx-muted">
+      <p className="m-0 text-label text-role-ink-muted">
         {t('caption', { from: format.plainDay(data.from), to: format.plainDay(data.to) })}
       </p>
       {empty ? (
