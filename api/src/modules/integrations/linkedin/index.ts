@@ -16,6 +16,8 @@ import {
 // only (plan D1). Flipping to `live` is this one value, after the go-live checklist in docs/specs/F9b-technical-plan.md §10.
 
 export const NOTE_ACCESS = 'linkedin_access';
+/** The card note when LinkedIn answers 426 NONEXISTENT_VERSION. The poll stops; the cursor stays. */
+export const NOTE_VERSION = 'linkedin_version';
 
 export const linkedinDriver: AccountFormsDriver = {
   platform: 'linkedin',
@@ -27,6 +29,8 @@ export const linkedinDriver: AccountFormsDriver = {
     permission: 'linkedin_permission_missing',
     unavailable: 'linkedin_unavailable',
   },
+  heldNotes: [NOTE_VERSION],
+  stopNote: (err) => (err.status === 426 ? NOTE_VERSION : null),
   enabled: (cfg) => cfg.linkedin ?? null,
   authUrl,
   async exchange(app, redirectUri, code, now) {

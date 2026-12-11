@@ -161,6 +161,14 @@ describe('ad accounts and forms', () => {
     await expect(listAccounts(TOKEN, ['508123456'])).rejects.toMatchObject({ kind: 'auth' });
   });
 
+  it('a retired API version while naming an account is not hidden', async () => {
+    stub(() => json(426, { code: 'NONEXISTENT_VERSION' }));
+    await expect(listAccounts(TOKEN, ['508123456'])).rejects.toMatchObject({
+      kind: 'rejected',
+      status: 426,
+    });
+  });
+
   it('lists the forms of one ad account with their questions (predefined field, else name)', async () => {
     stub(() => json(200, fixture('lead-forms')));
     const forms = await listForms(TOKEN, '508123456');
@@ -183,7 +191,11 @@ describe('ad accounts and forms', () => {
 });
 
 describe('leads', () => {
-  const window = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-03T00:00:00Z') };
+  // The fixture's submittedAt values sit in this window, so a correct time filter is not reported as ignored.
+  const window = {
+    from: new Date(1_764_670_500_000 - 3_600_000),
+    to: new Date(1_764_681_300_000 + 3_600_000),
+  };
   const formsOf = async () => {
     stub(() => json(200, fixture('lead-forms')));
     return listForms(TOKEN, '508123456');
@@ -280,12 +292,15 @@ describe('leads', () => {
     });
     stub((r) => {
       const start = Number(r.url.searchParams.get('start'));
-      return json(200, start === 0 ? full(0) : { elements: [{ ...one, id: 'LAST' }] });
+      if (start === 0) return json(200, full(0));
+      if (start === 100) return json(200, { elements: [{ ...one, id: 'LAST' }] });
+      return json(200, { elements: [] });
     });
     const short = await listLeads(TOKEN, '508123456', window, forms);
     expect(short.leads).toHaveLength(101);
     expect(short.truncated).toBe(false);
-    expect(reqs).toHaveLength(2);
+    // The short last page has no total, so one empty look-ahead confirms there is nothing after it.
+    expect(reqs).toHaveLength(3);
 
     // Every page full to the cap: it stops, and SAYS the window was not read in full.
     stub((r) => json(200, full(Number(r.url.searchParams.get('start')) + 1000)));
@@ -294,9 +309,18 @@ describe('leads', () => {
     expect(capped.truncated).toBe(true);
     expect(capped.leads).toHaveLength(MAX_PAGES * 100);
 
-    // A last page that is exactly full at the cap but the only one is not truncation (it was short).
-    stub(() => json(200, { elements: [{ ...one, id: 'ONLY' }] }));
-    expect((await listLeads(TOKEN, '508123456', window, forms)).truncated).toBe(false);
+    // One lead, and the next page is empty: that page was the end, not a full page we failed to finish.
+    stub((r) =>
+      Number(r.url.searchParams.get('start')) === 0
+        ? json(200, {
+            elements: [{ ...one, id: 'ONLY', submittedAt: window.from.getTime() + 1000 }],
+          })
+        : json(200, { elements: [] }),
+    );
+    const only = await listLeads(TOKEN, '508123456', window, forms);
+    expect(only.truncated).toBe(false);
+    expect(only.leads).toHaveLength(1);
+    expect(reqs).toHaveLength(2);
   });
 
   it('drops a response whose form id cannot be read; answers of an unknown question keep a safe key', async () => {
@@ -325,6 +349,138 @@ describe('leads', () => {
       { name: 'Budget', value: 'a, 2' },
     ]);
     expect(formIdOfUrn('urn:li:versionedLeadGenForm:(urn:li:leadGenForm:42,3)')).toBe('42');
+  });
+
+  const urn = 'urn:li:versionedLeadGenForm:(urn:li:leadGenForm:9001,1)';
+  const inside = () => window.from.getTime() + 60_000;
+
+  it('a short page whose paging.total is larger is not the end, and the next start is the next lead', async () => {
+    const forms = await formsOf();
+    const row = (id: string) => ({ id, versionedLeadGenFormUrn: urn, submittedAt: inside() });
+    stub((r) => {
+      const start = Number(r.url.searchParams.get('start'));
+      if (start === 0) {
+        return json(200, {
+          paging: { start: 0, count: 2, total: 3 },
+          elements: [row('A'), row('B')],
+        });
+      }
+      if (start === 2) {
+        return json(200, {
+          paging: { start: 2, count: 1, total: 3 },
+          elements: [row('C')],
+        });
+      }
+      return json(200, { elements: [], paging: { start, total: 3 } });
+    });
+    const out = await listLeads(TOKEN, '508123456', window, forms);
+    expect(out.truncated).toBe(false);
+    expect(out.leads.map((l) => l.id)).toEqual(['A', 'B', 'C']);
+    expect(reqs.map((r) => r.url.searchParams.get('start'))).toEqual(['0', '2']);
+  });
+
+  it('a short page with no total is not trusted: the same leads again means start was ignored', async () => {
+    const forms = await formsOf();
+    const page = {
+      elements: [
+        { id: 'A', versionedLeadGenFormUrn: urn, submittedAt: inside() },
+        { id: 'B', versionedLeadGenFormUrn: urn, submittedAt: inside() },
+      ],
+    };
+    stub(() => json(200, page));
+    const out = await listLeads(TOKEN, '508123456', window, forms);
+    expect(reqs).toHaveLength(2);
+    expect(out.leads.map((l) => l.id)).toEqual(['A', 'B']);
+    expect(out.truncated).toBe(true);
+  });
+
+  it('stops at the page cap when every short page is new and no total is given, and says so', async () => {
+    const forms = await formsOf();
+    let n = 0;
+    stub(() =>
+      json(200, {
+        elements: [{ id: `S-${n++}`, versionedLeadGenFormUrn: urn, submittedAt: inside() }],
+      }),
+    );
+    const out = await listLeads(TOKEN, '508123456', window, forms);
+    expect(reqs).toHaveLength(MAX_PAGES);
+    expect(out.truncated).toBe(true);
+    expect(out.leads).toHaveLength(MAX_PAGES);
+  });
+
+  it('a lead outside the asked window means the time filter did not apply, so the window is not called read', async () => {
+    const forms = await formsOf();
+    const at = window.from.getTime() - 2 * 60 * 60_000;
+    stub(() =>
+      json(200, {
+        paging: { start: 0, count: 1, total: 1 },
+        elements: [{ id: 'OLD', versionedLeadGenFormUrn: urn, submittedAt: at }],
+      }),
+    );
+    const out = await listLeads(TOKEN, '508123456', window, forms);
+    expect(out.leads.map((l) => l.id)).toEqual(['OLD']);
+    expect(out.truncated).toBe(true);
+    expect(reqs).toHaveLength(1);
+  });
+
+  it('reads a 10-digit submittedAt as seconds and keeps the lead when that time is inside the window', async () => {
+    const forms = await formsOf();
+    const sec = Math.floor(inside() / 1000);
+    stub(() =>
+      json(200, {
+        paging: { start: 0, count: 1, total: 1 },
+        elements: [{ id: 'SEC', versionedLeadGenFormUrn: urn, submittedAt: sec }],
+      }),
+    );
+    const out = await listLeads(TOKEN, '508123456', window, forms);
+    expect(out.truncated).toBe(false);
+    expect(out.leads[0]?.createdAt).toBe(new Date(sec * 1000).toISOString());
+  });
+
+  it('reads an answer with no answerDetails wrapper, and still reads the wrapped sample shape', async () => {
+    const forms = await formsOf();
+    stub(() =>
+      json(200, {
+        paging: { start: 0, count: 1, total: 1 },
+        elements: [
+          {
+            id: 'PLAIN',
+            versionedLeadGenFormUrn: urn,
+            submittedAt: inside(),
+            formResponse: {
+              answers: [
+                { questionId: 1, textQuestionAnswer: { answer: 'Noor' } },
+                { questionId: 5, multipleChoiceAnswer: { options: [1, 3] } },
+                { questionId: 3, textQuestionAnswer: { answer: '' } },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    const out = await listLeads(TOKEN, '508123456', window, forms);
+    expect(out.truncated).toBe(false);
+    expect(out.leads[0]?.fields).toEqual([
+      { name: 'FIRST_NAME', value: 'Noor' },
+      { name: 'Budget', value: '1, 3' },
+      { name: 'EMAIL', value: '' },
+    ]);
+  });
+
+  it('one element that cannot be parsed does not drop the other leads, and the window is not called read', async () => {
+    const forms = await formsOf();
+    stub(() =>
+      json(200, {
+        paging: { start: 0, count: 2, total: 2 },
+        elements: [
+          { id: 'GOOD', versionedLeadGenFormUrn: urn, submittedAt: inside() },
+          { id: 'BAD' },
+        ],
+      }),
+    );
+    const out = await listLeads(TOKEN, '508123456', window, forms);
+    expect(out.leads.map((l) => l.id)).toEqual(['GOOD']);
+    expect(out.truncated).toBe(true);
   });
 });
 
@@ -360,6 +516,16 @@ describe('errors', () => {
     for (const k of ['auth', 'permission', 'rejected'] as const) {
       expect(isTransient(new LeadApiError(k))).toBe(false);
     }
+  });
+
+  it('a retired API version is rejected as 426, including when only the body code says so, and the body stays out of the error', async () => {
+    stub(() => json(400, { code: 'NONEXISTENT_VERSION', message: `token ${TOKEN} sunset` }));
+    const err = (await listAccountIds(TOKEN).catch((e: unknown) => e)) as LeadApiError;
+    expect(err).toMatchObject({ kind: 'rejected', status: 426 });
+    const text = JSON.stringify([err.message, err.name, { ...err }]);
+    expect(text).not.toContain(TOKEN);
+    expect(text).not.toContain('sunset');
+    expect(text).not.toContain('NONEXISTENT_VERSION');
   });
 
   it('an error never carries the token, the secret, the url or the body', async () => {

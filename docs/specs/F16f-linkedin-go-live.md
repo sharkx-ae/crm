@@ -36,9 +36,9 @@ Pages: `marketing/lead-sync/leadsync` (L), `marketing/versioning` (V), `marketin
 | `adAccounts/{id}` returns `id` (number) and `name` | Confirmed | AA |
 | `leadForms?q=owner&owner=(sponsoredAccount:urn%3Ali%3AsponsoredAccount%3A…)&start&count`; `questions[].questionId / name / predefinedField` | Confirmed. Max `count` not stated | L |
 | `leadFormResponses?q=owner&owner=…&leadType=(leadType:SPONSORED)` | Confirmed; `leadType` is required. Needs URN-encoded owner and Rest.li 2.0 header | L |
-| `submittedAtTimeRange` | **Still assumed (⚑):** docs say "Epoch format only"; the `(start:…,end:…)` syntax and ms unit are not stated (sample `submittedAt` is 13-digit ms) | L |
-| `start`/`count` paging on `leadFormResponses` | **Still assumed (⚑):** not stated; response has a `paging` object. Code now treats a page with nothing new as "not read in full" | L |
-| Response shape: `id` (string), `submittedAt` (ms), `versionedLeadGenFormUrn`, `testLead`, `formResponse.answers[].answerDetails.textQuestionAnswer / multipleChoiceAnswer`, numeric `questionId` | Confirmed from the sample. The schema table omits the `answerDetails` wrapper: **⚑ check on a real lead.** Multiple-choice answers are option ids, option text is in the form definition (stored as ids today, ⚑) | L |
+| `submittedAtTimeRange` | **Still assumed (⚑):** docs say "Epoch format only"; the `(start:…,end:…)` syntax is not stated. The request is sent as milliseconds (sample `submittedAt` is 13-digit ms). R-L: a 10-digit value on a lead is read as seconds; a lead outside the asked window means that window is not called read. An empty page still cannot show which unit the server applied | L |
+| `start`/`count` paging on `leadFormResponses` | **Still assumed (⚑):** not stated; the response has a `paging` object. R-L: when `paging.total` is larger than the page, the next `start` is the next lead, not the next hundred. With no total, one more page is asked. A repeated page is not called read. Capped at 50 pages | L |
+| Response shape: `id` (string), `submittedAt` (ms), `versionedLeadGenFormUrn`, `testLead`, `formResponse.answers[].answerDetails.textQuestionAnswer / multipleChoiceAnswer`, numeric `questionId` | Confirmed from the sample. The schema table omits the `answerDetails` wrapper: **⚑ both shapes are read** (R-L). Multiple-choice answers are option ids, option text is in the form definition (stored as ids today, ⚑) | L |
 | Ad id | **Fixed:** docs put it at `associatedEntity.associatedCreative`, not under `leadMetadata` (old place still read) | L |
 | Scopes | `r_marketing_leadgen_automation` reads leads; `r_ads` and `rw_ads` "cannot retrieve leads". Never `rw_ads`. Space-delimited, sent as `%20` | L, A, C |
 | Token response `scope` | Returned, space-delimited. Connect now refuses a grant without the lead scope (a response with no `scope` cannot be checked and passes) | C |
@@ -49,7 +49,30 @@ Pages: `marketing/lead-sync/leadsync` (L), `marketing/versioning` (V), `marketin
 | Expired or revoked token | 401 (docs) → `auth` → Reconnect. Error code name not stated | E |
 | Rate limits for these calls | Not stated (429 is handled as retry) | E |
 | Notifications | `leadNotifications` (webhook) exists: HTTPS only, validated by LinkedIn about every 2 hours (HMAC-SHA256 of a challenge with the client secret), up to 1,500 subscriptions per owner and lead type, deliveries can repeat (de-dupe on response URN plus `occurredAt`). Not stated to be partner-only; same Lead Sync approval. The docs give no polling guidance and do not call polling wrong. **Proposal, not built:** add it as a faster path later and keep the poll as reconciliation | L |
-| `API_VERSION = '202611'` | Confirmed Active, latest, sunset **2027-11-16** (each version is supported at least a year). A sunset version answers 426 `NONEXISTENT_VERSION` (read as `rejected`, so the poll would stall). Reminder is in `api.ts` (`API_VERSION_SUNSET`); put 2027-10-01 in the calendar | V, M, E |
+| `API_VERSION = '202611'` | Confirmed Active, latest, sunset **2027-11-16** (each version is supported at least a year). A sunset version answers 426 `NONEXISTENT_VERSION`. R-L: that marks the card broken (`linkedin_version`) and the poll stops; the cursor stays. Reminder is in `api.ts` (`API_VERSION_SUNSET`); put 2027-10-01 in the calendar | V, M, E |
+
+## Review R-L (2026-12-11)
+
+Code and fixtures only. `release` stays `fixture`. Nothing was called on LinkedIn. John owns this module and must be told before it is pushed. The shared poll and health flow (`account-forms.ts`) gained an optional stop for HTTP 426; Snapchat does not set it.
+
+| # | Severity | Verdict | Where | What | Fix |
+|---|---|---|---|---|---|
+| 1 | should-fix | finding, confirmed | `linkedin/api.ts` listLeads | A page shorter than 100 was treated as the end, and the next `start` jumped by 100. Leads after a short page were skipped and the cursor moved. A later page that throws still returns nothing, so a failure halfway does not move the cursor. The same response id is ingested once. | The next `start` is how many leads this page returned. `paging.total`, when present and larger, means there is another page. With no total, one more page is asked. A repeated page, an unreadable element, or the 50-page cap sets `truncated`, so the cursor stays. |
+| 2 | should-fix | finding, ⚑ | `linkedin/api.ts` submittedAt | The request is milliseconds. A 10-digit `submittedAt` was stored as 1970, and leads outside the window still counted as a full read. | Both units are read on the lead. A lead outside the window (plus one hour) means the window is not called read; the lead is still returned. An empty page cannot show the unit, so that case is not guessed. |
+| 3 | should-fix | finding, ⚑ | `linkedin/api.ts` answers | Only `answerDetails` was read. The schema page omits that wrapper, so those answers would be stored empty and the cursor could move. | Both the wrapped and the unwrapped shape are read. An empty string is kept. Option text is still the ids (⚑). |
+| 4 | should-fix | finding, confirmed | `linkedin/api.ts` listLeads | One element that failed the schema failed the whole page, so every lead on that page waited forever and the card stayed connected. | The good leads are returned. The window is not called read. |
+| 5 | should-fix | finding, confirmed | `api.ts` + `account-forms.ts` poll | 426 `NONEXISTENT_VERSION` was `rejected`. The cursor stayed and the card stayed connected: a silent stall. | Status 426 (also when only the body code says so). The card is broken, note `linkedin_version`, the poll stops, the 5-minute read keeps the note. The cursor stays. A live probe that then succeeds clears it. |
+| 6 | — | ok | connect, `api.ts` authUrl | A grant without `r_marketing_leadgen_automation` stores nothing. `rw_ads` is never requested. Scope is space-delimited as `%20`. State is checked. The redirect is built here, not taken from the query. The refresh token is stored and never used. Tokens are AES-256-GCM. Errors carry no token, secret, URL or body. | — |
+| 7 | — | ok, ⚑ | 401 vs 403 | 401 is a refused token and shows Reconnect. 403 at poll time does not move the cursor and does not change the card, so a role given back the next day is still read. Docs list both statuses for a missing lead permission. | No body split. The 401 permission body is not in the fixtures or the notes. Guessing it would mis-label a revoked token. |
+| 8 | — | ok | `integrations.json` `linkedin_permission_missing` | The connect failure says the person needs a role on the ad account and on the company page. | — |
+| 9 | — | ok | mapping | `testLead`, ad id from `associatedEntity.associatedCreative` (old place still read), form id `linkedin:<id>`, unknown `questionId` kept as `question_<id>`. A lead with no email and no phone is still stored. Blank answers are dropped at ingest. | — |
+| 10 | — | ok | tenant | Poll and connect use `withSystem`. The callback checks `can()`. Connect, save and ingest each write an audit row. Zod at the HTTP boundary. The poll log is kind and status only. | — |
+| 11 | — | ok | `health.ts` `healthOfExpiry` | Warning at 7.0 days or less, broken at the expiry instant. Compared in UTC milliseconds, not a local calendar day. | — |
+| 12 | — | ok | strings | The new card sentence is in `messages/en/integrations.json`. No physical-direction Tailwind was added. | — |
+
+Nits left: `listForms` reads one page (a client has a handful). The day count on the card rounds up, so "7 days" can show when a little more than 6 days remain; the warning still starts at 7.0 days. A missing `scope` on the token response cannot be refused at connect.
+
+Still ⚑, needs a real lead: the `submittedAtTimeRange` syntax when the page is empty, whether `start`/`count` are honoured, multiple-choice option text, a 401 whose body is a missing lead permission rather than a revoked token.
 
 ## Acceptance criteria
 - [ ] Lead Sync approved with the two read scopes.
@@ -59,7 +82,7 @@ Pages: `marketing/lead-sync/leadsync` (L), `marketing/versioning` (V), `marketin
 
 ## Edge cases
 - Grant without the lead scope: connect stops with the permission message and stores nothing.
-- Paging not honoured by LinkedIn: the window is not marked read, so the cursor stays and nothing is lost; a day with more leads than one page would then be re-read each run (fix on the first real lead if it happens).
+- Paging not honoured by LinkedIn: a page that repeats leads already seen is not marked read, so the cursor stays. A short page with no `paging.total` asks for one more page before it is trusted. A day with more leads than 50 pages stops there (`truncated`) and the next run starts again from the cursor. Whether LinkedIn honours `start`/`count` is still ⚑.
 - Rejection: a new app and a new request are required; keep the card on "Awaiting access" and log the dated dependency.
 - Wrong product ticked: stop and ask before submitting; it can burn the app.
 - Client's contact lacks the role: connect fails with a clear message; use a person with the right role.

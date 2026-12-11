@@ -110,6 +110,16 @@ export type AccountFormsDriver = {
   formPrefix: string;
   /** `integrations.note` while the platform refuses our token: the card says Reconnect. */
   noteAccess: string;
+  /**
+   * Other broken notes the 5-minute health read must keep. A successful live probe still clears them, because that
+   * read passes sticky false. LinkedIn uses this for a retired API version.
+   */
+  heldNotes?: readonly string[];
+  /**
+   * A refusal the card must show, after which the poll stops. Return the note code, or null to count it and leave
+   * the card. LinkedIn: HTTP 426, the API version is gone.
+   */
+  stopNote?(err: LeadApiError): string | null;
   /** LinkedIn lists an account's leads in one call; Snapchat lists a form's leads. */
   leadsBy: 'account' | 'form';
   /** The words of a failure at connect (`integrations.reason.<reason>`). */
@@ -624,6 +634,15 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
           await markBroken(projectId, integrationId, driver.noteAccess);
           return { why: driver.noteAccess, stop: true };
         }
+        const stop = driver.stopNote?.(err) ?? null;
+        if (stop) {
+          log.warn(
+            { route: `${platform}.poll`, kind: err.kind, status: err.status },
+            'leads not retrievable',
+          );
+          await markBroken(projectId, integrationId, stop);
+          return { why: stop, stop: true };
+        }
         log.warn(
           { route: `${platform}.poll`, kind: err.kind, status: err.status },
           'leads not retrievable',
@@ -711,8 +730,14 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
     });
     if (!state) return { status: 'not_connected', note: null };
     const { integration, token } = state;
-    if (sticky && integration.status === 'broken' && integration.note === driver.noteAccess) {
-      return { status: 'broken', note: driver.noteAccess };
+    const held = new Set<string>([driver.noteAccess, ...(driver.heldNotes ?? [])]);
+    if (
+      sticky &&
+      integration.status === 'broken' &&
+      integration.note !== null &&
+      held.has(integration.note)
+    ) {
+      return { status: 'broken', note: integration.note };
     }
     if (!token || !openSecret(token.value).accountId)
       return { status: 'not_connected', note: null };
@@ -746,6 +771,11 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
     } catch (err) {
       if (!(err instanceof LeadApiError)) throw err;
       if (err.kind === 'auth') return { status: 'broken', note: driver.noteAccess };
+      const stop = driver.stopNote?.(err);
+      if (stop) {
+        await markBroken(projectId, integrationId, stop);
+        return { status: 'broken', note: stop };
+      }
       // permission, rate limit, the platform down: not proof the token is bad. Leave the connection as it is.
       return health(r, cfg);
     }

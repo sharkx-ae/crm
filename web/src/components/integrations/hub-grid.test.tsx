@@ -702,6 +702,21 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     expect(primary(item).textContent).toBe(integrations.hub.reconnect);
   });
 
+  it.runIf(platform === 'linkedin')('a retired API version says so and offers Reconnect', () => {
+    showCards([
+      polled({
+        release: 'fixture',
+        status: 'broken',
+        connectEnabled: true,
+        reasonKey: null,
+        note: 'linkedin_version',
+      }),
+    ]);
+    const item = itemOf();
+    expect(within(item).getByText(integrations.note.linkedin_version)).toBeTruthy();
+    expect(primary(item).textContent).toBe(integrations.hub.reconnect);
+  });
+
   it.runIf(platform === 'snapchat')('says when a chosen form has no lead webhook', () => {
     showCards([
       polled({

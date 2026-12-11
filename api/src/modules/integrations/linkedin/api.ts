@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { LinkedinEnv } from '../../../lib/env.ts';
 import { fromHttp, LeadApiError } from '../_shared/api-error.ts';
-import { fetcher, jsonFetch } from '../_shared/http.ts';
+import { fetcher, type HttpFailure, jsonFetch } from '../_shared/http.ts';
 
 // F9b · LinkedIn Lead Sync over `fetch`. Same rules as the other clients: a bounded timeout, Zod down to the fields we use,
 // and an error with no URL, token, header or body (a kind and the HTTP status). See docs/specs/F9b-technical-plan.md §3.
@@ -17,8 +17,9 @@ export const API_BASE = 'https://api.linkedin.com/rest/';
 /**
  * `Linkedin-Version` (YYYYMM). CONFIRMED 2026-12-09: 202611 is the latest version and Active; LinkedIn supports each version
  * for at least a year (learn.microsoft.com/en-us/linkedin/marketing/versioning and .../marketing/integrations/migrations).
- * A sunset version answers 426 NONEXISTENT_VERSION (docs example), which this client reads as `rejected`, so the poll would
- * stop quietly. REMINDER: bump API_VERSION (re-check the fixtures and the ⚑ items) before API_VERSION_SUNSET; put it in the
+ * A sunset version answers 426 NONEXISTENT_VERSION (docs example). This client reads that as `rejected` with status 426:
+ * the poll marks the card broken and stops, and the cursor stays, so it does not keep calling or look healthy.
+ * REMINDER: bump API_VERSION (re-check the fixtures and the ⚑ items) before API_VERSION_SUNSET; put it in the
  * calendar for 2027-10-01.
  */
 export const API_VERSION = '202611';
@@ -48,6 +49,20 @@ const net = fetcher();
 /** Tests stub the network with fixtures; `undefined` restores the real `fetch`. */
 export const setLinkedinFetch = net.set;
 
+const errorCode = z.object({ code: z.string() });
+
+/**
+ * 401, 403, 429 and 5xx keep the shared meanings. 426, or a body whose code is NONEXISTENT_VERSION on any status,
+ * is the retired API version: status 426 so the poll can show it. The body is not copied onto the error.
+ */
+function linkedinError(f: HttpFailure): LeadApiError {
+  const code = errorCode.safeParse(f.body);
+  if (f.status === 426 || (code.success && code.data.code === 'NONEXISTENT_VERSION')) {
+    return new LeadApiError('rejected', 426);
+  }
+  return fromHttp(f);
+}
+
 const id = z.union([z.string().min(1), z.number()]).transform(String);
 const lastSegment = (urn: string): string => urn.slice(urn.lastIndexOf(':') + 1).replace(/\)$/, '');
 const accountUrn = (accountId: string) =>
@@ -71,7 +86,7 @@ async function get<T extends z.ZodType>(
         'x-restli-protocol-version': '2.0.0',
       },
     },
-    fromHttp,
+    linkedinError,
     { fetch: net.fetch },
   );
 }
@@ -133,7 +148,7 @@ export async function exchangeCode(
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: body.toString(),
     },
-    fromHttp,
+    linkedinError,
     { fetch: net.fetch },
   );
   return {
@@ -173,7 +188,8 @@ export async function listAccounts(token: string, ids?: string[]): Promise<Linke
         );
         return { id: accountId, name: a.name };
       } catch (err) {
-        if (err instanceof LeadApiError && err.kind === 'auth') throw err;
+        // A missing name is not a failed connect. A refused token, or a retired API version, is.
+        if (err instanceof LeadApiError && (err.kind === 'auth' || err.status === 426)) throw err;
         return { id: accountId, name: '' };
       }
     }),
@@ -229,20 +245,20 @@ export async function listForms(token: string, accountId: string): Promise<Linke
 
 // ---- leads -----------------------------------------------------------------------------------------------------------
 
+const textAnswer = z.object({ answer: z.string().default('') }).optional();
+const choiceAnswer = z
+  .object({ options: z.array(z.union([z.string(), z.number()])).default([]) })
+  .optional();
+// ⚑ The schema page omits the `answerDetails` wrapper the sample uses. Both are read. A multiple-choice value is option
+// ids ("1, 3"); the option text lives on the form definition, which this client does not read yet. Check on a real lead.
 const answer = z.object({
   questionId: id,
   answerDetails: z
-    .object({
-      textQuestionAnswer: z.object({ answer: z.string().default('') }).optional(),
-      multipleChoiceAnswer: z
-        .object({ options: z.array(z.union([z.string(), z.number()])) })
-        .optional(),
-    })
-    .default({}),
+    .object({ textQuestionAnswer: textAnswer, multipleChoiceAnswer: choiceAnswer })
+    .optional(),
+  textQuestionAnswer: textAnswer,
+  multipleChoiceAnswer: choiceAnswer,
 });
-// ⚑ The schema page and the sample disagree about the `answerDetails` wrapper around an answer; the sample (with it) is read.
-// ⚑ A multiple-choice answer is a list of option ids; the option text lives in the form's question definition, which this client
-// does not read yet, so the stored value is the ids ("1, 3"). Check on the first real lead.
 const rawResponse = z.object({
   id,
   submittedAt: z.number().optional(),
@@ -260,9 +276,17 @@ const rawResponse = z.object({
   /** CONFIRMED: the docs put the creative here (`associatedEntity.associatedCreative`), not under leadMetadata. */
   associatedEntity: z.object({ associatedCreative: z.string().optional() }).optional(),
 });
-const responsePage = z.object({ elements: z.array(rawResponse).default([]) });
-// ⚑ The docs do not state that leadFormResponses takes `start`/`count` (the response does carry a `paging` object), and do not
-// state the maximum count. `listLeads` therefore refuses to trust paging that has no effect (see there).
+const responsePage = z.object({
+  elements: z.array(z.unknown()).default([]),
+  /** ⚑ Present on the sample. `total`, when it is a number, is how many leads the finder says it has. */
+  paging: z
+    .object({
+      start: z.number().optional(),
+      count: z.number().optional(),
+      total: z.number().optional(),
+    })
+    .optional(),
+});
 
 export type LinkedinLead = {
   id: string;
@@ -279,9 +303,48 @@ export const formIdOfUrn = (urn: string): string | null =>
   /leadGenForm:(\d+)/.exec(urn)?.[1] ?? null;
 
 /**
+ * Clock skew we still treat as inside the asked window. A lead further out means the time filter was not applied
+ * (or the unit was wrong): the window is not called read.
+ */
+const RANGE_SLOP_MS = 60 * 60_000;
+
+/**
+ * ⚑ The sample `submittedAt` is 13-digit milliseconds. A 10-digit value is seconds. Both are read. Anything else
+ * is ignored (the lead is kept, with no time). The request itself is still milliseconds: an empty page cannot show
+ * which unit the server applied.
+ */
+function submittedAtMs(raw: number): number | null {
+  if (!Number.isFinite(raw) || raw <= 0) return null;
+  if (raw >= 1e12) return raw;
+  if (raw >= 1e9) return Math.round(raw * 1000);
+  return null;
+}
+
+function outsideWindow(ms: number, window: { from: Date; to: Date }): boolean {
+  return ms < window.from.getTime() - RANGE_SLOP_MS || ms > window.to.getTime() + RANGE_SLOP_MS;
+}
+
+/** The answer text. The sample nests it under `answerDetails`; the schema page does not. An empty string is kept. */
+function answerValue(a: z.infer<typeof answer>): string {
+  const text = a.answerDetails?.textQuestionAnswer?.answer ?? a.textQuestionAnswer?.answer;
+  if (text !== undefined) return text;
+  const options = a.answerDetails?.multipleChoiceAnswer?.options ?? a.multipleChoiceAnswer?.options;
+  return options && options.length > 0 ? options.join(', ') : '';
+}
+
+function looseId(raw: unknown): string | null {
+  if (!raw || typeof raw !== 'object' || !('id' in raw)) return null;
+  const value = (raw as { id: unknown }).id;
+  if (typeof value === 'string' && value.length > 0) return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return null;
+}
+
+/**
  * Every lead of this ad account submitted inside the window, in pages (one call per page, at most MAX_PAGES). `forms` gives
- * the question names. A lead whose form id cannot be read is dropped. `truncated` is true when the last page allowed was
- * still full: there may be more, and the caller must not treat the window as read.
+ * the question names. A lead whose form id cannot be read is dropped. One element that cannot be parsed does not drop the
+ * rest of the page. `truncated` means the caller must not treat the window as read: a repeated page (start/count ignored),
+ * `paging.total` still ahead, a time filter that did not stick, an unreadable element, or the page cap.
  */
 export async function listLeads(
   token: string,
@@ -291,51 +354,78 @@ export async function listLeads(
 ): Promise<{ leads: LinkedinLead[]; truncated: boolean }> {
   const out: LinkedinLead[] = [];
   let truncated = false;
+  let outside = false;
+  let unreadable = 0;
   const byForm = new Map(forms.map((f) => [f.id, f]));
   const seen = new Set<string>();
+  let start = 0;
   for (let page = 0; page < MAX_PAGES; page++) {
     const d = await get(
       responsePage,
       PATHS.responses,
       token,
       `q=owner&owner=${accountUrn(accountId)}&leadType=(leadType:SPONSORED)` +
-        // ⚑ Docs: `submittedAtTimeRange` "accepts Epoch format only". NOT stated: the `(start:…,end:…)` syntax and ms vs seconds
-        // (sample `submittedAt` values are 13-digit ms). The old submittedAfter/Before names are ignored, so the call returned every lead.
+        // ⚑ Docs: `submittedAtTimeRange` "accepts Epoch format only". NOT stated: the `(start:…,end:…)` syntax.
+        // Sent as milliseconds (the sample). A lead dated in seconds is still read (see submittedAtMs).
         `&submittedAtTimeRange=(start:${window.from.getTime()},end:${window.to.getTime()})` +
-        `&start=${page * PAGE}&count=${PAGE}`,
+        `&start=${start}&count=${PAGE}`,
     );
-    // ⚑ `start`/`count` are not documented for this finder. If a page brings nothing we have not seen, the parameters are being
-    // ignored: stop, and say the window was NOT read in full, so the cursor stays and no lead is reported as read when it was not.
-    const fresh = d.elements.filter((r) => !seen.has(r.id));
-    if (page > 0 && d.elements.length > 0 && fresh.length === 0) {
+    // An empty page is the end. A later page that only repeats ids means start/count were ignored.
+    if (d.elements.length === 0) break;
+    const fresh = d.elements.filter((raw) => {
+      const leadId = looseId(raw);
+      return leadId === null || !seen.has(leadId);
+    });
+    if (page > 0 && fresh.length === 0) {
       truncated = true;
       break;
     }
-    for (const r of fresh) {
-      seen.add(r.id);
+    for (const raw of fresh) {
+      const leadId = looseId(raw);
+      if (leadId) seen.add(leadId);
+      const parsed = rawResponse.safeParse(raw);
+      if (!parsed.success) {
+        unreadable += 1;
+        continue;
+      }
+      const r = parsed.data;
       const formId = formIdOfUrn(r.versionedLeadGenFormUrn);
       if (!formId) continue;
+      const at = typeof r.submittedAt === 'number' ? submittedAtMs(r.submittedAt) : null;
+      if (at !== null && outsideWindow(at, window)) outside = true;
       const questions = byForm.get(formId)?.questions;
       const meta = r.leadMetadata?.sponsoredLeadMetadata;
       const creative = r.associatedEntity?.associatedCreative ?? meta?.creative;
       out.push({
         id: r.id,
         formId,
-        createdAt: r.submittedAt ? new Date(r.submittedAt).toISOString() : null,
+        createdAt: at !== null ? new Date(at).toISOString() : null,
         campaign: meta?.campaign ? lastSegment(meta.campaign) : null,
         adId: creative ? lastSegment(creative) : null,
         isTest: r.testLead === true,
         fields: r.formResponse.answers.map((a) => ({
           name: questions?.get(a.questionId)?.key ?? `question_${a.questionId}`,
-          value:
-            a.answerDetails.textQuestionAnswer?.answer ??
-            a.answerDetails.multipleChoiceAnswer?.options.join(', ') ??
-            '',
+          value: answerValue(a),
         })),
       });
     }
-    if (d.elements.length < PAGE) break;
-    if (page === MAX_PAGES - 1) truncated = true;
+    // ⚑ `start`/`count` are not documented. When `paging.total` says there are more, the next start is the next
+    // lead (what this page actually returned), not another hundred. With no total, one more page is asked for:
+    // an empty answer ends it, a repeated answer means the parameters were ignored. Never more than MAX_PAGES.
+    const covered = (d.paging?.start ?? start) + d.elements.length;
+    const total = d.paging?.total;
+    const more = total === undefined ? true : covered < total;
+    if (!more) break;
+    if (page === MAX_PAGES - 1) {
+      truncated = true;
+      break;
+    }
+    if (covered <= start) {
+      truncated = true;
+      break;
+    }
+    start = covered;
   }
+  if (outside || unreadable > 0) truncated = true;
   return { leads: out, truncated };
 }

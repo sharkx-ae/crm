@@ -309,6 +309,22 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       },
     );
 
+    it('a retired API version marks the card broken and stops; it is not polled again until reconnected', async () => {
+      pack.stub({
+        leads: () =>
+          new Response(JSON.stringify({ code: 'NONEXISTENT_VERSION', message: 'gone' }), {
+            status: 426,
+          }),
+      });
+      const out = await run();
+      expect(out.note).toBe('linkedin_version:1');
+      expect(await row()).toMatchObject({ status: 'broken', note: 'linkedin_version' });
+      expect(await cursor()).toBeNull();
+      pack.stub();
+      expect(await run()).toEqual({ ingested: 0, note: 'not_connected' });
+      expect(pack.seen()).toHaveLength(0);
+    });
+
     it('a refused token marks the connection broken (Reconnect) and stops; it is not polled again until reconnected', async () => {
       pack.stub({ leads: () => pack.fail.auth() });
       const out = await run();

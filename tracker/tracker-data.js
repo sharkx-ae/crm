@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-11T14:18:43.809Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-11T14:28:42.191Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -124,12 +124,11 @@ window.TRACKER = {
 {"id":"F16.3","name":"Meta Lead Ads and Conversions API go-live","status":"doing","pct":45,"note":"test lead ok; review clips and pilot lead left","updated":"2026-12-09T13:26:59.439Z"},
 {"id":"F16.4","name":"Google OAuth verification, real forms, conversion upload","status":"doing","pct":30,"note":"name fixed, verification submitted, in Google review","updated":"2026-12-11T14:18:37.996Z"},
 {"id":"F16.5","name":"TikTok go-live: app, review, first lead","status":"doing","pct":20,"note":"docs checked; webhook body not trusted","updated":"2026-12-10T14:42:08.487Z"},
-{"id":"F16.6","name":"LinkedIn go-live: Lead Sync access, first lead","status":"doing","pct":30,"note":"Lead Sync form in LinkedIn review","updated":"2026-12-10T16:49:36.681Z"},
+{"id":"F16.6","name":"LinkedIn go-live: Lead Sync access, first lead","status":"doing","pct":30,"note":"R-L review done, fixes made","updated":"2026-12-11T14:50:39.553Z"},
 {"id":"F16.7","name":"Snapchat go-live: allowlist, lead delivery, first lead","status":"doing","pct":60,"note":"PDF fixed; real form still to do","updated":"2026-12-09T19:50:27.552Z"}
 ]}
 ],
 "log":[
-{"t":"2026-12-09T13:24:26.793Z","m":"added F15.10 Test coverage to 90% in api and web"},
 {"t":"2026-12-09T13:24:27.038Z","m":"added F15.11 Optimization and production-practice review"},
 {"t":"2026-12-09T13:24:27.292Z","m":"F15.10 todo 0% spec F15f written, needs coverage tool approval"},
 {"t":"2026-12-09T13:24:27.517Z","m":"F15.11 todo 0% spec F15g written, not started"},
@@ -158,6 +157,7 @@ window.TRACKER = {
 {"t":"2026-12-09T19:50:27.552Z","m":"F16.7 doing 60% PDF fixed; real form still to do"},
 {"t":"2026-12-10T14:42:08.487Z","m":"F16.5 doing 20% docs checked; webhook body not trusted"},
 {"t":"2026-12-10T16:49:36.681Z","m":"F16.6 doing 30% Lead Sync form in LinkedIn review"},
-{"t":"2026-12-11T14:18:37.996Z","m":"F16.4 doing 30% name fixed, verification submitted, in Google review"}
+{"t":"2026-12-11T14:18:37.996Z","m":"F16.4 doing 30% name fixed, verification submitted, in Google review"},
+{"t":"2026-12-11T14:50:39.553Z","m":"F16.6 doing 30% R-L review done, fixes made"}
 ]
 };

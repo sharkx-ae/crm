@@ -201,6 +201,27 @@ describe.each(packs.map((p, i) => [p.platform, p, i] as const))(
       await set(`mode = 'fixture'`);
     });
 
+    it.runIf(pack.platform === 'linkedin')(
+      'a retired API version stays on the card, and the live probe sets it',
+      async () => {
+        await set(`status = 'broken', note = 'linkedin_version', last_data_at = now()`);
+        expect(await health(ref(), polledCfg)).toEqual({
+          status: 'broken',
+          note: 'linkedin_version',
+        });
+        await set(`status = 'connected', note = null, mode = 'live', last_data_at = now()`);
+        pack.stub({
+          accounts: () =>
+            new Response(JSON.stringify({ code: 'NONEXISTENT_VERSION' }), { status: 426 }),
+        });
+        expect(await refresh(ref(), polledCfg)).toEqual({
+          status: 'broken',
+          note: 'linkedin_version',
+        });
+        await set(`status = 'connected', note = null, mode = 'fixture'`);
+      },
+    );
+
     it.runIf(pack.platform === 'snapchat')(
       'a chosen form with no webhook asks for attention',
       async () => {

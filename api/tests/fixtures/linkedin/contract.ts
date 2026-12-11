@@ -28,7 +28,22 @@ function callOf(url: URL, method: string): Call | null {
   return null;
 }
 
-const defaultLeads = (_s: Seen): Response => json(200, fixture('lead-form-responses'));
+const defaultLeads = (s: Seen): Response => {
+  // The fixture dates are a fixed sample. A poll asks for "now", and a lead outside that window means the time
+  // filter did not apply, so the window would never be called read. Place the sample inside the asked window.
+  const body = structuredClone(
+    fixture<{ elements: { submittedAt?: number }[] }>('lead-form-responses'),
+  );
+  const range = s.url.searchParams.get('submittedAtTimeRange') ?? '';
+  const from = Number(/start:(\d+)/.exec(range)?.[1]);
+  const to = Number(/end:(\d+)/.exec(range)?.[1]);
+  if (Number.isFinite(from) && Number.isFinite(to) && to > from && body.elements.length > 0) {
+    const step = (to - from) / (body.elements.length + 1);
+    for (const [i, el] of body.elements.entries())
+      el.submittedAt = Math.round(from + step * (i + 1));
+  }
+  return json(200, body);
+};
 
 /**
  * A full page (100) every time: the account has more leads than the pages one run may read. They are leads of a form nobody
