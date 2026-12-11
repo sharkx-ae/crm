@@ -29,6 +29,13 @@ describe('Snapchat webhook signature', () => {
     ).toBe(false);
   });
 
+  it('accepts a timestamp from years ago: freshness is not checked', () => {
+    // Snap's guide puts `t` in the HMAC and does not give a tolerance or a retry schedule.
+    // A captured delivery stays verifiable. The same bytes and the same lead id are one person.
+    const signed = signSnapchatBody(SECRET, body, '1000000000');
+    expect(verifySnapchatSignature(SECRET, '1000000000', signed.signature, body)).toBe(true);
+  });
+
   it('rejects a timestamp that is missing or not all digits', () => {
     const signed = signSnapchatBody(SECRET, body, '1740506902');
     expect(verifySnapchatSignature(SECRET, '1740506902x', signed.signature, body)).toBe(false);

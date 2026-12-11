@@ -283,6 +283,70 @@ describe('POST /webhooks/snapchat', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it('unknown form, no secret and a bad signature are the same 401 and the same token read', async () => {
+    const before = (await rows()).length;
+    const bare = 'f3000000-0000-4000-8000-0000000000cc';
+    const [integration] = await withSystem(w.a.projectId, (tx) =>
+      tx
+        .select()
+        .from(integrations)
+        .where(
+          and(eq(integrations.projectId, w.a.projectId), eq(integrations.platform, 'snapchat')),
+        ),
+    );
+    if (!integration) throw new Error('no integration');
+    await withSystem(w.a.projectId, (tx) =>
+      tx.insert(leadForms).values({
+        projectId: w.a.projectId,
+        integrationId: integration.id,
+        externalFormId: `snapchat:${bare}`,
+        name: 'No secret',
+        mapping: {},
+      }),
+    );
+    try {
+      const known = fresh();
+      const unknown = JSON.stringify({ form_id: randomUUID(), lead_id: randomUUID() });
+      const noSecret = JSON.stringify({ form_id: bare, lead_id: randomUUID() });
+      const wrong = signSnapchatBody('another-secret-entirely', known, '1740506902');
+      const cases: { payload: string; headers: Record<string, string> }[] = [
+        { payload: unknown, headers: signed(unknown) },
+        { payload: noSecret, headers: signed(noSecret) },
+        {
+          payload: known,
+          headers: { [SIGNATURE_HEADER]: wrong.signature, [TIMESTAMP_HEADER]: wrong.timestamp },
+        },
+      ];
+      const bodies: string[] = [];
+      const tokenReads: number[] = [];
+      const formReads: number[] = [];
+      for (const [i, one] of cases.entries()) {
+        let status = 0;
+        let body = '';
+        const queries = await sqlDuring(async () => {
+          const res = await deliver(on, one.payload, one.headers, `203.0.113.${190 + i}`);
+          status = res.statusCode;
+          body = res.body;
+        });
+        expect(status).toBe(401);
+        bodies.push(body);
+        tokenReads.push(queries.filter((q) => /integration_tokens/i.test(q)).length);
+        formReads.push(queries.filter((q) => /from\s+"?lead_forms"?/i.test(q)).length);
+      }
+      expect(new Set(bodies).size).toBe(1);
+      expect(JSON.parse(bodies[0] ?? '{}')).toEqual({ error: { code: 'UNAUTHENTICATED' } });
+      expect(tokenReads).toEqual([tokenReads[0], tokenReads[0], tokenReads[0]]);
+      expect(tokenReads[0]).toBeGreaterThan(0);
+      expect(formReads).toEqual([1, 1, 1]);
+      expect((await rows()).length).toBe(before);
+      expect(enqueue).not.toHaveBeenCalled();
+    } finally {
+      await withSystem(w.a.projectId, (tx) =>
+        tx.delete(leadForms).where(eq(leadForms.externalFormId, `snapchat:${bare}`)),
+      );
+    }
+  });
+
   it('a known form with a wrong signature and an unknown form are the same 401', async () => {
     const before = (await rows()).length;
     const known = fresh();
@@ -350,6 +414,30 @@ describe('POST /webhooks/snapchat', () => {
         tx.delete(leadForms).where(eq(leadForms.externalFormId, `snapchat:${formB}`)),
       );
     }
+  });
+
+  it('a years-old timestamp is accepted, and replaying that delivery makes one person', async () => {
+    const payload = JSON.stringify({
+      ...JSON.parse(fresh()),
+      email: 'replay.old@example.test',
+    });
+    const old = signSnapchatBody(SECRET, payload, '1000000000');
+    const headers = { [SIGNATURE_HEADER]: old.signature, [TIMESTAMP_HEADER]: old.timestamp };
+    expect((await deliver(on, payload, headers, '203.0.113.187')).statusCode).toBe(200);
+    expect((await deliver(on, payload, headers, '203.0.113.187')).statusCode).toBe(200);
+    const leadId = JSON.parse(payload).lead_id as string;
+    const matched = (await rows()).filter(
+      (r) => (r.payload as { lead_id?: string }).lead_id === leadId,
+    );
+    expect(matched).toHaveLength(1);
+    const ev = { id: matched[0]?.id ?? '', payload: matched[0]?.payload, projectId: null };
+    const quiet = { warn() {} };
+    expect(await snapchatProcessEvent(ev, polledCfg, quiet)).toEqual({ note: null });
+    expect(await snapchatProcessEvent(ev, polledCfg, quiet)).toEqual({ note: null });
+    const found = await withSystem(w.a.projectId, (tx) =>
+      tx.select().from(leads).where(eq(leads.externalId, leadId)),
+    );
+    expect(found).toHaveLength(1);
   });
 
   it('a non-numeric or missing timestamp is 401, and the same valid bytes twice are one row and one lead', async () => {

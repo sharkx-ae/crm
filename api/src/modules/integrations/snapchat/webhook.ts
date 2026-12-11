@@ -29,6 +29,12 @@ export const TIMESTAMP_HEADER = 't';
 /** `integration_tokens.account_ref` for one form's sealed signing secret. */
 export const webhookRef = (formId: string): string => `snap_wh:${formId}`;
 
+/**
+ * Used only when the form row is missing, so the token lookup still runs. `withSystem(null)` hides every
+ * token row, and this id is not a project.
+ */
+const MISSING_ID = '00000000-0000-4000-8000-000000000000';
+
 export const FORM_PREFIX = 'snapchat:';
 
 /**
@@ -74,6 +80,9 @@ export function signSnapchatBody(
  * The sealed secret for this form, from the one `lead_forms` row `snapchat:<form id>`. No row means no secret:
  * projects are not scanned, and another form's secret is never tried. A 16-digit unquoted `form_id` may already
  * have been rewritten to a string by `parseJsonExact`; only that form's secret is opened.
+ *
+ * The token read always runs, including when the form is unknown. Skipping it made "unknown form" cheaper than
+ * "no secret" or "bad signature". An unknown form is read under `withSystem(null)`, which matches no token row.
  */
 export async function signingSecret(ring: Keyring, formId: string): Promise<string | null> {
   const owner = await withSystem(null, async (tx) => {
@@ -81,17 +90,18 @@ export async function signingSecret(ring: Keyring, formId: string): Promise<stri
       .select({ projectId: leadForms.projectId, integrationId: leadForms.integrationId })
       .from(leadForms)
       .where(eq(leadForms.externalFormId, `${FORM_PREFIX}${formId}`));
-    return row;
+    return row ?? null;
   });
-  if (!owner) return null;
-  return withSystem(owner.projectId, async (tx) => {
-    const t = await getToken(tx, ring, {
-      projectId: owner.projectId,
-      integrationId: owner.integrationId,
+  const projectId = owner?.projectId ?? null;
+  const opened = await withSystem(projectId, (tx) =>
+    getToken(tx, ring, {
+      projectId: projectId ?? MISSING_ID,
+      integrationId: owner?.integrationId ?? MISSING_ID,
       accountRef: webhookRef(formId),
-    });
-    return t?.value ?? null;
-  });
+    }),
+  );
+  if (!owner) return null;
+  return opened?.value ?? null;
 }
 
 /**
