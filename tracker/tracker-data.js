@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-09T19:18:35.077Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-11T14:18:43.809Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -122,15 +122,13 @@ window.TRACKER = {
 {"id":"F16.1","name":"Meta app, verification and production wiring","status":"doing","pct":80,"note":"verified, Live, wired; Tech Provider pending","updated":"2026-12-09T13:26:58.145Z"},
 {"id":"F16.2","name":"WhatsApp go-live: Tech Provider, review, first real number","status":"doing","pct":20,"note":"review submitted; connect blocked 3441107","updated":"2026-12-09T13:26:59.058Z"},
 {"id":"F16.3","name":"Meta Lead Ads and Conversions API go-live","status":"doing","pct":45,"note":"test lead ok; review clips and pilot lead left","updated":"2026-12-09T13:26:59.439Z"},
-{"id":"F16.4","name":"Google OAuth verification, real forms, conversion upload","status":"doing","pct":20,"note":"project and client set; verification needs domain","updated":"2026-12-09T13:26:59.771Z"},
+{"id":"F16.4","name":"Google OAuth verification, real forms, conversion upload","status":"doing","pct":30,"note":"name fixed, verification submitted, in Google review","updated":"2026-12-11T14:18:37.996Z"},
 {"id":"F16.5","name":"TikTok go-live: app, review, first lead","status":"doing","pct":20,"note":"docs checked; webhook body not trusted","updated":"2026-12-10T14:42:08.487Z"},
-{"id":"F16.6","name":"LinkedIn go-live: Lead Sync access, first lead","status":"doing","pct":15,"note":"LI3 docs checked, connector hardened on fixtures","updated":"2026-12-09T18:21:46.793Z"},
+{"id":"F16.6","name":"LinkedIn go-live: Lead Sync access, first lead","status":"doing","pct":30,"note":"Lead Sync form in LinkedIn review","updated":"2026-12-10T16:49:36.681Z"},
 {"id":"F16.7","name":"Snapchat go-live: allowlist, lead delivery, first lead","status":"doing","pct":60,"note":"PDF fixed; real form still to do","updated":"2026-12-09T19:50:27.552Z"}
 ]}
 ],
 "log":[
-{"t":"2026-12-09T13:19:42.449Z","m":"F15.9 todo 0% spec F15e written, not started"},
-{"t":"2026-12-09T13:19:42.755Z","m":"F15e spec added: whole-portal security audit and scans"},
 {"t":"2026-12-09T13:24:26.793Z","m":"added F15.10 Test coverage to 90% in api and web"},
 {"t":"2026-12-09T13:24:27.038Z","m":"added F15.11 Optimization and production-practice review"},
 {"t":"2026-12-09T13:24:27.292Z","m":"F15.10 todo 0% spec F15f written, needs coverage tool approval"},
@@ -158,6 +156,8 @@ window.TRACKER = {
 {"t":"2026-12-09T18:21:46.793Z","m":"F16.6 doing 15% LI3 docs checked, connector hardened on fixtures"},
 {"t":"2026-12-09T19:01:27.508Z","m":"F5.1 done 100% Connect verified on prod; Disconnect fixture-verified"},
 {"t":"2026-12-09T19:50:27.552Z","m":"F16.7 doing 60% PDF fixed; real form still to do"},
-{"t":"2026-12-10T14:42:08.487Z","m":"F16.5 doing 20% docs checked; webhook body not trusted"}
+{"t":"2026-12-10T14:42:08.487Z","m":"F16.5 doing 20% docs checked; webhook body not trusted"},
+{"t":"2026-12-10T16:49:36.681Z","m":"F16.6 doing 30% Lead Sync form in LinkedIn review"},
+{"t":"2026-12-11T14:18:37.996Z","m":"F16.4 doing 30% name fixed, verification submitted, in Google review"}
 ]
 };
