@@ -30,9 +30,9 @@ export function WizardStages({ stages, current }: { stages: readonly string[]; c
               aria-hidden="true"
               className={cx(
                 'grid size-6 flex-none place-items-center rounded-full font-label text-label tabular-nums',
-                done && 'bg-sx-red-soft text-sx-black',
-                here && 'bg-sx-black text-white',
-                !done && !here && 'border border-sx-line text-sx-muted',
+                done && 'bg-role-accent-soft text-role-ink',
+                here && 'bg-yan-indigo text-white',
+                !done && !here && 'border border-role-line-strong text-role-ink-muted',
               )}
             >
               {done ? <Icon name="check" size="sm" /> : i + 1}
@@ -40,7 +40,7 @@ export function WizardStages({ stages, current }: { stages: readonly string[]; c
             <span
               className={cx(
                 'truncate text-label',
-                here ? 'font-label text-sx-black' : 'hidden text-sx-muted rail:inline',
+                here ? 'font-label text-role-ink' : 'hidden text-role-ink-muted rail:inline',
               )}
             >
               {label}
@@ -49,7 +49,7 @@ export function WizardStages({ stages, current }: { stages: readonly string[]; c
             {i < stages.length - 1 ? (
               <span
                 aria-hidden="true"
-                className="hidden h-px w-4 flex-none bg-sx-line rail:block"
+                className="hidden h-px w-4 flex-none bg-role-line-strong rail:block"
               />
             ) : null}
           </li>

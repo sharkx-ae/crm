@@ -42,8 +42,8 @@ export function WhatsAppCard({
       <Card>
         <div className="flex flex-col gap-3">
           <div>
-            <h2 className="font-heading text-section text-sx-black">{t('title')}</h2>
-            <p className="max-w-prose text-label text-sx-muted">{t('intro')}</p>
+            <h2 className="font-heading text-section text-role-ink">{t('title')}</h2>
+            <p className="max-w-prose text-label text-role-ink-muted">{t('intro')}</p>
           </div>
           {connect.limited ? <Notice>{t('limitNotice')}</Notice> : null}
           {ready && meta ? (
@@ -79,7 +79,7 @@ export function WhatsAppCard({
 /** A neutral info box: shell grey, an icon and one sentence. Not an alert, nothing is wrong. */
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex max-w-prose items-start gap-2 rounded-field border border-sx-border bg-sx-shell px-3 py-2 text-label text-sx-black">
+    <div className="flex max-w-prose items-start gap-2 rounded-field border border-role-line bg-role-hover px-3 py-2 text-label text-role-ink">
       <Icon name="info" size="sm" className="mt-0.5 flex-none" />
       <p>{children}</p>
     </div>

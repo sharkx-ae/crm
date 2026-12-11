@@ -67,11 +67,11 @@ export function Timeline({ events }: { events: readonly Event[] }) {
   return (
     <ol className="m-0 flex list-none flex-col p-0">
       {events.map((e) => (
-        <li key={e.id} className="border-sx-border border-b py-2.5 last:border-b-0">
+        <li key={e.id} className="border-role-line border-b py-2.5 last:border-b-0">
           <p className="font-label">
             <UserText>{line(e)}</UserText>
           </p>
-          <p className="text-label text-sx-muted">{format.ago(e.at)}</p>
+          <p className="text-label text-role-ink-muted">{format.ago(e.at)}</p>
         </li>
       ))}
     </ol>

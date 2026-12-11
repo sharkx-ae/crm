@@ -9,7 +9,7 @@ export default async function LegalLayout({ children }: { children: ReactNode })
   const email = (await getTranslations('legal'))('contact.email');
 
   return (
-    <div className="flex min-h-dvh flex-col bg-sx-page text-sx-black">
+    <div className="flex min-h-dvh flex-col bg-role-page text-role-ink">
       <LegalHeader
         t={{
           logoAlt: t('logoAlt'),
@@ -22,8 +22,8 @@ export default async function LegalLayout({ children }: { children: ReactNode })
       <main className="mx-auto w-full max-w-[72rem] flex-1 px-4 py-6 rail:px-8 rail:py-10">
         {children}
       </main>
-      <footer className="border-sx-border border-t bg-sx-paper">
-        <div className="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-6 gap-y-1 px-4 py-4 text-label text-sx-muted rail:px-8">
+      <footer className="border-role-line border-t bg-role-panel">
+        <div className="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-6 gap-y-1 px-4 py-4 text-label text-role-ink-muted rail:px-8">
           <span>{t('footer')}</span>
           <span>{t('website')}</span>
           <span className="ms-auto">{t('contactLine', { email })}</span>

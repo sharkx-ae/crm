@@ -41,8 +41,8 @@ export function Tabs({
 }
 
 const LIST: Record<TabsVariant, string> = {
-  underline: 'flex gap-6 overflow-x-auto overflow-y-hidden border-sx-border border-b',
-  ribbon: 'flex flex-none overflow-x-auto overflow-y-hidden border-sx-border border-b',
+  underline: 'flex gap-6 overflow-x-auto overflow-y-hidden border-role-line border-b',
+  ribbon: 'flex flex-none overflow-x-auto overflow-y-hidden border-role-line border-b',
   // Separate stat cards: two across on a phone, then one row of equal cards.
   cards: 'grid flex-none grid-cols-2 gap-3 rail:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]',
 };
@@ -67,32 +67,32 @@ export function TabsList({
 
 // The ring is drawn inside the trigger: the list scrolls sideways, which would clip an outside ring.
 const RING =
-  'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-sx-red cursor-pointer';
+  'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-role-accent cursor-pointer';
 const TRIGGER: Record<TabsVariant, string> = {
   underline:
-    '-mb-px flex items-baseline gap-1.5 whitespace-nowrap border-transparent border-b-2 py-2.5 font-label text-sx-muted transition-colors duration-150 hover:text-sx-black data-[state=active]:border-sx-red data-[state=active]:font-heading data-[state=active]:text-sx-black',
+    '-mb-px flex items-baseline gap-1.5 whitespace-nowrap border-transparent border-b-2 py-2.5 font-label text-role-ink-muted transition-colors duration-150 hover:text-role-ink data-[state=active]:border-role-accent data-[state=active]:font-heading data-[state=active]:text-role-ink',
   ribbon:
-    'group -mb-px flex min-w-[96px] shrink-0 grow flex-col border-transparent border-b-[3px] px-4 pt-3.5 pb-3 text-start transition-colors duration-150 hover:bg-sx-page data-[state=active]:border-sx-red not-first:border-s not-first:border-s-sx-border rail:min-w-[116px] rail:px-6',
+    'group -mb-px flex min-w-[96px] shrink-0 grow flex-col border-transparent border-b-[3px] px-4 pt-3.5 pb-3 text-start transition-colors duration-150 hover:bg-role-page data-[state=active]:border-role-accent not-first:border-s not-first:border-s-role-line rail:min-w-[116px] rail:px-6',
   cards:
-    'group flex min-w-0 flex-col gap-1.5 rounded-card border border-sx-border border-t-[3px] bg-sx-paper px-4 pt-3.5 pb-4 text-start shadow-sx transition-[border-color,background-color,box-shadow] duration-150 hover:bg-sx-page data-[state=active]:border-sx-red data-[state=active]:shadow-[inset_0_0_0_1px_var(--color-sx-red)]',
+    'group flex min-w-0 flex-col gap-1.5 rounded-card border border-role-line border-t-[3px] bg-role-panel px-4 pt-3.5 pb-4 text-start shadow-sx transition-[border-color,background-color,box-shadow] duration-150 hover:bg-role-page data-[state=active]:border-role-accent data-[state=active]:shadow-[inset_0_0_0_1px_var(--color-role-accent)]',
 };
 
-// A stat card's accent (its top edge and its figure): shades of the brand red, ink for the neutral ones.
+// A stat card's accent (its top edge and its figure): the status colours of the chips (Blue, Violet, Ember), ink for the neutral ones.
 const ACCENT: Record<TabKeyTone | 'none', string> = {
-  none: 'border-t-sx-black text-sx-black',
-  new: 'border-t-sx-red-deep text-sx-red-deep',
-  mql: 'border-t-sx-red-strong text-sx-red-strong',
-  sql: 'border-t-sx-red text-sx-red',
-  nq: 'border-t-sx-black text-sx-black',
+  none: 'border-t-role-ink text-role-ink',
+  new: 'border-t-role-ink text-role-ink',
+  mql: 'border-t-yan-blue text-yan-blue',
+  sql: 'border-t-yan-violet text-yan-violet',
+  nq: 'border-t-role-danger text-role-ink',
 };
 
 // The colour key of a ribbon tab: the same four states as the chips and the state bar.
 export type TabKeyTone = 'new' | 'mql' | 'sql' | 'nq';
 const KEY: Record<TabKeyTone, string> = {
-  new: 'bg-sx-paper shadow-[inset_0_0_0_1.5px_var(--color-sx-faint)]',
-  mql: 'bg-sx-red-mid',
-  sql: 'bg-sx-red',
-  nq: 'bg-sx-black',
+  new: 'bg-role-panel shadow-[inset_0_0_0_1.5px_var(--color-role-ink-faint)]',
+  mql: 'bg-yan-blue',
+  sql: 'bg-yan-violet',
+  nq: 'bg-role-danger',
 };
 
 export function TabsTrigger({
@@ -124,7 +124,7 @@ export function TabsTrigger({
     >
       {variant === 'cards' ? (
         <>
-          <span className="whitespace-nowrap font-label text-label uppercase tracking-wide text-sx-muted">
+          <span className="whitespace-nowrap font-label text-label uppercase tracking-wide text-role-ink-muted">
             {children}
           </span>
           {hasCount ? (
@@ -144,13 +144,13 @@ export function TabsTrigger({
             <span
               className={cx(
                 'font-heading text-figure leading-tight tabular-nums',
-                hot && 'text-sx-red',
+                hot && 'text-role-accent',
               )}
             >
               {count}
             </span>
           ) : null}
-          <span className="flex items-center gap-1.5 whitespace-nowrap font-label text-label text-sx-muted group-data-[state=active]:text-sx-black">
+          <span className="flex items-center gap-1.5 whitespace-nowrap font-label text-label text-role-ink-muted group-data-[state=active]:text-role-ink">
             {keyTone ? (
               <span
                 aria-hidden="true"
@@ -164,7 +164,7 @@ export function TabsTrigger({
         <>
           <span>{children}</span>
           {hasCount ? (
-            <span className="font-body text-label text-sx-muted tabular-nums">{count}</span>
+            <span className="font-body text-label text-role-ink-muted tabular-nums">{count}</span>
           ) : null}
         </>
       )}

@@ -48,7 +48,7 @@ export function PasswordField({
           onClick={() => setShown((s) => !s)}
           aria-label={shown ? t('hide') : t('show')}
           aria-pressed={shown}
-          className="absolute inset-y-0 end-0 flex w-12 cursor-pointer items-center justify-center rounded-xl text-sx-muted focus-visible:outline-3 focus-visible:outline-sx-red"
+          className="absolute inset-y-0 end-0 flex w-12 cursor-pointer items-center justify-center rounded-xl text-role-ink-muted focus-visible:outline-3 focus-visible:outline-role-accent"
         >
           <svg
             aria-hidden="true"
@@ -56,7 +56,9 @@ export function PasswordField({
             className="size-5"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
             <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
             <circle cx="12" cy="12" r="3" />

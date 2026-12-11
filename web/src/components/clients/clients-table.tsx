@@ -94,14 +94,14 @@ export function ClientsTable({ items }: { items: ClientRowItem[] }) {
                   <Link
                     href={href}
                     aria-label={t('open', { name: r.name })}
-                    className="flex min-w-0 items-center gap-2.5 text-sx-black no-underline"
+                    className="flex min-w-0 items-center gap-2.5 text-role-ink no-underline"
                   >
                     <Avatar name={r.name} shape="square" color={r.color} />
                     <span className="min-w-0 leading-tight">
                       <span className="block truncate font-heading">
                         <UserText>{r.name}</UserText>
                       </span>
-                      <span className="block truncate text-label text-sx-muted">{place}</span>
+                      <span className="block truncate text-label text-role-ink-muted">{place}</span>
                     </span>
                   </Link>
                 </Td>
@@ -126,7 +126,7 @@ export function ClientsTable({ items }: { items: ClientRowItem[] }) {
                     name="right"
                     size="sm"
                     flip
-                    className="text-sx-muted transition-[transform,color] duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-sx-red rtl:group-hover/row:-translate-x-0.5"
+                    className="text-role-ink-muted transition-[transform,color] duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-role-accent rtl:group-hover/row:-translate-x-0.5"
                   />
                 </Td>
               </ClickRow>

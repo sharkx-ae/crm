@@ -39,7 +39,7 @@ export function Modal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-90 animate-sx-fade bg-sx-black/30" />
+        <Dialog.Overlay className="fixed inset-0 z-90 animate-sx-fade bg-role-scrim" />
         <div className="pointer-events-none fixed inset-0 z-96 grid place-items-center p-4">
           <Dialog.Content
             // Radix links a <Description> by itself; with none it wants the link switched off explicitly.
@@ -55,7 +55,7 @@ export function Modal({
             onCloseAutoFocus={focusReturn.restore}
             onEscapeKeyDown={onEscapeKeyDown}
             className={cx(
-              'pointer-events-auto flex max-h-[calc(100dvh-32px)] w-full animate-sx-pop flex-col rounded-card bg-sx-paper shadow-sx-md',
+              'pointer-events-auto flex max-h-[calc(100dvh-32px)] w-full animate-sx-pop flex-col rounded-card border border-role-line bg-role-panel shadow-sx-md',
               wide ? 'max-w-[720px]' : 'max-w-[520px]',
             )}
           >
@@ -63,7 +63,7 @@ export function Modal({
               <div className="min-w-0">
                 <Dialog.Title className="font-heading text-section">{title}</Dialog.Title>
                 {description ? (
-                  <Dialog.Description className="mt-1 text-sx-muted">
+                  <Dialog.Description className="mt-1 text-role-ink-muted">
                     {description}
                   </Dialog.Description>
                 ) : null}
@@ -79,7 +79,7 @@ export function Modal({
               {children}
             </div>
             {footer ? (
-              <footer className="flex flex-wrap justify-end gap-2 border-sx-border border-t px-4 py-3 rail:px-6 rail:py-4">
+              <footer className="flex flex-wrap justify-end gap-2 border-role-line border-t px-4 py-3 rail:px-6 rail:py-4">
                 {footer}
               </footer>
             ) : null}

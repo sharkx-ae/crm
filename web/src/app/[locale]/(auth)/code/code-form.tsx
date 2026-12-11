@@ -90,15 +90,15 @@ export function CodeForm({ maskedEmail, loginHref }: { maskedEmail: string; logi
           checked={trust}
           onChange={(e) => setTrust(e.target.checked)}
           disabled={pending}
-          className="focus-ring mt-0.5 size-4 flex-none cursor-pointer accent-sx-red"
+          className="focus-ring mt-0.5 size-4 flex-none cursor-pointer accent-role-accent"
         />
         <span className="min-w-0">
-          <span className="block font-label text-body text-sx-black">{t('trust')}</span>
-          <span className="block text-label text-sx-muted">{t('trustHint')}</span>
+          <span className="block font-label text-body text-role-ink">{t('trust')}</span>
+          <span className="block text-label text-role-ink-muted">{t('trustHint')}</span>
         </span>
       </label>
       {notice ? (
-        <p role="status" className="text-body font-label text-sx-black">
+        <p role="status" className="text-body font-label text-role-ink">
           {t.rich('resent', { email: notice, e: address })}
         </p>
       ) : null}

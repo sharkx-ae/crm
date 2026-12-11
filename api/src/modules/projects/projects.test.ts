@@ -35,7 +35,7 @@ describe('toDailyHours', () => {
 
 describe('colorFor', () => {
   it('keeps a stored colour', () => {
-    expect(colorFor(randomUUID(), '#1c0f0f')).toBe('#1c0f0f');
+    expect(colorFor(randomUUID(), '#292b6f')).toBe('#292b6f');
   });
 
   it('picks a stable brand token when none is stored', () => {
@@ -44,9 +44,9 @@ describe('colorFor', () => {
     expect(colorFor(id, null)).toBe(colorFor(id, null));
   });
 
-  it('uses only tokens.json colours', () => {
+  it('uses only YAN palette colours', () => {
     const tokens = readFileSync(
-      new URL('../../../../skills/sharkx-brand-guidelines/assets/tokens.json', import.meta.url),
+      new URL('../../../../skills/yan-crm-brand-guidelines/assets/tokens.json', import.meta.url),
       'utf8',
     ).toLowerCase();
     for (const c of PROJECT_COLORS) expect(tokens, c).toContain(`"${c}"`);
@@ -72,7 +72,7 @@ describe('GET /projects/options and /projects/:id', () => {
     const clientA = await seedUser({ role: 'client', projectId: w.a.projectId });
     clientAToken = (await signIn(app, built.mail, clientA.email)).token;
     await withSystem(w.a.projectId, (tx) =>
-      tx.update(projects).set({ color: '#f16767' }).where(eq(projects.id, w.a.projectId)),
+      tx.update(projects).set({ color: '#f287b7' }).where(eq(projects.id, w.a.projectId)),
     );
   });
   afterAll(async () => {
@@ -120,7 +120,7 @@ describe('GET /projects/options and /projects/:id', () => {
     const res = await get(`/projects/${w.a.projectId}`, clientAToken);
     expect(res.statusCode).toBe(200);
     const body = projectDetail.parse(res.json());
-    expect(body).toMatchObject({ id: w.a.projectId, color: '#f16767', timezone: 'Asia/Dubai' });
+    expect(body).toMatchObject({ id: w.a.projectId, color: '#f287b7', timezone: 'Asia/Dubai' });
     expect(body.businessHours).toHaveLength(7);
     expect(Object.keys(res.json()).sort()).toEqual(
       ['businessHours', 'city', 'color', 'id', 'industry', 'name', 'timezone'].sort(),

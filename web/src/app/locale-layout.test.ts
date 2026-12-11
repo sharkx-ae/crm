@@ -14,7 +14,7 @@ const at = (needle: string | RegExp) =>
 describe('[locale]/layout.tsx', () => {
   it('derives the direction from the locale once and uses it for <html> and for Radix', () => {
     expect(source).toMatch(/const dir = dirOf\(locale\);/);
-    expect(source).toMatch(/<html lang=\{locale\} dir=\{dir\}>/);
+    expect(source).toMatch(/<html lang={locale} dir={dir} data-theme="yan-dark">/);
     expect(source).toMatch(/<Direction\.DirectionProvider dir=\{dir\}>/);
     expect(source).toMatch(/import \{ Direction \} from 'radix-ui';/);
   });

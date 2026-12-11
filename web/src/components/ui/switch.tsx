@@ -32,14 +32,14 @@ export function Switch({
       disabled={disabled}
       aria-label={label}
       className={cx(
-        'focus-ring relative flex-none cursor-pointer rounded-full bg-sx-faint transition-colors duration-150 data-[state=checked]:bg-sx-red disabled:cursor-not-allowed disabled:opacity-45',
+        'focus-ring relative flex-none cursor-pointer rounded-full bg-role-ink-faint transition-colors duration-150 data-[state=checked]:bg-role-accent disabled:cursor-not-allowed disabled:opacity-45',
         sm ? 'h-[18px] w-8' : 'h-6 w-10',
         className,
       )}
     >
       <RadixSwitch.Thumb
         className={cx(
-          'absolute block rounded-full bg-white transition-[inset-inline-start] duration-150',
+          'absolute block rounded-full bg-yan-white transition-[inset-inline-start] duration-150 data-[state=checked]:bg-role-on-accent',
           sm
             ? 'start-[2px] top-[2px] size-[14px] data-[state=checked]:start-[16px]'
             : 'start-[3px] top-[3px] size-[18px] data-[state=checked]:start-[19px]',

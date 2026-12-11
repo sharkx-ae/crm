@@ -12,7 +12,7 @@ vi.mock('../../lib/i18n/navigation.ts', () => ({ useRouter: () => ({ push }) }))
 beforeEach(() => push.mockClear());
 
 describe('Table', () => {
-  it('is a labelled table with a red header of column headers', () => {
+  it('is a labelled table with an Indigo header of column headers', () => {
     renderIntl(
       <Table aria-label="Clients">
         <thead>
@@ -34,7 +34,7 @@ describe('Table', () => {
     expect(headers).toHaveLength(2);
     for (const h of headers) {
       expect(h.getAttribute('scope')).toBe('col');
-      expect(h.className).toContain('bg-sx-red');
+      expect(h.className).toContain('bg-yan-indigo');
       expect(h.className).toContain('text-white');
     }
   });
@@ -137,11 +137,11 @@ describe('ClickRow', () => {
 
   it('marks a fresh row with the red edge', () => {
     row({ fresh: true });
-    expect(screen.getByTestId('row').className).toContain('before:bg-sx-red');
+    expect(screen.getByTestId('row').className).toContain('before:bg-role-accent');
   });
 
   it('does not mark an ordinary row', () => {
     row();
-    expect(screen.getByTestId('row').className).not.toContain('before:bg-sx-red');
+    expect(screen.getByTestId('row').className).not.toContain('before:bg-role-accent');
   });
 });

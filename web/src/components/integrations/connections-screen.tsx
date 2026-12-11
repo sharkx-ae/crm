@@ -164,7 +164,7 @@ export function ConnectionsScreen({
                   <button
                     type="button"
                     onClick={clear}
-                    className="focus-ring font-label text-sx-red underline-offset-2 hover:underline"
+                    className="focus-ring font-label text-role-accent underline-offset-2 hover:underline"
                   >
                     {t('connections.clear')}
                   </button>
@@ -207,7 +207,7 @@ export function ConnectionsScreen({
                     <Td>
                       <Link
                         href={`/p/${row.projectId}/integrations`}
-                        className="font-heading text-sx-black"
+                        className="font-heading text-role-ink"
                       >
                         {row.projectName}
                       </Link>

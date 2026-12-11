@@ -1,4 +1,4 @@
-# PRD · SHARKX Agency CRM
+# PRD · SHARKX Agency CRM (the portal is named YAN CRM, powered by SHARKX: R3)
 
 - Authority: SOW (2026-10-16) > Client Requirements > Feature Document > mockup (UI only). Anything not in the SOW is an Extra.
 - Window: build from D1 (Fri 20 Nov). Re-baselined D3: base portal D10, last new feature (TikTok/LinkedIn/Snapchat connectors) about D21, testing and handover D20–23, UAT and production D24–30. Order and owners: `docs/specs/ORDER.md`. Each dev builds whole features, web and api.
@@ -34,7 +34,7 @@
 
 ### F2
 **App shell and projects** · B · SOW: Interface, Agency workspace (10h) · Mockup: rail, topbar, Clients home, New project wizard, Team
-- SHARKX brand from `skills/sharkx-brand-guidelines` (tokens, real logo files; Sharp Sans files pending), usable at 360 px. The left rail is icon-only and opens on hover or focus, pushing the page. Pages carry no in-page title; the rail shows where you are.
+- YAN CRM brand from `skills/yan-crm-brand-guidelines` (tokens, real logo files; Sora, Manrope and JetBrains Mono), dark by default, usable at 360 px. The left rail is icon-only and opens on hover or focus, pushing the page. Pages carry no in-page title; the rail shows where you are.
 - EN/AR/FR with full RTL; language saved per user; no hard-coded strings.
 - Clients home (super admin and managers): per client new today, unreplied, overdue follow-ups, connection dots; client search; add client (super admin only). Client users skip it and land on their own client's dashboard.
 - Create project (super admin only: name, city, industry, first client user's email) → isolated workspace + default pipeline (New, Contacted, Qualified, Visit booked, Won, Lost); the first client user gets an invite. Cities: Abu Dhabi, Dubai, Morocco.

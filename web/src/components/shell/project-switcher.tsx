@@ -27,17 +27,17 @@ export function ProjectSwitcher({ projectId }: { projectId: string | null }) {
       trigger={
         <button
           type="button"
-          className="focus-ring flex h-10 max-w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-field ps-2 pe-2 text-start transition-colors duration-150 hover:bg-sx-shell"
+          className="focus-ring flex h-10 max-w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-field ps-2 pe-2 text-start transition-colors duration-150 hover:bg-role-hover"
         >
           {current ? (
             <Avatar name={current.name} shape="square" color={current.color} />
           ) : (
             <Icon name="grid" />
           )}
-          <span className="min-w-0 truncate font-label text-sx-black">
+          <span className="min-w-0 truncate font-label text-role-ink">
             {current ? <UserText>{current.name}</UserText> : t('agencyWorkspace')}
           </span>
-          <Icon name="down" size="sm" className="flex-none text-sx-muted" />
+          <Icon name="down" size="sm" className="flex-none text-role-ink-muted" />
         </button>
       }
     >
@@ -81,7 +81,7 @@ export function ProjectSwitcher({ projectId }: { projectId: string | null }) {
                 e.preventDefault();
                 setShown((n) => n + STEP);
               }}
-              className="text-sx-muted"
+              className="text-role-ink-muted"
             >
               <Icon name="down" size="sm" />
               {t('seeMore', { n: Math.min(STEP, remaining) })}
@@ -103,10 +103,10 @@ export function ClientBlock() {
     <div className="flex min-w-0 items-center gap-2.5 ps-2">
       <Avatar name={own.name} shape="square" color={own.color} />
       <div className="min-w-0 leading-tight">
-        <p className="truncate font-label text-sx-black">
+        <p className="truncate font-label text-role-ink">
           <UserText>{own.name}</UserText>
         </p>
-        <p className="truncate text-label text-sx-muted">{t('clientDashboard')}</p>
+        <p className="truncate text-label text-role-ink-muted">{t('clientDashboard')}</p>
       </div>
     </div>
   );

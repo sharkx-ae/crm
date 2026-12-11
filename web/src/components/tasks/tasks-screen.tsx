@@ -127,14 +127,14 @@ export function TasksScreen({
                           <UserText>{task.leadName ?? '—'}</UserText>
                         </Link>
                       ) : (
-                        <span className="text-sx-muted">{t('noLead')}</span>
+                        <span className="text-role-ink-muted">{t('noLead')}</span>
                       )}
                     </Td>
                     <Td>
                       {task.assigneeName ? (
                         <UserText>{task.assigneeName}</UserText>
                       ) : (
-                        <span className="text-sx-muted">{t('unassigned')}</span>
+                        <span className="text-role-ink-muted">{t('unassigned')}</span>
                       )}
                     </Td>
                     <Td>
@@ -147,12 +147,12 @@ export function TasksScreen({
                       {task.dueAt ? (
                         format.time(task.dueAt)
                       ) : (
-                        <span className="text-sx-muted">—</span>
+                        <span className="text-role-ink-muted">—</span>
                       )}
                     </Td>
                     {status === 'done' ? (
                       <Td>
-                        <span className="text-sx-muted">
+                        <span className="text-role-ink-muted">
                           {task.doneAt ? format.dateTime(task.doneAt) : '—'}
                         </span>
                       </Td>
@@ -191,7 +191,7 @@ export function TasksScreen({
           </>
         )}
       </Card>
-      <p className="text-label text-sx-muted">{t('zone', { zone: data.timezone })}</p>
+      <p className="text-label text-role-ink-muted">{t('zone', { zone: data.timezone })}</p>
 
       <TaskForm
         open={creating}

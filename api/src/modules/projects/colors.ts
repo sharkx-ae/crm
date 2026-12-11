@@ -1,5 +1,7 @@
-// Client colours are brand tokens only (tokens.json: red, black, blackTint60, redTint60, blackTint40; web plan §2.5).
-export const PROJECT_COLORS = ['#e70101', '#1c0f0f', '#776f6f', '#f16767', '#a49f9f'] as const;
+// Client colours are YAN CRM palette colours only (skills/yan-crm-brand-guidelines tokens.json: Blue, Violet, Rose, Mist,
+// Indigo; R3 P3). Clients created before the rebrand keep the SHARKX hex they were stored with; the web app shows those
+// as the matching palette colour (web/src/lib/design/avatar.ts), so no data changes.
+export const PROJECT_COLORS = ['#5b6cff', '#a07cf8', '#f287b7', '#e6e5ff', '#292b6f'] as const;
 
 /**
  * The stored colour, or a stable token picked from the project id when none is stored. Derived from the id (not a

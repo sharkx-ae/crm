@@ -9,7 +9,7 @@ export const schema = z.object({
 });
 
 export const render = (_locale: Locale, d: z.infer<typeof schema>): Rendered =>
-  frame('Task due: SharkX CRM', 'A task is due', {
+  frame('Task due: YAN CRM', 'A task is due', {
     paragraphs: [d.title],
     button: { label: 'Open tasks', url: d.link },
   });

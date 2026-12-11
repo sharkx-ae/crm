@@ -11,7 +11,7 @@ export function ErrorPanel({ reset }: { reset: () => void }) {
   return (
     <div className="flex justify-center pt-10">
       <Card className="w-full max-w-md text-start" role="alert">
-        <p className="mb-6 font-heading text-section text-sx-black">{t('INTERNAL')}</p>
+        <p className="mb-6 font-heading text-section text-role-ink">{t('INTERNAL')}</p>
         <Button variant="primary" icon="refresh" onClick={reset}>
           {tUi('tryAgain')}
         </Button>

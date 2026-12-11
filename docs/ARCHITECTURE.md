@@ -1,6 +1,6 @@
-# ARCHITECTURE · SHARKX Agency CRM
+# ARCHITECTURE · SHARKX Agency CRM (shown to users as YAN CRM)
 
-Features and acceptance: `docs/PRD.md`. Rules, ownership, conventions: `CLAUDE.md`.
+Features and acceptance: `docs/PRD.md`. Rules, ownership, conventions: `CLAUDE.md`. Product name: **YAN CRM, powered by SHARKX** (rebrand R3, `docs/specs/R3-yan-crm-rebrand.md`). Internal names stay as they are (repo, folders, database, env vars, cookie names `sharkx_session` and `sharkx_device`, the `forms.js` snippet, `CRM_NAME` in the Meta conversion payload); the platform apps keep the name SHARKX CRM.
 
 ## 1 Stack
 | Layer | Choice | Notes |
@@ -10,7 +10,7 @@ Features and acceptance: `docs/PRD.md`. Rules, ownership, conventions: `CLAUDE.m
 | API (`api`) | Fastify 5.12.8 on Node native TypeScript | Domain logic, DB/RLS, webhooks, OAuth callbacks, public form endpoint |
 | Worker (`api`) | pg-boss 12.38.2, same code as the api, separate process | Needs Node ≥22.12, Postgres ≥13 |
 | Shared contracts | Zod 4.6.7 schemas; source `api/src/contracts`, generated copy `web/src/contracts` | `node scripts/sync-contracts.mjs`; CI fails if the copy is stale |
-| UI | Tailwind 4.3.5 (logical properties), Radix (`radix-ui` 1.8.1), dnd-kit, hand-rolled SVG charts | Brand tokens from `skills/sharkx-brand-guidelines/assets/tokens.json`; Sharp Sans + GE Flow (Arabic), Segoe UI fallback until the licensed font files arrive |
+| UI | Tailwind 4.3.5 (logical properties), Radix (`radix-ui` 1.8.1), dnd-kit, hand-rolled SVG charts | YAN CRM tokens from `skills/yan-crm-brand-guidelines/assets/tokens.json` (dark by default; role utilities in `web/src/app/yan-theme.css`); Sora, Manrope and JetBrains Mono self-hosted (SIL OFL); GE Flow (Arabic) parked until the brand team names an Arabic font |
 | Data | Postgres 18.7, Drizzle ORM 0.45.4 + drizzle-kit 0.31.11 | RLS policies as SQL in migrations |
 | Libraries | next-intl 4.15.1, SWR, libphonenumber-js, Papaparse | Added in the spec that first needs them |
 | Email | Resend HTTP API via `fetch` (no SDK), plain TS templates (EN now, AR/FR at the D18 batch) | |

@@ -1,0 +1,15 @@
+{
+  "name": "YAN CRM chart theme",
+  "source": "R3 spec 7.4 (derived from the guide's sample: one Spectrum line)",
+  "maxSeries": 5,
+  "rules": [
+    "A single trend uses the Spectrum gradient as its line (cool to warm, left to right).",
+    "Several series use at most five colours from the list below, with direct labels; never colour alone.",
+    "Ranked bars: the top row Rose or Spectrum, the rest Mist at low opacity (dark) or Indigo at low opacity (light).",
+    "No gradient fills under lines, no 3D, no shadows. Gridlines are the theme line colour."
+  ],
+  "series": ["#5B6CFF", "#A07CF8", "#F287B7", "#E6E5FF", "#E0526E"],
+  "single": { "type": "gradient", "stops": ["#5B6CFF", "#A07CF8", "#F287B7"], "angle": "90deg" },
+  "axis": { "dark": "#A3A5CC", "light": "#5A5B8E" },
+  "grid": { "dark": "rgba(255, 254, 255, 0.10)", "light": "rgba(41, 43, 111, 0.14)" }
+}

@@ -43,7 +43,7 @@ export function LoginForm({ resetDone, resetHref }: { resetDone?: string; resetH
       {resetDone ? (
         <p
           role="status"
-          className="rounded-xl bg-sx-red-soft p-3 text-sm font-semibold text-sx-black"
+          className="rounded-xl bg-role-accent-soft p-3 text-sm font-semibold text-role-ink"
         >
           {resetDone}
         </p>

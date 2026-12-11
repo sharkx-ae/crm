@@ -4,7 +4,7 @@ import { localeEnabled } from './support/locales.ts';
 test('home is public and leads to sign in', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'SHARKX CRM' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'YAN CRM' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Privacy policy' }).first()).toBeVisible();
   await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/login$/);

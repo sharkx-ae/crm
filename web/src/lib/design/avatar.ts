@@ -1,10 +1,24 @@
 // Pure helpers behind Avatar and the project switcher.
 
-// Project colours are brand tokens only, cycled by position: red, black, blackTint60, redTint60, blackTint40.
-export const PROJECT_COLORS = ['#e70101', '#1c0f0f', '#776f6f', '#f16767', '#a49f9f'] as const;
+// Project colours are YAN palette colours only, cycled by position: Blue, Violet, Rose, Mist, Indigo.
+export const PROJECT_COLORS = ['#5B6CFF', '#A07CF8', '#F287B7', '#E6E5FF', '#292B6F'] as const;
 
-export const INK = '#1c0f0f';
-export const WHITE = '#ffffff';
+/**
+ * Clients created before the rebrand were stored with a SHARKX colour. They are shown as the palette colour in the same
+ * position (red → Blue, black → Violet, ...), so nothing has to change in the database.
+ */
+const LEGACY: Record<string, string> = {
+  '#e70101': PROJECT_COLORS[0],
+  '#1c0f0f': PROJECT_COLORS[1],
+  '#776f6f': PROJECT_COLORS[2],
+  '#f16767': PROJECT_COLORS[3],
+  '#a49f9f': PROJECT_COLORS[4],
+};
+export const displayColor = (hex: string): string => LEGACY[hex.toLowerCase()] ?? hex;
+
+/** Deep Void and Pure White: the two label colours (INK keeps its old name; it is the dark one). */
+export const INK = '#07081F';
+export const WHITE = '#FFFEFF';
 
 /** First letters of the first two words ("Nova Skin" → "NS"); one word gives one letter. */
 export function initials(name: string): string {
@@ -31,7 +45,7 @@ const contrast = (a: string, b: string): number => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-/** Text colour for a square filled with `hex`: brand ink or white, whichever reads better (white on #f16767 fails AA). */
+/** Text colour for a square filled with `hex`: Deep Void or white, whichever reads better (white on Rose or Blue fails AA). */
 export function onColor(hex: string): typeof INK | typeof WHITE {
   return contrast(hex, WHITE) >= contrast(hex, INK) ? WHITE : INK;
 }

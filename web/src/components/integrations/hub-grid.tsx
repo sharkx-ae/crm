@@ -226,8 +226,8 @@ export function HubGrid({
             <li key={card.platform}>
               <Card className="relative flex h-full flex-col gap-4 overflow-hidden">
                 {mask ? (
-                  <span className="absolute inset-0 z-20 grid place-items-center rounded-card bg-sx-paper/60">
-                    <span className="font-heading text-section text-sx-black">
+                  <span className="absolute inset-0 z-20 grid place-items-center rounded-card bg-role-panel/60">
+                    <span className="font-heading text-section text-role-ink">
                       {t(`hub.mask.${mask}`)}
                     </span>
                   </span>
@@ -239,10 +239,10 @@ export function HubGrid({
                 >
                   <SourceMark source={card.platform} size={44} />
                   <div className="min-w-0">
-                    <h2 className="truncate font-heading text-section text-sx-black">
+                    <h2 className="truncate font-heading text-section text-role-ink">
                       {t(`platform.${card.platform}`)}
                     </h2>
-                    <p className="text-label text-sx-muted">
+                    <p className="text-label text-role-ink-muted">
                       {card.platform === 'whatsapp' ? t('hub.kind.messaging') : t('hub.kind.leads')}
                     </p>
                   </div>
@@ -252,7 +252,7 @@ export function HubGrid({
                     data-testid="test-mode-ribbon"
                     className="pointer-events-none absolute end-0 top-0 z-10 size-36 overflow-hidden"
                   >
-                    <span className="absolute -end-[39px] top-[25px] h-[22px] w-[150px] rotate-45 whitespace-nowrap bg-sx-black text-center font-label text-[11px] leading-[22px] text-white uppercase tracking-[0.06em] rtl:-rotate-45 rtl:tracking-normal">
+                    <span className="absolute -end-[39px] top-[25px] h-[22px] w-[150px] rotate-45 whitespace-nowrap bg-yan-indigo text-center font-label text-[11px] leading-[22px] text-white uppercase tracking-[0.06em] rtl:-rotate-45 rtl:tracking-normal">
                       {t('hub.testMode')}
                     </span>
                   </span>
@@ -273,22 +273,22 @@ export function HubGrid({
                 >
                   {card.accountLabel ? (
                     <>
-                      <dt className="text-sx-muted">{t('hub.account')}</dt>
-                      <dd className="m-0 min-w-0 truncate text-sx-black">{card.accountLabel}</dd>
+                      <dt className="text-role-ink-muted">{t('hub.account')}</dt>
+                      <dd className="m-0 min-w-0 truncate text-role-ink">{card.accountLabel}</dd>
                     </>
                   ) : null}
-                  <dt className="text-sx-muted">{t('hub.lastDataLabel')}</dt>
-                  <dd className="m-0 text-sx-black">
+                  <dt className="text-role-ink-muted">{t('hub.lastDataLabel')}</dt>
+                  <dd className="m-0 text-role-ink">
                     {card.lastDataAt ? format.ago(card.lastDataAt) : t('hub.noDataShort')}
                   </dd>
                 </dl>
                 {explain ? (
-                  <p className="rounded-btn bg-sx-shell px-3 py-2 text-label text-sx-muted">
+                  <p className="rounded-btn bg-role-hover px-3 py-2 text-label text-role-ink-muted">
                     {t('reason.awaiting')}
                   </p>
                 ) : null}
                 {!explain && card.note && t.has(`note.${card.note}`) ? (
-                  <p className="rounded-btn bg-sx-shell px-3 py-2 text-label text-sx-muted">
+                  <p className="rounded-btn bg-role-hover px-3 py-2 text-label text-role-ink-muted">
                     {t(`note.${card.note}`)}
                   </p>
                 ) : null}

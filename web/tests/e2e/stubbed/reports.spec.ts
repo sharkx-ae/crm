@@ -41,7 +41,7 @@ test('staff: both tables, and 7 days changes the figures', async ({ page }) => {
   await expect(main.getByText('Won')).toHaveCount(0);
   await expect(main.getByRole('columnheader', { name: 'Owner' })).toHaveCount(0);
   await expect(main.getByRole('button', { name: /export|csv/i })).toHaveCount(0);
-  await expect(main.locator('button.bg-sx-red, a.bg-sx-red')).toHaveCount(0);
+  await expect(main.locator('button.bg-spectrum, a.bg-spectrum')).toHaveCount(0);
 });
 
 test('staff: a client without leads shows the empty state and no tables', async ({ page }) => {

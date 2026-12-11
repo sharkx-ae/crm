@@ -3,10 +3,10 @@ import { cx } from '../../lib/cx.ts';
 export type DotState = 'ok' | 'warn' | 'bad' | 'off';
 
 const COLOR: Record<DotState, string> = {
-  ok: 'bg-sx-ok',
-  warn: 'bg-sx-warn',
-  bad: 'bg-sx-bad',
-  off: 'bg-sx-border',
+  ok: 'bg-yan-blue',
+  warn: 'bg-yan-rose',
+  bad: 'bg-role-danger',
+  off: 'bg-role-line',
 };
 
 /** A row of connection dots (one per platform). `label` is the spoken summary, e.g. "2 connected, 1 to fix". */

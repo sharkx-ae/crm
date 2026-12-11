@@ -6,7 +6,10 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={cx('animate-pulse rounded-btn bg-sx-shell motion-reduce:animate-none', className)}
+      className={cx(
+        'animate-pulse rounded-btn bg-role-hover motion-reduce:animate-none',
+        className,
+      )}
     />
   );
 }

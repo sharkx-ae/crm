@@ -12,8 +12,8 @@ import '../globals.css';
 
 // Browser tab: the favicon comes from src/app/icon.png and apple-icon.png (Next file convention).
 export const metadata: Metadata = {
-  title: { default: 'SHARKX CRM', template: '%s · SHARKX CRM' },
-  description: 'SHARKX agency CRM: leads, follow-up and qualification in one place.',
+  title: { default: 'YAN CRM', template: '%s · YAN CRM' },
+  description: 'YAN CRM: leads, follow-up and qualification in one place.',
 };
 
 export function generateStaticParams() {
@@ -34,7 +34,7 @@ export default async function LocaleLayout({
   const dir = dirOf(locale);
 
   return (
-    <html lang={locale} dir={dir}>
+    <html lang={locale} dir={dir} data-theme="yan-dark">
       <body>
         {/* Radix reads the direction from here: arrow keys in menus and tabs, popover sides. */}
         <Direction.DirectionProvider dir={dir}>

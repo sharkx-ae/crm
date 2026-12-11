@@ -50,7 +50,7 @@ export function LeadNotes({ projectId, leadId }: { projectId: string; leadId: st
           rows={3}
           maxLength={4000}
           placeholder={t('placeholder')}
-          className="w-full resize-y rounded-field border border-sx-line bg-sx-paper px-3 py-2 text-sx-black outline-none placeholder:text-sx-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sx-red"
+          className="w-full resize-y rounded-field border border-role-line-strong bg-role-panel px-3 py-2 text-role-ink outline-none placeholder:text-role-ink-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-role-accent"
         />
       </label>
       <div>
@@ -59,15 +59,15 @@ export function LeadNotes({ projectId, leadId }: { projectId: string; leadId: st
         </Button>
       </div>
       {notes.length === 0 ? (
-        <p className="text-label text-sx-muted">{t('empty')}</p>
+        <p className="text-label text-role-ink-muted">{t('empty')}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {notes.map((note) => (
             <li key={note.id} className="text-start text-label">
-              <p className="text-sx-muted">
+              <p className="text-role-ink-muted">
                 {note.authorName ?? t('unknownAuthor')} · {format.ago(note.createdAt)}
               </p>
-              <p className="mt-0.5 whitespace-pre-wrap text-sx-black [overflow-wrap:anywhere]">
+              <p className="mt-0.5 whitespace-pre-wrap text-role-ink [overflow-wrap:anywhere]">
                 <UserText>{note.text}</UserText>
               </p>
             </li>

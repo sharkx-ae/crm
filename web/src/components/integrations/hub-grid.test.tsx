@@ -234,9 +234,9 @@ describe('hub card buttons and unfinished connects', () => {
     expect(buttonFor(integrations.platform.google).textContent).toBe(integrations.hub.connect);
   });
 
-  it('every Connect button is the same red; Change and Add new are outlined', () => {
+  it('every Connect button is the Spectrum primary; Change and Add new are outlined', () => {
     show();
-    const red = (name: string) => buttonFor(name).className.includes('bg-sx-red');
+    const red = (name: string) => buttonFor(name).className.includes('bg-spectrum');
     expect(red(integrations.platform.google)).toBe(true);
     expect(red(integrations.platform.csv)).toBe(true);
     expect(red(integrations.platform.meta)).toBe(false);
@@ -275,7 +275,7 @@ describe('hub card buttons and unfinished connects', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.continue);
-    expect(buttonFor(integrations.platform.meta).className).toContain('bg-sx-red');
+    expect(buttonFor(integrations.platform.meta).className).toContain('bg-spectrum');
     expect(screen.getByText(integrations.hub.unfinished)).toBeTruthy();
     expect(disconnectButtonFor(integrations.platform.meta)).not.toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(buttonFor(integrations.platform.meta)));
@@ -472,7 +472,7 @@ describe('TikTok card (F9a)', () => {
     );
     const button = within(item).getByRole('button') as HTMLButtonElement;
     expect(button.disabled).toBe(false);
-    expect(button.className).toContain('bg-sx-red');
+    expect(button.className).toContain('bg-spectrum');
   });
 
   it('a connected TikTok says Change, like Meta and Google', () => {
@@ -616,7 +616,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     );
     const button = within(item).getByRole('button') as HTMLButtonElement;
     expect(button.disabled).toBe(false);
-    expect(button.className).toContain('bg-sx-red');
+    expect(button.className).toContain('bg-spectrum');
   });
 
   it('a connected one says Change and shows its ad account, like Meta, Google and TikTok', () => {

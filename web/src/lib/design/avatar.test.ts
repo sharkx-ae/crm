@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { INK, initials, onColor, PROJECT_COLORS, projectColor, WHITE } from './avatar.ts';
+import {
+  displayColor,
+  INK,
+  initials,
+  onColor,
+  PROJECT_COLORS,
+  projectColor,
+  WHITE,
+} from './avatar.ts';
 
 describe('initials', () => {
   it.each([
@@ -21,25 +29,39 @@ describe('initials', () => {
 });
 
 describe('onColor', () => {
-  it('uses white on the dark and saturated tokens', () => {
-    for (const hex of ['#e70101', '#1c0f0f', '#776f6f']) expect(onColor(hex)).toBe(WHITE);
+  it('uses white on the dark palette colours', () => {
+    for (const hex of ['#292b6f', '#07081f']) expect(onColor(hex)).toBe(WHITE);
   });
 
-  it('uses ink on the light tints, where white would fail AA', () => {
-    for (const hex of ['#f16767', '#a49f9f', '#fde6e6', '#ffffff']) expect(onColor(hex)).toBe(INK);
+  it('uses Deep Void on Blue, Violet, Rose and Mist, where white would fail AA', () => {
+    for (const hex of ['#5b6cff', '#a07cf8', '#f287b7', '#e6e5ff', '#fffeff'])
+      expect(onColor(hex)).toBe(INK);
   });
 });
 
 describe('projectColor', () => {
-  it('cycles through the five brand tokens', () => {
+  it('cycles through the five palette colours', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map(projectColor)).toEqual([
       ...PROJECT_COLORS,
-      '#e70101',
-      '#1c0f0f',
+      '#5B6CFF',
+      '#A07CF8',
     ]);
   });
 
   it('never throws on a negative index', () => {
-    expect(projectColor(-1)).toBe('#a49f9f');
+    expect(projectColor(-1)).toBe('#292B6F');
+  });
+});
+
+describe('displayColor', () => {
+  it('shows a client stored with a SHARKX colour as the palette colour in the same position', () => {
+    const legacy = ['#e70101', '#1c0f0f', '#776f6f', '#f16767', '#a49f9f'];
+    expect(legacy.map(displayColor)).toEqual([...PROJECT_COLORS]);
+    expect(displayColor('#E70101')).toBe(PROJECT_COLORS[0]);
+  });
+
+  it('leaves a palette colour, or any other colour, as it is', () => {
+    expect(displayColor('#5b6cff')).toBe('#5b6cff');
+    expect(displayColor('#123456')).toBe('#123456');
   });
 });

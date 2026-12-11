@@ -69,15 +69,15 @@ export function ConversionLog({
   return (
     <Card flush>
       <div className="px-4 pt-4 pb-3 rail:px-6 rail:pt-6">
-        <h2 className="font-heading text-section text-sx-black">{t('title')}</h2>
-        <p className="mt-1 text-sx-muted">{t('help')}</p>
+        <h2 className="font-heading text-section text-role-ink">{t('title')}</h2>
+        <p className="mt-1 text-role-ink-muted">{t('help')}</p>
         <nav aria-label={t('filterLabel')} className="mt-4 flex flex-wrap gap-2">
           {STATE_FILTERS.map((s) => (
             <Link
               key={s}
               href={href(s)}
               aria-current={s === state ? 'true' : undefined}
-              className="focus-ring rounded-btn px-3 py-1.5 font-label text-label text-sx-muted no-underline shadow-[inset_0_0_0_1px_var(--color-sx-border)] hover:text-sx-black aria-[current=true]:bg-sx-black aria-[current=true]:text-white"
+              className="focus-ring rounded-btn px-3 py-1.5 font-label text-label text-role-ink-muted no-underline shadow-[inset_0_0_0_1px_var(--color-role-line)] hover:text-role-ink aria-[current=true]:bg-yan-indigo aria-[current=true]:text-white"
             >
               {t(`filter.${s}`)}
             </Link>
@@ -128,16 +128,16 @@ export function ConversionLog({
         </Table>
       )}
       {page.nextCursor || cursor ? (
-        <div className="flex gap-4 border-t border-sx-border px-4 py-3 rail:px-6">
+        <div className="flex gap-4 border-t border-role-line px-4 py-3 rail:px-6">
           {cursor ? (
-            <Link href={href(state)} className="focus-ring rounded-md font-label text-sx-red">
+            <Link href={href(state)} className="focus-ring rounded-md font-label text-role-accent">
               {t('newest')}
             </Link>
           ) : null}
           {page.nextCursor ? (
             <Link
               href={href(state, page.nextCursor)}
-              className="focus-ring rounded-md font-label text-sx-red"
+              className="focus-ring rounded-md font-label text-role-accent"
             >
               {t('older')}
             </Link>

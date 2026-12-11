@@ -469,9 +469,9 @@ describe('Tabs', () => {
     tabs('all', vi.fn(), 'ribbon');
     const mql = screen.getByRole('tab', { name: /MQL/ });
     expect(mql.className).toContain('border-b-[3px]');
-    expect(mql.querySelector('span[aria-hidden="true"]')?.className).toContain('bg-sx-red-mid');
-    expect(screen.getByText('12').className).toContain('text-sx-red');
-    expect(screen.getByText('64').className).not.toContain('text-sx-red');
+    expect(mql.querySelector('span[aria-hidden="true"]')?.className).toContain('bg-yan-blue');
+    expect(screen.getByText('12').className).toContain('text-role-accent');
+    expect(screen.getByText('64').className).not.toContain('text-role-accent');
   });
 });
 
@@ -525,7 +525,7 @@ describe('Toast', () => {
     expect(document.querySelector('[aria-live="assertive"]')).not.toBeNull();
     expect(document.querySelector('[aria-live="polite"]')).toBeNull();
     // The red-mid icon on black is the alert glyph for an error, the check for a success.
-    expect(document.querySelector('li svg.text-sx-red-mid')).not.toBeNull();
+    expect(document.querySelector('li svg.text-yan-rose')).not.toBeNull();
   });
 
   it('goes away by itself after 4 seconds', async () => {

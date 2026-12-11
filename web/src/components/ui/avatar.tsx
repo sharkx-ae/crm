@@ -1,12 +1,12 @@
 import { cx } from '../../lib/cx.ts';
-import { initials, onColor } from '../../lib/design/avatar.ts';
+import { displayColor, initials, onColor } from '../../lib/design/avatar.ts';
 
 export type AvatarTone = 'ink' | 'red' | 'soft';
 
 const TONE: Record<AvatarTone, string> = {
-  ink: 'bg-sx-black text-white',
-  red: 'bg-sx-red text-white',
-  soft: 'bg-sx-red-soft text-sx-black',
+  ink: 'bg-yan-indigo text-white',
+  red: 'bg-role-accent text-role-on-accent',
+  soft: 'bg-role-accent-soft text-role-ink',
 };
 // Circle = a person (34px, 26px small). Square = a client (28px with 8px radius, 22px small).
 const SIZE = {
@@ -39,7 +39,11 @@ export function Avatar({
         SIZE[shape][size],
         !color && TONE[tone],
       )}
-      style={color ? { backgroundColor: color, color: onColor(color) } : undefined}
+      style={
+        color
+          ? { backgroundColor: displayColor(color), color: onColor(displayColor(color)) }
+          : undefined
+      }
     >
       {initials(name)}
     </span>

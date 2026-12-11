@@ -3,7 +3,7 @@
 Owner: B (John) leads the web UI · A (Alex) owns the api email templates and `lib/*` · Vansh decides the open questions · Release: hardening (no new PRD feature)
 Tracker: **id not allocated yet.** `R3` follows the `R1` and `R2` precedent (STATUS.md has no `R` ids). Agree the id with Vansh before touching the tracker or STATUS.md. Do not invent an `F` id.
 Written 2026-12-10 against `master` at `a2093e5`. Source files: [`docs/brand/yan-crm/`](../brand/yan-crm/README.md) (guidelines PDF and logo, unchanged).
-Status: **spec only. Nothing is built. Several decisions below must be made before the build starts.**
+Status: **P0 to P8 built 2026-12-10 (dark theme, D2 decided); nothing committed. P9 (staging QA and the release pull request) is not done.** See section 9a and section 16.
 
 ---
 
@@ -282,6 +282,10 @@ A small `ConvergenceOrbit` component: **N** hairline ellipses (36 to 96, default
 | **D12** | Email "From" display name | `YAN CRM <no-reply@...>`: only the display name part of `EMAIL_FROM` (Railway variable, Alex). The domain does not change |
 | **D13** | Is the name YAN CRM and the domain yancrm.com owned and cleared? | Confirm before any public use. This spec does not assess trademarks |
 
+## 9a · Decisions recorded (2026-12-10, Vansh)
+
+Vansh accepted the recommendation of every open decision as the written answer: **D1** public pages last (after the reviews, or with the bridging sentence); **D2** build one real screen pair in dark and light, then choose by looking (**chosen: dark**, 2026-12-10); **D3** primary button label is Deep Void; **D4** plain text "Powered by SHARKX" in the label style, no SHARKX logo on YAN surfaces; **D5** product name YAN CRM, controller stays SHARKX L.L.C FZ, bridging sentence added, Vansh approves the legal text; **D8** success, warning and info shown with icon, dot and text, no new colours; **D9** `CLAUDE.md` changes, but **not yet**: Vansh will say when (own commit, then tell John and Alex); **D10** headline full stop on hero and marketing lines only; **D11** email look as proposed; **D12** From display name `YAN CRM`. D6, D7 and D13 stay open as the spec says. Tracker: **no rows** (follows R1 and R2): commit prefix `R3:`, no `track.js`, no STATUS.md change. Scope of this run: **P1 and P2 only**.
+
 ## 10 · Work plan
 
 Sizes are rough: S under half a day, M about a day, L two or more days.
@@ -313,7 +317,7 @@ Rules while building: `CLAUDE.md` still applies (Biome only, logical Tailwind pr
 
 ## 11 · Acceptance criteria
 
-- [ ] D1 to D5 and D8 to D12 are answered in writing and recorded here.
+- [x] D1 to D5 and D8 to D12 are answered in writing and recorded here (section 9a).
 - [ ] The new skill, tokens, derived logos, icons and fonts are in the repo; the assets pass the checks in 8.2; the monogram is approved by the brand team.
 - [ ] **Brand:** no screen, email, page title or metadata says SHARKX CRM as the product name, except the places in section 2 "out of scope" and the legal bridging sentence.
 - [ ] **Logo:** no use below 96 px (lockup) or 24 px (monogram); clear space respected; never both together; only white, indigo, or black for print.
@@ -355,3 +359,33 @@ Work on `master` in small commits (project rule), verify on staging, release by 
 **api:** `src/lib/email/index.ts` (local From), `src/lib/email/templates/{layout,alert,code,connection-issue,invite,no-reply,reset,task-due}.ts` and their tests, `.env.example` and `.env.production.example` (example From text).
 **docs and rules:** `CLAUDE.md`, `skills/yan-crm-brand-guidelines/*` (new), `docs/ARCHITECTURE.md`, `docs/PRD.md` naming, `docs/CONTACT-SHARKX.md`, `docs/UAT-CHECKLIST.md`, `docs/plan-data.js` (once an id is agreed).
 **Do not touch:** the list in section 2 "out of scope".
+
+## 16 · Build log
+
+### P1 (built 2026-12-10, in the working tree, not committed)
+- **Skill:** `skills/yan-crm-brand-guidelines/` (`SKILL.md`, `assets/tokens.json`, `assets/chart-theme.json`, `assets/logos/`, `references/guidelines-digest.md`). `SHARKX` skill untouched. `CLAUDE.md` untouched (D9, waiting for Vansh).
+- **Logos and icons:** `web/scripts/make-yan-logos.mjs` (a copy of the plan's `scripts/make-yan-logos.mjs`, moved into `web/scripts` beside `trim-logo.mjs` because it needs the web app's Playwright) writes the white, indigo and black lockups, the two monograms, `measurements.json`, two 2x lockup PNGs and the 1024, 512 and 180 app icons into the skill folder, and copies the SVGs and PNGs the portal serves to `web/public/brand/`. The monogram is the first path of the supplied file: **derived, needs the brand team's approval (F6).** The icons are **not** copied over `src/app/icon.png` and `apple-icon.png` yet (P4).
+- **Measured ratio:** on the drawn outline the lockup is 1232.7 x 569.8 (2.163) because the round C dips about 4 units below the baseline; on the baseline of the flat letters it is 2.178, the guide's 1 : 2.18. Both are kept in `measurements.json`; the viewBox holds the whole outline so nothing is clipped; the test accepts 2.18 plus or minus 0.02.
+- **Fonts:** Sora, Manrope and JetBrains Mono as variable woff2, Latin and Latin Extended, in `web/public/fonts` with `OFL.txt`; `web/src/app/yan-fonts.css`. Sharp Sans is still there (removed in P8). No npm dependency added.
+- **Theme layer:** `web/src/app/yan-theme.css` (imported from `globals.css`): palette, gradients, two themes of role tokens (`[data-theme="yan-dark"]`, `[data-theme="yan-light"]`), utilities `bg-role-*`, `text-role-*`, `bg-spectrum`, `yan-label`, `yan-focus-ring`. It changes nothing for existing screens.
+- **Components:** `<YanLogo>` (refuses a lockup under 96 px, swaps to the monogram, monogram minimum 24 px, 2X clear space), `<ConvergenceOrbit>` (placeholder, 36 to 96 hairlines, empty centre, bleeds, Spectrum through a mask).
+- **Tests:** `yan-tokens.test.ts` (CSS against `tokens.json`; every role pair against the 4.5 floor, focus ring 3:1, the guide's own contrast table recomputed, the Void button label, fonts) and `brand.test.tsx` (logo files are the supplied artwork, ratio, sizes, orbit rules). **Deviation:** `tokens.test.ts` is not re-pointed: `globals.css` still holds the SHARKX tokens until P3, so the new test sits beside it.
+- **One shared-code change:** `Icon` takes an optional `stroke` (default 1.8, the YAN guide wants 1.5).
+
+### P2 (built 2026-12-10, in the working tree, not committed)
+- **Route:** `/yan-preview?theme=dark|light&view=dashboard|leads`, public (`PREVIEW_SEGMENTS` in `lib/security.ts`), **404 in production**, `noindex`. Sample data, built from the role tokens so one markup renders in both themes; the real screens are untouched. Remove the route, `components/yan-preview` and the segment once D2 is decided.
+- **Screens:** Overview (five KPI tiles, one Spectrum trend line, ranked source bars with the top row in Spectrum, a waiting-for-review table) and Leads (toolbar, tabs, a twelve-row table with status chips and owners), inside a shell with the Indigo rail (primary logo, 104 px wide with clear space; "Powered by SHARKX" label) and a top bar with the one Spectrum button.
+- **Checked:** screenshots at 1440 and 375 px in both themes (no horizontal scroll at 375); the three fonts load; no console errors; `pnpm verify` in `web` passes (typecheck, Biome, logical CSS, hard-coded strings, 1166 tests).
+- **What to look at to decide D2:** table density and legibility in the Leads screen, how the KPI numerals read on glass against white, and whether the Void-ground feels right for a tool used all day. The light theme keeps the Indigo rail and Indigo table headers, so it is the "safer fallback" of D2-B.
+- **Not done on purpose:** the brand team has not reviewed the screens yet (P2 asks for their review); the monogram and the Convergence are unapproved placeholders; nothing in api, emails, public pages, strings or docs rules has changed.
+
+### D2 decided: dark (2026-12-10). P3 to P8 built, uncommitted
+- **Theme:** `<html data-theme="yan-dark">`. The comparison route `/yan-preview` was removed as the spec said (route, components, `PREVIEW_SEGMENTS`, tests). The light roles stay in `yan-theme.css` and `tokens.json`, contrast-tested, with no screen using them.
+- **P3 components:** the old SHARKX class names were first aliases of roles, then renamed to the role names everywhere (109 files, 612 uses, one scripted rename) and the aliases deleted. Rebuilt: `Button` (Spectrum primary with a Deep Void label, outline secondary, sentence case, radius 14, optional forward `arrow`), `Card` radius 20 with no drop shadow, `Table` (Indigo header, mono caps labels), `Chip` (New outline, MQL Blue, SQL Violet, Not qualified Ember outline), `Kpi` (mono label, light Sora numeral), Tabs, ribbon keys, avatars (palette colours; clients stored with a SHARKX hex are shown as the palette colour in the same position, `displayColor`), toast, tooltips and steps (Indigo), overlays (`scrim`), ranked bars (Spectrum top row), icons at 1.5 stroke. New roles for this: `hover`, `lineStrong`, `accentSoft`, `accentMid`, `inkFaint`, `scrim`. Status without new colours (D8): Blue dot good, Rose dot warning, Ember bad.
+- **P4 surfaces:** rail brand row 72 px (monogram when collapsed, 104 px lockup when open, never both), "Powered by SHARKX" label in the open rail, Indigo sign-in cover with the lockup, one tagline ("One is more.", the description is gone, G8), the orbit with its empty centre and the label, new favicon and apple icon from the skill folder, metadata and page titles.
+- **P5 strings:** product name in the auth, shell, common and legal catalogs, CSV file names (`YAN-CRM-Leads-...`, `yan-crm-leads-template.csv`), tests updated on purpose. "SharkX" as the agency (team, contact, staff) is kept; text that tells a person what a platform shows ("Facebook no longer lets SharkX use this Page") is kept.
+- **P6 emails (api):** Indigo header with the hosted white lockup (`APP_URL` + `/brand/yan-logo-white@2x.png`, text fallback), Mist page, white card radius 20, solid Indigo button with a white label, system font stack, "Powered by SHARKX" footer, YAN CRM subjects, local From name. New optional `APP_URL` in the email env. **Not done: the production `EMAIL_FROM` display name in Railway (D12) is Alex's variable change;** its examples in `.env.example` files are updated.
+- **P7 public pages:** logo, an Indigo hero with the orbit, the product name in the policy and terms text, and the bridging sentence ("YAN CRM is the portal operated by SHARKX L.L.C-FZ. On Meta, Google, TikTok, LinkedIn and Snapchat it appears as SHARKX CRM.") in the privacy policy, the terms and the home page. **D1/F1 still applies: do not release these pages before the Meta and Google reviews are decided, unless Vansh signs the bridging wording.** D13 (is the name cleared) is open.
+- **P8 docs and rules:** `CLAUDE.md` (working tree only; it is shared, so commit it on its own and tell John and Alex), ARCHITECTURE, PRD naming, the contact note, the UAT checklist (R3 section), the skill's status, Sharp Sans removed (files and font faces). The legacy SHARKX PNGs stay in `web/public/brand` because the Meta and lead-source guides in `docs/` still show them; `scripts/trim-logo.mjs` is now unused.
+- **Integration guard:** no change to cookie names, `forms.js`, `CRM_NAME`, redirect URIs, webhook paths, env var names or migrations (checked on the diff). Platform consoles untouched.
+- **API colours:** new clients get a palette colour (`api/src/modules/projects/colors.ts`), the demo seed uses palette colours.

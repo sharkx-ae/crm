@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderIntl } from '../../test/render.tsx';
+import { primaryButtonClass } from '../auth/ui.ts';
 import { Button, IconButton } from './button.tsx';
 import { Field } from './field.tsx';
 import { Input, Textarea } from './input.tsx';
@@ -13,8 +14,8 @@ describe('Button', () => {
   it('is a secondary button by default, so a forgotten prop never adds a red one', () => {
     renderIntl(<Button>Save</Button>);
     const b = screen.getByRole('button', { name: 'Save' });
-    expect(b.className).toContain('border-sx-black');
-    expect(b.className).not.toContain('bg-sx-red');
+    expect(b.className).toContain('border-role-ink');
+    expect(b.className).not.toContain('bg-spectrum');
     expect(b.getAttribute('type')).toBe('button');
   });
 
@@ -26,12 +27,34 @@ describe('Button', () => {
         <Button size="sm">S</Button>
       </>,
     );
-    expect(screen.getByText('P').className).toContain('bg-sx-red');
+    expect(screen.getByText('P').className).toContain('bg-spectrum');
     expect(screen.getByText('G').className).toContain('bg-transparent');
     expect(screen.getByText('S').className).toContain('h-8');
     expect(screen.getByText('P').className).toContain('h-10');
     expect(screen.getByText('P').className).toContain('rounded-button');
-    expect(screen.getByText('P').className).toContain('uppercase');
+    // sentence case (guide p18), a trailing arrow only on request
+    expect(screen.getByText('P').className).not.toContain('uppercase');
+  });
+
+  it('adds the forward arrow only when asked, and the primary label is Deep Void', () => {
+    renderIntl(
+      <>
+        <Button variant="primary" arrow>
+          Next
+        </Button>
+        <Button variant="primary">Stay</Button>
+      </>,
+    );
+    const next = screen.getByRole('button', { name: 'Next' });
+    expect(next.querySelectorAll('svg')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Stay' }).querySelectorAll('svg')).toHaveLength(0);
+    for (const b of [next, screen.getByRole('button', { name: 'Stay' })]) {
+      expect(b.className).toContain('text-role-on-accent');
+      expect(b.className).not.toContain('text-white');
+    }
+    expect(primaryButtonClass).toContain('bg-spectrum');
+    expect(primaryButtonClass).toContain('text-role-on-accent');
+    expect(primaryButtonClass).not.toContain('text-white');
   });
 
   it('keeps type=submit when asked and fires onClick', async () => {
@@ -84,7 +107,7 @@ describe('Button', () => {
     expect(screen.queryByRole('button')).toBeNull();
     const a = screen.getByRole('link', { name: 'Go on' });
     expect(a.getAttribute('href')).toBe('/go');
-    expect(a.className).toContain('bg-sx-red');
+    expect(a.className).toContain('bg-spectrum');
     expect(a.querySelector('svg')).not.toBeNull();
   });
 
@@ -134,7 +157,10 @@ describe('Field', () => {
     expect(document.getElementById(describedBy[0] as string)?.textContent).toBe('Work address');
     expect(document.getElementById(describedBy[1] as string)?.textContent).toBe('Not an email');
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByRole('alert').textContent).toBe('Not an email');
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('Not an email');
+    expect(alert.className).toContain('text-role-ink');
+    expect(alert.className).not.toContain('text-role-danger');
   });
 
   it('adds neither aria-invalid nor aria-describedby when there is nothing to say', () => {
@@ -379,6 +405,7 @@ describe('Switch', () => {
     renderIntl(<Switch label="Open" checked disabled onCheckedChange={onCheckedChange} />);
     const sw = screen.getByRole('switch', { name: 'Open' });
     expect(sw.getAttribute('aria-checked')).toBe('true');
+    expect(sw.firstElementChild?.className).toContain('data-[state=checked]:bg-role-on-accent');
     await userEvent.click(sw);
     expect(onCheckedChange).not.toHaveBeenCalled();
   });

@@ -70,7 +70,7 @@ describe('RulesCard', () => {
     expect(screen.getByText('No rules yet')).toBeTruthy();
     expect(screen.getByText('A rule runs on its own when its trigger matches.')).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: 'Meta' }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByRole('button', { name: 'Add rule' }).className).toContain('border-sx-black');
+    expect(screen.getByRole('button', { name: 'Add rule' }).className).toContain('border-role-ink');
 
     await user.click(screen.getByRole('checkbox', { name: 'Google' }));
     await user.click(screen.getByRole('button', { name: 'Add rule' }));

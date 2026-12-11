@@ -7,7 +7,8 @@ import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
 
-const RING = 'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-sx-red';
+const RING =
+  'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-role-accent';
 
 function isLastOutbound(chat: InboxChat): boolean {
   if (!chat.lastOutboundAt || !chat.lastMessageAt) return false;
@@ -54,27 +55,27 @@ export function ChatRow({
         onClick={() => onOpen(chat.conversationId)}
         className={cx(
           RING,
-          'relative flex w-full cursor-pointer items-start gap-3 border-sx-border border-b px-4 py-3 text-start transition-colors duration-150 hover:bg-sx-page',
+          'relative flex w-full cursor-pointer items-start gap-3 border-role-line border-b px-4 py-3 text-start transition-colors duration-150 hover:bg-role-page',
           current &&
-            'bg-sx-shell before:absolute before:inset-y-0 before:start-0 before:w-[3px] before:bg-sx-red',
+            'bg-role-hover before:absolute before:inset-y-0 before:start-0 before:w-[3px] before:bg-role-accent',
           unread && 'font-heading',
         )}
       >
         <Avatar name={name} tone={unread ? 'red' : 'ink'} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="min-w-0 truncate text-sx-black">
+            <span className="min-w-0 truncate text-role-ink">
               {chat.contactName?.trim() ? (
                 <UserText>{chat.contactName}</UserText>
               ) : (
                 <Phone>{chat.contactPhoneDisplay}</Phone>
               )}
             </span>
-            <span className="flex-none font-body text-label text-sx-muted">
+            <span className="flex-none font-body text-label text-role-ink-muted">
               {format.ago(chat.lastMessageAt)}
             </span>
           </div>
-          <p className="truncate font-body text-label text-sx-muted">
+          <p className="truncate font-body text-label text-role-ink-muted">
             <UserText>{preview}</UserText>
           </p>
         </div>
@@ -82,7 +83,7 @@ export function ChatRow({
           <span
             role="status"
             aria-label={t('list.unreadCount', { n: chat.unreadCount })}
-            className="grid h-5 min-w-5 flex-none place-items-center rounded-[10px] bg-sx-red px-1.5 font-heading text-[12px] text-white tabular-nums"
+            className="grid h-5 min-w-5 flex-none place-items-center rounded-[10px] bg-role-accent px-1.5 font-heading text-[12px] text-role-on-accent tabular-nums"
           >
             {pill}
           </span>

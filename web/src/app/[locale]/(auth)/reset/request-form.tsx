@@ -36,7 +36,7 @@ export function RequestForm({ loginHref }: { loginHref: string }) {
     return (
       <section className={authFormClass}>
         <AuthHeading title={t('title')} />
-        <p role="status" className="text-body text-sx-black">
+        <p role="status" className="text-body text-role-ink">
           {t('sent')}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-x-4">

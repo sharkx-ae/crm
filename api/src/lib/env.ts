@@ -226,6 +226,7 @@ export const integrationEnvSchema = shared
 export const emailEnvSchema = shared
   .pick({ APP_ENV: true })
   .extend(email.shape)
+  .extend({ APP_URL: z.url().optional() }) // the hosted lockup in email headers; the api always has it, the worker usually
   .superRefine(requireEmailOutsideLocal);
 
 // `pnpm db:seed` only (F4a S5): the shared dev password of every seeded user. Same rules as a real password.

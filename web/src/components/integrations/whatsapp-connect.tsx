@@ -253,12 +253,12 @@ export function WhatsAppConnect({
         </Button>
       </div>
       {sdk === 'failed' ? (
-        <p role="alert" className="text-label text-sx-black">
+        <p role="alert" className="text-label text-role-ink">
           {t('loadError')}
         </p>
       ) : null}
       {message ? (
-        <p role="alert" className="max-w-prose text-body text-sx-black">
+        <p role="alert" className="max-w-prose text-body text-role-ink">
           {message}
         </p>
       ) : null}

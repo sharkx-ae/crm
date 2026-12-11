@@ -113,7 +113,8 @@ tr.detail ul.subs li{border-top-color:var(--line)}
   }
 
   // ---- status from the tracker's sub-features ----
-  function subsOf(s) { return (s.subs || []).map(function (id) { return subs[id]; }).filter(Boolean); }
+  // A spec with no tracker rows (R1, R2, R3 precedent) can carry its own checklist in plan-data.js: `own` = [{id, name, status, pct, note}].
+  function subsOf(s) { return s.own ? s.own : (s.subs || []).map(function (id) { return subs[id]; }).filter(Boolean); }
   function status(s) {
     var ss = subsOf(s);
     if (!ss.length) return 'todo';
@@ -137,7 +138,7 @@ tr.detail ul.subs li{border-top-color:var(--line)}
 
   // ---- progress: a sub-feature counts its tracker pct (done = 100, missing = 0); a spec or release is the mean of its sub-features ----
   function pctOf(x) { return x.status === 'done' ? 100 : Math.max(0, Math.min(100, x.pct || 0)); }
-  function subsFull(s) { return (s.subs || []).map(function (id) { return subs[id] || { id: id, name: id, status: 'todo', pct: 0, note: '' }; }); }
+  function subsFull(s) { return s.own ? s.own : (s.subs || []).map(function (id) { return subs[id] || { id: id, name: id, status: 'todo', pct: 0, note: '' }; }); }
   function overall(list) {
     var all = []; list.forEach(function (s) { all = all.concat(subsFull(s)); });
     return all.length ? Math.round(all.reduce(function (a, x) { return a + pctOf(x); }, 0) / all.length) : 0;

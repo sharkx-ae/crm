@@ -150,7 +150,7 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sx-muted">
+      <p className="text-role-ink-muted">
         {t('help')} {t('dragHint')}
       </p>
       <Card flush>
@@ -158,7 +158,7 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
           {list.map((stage, index) => {
             const dragging = drag?.armed && drag.id === stage.id;
             const otherIndex = others.findIndex((s) => s.id === stage.id);
-            // The red line shows where the dragged row will land: above this row.
+            // The accent line shows where the dragged row will land: above this row.
             const line = drag?.armed && slot !== null && !dragging && otherIndex === slot;
             return (
               <li
@@ -166,14 +166,14 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
                 data-stage-row={stage.id}
                 style={dragging ? { translate: `0 ${drag.dy}px` } : undefined}
                 className={cx(
-                  'relative flex items-center gap-3 border-sx-border border-b bg-sx-paper px-4 py-3 transition-shadow duration-150',
+                  'relative flex items-center gap-3 border-role-line border-b bg-role-panel px-4 py-3 transition-shadow duration-150',
                   dragging && 'z-10 rounded-card shadow-sx-md',
                 )}
               >
                 {line ? (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 -top-px h-0.5 bg-sx-red"
+                    className="pointer-events-none absolute inset-x-0 -top-px h-0.5 bg-role-accent"
                   />
                 ) : null}
                 <button
@@ -181,7 +181,7 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
                   aria-label={t('drag', { name: stage.name })}
                   disabled={busy}
                   className={cx(
-                    'focus-ring grid size-8 flex-none touch-none place-items-center rounded-md text-sx-muted transition-colors duration-150 hover:bg-sx-shell hover:text-sx-black disabled:opacity-30',
+                    'focus-ring grid size-8 flex-none touch-none place-items-center rounded-md text-role-ink-muted transition-colors duration-150 hover:bg-role-hover hover:text-role-ink disabled:opacity-30',
                     dragging ? 'cursor-grabbing' : 'cursor-grab',
                   )}
                   onPointerDown={(e) => onDown(e, stage.id)}
@@ -202,7 +202,7 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
                 </button>
                 <span
                   aria-hidden="true"
-                  className="grid size-7 flex-none place-items-center rounded-full bg-sx-shell font-label text-label text-sx-black tabular-nums"
+                  className="grid size-7 flex-none place-items-center rounded-full bg-role-hover font-label text-label text-role-ink tabular-nums"
                 >
                   {index + 1}
                 </span>
@@ -213,7 +213,7 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
                     run(renameStage({ projectId, id: stage.id, name: next }), t('renamed'))
                   }
                 />
-                <span className="hidden whitespace-nowrap text-label text-sx-muted tabular-nums sm:inline">
+                <span className="hidden whitespace-nowrap text-label text-role-ink-muted tabular-nums sm:inline">
                   {t('leadCount', { n: stage.leadCount })}
                 </span>
                 <IconButton
@@ -309,7 +309,7 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
             />
           </Field>
         ) : (
-          <p className="text-sx-muted">{t('help')}</p>
+          <p className="text-role-ink-muted">{t('help')}</p>
         )}
       </Modal>
     </div>
@@ -348,7 +348,7 @@ function StageName({
           type="submit"
           label={t('rename')}
           icon="check"
-          className="size-8 flex-none text-sx-ok"
+          className="size-8 flex-none text-yan-blue"
           disabled={disabled}
         />
       ) : null}

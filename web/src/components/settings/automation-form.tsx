@@ -56,13 +56,13 @@ export function AutomationForm({
     <Card>
       <form onSubmit={save} className="flex max-w-md flex-col gap-5" noValidate>
         <div>
-          <h2 className="font-heading text-section text-sx-black">{t('title')}</h2>
-          <p className="text-label text-sx-muted">
+          <h2 className="font-heading text-section text-role-ink">{t('title')}</h2>
+          <p className="text-label text-role-ink-muted">
             {t.rich('help', {
               hours: (chunks) => (
                 <Link
                   href={`/p/${projectId}/settings/hours`}
-                  className="focus-ring text-sx-black underline"
+                  className="focus-ring text-role-ink underline"
                 >
                   {chunks}
                 </Link>
@@ -72,7 +72,7 @@ export function AutomationForm({
         </div>
         <div className="flex items-center gap-3">
           <Switch checked={roundRobin} onCheckedChange={setRoundRobin} label={t('roundRobin')} />
-          <span className="text-label text-sx-muted">{roundRobin ? t('on') : t('off')}</span>
+          <span className="text-label text-role-ink-muted">{roundRobin ? t('on') : t('off')}</span>
         </div>
         <Field label={t('minutes')} hint={t('minutesHint')}>
           <Input

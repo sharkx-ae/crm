@@ -1,0 +1,24 @@
+{
+  "source": "docs/brand/yan-crm/logo/YAN-CRM-logo.svg",
+  "note": "Measured on the drawn outline, not on the path control points. Unit X = cap height of the CRM descriptor.",
+  "lockup": {
+    "x": 343.6,
+    "y": 271.3,
+    "width": 1232.7,
+    "height": 569.8
+  },
+  "ratio": 2.163,
+  "ratioOnBaseline": 2.178,
+  "monogram": {
+    "x": 343.6,
+    "y": 271.3,
+    "width": 405.4,
+    "height": 438.8
+  },
+  "unitX": 73.7,
+  "clearSpace": 147.4,
+  "clearSpaceOfLockupHeight": 0.259,
+  "minLockupPx": 96,
+  "preferredLockupPx": 260,
+  "minMonogramPx": 24
+}

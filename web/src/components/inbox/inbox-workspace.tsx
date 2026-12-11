@@ -428,7 +428,7 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <InboxBanners summary={state.summary ?? summary} projectId={projectId} />
       {pollFailing ? (
-        <p className="text-label text-sx-muted" role="status">
+        <p className="text-label text-role-ink-muted" role="status">
           {t('error.refresh')}
         </p>
       ) : null}
@@ -441,13 +441,13 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
         <div className="relative min-h-[480px] flex-1">
           <div
             className={cx(
-              'absolute inset-0 grid overflow-hidden rounded-card border border-sx-border bg-sx-paper shadow-sx',
+              'absolute inset-0 grid overflow-hidden rounded-card border border-role-line bg-role-panel shadow-sx',
               'grid-rows-[minmax(0,1fr)]',
               'grid-cols-1 rail:grid-cols-[340px_minmax(0,1fr)]',
             )}
           >
             {showListPane ? (
-              <section className="flex min-h-0 flex-col border-sx-border rail:border-e">
+              <section className="flex min-h-0 flex-col border-role-line rail:border-e">
                 <InboxTabs
                   tab={state.tab}
                   unreadCount={unreadForTab}

@@ -10,7 +10,7 @@ export const schema = z.object({
 });
 
 export const render = (_locale: Locale, d: z.infer<typeof schema>): Rendered =>
-  frame(`[${d.appEnv}] SharkX CRM alert`, 'Something needs attention', {
+  frame(`[${d.appEnv}] YAN CRM alert`, 'Something needs attention', {
     paragraphs: [`Fingerprint: ${d.fingerprint}`, d.message],
     note: 'Identical alerts are sent at most once an hour. The full record is in error_log.',
   });

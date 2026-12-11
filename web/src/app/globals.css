@@ -1,46 +1,30 @@
 @import "tailwindcss";
 @import "./fonts.css";
+@import "./yan-theme.css";
 
 /*
- * SHARKX design tokens. Source of truth: skills/sharkx-brand-guidelines/assets/tokens.json;
- * src/lib/design/tokens.test.ts fails if a colour here is not in it. Light canvas only.
- * Logical utilities only: ms-/me-/ps-/pe-/start-/end-/text-start (check-logical-css.mjs).
+ * Portal design tokens: YAN CRM (R3 P3). Source of truth: skills/yan-crm-brand-guidelines/assets/tokens.json (palette, roles,
+ * radius, type); src/lib/design/tokens.test.ts and yan-tokens.test.ts hold this file and yan-theme.css to it.
+ * The portal is dark by default (decision D2): <html data-theme="yan-dark"> selects the role values in yan-theme.css.
+ * Components use the ROLE utilities (bg-role-panel, text-role-ink, ...) and the palette (bg-yan-indigo); the old SHARKX names
+ * (sx-red, sx-black ...) were removed in R3 P8. Logical utilities only (check-logical-css.mjs).
  */
-@theme {
-  --color-sx-red: #e70101;
-  --color-sx-black: #1c0f0f;
-  --color-sx-red-soft: #fde6e6;
-  --color-sx-red-mid: #f59999;
-  /* Stat-card accents only: a stronger and a deeper step of the brand red, so neighbouring cards never share a shade. */
-  --color-sx-red-strong: #d03a3a;
-  --color-sx-red-deep: #8f0101;
-  --color-sx-muted: #5c5656;
-  --color-sx-muted-60: #776f6f;
-  --color-sx-faint: #a49f9f;
-  --color-sx-border: #e8e7e7;
-  --color-sx-line: #1c0f0f26;
-  --color-sx-page: #fafafa;
-  --color-sx-shell: #f5f5f5;
-  --color-sx-paper: #ffffff;
-  --color-sx-ok: #0a7c42;
-  --color-sx-warn: #ff691e;
-  --color-sx-bad: #b91c1c;
-  --color-sx-success: var(--color-sx-ok);
-  --color-sx-destructive: var(--color-sx-bad);
 
-  --radius-card: 16px;
-  --radius-btn: 12px;
-  --radius-button: 5px; /* the Button component, as on sharkx.ae */
-  --radius-field: 10px;
+@theme {
+  --radius-card: 20px;
+  --radius-btn: 14px;
+  --radius-button: 14px; /* the Button component */
+  --radius-field: 14px;
   --radius-tile: 20px;
 
-  --shadow-sx: 0 1px 3px rgb(28 15 15 / 0.08);
-  --shadow-sx-md: 0 4px 12px rgb(28 15 15 / 0.1);
+  /* Glass has no drop shadow; a layer that floats (menu, toast) gets one soft dark shadow. */
+  --shadow-sx: 0 0 #0000;
+  --shadow-sx-md: 0 8px 24px rgb(0 0 0 / 0.4);
 
-  --font-sans: "Sharp Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Manrope", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-ar: "GE Flow", "Segoe UI", "Traditional Arabic", sans-serif;
 
-  /* Sharp Sans is loaded (fonts.css: 400, 500, 600). Sizes and weights still follow the mockup. */
+  /* Manrope for the interface, Sora for headings and numerals (font-heading, font-display below), JetBrains Mono for labels. */
   --text-label: 13px;
   --text-body: 14px;
   --text-section: 16px;
@@ -48,12 +32,11 @@
   --text-hero: 34px;
   --font-weight-body: 400;
   --font-weight-label: 500;
-  --font-weight-heading: 600;
-  --font-weight-display: 700;
 
   --rail-w: 72px;
   --side-w: 248px;
   --top-h: 56px;
+  --brand-h: 72px; /* the rail's brand row: a 104px lockup plus its 2X clear space (R3 §7.3) */
 
   --breakpoint-rail: 900px;
   --breakpoint-wide: 1100px;
@@ -183,16 +166,34 @@
 /* Wide screen with a pointer that hovers: the icon rail that opens on hover or focus and pushes the page. */
 @custom-variant desk (@media (min-width: 900px) and (hover: hover));
 
+/* Headings and numerals are Sora, 600 (guide: Display and Headline weight). */
+@utility font-heading {
+  font-family: var(--font-yan-display);
+  font-weight: 600;
+}
+@utility font-display {
+  font-family: var(--font-yan-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Light Sora numerals for metric tiles (guide p18). */
+@utility font-numeral {
+  font-family: var(--font-yan-display);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+
 @utility focus-ring {
   &:focus-visible {
-    outline: 3px solid var(--color-sx-red);
+    outline: 3px solid var(--role-focus);
     outline-offset: 2px;
   }
 }
 
 /*
  * Baseline for everything focusable that has no component of its own (a link in a table cell, a bare <a>): the
- * brand's 3px red ring. It lives in @layer base so a utility (focus-ring, or the Tabs' inset offset) always wins;
+ * brand's 3px focus ring. It lives in @layer base so a utility (focus-ring, or the Tabs' inset offset) always wins;
  * unlayered CSS would beat every utility. tabindex="-1" is left out: those are programmatic focus targets (dialog,
  * toast viewport, tab panel), not tab stops, and should not draw a ring.
  */
@@ -206,18 +207,16 @@
     summary,
     [tabindex]:not([tabindex="-1"])
   ):focus-visible {
-    outline: 3px solid var(--color-sx-red);
+    outline: 3px solid var(--role-focus);
     outline-offset: 2px;
   }
 }
 
-:root {
-  color-scheme: light;
-}
+/* color-scheme comes from the theme on <html> (yan-theme.css): dark, so scrollbars and form controls match. */
 
 body {
-  background: var(--color-sx-page);
-  color: var(--color-sx-black);
+  background: var(--role-page);
+  color: var(--role-ink);
   font-size: var(--text-body);
   font-weight: var(--font-weight-body);
   line-height: 1.5;

@@ -71,8 +71,8 @@ export function HoursForm({
       <form onSubmit={save} className="flex flex-col gap-5" noValidate>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="font-heading text-section text-sx-black">{t('title')}</h2>
-            <p className="text-label text-sx-muted">{t('help')}</p>
+            <h2 className="font-heading text-section text-role-ink">{t('title')}</h2>
+            <p className="text-label text-role-ink-muted">{t('help')}</p>
           </div>
           <div className="w-full max-w-80">
             <Field label={t('timezone')}>
@@ -91,7 +91,7 @@ export function HoursForm({
             return (
               <li
                 key={d.day}
-                className="flex flex-wrap items-center gap-3 border-b border-sx-border py-3"
+                className="flex flex-wrap items-center gap-3 border-b border-role-line py-3"
               >
                 <span className="w-12 font-heading">{name}</span>
                 <Switch
@@ -99,7 +99,7 @@ export function HoursForm({
                   onCheckedChange={(open) => patch(d.day, { open })}
                   label={t('openToggle', { day: name })}
                 />
-                <span className="w-14 text-label text-sx-muted">
+                <span className="w-14 text-label text-role-ink-muted">
                   {d.open ? t('open') : t('closed')}
                 </span>
                 <div className="w-32 flex-none">
@@ -113,7 +113,7 @@ export function HoursForm({
                     onChange={(e) => patch(d.day, { from: e.target.value })}
                   />
                 </div>
-                <span className="text-label text-sx-muted">{t('to')}</span>
+                <span className="text-label text-role-ink-muted">{t('to')}</span>
                 <div className="w-32 flex-none">
                   <Input
                     type="time"

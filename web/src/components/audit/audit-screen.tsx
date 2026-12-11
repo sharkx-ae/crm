@@ -148,7 +148,7 @@ export function AuditScreen({
             />
           </Field>
         </div>
-        <p className="basis-full text-label text-sx-muted">
+        <p className="basis-full text-label text-role-ink-muted">
           {t.rich('dateZone', {
             zone: zoneName,
             z: (chunks) => <bdi dir="ltr">{chunks}</bdi>,
@@ -199,7 +199,7 @@ export function AuditScreen({
         </Table>
       )}
       {data.entries.length > 0 && data.nextCursor ? (
-        <div className="flex flex-none justify-end border-t border-sx-border px-4 py-3 rail:px-6">
+        <div className="flex flex-none justify-end border-t border-role-line px-4 py-3 rail:px-6">
           <Button variant="secondary" size="sm" asChild>
             <Link href={`${pathname}${auditSearch(filters, { cursor: data.nextCursor })}`}>
               {t('older')}

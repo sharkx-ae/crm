@@ -89,7 +89,7 @@ describe('Disconnect button', () => {
       show([card('meta', status), card('google', 'connected')]);
       const button = disconnectIn(meta);
       expect(button).not.toBeNull();
-      expect(button?.className).not.toContain('bg-sx-red');
+      expect(button?.className).not.toContain('bg-spectrum');
     },
   );
 
@@ -119,7 +119,7 @@ describe('Disconnect button', () => {
     show([card('meta', 'not_connected')]);
     const red = within(itemOf(meta))
       .getAllByRole('button')
-      .filter((b) => b.className.includes('bg-sx-red'));
+      .filter((b) => b.className.includes('bg-spectrum'));
     expect(red).toHaveLength(1);
   });
 });
@@ -147,7 +147,7 @@ describe('the confirm dialog', () => {
     const cancel = within(dialog).getByRole('button', { name: integrations.disconnect.cancel });
     const confirm = within(dialog).getByRole('button', { name: integrations.disconnect.confirm });
     expect(document.activeElement).toBe(cancel);
-    expect(confirm.className).not.toContain('bg-sx-red');
+    expect(confirm.className).not.toContain('bg-spectrum');
     fireEvent.click(cancel);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(disconnectIntegration).not.toHaveBeenCalled();

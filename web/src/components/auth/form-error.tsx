@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import type { ActionError } from '../../lib/action.ts';
+import { Icon } from '../ui/icons.tsx';
 import { errorTextClass } from './ui.ts';
 
 /** Translated message for an action failure (`errors.<CODE>`), announced to screen readers. */
@@ -23,7 +24,8 @@ export function FormError({
       : t(error?.code ?? 'INTERNAL'));
   return (
     <p id={id} role="alert" className={errorTextClass}>
-      {text}
+      <Icon name="alert" size="sm" className="mt-0.5 flex-none text-role-danger" />
+      <span>{text}</span>
     </p>
   );
 }

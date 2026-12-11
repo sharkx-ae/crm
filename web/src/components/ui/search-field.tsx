@@ -27,7 +27,7 @@ export function SearchField({
         e.currentTarget.querySelector('input')?.focus();
       }}
       className={cx(
-        'flex h-9 cursor-text min-w-[200px] max-w-[340px] flex-1 items-center gap-2.5 rounded-field border border-sx-line bg-sx-paper ps-3 pe-3 text-sx-muted transition-colors duration-150 focus-within:border-sx-black hover:border-sx-black has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-sx-red',
+        'flex h-9 cursor-text min-w-[200px] max-w-[340px] flex-1 items-center gap-2.5 rounded-field border border-role-line-strong bg-role-panel ps-3 pe-3 text-role-ink-muted transition-colors duration-150 focus-within:border-role-ink hover:border-role-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-role-accent',
         className,
       )}
     >
@@ -43,11 +43,11 @@ export function SearchField({
           placeholder={placeholder}
           autoComplete="off"
           spellCheck={false}
-          className="peer h-full w-full min-w-0 border-0 bg-transparent text-sx-black outline-none placeholder:text-transparent"
+          className="peer h-full w-full min-w-0 border-0 bg-transparent text-role-ink outline-none placeholder:text-transparent"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 start-0 flex items-center truncate text-sx-muted peer-not-placeholder-shown:hidden"
+          className="pointer-events-none absolute inset-y-0 start-0 flex items-center truncate text-role-ink-muted peer-not-placeholder-shown:hidden"
         >
           {placeholder}
         </span>

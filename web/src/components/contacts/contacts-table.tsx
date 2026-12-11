@@ -62,7 +62,7 @@ export function ContactsTable({
                 <Link
                   href={href}
                   aria-label={t('open', { name })}
-                  className="flex min-w-0 flex-col leading-snug text-sx-black no-underline"
+                  className="flex min-w-0 flex-col leading-snug text-role-ink no-underline"
                 >
                   <span
                     title={name}
@@ -77,7 +77,7 @@ export function ContactsTable({
                     )}
                   </span>
                   {row.name && row.phoneDisplay ? (
-                    <Phone className="text-label text-sx-muted">{row.phoneDisplay}</Phone>
+                    <Phone className="text-label text-role-ink-muted">{row.phoneDisplay}</Phone>
                   ) : null}
                 </Link>
               </Td>

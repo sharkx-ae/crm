@@ -122,9 +122,7 @@ afterEach(() => {
 describe('WhatsAppCard states', () => {
   it('has exactly one primary (red) button: the connect button', () => {
     setup({ numbers: [number(), number({ phoneE164: '+15550100002' })] });
-    const red = screen
-      .getAllByRole('button')
-      .filter((b) => b.className.includes('bg-sx-red') && !b.className.includes('bg-sx-red-soft'));
+    const red = screen.getAllByRole('button').filter((b) => b.className.includes('bg-spectrum'));
     expect(red).toHaveLength(1);
     expect(red[0]?.textContent).toContain('Connect a WhatsApp number');
   });
@@ -236,16 +234,14 @@ describe('numbers list', () => {
     expect(screen.getAllByText('Connected')).toHaveLength(1);
 
     const reconnect = screen.getByRole('button', { name: 'Reconnect' });
-    expect(reconnect.className).toContain('border-sx-black');
-    expect(reconnect.className).not.toContain('bg-sx-red');
+    expect(reconnect.className).toContain('border-role-ink');
+    expect(reconnect.className).not.toContain('bg-spectrum');
     expect(
       screen.getByText(
         'Disconnect the number in the WhatsApp Business app first (Settings -> Account -> Business Platform), then connect again.',
       ),
     ).toBeTruthy();
-    const red = screen
-      .getAllByRole('button')
-      .filter((b) => b.className.includes('bg-sx-red') && !b.className.includes('bg-sx-red-soft'));
+    const red = screen.getAllByRole('button').filter((b) => b.className.includes('bg-spectrum'));
     expect(red).toHaveLength(1);
 
     await waitFor(() => expect(connectButton()).toHaveProperty('disabled', false));
@@ -402,7 +398,7 @@ describe('connect flow', () => {
     finish();
     expect(
       await screen.findByText(
-        'This number is already connected to another client in SharkX. Disconnect it there first.',
+        'This number is already connected to another client in YAN CRM. Disconnect it there first.',
       ),
     ).toBeTruthy();
     expect(refresh).not.toHaveBeenCalled();

@@ -22,7 +22,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={cx(!first && 'border-sx-border border-t pt-6')}>
+    <section className={cx(!first && 'border-role-line border-t pt-6')}>
       <h3 className="mb-2.5 font-label text-body">{title}</h3>
       {children}
     </section>
@@ -39,7 +39,7 @@ function Kv({ children }: { children: ReactNode }) {
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <>
-    <dt className="text-sx-muted">
+    <dt className="text-role-ink-muted">
       <UserText>{label}</UserText>
     </dt>
     <dd className="m-0 min-w-0 break-words">{children}</dd>
@@ -72,7 +72,7 @@ export function ContactDrawer({
       open
       onOpenChange={(open) => !open && onClose()}
       title={contact.name || !contact.phoneDisplay ? name : ltrIsolate(name)}
-      subtitle={<p className="text-label text-sx-muted">{t('drawer.subtitle')}</p>}
+      subtitle={<p className="text-label text-role-ink-muted">{t('drawer.subtitle')}</p>}
     >
       <Section title={t('drawer.details')} first>
         <Kv>
@@ -93,13 +93,13 @@ export function ContactDrawer({
             <li key={lead.id}>
               <Link
                 href={`/p/${projectId}/leads?lead=${lead.id}`}
-                className="flex items-center justify-between gap-3 rounded-field border border-sx-line px-3 py-2 text-start no-underline hover:bg-sx-page"
+                className="flex items-center justify-between gap-3 rounded-field border border-role-line-strong px-3 py-2 text-start no-underline hover:bg-role-page"
               >
                 <span className="min-w-0">
-                  <span className="block font-heading text-sx-black">
+                  <span className="block font-heading text-role-ink">
                     <UserText>{lead.campaign ?? t('drawer.noCampaign')}</UserText>
                   </span>
-                  <span className="text-label text-sx-muted">
+                  <span className="text-label text-role-ink-muted">
                     {t('drawer.leadMeta', {
                       source: tSource(lead.source),
                       ago: format.ago(lead.createdAt),
@@ -114,9 +114,9 @@ export function ContactDrawer({
       </Section>
       <Section title={t('drawer.chats')}>
         {profile.chats.length === 0 ? (
-          <p className="text-sx-muted">{t('drawer.noChats')}</p>
+          <p className="text-role-ink-muted">{t('drawer.noChats')}</p>
         ) : (
-          <p className="text-sx-muted">
+          <p className="text-role-ink-muted">
             {profile.chats
               .map((chat) =>
                 t('drawer.messages', {
@@ -132,12 +132,12 @@ export function ContactDrawer({
       </Section>
       <Section title={t('drawer.notes')}>
         {profile.notes.length === 0 ? (
-          <p className="text-sx-muted">{t('drawer.noNotes')}</p>
+          <p className="text-role-ink-muted">{t('drawer.noNotes')}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {profile.notes.map((note) => (
-              <li key={note.id} className="text-sx-muted">
-                <span className="font-heading text-sx-black">
+              <li key={note.id} className="text-role-ink-muted">
+                <span className="font-heading text-role-ink">
                   <UserText>{note.authorName ?? t('drawer.someone')}</UserText>:
                 </span>{' '}
                 <UserText>{note.text}</UserText>
@@ -148,11 +148,11 @@ export function ContactDrawer({
       </Section>
       <Section title={t('drawer.statusChanges')}>
         {profile.statusChanges.length === 0 ? (
-          <p className="text-sx-muted">{t('drawer.noMarks')}</p>
+          <p className="text-role-ink-muted">{t('drawer.noMarks')}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {profile.statusChanges.map((mark) => (
-              <li key={`${mark.leadId}-${mark.at}`} className="text-sx-muted">
+              <li key={`${mark.leadId}-${mark.at}`} className="text-role-ink-muted">
                 {mark.reason
                   ? t('drawer.markReason', {
                       to: tStatus(mark.to),

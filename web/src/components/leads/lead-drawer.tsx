@@ -30,7 +30,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={cx(!first && 'border-sx-border border-t pt-6')}>
+    <section className={cx(!first && 'border-role-line border-t pt-6')}>
       <h3 className="mb-2.5 font-label text-body">{title}</h3>
       {children}
     </section>
@@ -47,7 +47,7 @@ function Kv({ children }: { children: ReactNode }) {
 }
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <>
-    <dt className="text-sx-muted">
+    <dt className="text-role-ink-muted">
       <UserText>{label}</UserText>
     </dt>
     <dd className="m-0 min-w-0 break-words">{children}</dd>
@@ -85,7 +85,7 @@ export function LeadDrawer({
       subtitle={
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <StatusChip status={lead.status} />
-          <span className="text-label text-sx-muted">
+          <span className="text-label text-role-ink-muted">
             <UserText>
               {t('drawer.received', { client: project.name, ago: format.ago(lead.createdAt) })}
             </UserText>
@@ -101,20 +101,20 @@ export function LeadDrawer({
           lead={{ id: lead.id, label, status: lead.status }}
         />
         {lead.status === 'not_qualified' && lead.reason ? (
-          <p className="mt-2.5 text-label text-sx-muted">
+          <p className="mt-2.5 text-label text-role-ink-muted">
             <UserText>{t('drawer.reason', { reason: lead.reason })}</UserText>
           </p>
         ) : null}
-        <div className="mt-3.5 rounded-btn bg-sx-shell px-4 py-3">
+        <div className="mt-3.5 rounded-btn bg-role-hover px-4 py-3">
           <Kv>
             <Row label={t('drawer.mqlMeans')}>
               {qualification.mqlDefinition || (
-                <span className="text-sx-muted">{t('drawer.noDefinition')}</span>
+                <span className="text-role-ink-muted">{t('drawer.noDefinition')}</span>
               )}
             </Row>
             <Row label={t('drawer.sqlMeans')}>
               {qualification.sqlDefinition || (
-                <span className="text-sx-muted">{t('drawer.noDefinition')}</span>
+                <span className="text-role-ink-muted">{t('drawer.noDefinition')}</span>
               )}
             </Row>
           </Kv>
@@ -155,7 +155,7 @@ export function LeadDrawer({
             ))}
           </Kv>
         ) : (
-          <p className="text-label text-sx-muted">{t('drawer.noAnswers')}</p>
+          <p className="text-label text-role-ink-muted">{t('drawer.noAnswers')}</p>
         )}
       </Section>
 

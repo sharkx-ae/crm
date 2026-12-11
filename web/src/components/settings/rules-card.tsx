@@ -15,6 +15,7 @@ import { createAutomationRule, setAutomationRuleEnabled } from '../../lib/action
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Field } from '../ui/field.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { Input } from '../ui/input.tsx';
 import { Select } from '../ui/select.tsx';
 import { Switch } from '../ui/switch.tsx';
@@ -152,7 +153,7 @@ export function RulesCard({
   return (
     <Card>
       <section aria-labelledby={headingId} className="flex max-w-md flex-col gap-5">
-        <h2 id={headingId} className="font-heading text-section text-sx-black">
+        <h2 id={headingId} className="font-heading text-section text-role-ink">
           {t('rulesTitle')}
         </h2>
         <form onSubmit={add} className="flex flex-col gap-4" noValidate>
@@ -173,11 +174,11 @@ export function RulesCard({
                 {source.options.map((value) => (
                   <label
                     key={value}
-                    className="flex cursor-pointer items-center gap-3 font-label text-sx-black"
+                    className="flex cursor-pointer items-center gap-3 font-label text-role-ink"
                   >
                     <input
                       type="checkbox"
-                      className="focus-ring size-4 accent-sx-red"
+                      className="focus-ring size-4 accent-role-accent"
                       checked={sources.includes(value)}
                       onChange={() => {
                         setSources((current) =>
@@ -193,8 +194,12 @@ export function RulesCard({
                 ))}
               </div>
               {issue === 'sources' ? (
-                <p role="alert" className="font-heading text-label text-sx-bad">
-                  {t('needSource')}
+                <p
+                  role="alert"
+                  className="flex items-start gap-1.5 font-heading text-label text-role-ink"
+                >
+                  <Icon name="alert" size="sm" className="mt-0.5 flex-none text-role-danger" />
+                  <span>{t('needSource')}</span>
                 </p>
               ) : null}
             </fieldset>
@@ -284,7 +289,7 @@ export function RulesCard({
           ) : null}
           <div className="flex items-center gap-3">
             <Switch checked={enabled} onCheckedChange={setEnabled} label={t('enabled')} />
-            <span className="text-label text-sx-muted">{enabled ? t('on') : t('off')}</span>
+            <span className="text-label text-role-ink-muted">{enabled ? t('on') : t('off')}</span>
           </div>
           <div>
             <Button type="submit" icon="plus" loading={pending} disabled={busyId !== null}>
@@ -294,14 +299,17 @@ export function RulesCard({
         </form>
         {rows.length === 0 ? (
           <div className="flex flex-col gap-1">
-            <p className="text-label text-sx-black">{t('empty')}</p>
-            <p className="text-label text-sx-muted">{t('emptyBody')}</p>
+            <p className="text-label text-role-ink">{t('empty')}</p>
+            <p className="text-label text-role-ink-muted">{t('emptyBody')}</p>
           </div>
         ) : (
           <ul className="flex flex-col gap-4">
             {rows.map((rule) => (
-              <li key={rule.id} className="flex flex-col gap-2 border-t border-sx-line pt-4">
-                <p className="text-label text-sx-black">{line(rule, stages, t)}</p>
+              <li
+                key={rule.id}
+                className="flex flex-col gap-2 border-t border-role-line-strong pt-4"
+              >
+                <p className="text-label text-role-ink">{line(rule, stages, t)}</p>
                 <div className="flex flex-wrap items-center gap-3">
                   <Switch
                     size="sm"
@@ -310,10 +318,10 @@ export function RulesCard({
                     label={t('enabledFor', { name: t(`trigger.${rule.trigger}`) })}
                     onCheckedChange={(next) => toggle(rule, next)}
                   />
-                  <span className="text-label text-sx-muted">
+                  <span className="text-label text-role-ink-muted">
                     {rule.enabled ? t('on') : t('off')}
                   </span>
-                  <span className="text-label text-sx-muted">
+                  <span className="text-label text-role-ink-muted">
                     {t('runCount', { count: rule.runCount })}
                   </span>
                 </div>

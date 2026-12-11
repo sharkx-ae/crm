@@ -78,7 +78,7 @@
       "no_number": "We could not find that number on the WhatsApp Business app. Check that it is active in the app, then try again.",
       "subscribe_failed": "Meta did not accept the connection. Try again in a few minutes.",
       "graph_unavailable": "WhatsApp (Meta) is not answering right now. Try again in a few minutes.",
-      "number_taken": "This number is already connected to another client in SharkX. Disconnect it there first.",
+      "number_taken": "This number is already connected to another client in YAN CRM. Disconnect it there first.",
       "generic": "WhatsApp could not finish the connection. Try again in a few minutes."
     }
   },
@@ -397,7 +397,7 @@
     "tiktok_access": "TikTok no longer accepts this connection. Select Reconnect to sign in again.",
     "linkedin_access": "LinkedIn no longer accepts this connection. Select Reconnect to sign in again.",
     "snapchat_access": "Snapchat no longer accepts this connection. Select Reconnect to sign in again.",
-    "snapchat_webhook_missing": "A chosen Snapchat form is not sending leads to SharkX yet. Save the forms again so delivery can start.",
+    "snapchat_webhook_missing": "A chosen Snapchat form is not sending leads to YAN CRM yet. Save the forms again so delivery can start.",
     "page_access": "Facebook no longer accepts this connection. Select Reconnect to sign in again."
   }
 }

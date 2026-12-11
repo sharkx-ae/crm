@@ -1,9 +1,9 @@
 import { cx } from '../../lib/cx.ts';
 
-// Leads per day (F13a): ONE idea, "each bar is one day". One column per day in a soft brand red, the best day in full
-// red with a plain label, whole-number gridlines, one date label a week. No averages, no legend, no jargon: a person
+// Leads per day (F13a): ONE idea, "each bar is one day". One column per day in muted accent, the best day in full
+// accent with a plain label, whole-number gridlines, one date label a week. No averages, no legend, no jargon: a person
 // who has never read a chart understands it from the sentence under it. Drawn as an inline SVG, no chart library.
-// Brand rules (chart-theme.json): white plot, no gradients, one series, hairline grid. Time always runs oldest to
+// Brand rules (chart-theme.json): dark glass plot, one series, hairline grid. Time always runs oldest to
 // newest, left to right, in Arabic too (the plot and its axis are dir="ltr"; the words around it follow the page).
 // A screen reader gets a table. Hover or tap a day for a band and "14 Nov: 3 leads".
 //
@@ -95,7 +95,7 @@ export function DayChart({
           {ticks.map((t) => (
             <span
               key={t}
-              className="absolute end-2 translate-y-1/2 text-label text-sx-muted tabular-nums"
+              className="absolute end-2 translate-y-1/2 text-label text-role-ink-muted tabular-nums"
               style={{ insetBlockEnd: `${(t / top) * 100}%` }}
             >
               {t}
@@ -107,7 +107,7 @@ export function DayChart({
             <i
               key={t}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 border-sx-border/70 border-t"
+              className="pointer-events-none absolute inset-x-0 border-role-line/70 border-t"
               style={{ insetBlockEnd: `${(t / top) * 100}%` }}
             />
           ))}
@@ -117,7 +117,7 @@ export function DayChart({
             aria-label={label}
             viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
             preserveAspectRatio="none"
-            className="relative block size-full animate-sx-reveal overflow-visible border-b border-sx-line motion-reduce:animate-none"
+            className="relative block size-full animate-sx-reveal overflow-visible border-b border-role-line-strong motion-reduce:animate-none"
             data-chart="days"
           >
             {points.map((p, i) => {
@@ -127,7 +127,7 @@ export function DayChart({
                 <path
                   key={p.key}
                   d={columnPath(i * step + GAP / 2, w, h)}
-                  className={i === peak ? 'fill-sx-red' : 'fill-sx-red-mid'}
+                  className={i === peak ? 'fill-role-accent' : 'fill-role-accent-mid'}
                   data-part="column"
                   data-peak={i === peak ? '' : undefined}
                 />
@@ -138,11 +138,11 @@ export function DayChart({
           <div aria-hidden="true" className="absolute inset-0 flex">
             {points.map((p, i) => (
               <div key={p.key} className="group/day relative min-w-0 flex-1">
-                <span className="absolute inset-0 bg-sx-black/[0.05] opacity-0 transition-opacity duration-150 group-hover/day:opacity-100" />
+                <span className="absolute inset-0 bg-role-ink/[0.05] opacity-0 transition-opacity duration-150 group-hover/day:opacity-100" />
                 <span
                   dir="auto"
                   className={cx(
-                    'pointer-events-none absolute z-10 w-max max-w-[240px] translate-y-1 rounded-lg bg-sx-black px-2.5 py-1.5 font-label text-label text-white opacity-0 shadow-sx-md transition-[opacity,transform] duration-150 group-hover/day:translate-y-0 group-hover/day:opacity-100',
+                    'pointer-events-none absolute z-10 w-max max-w-[240px] translate-y-1 rounded-lg bg-yan-indigo px-2.5 py-1.5 font-label text-label text-white opacity-0 shadow-sx-md transition-[opacity,transform] duration-150 group-hover/day:translate-y-0 group-hover/day:opacity-100',
                     edge(i) === 'start' && 'start-0',
                     edge(i) === 'end' && 'end-0',
                     edge(i) === 'middle' && 'start-1/2 -translate-x-1/2 rtl:-translate-x-1/2',
@@ -159,7 +159,7 @@ export function DayChart({
             <span
               aria-hidden="true"
               className={cx(
-                'pointer-events-none absolute animate-sx-fade whitespace-nowrap font-heading text-label text-sx-red [animation-delay:500ms] backwards motion-reduce:animate-none',
+                'pointer-events-none absolute animate-sx-fade whitespace-nowrap font-heading text-label text-role-accent [animation-delay:500ms] backwards motion-reduce:animate-none',
                 edge(peak) === 'middle' && '-translate-x-1/2 rtl:-translate-x-1/2',
               )}
               style={{
@@ -180,7 +180,7 @@ export function DayChart({
           <span
             key={i}
             className={cx(
-              'absolute top-2 whitespace-nowrap text-label text-sx-muted',
+              'absolute top-2 whitespace-nowrap text-label text-role-ink-muted',
               // The last date is aligned to the end of the plot so it never leaves the card; the others sit under their day.
               i !== n - 1 && '-translate-x-1/2 rtl:-translate-x-1/2',
               // Narrow screens keep every other week, counted back from the last day.
@@ -193,7 +193,7 @@ export function DayChart({
         ))}
       </div>
       {/* One plain sentence on how to read it. */}
-      <p data-part="hint" className="m-0 mt-1 flex-none text-label text-sx-muted">
+      <p data-part="hint" className="m-0 mt-1 flex-none text-label text-role-ink-muted">
         {hint}
       </p>
       {/* A table ignores sr-only's clip (its rows overflow the 1px box and stretch the scroll area), so a div clips it. */}
