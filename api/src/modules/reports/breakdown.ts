@@ -22,6 +22,11 @@ const COUNTS = sql`
   (count(*) filter (where w.status = 'sql'))::int as sql,
   (count(*) filter (where w.status = 'not_qualified'))::int as "notQualified"`;
 
+const DAY = 864e5;
+const ZERO: Counts = { leads: 0, new: 0, mql: 0, sql: 0, notQualified: 0 };
+const shiftDay = (day: string, by: number) =>
+  new Date(Date.parse(day) + by * DAY).toISOString().slice(0, 10);
+
 export async function getBreakdown(
   session: ResolvedSession,
   projectId: string,
@@ -64,8 +69,53 @@ export async function getBreakdown(
         order by count(*) desc, (nullif(btrim(w.campaign), '') collate "C") asc nulls last`)
     ).rows;
 
+    const nDays = Math.round((Date.parse(bound.today) - Date.parse(bound.from_day)) / DAY) + 1;
+    const prevTo = shiftDay(bound.from_day, -1);
+    const prevFrom = shiftDay(prevTo, -(nDays - 1));
+
+    const [totals] = (await tx.execute<Counts>(sql`with ${ctes} select ${COUNTS} from w`)).rows;
+    const [previous] = (
+      await tx.execute<Counts>(sql`
+        with ${reportWindow(projectId, now, range, { ...filter, from: prevFrom, to: prevTo })}
+        select ${COUNTS} from w`)
+    ).rows;
+    const perDay = (
+      await tx.execute<{ date: string; count: number }>(sql`
+        with ${ctes},
+        days as (select d::date as day from b, generate_series(${first}, ${last}, interval '1 day') d)
+        select to_char(days.day, 'YYYY-MM-DD') as date, count(w.id)::int as count
+        from days left join w on w.day = days.day
+        group by days.day order by days.day`)
+    ).rows;
+    const hours = (
+      await tx.execute<{ hour: number; count: number }>(sql`
+        with ${ctes}, bz as (select tz from b)
+        select extract(hour from (w.created_at at time zone bz.tz))::int as hour, count(*)::int as count
+        from w, bz group by 1`)
+    ).rows;
+    const byHour = Array.from(
+      { length: 24 },
+      (_, h) => hours.find((r) => r.hour === h)?.count ?? 0,
+    );
+    // The campaign list ignores the campaign, source and status filters, so choosing one never empties the list.
+    const options = (
+      await tx.execute<{ campaign: string }>(sql`
+        with ${reportWindow(projectId, now, range, { from: filter.from, to: filter.to })}
+        select campaign from (
+          select distinct nullif(btrim(w.campaign), '') as campaign from w
+        ) c
+        where campaign is not null
+        order by campaign collate "C"
+        limit 100`)
+    ).rows;
+
     return projectBreakdown({
       range,
+      totals: totals ?? ZERO,
+      previous: previous ?? ZERO,
+      perDay,
+      byHour,
+      campaigns: options.map((c) => c.campaign),
       custom: filter.from !== undefined,
       from: bound.from_day,
       to: bound.today,

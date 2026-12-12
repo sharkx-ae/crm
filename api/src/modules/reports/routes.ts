@@ -35,6 +35,8 @@ export const reportRoutes: FastifyPluginAsync = async (app) => {
         from: query.from,
         to: query.to,
         source: query.source,
+        status: query.status,
+        campaign: query.campaign,
       }),
   );
 };

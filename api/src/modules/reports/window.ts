@@ -1,9 +1,17 @@
 import { type SQL, sql } from 'drizzle-orm';
-import type { Source } from '../../contracts/common.ts';
+import type { LeadStatus, Source } from '../../contracts/common.ts';
+import { NO_CAMPAIGN } from '../../contracts/reports.ts';
 
-export type ReportSpan = 7 | 30 | 90;
+export type ReportSpan = 7 | 15 | 30 | 90;
 
-export type ReportFilter = { from?: string; to?: string; source?: Source };
+export type ReportFilter = {
+  from?: string;
+  to?: string;
+  source?: Source;
+  status?: LeadStatus;
+  /** A campaign name, or NO_CAMPAIGN for leads without one. */
+  campaign?: string;
+};
 
 /** First and last local day of the window (SQL date expressions over CTE `b`). */
 export function windowDays(spanDays: ReportSpan, filter: ReportFilter = {}) {
@@ -40,5 +48,13 @@ export function reportWindow(
         and l.created_at >= ((${first})::timestamp at time zone b.tz)
         and l.created_at < (((${last}) + 1)::timestamp at time zone b.tz)
         ${filter.source ? sql`and l.source = ${filter.source}` : sql``}
+        ${filter.status ? sql`and l.status = ${filter.status}` : sql``}
+        ${
+          filter.campaign === NO_CAMPAIGN
+            ? sql`and nullif(btrim(l.campaign), '') is null`
+            : filter.campaign
+              ? sql`and nullif(btrim(l.campaign), '') = ${filter.campaign}`
+              : sql``
+        }
     )`;
 }

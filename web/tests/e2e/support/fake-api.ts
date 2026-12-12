@@ -667,9 +667,41 @@ const server = createServer(async (req, res) => {
     const denied = seeProject(parsed.data.projectId);
     if (denied) return denied;
     const lum = parsed.data.projectId === FIXTURE.ids.lumiere;
-    const body = lum
-      ? FIXTURE.breakdown.lumiere[parsed.data.range]
-      : FIXTURE.breakdown.empty(parsed.data.range);
+    // The fixture has the two tables for 7, 30 and 90 days; 15 reuses the 30-day one. The rest is derived from it.
+    const fixtureRange = parsed.data.range === 15 ? 30 : parsed.data.range;
+    const base = lum
+      ? FIXTURE.breakdown.lumiere[fixtureRange]
+      : FIXTURE.breakdown.empty(fixtureRange);
+    const fill = <T extends { leads: number; mql: number; sql: number }>(row: T) => ({
+      ...row,
+      new: Math.max(row.leads - row.mql - row.sql, 0),
+      notQualified: 0,
+      mqlRate: row.leads ? row.mql / row.leads : 0,
+    });
+    const bySource = base.bySource.map(fill);
+    const total = (key: 'leads' | 'mql' | 'sql' | 'new') =>
+      bySource.reduce((n, r) => n + r[key], 0);
+    const leadsTotal = total('leads');
+    const body = {
+      ...base,
+      range: parsed.data.range,
+      custom: false,
+      bySource,
+      byCampaign: base.byCampaign.map(fill),
+      totals: {
+        leads: leadsTotal,
+        new: total('new'),
+        mql: total('mql'),
+        sql: total('sql'),
+        notQualified: 0,
+        mqlRate: leadsTotal ? total('mql') / leadsTotal : null,
+        sqlRate: leadsTotal ? total('sql') / leadsTotal : null,
+      },
+      previous: { leads: Math.round(leadsTotal * 0.8), mql: 0, sql: 0 },
+      perDay: [{ date: base.to, count: leadsTotal }],
+      byHour: Array.from({ length: 24 }, (_, h) => (h === 10 ? leadsTotal : 0)),
+      campaigns: base.byCampaign.flatMap((c) => (c.campaign ? [c.campaign] : [])),
+    };
     return ok(res, reportsBreakdown, body);
   }
   if (route === 'GET /leads') {

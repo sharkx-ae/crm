@@ -54,6 +54,11 @@ type QualityCounts = {
 
 export type BreakdownData = {
   range: ReportsBreakdown['range'];
+  totals: QualityCounts;
+  previous: Pick<QualityCounts, 'leads' | 'mql' | 'sql'>;
+  perDay: ReportsBreakdown['perDay'];
+  byHour: number[];
+  campaigns: string[];
   custom: boolean;
   from: string;
   to: string;
@@ -74,6 +79,19 @@ const quality = (row: QualityCounts) => ({
 export function projectBreakdown(data: BreakdownData): ReportsBreakdown {
   return {
     range: data.range,
+    totals: {
+      leads: data.totals.leads,
+      new: data.totals.new,
+      mql: data.totals.mql,
+      sql: data.totals.sql,
+      notQualified: data.totals.notQualified,
+      mqlRate: data.totals.leads ? data.totals.mql / data.totals.leads : null,
+      sqlRate: data.totals.leads ? data.totals.sql / data.totals.leads : null,
+    },
+    previous: { leads: data.previous.leads, mql: data.previous.mql, sql: data.previous.sql },
+    perDay: data.perDay,
+    byHour: data.byHour,
+    campaigns: data.campaigns,
     custom: data.custom,
     from: data.from,
     to: data.to,
