@@ -18,22 +18,36 @@ export const leadTab = z.enum(['all', 'unreviewed', 'mql', 'sql', 'not_qualified
 export const leadSort = z.enum(['lead', 'source', 'campaign', 'status', 'owner', 'received']);
 const owner = z.union([z.uuid(), z.literal('unassigned')]);
 
+// A day in the client's own calendar, written 2026-11-13. `from` and `to` come as a pair (a single day is from = to).
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d));
+const dayRange = { from: day.optional(), to: day.optional() };
+const dayPair = (q: { from?: string; to?: string }) =>
+  (q.from === undefined) === (q.to === undefined);
+const dayOrder = (q: { from?: string; to?: string }) => !q.from || !q.to || q.from <= q.to;
+
 // The query of a read by id (GET /leads/:id, GET /contacts/:id): can() runs on the client before the row is read.
 export const projectScope = z.object({ projectId: z.uuid() });
 
 // GET /leads. `page` (1-based) and `limit` (the page size: 10, 20, 50 or 100) page the list; `total` on the response
 // is the size of the tab's whole set, whatever the page.
-export const leadsQuery = z.object({
-  projectId: z.uuid(),
-  tab: leadTab.default('all'),
-  q: z.string().trim().max(120).optional(),
-  source: source.optional(),
-  owner: owner.optional(),
-  sort: leadSort.optional(),
-  dir: sortDir.optional(),
-  page: pageNumber,
-  limit: pageSize,
-});
+export const leadsQuery = z
+  .object({
+    projectId: z.uuid(),
+    tab: leadTab.default('all'),
+    q: z.string().trim().max(120).optional(),
+    source: source.optional(),
+    owner: owner.optional(),
+    ...dayRange,
+    sort: leadSort.optional(),
+    dir: sortDir.optional(),
+    page: pageNumber,
+    limit: pageSize,
+  })
+  .refine(dayPair, { path: ['to'] })
+  .refine(dayOrder, { path: ['to'] });
 
 // The client allowlist (CONTRACTS §1: never owner, stage, notes, events, tasks, isTest).
 const clientLeadShape = {
@@ -131,13 +145,17 @@ export const saveFormMappingRequest = z.object({
 });
 
 // POST /leads/export: same filters as the list, no paging. Test leads never appear.
-export const leadExportRequest = z.object({
-  projectId: z.uuid(),
-  tab: leadTab.default('all'),
-  q: z.string().trim().max(120).optional(),
-  source: source.optional(),
-  owner: owner.optional(),
-});
+export const leadExportRequest = z
+  .object({
+    projectId: z.uuid(),
+    tab: leadTab.default('all'),
+    q: z.string().trim().max(120).optional(),
+    source: source.optional(),
+    owner: owner.optional(),
+    ...dayRange,
+  })
+  .refine(dayPair, { path: ['to'] })
+  .refine(dayOrder, { path: ['to'] });
 const exportRowShape = {
   name: z.string().nullable(),
   phone: e164.nullable(),
