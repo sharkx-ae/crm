@@ -11,6 +11,16 @@ describe('saved views', () => {
     expect(filterSearch('')).toBe('');
   });
 
+  it('never remembers the one-time answer of a platform sign-in', () => {
+    expect(filterSearch('?error=linkedin_account_missing')).toBe('');
+    expect(filterSearch('?connected=meta&tab=x')).toBe('?tab=x');
+    saveView('/p/1/integrations', '?error=linkedin_account_missing');
+    expect(savedView('/p/1/integrations')).toBe('');
+    // an address saved by an older version of the app is cleaned when it is read back
+    sessionStorage.setItem('sx.view:/p/1/integrations', '?error=linkedin_account_missing');
+    expect(savedView('/p/1/integrations')).toBe('');
+  });
+
   it('remembers a screen until its filters are cleared', () => {
     saveView('/p/1/leads', '?tab=mql');
     expect(savedView('/p/1/leads')).toBe('?tab=mql');

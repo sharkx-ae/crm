@@ -151,7 +151,9 @@ export function HubGrid({
     if (!error || shownError.current === error) return;
     shownError.current = error; // once per arriving url, whatever re-renders follow
     note(t.has(`reason.${error}`) ? t(`reason.${error}`) : t('source.failed'), { tone: 'error' });
-  }, [error, note, t]);
+    // Then clean the address, so a reload, the Back button or a link to this screen does not bring the error back.
+    router.replace(pathname);
+  }, [error, note, t, router, pathname]);
   const ordered = useMemo(
     () => [...cards].sort((a, b) => rank(a.platform) - rank(b.platform)),
     [cards],

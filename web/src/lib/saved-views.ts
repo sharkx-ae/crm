@@ -3,8 +3,11 @@
 // the screen as it was left, until the person changes or clears the filter. Per tab, never sent to the server, and
 // gone when the session ends (a signed-out person leaves nothing behind).
 
-/** Parameters that are not a filter: an open drawer or chat. They are never remembered. */
-const TRANSIENT = ['lead', 'contact', 'c', 'd'];
+/**
+ * Parameters that are not a filter: an open drawer or chat, and the one-time answer of a platform sign-in (`connected`,
+ * `error`). They are never remembered, or the sidebar link would reopen the screen with the old error and show it again.
+ */
+const TRANSIENT = ['lead', 'contact', 'c', 'd', 'connected', 'error'];
 const PREFIX = 'sx.view:';
 
 function store(): Storage | null {
@@ -32,7 +35,8 @@ export function saveView(path: string, search: string): void {
 }
 
 export function savedView(path: string): string {
-  return store()?.getItem(PREFIX + path) ?? '';
+  // Cleaned on the way out too: an address saved before these parameters were excluded must not bring them back.
+  return filterSearch(store()?.getItem(PREFIX + path) ?? '');
 }
 
 /** Forget every remembered screen (sign out). */

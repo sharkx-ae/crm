@@ -256,6 +256,14 @@ describe('hub card buttons and unfinished connects', () => {
     expect(screen.getAllByText(integrations.release.live).length).toBeGreaterThan(0);
   });
 
+  it('a failed sign-in says why once, and the address is cleaned so it is not shown again on every visit', async () => {
+    replace.mockClear();
+    show({ error: 'linkedin_account_missing' });
+    expect(await screen.findByText(integrations.reason.linkedin_account_missing)).toBeTruthy();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/p/x/integrations'));
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
   // L6 S2: coming back from the sign-in opens the wizard at Choose Page by itself.
   it('coming back from sign-in opens Choose Page by itself, and the address is cleaned', async () => {
     const { listChoices } = await hubActions();
