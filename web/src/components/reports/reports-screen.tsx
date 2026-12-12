@@ -115,7 +115,7 @@ export async function ReportsScreen({
   const rows = foldSources(data.bySource.map((s) => ({ source: s.source, count: s.leads })));
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 rail:gap-6">
       {filters}
       <p className="m-0 text-label text-role-ink-muted">
         {t('caption', { from: format.plainDay(data.from), to: format.plainDay(data.to) })}

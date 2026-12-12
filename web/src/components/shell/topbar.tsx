@@ -96,7 +96,7 @@ export function MeBlock() {
   const { me } = useShell();
   const [pending, start] = useTransition();
   return (
-    <div className="flex flex-none items-center gap-2.5">
+    <div className="flex flex-none items-center gap-1.5 rail:gap-2.5">
       <Avatar name={me.name} />
       <div className="hidden min-w-0 leading-tight wide:block">
         <p className="truncate font-label text-role-ink">
@@ -133,7 +133,7 @@ export function Topbar({
   const t = useTranslations('shell.menu');
   const { me } = useShell();
   return (
-    <header className="sticky top-0 z-80 flex h-(--top-h) items-center gap-2 border-b border-role-line bg-role-panel ps-3 pe-3 rail:ps-6 rail:pe-6">
+    <header className="sticky top-0 z-80 flex h-(--top-h) items-center gap-1 border-b border-role-line bg-role-panel ps-2 pe-2 rail:gap-2 rail:ps-6 rail:pe-6">
       <IconButton
         id={`${railId}-toggle`}
         icon="menu"

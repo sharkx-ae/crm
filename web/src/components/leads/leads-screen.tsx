@@ -67,7 +67,7 @@ export function LeadsScreen({
       value={filters.tab}
       onValueChange={(tab) => onChange({ tab: tab as LeadTab })}
       variant="cards"
-      className="flex min-h-0 flex-1 flex-col gap-4"
+      className="flex min-h-0 flex-1 flex-col gap-3 rail:gap-4"
     >
       <TabsList label={t('tabs.label')}>
         {tabs.map((tab) => (

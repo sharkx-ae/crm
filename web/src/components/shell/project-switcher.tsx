@@ -100,13 +100,16 @@ export function ClientBlock() {
   const own = options[0];
   if (!own) return null;
   return (
-    <div className="flex min-w-0 items-center gap-2.5 ps-2">
+    <div className="flex min-w-0 items-center gap-2 ps-1 rail:gap-2.5 rail:ps-2">
       <Avatar name={own.name} shape="square" color={own.color} />
       <div className="min-w-0 leading-tight">
         <p className="truncate font-label text-role-ink">
           <UserText>{own.name}</UserText>
         </p>
-        <p className="truncate text-label text-role-ink-muted">{t('clientDashboard')}</p>
+        {/* Subtitle only from 900px: on a phone the name needs the width. */}
+        <p className="hidden truncate text-label text-role-ink-muted rail:block">
+          {t('clientDashboard')}
+        </p>
       </div>
     </div>
   );

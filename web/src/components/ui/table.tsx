@@ -17,6 +17,7 @@ export function Table({
 }) {
   return (
     // relative: absolutely positioned content (sr-only labels) stays inside the scroll box, never widening the page.
+    // Thin custom scrollbar (globals.css): keep it visible so a sideways scroll on a phone is discoverable.
     <div className="relative min-h-0 flex-1 overflow-auto">
       <table
         aria-label={ariaLabel}
@@ -42,7 +43,7 @@ export function Th({
       scope="col"
       {...rest}
       className={cx(
-        'yan-label sticky top-0 z-10 whitespace-nowrap bg-yan-indigo px-4 py-[11px] text-[11px] text-white',
+        'yan-label sticky top-0 z-10 whitespace-nowrap bg-yan-indigo px-3 py-2.5 text-[11px] text-white rail:px-4 rail:py-[11px]',
         num ? 'text-end tabular-nums first:text-start' : 'text-start',
         className,
       )}
@@ -61,7 +62,7 @@ export function Td({
       {...rest}
       className={cx(
         // Under 900px a row never wraps: the card's table scrolls sideways instead of stacking a name on three lines.
-        'border-b border-role-line px-4 py-2.5 align-middle max-rail:whitespace-nowrap',
+        'border-b border-role-line px-3 py-2 align-middle max-rail:whitespace-nowrap rail:px-4 rail:py-2.5',
         num && 'text-end tabular-nums first:text-start',
         strong && 'font-heading',
         className,

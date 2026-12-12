@@ -80,7 +80,7 @@ export function Rail({
           collapsed 72px rail showing a sideways bar for its no-wrap labels. */}
       <nav
         aria-label={t('nav.label')}
-        className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 scrollbar-none"
       >
         {groups.map((g) => (
           <div key={g.labelKey ?? 'items'} className="mt-3">

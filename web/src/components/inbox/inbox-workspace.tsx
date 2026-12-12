@@ -425,7 +425,7 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
   const showThreadPane = threadOpen || rail;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 rail:gap-4">
       <InboxBanners summary={state.summary ?? summary} projectId={projectId} />
       {pollFailing ? (
         <p className="text-label text-role-ink-muted" role="status">

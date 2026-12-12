@@ -197,6 +197,12 @@
  * unlayered CSS would beat every utility. tabindex="-1" is left out: those are programmatic focus targets (dialog,
  * toast viewport, tab panel), not tab stops, and should not draw a ring.
  */
+/* color-scheme comes from the theme on <html> (yan-theme.css): dark, so scrollbars and form controls match. */
+
+/*
+ * Quiet, thin scrollbars across the portal (tables, drawers, chat panes, overflow strips).
+ * In @layer base so `@utility scrollbar-none` (utilities layer) can hide them on rail / shell / lanes / tab strips.
+ */
 @layer base {
   :where(
     a[href],
@@ -210,9 +216,43 @@
     outline: 3px solid var(--role-focus);
     outline-offset: 2px;
   }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--role-ink-faint) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--role-ink-faint);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--role-ink-muted);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
-/* color-scheme comes from the theme on <html> (yan-theme.css): dark, so scrollbars and form controls match. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 
 body {
   background: var(--role-page);

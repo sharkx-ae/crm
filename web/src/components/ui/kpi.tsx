@@ -11,14 +11,14 @@ import { cx } from '../../lib/cx.ts';
 // Brand rule: at most six KPI tiles above the fold (KpiStrip's type enforces it; at runtime a seventh is dropped).
 export const MAX_KPI_TILES = 6;
 
-// Each metric is its own glass card: two across under 900px (a lone last card across), one row of equal cards from
-// 900px. Each shows a small mono caps label over a large light Sora numeral (guide p18).
+// Each metric is its own glass card. On a phone the strip scrolls sideways (one clean row, no orphan full-width
+// tile); from 900px it becomes one row of equal cards. Each shows a small mono caps label over a large light Sora
+// numeral (guide p18).
 const TILE = [
-  'flex min-w-0 flex-col gap-3 rounded-card border border-role-line border-t-[3px] bg-role-panel p-5 shadow-sx',
+  'flex min-w-[148px] flex-1 flex-col gap-2 rounded-card border border-role-line border-t-[3px] bg-role-panel p-4 shadow-sx rail:min-w-0 rail:gap-3 rail:p-5',
   // The coloured top line of the Leads cards, in the palette's three light colours, taking turns: Blue, Violet, Rose.
   // The 4th and 5th tiles (MQL rate, SQL rate) land on Blue and Violet, the colours of MQL and SQL.
   'border-t-yan-blue nth-[3n+2]:border-t-yan-violet nth-[3n]:border-t-yan-rose',
-  'last:odd:col-span-full rail:last:odd:col-span-1',
 ].join(' ');
 
 /** One metric: its small caps label, then the figure. `hot` turns the figure to the accent (something needs attention). */
@@ -36,7 +36,7 @@ export function Kpi({
       <span className="yan-label whitespace-nowrap text-[11px] text-role-ink-muted">{label}</span>
       <span
         className={cx(
-          'font-numeral text-[40px] leading-none tabular-nums',
+          'font-numeral text-[32px] leading-none tabular-nums rail:text-[40px]',
           hot && 'text-role-accent',
         )}
       >
@@ -72,7 +72,7 @@ export function KpiStrip({ children }: { children: KpiTiles }) {
   // The type already forbids more than six; this is the backstop for what the type cannot see (a spread array).
   const tiles = flatten(children).slice(0, MAX_KPI_TILES);
   return (
-    <div className="grid grid-cols-2 gap-3 rail:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">
+    <div className="flex gap-3 overflow-x-auto scrollbar-none rail:grid rail:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] rail:overflow-visible">
       {tiles}
     </div>
   );

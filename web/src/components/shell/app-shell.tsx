@@ -79,10 +79,11 @@ export function AppShell({
         <main
           id="main"
           tabIndex={-1}
-          className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-4 pb-3 outline-none rail:px-6 rail:pt-5"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-3 pb-2 outline-none rail:px-6 rail:pt-5 rail:pb-3"
         >
-          {/* relative: absolutely positioned content (the chart's sr-only table) is clipped here, never extends the document. */}
-          <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* relative: absolutely positioned content (the chart's sr-only table) is clipped here, never extends the document.
+              The page shell hides its scrollbar: table cards and chat panes draw their own when they scroll. */}
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-none">
             {/* Keyed by the page: each screen settles in when you move to it (not on a filter or a refresh). */}
             {/* A screen with a table card (Card fill) is held to the free height, so the card's rows scroll and the paging footer stays in view; any other screen is as tall as its content and the page scrolls. */}
             <div

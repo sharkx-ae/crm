@@ -60,7 +60,7 @@ export function TasksScreen({
   const table = useLocalTable(shown.tasks, sortValue);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 rail:gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <Tabs
           value={status}

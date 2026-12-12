@@ -65,12 +65,21 @@ export function LeadsToolbar({
 
   return (
     <CardToolbar>
-      <SearchField
-        label={t('searchLabel')}
-        placeholder={t('search')}
-        value={value}
-        onChange={type}
-      />
+      {/*
+        One Export mount only. On a phone the wrapper is a row (search + Export); from 900px `contents` lifts
+        both into the toolbar flex so `order-last` + `ms-auto` park Export at the inline end after the filters.
+      */}
+      <div className="flex min-w-0 w-full items-center gap-2 rail:contents">
+        <SearchField
+          label={t('searchLabel')}
+          placeholder={t('search')}
+          value={value}
+          onChange={type}
+        />
+        {actions ? (
+          <div className="ms-auto flex flex-none items-center gap-2 rail:order-last">{actions}</div>
+        ) : null}
+      </div>
       <Select
         size="sm"
         fit
@@ -113,8 +122,10 @@ export function LeadsToolbar({
           ]}
         />
       ) : null}
-      <div className="flex items-center gap-2 text-label text-role-ink-muted">
-        <span aria-hidden="true">{tFilters('from')}</span>
+      <div className="flex min-w-0 items-center gap-2 text-label text-role-ink-muted">
+        <span aria-hidden="true" className="max-rail:sr-only">
+          {tFilters('from')}
+        </span>
         <Input
           size="sm"
           type="date"
@@ -122,10 +133,13 @@ export function LeadsToolbar({
           value={days.from}
           max={days.to || undefined}
           onChange={(e) => pickDay({ from: e.target.value })}
+          className="min-w-0"
         />
       </div>
-      <div className="flex items-center gap-2 text-label text-role-ink-muted">
-        <span aria-hidden="true">{tFilters('to')}</span>
+      <div className="flex min-w-0 items-center gap-2 text-label text-role-ink-muted">
+        <span aria-hidden="true" className="max-rail:sr-only">
+          {tFilters('to')}
+        </span>
         <Input
           size="sm"
           type="date"
@@ -133,6 +147,7 @@ export function LeadsToolbar({
           value={days.to}
           min={days.from || undefined}
           onChange={(e) => pickDay({ to: e.target.value })}
+          className="min-w-0"
         />
       </div>
       {days.from || days.to ? (
@@ -140,7 +155,6 @@ export function LeadsToolbar({
           {t('clearDay')}
         </Button>
       ) : null}
-      {actions ? <div className="ms-auto flex flex-none items-center gap-2">{actions}</div> : null}
     </CardToolbar>
   );
 }

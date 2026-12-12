@@ -99,7 +99,7 @@ export async function OverviewScreen({
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <div className="flex flex-1 flex-col gap-3 rail:gap-4">
       <KpiStrip>
         <Kpi label={t('kpi.leads30')} value={format.number(kpis.leads30)} />
         <Kpi label={t('kpi.newToday')} value={format.number(kpis.newToday)} />

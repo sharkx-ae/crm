@@ -54,7 +54,7 @@ export function ExportButton({
   };
 
   return (
-    <Button asChild variant="secondary" icon="download">
+    <Button asChild variant="secondary" size="sm" icon="download">
       <a href={href} onClick={download}>
         {t('export.button')}
       </a>

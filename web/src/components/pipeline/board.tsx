@@ -151,7 +151,7 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
       <div className="relative min-h-[24rem] flex-1">
         <section
           ref={track}
-          className="absolute inset-0 flex gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="absolute inset-0 flex gap-4 overflow-x-auto pb-2 scrollbar-none"
           aria-label={t('label')}
         >
           {board.map((column, index) => {
@@ -174,7 +174,7 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
                     {column.total}
                   </span>
                 </header>
-                <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-2 pt-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-2 pt-0 scrollbar-none">
                   {column.cards.length === 0 ? (
                     <li className="rounded-field border border-role-line-strong border-dashed p-4 text-center text-label text-role-ink-muted">
                       {t('empty')}

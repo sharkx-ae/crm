@@ -27,7 +27,8 @@ export function SearchField({
         e.currentTarget.querySelector('input')?.focus();
       }}
       className={cx(
-        'flex h-9 cursor-text min-w-[200px] max-w-[340px] flex-1 items-center gap-2.5 rounded-field border border-role-line-strong bg-role-panel ps-3 pe-3 text-role-ink-muted transition-colors duration-150 focus-within:border-role-ink hover:border-role-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-role-accent',
+        // Full width on a phone (no forced 200px floor that shoves filters alone onto the next row); desktop keeps the mockup band.
+        'flex h-9 min-w-0 w-full max-w-none cursor-text flex-1 items-center gap-2.5 rounded-field border border-role-line-strong bg-role-panel ps-3 pe-3 text-role-ink-muted transition-colors duration-150 focus-within:border-role-ink hover:border-role-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-role-accent rail:min-w-[200px] rail:max-w-[340px]',
         className,
       )}
     >

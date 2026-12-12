@@ -60,7 +60,7 @@ export function Pagination({
   const items = pageItems(page, last);
 
   return (
-    <div className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-role-line px-4 py-3 rail:px-6">
+    <div className="flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-role-line px-3 py-2.5 rail:gap-x-6 rail:px-6 rail:py-3">
       <div className="hidden items-center gap-2.5 sm:flex">
         <span className="whitespace-nowrap text-label text-role-ink-muted">{t('rowsPerPage')}</span>
         <Select
