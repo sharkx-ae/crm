@@ -40,6 +40,10 @@
     "open": "Open menu",
     "close": "Close menu"
   },
+  "theme": {
+    "toLight": "Switch to light theme",
+    "toDark": "Switch to dark theme"
+  },
   "switcher": {
     "label": "Client",
     "allClients": "All clients",

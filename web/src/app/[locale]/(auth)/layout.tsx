@@ -6,7 +6,7 @@ import { YanLogo } from '../../../components/brand/yan-logo.tsx';
 import { getSession, landingPath } from '../../../lib/session.ts';
 
 // Split screen: two equal columns from 900px. The Yan Indigo cover at the inline start holds the primary lockup (white on
-// Indigo, 260px, top start), the tagline and the "Powered by SHARKX" label; the Convergence orbit bleeds off the far
+// Indigo, 200px, top start), the tagline and the "Powered by SHARKX" label; the Convergence orbit bleeds off the far
 // corner and keeps its centre empty. The guide allows a tagline OR one benefit line, never both, so the description is
 // gone (R3 G8). The form column at the inline end centres a 400px box. Under 900px the cover is a short band (logo and
 // tagline; the orbit is hidden) so the form stays above the fold at 360px. Signed-in visitors never see these screens:
@@ -28,7 +28,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         <ConvergenceOrbit className="pointer-events-none absolute -end-[30%] -bottom-[35%] hidden aspect-square w-[130%] rail:block" />
         <YanLogo
           tone="white"
-          width={260}
+          width={200}
           label={t('logoAlt')}
           className="relative block max-w-[70%]"
         />

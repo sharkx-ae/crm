@@ -405,7 +405,7 @@ describe('Switch', () => {
     renderIntl(<Switch label="Open" checked disabled onCheckedChange={onCheckedChange} />);
     const sw = screen.getByRole('switch', { name: 'Open' });
     expect(sw.getAttribute('aria-checked')).toBe('true');
-    expect(sw.firstElementChild?.className).toContain('data-[state=checked]:bg-role-on-accent');
+    expect(sw.firstElementChild?.className).toContain('data-[state=checked]:bg-role-on-fill');
     await userEvent.click(sw);
     expect(onCheckedChange).not.toHaveBeenCalled();
   });

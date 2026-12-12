@@ -58,7 +58,7 @@ export function Bell({ projectId }: { projectId: string | null }) {
           {unread > 0 ? (
             <span
               aria-hidden="true"
-              className="absolute top-0.5 end-0 grid h-4 min-w-4 place-items-center rounded-full bg-role-accent px-1 font-label text-[10px] leading-none text-role-on-accent tabular-nums ring-2 ring-role-panel"
+              className="absolute top-0.5 end-0 grid h-4 min-w-4 place-items-center rounded-full bg-role-accent px-1 font-label text-[10px] leading-none text-role-on-fill tabular-nums ring-2 ring-role-panel"
             >
               {unread > BADGE_MAX ? `${BADGE_MAX}+` : unread}
             </span>

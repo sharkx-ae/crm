@@ -83,7 +83,7 @@ export function ChatRow({
           <span
             role="status"
             aria-label={t('list.unreadCount', { n: chat.unreadCount })}
-            className="grid h-5 min-w-5 flex-none place-items-center rounded-[10px] bg-role-accent px-1.5 font-heading text-[12px] text-role-on-accent tabular-nums"
+            className="grid h-5 min-w-5 flex-none place-items-center rounded-[10px] bg-role-accent px-1.5 font-heading text-[12px] text-role-on-fill tabular-nums"
           >
             {pill}
           </span>

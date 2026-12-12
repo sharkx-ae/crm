@@ -14,7 +14,10 @@ export const MAX_KPI_TILES = 6;
 // Each metric is its own glass card: two across under 900px (a lone last card across), one row of equal cards from
 // 900px. Each shows a small mono caps label over a large light Sora numeral (guide p18).
 const TILE = [
-  'flex min-w-0 flex-col gap-3 rounded-card border border-role-line bg-role-panel p-5 shadow-sx',
+  'flex min-w-0 flex-col gap-3 rounded-card border border-role-line border-t-[3px] bg-role-panel p-5 shadow-sx',
+  // The coloured top line of the Leads cards, in the palette's three light colours, taking turns: Blue, Violet, Rose.
+  // The 4th and 5th tiles (MQL rate, SQL rate) land on Blue and Violet, the colours of MQL and SQL.
+  'border-t-yan-blue nth-[3n+2]:border-t-yan-violet nth-[3n]:border-t-yan-rose',
   'last:odd:col-span-full rail:last:odd:col-span-1',
 ].join(' ');
 
