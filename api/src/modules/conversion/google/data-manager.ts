@@ -1,6 +1,12 @@
 import { z } from 'zod';
-import { normaliseEmail, normalisePhoneDigits, sha256Hex } from '../meta-capi.ts';
+import {
+  getCircuitBreaker,
+  MAX_RESPONSE_BYTES,
+  parseRetryAfterSec,
+  readBoundedText,
+} from '../../integrations/_shared/http.ts';
 import { GoogleError } from '../../integrations/google/oauth.ts';
+import { normaliseEmail, normalisePhoneDigits, sha256Hex } from '../meta-capi.ts';
 
 // Google Data Manager API sender for CRM lead-stage events (F11b). Plain `fetch`: bounded timeout, Zod-parsed answer,
 // and an error that never carries the token, the URL, the body or any personal data. No developer token.
@@ -25,9 +31,15 @@ export class DataManagerError extends Error {
   /** The Google status word (`INVALID_ARGUMENT`, `PERMISSION_DENIED`...), only when it is a plain upper-case word. */
   readonly grpc: string | null;
   readonly conversionAction: boolean;
+  readonly retryAfterSec: number | null;
   constructor(
     kind: 'unavailable' | 'rejected',
-    f: { status?: number | null; grpc?: string | null; conversionAction?: boolean } = {},
+    f: {
+      status?: number | null;
+      grpc?: string | null;
+      conversionAction?: boolean;
+      retryAfterSec?: number | null;
+    } = {},
   ) {
     super(`data manager request failed (${kind}${f.status ? ` ${f.status}` : ''})`);
     this.name = 'DataManagerError';
@@ -35,6 +47,7 @@ export class DataManagerError extends Error {
     this.status = f.status ?? null;
     this.grpc = f.grpc ?? null;
     this.conversionAction = f.conversionAction ?? false;
+    this.retryAfterSec = f.retryAfterSec ?? null;
   }
 }
 
@@ -43,6 +56,7 @@ let doFetch: Fetch = (input, init) => fetch(input, init);
 /** Tests stub the network with hand-built answers; `undefined` restores the real `fetch`. */
 export function setDataManagerFetch(f: Fetch | undefined): void {
   doFetch = f ?? ((input, init) => fetch(input, init));
+  getCircuitBreaker('google').reset();
 }
 
 export type GoogleIdentity = {
@@ -100,13 +114,18 @@ const errorBody = z.object({
 });
 const PLAIN_WORD = /^[A-Z][A-Z_]{2,40}$/;
 
-/** One event to `events:ingest`. Resolves on 2xx with a request id; throws `DataManagerError` otherwise. */
-export async function postGoogleEvent(o: {
+/** One or more events to `events:ingest`. Resolves on 2xx with a request id; throws `DataManagerError` otherwise. */
+export async function postGoogleEvents(o: {
   accessToken: string;
   destination: GoogleDestination;
-  event: GoogleEvent;
+  events: GoogleEvent[];
   validateOnly?: boolean;
 }): Promise<void> {
+  if (o.events.length === 0) return;
+  const breaker = getCircuitBreaker('google');
+  if (!breaker.allow()) {
+    throw new DataManagerError('unavailable', { retryAfterSec: 30 });
+  }
   let res: Response;
   try {
     res = await doFetch(ENDPOINT, {
@@ -123,21 +142,26 @@ export async function postGoogleEvent(o: {
           },
         ],
         encoding: 'HEX',
-        events: [o.event],
+        events: o.events,
         validateOnly: o.validateOnly ?? false,
       }),
+      redirect: 'error',
       signal: AbortSignal.timeout(DM_TIMEOUT_MS),
     });
   } catch {
+    breaker.recordFailure();
     throw new DataManagerError('unavailable'); // no detail: the cause can echo the URL
   }
   let json: unknown;
   try {
-    json = await res.json();
+    const text = await readBoundedText(res, MAX_RESPONSE_BYTES);
+    json = text === '' ? undefined : JSON.parse(text);
   } catch {
     json = undefined;
   }
   if (!res.ok) {
+    const retryAfterSec =
+      res.status === 429 || res.status === 503 ? parseRetryAfterSec(res.headers) : null;
     const e = errorBody.safeParse(json);
     const grpc =
       e.success && e.data.error.status && PLAIN_WORD.test(e.data.error.status)
@@ -146,15 +170,35 @@ export async function postGoogleEvent(o: {
     // Read in memory only: the text of the answer is never stored or logged.
     const conversionAction = /CONVERSION_ACTION/i.test(JSON.stringify(json ?? ''));
     const transient = res.status >= 500 || res.status === 429 || res.status === 408;
+    if (res.status >= 500) breaker.recordFailure();
+    else breaker.recordSuccess();
     throw new DataManagerError(transient ? 'unavailable' : 'rejected', {
       status: res.status,
       grpc,
       conversionAction,
+      retryAfterSec,
     });
   }
   if (!ingestResponse.safeParse(json).success) {
+    breaker.recordFailure();
     throw new DataManagerError('unavailable', { status: res.status }); // a 2xx that did not record the event
   }
+  breaker.recordSuccess();
+}
+
+/** One event to `events:ingest`. Resolves on 2xx with a request id; throws `DataManagerError` otherwise. */
+export async function postGoogleEvent(o: {
+  accessToken: string;
+  destination: GoogleDestination;
+  event: GoogleEvent;
+  validateOnly?: boolean;
+}): Promise<void> {
+  await postGoogleEvents({
+    accessToken: o.accessToken,
+    destination: o.destination,
+    events: [o.event],
+    validateOnly: o.validateOnly,
+  });
 }
 
 export type GoogleClassified = { retry: boolean; code: string };

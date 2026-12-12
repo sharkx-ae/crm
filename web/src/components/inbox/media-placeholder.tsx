@@ -1,5 +1,3 @@
-'use client';
-
 import { useTranslations } from 'next-intl';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import { UserText } from '../ui/bidi.tsx';

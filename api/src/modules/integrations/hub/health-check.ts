@@ -1,6 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import type { HealthState, Source } from '../../../contracts/common.ts';
-import { source } from '../../../contracts/common.ts';
+import type { HealthState } from '../../../contracts/common.ts';
 import { getEmailEnv } from '../../../lib/env.ts';
 import { reportError } from '../../../lib/errors/index.ts';
 import { enqueue as defaultEnqueue } from '../../../lib/queue/index.ts';
@@ -36,13 +35,6 @@ const ACCESS_NOTES = new Set([
   'linkedin_access',
   'snapchat_access',
 ]);
-
-const RANK: Record<HealthState, number> = {
-  broken: 0,
-  needs_attention: 1,
-  not_connected: 2,
-  connected: 3,
-};
 
 type Result = { status: HealthState; note: string | null };
 
@@ -146,12 +138,13 @@ async function alertConnection(
     ...(alertTo ? [{ to: alertTo, locale: 'en' as const }] : []),
     ...clientUsers.map((u) => ({ to: u.email, locale: u.locale })),
   ];
+  const hourBucket = Math.floor(Date.now() / 3_600_000);
   let i = 0;
   for (const r of recipients) {
     await enqueue(
       'email.send',
       { to: r.to, template: 'connection_issue', locale: r.locale, data },
-      { singletonKey: `health:${integrationId}:${result.status}:${Date.now()}:${i}` },
+      { singletonKey: `health:${integrationId}:${result.status}:${hourBucket}:${i}` },
     );
     i += 1;
   }
@@ -307,41 +300,4 @@ async function checkOne(
   if (current.status === result.status && (current.note ?? null) === result.note) return null;
   const worse = result.status === 'needs_attention' || result.status === 'broken';
   return { ...result, from: current.status, alert: worse && current.status !== result.status };
-}
-
-/** Worst state per platform, for GET /health. `not_connected` is omitted. No client id. */
-export async function integrationStates(): Promise<Partial<Record<Source, HealthState>>> {
-  const worst = new Map<Source, HealthState>();
-  const clients = await withSystem(null, (tx) => tx.select({ id: projects.id }).from(projects));
-  for (const { id: projectId } of clients) {
-    const rows = await withSystem(projectId, (tx) =>
-      tx
-        .select({ platform: integrations.platform, status: integrations.status })
-        .from(integrations),
-    );
-    for (const row of rows) {
-      const parsed = source.safeParse(row.platform);
-      if (!parsed.success) continue;
-      const prev = worst.get(parsed.data);
-      if (!prev || RANK[row.status] < RANK[prev]) worst.set(parsed.data, row.status);
-    }
-  }
-  const out: Partial<Record<Source, HealthState>> = {};
-  for (const [platform, status] of worst) {
-    if (status !== 'not_connected') out[platform] = status;
-  }
-  return out;
-}
-
-/** Newest stored webhook, or null. The payload stays in the table. */
-export async function latestWebhookAt(): Promise<string | null> {
-  const res = await withSystem(null, (tx) =>
-    tx.execute<{ at: Date | string | null }>(
-      sql`select max(received_at) as at from webhook_events`,
-    ),
-  );
-  const at = res.rows[0]?.at;
-  if (!at) return null;
-  const date = at instanceof Date ? at : new Date(at);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }

@@ -1,5 +1,4 @@
-import { z } from 'zod';
-import { metaId, waSignupEvent } from '../../contracts/whatsapp.ts';
+import { isMetaId, WA_SIGNUP_EVENTS } from '../constants.ts';
 
 // Embedded Signup v5 in the browser (F3a plan §6.1): the pure parts, so they unit-test without a window or the SDK.
 
@@ -35,34 +34,12 @@ export function looksLikeSignup(raw: unknown): boolean {
 /** Both halves must arrive (the code from FB.login, the session info from the message event) within this time. */
 export const PAIRING_TIMEOUT_MS = 60_000;
 
-const finishData = z.object({
-  messaging_account_ids: z.array(metaId).min(1).max(10),
-  phone_number_id: metaId,
-  is_on_biz_app: z.boolean(),
-});
-const finishMessage = z.object({
-  type: z.literal('WA_EMBEDDED_SIGNUP'),
-  event: waSignupEvent,
-  data: finishData,
-});
-const cancelMessage = z.object({
-  type: z.literal('WA_EMBEDDED_SIGNUP'),
-  event: z.literal('CANCEL'),
-  data: z.object({ current_step: z.string().optional() }).optional(),
-});
-const errorMessage = z.object({
-  type: z.literal('WA_EMBEDDED_SIGNUP'),
-  event: z.literal('ERROR'),
-  data: z
-    .object({
-      error_code: z.union([z.number(), z.string()]).optional(),
-      error_message: z.string().optional(),
-    })
-    .optional(),
-});
+const SIGNUP_EVENT_SET = new Set<string>(WA_SIGNUP_EVENTS);
+
+export type WaSignupEvent = (typeof WA_SIGNUP_EVENTS)[number];
 
 export type FinishSession = {
-  event: z.infer<typeof waSignupEvent>;
+  event: WaSignupEvent;
   messagingAccountIds: string[];
   phoneNumberId: string;
   isOnBizApp: boolean;
@@ -90,31 +67,66 @@ export function parseSignupMessage(origin: string, raw: unknown): SignupMessage 
     }
   }
   if (typeof data !== 'object' || data === null) return null;
-  if ((data as { type?: unknown }).type !== 'WA_EMBEDDED_SIGNUP') return null;
+  const msg = data as Record<string, unknown>;
+  if (msg.type !== 'WA_EMBEDDED_SIGNUP') return null;
 
-  const finish = finishMessage.safeParse(data);
-  if (finish.success) {
-    const { event, data: d } = finish.data;
-    return {
-      kind: 'finish',
-      session: {
-        event,
-        messagingAccountIds: d.messaging_account_ids,
-        phoneNumberId: d.phone_number_id,
-        isOnBizApp: d.is_on_biz_app,
-      },
-    };
+  if (typeof msg.event === 'string' && SIGNUP_EVENT_SET.has(msg.event)) {
+    const d = msg.data;
+    if (typeof d === 'object' && d !== null) {
+      const rec = d as Record<string, unknown>;
+      const ids = rec.messaging_account_ids;
+      if (
+        Array.isArray(ids) &&
+        ids.length >= 1 &&
+        ids.length <= 10 &&
+        ids.every((id) => isMetaId(id)) &&
+        isMetaId(rec.phone_number_id) &&
+        typeof rec.is_on_biz_app === 'boolean'
+      ) {
+        return {
+          kind: 'finish',
+          session: {
+            event: msg.event as WaSignupEvent,
+            messagingAccountIds: ids,
+            phoneNumberId: rec.phone_number_id,
+            isOnBizApp: rec.is_on_biz_app,
+          },
+        };
+      }
+    }
   }
-  if (cancelMessage.safeParse(data).success) return { kind: 'cancel' };
-  const err = errorMessage.safeParse(data);
-  if (err.success) {
-    const code = err.data.data?.error_code;
-    return {
-      kind: 'error',
-      code: code === undefined ? null : String(code),
-      message: err.data.data?.error_message ?? null,
-    };
+
+  if (msg.event === 'CANCEL') {
+    const d = msg.data;
+    if (
+      d === undefined ||
+      (typeof d === 'object' &&
+        d !== null &&
+        ((d as Record<string, unknown>).current_step === undefined ||
+          typeof (d as Record<string, unknown>).current_step === 'string'))
+    ) {
+      return { kind: 'cancel' };
+    }
   }
+
+  if (msg.event === 'ERROR') {
+    const d = msg.data;
+    if (d === undefined || (typeof d === 'object' && d !== null)) {
+      const rec = (d ?? {}) as Record<string, unknown>;
+      const code = rec.error_code;
+      const message = rec.error_message;
+      const codeOk = code === undefined || typeof code === 'number' || typeof code === 'string';
+      const msgOk = message === undefined || typeof message === 'string';
+      if (codeOk && msgOk) {
+        return {
+          kind: 'error',
+          code: code === undefined ? null : String(code),
+          message: typeof message === 'string' ? message : null,
+        };
+      }
+    }
+  }
+
   return { kind: 'unexpected' };
 }
 

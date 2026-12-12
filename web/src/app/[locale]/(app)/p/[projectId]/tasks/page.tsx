@@ -1,4 +1,5 @@
 import { setRequestLocale } from 'next-intl/server';
+import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { TasksScreen } from '../../../../../../components/tasks/tasks-screen.tsx';
 import { getTasks, type TaskStatus } from '../../../../../../lib/data/tasks.ts';
 import { guardRoute } from '../../../../../../lib/nav/guard.ts';
@@ -17,5 +18,9 @@ export default async function TasksPage({
   const asked = (await searchParams).status;
   const status: TaskStatus = asked === 'done' ? 'done' : 'open';
   const data = await getTasks(projectId, status);
-  return <TasksScreen projectId={projectId} data={data} status={status} />;
+  return (
+    <ScopedMessages modules={['tasks', 'leads']}>
+      <TasksScreen projectId={projectId} data={data} status={status} />
+    </ScopedMessages>
+  );
 }

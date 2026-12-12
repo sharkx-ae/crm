@@ -26,7 +26,11 @@ export const WAITING_LIST_SIZE = 5;
 
 type DayRow = { date: string; count: number; qualified: number; sql_count: number };
 type SourceRow = { source: Source; count: number };
-type MedianRow = { median_s: number | null };
+type OverviewAggRow = {
+  days: DayRow[] | null;
+  sources: SourceRow[] | null;
+  median_s: number | null;
+};
 
 export async function getOverview(
   session: ResolvedSession,
@@ -37,40 +41,31 @@ export async function getOverview(
   const ctes = reportWindow(projectId, now, 30);
 
   return withTenant(session, async (tx) => {
-    // 1. Thirty zero-filled buckets, with the status counts the rates need.
-    const days = (
-      await tx.execute<DayRow>(sql`
+    const [agg] = (
+      await tx.execute<OverviewAggRow>(sql`
         with ${ctes},
         days as (
           select d::date as day from b, generate_series(b.today - 29, b.today, interval '1 day') d
-        )
-        select to_char(days.day, 'YYYY-MM-DD') as date,
-          count(w.id)::int as count,
-          (count(w.id) filter (where w.status in ('mql', 'sql')))::int as qualified,
-          (count(w.id) filter (where w.status = 'sql'))::int as sql_count
-        from days left join w on w.day = days.day
-        group by days.day
-        order by days.day`)
-    ).rows;
-    // RLS hid the project, or it does not exist (assertCan already turned a foreign client into 404).
-    if (days.length === 0) throw new AppError('NOT_FOUND');
-
-    // 2. Every source in the window, biggest first (the web folds the tail into "Other").
-    const sources = (
-      await tx.execute<SourceRow>(sql`
-        with ${ctes}
-        select w.source, count(*)::int as count from w
-        group by w.source
-        order by count(*) desc, w.source::text asc`)
-    ).rows;
-
-    // 3. Median first reply.
-    const [median] = (
-      await tx.execute<MedianRow>(sql`
-        with ${ctes},
+        ),
+        day_rows as (
+          select to_char(days.day, 'YYYY-MM-DD') as date,
+            count(w.id)::int as count,
+            (count(w.id) filter (where w.status in ('mql', 'sql')))::int as qualified,
+            (count(w.id) filter (where w.status = 'sql'))::int as sql_count
+          from days left join w on w.day = days.day
+          group by days.day
+          order by days.day
+        ),
+        source_rows as (
+          select w.source, count(*)::int as count from w
+          group by w.source
+          order by count(*) desc, w.source::text asc
+        ),
         contact_leads as (
           select l.id, lead(l.created_at) over (partition by l.contact_id order by l.created_at, l.id) as next_at
-          from leads l where l.project_id = ${projectId} and not l.is_test
+          from leads l
+          where l.project_id = ${projectId} and not l.is_test
+            and l.contact_id in (select distinct contact_id from w)
         ),
         firsts as (
           select w.contact_id, (
@@ -88,16 +83,23 @@ export async function getOverview(
           ) as first_out
           from firsts f where f.first_in is not null
         )
-        select percentile_cont(0.5) within group (
-          order by extract(epoch from first_out - first_in)
-        ) as median_s
-        from replies where first_out is not null`)
+        select
+          (select json_agg(day_rows order by day_rows.date) from day_rows) as days,
+          (select json_agg(source_rows order by source_rows.count desc, source_rows.source::text asc) from source_rows) as sources,
+          (select percentile_cont(0.5) within group (
+            order by extract(epoch from first_out - first_in)
+          ) from replies where first_out is not null) as median_s`)
     ).rows;
+
+    const days = agg?.days ?? [];
+    // RLS hid the project, or it does not exist (assertCan already turned a foreign client into 404).
+    if (days.length === 0) throw new AppError('NOT_FOUND');
+    const sources = agg?.sources ?? [];
 
     const leads30 = sum(days, (d) => d.count);
     const qualified = sum(days, (d) => d.qualified);
     const sqlCount = sum(days, (d) => d.sql_count);
-    const medianS = median?.median_s == null ? null : Number(median.median_s);
+    const medianS = agg?.median_s == null ? null : Number(agg.median_s);
     const waiting =
       session.role === 'client' ? await waitingLeads(tx, projectId) : { count: 0, rows: [] };
 

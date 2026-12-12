@@ -10,6 +10,9 @@ const shared = z.object({
   APP_ENV: z.enum(['local', 'staging', 'production']).default('local'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  // Worker localConcurrency across queues can reach ~15; keep headroom so jobs do not time out acquiring connections.
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(16),
+  BOSS_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
   RAILWAY_GIT_COMMIT_SHA: z.string().optional(),
 });
 
@@ -203,7 +206,11 @@ export const conversionEnvSchema = shared.pick({ APP_ENV: true }).extend({
     .optional(),
 });
 
-export const dbSchema = shared.pick({ DATABASE_URL: true });
+export const dbSchema = shared.pick({
+  DATABASE_URL: true,
+  DB_POOL_MAX: true,
+  BOSS_POOL_MAX: true,
+});
 
 // What the Meta integration and token sealing need; the api and the worker both read these variables.
 export const integrationEnvSchema = shared

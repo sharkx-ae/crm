@@ -51,10 +51,12 @@ export async function callApi<S extends z.ZodType>(
   if (init.text !== undefined) headers['content-type'] = 'text/plain; charset=utf-8';
   else if (init.body !== undefined) headers['content-type'] = 'application/json';
 
+  const method =
+    init.method ?? (init.text !== undefined || init.body !== undefined ? 'POST' : 'GET');
   let res: Response;
   try {
     res = await deps.fetch(new URL(path, deps.apiUrl), {
-      method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
+      method,
       headers,
       body:
         init.text !== undefined
@@ -65,7 +67,18 @@ export async function callApi<S extends z.ZodType>(
       cache: 'no-store',
       signal: AbortSignal.timeout(init.timeoutMs ?? 15_000),
     });
-  } catch {
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        service: 'web',
+        event: 'api_call_failed',
+        requestId: deps.requestId,
+        method,
+        path: path.split('?')[0],
+        errName: err instanceof Error ? err.name : 'unknown',
+      }),
+    );
     throw new ApiError('INTERNAL', 502); // api unreachable or timed out
   }
 
@@ -77,7 +90,20 @@ export async function callApi<S extends z.ZodType>(
     throw new ApiError(code, res.status, { details, retryAfterSec });
   }
   const out = schema.safeParse(json);
-  if (!out.success) throw new ApiError('INTERNAL', 502); // the api broke its own contract
+  if (!out.success) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        service: 'web',
+        event: 'api_contract_mismatch',
+        requestId: deps.requestId,
+        method,
+        path: path.split('?')[0],
+        issues: out.error.issues.length,
+      }),
+    );
+    throw new ApiError('INTERNAL', 502); // the api broke its own contract
+  }
   return out.data;
 }
 

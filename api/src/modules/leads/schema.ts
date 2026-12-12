@@ -42,6 +42,9 @@ export const leads = pgTable(
     index('leads_project_status_idx').on(t.projectId, t.status),
     index('leads_contact_idx').on(t.contactId),
     // The board lists a stage newest arrival first (a dropped card is on top): see stageChangedAt.
+    index('leads_project_stage_created_idx')
+      .on(t.projectId, t.stageId, t.createdAt.desc(), t.id.desc())
+      .where(sql`${t.stageId} is not null`),
     index('leads_project_stage_order_idx')
       .on(
         t.projectId,
@@ -50,6 +53,17 @@ export const leads = pgTable(
         t.id.desc(),
       )
       .where(sql`${t.isTest} = false`),
+    index('leads_project_status_created_idx')
+      .on(t.projectId, t.status, t.createdAt.desc(), t.id.desc())
+      .where(sql`${t.isTest} = false`),
+    index('leads_project_owner_created_idx')
+      .on(t.projectId, t.ownerId, t.createdAt.desc())
+      .where(sql`${t.isTest} = false`),
+    index('leads_project_source_idx').on(t.projectId, t.source).where(sql`${t.isTest} = false`),
+    index('leads_contact_open_idx')
+      .on(t.contactId, t.createdAt.desc(), t.id.desc())
+      .where(sql`${t.isTest} = false and ${t.status} <> 'not_qualified'`),
+    index('leads_campaign_trgm_idx').using('gin', t.campaign.op('gin_trgm_ops')),
   ],
 );
 

@@ -2,7 +2,7 @@
 
 import { cx } from '../../lib/cx.ts';
 import { Link, usePathname } from '../../lib/i18n/navigation.ts';
-import { YanLogo } from '../brand/yan-logo.tsx';
+import { ThemedLogo } from '../brand/themed-logo.tsx';
 
 const LINK =
   'focus-ring rounded-btn px-3 py-2 font-label text-body text-role-ink hover:bg-role-hover';
@@ -23,7 +23,7 @@ export function LegalHeader({
     <header className="border-role-line border-b bg-role-panel">
       <div className="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rail:px-8">
         <Link href="/login" className="focus-ring rounded-btn">
-          <YanLogo tone="white" width={104} label={t.logoAlt} className="block" />
+          <ThemedLogo width={104} label={t.logoAlt} className="block" />
         </Link>
         <nav aria-label={t.navLabel} className="ms-auto flex flex-wrap items-center gap-1">
           {docs.map((d) => (

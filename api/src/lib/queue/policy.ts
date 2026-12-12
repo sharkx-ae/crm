@@ -30,6 +30,6 @@ export const queuePolicies: Record<JobName, QueuePolicy> = {
   'task.reminder': { retryLimit: 3 },
   // Alerts and reminders only: invite, code and reset mails carry a secret and are sent directly, never queued.
   'email.send': { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 86_400 },
-  'csv.import': { retryLimit: 0 },
+  'csv.import': { retryLimit: 3, retryDelay: 15, retryBackoff: true, expireInSeconds: 1800 },
   maintenance: { retryLimit: 0, cron: '0 3 * * *' },
 };

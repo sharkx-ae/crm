@@ -1,6 +1,6 @@
 # SHARKX Agency CRM
 
-Multi-client CRM for ad agency SHARKX: capture leads → follow up → client signs in and marks MQL/SQL/Not qualified → results sent to Meta/Google. Contract: SOW 2026-10-16. 21-day build, 2 devs (Alex = A "Pipes", John = B "Product"); Claude Code writes most of the code.
+Multi-client CRM for ad agency SHARKX, shown to its users as **YAN CRM, powered by SHARKX** (rebrand R3, `docs/specs/R3-yan-crm-rebrand.md`): capture leads → follow up → client signs in and marks MQL/SQL/Not qualified → results sent to Meta/Google. Contract: SOW 2026-10-16. 21-day build, 2 devs (Alex = A "Pipes", John = B "Product"); Claude Code writes most of the code.
 
 ## Read on demand (don't load all)
 
@@ -10,7 +10,7 @@ Multi-client CRM for ad agency SHARKX: capture leads → follow up → client si
 - Specs: `docs/specs/<id>-*.md` (one per spec), `docs/specs/CONTRACTS.md` (frozen shared shapes), `docs/specs/ORDER.md` (build order, days).
 - Timeline: docs/plan.html (data in docs/plan-data.js)
 - `docs/inputs/` (local only, git-ignored; get it from Vansh): SOW, mockup (UI truth), requirements. Open only to settle a conflict.
-- **Brand skill (read before any UI work):** `skills/sharkx-brand-guidelines/SKILL.md`. Colors, type, radius, tables, KPI strip, charts, logo and QA checklist come from it and `assets/tokens.json`. The mockup (`docs/inputs/sharkx-crm-mockup.html`) is built to it.
+- **Brand skill (read before any UI, email or public-page work):** `skills/yan-crm-brand-guidelines/SKILL.md`. Palette, roles, type, radius, logo, charts, voice and QA checklist come from it and `assets/tokens.json`. The old mockup (`docs/inputs/sharkx-crm-mockup.html`) is the layout truth only; its SHARKX colours and type no longer apply. `skills/sharkx-brand-guidelines` still governs SHARKX's own documents and the platform apps (Meta, Google, TikTok, LinkedIn and Snapchat keep the name SHARKX CRM).
 
 ## Stack (details: ARCHITECTURE §1)
 
@@ -44,7 +44,7 @@ Two independent projects, each with its own `package.json`, lockfile and `node_m
 - Tenant data only via `withTenant()` (web) or `withSystem(projectId)` (worker, webhooks). Every mutation: `can()` check + audit row.
 - Roles: `super_admin`, `manager`, `client` only (CONTRACTS §1; they don't nest). Client-role responses use client-safe projections; every new tenant table declares its `client_access` (ARCHITECTURE §4).
 - Webhooks: verify signature → insert raw event (unique key) → return 200 → process via queue.
-- UI follows `skills/sharkx-brand-guidelines` (SKILL.md golden rules): SHARKX Red `#e70101` and Black `#1c0f0f` only, light canvases (`#fff` / `#fafafa` / `#f5f5f5`), cards radius 16 and buttons radius 5 (sharkx.ae look: 1px ink outline, uppercase, hover fills ink), one primary red button per view, red table headers, max 6 KPI tiles, charts ≤5 series from `chart-theme.json`, SVG icons (no emoji), no gradients, no dark theme, 3px red focus ring, naming SHARKX (headlines) / SharkX (body). Use the real logo files from `assets/logos`. Don't invent palette colors; take tokens from `tokens.json`.
+- UI follows `skills/yan-crm-brand-guidelines` (SKILL.md golden rules): **dark by default** (`<html data-theme="yan-dark">`), YAN palette only, components use the **role utilities** (`bg-role-panel`, `text-role-ink`, `text-role-accent` ...) and the palette (`bg-yan-indigo`), never a hex; panels radius 20, controls and buttons radius 14, sentence-case buttons, **one Spectrum primary button per view with a Deep Void label** (never white), Indigo table headers with mono caps labels, max 6 KPI tiles with light Sora numerals, charts ≤5 series from `chart-theme.json`, SVG icons at 1.5 stroke (no emoji), gradients only the three of the guide (Spectrum, Depth, Daylight), 3px focus ring from the `focus` role, fonts Sora (headings and numerals: `font-heading`, `font-display`, `font-numeral`), Manrope (interface) and JetBrains Mono (labels: `yan-label`). Name **YAN CRM**; tagline **One is more.** only (never with a benefit line on the same surface); "Powered by SHARKX" as a plain text label. Logos only through `<YanLogo>` (lockup at least 96 px, monogram at least 24 px, never both on one surface) and the real files in `web/public/brand`. Don't invent colours; take tokens from `skills/yan-crm-brand-guidelines/assets/tokens.json`.
 - UI: Tailwind logical properties only (`ms-`, `ps-`, `start-`, `text-start`). Strings live in `messages/<locale>/<module>.json`; English first, AR/FR batch at the D18 freeze.
 - Names: DB snake_case plural tables; TS camelCase; components PascalCase; files kebab-case; UUID ids; UTC `timestamptz`; IANA time zones.
 - Biome is the only linter/formatter. Tests beside code (`*.test.ts`); fixtures in `tests/fixtures`.
@@ -59,6 +59,7 @@ Two independent projects, each with its own `package.json`, lockfile and `node_m
 - No sending WhatsApp messages, ad spend, campaign management, calling or white-label (SOW out of scope).
 - No PII, tokens or message bodies in logs, alerts or error text. Tokens only AES-256-GCM encrypted. No secrets in git.
 - No skipping webhook signature checks; no processing before the raw event is stored.
+- No "SHARKX CRM" or "SharkX CRM" as the product name in the portal, emails or public pages, and no change to what the platforms see: cookie names, the `forms.js` snippet and its attributes, `CRM_NAME` in `conversion/meta-capi.ts`, the platform consoles and every redirect and webhook URL stay as they are (R3 §2).
 - No physical-direction Tailwind (`ml-`, `pl-`, `left-`, `text-left`); no hard-coded UI strings.
 - No edits in the other dev's modules, or in `contracts/`, without telling them first.
 - No `db:migrate` against production from a laptop; no hand-editing merged migrations.

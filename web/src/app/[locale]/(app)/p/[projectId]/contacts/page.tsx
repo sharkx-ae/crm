@@ -1,5 +1,6 @@
 import { setRequestLocale } from 'next-intl/server';
 import { ContactsScreen } from '../../../../../../components/contacts/contacts-screen.tsx';
+import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { parseContactsAddress } from '../../../../../../lib/contacts-url.ts';
 import { getContact, getContacts } from '../../../../../../lib/data/contacts.ts';
 import { guardRoute } from '../../../../../../lib/nav/guard.ts';
@@ -31,16 +32,18 @@ export default async function ContactsPage({
   const data = pageClamped && first.total > 0 ? await getContacts(projectId, filters) : first;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <ContactsScreen
-        projectId={projectId}
-        data={data}
-        filters={filters}
-        profile={profile}
-        contactId={contactId}
-        contactMissing={Boolean(contactId) && profile === null}
-        pageClamped={pageClamped}
-      />
-    </div>
+    <ScopedMessages modules={['contacts', 'leads']}>
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <ContactsScreen
+          projectId={projectId}
+          data={data}
+          filters={filters}
+          profile={profile}
+          contactId={contactId}
+          contactMissing={Boolean(contactId) && profile === null}
+          pageClamped={pageClamped}
+        />
+      </div>
+    </ScopedMessages>
   );
 }

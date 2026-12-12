@@ -15,16 +15,63 @@ export type EmailMessage = {
 export type EmailTransport = { send(message: EmailMessage): Promise<void> };
 
 /** Resend over HTTPS with fetch: no SDK. Errors carry the status only, never the body (it can echo the address). */
-export function resendTransport(apiKey: string): EmailTransport {
+export function resendTransport(
+  apiKey: string,
+  opts: {
+    fetch?: (input: string, init: RequestInit) => Promise<Response>;
+    retries?: number;
+    retryBaseMs?: number;
+    sleep?: (ms: number) => Promise<void>;
+  } = {},
+): EmailTransport {
+  const doFetch = opts.fetch ?? ((input, init) => fetch(input, init));
+  const maxRetries = Math.max(0, opts.retries ?? 2);
+  const baseMs = opts.retryBaseMs ?? 200;
+  const wait = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+
   return {
     async send({ from, to, subject, text, html }) {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ from, to: [to], subject, text, html }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) throw new Error(`resend responded ${res.status}`);
+      // One key for the whole retry loop so a timeout after Resend accepted the mail does not send duplicates.
+      const idempotencyKey = randomUUID();
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        let res: Response;
+        try {
+          res = await doFetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${apiKey}`,
+              'content-type': 'application/json',
+              'idempotency-key': idempotencyKey,
+            },
+            body: JSON.stringify({ from, to: [to], subject, text, html }),
+            redirect: 'error',
+            signal: AbortSignal.timeout(10_000),
+          });
+        } catch (err) {
+          if (attempt < maxRetries) {
+            await wait(baseMs * 2 ** attempt + Math.floor(Math.random() * baseMs));
+            continue;
+          }
+          throw err;
+        }
+        try {
+          if (res.ok) return;
+          const retryable = res.status >= 500 || res.status === 429;
+          if (retryable && attempt < maxRetries) {
+            const raw = res.headers.get('retry-after');
+            const sec = raw && /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+            const delay =
+              Number.isFinite(sec) && sec > 0
+                ? Math.min(sec * 1000, 5_000)
+                : baseMs * 2 ** attempt + Math.floor(Math.random() * baseMs);
+            await wait(delay);
+            continue;
+          }
+          throw new Error(`resend responded ${res.status}`);
+        } finally {
+          await res.body?.cancel().catch(() => {});
+        }
+      }
     },
   };
 }

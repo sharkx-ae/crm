@@ -50,12 +50,38 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
   const [project] = await tx
     .select({ id: projects.id, city: projects.city, roundRobin: projects.roundRobin })
     .from(projects)
-    .where(eq(projects.id, projectId))
-    .for('update');
+    .where(eq(projects.id, projectId));
   if (!project) throw new AppError('NOT_FOUND');
 
-  // 1. Idempotency on (projectId, source, externalId): a lead, or an earlier merge of the same submission.
+  // 1. Mapping first so the contact key is known before any advisory locks (consistent lock order with
+  // recordMessageTx: contact → ext, never the reverse).
+  let mapping: Record<string, string> | null = null;
+  if (input.formId) {
+    const [form] = await tx
+      .select({ mapping: leadForms.mapping })
+      .from(leadForms)
+      .where(and(eq(leadForms.projectId, projectId), eq(leadForms.externalFormId, input.formId)));
+    mapping = form?.mapping ?? null;
+  }
+  const mapped = applyMapping(input.answers, mapping);
+  const name = (input.name ?? mapped.name)?.trim() || undefined;
+  const phone = normalisePhone(input.phone ?? mapped.phone, project.city);
+  const emailRaw = (input.email ?? mapped.email)?.trim() || undefined;
+  const email = normaliseEmail(emailRaw);
+
+  // 2. Contact-key advisory lock first (reentrant if the caller already holds it).
+  const contactKey = phone?.valid ? phone.e164 : email;
+  if (contactKey) {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`contact:${projectId}:${contactKey}`}, 0))`,
+    );
+  }
+
+  // 3. Idempotency on (projectId, source, externalId): a lead, or an earlier merge of the same submission.
   if (input.externalId) {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`ext:${projectId}:${input.source}:${input.externalId}`}, 0))`,
+    );
     const [existing] = await tx
       .select({ id: leads.id, contactId: leads.contactId })
       .from(leads)
@@ -99,23 +125,6 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
       };
     }
   }
-
-  // 2. Mapping: the form's saved mapping decides where each question goes; explicit fields win over mapped ones.
-  let mapping: Record<string, string> | null = null;
-  if (input.formId) {
-    const [form] = await tx
-      .select({ mapping: leadForms.mapping })
-      .from(leadForms)
-      .where(and(eq(leadForms.projectId, projectId), eq(leadForms.externalFormId, input.formId)));
-    mapping = form?.mapping ?? null;
-  }
-  const mapped = applyMapping(input.answers, mapping);
-  const name = (input.name ?? mapped.name)?.trim() || undefined;
-  const phone = normalisePhone(input.phone ?? mapped.phone, project.city);
-  const emailRaw = (input.email ?? mapped.email)?.trim() || undefined;
-  const email = normaliseEmail(emailRaw);
-
-  // 3. Contact: E.164 phone, else email; an invalid phone or email never matches (kept raw on the event).
   const contact = await findOrCreateContact(tx, projectId, {
     e164: phone?.valid ? phone.e164 : undefined,
     email,

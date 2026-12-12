@@ -3,7 +3,7 @@
 // resolves it with the api (requireSession), which is the real check.
 import { NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
-import { LOCALE_IN_URL } from './contracts/common.ts';
+import { LOCALE_IN_URL } from './lib/constants.ts';
 import { getWebEnv } from './lib/env.ts';
 import { withLocale } from './lib/i18n/paths.ts';
 import { routing } from './lib/i18n/routing.ts';
@@ -22,7 +22,10 @@ export default function proxy(request: NextRequest) {
     if (first === routing.defaultLocale) {
       const target = request.nextUrl.clone();
       target.pathname = `/${rest.join('/')}`;
-      return NextResponse.redirect(target, 308);
+      const redir = NextResponse.redirect(target, 308);
+      redir.headers.set('cache-control', 'private, no-store');
+      redir.headers.set('referrer-policy', 'no-referrer');
+      return redir;
     }
   }
 
@@ -30,26 +33,36 @@ export default function proxy(request: NextRequest) {
     const target = request.nextUrl.clone();
     target.pathname = withLocale('/login', locale ?? routing.defaultLocale);
     target.search = '';
-    return NextResponse.redirect(target);
+    const redir = NextResponse.redirect(target);
+    redir.headers.set('cache-control', 'private, no-store');
+    redir.headers.set('referrer-policy', 'no-referrer');
+    return redir;
   }
 
   // Next reads the nonce from the CSP on the REQUEST and stamps its own scripts with it.
   const nonce = btoa(crypto.randomUUID());
+  const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID();
   // The Facebook SDK (WhatsApp connect) is allowed on the integrations page only.
   const csp = buildCsp(nonce, env.NODE_ENV === 'development', {
     meta: isMetaPath(request.nextUrl.pathname, routing.locales),
   });
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);
+  headers.set('x-request-id', requestId);
   headers.set('content-security-policy', csp);
 
   const response = intl(new NextRequest(request, { headers }));
+  response.headers.set('x-request-id', requestId);
   response.headers.set('content-security-policy', csp);
   // Auth pages carry tokens in their path: never send them on as a referrer.
   response.headers.set(
     'referrer-policy',
     kind === 'auth' ? 'no-referrer' : 'strict-origin-when-cross-origin',
   );
+  // Authenticated, auth and root pages must never be stored in shared or browser caches (F15e S2 / F15g-22).
+  if (kind === 'protected' || kind === 'auth' || request.nextUrl.pathname === '/') {
+    response.headers.set('cache-control', 'private, no-store');
+  }
   return response;
 }
 

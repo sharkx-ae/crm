@@ -1,5 +1,3 @@
-'use client';
-
 import { useTranslations } from 'next-intl';
 import type { ActionError } from '../../lib/action.ts';
 import { Icon } from '../ui/icons.tsx';

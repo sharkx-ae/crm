@@ -19,8 +19,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(data, { headers: { 'cache-control': 'no-store' } });
   } catch (err) {
     if (err instanceof ApiError) {
-      return NextResponse.json({ error: { code: err.code } }, { status: err.status });
+      return NextResponse.json(
+        { error: { code: err.code } },
+        { status: err.status, headers: { 'cache-control': 'no-store' } },
+      );
     }
-    return NextResponse.json({ error: { code: 'INTERNAL' } }, { status: 500 });
+    return NextResponse.json(
+      { error: { code: 'INTERNAL' } },
+      { status: 500, headers: { 'cache-control': 'no-store' } },
+    );
   }
 }

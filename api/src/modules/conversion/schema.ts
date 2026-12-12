@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, pk, tstz } from '../../db/schema/columns.ts';
 import {
@@ -44,5 +45,9 @@ export const conversionEvents = pgTable(
   (t) => [
     unique('conversion_events_lead_seq_platform').on(t.leadId, t.statusSeq, t.platform),
     index('conversion_events_state_idx').on(t.state, t.createdAt),
+    index('conversion_events_project_created_idx').on(t.projectId, t.createdAt.desc(), t.id.desc()),
+    index('conversion_events_pending_idx')
+      .on(t.projectId, t.state, t.createdAt, t.lastAttemptAt)
+      .where(sql`${t.state} in ('pending', 'retrying')`),
   ],
 );

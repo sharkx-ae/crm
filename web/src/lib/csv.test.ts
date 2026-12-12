@@ -43,6 +43,8 @@ describe('csvField', () => {
     expect(csvField('-1')).toBe("'-1");
     expect(csvField('@sum')).toBe("'@sum");
     expect(csvField('\thidden')).toBe("'\thidden");
+    expect(csvField('|cmd')).toBe("'|cmd");
+    expect(csvField('\uFF1Dcmd')).toBe("'\uFF1Dcmd");
     expect(csvField('=1,2')).toBe(`"'=1,2"`);
   });
 });

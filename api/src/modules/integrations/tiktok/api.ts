@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import type { TiktokEnv } from '../../../lib/env.ts';
-import { DEFAULT_TIMEOUT_MS, fetcher, type HttpFailure, jsonFetch } from '../_shared/http.ts';
+import {
+  DEFAULT_TIMEOUT_MS,
+  fetcher,
+  type Fetcher,
+  getCircuitBreaker,
+  type HttpFailure,
+  jsonFetch,
+  MAX_RESPONSE_BYTES,
+  readBoundedText,
+} from '../_shared/http.ts';
 
 // F9a · TikTok Business API (v1.3) over `fetch`. Same rules as the Graph and Google clients: a bounded timeout, Zod down
 // to the fields we use, and an error that carries no URL, token, secret, header or body: only a kind and TikTok's own
@@ -117,8 +126,11 @@ function fromHttp(f: HttpFailure): TiktokError {
 // ---- transport -------------------------------------------------------------------------------------------------------
 
 const net = fetcher();
-/** Tests stub the network with fixtures; `undefined` restores the real `fetch`. */
-export const setTiktokFetch = net.set;
+/** Tests stub the network with fixtures; `undefined` restores the real `fetch` and resets the circuit breaker. */
+export const setTiktokFetch = (f: Fetcher | undefined) => {
+  net.set(f);
+  getCircuitBreaker('tiktok').reset();
+};
 
 const envelope = z.object({
   code: z.number(),
@@ -157,7 +169,11 @@ async function call<T extends z.ZodType>(
     headers['content-type'] = 'application/json';
     init.body = JSON.stringify(o.params);
   }
-  const out = await jsonFetch(envelope, url, init, fromHttp, { fetch: net.fetch });
+  const out = await jsonFetch(envelope, url, init, fromHttp, {
+    fetch: net.fetch,
+    circuit: 'tiktok',
+    retries: method === 'GET' ? 1 : 0,
+  });
   if (out.code !== CODE_OK) throw new TiktokError(kindOfCode(out.code), out.code);
   const data = schema.safeParse(out.data ?? {});
   if (!data.success) throw new TiktokError('unavailable'); // a shape we do not know is never trusted
@@ -483,12 +499,18 @@ async function downloadCsv(token: string, advertiserId: string, taskId: string):
     res = await net.fetch(`${API_BASE}${PATHS.leadTaskDownload}?${q.toString()}`, {
       method: 'GET',
       headers: { 'Access-Token': token, accept: 'text/csv, application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
   } catch {
     throw new TiktokError('unavailable');
   }
-  const text = await res.text();
+  let text: string;
+  try {
+    text = await readBoundedText(res, MAX_RESPONSE_BYTES * 2);
+  } catch {
+    throw new TiktokError('unavailable');
+  }
   const trimmed = text.replace(/^\uFEFF/, '').trim();
   if (trimmed.startsWith('{')) {
     let body: unknown;

@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type MappingTarget, mappingTarget } from '../../contracts/leads.ts';
+import type { MappingTarget } from '../../contracts/leads.ts';
+import { MAPPING_TARGETS } from '../../lib/constants.ts';
 import { UserText } from '../ui/bidi.tsx';
 import { Select } from '../ui/select.tsx';
 import { Table, Td, Th } from '../ui/table.tsx';
@@ -22,7 +23,7 @@ export function MappingStep({
   disabled?: boolean;
 }) {
   const t = useTranslations('leads.mapping');
-  const options = mappingTarget.options.map((v) => ({ value: v, label: t(`target.${v}`) }));
+  const options = MAPPING_TARGETS.map((v) => ({ value: v, label: t(`target.${v}`) }));
 
   return (
     <div className="flex flex-col gap-3">

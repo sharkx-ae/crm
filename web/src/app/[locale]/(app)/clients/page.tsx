@@ -1,6 +1,7 @@
 import { setRequestLocale } from 'next-intl/server';
 import { AddClient } from '../../../../components/clients/add-client.tsx';
 import { ClientsHome } from '../../../../components/clients/clients-home.tsx';
+import { ScopedMessages } from '../../../../components/i18n/scoped-messages.tsx';
 import { can } from '../../../../contracts/session.ts';
 import { getProjectsHome } from '../../../../lib/data/projects.ts';
 import { guardRoute } from '../../../../lib/nav/guard.ts';
@@ -23,13 +24,15 @@ export default async function ClientsPage({
   const canCreate = can(me, 'project.create');
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <ClientsHome
-        data={data}
-        searching={!!query}
-        canCreate={canCreate}
-        action={canCreate ? <AddClient defaultOpen={openNew === '1'} /> : null}
-      />
-    </div>
+    <ScopedMessages modules={['projects']}>
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <ClientsHome
+          data={data}
+          searching={!!query}
+          canCreate={canCreate}
+          action={canCreate ? <AddClient defaultOpen={openNew === '1'} /> : null}
+        />
+      </div>
+    </ScopedMessages>
   );
 }

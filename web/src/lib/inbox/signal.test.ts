@@ -111,7 +111,7 @@ describe('events source', () => {
     expect(signalFromEvents({ changes: [] })).toBeNull();
   });
 
-  it('polls at 5s and signals the conversations that changed', async () => {
+  it('primes immediately then polls at 5s and signals the conversations that changed', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     vi.useFakeTimers();
     installDom();
@@ -124,7 +124,8 @@ describe('events source', () => {
         return { cursor: '5', changes: [{ kind: 'message', id: 'conv-1' }] };
       },
     })({ projectId: 'p', paused: () => false, onSignal: (s) => seen.push(s) });
-    await vi.advanceTimersByTimeAsync(5000);
+    // Immediate cursor prime (avoids a 0–30s blind window) — no signal when changes are empty.
+    await vi.advanceTimersByTimeAsync(0);
     expect(calls).toEqual([null]);
     expect(seen).toEqual([]);
     await vi.advanceTimersByTimeAsync(5000);

@@ -10,10 +10,15 @@ import { type ReportFilter, type ReportSpan, reportWindow, windowDays } from './
 // GET /reports/breakdown (F13b). Same window as the Overview, for 7, 30 or 90 local days.
 // Read-only, one withTenant transaction, never cached. Test leads are excluded for every role.
 
-type BoundRow = { from_day: string; today: string };
 type Counts = { leads: number; new: number; mql: number; sql: number; notQualified: number };
 type SourceAgg = { source: ReportsBreakdown['bySource'][number]['source'] } & Counts;
 type CampaignAgg = { campaign: string | null } & Counts;
+type BreakdownAggRow = {
+  from_day: string;
+  today: string;
+  sources: SourceAgg[] | null;
+  campaigns: CampaignAgg[] | null;
+};
 
 const COUNTS = sql`
   count(*)::int as leads,
@@ -39,35 +44,30 @@ export async function getBreakdown(
   const { first, last } = windowDays(range, filter);
 
   return withTenant(session, async (tx) => {
-    // A missing project has no `b` row. An empty window still has `b`, and then both groups are [].
-    const bounds = (
-      await tx.execute<BoundRow>(sql`
-        with ${ctes}
+    // One round trip: the window bounds and both groups. A missing project has no `b` row. An empty window still has
+    // `b`, and then both groups are null. The order lives in the aggregates, so it does not depend on the planner.
+    const [row] = (
+      await tx.execute<BreakdownAggRow>(sql`
+        with ${ctes},
+        source_rows as (
+          select w.source, ${COUNTS}
+          from w
+          group by w.source
+        ),
+        campaign_rows as (
+          select nullif(btrim(w.campaign), '') as campaign, ${COUNTS}
+          from w
+          group by 1
+        )
         select to_char(${first}, 'YYYY-MM-DD') as from_day,
-               to_char(${last}, 'YYYY-MM-DD') as today
+               to_char(${last}, 'YYYY-MM-DD') as today,
+               (select json_agg(s order by s.leads desc, s.source::text asc) from source_rows s) as sources,
+               -- ties by code point so the order does not depend on the database locale
+               (select json_agg(c order by c.leads desc, (c.campaign collate "C") asc nulls last)
+                  from campaign_rows c) as campaigns
         from b`)
     ).rows;
-    const bound = bounds[0];
-    if (!bound) throw new AppError('NOT_FOUND');
-
-    const sources = (
-      await tx.execute<SourceAgg>(sql`
-        with ${ctes}
-        select w.source, ${COUNTS}
-        from w
-        group by w.source
-        order by count(*) desc, w.source::text asc`)
-    ).rows;
-
-    const campaigns = (
-      await tx.execute<CampaignAgg>(sql`
-        with ${ctes}
-        select nullif(btrim(w.campaign), '') as campaign, ${COUNTS}
-        from w
-        group by 1
-        -- ties by code point so the order does not depend on the database locale
-        order by count(*) desc, (nullif(btrim(w.campaign), '') collate "C") asc nulls last`)
-    ).rows;
+    if (!row) throw new AppError('NOT_FOUND');
 
     const nDays = Math.round((Date.parse(bound.today) - Date.parse(bound.from_day)) / DAY) + 1;
     const prevTo = shiftDay(bound.from_day, -1);
@@ -117,10 +117,10 @@ export async function getBreakdown(
       byHour,
       campaigns: options.map((c) => c.campaign),
       custom: filter.from !== undefined,
-      from: bound.from_day,
-      to: bound.today,
-      bySource: sources,
-      byCampaign: campaigns,
+      from: row.from_day,
+      to: row.today,
+      bySource: row.sources ?? [],
+      byCampaign: row.campaigns ?? [],
     });
   });
 }

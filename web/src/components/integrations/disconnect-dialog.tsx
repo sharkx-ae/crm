@@ -7,7 +7,7 @@ import { disconnectIntegration } from '../../lib/actions/hub.ts';
 import { Button } from '../ui/button.tsx';
 import { Modal } from '../ui/modal.tsx';
 import { useToast } from '../ui/toast.tsx';
-import { useIntegrationError } from './wizard.tsx';
+import { useIntegrationError } from './use-integration-error.ts';
 
 // L6: the confirm step of Disconnect. Plain words: what goes, what stays, that the client can connect again. Cancel has
 // the focus. While the request runs nothing can close the dialog, so the screen never claims a state the api has not

@@ -1,5 +1,6 @@
 import type { SortDir } from '../contracts/common.ts';
-import { type LeadSort, type LeadTab, leadSort, leadsQuery } from '../contracts/leads.ts';
+import type { LeadSort, LeadTab } from '../contracts/leads.ts';
+import { isUuid, LEAD_SORTS, LEAD_TABS, SOURCES } from './constants.ts';
 import {
   DEFAULT_PAGE,
   DEFAULT_PAGE_SIZE,
@@ -43,13 +44,12 @@ export const DEFAULT_FILTERS: LeadFilters = {
 };
 
 /** A client never sees the owner, so it cannot sort by it. */
-const CLIENT_SORTS = leadSort.options.filter((s) => s !== 'owner');
+const CLIENT_SORTS = LEAD_SORTS.filter((s) => s !== 'owner');
 
 type Raw = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const PROBE = '00000000-0000-4000-8000-000000000000';
-const accepted = (key: string, value: string) =>
-  leadsQuery.safeParse({ projectId: PROBE, [key]: value }).success;
+const TAB_SET = new Set<string>(LEAD_TABS);
+const SOURCE_SET = new Set<string>(SOURCES);
 
 /** A real calendar day written 2026-11-13, or ''. */
 function parseDay(v: string | undefined): string {
@@ -63,10 +63,9 @@ function parseDay(v: string | undefined): string {
  * error page; an old `?limit=` link is ignored; and a client never carries an owner filter.
  */
 export function parseLeadFilters(raw: Raw, o: { client: boolean }): LeadFilters {
-  const pick = (key: string) => {
-    const v = first(raw[key]);
-    return v !== undefined && accepted(key, v) ? v : undefined;
-  };
+  const tabRaw = first(raw.tab);
+  const sourceRaw = first(raw.source);
+  const ownerRaw = first(raw.owner);
   const q = first(raw.q)?.trim().slice(0, 120);
   // A range needs both ends, in order; anything else is dropped (a half-typed link still opens the list).
   const fromRaw = parseDay(first(raw.from));
@@ -74,12 +73,13 @@ export function parseLeadFilters(raw: Raw, o: { client: boolean }): LeadFilters 
   const days =
     fromRaw && toRaw && fromRaw <= toRaw ? { from: fromRaw, to: toRaw } : { from: '', to: '' };
   return {
-    tab: (pick('tab') as LeadTab | undefined) ?? DEFAULT_FILTERS.tab,
+    tab: tabRaw && TAB_SET.has(tabRaw) ? (tabRaw as LeadTab) : DEFAULT_FILTERS.tab,
     q: q ?? '',
-    source: pick('source') ?? '',
-    owner: o.client ? '' : (pick('owner') ?? ''),
+    source: sourceRaw && SOURCE_SET.has(sourceRaw) ? sourceRaw : '',
+    owner:
+      o.client || !ownerRaw ? '' : ownerRaw === 'unassigned' || isUuid(ownerRaw) ? ownerRaw : '',
     ...days,
-    ...parseSort(raw.sort, raw.dir, o.client ? CLIENT_SORTS : leadSort.options),
+    ...parseSort(raw.sort, raw.dir, o.client ? CLIENT_SORTS : LEAD_SORTS),
     page: parsePage(raw.page),
     size: parsePageSize(raw.size),
   };

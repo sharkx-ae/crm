@@ -1,5 +1,4 @@
-import { z } from 'zod';
-import { inboxTab } from '../../contracts/inbox.ts';
+import { INBOX_TABS, isUuid } from '../constants.ts';
 
 // Address state for the inbox. `q` stays in client state only (plan D7) — never in the URL.
 export type InboxUrlState = {
@@ -23,16 +22,17 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  * Reads `tab`, `n`, `c`, `d` from the address. Bad values are dropped, never an error page.
  * `q` is ignored even if present.
  */
+const TAB_SET = new Set<string>(INBOX_TABS);
+
 export function parseInboxUrl(raw: Raw): InboxUrlState {
   const tabRaw = first(raw.tab);
-  const tabParsed = inboxTab.safeParse(tabRaw);
   const n = first(raw.n);
   const c = first(raw.c);
   const d = first(raw.d);
   return {
-    tab: tabParsed.success ? tabParsed.data : DEFAULT_INBOX_URL.tab,
-    numberId: z.uuid().safeParse(n).success ? (n as string) : null,
-    conversationId: z.uuid().safeParse(c).success ? (c as string) : null,
+    tab: tabRaw && TAB_SET.has(tabRaw) ? (tabRaw as 'all' | 'unread') : DEFAULT_INBOX_URL.tab,
+    numberId: isUuid(n) ? n : null,
+    conversationId: isUuid(c) ? c : null,
     details: d === '1',
   };
 }

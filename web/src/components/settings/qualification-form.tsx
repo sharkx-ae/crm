@@ -2,13 +2,13 @@
 
 import { useTranslations } from 'next-intl';
 import { useRef, useState, useTransition } from 'react';
+import type { QualificationSettings } from '../../contracts/qualification.ts';
+import { saveQualification } from '../../lib/actions/qualification.ts';
 import {
   QUALIFICATION_DEFINITION_MAX_LENGTH,
   QUALIFICATION_REASON_MAX_LENGTH,
   QUALIFICATION_REASONS_MAX,
-  type QualificationSettings,
-} from '../../contracts/qualification.ts';
-import { saveQualification } from '../../lib/actions/qualification.ts';
+} from '../../lib/constants.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
 import { UserText } from '../ui/bidi.tsx';
 import { Button, IconButton } from '../ui/button.tsx';

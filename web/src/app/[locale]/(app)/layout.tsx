@@ -15,6 +15,8 @@ export default async function AppLayout({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+  // Await session first: parallelizing with getProjectOptions() lets a 401/403 from /projects/options
+  // beat requireSession()'s redirect and crash expired / pending_2fa users into error.tsx.
   const me = await requireSession();
   const options = await getProjectOptions();
 

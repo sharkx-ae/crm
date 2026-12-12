@@ -90,24 +90,56 @@ export function buildEvent(o: {
 
 // Meta always answers a 2xx with `events_received`. A 2xx without it, or with 0, did not record our event: not a success
 // (the retry is safe, event_id de-duplicates).
-const eventsResponse = z.object({ events_received: z.number().int().min(1) }).passthrough();
+const eventsResponse = z
+  .object({ events_received: z.number().int().min(1) })
+  .passthrough();
+
+/** One or more events (up to 1000) to `POST /{dataset}/events`. Resolves on 2xx; throws `GraphError` otherwise. */
+export async function postEvents(
+  cfg: CapiConfig,
+  o: {
+    datasetId: string;
+    token: string;
+    events: CapiEvent[];
+    testEventCode?: string | undefined;
+  },
+): Promise<void> {
+  if (o.events.length === 0) return;
+  if (o.events.length > 1000) {
+    throw new Error('meta CAPI batch exceeds 1000 events');
+  }
+  const graph = { appId: '', appSecret: cfg.appSecret ?? '', graphVersion: cfg.graphVersion };
+  const proof = cfg.appSecret
+    ? `?${new URLSearchParams({ appsecret_proof: appSecretProof(graph, o.token) }).toString()}`
+    : '';
+  const body = await call(
+    eventsResponse,
+    `${base(graph)}/${encodeURIComponent(o.datasetId)}/events${proof}`,
+    {
+      method: 'POST',
+      headers: { ...bearer(o.token), 'content-type': 'application/json' },
+      body: JSON.stringify({
+        data: o.events,
+        ...(o.testEventCode ? { test_event_code: o.testEventCode } : {}),
+      }),
+    },
+  );
+  // A partial accept (events_received < batch size) must not mark every row sent.
+  if (body.events_received < o.events.length) {
+    throw new GraphError('rejected', { status: 200, code: 1 });
+  }
+}
 
 /** One event to `POST /{dataset}/events`. Resolves on 2xx; throws `GraphError` otherwise. */
 export async function postEvent(
   cfg: CapiConfig,
   o: { datasetId: string; token: string; event: CapiEvent; testEventCode?: string | undefined },
 ): Promise<void> {
-  const graph = { appId: '', appSecret: cfg.appSecret ?? '', graphVersion: cfg.graphVersion };
-  const proof = cfg.appSecret
-    ? `?${new URLSearchParams({ appsecret_proof: appSecretProof(graph, o.token) }).toString()}`
-    : '';
-  await call(eventsResponse, `${base(graph)}/${encodeURIComponent(o.datasetId)}/events${proof}`, {
-    method: 'POST',
-    headers: { ...bearer(o.token), 'content-type': 'application/json' },
-    body: JSON.stringify({
-      data: [o.event],
-      ...(o.testEventCode ? { test_event_code: o.testEventCode } : {}),
-    }),
+  await postEvents(cfg, {
+    datasetId: o.datasetId,
+    token: o.token,
+    events: [o.event],
+    testEventCode: o.testEventCode,
   });
 }
 

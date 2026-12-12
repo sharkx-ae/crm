@@ -43,7 +43,7 @@ export async function listLeads(session: ResolvedSession, q: LeadsQuery): Promis
   const filter = leadFilterSql(session, q);
 
   return withTenant(session, async (tx) => {
-    const [row] = await tx
+    const countQuery = tx
       .select({
         all: sql<number>`count(*)::int`,
         unreviewed: countWhere('new'),
@@ -51,9 +51,10 @@ export async function listLeads(session: ResolvedSession, q: LeadsQuery): Promis
         sql: countWhere('sql'),
         not_qualified: countWhere('not_qualified'),
       })
-      .from(leads)
-      .innerJoin(contacts, leadContactJoin)
-      .where(filter);
+      .from(leads);
+    const [row] = q.q?.trim()
+      ? await countQuery.innerJoin(contacts, leadContactJoin).where(filter)
+      : await countQuery.where(filter);
     const counts = row ?? { all: 0, unreviewed: 0, mql: 0, sql: 0, not_qualified: 0 };
 
     const records = await tx

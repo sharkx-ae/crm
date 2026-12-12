@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, useTransition } from 'react';
 import type { Me } from '../../contracts/auth.ts';
@@ -10,7 +11,9 @@ import { useEventsRefresh } from '../../lib/use-events-refresh.ts';
 import { useToast } from '../ui/toast.tsx';
 import { ClientMarkCell } from './client-mark-cell.tsx';
 import { ExportButton } from './export-button.tsx';
-import { LeadDrawer } from './lead-drawer.tsx';
+
+const LeadDrawer = dynamic(() => import('./lead-drawer.tsx').then((m) => m.LeadDrawer));
+
 import { LeadOverlayProvider } from './lead-overlay.tsx';
 import { LeadsScreen } from './leads-screen.tsx';
 import { RefreshPauseProvider, useRefreshPaused } from './refresh-pause.tsx';
@@ -83,6 +86,7 @@ function Workspace({
   useEventsRefresh({
     intervalMs: REFRESH_MS,
     paused: pending || heldByAction,
+    acceptKinds: ['lead', 'task'],
     onRefresh: () => start(() => router.refresh()),
   });
 

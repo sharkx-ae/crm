@@ -5,11 +5,12 @@ import type {
   ProjectDetail,
   UpdateProjectSettingsRequest,
 } from '../../contracts/projects.ts';
+import { can } from '../../contracts/session.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withSystem, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
-import { actorOf, inviteUserTx } from '../auth/index.ts';
+import { actorOf, chargeInviteLimits, inviteUserTx } from '../auth/index.ts';
 import { ensureDefaultMappings } from '../conversion/index.ts';
 import { qualificationSettings } from '../leads/schema.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
@@ -62,7 +63,17 @@ export async function createProject(
   input: CreateProjectRequest,
   o: { appUrl: string; now?: Date },
 ): Promise<{ projectId: string }> {
+  // F15e-08 / R1-07: defense-in-depth authorisation check inside the service.
+  if (!can(session, 'project.create')) throw new AppError('FORBIDDEN');
   const projectId = randomUUID();
+  const inviteInput = {
+    kind: 'client' as const,
+    projectId,
+    email: input.firstUser.email,
+    name: input.firstUser.name?.trim() || nameFromEmail(input.firstUser.email),
+  };
+  // Charge invite limits before opening the project transaction (no nested pool connections).
+  await chargeInviteLimits(session, inviteInput, o.now);
   let deliver: () => Promise<void> = async () => {};
   try {
     await withSystem(projectId, async (tx) => {
@@ -97,17 +108,7 @@ export async function createProject(
         meta: { city: input.city },
       });
 
-      const invited = await inviteUserTx(
-        tx,
-        session,
-        {
-          kind: 'client',
-          projectId,
-          email: input.firstUser.email,
-          name: input.firstUser.name?.trim() || nameFromEmail(input.firstUser.email),
-        },
-        o,
-      );
+      const invited = await inviteUserTx(tx, session, inviteInput, o);
       deliver = invited.deliver;
     });
   } catch (err) {

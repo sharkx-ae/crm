@@ -1,4 +1,5 @@
 import { setRequestLocale } from 'next-intl/server';
+import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { InboxWorkspace } from '../../../../../../components/inbox/inbox-workspace.tsx';
 import {
   getInboxChats,
@@ -34,14 +35,16 @@ export default async function InboxPage({
   const servedAt = summary.servedAt;
 
   return (
-    <InboxWorkspace
-      projectId={projectId}
-      url={threadMissing ? { ...url, conversationId: null } : url}
-      summary={summary}
-      chats={chats}
-      thread={thread}
-      threadMissing={threadMissing}
-      servedAt={servedAt}
-    />
+    <ScopedMessages modules={['inbox', 'leads', 'integrations']}>
+      <InboxWorkspace
+        projectId={projectId}
+        url={threadMissing ? { ...url, conversationId: null } : url}
+        summary={summary}
+        chats={chats}
+        thread={thread}
+        threadMissing={threadMissing}
+        servedAt={servedAt}
+      />
+    </ScopedMessages>
   );
 }

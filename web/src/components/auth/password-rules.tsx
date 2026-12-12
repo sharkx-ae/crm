@@ -1,5 +1,3 @@
-'use client';
-
 import { useTranslations } from 'next-intl';
 
 // Live version of the contract rule (contracts `password`): 12+ characters, a letter and a number.
@@ -41,14 +39,7 @@ export function PasswordRules({ value, id }: { value: string; id: string }) {
                   strokeLinejoin="round"
                 />
               ) : (
-                <circle
-                  cx="8"
-                  cy="8"
-                  r="5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
+                <circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
               )}
             </svg>
             <span>{label}</span>

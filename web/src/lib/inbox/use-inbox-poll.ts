@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { backoffMs, jitter, pollingSource, type SignalSource } from './signal.ts';
 
 type PollResponse = { status: number; json: () => Promise<unknown>; retryAfterSec?: number };
@@ -15,6 +15,14 @@ export function useInboxPoll(o: {
   source?: SignalSource;
 }): void {
   const { projectId, body, paused, post, onData, source = pollingSource } = o;
+  const bodyRef = useRef(body);
+  const pausedRef = useRef(paused);
+  const postRef = useRef(post);
+  const onDataRef = useRef(onData);
+  bodyRef.current = body;
+  pausedRef.current = paused;
+  postRef.current = post;
+  onDataRef.current = onData;
 
   useEffect(() => {
     let stopped = false;
@@ -25,13 +33,14 @@ export function useInboxPoll(o: {
 
     const unsub = source({
       projectId,
-      paused,
+      paused: () => pausedRef.current(),
       onSignal: () => {
-        if (stopped || inflight || paused() || Date.now() < waitUntil) return;
+        if (stopped || inflight || pausedRef.current() || Date.now() < waitUntil) return;
         inflight = true;
         controller = new AbortController();
         const current = controller;
-        void post(body(), current.signal)
+        void postRef
+          .current(bodyRef.current(), current.signal)
           .then(async (res) => {
             if (stopped || current.signal.aborted) return;
             if (res.status === 429) {
@@ -46,7 +55,7 @@ export function useInboxPoll(o: {
             }
             failures = 0;
             waitUntil = 0;
-            onData(await res.json());
+            onDataRef.current(await res.json());
           })
           .catch(() => {
             if (stopped || current.signal.aborted) return;
@@ -64,5 +73,5 @@ export function useInboxPoll(o: {
       controller?.abort();
       unsub();
     };
-  }, [projectId, body, paused, post, onData, source]);
+  }, [projectId, source]);
 }

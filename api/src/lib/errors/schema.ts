@@ -11,5 +11,8 @@ export const errorLog = pgTable(
     context: jsonb('context').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: createdAt(),
   },
-  (t) => [index('error_log_fingerprint_idx').on(t.fingerprint, t.createdAt)],
+  (t) => [
+    index('error_log_fingerprint_idx').on(t.fingerprint, t.createdAt),
+    index('error_log_created_at_idx').on(t.createdAt),
+  ],
 );

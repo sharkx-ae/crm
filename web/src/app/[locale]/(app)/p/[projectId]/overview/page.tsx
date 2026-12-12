@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
+import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { OverviewRefresh } from '../../../../../../components/reports/overview-refresh.tsx';
 import { OverviewScreen } from '../../../../../../components/reports/overview-screen.tsx';
 import { getProject } from '../../../../../../lib/data/projects.ts';
@@ -24,8 +25,10 @@ export default async function OverviewPage({
   const format = createFormat({ locale: locale as Locale, timeZone: project.timezone });
 
   return (
-    <OverviewRefresh>
-      <OverviewScreen data={data} projectId={projectId} format={format} />
-    </OverviewRefresh>
+    <ScopedMessages modules={['reports', 'leads']}>
+      <OverviewRefresh>
+        <OverviewScreen data={data} projectId={projectId} format={format} />
+      </OverviewRefresh>
+    </ScopedMessages>
   );
 }

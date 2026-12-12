@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HealthState } from '../../contracts/common.ts';
@@ -15,10 +16,14 @@ import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
 import { useToast } from '../ui/toast.tsx';
-import { DisconnectDialog } from './disconnect-dialog.tsx';
 import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
+import { useIntegrationError } from './use-integration-error.ts';
 import { WaNumberList } from './wa-number-list.tsx';
-import { ConnectWizard, useIntegrationError } from './wizard.tsx';
+
+const DisconnectDialog = dynamic(() =>
+  import('./disconnect-dialog.tsx').then((m) => m.DisconnectDialog),
+);
+const ConnectWizard = dynamic(() => import('./wizard.tsx').then((m) => m.ConnectWizard));
 
 const HEALTH: Record<HealthState, ChipTone> = {
   connected: 'ok',

@@ -130,9 +130,9 @@ describe('isMetaPath', () => {
 
 describe('isSameOrigin', () => {
   const app = 'https://crm.sharkx.ae';
-  it('trusts Sec-Fetch-Site same-origin and none, refuses same-site and cross-site', () => {
+  it('trusts Sec-Fetch-Site same-origin only, refuses none, same-site and cross-site (F15e-07)', () => {
     expect(isSameOrigin({ headers: h({ 'sec-fetch-site': 'same-origin' }) }, app)).toBe(true);
-    expect(isSameOrigin({ headers: h({ 'sec-fetch-site': 'none' }) }, app)).toBe(true);
+    expect(isSameOrigin({ headers: h({ 'sec-fetch-site': 'none' }) }, app)).toBe(false);
     expect(isSameOrigin({ headers: h({ 'sec-fetch-site': 'same-site' }) }, app)).toBe(false);
     expect(isSameOrigin({ headers: h({ 'sec-fetch-site': 'cross-site' }) }, app)).toBe(false);
   });

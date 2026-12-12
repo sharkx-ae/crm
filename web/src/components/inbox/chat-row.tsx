@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { memo } from 'react';
 import type { InboxChat } from '../../contracts/inbox.ts';
 import { cx } from '../../lib/cx.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
@@ -27,7 +28,7 @@ function previewText(
   return '';
 }
 
-export function ChatRow({
+export const ChatRow = memo(function ChatRow({
   chat,
   current,
   onOpen,
@@ -91,4 +92,4 @@ export function ChatRow({
       </button>
     </li>
   );
-}
+});

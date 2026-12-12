@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import type { LinkedinEnv } from '../../../lib/env.ts';
 import { fromHttp, LeadApiError } from '../_shared/api-error.ts';
-import { fetcher, type HttpFailure, jsonFetch } from '../_shared/http.ts';
+import {
+  fetcher,
+  type Fetcher,
+  getCircuitBreaker,
+  type HttpFailure,
+  jsonFetch,
+  mapWithConcurrency,
+} from '../_shared/http.ts';
 
 // F9b · LinkedIn Lead Sync over `fetch`. Same rules as the other clients: a bounded timeout, Zod down to the fields we use,
 // and an error with no URL, token, header or body (a kind and the HTTP status). See docs/specs/F9b-technical-plan.md §3.
@@ -46,8 +53,11 @@ const PAGE = 100;
 export const MAX_PAGES = 50;
 
 const net = fetcher();
-/** Tests stub the network with fixtures; `undefined` restores the real `fetch`. */
-export const setLinkedinFetch = net.set;
+/** Tests stub the network with fixtures; `undefined` restores the real `fetch` and resets the circuit breaker. */
+export const setLinkedinFetch = (f: Fetcher | undefined) => {
+  net.set(f);
+  getCircuitBreaker('linkedin').reset();
+};
 
 const errorCode = z.object({ code: z.string() });
 
@@ -87,7 +97,7 @@ async function get<T extends z.ZodType>(
       },
     },
     linkedinError,
-    { fetch: net.fetch },
+    { fetch: net.fetch, circuit: 'linkedin', retries: 1 },
   );
 }
 
@@ -174,26 +184,26 @@ export async function listAccountIds(token: string): Promise<string[]> {
   return [...new Set(d.elements.map((e) => lastSegment(e.account)))];
 }
 
+const ACCOUNT_CONCURRENCY = 5;
+
 /** The ad accounts with their names (a name is shown in the hub). A name that cannot be read falls back to the id. */
 export async function listAccounts(token: string, ids?: string[]): Promise<LinkedinAccount[]> {
   const all = ids ?? (await listAccountIds(token));
-  return Promise.all(
-    all.map(async (accountId) => {
-      try {
-        const a = await get(
-          accountOne,
-          `${PATHS.account}/${encodeURIComponent(accountId)}`,
-          token,
-          '',
-        );
-        return { id: accountId, name: a.name };
-      } catch (err) {
-        // A missing name is not a failed connect. A refused token, or a retired API version, is.
-        if (err instanceof LeadApiError && (err.kind === 'auth' || err.status === 426)) throw err;
-        return { id: accountId, name: '' };
-      }
-    }),
-  );
+  return mapWithConcurrency(all, ACCOUNT_CONCURRENCY, async (accountId) => {
+    try {
+      const a = await get(
+        accountOne,
+        `${PATHS.account}/${encodeURIComponent(accountId)}`,
+        token,
+        '',
+      );
+      return { id: accountId, name: a.name };
+    } catch (err) {
+      // A missing name is not a failed connect. A refused token, or a retired API version, is.
+      if (err instanceof LeadApiError && (err.kind === 'auth' || err.status === 426)) throw err;
+      return { id: accountId, name: '' };
+    }
+  });
 }
 
 const question = z.object({

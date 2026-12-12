@@ -1,4 +1,4 @@
-import { PAGE_SIZES } from '../contracts/common.ts';
+import { PAGE_SIZES } from './constants.ts';
 
 // Paging for the Leads and Contacts screens (replaces "Show 20 more"). The address carries ?page&size, the api takes
 // page and limit. Pure, so the address readers, the pages and the footer share one reading of it.

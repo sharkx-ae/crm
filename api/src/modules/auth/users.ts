@@ -80,6 +80,8 @@ export async function inviteUserTx(
   const now = o.now ?? new Date();
   const projectId = input.kind === 'client' ? input.projectId : null;
   assertCan(session, actionFor(input.kind === 'client' ? 'client' : 'manager', projectId));
+  // Rate limits are charged by `chargeInviteLimits` *before* the caller's transaction opens, so this
+  // function never nests a second pool connection while holding `tx`.
 
   let projectName: string | null = null;
   if (projectId) {
@@ -151,11 +153,43 @@ export async function inviteUserTx(
   };
 }
 
+/**
+ * Charges invite rate limits in their own short transaction. Call this before opening the
+ * business transaction that will call `inviteUserTx` (avoids nested pool connections).
+ */
+export async function chargeInviteLimits(
+  session: ResolvedSession,
+  input: InviteRequest,
+  now: Date = new Date(),
+): Promise<void> {
+  const limited = await withSystem(null, async (rtx) => {
+    const actorLimit = await hit(
+      rtx,
+      rateKey('invite_actor', session.userId),
+      rules.inviteActor,
+      now,
+    );
+    if (!actorLimit.allowed) return actorLimit.retryAfterSec;
+    const targetLimit = await hit(
+      rtx,
+      rateKey('invite_target', input.email),
+      rules.inviteTarget,
+      now,
+    );
+    if (!targetLimit.allowed) return targetLimit.retryAfterSec;
+    return null;
+  });
+  if (limited !== null) {
+    throw new AppError('RATE_LIMITED', { retryAfterSec: limited });
+  }
+}
+
 export async function inviteUser(
   session: ResolvedSession,
   input: InviteRequest,
   o: { appUrl: string; now?: Date },
 ): Promise<UserSummary> {
+  await chargeInviteLimits(session, input, o.now);
   const { user, deliver } = await withSystem(
     input.kind === 'client' ? input.projectId : null,
     (tx) => inviteUserTx(tx, session, input, o),
@@ -211,7 +245,12 @@ export async function setUserStatus(
   const { user, projectId } = target;
 
   // Authorisation first, so a caller who may not touch this person learns nothing else about them.
-  assertCan(session, actionFor(user.role, projectId));
+  // F15e-04 / R1-03: a manager targeting another staff user gets 404 (matching an unknown UUID)
+  // rather than 403, so staff user ids cannot be enumerated.
+  const want = actionFor(user.role, projectId);
+  if (!can(session, want.action, want.projectId)) {
+    throw new AppError(session.role === 'manager' ? 'NOT_FOUND' : 'FORBIDDEN');
+  }
   if (user.id === session.userId || user.role === 'super_admin') throw new AppError('CONFLICT');
 
   const next: UserStatus = to === 'disabled' ? 'disabled' : user.pwHash ? 'active' : 'invited';
@@ -248,7 +287,15 @@ export async function setUserStatus(
 export async function inspectInvite(
   rawToken: string,
   now: Date = new Date(),
+  ip?: string,
 ): Promise<InviteInfoResponse> {
+  if (ip) {
+    const limited = await withSystem(null, async (tx) => {
+      const r = await hit(tx, rateKey('token_use', ip), rules.tokenUse, now);
+      return r.allowed ? null : r.retryAfterSec;
+    });
+    if (limited !== null) throw new AppError('RATE_LIMITED', { retryAfterSec: limited });
+  }
   const info = await withSystem(null, async (tx) => {
     const live = await peekToken(tx, rawToken, 'invite', now);
     if (!live) return null;

@@ -66,10 +66,13 @@ export async function resolveSession(
       );
     if (!row) return null;
 
-    const members = await tx
-      .select({ projectId: projectMembers.projectId })
-      .from(projectMembers)
-      .where(eq(projectMembers.userId, row.userId));
+    const members =
+      row.role === 'client'
+        ? await tx
+            .select({ projectId: projectMembers.projectId })
+            .from(projectMembers)
+            .where(eq(projectMembers.userId, row.userId))
+        : [];
 
     if (
       row.stage === 'active' &&

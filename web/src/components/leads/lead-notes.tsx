@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import type { LeadNote } from '../../contracts/leads.ts';
 import { addLeadNote, listLeadNotes } from '../../lib/actions/leads.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
@@ -19,6 +19,7 @@ export function LeadNotes({ projectId, leadId }: { projectId: string; leadId: st
   const [notes, setNotes] = useState<LeadNote[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, start] = useTransition();
+  const submitting = useRef(false);
 
   useEffect(() => {
     start(async () => {
@@ -30,13 +31,18 @@ export function LeadNotes({ projectId, leadId }: { projectId: string; leadId: st
 
   const submit = () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || submitting.current) return;
+    submitting.current = true;
     start(async () => {
-      const res = await addLeadNote({ projectId, leadId, text });
-      if (!res.ok) return fail(res.error);
-      setNotes((prev) => [res.data.note, ...prev]);
-      setDraft('');
-      toast(t('added'));
+      try {
+        const res = await addLeadNote({ projectId, leadId, text });
+        if (!res.ok) return fail(res.error);
+        setNotes((prev) => [res.data.note, ...prev]);
+        setDraft('');
+        toast(t('added'));
+      } finally {
+        submitting.current = false;
+      }
     });
   };
 

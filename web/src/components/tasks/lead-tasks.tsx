@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { AssigneeChoice, Task } from '../../contracts/tasks.ts';
@@ -10,7 +11,9 @@ import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { EditTask } from './task-edit-button.tsx';
-import { TaskForm } from './task-form.tsx';
+
+const TaskForm = dynamic(() => import('./task-form.tsx').then((m) => m.TaskForm));
+
 import { useTaskOverlay } from './task-overlay.ts';
 import { DoneBadge, MarkDone } from './task-row-action.tsx';
 

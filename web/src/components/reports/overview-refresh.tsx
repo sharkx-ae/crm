@@ -27,6 +27,7 @@ function Refresher() {
   useEventsRefresh({
     intervalMs: OVERVIEW_REFRESH_MS,
     paused: pending || held,
+    acceptKinds: ['lead', 'health', 'task'],
     onRefresh: () => start(() => router.refresh()),
   });
   return null;

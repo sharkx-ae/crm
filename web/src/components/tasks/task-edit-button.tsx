@@ -1,10 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { AssigneeChoice, Task } from '../../contracts/tasks.ts';
 import { Button } from '../ui/button.tsx';
-import { TaskForm } from './task-form.tsx';
+
+const TaskForm = dynamic(() => import('./task-form.tsx').then((m) => m.TaskForm));
 
 /** Opens the edit form for one open task (title, assignee, due time). */
 export function EditTask({

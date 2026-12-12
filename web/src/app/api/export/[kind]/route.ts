@@ -1,12 +1,19 @@
+import { cookies, headers } from 'next/headers';
 import { type NextRequest, NextResponse } from 'next/server';
 import errors from '../../../../../messages/en/errors.json';
 import leads from '../../../../../messages/en/leads.json';
 import { leadExportRequest, leadExportRows } from '../../../../contracts/leads.ts';
-import { apiCall } from '../../../../lib/api/client.ts';
+import { type ApiDeps, callApi } from '../../../../lib/api/client.ts';
 import { ApiError } from '../../../../lib/api/error.ts';
-import { clientSlug, exportFailureMessage, leadsCsv } from '../../../../lib/csv.ts';
+import {
+  clientSlug,
+  exportFailureMessage,
+  leadsCsvChunk,
+  leadsCsvHeader,
+} from '../../../../lib/csv.ts';
 import { getProject } from '../../../../lib/data/projects.ts';
-import { assertSameOrigin } from '../../../../lib/security.ts';
+import { getWebEnv } from '../../../../lib/env.ts';
+import { assertSameOrigin, clientIp, sessionCookieName } from '../../../../lib/security.ts';
 import { getSession } from '../../../../lib/session.ts';
 
 // CSV download (F4b S4, D1). The only kind today is `leads`; the browser never calls the api itself.
@@ -33,6 +40,9 @@ function failure(err: unknown): NextResponse {
   return text(500, errors.INTERNAL);
 }
 
+const EXPORT_CHUNK_SIZE = 1_000;
+const EXPORT_MAX_ROWS = 10_000;
+
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ kind: string }> },
@@ -48,9 +58,23 @@ export async function GET(
     const parsed = leadExportRequest.safeParse(Object.fromEntries(request.nextUrl.searchParams));
     if (!parsed.success) return text(422, errors.VALIDATION);
 
-    const data = await apiCall(leadExportRows, '/leads/export', {
+    // Capture request-scoped deps before returning the stream so later chunks never call headers()/cookies().
+    const env = getWebEnv();
+    const h = await headers();
+    const deps: ApiDeps = {
+      apiUrl: env.API_URL,
+      internalToken: env.INTERNAL_API_TOKEN,
+      fetch,
+      requestId: h.get('x-request-id') ?? crypto.randomUUID(),
+      sessionToken: (await cookies()).get(sessionCookieName(env.APP_ENV))?.value,
+      ip: clientIp(h),
+    };
+
+    // Fetch the first keyset chunk before streaming so auth, validation, and too_many errors return proper HTTP codes.
+    const first = await callApi(deps, leadExportRows, '/leads/export', {
       method: 'POST',
-      body: parsed.data,
+      body: { ...parsed.data, limit: EXPORT_CHUNK_SIZE },
+      timeoutMs: 28_000,
     });
     let name = 'client';
     try {
@@ -60,8 +84,44 @@ export async function GET(
     }
     const day = new Date().toISOString().slice(0, 10);
     const filename = `YAN-CRM-Leads-${clientSlug(name)}-${day}.csv`;
-    const csv = leadsCsv(leads.export.columns, data.rows, data.view === 'staff');
-    return new NextResponse(csv, {
+    const staff = first.view === 'staff';
+    const encoder = new TextEncoder();
+
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          controller.enqueue(encoder.encode(leadsCsvHeader(leads.export.columns, staff)));
+          if (first.rows.length > 0) {
+            controller.enqueue(encoder.encode(leadsCsvChunk(first.rows, staff)));
+          }
+          let cursor = first.nextCursor ?? null;
+          let emitted = first.rows.length;
+          while (cursor && emitted < EXPORT_MAX_ROWS) {
+            const remaining = EXPORT_MAX_ROWS - emitted;
+            const next = await callApi(deps, leadExportRows, '/leads/export', {
+              method: 'POST',
+              body: {
+                ...parsed.data,
+                cursor,
+                limit: Math.min(EXPORT_CHUNK_SIZE, remaining),
+              },
+              timeoutMs: 28_000,
+            });
+            if (next.rows.length > 0) {
+              controller.enqueue(encoder.encode(leadsCsvChunk(next.rows, staff)));
+              emitted += next.rows.length;
+            }
+            cursor = next.nextCursor ?? null;
+            if (next.rows.length === 0) break;
+          }
+          controller.close();
+        } catch (err) {
+          controller.error(err);
+        }
+      },
+    });
+
+    return new NextResponse(stream, {
       status: 200,
       headers: {
         'content-type': 'text/csv; charset=utf-8',

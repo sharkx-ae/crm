@@ -251,7 +251,7 @@ describe('review · exactly once and crash windows', () => {
     expect(new Set(ids)).toEqual(new Set([r?.id])); // every request carries the one row id: Meta de-duplicates on it
   });
 
-  it('the sweep re-enqueuing a row that is mid-send cannot start a second send: the lock is held, SKIP LOCKED answers busy', async () => {
+  it('the sweep re-enqueuing a row that is mid-send cannot start a second send: in_flight lease forces retry', async () => {
     const c = await client();
     await mark(c, 'mql');
     const [r] = await events(c.leadId);
@@ -266,8 +266,7 @@ describe('review · exactly once and crash windows', () => {
     });
     const first = send(c, r?.id as string);
     await new Promise((x) => setTimeout(x, 300));
-    const second = await send(c, r?.id as string);
-    expect(second.result).toBe('busy');
+    await expect(send(c, r?.id as string)).rejects.toThrow('conversion_in_flight');
     release();
     expect((await first).result).toBe('sent');
     expect(meta.calls).toHaveLength(1);

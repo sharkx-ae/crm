@@ -77,7 +77,8 @@ export function isMetaPath(pathname: string, locales: readonly string[]): boolea
  */
 export function isSameOrigin(request: { headers: HeaderReader }, appUrl: string): boolean {
   const site = request.headers.get('sec-fetch-site');
-  if (site !== null) return site === 'same-origin' || site === 'none';
+  // Reject `none` (top-level navigation) as well as cross-site/same-site (F15e / R1-06).
+  if (site !== null) return site === 'same-origin';
   const origin = request.headers.get('origin');
   return origin !== null && origin === new URL(appUrl).origin;
 }

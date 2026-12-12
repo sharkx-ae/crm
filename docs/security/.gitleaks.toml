@@ -1,0 +1,43 @@
+# Gitleaks configuration for YAN CRM (F15e).
+# Extends the default ruleset and allow-lists only documented dev defaults and test fixtures.
+
+title = "YAN CRM gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Documented local Docker Postgres default credentials in env examples, CI, and docs"
+regexes = [
+  '''postgres://sharkx:sharkx@localhost:(5432|5433)/(sharkx|sharkx_test)''',
+]
+paths = [
+  '''api/\.env\.example$''',
+  '''api/\.env\.production\.example$''',
+  '''\.github/workflows/ci\.yml$''',
+  '''api/docker-compose\.yml$''',
+  '''docs/''',
+]
+
+[[allowlists]]
+description = "Test fixtures and synthetic webhook/OAuth vectors (never live credentials)"
+paths = [
+  '''api/tests/fixtures/''',
+  '''api/tests/helpers/''',
+  '''web/tests/e2e/''',
+]
+
+[[allowlists]]
+description = "CI placeholder session secret (local/test only)"
+regexes = [
+  '''ci-only-session-secret-not-used-anywhere''',
+]
+paths = [
+  '''\.github/workflows/ci\.yml$''',
+]
+
+[[allowlists]]
+description = "Raw scanner output directory (git-ignored)"
+paths = [
+  '''^docs/security/raw/''',
+]

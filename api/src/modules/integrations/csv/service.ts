@@ -33,28 +33,6 @@ const emptySummary = (): CsvSummary => ({
   skips: [],
 });
 
-function toResponse(row: {
-  id: string;
-  status: string;
-  headers: string[];
-  rows: string[][];
-  summary: CsvSummary;
-}): CsvImportResponse {
-  const summary = row.summary ?? emptySummary();
-  return {
-    uploadId: row.id,
-    status: row.status as CsvImportResponse['status'],
-    rowCount: row.rows.length,
-    summary: {
-      created: summary.created,
-      merged: summary.merged,
-      skipped: summary.skipped,
-      already: summary.already,
-    },
-    skips: (summary.skips ?? []).slice(0, 50),
-  };
-}
-
 /** The integration row the hub reads. Not connected until an import finishes. */
 export async function startCsv(
   session: ResolvedSession,
@@ -138,7 +116,12 @@ export async function beginCsv(
   // Same as stageCsv: the client is allowed to start, and the table is staff-or-system only.
   const response = await withSystem(projectId, async (tx) => {
     const [row] = await tx
-      .select()
+      .select({
+        id: csvImports.id,
+        status: csvImports.status,
+        summary: csvImports.summary,
+        rowCount: sql<number>`jsonb_array_length(${csvImports.rows})`.mapWith(Number),
+      })
       .from(csvImports)
       .where(and(eq(csvImports.id, uploadId), eq(csvImports.projectId, projectId)))
       .for('update');
@@ -158,9 +141,21 @@ export async function beginCsv(
       projectId,
       entity: 'csv_import',
       entityId: uploadId,
-      meta: { uploadId, rows: row.rows.length },
+      meta: { uploadId, rows: row.rowCount },
     });
-    return toResponse({ ...row, status: 'running' });
+    const summary = row.summary ?? emptySummary();
+    return {
+      uploadId: row.id,
+      status: 'running' as const,
+      rowCount: row.rowCount,
+      summary: {
+        created: summary.created,
+        merged: summary.merged,
+        skipped: summary.skipped,
+        already: summary.already,
+      },
+      skips: (summary.skips ?? []).slice(0, 50),
+    };
   });
   // After commit. singletonKey keeps a second start from running the file twice.
   await enqueue('csv.import', { projectId, uploadId, mapping }, { singletonKey: uploadId });

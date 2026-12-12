@@ -1,4 +1,4 @@
-import { LOCALE_IN_URL } from '../../contracts/common.ts';
+import { LOCALE_IN_URL } from '../constants.ts';
 import { routing } from './routing.ts';
 
 /** `/login` normally; `/en/login` when the locale is back in the URL. The ONE place that spells the prefix. */

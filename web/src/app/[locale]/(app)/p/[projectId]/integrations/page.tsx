@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
+import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { HubGrid } from '../../../../../../components/integrations/hub-grid.tsx';
 import { getHub } from '../../../../../../lib/data/hub.ts';
 import { getProject } from '../../../../../../lib/data/projects.ts';
@@ -31,15 +32,17 @@ export default async function IntegrationsPage({
   if (!project) notFound();
 
   return (
-    <HubGrid
-      projectId={projectId}
-      cards={hub.cards}
-      numbers={wa}
-      meta={getMetaWebEnv()}
-      nonce={requestHeaders.get('x-nonce') ?? undefined}
-      scriptOrigin={getWebEnv().APP_URL.replace(/\/$/, '')}
-      resume={connected ? oauthPlatform(connected) : null}
-      error={error ?? null}
-    />
+    <ScopedMessages modules={['integrations', 'leads']}>
+      <HubGrid
+        projectId={projectId}
+        cards={hub.cards}
+        numbers={wa}
+        meta={getMetaWebEnv()}
+        nonce={requestHeaders.get('x-nonce') ?? undefined}
+        scriptOrigin={getWebEnv().APP_URL.replace(/\/$/, '')}
+        resume={connected ? oauthPlatform(connected) : null}
+        error={error ?? null}
+      />
+    </ScopedMessages>
   );
 }

@@ -1,5 +1,6 @@
 import { setRequestLocale } from 'next-intl/server';
 import { LeadFilters } from '../../../../../../components/filters/lead-filters.tsx';
+import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { Board } from '../../../../../../components/pipeline/board.tsx';
 import { boardQuery } from '../../../../../../contracts/pipeline.ts';
 import { getBoard } from '../../../../../../lib/data/pipeline.ts';
@@ -29,9 +30,11 @@ export default async function PipelinePage({
   });
   const board = await getBoard(projectId, parsed.success ? parsed.data : {});
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <LeadFilters withStatus />
-      <Board projectId={projectId} columns={board.columns} />
-    </div>
+    <ScopedMessages modules={['pipeline', 'leads']}>
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <LeadFilters withStatus />
+        <Board projectId={projectId} columns={board.columns} />
+      </div>
+    </ScopedMessages>
   );
 }

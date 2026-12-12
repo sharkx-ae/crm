@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { ConvergenceOrbit } from '../../../components/brand/convergence-orbit.tsx';
 import { YanLogo } from '../../../components/brand/yan-logo.tsx';
+import { ScopedMessages } from '../../../components/i18n/scoped-messages.tsx';
 import { getSession, landingPath } from '../../../lib/session.ts';
 
 // Split screen: two equal columns from 900px. The Yan Indigo cover at the inline start holds the primary lockup (white on
@@ -38,7 +39,9 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         <p className="yan-label relative text-[11px] text-white">{t('footer')}</p>
       </section>
       <main className="grid min-w-0 grid-cols-[minmax(0,1fr)] place-items-center px-6 py-8">
-        <div className="flex w-[min(400px,100%)] flex-col gap-5">{children}</div>
+        <div className="flex w-[min(400px,100%)] flex-col gap-5">
+          <ScopedMessages modules={['auth']}>{children}</ScopedMessages>
+        </div>
       </main>
     </div>
   );

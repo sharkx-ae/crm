@@ -1,6 +1,7 @@
 import { setRequestLocale } from 'next-intl/server';
 import { AuditScreen } from '../../../../components/audit/audit-screen.tsx';
-import { auditZone, parseAuditAddress } from '../../../../lib/audit-url.ts';
+import { ScopedMessages } from '../../../../components/i18n/scoped-messages.tsx';
+import { AGENCY_ZONE, auditZone, parseAuditAddress } from '../../../../lib/audit-url.ts';
 import { getAudit } from '../../../../lib/data/audit.ts';
 import { getProjectOptions } from '../../../../lib/data/projects.ts';
 import { getUsers } from '../../../../lib/data/users.ts';
@@ -20,17 +21,17 @@ export default async function AuditPage({
   const me = await guardRoute('audit');
   const filters = parseAuditAddress(await searchParams);
 
-  const [projects, managers] = await Promise.all([
+  // Parallelize all independent fetches; when no projectId is selected, getAudit uses AGENCY_ZONE immediately.
+  const [projects, managers, clientUsers, agencyAudit] = await Promise.all([
     getProjectOptions(),
     getUsers({ kind: 'manager' }),
-  ]);
-  const timeZone = auditZone(filters.projectId, projects);
-  const [data, clientUsers] = await Promise.all([
-    getAudit(filters, timeZone),
     filters.projectId
       ? getUsers({ kind: 'client', projectId: filters.projectId })
       : Promise.resolve([]),
+    filters.projectId ? Promise.resolve(null) : getAudit(filters, AGENCY_ZONE),
   ]);
+  const timeZone = auditZone(filters.projectId, projects);
+  const data = agencyAudit ?? (await getAudit(filters, timeZone));
 
   // Names only. Emails from the user list never reach the screen.
   const people = dedupe([
@@ -40,19 +41,21 @@ export default async function AuditPage({
   ]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <AuditScreen
-        data={data}
-        filters={filters}
-        timeZone={timeZone}
-        people={people}
-        clients={projects.map((project) => ({
-          id: project.id,
-          name: project.name,
-          timezone: project.timezone,
-        }))}
-      />
-    </div>
+    <ScopedMessages modules={['audit', 'projects']}>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <AuditScreen
+          data={data}
+          filters={filters}
+          timeZone={timeZone}
+          people={people}
+          clients={projects.map((project) => ({
+            id: project.id,
+            name: project.name,
+            timezone: project.timezone,
+          }))}
+        />
+      </div>
+    </ScopedMessages>
   );
 }
 

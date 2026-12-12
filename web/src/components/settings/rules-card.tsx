@@ -2,16 +2,18 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useState, useTransition } from 'react';
-import {
-  type AutomationRule,
-  FIRST_REPLY_MINUTES_MAX,
-  FIRST_REPLY_MINUTES_MIN,
-  RULE_HOURS_MAX,
-  RULE_HOURS_MIN,
-} from '../../contracts/automation.ts';
-import { type LeadStatus, leadStatus, type Source, source } from '../../contracts/common.ts';
+import type { AutomationRule } from '../../contracts/automation.ts';
+import type { LeadStatus, Source } from '../../contracts/common.ts';
 import type { Stage } from '../../contracts/pipeline.ts';
 import { createAutomationRule, setAutomationRuleEnabled } from '../../lib/actions/automation.ts';
+import {
+  FIRST_REPLY_MINUTES_MAX,
+  FIRST_REPLY_MINUTES_MIN,
+  LEAD_STATUSES,
+  RULE_HOURS_MAX,
+  RULE_HOURS_MIN,
+  SOURCES,
+} from '../../lib/constants.ts';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Field } from '../ui/field.tsx';
@@ -65,7 +67,7 @@ export function RulesCard({
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const statusOptions = leadStatus.options.map((value) => ({
+  const statusOptions = LEAD_STATUSES.map((value) => ({
     value,
     label: t(`statusName.${value}`),
   }));
@@ -90,7 +92,7 @@ export function RulesCard({
     });
   };
 
-  const picked = source.options.filter((value) => sources.includes(value));
+  const picked = SOURCES.filter((value) => sources.includes(value));
 
   const invalid = (): Issue => {
     if (trigger === 'new_lead' && picked.length === 0) return 'sources';
@@ -171,7 +173,7 @@ export function RulesCard({
             <fieldset className="flex min-w-0 flex-col gap-1.5">
               <legend className="font-label text-label">{t('source')}</legend>
               <div className="flex flex-col gap-2">
-                {source.options.map((value) => (
+                {SOURCES.map((value) => (
                   <label
                     key={value}
                     className="flex cursor-pointer items-center gap-3 font-label text-role-ink"

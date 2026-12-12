@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import type { GoogleEnv } from '../../../lib/env.ts';
+import {
+  getCircuitBreaker,
+  MAX_RESPONSE_BYTES,
+  parseRetryAfterSec,
+  readBoundedText,
+} from '../_shared/http.ts';
 
 // Google OAuth over `fetch` (F6). One grant: identity (to name the account) plus the Data Manager scope F11b uses to
 // send conversions back, so the client consents once. Errors carry nothing about the request or the response body.
@@ -9,10 +15,12 @@ export const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/datam
 /** `unavailable`: timeout, network, 5xx. `revoked`: the grant is gone (`invalid_grant`). `rejected`: any other refusal. */
 export class GoogleError extends Error {
   readonly kind: 'unavailable' | 'revoked' | 'rejected';
-  constructor(kind: GoogleError['kind']) {
+  readonly retryAfterSec: number | null;
+  constructor(kind: GoogleError['kind'], retryAfterSec: number | null = null) {
     super(`google request failed (${kind})`);
     this.name = 'GoogleError';
     this.kind = kind;
+    this.retryAfterSec = retryAfterSec;
   }
 }
 
@@ -21,6 +29,7 @@ let doFetch: Fetch = (input, init) => fetch(input, init);
 /** Tests stub the network with recorded-shape fixtures; `undefined` restores the real `fetch`. */
 export function setGoogleFetch(f: Fetch | undefined): void {
   doFetch = f ?? ((input, init) => fetch(input, init));
+  getCircuitBreaker('google').reset();
 }
 
 const TIMEOUT_MS = 10_000;
@@ -44,30 +53,48 @@ async function post<T extends z.ZodType>(
   url: string,
   body: Record<string, string>,
 ): Promise<z.infer<T>> {
+  const breaker = getCircuitBreaker('google');
+  if (!breaker.allow()) throw new GoogleError('unavailable', 30);
   let res: Response;
   try {
     res = await doFetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(body).toString(),
+      redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
+    breaker.recordFailure();
     throw new GoogleError('unavailable');
   }
   let json: unknown;
   try {
-    json = await res.json();
+    const text = await readBoundedText(res, MAX_RESPONSE_BYTES);
+    json = text === '' ? undefined : JSON.parse(text);
   } catch {
     json = undefined;
   }
   if (!res.ok) {
+    const retryAfterSec =
+      res.status === 429 || res.status === 503 ? parseRetryAfterSec(res.headers) : null;
     const e = z.object({ error: z.string() }).safeParse(json);
-    if (res.status >= 500) throw new GoogleError('unavailable');
-    throw new GoogleError(e.success && e.data.error === 'invalid_grant' ? 'revoked' : 'rejected');
+    if (res.status >= 500) {
+      breaker.recordFailure();
+      throw new GoogleError('unavailable', retryAfterSec);
+    }
+    breaker.recordSuccess();
+    throw new GoogleError(
+      e.success && e.data.error === 'invalid_grant' ? 'revoked' : 'rejected',
+      retryAfterSec,
+    );
   }
   const parsed = schema.safeParse(json);
-  if (!parsed.success) throw new GoogleError('unavailable');
+  if (!parsed.success) {
+    breaker.recordFailure();
+    throw new GoogleError('unavailable');
+  }
+  breaker.recordSuccess();
   return parsed.data;
 }
 
@@ -93,33 +120,87 @@ export async function exchangeCode(
   return { refreshToken: out.refresh_token, accessToken: out.access_token };
 }
 
-const refreshResponse = z.object({ access_token: z.string().min(1) });
-/** Proves the grant still works (health) and gives an access token. `revoked` when the person removed the access. */
-export async function refreshAccessToken(g: GoogleEnv, refreshToken: string): Promise<string> {
+const refreshResponse = z.object({
+  access_token: z.string().min(1),
+  expires_in: z.number().positive().optional(),
+});
+const DEFAULT_GOOGLE_TOKEN_TTL_SEC = 3600;
+
+/** Refreshes the grant and returns both the short-lived access token and its computed expiry timestamp. */
+export async function refreshAccessTokenInfo(
+  g: GoogleEnv,
+  refreshToken: string,
+  now: Date = new Date(),
+): Promise<{ accessToken: string; expiresAt: Date }> {
   const out = await post(refreshResponse, 'https://oauth2.googleapis.com/token', {
     client_id: g.clientId,
     client_secret: g.clientSecret,
     refresh_token: refreshToken,
     grant_type: 'refresh_token',
   });
-  return out.access_token;
+  const ttlSec = out.expires_in ?? DEFAULT_GOOGLE_TOKEN_TTL_SEC;
+  return {
+    accessToken: out.access_token,
+    expiresAt: new Date(now.getTime() + ttlSec * 1000),
+  };
+}
+
+/** Proves the grant still works (health) and gives an access token. `revoked` when the person removed the access. */
+export async function refreshAccessToken(g: GoogleEnv, refreshToken: string): Promise<string> {
+  const { accessToken } = await refreshAccessTokenInfo(g, refreshToken);
+  return accessToken;
 }
 
 const userinfo = z.object({ email: z.string().min(3) });
 /** The Google account's email, to label the connection. */
 export async function accountEmail(accessToken: string): Promise<string> {
-  let res: Response;
-  try {
-    res = await doFetch('https://openidconnect.googleapis.com/v1/userinfo', {
-      method: 'GET',
-      headers: { authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch {
-    throw new GoogleError('unavailable');
+  const breaker = getCircuitBreaker('google');
+  for (let attempt = 0; attempt <= 1; attempt++) {
+    if (!breaker.allow()) throw new GoogleError('unavailable', 30);
+    let res: Response;
+    try {
+      res = await doFetch('https://openidconnect.googleapis.com/v1/userinfo', {
+        method: 'GET',
+        headers: { authorization: `Bearer ${accessToken}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      breaker.recordFailure();
+      if (attempt < 1) {
+        await new Promise<void>((r) => setTimeout(r, 150 + Math.floor(Math.random() * 150)));
+        continue;
+      }
+      throw new GoogleError('unavailable');
+    }
+    let json: unknown;
+    try {
+      const text = await readBoundedText(res, MAX_RESPONSE_BYTES);
+      json = text === '' ? undefined : JSON.parse(text);
+    } catch {
+      json = undefined;
+    }
+    if (!res.ok) {
+      const retryAfterSec =
+        res.status === 429 || res.status === 503 ? parseRetryAfterSec(res.headers) : null;
+      if (res.status >= 500) {
+        breaker.recordFailure();
+        if (attempt < 1) {
+          await new Promise<void>((r) => setTimeout(r, 150 + Math.floor(Math.random() * 150)));
+          continue;
+        }
+        throw new GoogleError('unavailable', retryAfterSec);
+      }
+      breaker.recordSuccess();
+      throw new GoogleError('rejected', retryAfterSec);
+    }
+    const parsed = userinfo.safeParse(json);
+    if (!parsed.success) {
+      breaker.recordFailure();
+      throw new GoogleError('unavailable');
+    }
+    breaker.recordSuccess();
+    return parsed.data.email;
   }
-  if (!res.ok) throw new GoogleError(res.status >= 500 ? 'unavailable' : 'rejected');
-  const parsed = userinfo.safeParse(await res.json().catch(() => undefined));
-  if (!parsed.success) throw new GoogleError('unavailable');
-  return parsed.data.email;
+  throw new GoogleError('unavailable');
 }

@@ -8,6 +8,20 @@ import { assertSameOrigin } from '../../../lib/security.ts';
 // Live updates (F14a). Same-origin only. The browser never calls the api.
 export const dynamic = 'force-dynamic';
 
+function errorJson(err: ApiError | { code: string; status: number; retryAfterSec?: number }) {
+  const headers: Record<string, string> = { 'cache-control': 'no-store' };
+  if (err.retryAfterSec !== undefined) headers['retry-after'] = String(err.retryAfterSec);
+  return NextResponse.json(
+    {
+      error: {
+        code: err.code,
+        ...(err.retryAfterSec !== undefined ? { retryAfterSec: err.retryAfterSec } : {}),
+      },
+    },
+    { status: err.status, headers },
+  );
+}
+
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     assertSameOrigin(request, getWebEnv().APP_URL);
@@ -18,8 +32,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(data, { headers: { 'cache-control': 'no-store' } });
   } catch (err) {
     if (err instanceof ApiError) {
-      return NextResponse.json({ error: { code: err.code } }, { status: err.status });
+      return errorJson(err);
     }
-    return NextResponse.json({ error: { code: 'INTERNAL' } }, { status: 500 });
+    return errorJson({ code: 'INTERNAL', status: 500 });
   }
 }

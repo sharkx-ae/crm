@@ -2,12 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
-import {
-  type AutomationSettings,
-  FIRST_REPLY_MINUTES_MAX,
-  FIRST_REPLY_MINUTES_MIN,
-} from '../../contracts/automation.ts';
+import type { AutomationSettings } from '../../contracts/automation.ts';
 import { saveAutomation } from '../../lib/actions/automation.ts';
+import { FIRST_REPLY_MINUTES_MAX, FIRST_REPLY_MINUTES_MIN } from '../../lib/constants.ts';
 import { Link, useRouter } from '../../lib/i18n/navigation.ts';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';

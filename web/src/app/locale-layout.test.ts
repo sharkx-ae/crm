@@ -37,7 +37,7 @@ describe('[locale]/layout.tsx', () => {
   });
 
   it('gives the browser only the modules its client components use', () => {
-    expect(source).toMatch(/pickModules\(await getMessages\(\), CLIENT_MODULES\)/);
+    expect(source).toMatch(/pickModules\(await getMessages\(\), SHELL_MODULES\)/);
     expect(source).toMatch(/<NextIntlClientProvider messages=\{messages\}>/);
   });
 });

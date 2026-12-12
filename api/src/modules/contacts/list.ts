@@ -8,7 +8,7 @@ import { assertCan } from '../leads/access.ts';
 import { likePattern, phoneDigits } from '../leads/filters.ts';
 import { phoneDisplay } from '../leads/projection.ts';
 import { leads } from '../leads/schema.ts';
-import { waConversations, waMessages } from '../whatsapp/schema.ts';
+import { waConversations } from '../whatsapp/schema.ts';
 import { contacts } from './schema.ts';
 
 // GET /contacts (F4b S8). Staff only. Counts, latest status and last activity are over non-test leads, so a
@@ -82,10 +82,11 @@ export async function listContacts(
     const chats = tx
       .select({
         contactId: waConversations.contactId,
-        lastMessageAt: sql<Date | null>`max(${waMessages.ts})`.as('last_message_at'),
+        lastMessageAt: sql<Date | null>`max(${waConversations.lastMessageAt})`.as(
+          'last_message_at',
+        ),
       })
       .from(waConversations)
-      .leftJoin(waMessages, eq(waMessages.conversationId, waConversations.id))
       .where(eq(waConversations.projectId, q.projectId))
       .groupBy(waConversations.contactId)
       .as('contact_chats');
@@ -98,12 +99,6 @@ export async function listContacts(
       q.status ? sql`${stats.latestStatus} = ${q.status}` : undefined,
     );
 
-    const [counted] = await tx
-      .select({ total: sql<number>`count(*)::int` })
-      .from(contacts)
-      .innerJoin(stats, eq(stats.contactId, contacts.id))
-      .where(where);
-
     const records = await tx
       .select({
         id: contacts.id,
@@ -113,6 +108,7 @@ export async function listContacts(
         leadCount: stats.leadCount,
         latestStatus: stats.latestStatus,
         lastActivityAt: lastActivity,
+        total: sql<number>`count(*) over()::int`.mapWith(Number),
       })
       .from(contacts)
       .innerJoin(stats, eq(stats.contactId, contacts.id))
@@ -121,6 +117,16 @@ export async function listContacts(
       .orderBy(...contactOrder(q, { lastActivity, stats }))
       .limit(q.limit)
       .offset((q.page - 1) * q.limit);
+
+    let total = records[0]?.total ?? 0;
+    if (records.length === 0 && q.page > 1) {
+      const [counted] = await tx
+        .select({ total: sql<number>`count(*)::int` })
+        .from(contacts)
+        .innerJoin(stats, eq(stats.contactId, contacts.id))
+        .where(where);
+      total = counted?.total ?? 0;
+    }
 
     const rows: ContactRow[] = records.map((row) => {
       const status = leadStatus.safeParse(row.latestStatus);
@@ -137,6 +143,6 @@ export async function listContacts(
       };
     });
 
-    return { rows, total: counted?.total ?? 0 };
+    return { rows, total };
   });
 }

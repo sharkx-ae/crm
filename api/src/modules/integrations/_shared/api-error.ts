@@ -13,11 +13,17 @@ export type LeadApiErrorKind = 'unavailable' | 'rate_limit' | 'auth' | 'permissi
 export class LeadApiError extends Error {
   readonly kind: LeadApiErrorKind;
   readonly status: number | null;
-  constructor(kind: LeadApiErrorKind, status: number | null = null) {
+  readonly retryAfterSec: number | null;
+  constructor(
+    kind: LeadApiErrorKind,
+    status: number | null = null,
+    retryAfterSec: number | null = null,
+  ) {
     super(`platform request failed (${kind})`);
     this.name = 'LeadApiError';
     this.kind = kind;
     this.status = status;
+    this.retryAfterSec = retryAfterSec;
   }
 }
 
@@ -27,9 +33,10 @@ export const isTransient = (err: unknown): boolean =>
 
 /** An HTTP-level failure → its kind. 401 and 403 and 429 mean what they say. */
 export function fromHttp(f: HttpFailure): LeadApiError {
-  if (f.kind === 'unavailable') return new LeadApiError('unavailable', f.status);
-  if (f.status === 401) return new LeadApiError('auth', f.status);
-  if (f.status === 403) return new LeadApiError('permission', f.status);
-  if (f.status === 429) return new LeadApiError('rate_limit', f.status);
-  return new LeadApiError('rejected', f.status);
+  const retryAfterSec = f.retryAfterSec ?? null;
+  if (f.kind === 'unavailable') return new LeadApiError('unavailable', f.status, retryAfterSec);
+  if (f.status === 401) return new LeadApiError('auth', f.status, retryAfterSec);
+  if (f.status === 403) return new LeadApiError('permission', f.status, retryAfterSec);
+  if (f.status === 429) return new LeadApiError('rate_limit', f.status, retryAfterSec);
+  return new LeadApiError('rejected', f.status, retryAfterSec);
 }

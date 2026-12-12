@@ -19,14 +19,86 @@ const parse = (iso: string | null | undefined): Date | null => {
 const finite = (n: number | null | undefined): n is number =>
   typeof n === 'number' && Number.isFinite(n);
 
+const zoneNameFmtCache = new Map<string, Intl.DateTimeFormat>();
+const formatBundleCache = new Map<
+  string,
+  {
+    dateFmt: Intl.DateTimeFormat;
+    shortDateFmt: Intl.DateTimeFormat;
+    plainDayFmt: Intl.DateTimeFormat;
+    timeFmt: Intl.DateTimeFormat;
+    dateTimeFmt: Intl.DateTimeFormat;
+    dayKeyFmt: Intl.DateTimeFormat;
+    relative: Intl.RelativeTimeFormat;
+    numberFmt: Intl.NumberFormat;
+    percentFmt: Intl.NumberFormat;
+  }
+>();
+
+function getBundle(tag: string, timeZone: string) {
+  const key = `${tag}|${timeZone}`;
+  const hit = formatBundleCache.get(key);
+  if (hit) return hit;
+  if (formatBundleCache.size >= 64) formatBundleCache.clear();
+  const bundle = {
+    dateFmt: new Intl.DateTimeFormat(tag, {
+      timeZone,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }),
+    shortDateFmt: new Intl.DateTimeFormat(tag, { timeZone, day: 'numeric', month: 'short' }),
+    plainDayFmt: new Intl.DateTimeFormat(tag, {
+      timeZone: 'UTC',
+      day: 'numeric',
+      month: 'short',
+    }),
+    timeFmt: new Intl.DateTimeFormat(tag, {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }),
+    dateTimeFmt: new Intl.DateTimeFormat(tag, {
+      timeZone,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }),
+    dayKeyFmt: new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }),
+    relative: new Intl.RelativeTimeFormat(tag, { numeric: 'auto' }),
+    numberFmt: new Intl.NumberFormat(tag),
+    percentFmt: new Intl.NumberFormat(tag, {
+      style: 'percent',
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }),
+  };
+  formatBundleCache.set(key, bundle);
+  return bundle;
+}
+
 /**
  * Short zone name for the agency view: GST, GMT+1. It depends on the instant: Africa/Casablanca is
  * GMT+1 but GMT during Ramadan, so callers pass the moment they are labelling.
  */
 export function zoneLabel(timeZone: string, locale: Locale, at: Date = new Date()): string {
-  const part = new Intl.DateTimeFormat(intlOf(locale), { timeZone, timeZoneName: 'short' })
-    .formatToParts(at)
-    .find((p) => p.type === 'timeZoneName');
+  const key = `${intlOf(locale)}|${timeZone}`;
+  let fmt = zoneNameFmtCache.get(key);
+  if (!fmt) {
+    if (zoneNameFmtCache.size >= 64) zoneNameFmtCache.clear();
+    fmt = new Intl.DateTimeFormat(intlOf(locale), { timeZone, timeZoneName: 'short' });
+    zoneNameFmtCache.set(key, fmt);
+  }
+  const part = fmt.formatToParts(at).find((p) => p.type === 'timeZoneName');
   return part?.value ?? timeZone;
 }
 
@@ -35,47 +107,17 @@ export function createFormat(
   now: () => Date = () => new Date(),
 ) {
   const tag = intlOf(locale);
-  const dateFmt = new Intl.DateTimeFormat(tag, {
-    timeZone,
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  const shortDateFmt = new Intl.DateTimeFormat(tag, { timeZone, day: 'numeric', month: 'short' });
-  // A calendar day the api already bucketed in the project's zone: read and shown in UTC so no zone moves it.
-  const plainDayFmt = new Intl.DateTimeFormat(tag, {
-    timeZone: 'UTC',
-    day: 'numeric',
-    month: 'short',
-  });
-  const timeFmt = new Intl.DateTimeFormat(tag, {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  const dateTimeFmt = new Intl.DateTimeFormat(tag, {
-    timeZone,
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  const dayKeyFmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  const relative = new Intl.RelativeTimeFormat(tag, { numeric: 'auto' });
-  const numberFmt = new Intl.NumberFormat(tag);
-  const percentFmt = new Intl.NumberFormat(tag, {
-    style: 'percent',
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
+  const {
+    dateFmt,
+    shortDateFmt,
+    plainDayFmt,
+    timeFmt,
+    dateTimeFmt,
+    dayKeyFmt,
+    relative,
+    numberFmt,
+    percentFmt,
+  } = getBundle(tag, timeZone);
 
   // Whole days between two instants as calendar dates in the project's zone.
   const dayNumber = (d: Date) => {

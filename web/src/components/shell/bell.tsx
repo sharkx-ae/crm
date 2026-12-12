@@ -1,13 +1,11 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
-import {
-  type NotificationsResponse,
-  notificationsResponse,
-} from '../../contracts/notifications.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { NotificationsResponse } from '../../contracts/notifications.ts';
 import { markNotificationsRead } from '../../lib/actions/notifications.ts';
-import { useAutoRefresh } from '../../lib/use-auto-refresh.ts';
+import { SLOW_POLL_MS } from '../../lib/inbox/signal.ts';
+import { useEventsRefresh } from '../../lib/use-events-refresh.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Menu, MenuItem, MenuSeparator } from '../ui/menu.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
@@ -22,22 +20,39 @@ export function Bell({ projectId }: { projectId: string | null }) {
   const toast = useErrorToast();
   const [data, setData] = useState<NotificationsResponse | null>(null);
   const [shown, setShown] = useState(FIRST);
+  const markingRef = useRef(false);
+  const projectIdRef = useRef(projectId);
+  projectIdRef.current = projectId;
 
   const load = useCallback(() => {
-    const query = projectId ? `?projectId=${projectId}` : '';
-    void fetch(`/api/notifications${query}`, { headers: { accept: 'application/json' } })
+    const forProject = projectId;
+    const query = forProject ? `?projectId=${forProject}` : '';
+    const controller = new AbortController();
+    void fetch(`/api/notifications${query}`, {
+      headers: { accept: 'application/json' },
+      signal: controller.signal,
+    })
       .then(async (res) => {
         if (!res.ok) return;
-        const parsed = notificationsResponse.safeParse(await res.json());
-        if (parsed.success) setData(parsed.data);
+        if (projectIdRef.current !== forProject) return;
+        const json = (await res.json()) as NotificationsResponse;
+        if (json && Array.isArray(json.items)) setData(json);
       })
       .catch(() => undefined);
+    return () => controller.abort();
   }, [projectId]);
 
   useEffect(() => {
-    load();
+    return load();
   }, [load]);
-  useAutoRefresh({ intervalMs: 30_000, paused: false, onRefresh: load });
+  useEventsRefresh({
+    intervalMs: SLOW_POLL_MS,
+    paused: false,
+    acceptKinds: ['notification'],
+    onRefresh: () => {
+      load();
+    },
+  });
 
   const unread = data?.unread ?? 0;
 
@@ -103,10 +118,19 @@ export function Bell({ projectId }: { projectId: string | null }) {
       <MenuSeparator />
       <MenuItem
         onSelect={() => {
-          void markNotificationsRead({ projectId: projectId ?? undefined }).then((res) => {
-            if (!res.ok) toast(res.error);
-            else load();
-          });
+          if (markingRef.current) return;
+          markingRef.current = true;
+          void markNotificationsRead({ projectId: projectId ?? undefined })
+            .then((res) => {
+              if (!res.ok) toast(res.error);
+              else load();
+            })
+            .catch(() => {
+              toast({ code: 'INTERNAL' });
+            })
+            .finally(() => {
+              markingRef.current = false;
+            });
         }}
       >
         {t('markRead')}

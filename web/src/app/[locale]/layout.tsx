@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { ThemeProvider } from '../../components/shell/theme-provider.tsx';
 import { ToastProvider } from '../../components/ui/toast.tsx';
 import { pickModules } from '../../lib/i18n/merge.ts';
-import { CLIENT_MODULES } from '../../lib/i18n/request.ts';
+import { SHELL_MODULES } from '../../lib/i18n/request.ts';
 import { dirOf, routing } from '../../lib/i18n/routing.ts';
 import { parseTheme, THEME_COOKIE, themeAttr } from '../../lib/theme.ts';
 import '../globals.css';
@@ -33,7 +33,7 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  const messages = pickModules(await getMessages(), CLIENT_MODULES);
+  const messages = pickModules(await getMessages(), SHELL_MODULES);
   const dir = dirOf(locale);
   // The theme is the person's saved choice (cookie), dark until they pick light.
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);

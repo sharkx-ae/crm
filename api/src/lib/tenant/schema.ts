@@ -32,5 +32,8 @@ export const changeFeed = pgTable(
     refId: uuid('ref_id').notNull(),
     at: tstz('at').notNull().defaultNow(),
   },
-  (t) => [index('change_feed_project_idx').on(t.projectId, t.id)],
+  (t) => [
+    index('change_feed_project_idx').on(t.projectId, t.id),
+    index('change_feed_at_idx').on(t.at),
+  ],
 );

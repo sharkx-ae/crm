@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { Task, TasksResponse } from '../../contracts/tasks.ts';
@@ -17,7 +18,9 @@ import { Pagination } from '../ui/pagination.tsx';
 import { SortTh, Table, Td, Th } from '../ui/table.tsx';
 import { Tabs, TabsList, TabsPanel, TabsTrigger } from '../ui/tabs.tsx';
 import { EditTask } from './task-edit-button.tsx';
-import { TaskForm } from './task-form.tsx';
+
+const TaskForm = dynamic(() => import('./task-form.tsx').then((m) => m.TaskForm));
+
 import { useTaskOverlay } from './task-overlay.ts';
 import { MarkDone } from './task-row-action.tsx';
 

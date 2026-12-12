@@ -4,6 +4,8 @@ import { csvImportResponse, csvStageResponse, csvStartRequest } from '../../../c
 import { AppError } from '../../../lib/errors/index.ts';
 import { defineRoute } from '../../../lib/http/route.ts';
 import { enqueue as defaultEnqueue } from '../../../lib/queue/index.ts';
+import { hit, rateKey, rules } from '../../../lib/rate-limit/index.ts';
+import { withSystem } from '../../../lib/tenant/index.ts';
 import { beginCsv, readCsv, stageCsv } from './service.ts';
 
 const MAX_CSV = 5 * 1024 * 1024;
@@ -39,7 +41,15 @@ export const csvRoutes: FastifyPluginAsync<{ enqueue?: typeof defaultEnqueue }> 
         response: csvStageResponse,
         audit: 'one',
       },
-      async ({ params, body, session }) => stageCsv(session, params.projectId, body),
+      async ({ params, body, session }) => {
+        const limit = await withSystem(null, (tx) =>
+          hit(tx, rateKey('csv_import', session.userId), rules.csvImport),
+        );
+        if (!limit.allowed) {
+          throw new AppError('RATE_LIMITED', { retryAfterSec: limit.retryAfterSec });
+        }
+        return stageCsv(session, params.projectId, body);
+      },
     );
   });
 

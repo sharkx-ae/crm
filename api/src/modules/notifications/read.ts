@@ -10,7 +10,7 @@ type NotificationKind = z.infer<typeof notificationKind>;
 
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
-import { withTenant } from '../../lib/tenant/index.ts';
+import { emitChange, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
 import { contacts } from '../contacts/schema.ts';
@@ -126,7 +126,7 @@ export async function markNotificationsRead(
           kinds,
         ),
       )
-      .returning({ id: notifications.id });
+      .returning({ id: notifications.id, projectId: notifications.projectId });
     await audit(tx, {
       actor: actorOf(session),
       action: 'notification.read',
@@ -134,6 +134,13 @@ export async function markNotificationsRead(
       entity: 'notification',
       meta: { count: updated.length },
     });
+    // Wake other open tabs' Bell / useEventsRefresh pollers (one feed row per affected project).
+    const seen = new Set<string>();
+    for (const row of updated) {
+      if (seen.has(row.projectId)) continue;
+      seen.add(row.projectId);
+      await emitChange(tx, 'notification', row.projectId, session.userId);
+    }
     return { marked: updated.length };
   });
 }

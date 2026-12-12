@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Task } from '../../contracts/tasks.ts';
 import { completeTask } from '../../lib/actions/tasks.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
@@ -46,21 +46,28 @@ export function MarkDone({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const running = useRef(false);
 
   const run = async () => {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     onBusy?.(true);
-    const res = await completeTask({ projectId, id: taskId });
-    setBusy(false);
-    onBusy?.(false);
-    if (!res.ok) {
-      fail(res.error);
-      return;
+    try {
+      const res = await completeTask({ projectId, id: taskId });
+      if (!res.ok) {
+        fail(res.error);
+        return;
+      }
+      onDone?.(res.data);
+      setDone(true);
+      toast(tToast('done'));
+      router.refresh();
+    } finally {
+      running.current = false;
+      setBusy(false);
+      onBusy?.(false);
     }
-    onDone?.(res.data);
-    setDone(true);
-    toast(tToast('done'));
-    router.refresh();
   };
 
   if (done) return <DoneBadge />;
