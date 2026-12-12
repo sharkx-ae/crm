@@ -1,5 +1,5 @@
 # F16f · LinkedIn Lead Gen Forms go-live (app, Lead Sync access, first real lead)
-Owner: Alex for the platform steps (SHARKX Company Page super admin needed); the LinkedIn module is John's, so code changes go through him · Days 20–30 · Release none · Status: **code done on fixtures; app created on LinkedIn 2026-12-10, Page verification pending** · Tracker: F16.6 · Related: F9b, [platform setup PDF](../go-live/SHARKX-LinkedIn-platform-setup-2026-12-09.pdf)
+Owner: Alex for the platform steps (SHARKX Company Page super admin needed); the LinkedIn module is John's, so code changes go through him · Days 20–30 · Release none · Status: **code done on fixtures and reviewed (R-L); Lead Sync access granted (seen 2026-12-12); credentials set in Railway 2026-12-12 (deploy and card check pending)** · Tracker: F16.6 · Related: F9b, [platform setup PDF](../go-live/SHARKX-LinkedIn-platform-setup-2026-12-09.pdf)
 
 Go-live specs track the work **outside the code** (dashboards, approvals, real-account tests, release flags). The code for each connector is already built and fixture-verified under F3, F5, F6, F9 and F11. Step ids (B5, E1, G3, T1, LI2, S4 …) match `docs/meta-go-live-data.js`, the checklist that holds the day-by-day log. Nothing here holds a key, token, secret or account id; those live in the password manager and Railway.
 
@@ -11,19 +11,22 @@ LinkedIn grants Lead Sync access, a person who can read a client's Lead Gen Form
 - LI3 hardening (2026-12-09, code only, `release` stays `fixture`): ad id read from `associatedEntity.associatedCreative`; sign-in refuses a grant without `r_marketing_leadgen_automation` and stores nothing; scope sent as `%20`; a leads page with nothing new (paging ignored) is not called read, so the cursor stays; the hub card says "ends in N days" in the last 7 days and "sign-in has ended" after, both with Reconnect.
 - Setup guide written (PDF, 2026-12-09). Redirect `https://tech.sharkx.ae/api/oauth/linkedin/callback`. No webhook exists for this product.
 - `LINKEDIN_CLIENT_ID/SECRET` are optional in the env: unset, the card says "Awaiting access".
-- **2026-12-10, on LinkedIn:** Company Page checked; app SHARKX CRM created (standalone, tied to the SHARKX Page, privacy URL and logo set); redirect saved exactly once with no other entry; credentials stored in the password manager entry "SHARKX CRM LinkedIn production" (not yet set in Railway). The Products tab shows one lead product, Lead Sync API (Standard Tier), greyed out until the Page is verified. Scopes empty (expected). Token life 2 months. No webhook field anywhere. The Verify step was not done: the work login is not an admin of the Page.
+- **2026-12-10, on LinkedIn:** Company Page checked; app SHARKX CRM created (standalone, tied to the SHARKX Page, privacy URL and logo set); redirect saved exactly once with no other entry; credentials stored in the password manager entry "SHARKX CRM LinkedIn production" (not yet set in Railway). Token life 2 months. No webhook field anywhere.
+- **2026-12-10, Page verified (LI1).** The Page super admin is named and approved the Verify link. The app's Page link is confirmed.
+- **2026-12-10, Lead Sync form submitted.** LinkedIn accepted the Standard Tier access form and is reviewing it. The next email is from Microsoft Vetting Services to the business address. LinkedIn then checks the business and may ask for more documents. The decision arrives by email. No response time is promised.
+- **2026-12-12, Lead Sync access granted (LI2).** On the app's Products tab, Lead Sync API (Standard Tier) is listed under Added products. The Auth tab lists `r_marketing_leadgen_automation`, `r_ads`, `r_ads_leadgen_automation`, `r_organization_admin`, `r_events` and `r_liteprofile`; there is no `rw_ads`. The CRM asks for only `r_marketing_leadgen_automation r_ads` at sign-in (`SCOPES` in `api.ts`). The decision email itself has not been read by development: confirm it and file it with the password manager entry.
 
 ## Not done
 | Step | What | Depends on |
 |---|---|---|
-| LI1 | **Partly done 2026-12-10:** Page confirmed and app SHARKX CRM created. Still open: name the Page super admin. Also confirm the app's Page link opens linkedin.com/company/sharkxmarketing (the app card says Advertising Services, the public Page says Marketing Services) | SHARKX |
-| Verify | The Page super admin approves the Verify link (it expires: generate it only when they are ready). Products stay locked until then | LI1 |
+| LI1 | **Done 2026-12-10.** Page super admin named. App's Page link confirmed | SHARKX |
+| Verify | **Done 2026-12-10.** The Page super admin approved the Verify link | LI1 |
 | Redirect | **Done 2026-12-10** (once, https, no trailing slash, nothing on Railway) | LI1 |
-| LI2 | Request the **Lead Sync** product (not the Advertising API); scopes `r_marketing_leadgen_automation` and `r_ads` only; never `rw_ads`. **A rejected request cannot be re-sent on the same app**: send a screenshot of the form to development before submitting. Write down the submit date; no response time is promised. A registered legal entity may be asked for | LI1 |
+| LI2 | **Granted, seen 2026-12-12** (submitted 2026-12-10). Standard Tier. Scopes confirmed on the Auth tab, no `rw_ads`. Open: confirm the decision email and note its date | LinkedIn |
 | LI3 | **Done 2026-12-09** (see the table below). Docs read; polling confirmed as correct; no newer lead API replaces Lead Sync | Alex |
-| Secrets | Client ID and secret are already in "SHARKX CRM LinkedIn production" (2026-12-10). After approval: confirm both scopes are granted (and no `rw_ads`), then development sets them in Railway | Approval |
+| Secrets | Client ID and secret are already in "SHARKX CRM LinkedIn production" (2026-12-10). **Scopes confirmed 2026-12-12. Set on the production api and worker in Railway 2026-12-12 (reported by Vansh; development has not seen the dashboard).** `origin/main` already holds the LinkedIn code including R-L (d16452c). Still to check: both services redeployed from a commit at or after d16452c, and the hub card no longer says "Awaiting access" | Alex |
 | LI4 | Per client: ad account, a person whose role can read responses (Account Manager is safe; the exact narrower role is unconfirmed), live Lead Gen Form ads | Client |
-| LI5 | Connect a test ad account, pull a test lead, record sanitised fixtures | LI4 |
+| LI5 | Connect a test ad account, pull a test lead, record sanitised fixtures | Deploy check, then LI4 |
 | LI6 | One real lead end to end; set `release: 'live'` for linkedin | LI5 |
 | Reminder | Access lasts about 60 days and is not renewed in the background: a reconnect reminder (day 50) per client in the runbook; card prompts about 7 days before expiry | Alex |
 
@@ -75,8 +78,8 @@ Nits left: `listForms` reads one page (a client has a handful). The day count on
 Still ⚑, needs a real lead: the `submittedAtTimeRange` syntax when the page is empty, whether `start`/`count` are honoured, multiple-choice option text, a 401 whose body is a missing lead permission rather than a revoked token.
 
 ## Acceptance criteria
-- [ ] Lead Sync approved with the two read scopes.
-- [ ] Credentials stored; the card leaves "Awaiting access".
+- [x] Lead Sync approved with the two read scopes (seen 2026-12-12).
+- [ ] Credentials stored (done in Railway 2026-12-12); the card leaves "Awaiting access" (not yet checked).
 - [ ] A real response arrives within 15 minutes plus LinkedIn's delay and maps correctly.
 - [ ] Expiry prompt tested; reconnect works; fixtures re-recorded; release flag flipped.
 
