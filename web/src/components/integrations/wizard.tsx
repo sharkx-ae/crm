@@ -7,7 +7,6 @@ import type { FormSnippetResponse } from '../../contracts/forms.ts';
 import type { ConnectStep, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
 import type { MappingTarget } from '../../contracts/leads.ts';
 import type { WaNumber } from '../../contracts/whatsapp.ts';
-import type { ActionError } from '../../lib/action.ts';
 import {
   readCsvImport,
   rotateFormKey,
@@ -39,6 +38,7 @@ import {
   LeadSourceSelect,
   type MetaStage,
 } from './lead-source-steps.tsx';
+import { useIntegrationError } from './use-integration-error.ts';
 import { WhatsAppConnect } from './whatsapp-connect.tsx';
 import { WizardStages } from './wizard-stages.tsx';
 
@@ -47,45 +47,7 @@ const DONE_CLOSE_MS = 2500;
 
 type Meta = { appId: string; configId: string; graphVersion: string };
 
-/** The plain-words reasons a connect can be refused (api `details.reason`); anything else is the generic error toast. */
-const REASONS = new Set([
-  'platform_role',
-  'not_configured',
-  'denied',
-  'code_expired',
-  'page_role_missing',
-  'no_pages',
-  'subscribe_failed',
-  'form_taken',
-  'graph_unavailable',
-  'signin_expired',
-  'page_access_lost',
-  'invalid_customer',
-  'google_unavailable',
-  'advertiser_missing',
-  'tiktok_unavailable',
-  'leads_permission_missing',
-  'linkedin_account_missing',
-  'linkedin_permission_missing',
-  'linkedin_unavailable',
-  'snapchat_org_admin_missing',
-  'snapchat_unavailable',
-  'snapchat_webhook_taken',
-]);
-
-export function useIntegrationError() {
-  const generic = useErrorToast();
-  const { toast } = useToast();
-  const t = useTranslations('integrations');
-  return (error: ActionError) => {
-    const reason = error.details?.reason;
-    if (typeof reason === 'string' && REASONS.has(reason)) {
-      toast(t(`reason.${reason}`), { tone: 'error' });
-      return;
-    }
-    generic(error);
-  };
-}
+export { useIntegrationError };
 
 export function ConnectWizard({
   open,

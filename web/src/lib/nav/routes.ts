@@ -1,5 +1,6 @@
 import type { Role } from '../../contracts/common.ts';
-import { type Action, can, type Session } from '../../contracts/session.ts';
+import type { Action, Session } from '../../contracts/session.ts';
+import { can } from '../constants.ts';
 
 // The single route table (web plan §2.3). Pure, so the shell, the page guard and the tests share it.
 export type RouteKey =

@@ -21,32 +21,96 @@ import { type JobHandler, runJob } from './run-job.ts';
 export type Entry<N extends JobName> = {
   handler?: JobHandler<N>;
   tag?: (data: JobPayload<N>) => string;
+  /** Concurrent jobs on this worker for this queue (F15g-15). */
+  localConcurrency?: number;
+  /** Poll interval in seconds (higher on cron-only queues to cut idle DB QPS). */
+  pollingIntervalSeconds?: number;
 };
 export type Registry = { [N in JobName]: Entry<N> };
 
+// Keep the sum of localConcurrency at or under the worker DB_POOL_MAX default (16) so concurrent
+// jobs cannot exhaust the pool (F15g review). Cron sweeps stay at 1; IO-bound queues share the rest.
 export const registry: Registry = {
-  'webhook.process': { handler: webhookProcess, tag: webhookTag }, // one dispatcher: Lead Ads and Google (F5/F6), WhatsApp (F3b)
-  'wa.history.sync': { handler: waHistorySync, tag: waHistorySyncTag },
-  'meta.sweep': { handler: metaSweep, tag: metaSweepTag },
-  'conversion.send': { handler: conversionSend, tag: conversionTag }, // F11a: Meta; the Google sender is F11b
-  'conversion.sweep': { handler: conversionSweep, tag: conversionSweepTag }, // F11a, cron every minute
-  'integration.health': { handler: integrationHealth }, // F14a, cron every 5 minutes
-  'lead.poll': { handler: leadPoll, tag: leadPollTag }, // F9a: polls one connected integration (TikTok; LinkedIn in F9b)
-  'lead.poll.sweep': { handler: leadPollSweep, tag: leadPollSweepTag }, // F9a, cron every 15 minutes
+  'webhook.process': {
+    handler: webhookProcess,
+    tag: webhookTag,
+    localConcurrency: 2,
+    pollingIntervalSeconds: 2,
+  }, // one dispatcher: Lead Ads and Google (F5/F6), WhatsApp (F3b)
+  'wa.history.sync': {
+    handler: waHistorySync,
+    tag: waHistorySyncTag,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 5,
+  },
+  'meta.sweep': {
+    handler: metaSweep,
+    tag: metaSweepTag,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 30,
+  },
+  'conversion.send': {
+    handler: conversionSend,
+    tag: conversionTag,
+    localConcurrency: 2,
+    pollingIntervalSeconds: 2,
+  }, // F11a: Meta; the Google sender is F11b
+  'conversion.sweep': {
+    handler: conversionSweep,
+    tag: conversionSweepTag,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 30,
+  }, // F11a, cron every minute
+  'integration.health': {
+    handler: integrationHealth,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 30,
+  }, // F14a, cron every 5 minutes
+  'lead.poll': {
+    handler: leadPoll,
+    tag: leadPollTag,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 5,
+  }, // F9a: polls one connected integration (TikTok; LinkedIn in F9b)
+  'lead.poll.sweep': {
+    handler: leadPollSweep,
+    tag: leadPollSweepTag,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 60,
+  }, // F9a, cron every 15 minutes
   'automation.timer': {
     handler: (data) => processTimer(data).then(() => undefined),
     tag: (data) => data.kind,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 5,
   }, // F12
   'task.reminder': {
     handler: (data) => processReminder(data).then(() => undefined),
     tag: () => 'reminder',
+    localConcurrency: 1,
+    pollingIntervalSeconds: 5,
   }, // F8b
-  'email.send': { handler: emailSend, tag: emailTag },
-  'csv.import': { handler: csvImport, tag: () => 'csv' },
-  maintenance: { handler: maintenance },
+  'email.send': {
+    handler: emailSend,
+    tag: emailTag,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 2,
+  },
+  'csv.import': {
+    handler: csvImport,
+    tag: () => 'csv',
+    localConcurrency: 1,
+    pollingIntervalSeconds: 5,
+  },
+  maintenance: { handler: maintenance, localConcurrency: 1, pollingIntervalSeconds: 60 },
 };
 
-type Logger = { info(msg: string, data?: Record<string, unknown>): void };
+type Logger = {
+  info(msg: string, data?: Record<string, unknown>): void;
+  warn?(msg: string, data?: Record<string, unknown>): void;
+  error?(msg: string, data?: Record<string, unknown>): void;
+  debug?(msg: string, data?: Record<string, unknown>): void;
+};
 
 /** Creates every queue, attaches the handlers that exist and schedules their crons. Safe to run on every boot. */
 export async function registerQueues(
@@ -64,10 +128,18 @@ export async function registerQueues(
     if (!entry.handler) continue;
     await boss.work(
       name,
-      { includeMetadata: true, batchSize: 1, ...workOptions },
+      {
+        includeMetadata: true,
+        batchSize: 1,
+        ...(entry.localConcurrency ? { localConcurrency: entry.localConcurrency } : {}),
+        ...(entry.pollingIntervalSeconds
+          ? { pollingIntervalSeconds: entry.pollingIntervalSeconds }
+          : {}),
+        ...workOptions,
+      },
       runJob(name, entry.handler as JobHandler<JobName>, {
         tag: entry.tag as never,
-        log: logger(log),
+        log: wrapWorkerLogger(log),
       }),
     );
     if (cron) await boss.schedule(name, cron, {}, { tz: 'UTC' });
@@ -77,9 +149,9 @@ export async function registerQueues(
   return working;
 }
 
-const logger = (log: Logger) => ({
+export const wrapWorkerLogger = (log: Logger) => ({
   info: (m: string, d?: Record<string, unknown>) => log.info(m, d),
-  warn: (m: string, d?: Record<string, unknown>) => log.info(m, d),
-  error: (m: string, d?: Record<string, unknown>) => log.info(m, d),
-  debug: () => undefined,
+  warn: (m: string, d?: Record<string, unknown>) => (log.warn ?? log.info)(m, d),
+  error: (m: string, d?: Record<string, unknown>) => (log.error ?? log.info)(m, d),
+  debug: (m: string, d?: Record<string, unknown>) => log.debug?.(m, d),
 });

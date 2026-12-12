@@ -10,7 +10,7 @@ type NotificationKind = z.infer<typeof notificationKind>;
 
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
-import { withTenant } from '../../lib/tenant/index.ts';
+import { emitChange, withSystem, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
 import { contacts } from '../contacts/schema.ts';
@@ -112,7 +112,7 @@ export async function markNotificationsRead(
   projectId?: string,
 ): Promise<MarkNotificationsReadResponse> {
   assertProject(session, projectId);
-  return withTenant(session, async (tx) => {
+  const result = await withTenant(session, async (tx) => {
     const kinds =
       session.role === 'client' ? inArray(notifications.kind, [...CLIENT_KINDS]) : undefined;
     const updated = await tx
@@ -126,7 +126,7 @@ export async function markNotificationsRead(
           kinds,
         ),
       )
-      .returning({ id: notifications.id });
+      .returning({ id: notifications.id, projectId: notifications.projectId });
     await audit(tx, {
       actor: actorOf(session),
       action: 'notification.read',
@@ -134,6 +134,19 @@ export async function markNotificationsRead(
       entity: 'notification',
       meta: { count: updated.length },
     });
-    return { marked: updated.length };
+    const projects: string[] = [];
+    const seen = new Set<string>();
+    for (const row of updated) {
+      if (seen.has(row.projectId)) continue;
+      seen.add(row.projectId);
+      projects.push(row.projectId);
+    }
+    return { marked: updated.length, projects };
   });
+  // change_feed is staff-or-system write. A client still wakes their other tabs, so the feed row is written
+  // as the system for that project after the mark commits.
+  for (const id of result.projects) {
+    await withSystem(id, (tx) => emitChange(tx, 'notification', id, session.userId));
+  }
+  return { marked: result.marked };
 }

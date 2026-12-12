@@ -15,8 +15,8 @@ import { PageActions } from './page-actions.tsx';
 import { Skeleton } from './skeleton.tsx';
 
 describe('Icon', () => {
-  it('has the mockup set plus the sort arrows and the navigation glyphs, every one drawable', () => {
-    expect(ICON_NAMES).toHaveLength(55);
+  it('has the mockup set plus the sort arrows and the navigation and theme glyphs (sun, moon), every one drawable', () => {
+    expect(ICON_NAMES).toHaveLength(57);
     for (const name of ICON_NAMES) {
       const { container, unmount } = renderIntl(<Icon name={name} />);
       expect(container.querySelector('svg')?.childElementCount, name).toBeGreaterThan(0);
@@ -95,6 +95,23 @@ describe('Kpi', () => {
     expect(screen.getByText('12').classList.contains('text-role-accent')).toBe(false);
     expect(screen.getByText('3').classList.contains('text-role-accent')).toBe(true);
     expect(screen.getByText('New today')).toBeTruthy();
+  });
+
+  it('each tile has the coloured top line of the Leads cards: Blue, Violet, Rose in turn', () => {
+    const { container } = renderIntl(
+      <KpiStrip>
+        <Kpi label="A" value={1} />
+        <Kpi label="B" value={2} />
+        <Kpi label="C" value={3} />
+      </KpiStrip>,
+    );
+    const tiles = [...(container.firstElementChild?.children ?? [])];
+    expect(tiles).toHaveLength(3);
+    for (const t of tiles) {
+      expect(t.className).toContain('border-t-yan-blue');
+      expect(t.className).toContain('nth-[3n+2]:border-t-yan-violet');
+      expect(t.className).toContain('nth-[3n]:border-t-yan-rose');
+    }
   });
 
   it('drops everything past the sixth tile at runtime (backstop for what the type cannot see)', () => {

@@ -44,7 +44,7 @@ export async function getInboxThread(
   raw: { before?: string; limit?: number },
 ): Promise<InboxThreadPage> {
   const q = inboxMessagesQuery.parse(raw);
-  if (q.before) await charge(session.userId, rules.inboxPage, 'inbox-page');
+  await charge(session.userId, rules.inboxPage, 'inbox-page');
   const cursor = q.before ? decodeCursor(q.before) : null;
   const messageFilters: SQL[] = [sql`m.conversation_id = ${conversationId}::uuid`];
   if (cursor) {

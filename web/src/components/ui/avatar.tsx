@@ -5,7 +5,7 @@ export type AvatarTone = 'ink' | 'red' | 'soft';
 
 const TONE: Record<AvatarTone, string> = {
   ink: 'bg-yan-indigo text-white',
-  red: 'bg-role-accent text-role-on-accent',
+  red: 'bg-role-accent text-role-on-fill',
   soft: 'bg-role-accent-soft text-role-ink',
 };
 // Circle = a person (34px, 26px small). Square = a client (28px with 8px radius, 22px small).

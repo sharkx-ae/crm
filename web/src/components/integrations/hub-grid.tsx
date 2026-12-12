@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HealthState } from '../../contracts/common.ts';
@@ -15,10 +16,14 @@ import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
 import { useToast } from '../ui/toast.tsx';
-import { DisconnectDialog } from './disconnect-dialog.tsx';
 import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
+import { useIntegrationError } from './use-integration-error.ts';
 import { WaNumberList } from './wa-number-list.tsx';
-import { ConnectWizard, useIntegrationError } from './wizard.tsx';
+
+const DisconnectDialog = dynamic(() =>
+  import('./disconnect-dialog.tsx').then((m) => m.DisconnectDialog),
+);
+const ConnectWizard = dynamic(() => import('./wizard.tsx').then((m) => m.ConnectWizard));
 
 const HEALTH: Record<HealthState, ChipTone> = {
   connected: 'ok',
@@ -151,7 +156,9 @@ export function HubGrid({
     if (!error || shownError.current === error) return;
     shownError.current = error; // once per arriving url, whatever re-renders follow
     note(t.has(`reason.${error}`) ? t(`reason.${error}`) : t('source.failed'), { tone: 'error' });
-  }, [error, note, t]);
+    // Then clean the address, so a reload, the Back button or a link to this screen does not bring the error back.
+    router.replace(pathname);
+  }, [error, note, t, router, pathname]);
   const ordered = useMemo(
     () => [...cards].sort((a, b) => rank(a.platform) - rank(b.platform)),
     [cards],

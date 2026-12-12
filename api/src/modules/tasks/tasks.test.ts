@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { rawClient, seedProject, type SeededProject } from '../../../tests/helpers/db.ts';
+import { rawClient, type SeededProject, seedProject } from '../../../tests/helpers/db.ts';
 import { asSession, buildTestApp, seedUser, signIn } from '../../../tests/helpers/http.ts';
 import type { Task } from '../../contracts/tasks.ts';
 import { getPool } from '../../db/index.ts';
@@ -113,6 +113,20 @@ describe('tasks API', () => {
     expect(body.tasks.find((x) => x.id === t.id)).toMatchObject({ assigneeName: 'Test User' });
     expect(body.assignees.map((a) => a.id)).toContain(managerId);
     expect(body.assignees.map((a) => a.id)).not.toContain(p.clientId);
+  });
+
+  it('a task just created is on top of the list, even when its due date is the latest (and in the lead drawer)', async () => {
+    const early = await create({ title: 'Earlier, due soon', due: '2030-01-01T09:30' });
+    const late = await create({ title: 'Newest, due last', due: '2031-06-01T09:30' });
+    const open = (await call('GET', url())).json() as { tasks: Task[] };
+    const ids = open.tasks.map((x) => x.id);
+    expect(ids.indexOf(late.id)).toBe(0);
+    expect(ids.indexOf(late.id)).toBeLessThan(ids.indexOf(early.id));
+    const detail = (await call('GET', `/leads/${p.leadId}?projectId=${p.projectId}`)).json() as {
+      tasks: Task[];
+    };
+    const open1 = detail.tasks.filter((x) => !x.doneAt);
+    expect(open1[0]?.id).toBe(late.id);
   });
 
   it('can create without a lead (from the Tasks list)', async () => {

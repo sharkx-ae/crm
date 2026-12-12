@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { AssignLeadRequest, StaffLeadRow } from '../../contracts/leads.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
@@ -43,14 +43,14 @@ async function chooseNextManager(tx: Tx, projectId: string): Promise<string | nu
 
 /**
  * The next active manager, and the cursor moves to them. Nobody active: the cursor stays.
- * Locks the client row first. Two leads arriving together must not both read the same cursor.
+ * Serializes cursor updates via a dedicated round-robin advisory lock (consistent lock order: leads -> rr -> projects).
  */
 export async function nextManager(tx: Tx, projectId: string): Promise<string | null> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`rr:${projectId}`}, 0))`);
   const [project] = await tx
     .select({ id: projects.id })
     .from(projects)
-    .where(eq(projects.id, projectId))
-    .for('update');
+    .where(eq(projects.id, projectId));
   if (!project) return null;
   const next = await peekNextManager(tx, projectId);
   if (!next) return null;

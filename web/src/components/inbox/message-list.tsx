@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import { groupByDay } from '../../lib/inbox/thread-days.ts';
 import { useProject } from '../shell/project-context.tsx';
@@ -41,7 +41,7 @@ export function MessageList({
   const loadEarlierRef = useRef(onLoadEarlier);
   loadEarlierRef.current = onLoadEarlier;
 
-  const groups = groupByDay(messages, timezone);
+  const groups = useMemo(() => groupByDay(messages, timezone), [messages, timezone]);
 
   // Scroll anchoring when older pages prepend.
   useEffect(() => {

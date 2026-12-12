@@ -1,13 +1,14 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { memo } from 'react';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import { cx } from '../../lib/cx.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { UserText } from '../ui/bidi.tsx';
 import { MediaPlaceholder } from './media-placeholder.tsx';
 
-export function MessageBubble({ message }: { message: WaChatMessage }) {
+export const MessageBubble = memo(function MessageBubble({ message }: { message: WaChatMessage }) {
   const t = useTranslations('inbox.thread');
   const format = useProjectFormat();
   const outgoing = message.direction === 'out';
@@ -36,4 +37,4 @@ export function MessageBubble({ message }: { message: WaChatMessage }) {
       </small>
     </div>
   );
-}
+});

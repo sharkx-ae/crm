@@ -39,7 +39,7 @@ export function LeadFilters({ withStatus }: { withStatus: boolean }) {
   };
 
   return (
-    <search aria-label={t('label')} className="flex flex-wrap items-end gap-3">
+    <search aria-label={t('label')} className="flex flex-wrap items-end gap-2 rail:gap-3">
       <div className="flex flex-col gap-1 text-label text-role-ink-muted">
         <span aria-hidden="true">{t('from')}</span>
         <Input

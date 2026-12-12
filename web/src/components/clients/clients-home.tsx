@@ -32,7 +32,7 @@ export async function ClientsHome({
   const { totals, rows } = data;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 rail:gap-4">
       <KpiStrip>
         <Kpi label={t('kpi.newToday')} value={totals.newToday} />
         <Kpi label={t('kpi.unreplied')} value={totals.unreplied} />

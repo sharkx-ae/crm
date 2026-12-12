@@ -1,6 +1,6 @@
 // RFC 4180 CSV for the leads export (F4b S4). Cells that a spreadsheet would treat as a formula get a leading quote.
 
-const FORMULA = /^[=+\-@\t\r]/;
+const FORMULA = /^[=+\-@\t\r|\uFF1D]/;
 // A phone in E.164 starts with + but is not a formula: guarding it would show the apostrophe in the Phone column.
 const E164 = /^\+[1-9]\d{6,14}$/;
 
@@ -54,15 +54,8 @@ export function receivedIso(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }
 
-/**
- * Header `Name, Phone, Email, Source, Campaign, Status, Reason, [Owner,] Received`.
- * A client export has no Owner column. Labels come from `leads.export.columns`.
- */
-export function leadsCsv(
-  labels: LeadCsvLabels,
-  rows: readonly LeadCsvRow[],
-  staff: boolean,
-): string {
+/** Header row for the leads CSV export (with CRLF). */
+export function leadsCsvHeader(labels: LeadCsvLabels, staff: boolean): string {
   const header = [
     labels.name,
     labels.phone,
@@ -74,6 +67,12 @@ export function leadsCsv(
     ...(staff ? [labels.owner] : []),
     labels.received,
   ];
+  return toCsv([header]);
+}
+
+/** Encodes a chunk of lead rows as RFC 4180 CSV lines (empty string if `rows` is empty). */
+export function leadsCsvChunk(rows: readonly LeadCsvRow[], staff: boolean): string {
+  if (rows.length === 0) return '';
   const body = rows.map((row) => [
     cell(row.name),
     cell(row.phone),
@@ -85,7 +84,19 @@ export function leadsCsv(
     ...(staff ? [cell(row.ownerName)] : []),
     receivedIso(row.receivedAt),
   ]);
-  return toCsv([header, ...body]);
+  return toCsv(body);
+}
+
+/**
+ * Header `Name, Phone, Email, Source, Campaign, Status, Reason, [Owner,] Received`.
+ * A client export has no Owner column. Labels come from `leads.export.columns`.
+ */
+export function leadsCsv(
+  labels: LeadCsvLabels,
+  rows: readonly LeadCsvRow[],
+  staff: boolean,
+): string {
+  return leadsCsvHeader(labels, staff) + leadsCsvChunk(rows, staff);
 }
 
 /** The short text a failed export shows. `too_many` is the "narrow the filter" line; other codes use `errors.<code>`. */

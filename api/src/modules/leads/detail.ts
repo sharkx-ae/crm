@@ -5,10 +5,10 @@ import type { ResolvedSession } from '../../lib/http/route.ts';
 import { type Tx, withTenant } from '../../lib/tenant/index.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
+import { assigneeChoices, leadTasks } from '../tasks/index.ts';
 import { waConversations, waMessages } from '../whatsapp/schema.ts';
 import { assertCan } from './access.ts';
 import { leadContactJoin, leadOwnerJoin, leadRowColumns, projectLead } from './projection.ts';
-import { assigneeChoices, leadTasks } from '../tasks/index.ts';
 import { qualificationOf } from './qualification.ts';
 import { leadEvents, leads } from './schema.ts';
 

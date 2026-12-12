@@ -1,5 +1,6 @@
 import { setRequestLocale } from 'next-intl/server';
 import { z } from 'zod';
+import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { LeadsWorkspace } from '../../../../../../components/leads/leads-workspace.tsx';
 import { getLead, getLeads } from '../../../../../../lib/data/leads.ts';
 import { parseLeadFilters } from '../../../../../../lib/leads-url.ts';
@@ -36,17 +37,19 @@ export default async function LeadsPage({
   const data = pageClamped && first.total > 0 ? await getLeads(projectId, filters) : first;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <LeadsWorkspace
-        me={me}
-        projectId={projectId}
-        data={data}
-        filters={filters}
-        detail={detail}
-        leadId={leadId}
-        leadMissing={Boolean(leadId) && detail === null}
-        pageClamped={pageClamped}
-      />
-    </div>
+    <ScopedMessages modules={['leads', 'tasks', 'pipeline', 'qualification']}>
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <LeadsWorkspace
+          me={me}
+          projectId={projectId}
+          data={data}
+          filters={filters}
+          detail={detail}
+          leadId={leadId}
+          leadMissing={Boolean(leadId) && detail === null}
+          pageClamped={pageClamped}
+        />
+      </div>
+    </ScopedMessages>
   );
 }

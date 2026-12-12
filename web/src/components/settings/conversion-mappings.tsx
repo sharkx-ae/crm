@@ -2,12 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
-import {
-  type ConversionMappingRow,
-  googleConversionActionId,
-  metaEventName,
-} from '../../contracts/conversion.ts';
+import type { ConversionMappingRow } from '../../contracts/conversion.ts';
 import { saveConversionMapping } from '../../lib/actions/conversion.ts';
+import { isGoogleConversionActionId, isMetaEventName } from '../../lib/constants.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
@@ -58,10 +55,8 @@ export function ConversionMappings({
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const found = rows.map<Errors>((r) => ({
-      ...(r.metaEvent.trim() && !metaEventName.safeParse(r.metaEvent).success
-        ? { meta: true as const }
-        : {}),
-      ...(r.googleEvent.trim() && !googleConversionActionId.safeParse(r.googleEvent.trim()).success
+      ...(r.metaEvent.trim() && !isMetaEventName(r.metaEvent) ? { meta: true as const } : {}),
+      ...(r.googleEvent.trim() && !isGoogleConversionActionId(r.googleEvent.trim())
         ? { google: true as const }
         : {}),
     }));

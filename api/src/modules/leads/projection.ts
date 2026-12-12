@@ -55,6 +55,36 @@ export const leadRowColumns = {
   email: contacts.email,
   ownerName: users.name,
 };
+
+/** Export-only projection: omits unused `leads.answers` JSONB, `ownerId`, and `stageId`. */
+export const leadExportColumns = {
+  id: leads.id,
+  source: leads.source,
+  campaign: leads.campaign,
+  status: leads.status,
+  reason: leads.reason,
+  createdAt: leads.createdAt,
+  isTest: leads.isTest,
+  name: contacts.name,
+  phoneE164: contacts.phoneE164,
+  email: contacts.email,
+  ownerName: users.name,
+};
+
+export type LeadExportRecord = Pick<
+  LeadRow,
+  | 'id'
+  | 'source'
+  | 'campaign'
+  | 'status'
+  | 'reason'
+  | 'createdAt'
+  | 'isTest'
+  | 'name'
+  | 'phoneE164'
+  | 'email'
+  | 'ownerName'
+>;
 export const leadContactJoin = eq(contacts.id, leads.contactId);
 export const leadOwnerJoin = eq(users.id, leads.ownerId);
 
@@ -179,10 +209,13 @@ export function projectLead(
 }
 
 /** Export rows (F10b): the same columns as the screen, without the owner for a client; test leads never appear. */
-export function projectLeadExport(session: { role: Role }, rows: LeadRow[]): LeadExportRows {
+export function projectLeadExport(
+  session: { role: Role },
+  rows: LeadExportRecord[],
+): LeadExportRows {
   const view = leadViewFor(session);
   const real = rows.filter((r) => !r.isTest);
-  const cells = (r: LeadRow) => ({
+  const cells = (r: LeadExportRecord) => ({
     name: r.name,
     phone: r.phoneE164,
     email: r.email,

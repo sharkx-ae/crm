@@ -11,21 +11,23 @@ describe('GET /health', () => {
     await getPool().end();
   });
 
-  it('reports db, queue, integrations and last webhook as the contract says', async () => {
+  it('reports db and queue in O(1) with cache-control: no-store', async () => {
     const app = await buildApp(env);
     const res = await app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
     const body = healthResponse.parse(res.json());
     expect(body).toMatchObject({
       status: 'ok',
       service: 'api',
-      checks: { db: 'ok', queue: 'ok' },
+      checks: { db: 'ok', queue: 'ok', integrations: {} },
+      lastWebhookAt: null,
     });
-    for (const state of Object.values(body.checks.integrations)) {
-      expect(['connected', 'needs_attention', 'broken']).toContain(state);
-    }
-    if (body.lastWebhookAt) expect(body.lastWebhookAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(body.version).toBeTruthy();
+    // F15e-10 / R1-10: public health must not expose commit or appEnv
+    const raw = res.json() as Record<string, unknown>;
+    expect(raw.commit).toBeUndefined();
+    expect(raw.appEnv).toBeUndefined();
     await app.close();
   });
 });

@@ -47,7 +47,9 @@ describe('globals.css tokens', () => {
   });
 
   it('is dark by default: the root carries the dark theme, nothing forces light', () => {
-    expect(layout).toMatch(/<html[^>]*data-theme="yan-dark"/);
+    // dark until the person picks light: the layout reads the saved choice and falls back to the default (lib/theme.ts)
+    expect(layout).toMatch(/<html[^>]*data-theme={themeAttr\(theme\)}/);
+    expect(layout).toContain('parseTheme(');
     expect(theme).toMatch(/\[data-theme="yan-dark"\]\s*\{\s*color-scheme:\s*dark;/);
     expect(css).not.toMatch(/light-dark\(/);
     expect(css).not.toMatch(/color-scheme:\s*light/);

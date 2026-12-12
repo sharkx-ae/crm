@@ -121,7 +121,8 @@ export async function listAutomationRules(
       .select()
       .from(automationRules)
       .where(eq(automationRules.projectId, projectId))
-      .orderBy(asc(automationRules.createdAt), asc(automationRules.id));
+      .orderBy(asc(automationRules.createdAt), asc(automationRules.id))
+      .limit(200);
     return { rules: rows.map(toRule) };
   });
 }

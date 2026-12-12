@@ -1,5 +1,3 @@
-'use client';
-
 import { useTranslations } from 'next-intl';
 
 /** Visually hidden live region for newly appended messages (not the scroll box). */

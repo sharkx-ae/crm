@@ -96,7 +96,7 @@ describe('sign in', () => {
     });
   });
 
-  it('keeps a lifetime when TikTok sends one (⚑1), else no expiry', async () => {
+  it('keeps a lifetime when TikTok sends one, else no expiry', async () => {
     const body = fixture<{ data: Record<string, unknown> }>('oauth-token');
     body.data.expires_in = 86_400;
     stub({ [PATHS.token]: () => json(200, body) });
@@ -191,13 +191,14 @@ describe('leads', () => {
       },
       [PATHS.leadTaskDownload]: () => csv(leadCsv),
     });
-    const leads = await downloadLeads(
+    const file = await downloadLeads(
       TOKEN,
       '7100000000000000001',
       '7200000000000000001',
       { from: new Date('2026-11-30T00:00:00Z'), to: new Date('2026-12-02T00:00:00Z') },
       { sleep: noSleep },
     );
+    const leads = file.leads;
     // The 2020 row in the file is outside the window. The sample has no is_test column.
     expect(leads.map((l) => [l.id, l.isTest, l.campaignName])).toEqual([
       ['7300000000000000001', false, 'Botox Nov'],
@@ -235,17 +236,70 @@ describe('leads', () => {
           ].join('\n'),
         ),
     });
-    const leads = await downloadLeads(
+    const file = await downloadLeads(
       TOKEN,
       'a',
       'f',
       { from: new Date('2026-11-30T00:00:00Z'), to: new Date('2026-12-02T00:00:00Z') },
       { sleep: noSleep },
     );
-    expect(leads[0]?.fields).toEqual([{ name: 'Address', type: null, value: 'Dubai, UAE' }]);
+    expect(file.leads[0]?.fields).toEqual([{ name: 'Address', type: null, value: 'Dubai, UAE' }]);
   });
 
-  it('a zip download is unavailable and is not read as leads', async () => {
+  const csvHeader =
+    'lead id,created_time,ad_id,ad_name,adgroup_id,adgroup_name,campaign_id,campaign_name,form_id,form_name,Address';
+  const csvLead = (id: string, address: string) =>
+    `${id},2026-12-01 12:00:00(UTC+00:00),1,,0,,2,Camp,3,Form,${address}`;
+  const readCsv = (text: string) => {
+    stub({
+      [PATHS.leadTask]: () => json(200, fixture('lead-task-status')),
+      [PATHS.leadTaskDownload]: () => csv(text),
+    });
+    return downloadLeads(
+      TOKEN,
+      'a',
+      'f',
+      { from: new Date('2026-11-30T00:00:00Z'), to: new Date('2026-12-02T00:00:00Z') },
+      { sleep: noSleep },
+    );
+  };
+
+  it('an unclosed quote rejects the whole file: nothing is returned, and the error retries', async () => {
+    const text = [csvHeader, csvLead('1', 'Dubai'), csvLead('2', '"open')].join('\n');
+    const err = await readCsv(text).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(TiktokError);
+    expect((err as TiktokError).kind).toBe('unavailable');
+    expect(isTransient(err)).toBe(true);
+  });
+
+  it('a row with too many cells is dropped and not split on the comma', async () => {
+    const file = await readCsv([csvHeader, csvLead('1', 'Dubai, UAE')].join('\n'));
+    expect(file).toMatchObject({ zip: false, droppedRows: 1, leads: [] });
+  });
+
+  it('a row with too few cells is dropped', async () => {
+    const short = '9,2026-12-01 12:00:00(UTC+00:00),1';
+    const file = await readCsv([csvHeader, short].join('\n'));
+    expect(file).toMatchObject({ zip: false, droppedRows: 1, leads: [] });
+  });
+
+  it('a bad row between two good rows drops only the bad row', async () => {
+    const text = [
+      csvHeader,
+      csvLead('1', 'Dubai'),
+      csvLead('2', 'Dubai, UAE'),
+      csvLead('3', 'Abu Dhabi'),
+    ].join('\n');
+    const file = await readCsv(text);
+    expect(file.droppedRows).toBe(1);
+    expect(file.leads.map((l) => l.id)).toEqual(['1', '3']);
+    expect(file.leads[0]?.fields).toEqual([{ name: 'Address', type: null, value: 'Dubai' }]);
+  });
+
+  it('a zip is not downloaded and is not an error, so the caller can continue', async () => {
     let n = 0;
     const seen = stub({
       [PATHS.leadTask]: () => {
@@ -259,10 +313,14 @@ describe('leads', () => {
       },
       [PATHS.leadTaskDownload]: () => csv(leadCsv),
     });
-    const out = await kindOf(
-      downloadLeads(TOKEN, 'a', 'f', { from: new Date(), to: new Date() }, { sleep: noSleep }),
+    const file = await downloadLeads(
+      TOKEN,
+      'a',
+      'f',
+      { from: new Date(), to: new Date() },
+      { sleep: noSleep },
     );
-    expect(out.kind).toBe('unavailable');
+    expect(file).toEqual({ zip: true, leads: [], droppedRows: 0 });
     expect(seen.some((s) => s.path === PATHS.leadTaskDownload)).toBe(false);
   });
 

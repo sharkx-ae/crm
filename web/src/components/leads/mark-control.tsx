@@ -127,7 +127,10 @@ export function MarkControl({
                 RING,
                 on
                   ? ON[s]
-                  : cx('hover:bg-role-hover', s === 'new' ? 'text-role-ink-muted' : 'text-role-ink'),
+                  : cx(
+                      'hover:bg-role-hover',
+                      s === 'new' ? 'text-role-ink-muted' : 'text-role-ink',
+                    ),
                 pending && 'opacity-60',
               )}
             >

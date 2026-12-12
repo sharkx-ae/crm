@@ -4,6 +4,8 @@ import { oauthCompleteRequest, oauthCompleteResponse } from '../contracts/hub.ts
 import type { ApiEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors/index.ts';
 import { defineRoute } from '../lib/http/route.ts';
+import { hit, rateKey, rules } from '../lib/rate-limit/index.ts';
+import { withSystem } from '../lib/tenant/index.ts';
 import { connectConfigOf } from '../modules/integrations/connect/config.ts';
 import { adapterByPlatform, oauthPlatforms } from '../modules/integrations/hub/registry.ts';
 
@@ -29,6 +31,12 @@ export const oauthRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { en
       audit: 'none',
     },
     async ({ params: p, body, session, req }) => {
+      const limit = await withSystem(null, (tx) =>
+        hit(tx, rateKey('oauth_complete', session.userId), rules.oauthComplete),
+      );
+      if (!limit.allowed) {
+        throw new AppError('RATE_LIMITED', { retryAfterSec: limit.retryAfterSec });
+      }
       const log = { warn: (o: Record<string, unknown>, m: string) => req.log.warn(o, m) };
       const oauth = adapterByPlatform.get(p.platform)?.oauth;
       if (!oauth) throw new AppError('NOT_FOUND');

@@ -10,11 +10,15 @@ export type Rule = { limit: number; windowSec: number };
 export const rules = {
   /** Failures, checked before verify. Two keys: the account (email) and the address (email + ip). */
   login: { limit: 5, windowSec: 15 * 60 },
+  /** IP-only login cap across all emails to stop credential stuffing (F15g-10). */
+  loginIp: { limit: 25, windowSec: 15 * 60 },
   /** Every code issued: login, invite accept, resend. Key: user. */
   codeSend: { limit: 3, windowSec: 10 * 60 },
   /** Every reset request, whether the account exists or not. Key: email. */
   reset: { limit: 3, windowSec: 60 * 60 },
-  /** Reset confirm and invite accept. Every attempt counts, including a bad token. Key: ip. */
+  /** IP-only reset request cap across all emails (F15g-10). */
+  resetIp: { limit: 15, windowSec: 60 * 60 },
+  /** Reset confirm and invite accept/inspect. Every attempt counts, including a bad token. Key: ip. */
   tokenUse: { limit: 10, windowSec: 15 * 60 },
   /** Alert emails: one per fingerprint per hour. */
   alert: { limit: 1, windowSec: 60 * 60 },
@@ -24,7 +28,7 @@ export const rules = {
   formKey: { limit: 60, windowSec: 60 },
   /** Inbox summary, once per poll. Key: the user. */
   inboxPoll: { limit: 60, windowSec: 60 },
-  /** Older chat or message pages. Key: the user. */
+  /** Chat or message pages. Key: the user. */
   inboxPage: { limit: 120, windowSec: 60 },
   /** Chat search. Key: the user. */
   inboxSearch: { limit: 30, windowSec: 60 },
@@ -32,6 +36,15 @@ export const rules = {
   inboxRead: { limit: 120, windowSec: 60 },
   /** Internal lead notes (staff write). Key: the user. */
   leadNote: { limit: 30, windowSec: 60 },
+  /** User invites (F15e-09 / R1-09): per actor and per target email. */
+  inviteActor: { limit: 20, windowSec: 60 * 60 },
+  inviteTarget: { limit: 5, windowSec: 60 * 60 },
+  /** Expensive authenticated routes (F15g-14). Key: the user. */
+  csvImport: { limit: 20, windowSec: 60 * 60 },
+  leadsExport: { limit: 20, windowSec: 15 * 60 },
+  reports: { limit: 60, windowSec: 60 },
+  events: { limit: 120, windowSec: 60 },
+  oauthComplete: { limit: 20, windowSec: 15 * 60 },
 } as const satisfies Record<string, Rule>;
 
 export type RateResult = {

@@ -2,8 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
-import { type CreateProjectRequest, projectCity } from '../../contracts/projects.ts';
+import type { CreateProjectRequest } from '../../contracts/projects.ts';
 import { createProject } from '../../lib/actions/projects.ts';
+import { PROJECT_CITIES } from '../../lib/constants.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
 import { Button } from '../ui/button.tsx';
 import { Field } from '../ui/field.tsx';
@@ -96,7 +97,7 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
               <Select
                 value={form.city}
                 onValueChange={set('city')}
-                options={projectCity.options.map((c) => ({ value: c, label: tCity(c) }))}
+                options={PROJECT_CITIES.map((c) => ({ value: c, label: tCity(c) }))}
               />
             </Field>
             <Field label={t('industry')}>

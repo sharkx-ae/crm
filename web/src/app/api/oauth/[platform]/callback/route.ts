@@ -16,7 +16,12 @@ export async function GET(
   context: { params: Promise<{ platform: string }> },
 ): Promise<NextResponse> {
   const base = getWebEnv().APP_URL;
-  const go = (path: string) => NextResponse.redirect(new URL(path, base));
+  const go = (path: string) => {
+    const res = NextResponse.redirect(new URL(path, base));
+    res.headers.set('cache-control', 'private, no-store');
+    res.headers.set('referrer-policy', 'no-referrer');
+    return res;
+  };
   const platform = oauthPlatform((await context.params).platform);
   if (!platform) return go('/clients?error=denied');
 

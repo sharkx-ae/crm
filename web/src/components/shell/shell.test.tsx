@@ -10,6 +10,7 @@ import { renderIntl } from '../../test/render.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { AppShell } from './app-shell.tsx';
 import type { ShellMe } from './shell-context.tsx';
+import { ThemeProvider } from './theme-provider.tsx';
 
 type SaveResult = { ok: true } | { ok: false; error: { code: string } };
 const nav = vi.hoisted(() => ({ pathname: '/clients', replace: vi.fn() }));
@@ -73,6 +74,35 @@ beforeEach(() => {
 });
 
 describe('AppShell', () => {
+  it('the theme button sits before the bell and switches dark and light, saving the choice', async () => {
+    document.cookie = 'yan_theme=; max-age=0; path=/';
+    document.documentElement.dataset.theme = 'yan-dark';
+    renderIntl(
+      <ThemeProvider initial="dark">
+        <ToastProvider>
+          <AppShell me={SUPER} options={OPTIONS}>
+            <p>page body</p>
+          </AppShell>
+        </ToastProvider>
+      </ThemeProvider>,
+      { extra: { errors } },
+    );
+    const header = screen.getByRole('banner');
+    const toLight = within(header).getByRole('button', { name: 'Switch to light theme' });
+    const bell = within(header).getByRole('button', { name: /notifications/i });
+    // DOCUMENT_POSITION_FOLLOWING (4): the bell comes after the theme button
+    expect(toLight.compareDocumentPosition(bell) & 4).toBe(4);
+
+    await userEvent.click(toLight);
+    expect(document.documentElement.dataset.theme).toBe('yan-light');
+    expect(document.cookie).toContain('yan_theme=light');
+    const toDark = within(header).getByRole('button', { name: 'Switch to dark theme' });
+
+    await userEvent.click(toDark);
+    expect(document.documentElement.dataset.theme).toBe('yan-dark');
+    expect(document.cookie).toContain('yan_theme=dark');
+  });
+
   it('super admin in the agency: the ready agency items, the current one marked', () => {
     renderShell(SUPER);
     expect(railLinks()).toEqual(['Clients', 'Connections', 'Team', 'Audit log']);

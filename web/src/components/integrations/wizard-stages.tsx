@@ -1,5 +1,3 @@
-'use client';
-
 import { useTranslations } from 'next-intl';
 import { cx } from '../../lib/cx.ts';
 import { Icon } from '../ui/icons.tsx';

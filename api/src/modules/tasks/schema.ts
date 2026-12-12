@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, pk, tstz } from '../../db/schema/columns.ts';
 import { projectRef } from '../../db/schema/refs.ts';
@@ -19,5 +20,9 @@ export const tasks = pgTable(
   (t) => [
     index('tasks_assignee_due_idx').on(t.assigneeId, t.dueAt),
     index('tasks_project_idx').on(t.projectId),
+    index('tasks_project_lead_idx').on(t.projectId, t.leadId),
+    index('tasks_project_open_due_idx')
+      .on(t.projectId, t.dueAt, t.id)
+      .where(sql`${t.doneAt} is null`),
   ],
 );

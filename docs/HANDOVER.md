@@ -86,3 +86,32 @@ Create the new value first, with a new key id (`k2:`, not another `k1:`). Set `T
 ### Restore a backup
 
 Follow [BACKUP-RESTORE.md](BACKUP-RESTORE.md). Production restores happen in Railway, into a new database, and are checked with the smoke list in [STAGING.md](STAGING.md) before any switch. The local drill (`node scripts/backup-drill.mjs`) is the rehearsal: it proved two clients, two leads, and that client A sees only one of those leads after the restore.
+
+### Incident response checklist
+
+1. **Contain the account or integration (within 15 minutes):**
+   - **Compromised user or client user:** Open Team (for a manager) or Client → Settings → Client users (for a client user) and click **Disable**. Disabling immediately revokes all active sessions, all trusted-device cookies, and all open invite/reset tokens.
+   - **Revoke sessions without disabling:** Trigger a password reset for the user; completing the reset revokes every active session and every trusted device.
+   - **Compromised platform token or webhook secret:** Open the client's Integrations card and click **Disconnect** (revokes where supported and deletes the stored token row), then rotate the app secret in the platform console and Railway.
+   - **Compromised internal secret (`INTERNAL_API_TOKEN` or `TOKEN_ENC_KEY`):** Follow "Rotate a secret" above immediately across `api`, `worker`, and `web`.
+2. **Preserve evidence (within 1 hour):** Export Railway logs for the affected window and query `audit_log` (Super Admin → Audit log) and `error_log` without copying PII, tokens, or message bodies into tickets.
+3. **Notify:**
+   - Inform Vansh and SHARKX leadership within 1 hour of confirming any unauthorized access or credential exposure.
+   - If client lead or WhatsApp personal data was exposed, follow SHARKX's legal notification process and document the root cause and fix before re-enabling access.
+
+### Monthly dependency and security routine
+
+On the first Monday of each month:
+1. Run `node scripts/security-scan.mjs` from the repository root (with Docker Desktop running so `gitleaks`, `trivy`, `semgrep`, and `actionlint` execute alongside `pnpm audit --prod`).
+2. Review `docs/security/scan-summary.md` and `pnpm outdated` output in `api/` and `web/`.
+3. Patch any Critical or High runtime vulnerability within 48 hours; bundle Medium/Low and minor dependency bumps into a monthly maintenance commit verified with `node scripts/verify.mjs --all`.
+
+
+## Optimization and production-practice review (F15g)
+
+A breadth-first review of the backend, frontend, and Railway operations is recorded in [optimization/optimization-report.md](optimization/optimization-report.md).
+
+- **Checked:** Postgres indexes, pagination, connection pooling, `prune()` table bounds, route rate limits, Fastify body limits and timeouts, worker queue policies, Next.js bundle and client boundaries, polling, security/caching headers, Railway deploy configs, and dependency hygiene.
+- **Fixed before go-live:** Bounded `pg.Pool` idle/connection timeouts (`api/src/db/index.ts`) and explicit Fastify default `bodyLimit` (256 KiB), `requestTimeout`, `connectionTimeout`, `keepAliveTimeout` (65 s, above Railway's 60 s proxy), and `maxParamLength` (`api/src/lib/http/plugin.ts`).
+- **Planned (post-go-live backlog):** Add composite indexes on `leads (project_id, stage_id)`, `leads (project_id, owner_id)`, and `conversion_events (project_id, created_at)` after running `scripts/scale-seed.mjs` on local Docker Postgres; move `leads` and `contacts` list routes from `OFFSET` to cursor pagination; remove client-side Zod import from `bell.tsx`; run staging Lighthouse and Netherlands-to-US RTT measurements.
+

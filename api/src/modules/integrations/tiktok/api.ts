@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import type { TiktokEnv } from '../../../lib/env.ts';
-import { DEFAULT_TIMEOUT_MS, fetcher, type HttpFailure, jsonFetch } from '../_shared/http.ts';
+import {
+  DEFAULT_TIMEOUT_MS,
+  fetcher,
+  type Fetcher,
+  getCircuitBreaker,
+  type HttpFailure,
+  jsonFetch,
+  MAX_RESPONSE_BYTES,
+  readBoundedText,
+} from '../_shared/http.ts';
 
 // F9a · TikTok Business API (v1.3) over `fetch`. Same rules as the Graph and Google clients: a bounded timeout, Zod down
 // to the fields we use, and an error that carries no URL, token, secret, header or body: only a kind and TikTok's own
@@ -117,8 +126,11 @@ function fromHttp(f: HttpFailure): TiktokError {
 // ---- transport -------------------------------------------------------------------------------------------------------
 
 const net = fetcher();
-/** Tests stub the network with fixtures; `undefined` restores the real `fetch`. */
-export const setTiktokFetch = net.set;
+/** Tests stub the network with fixtures; `undefined` restores the real `fetch` and resets the circuit breaker. */
+export const setTiktokFetch = (f: Fetcher | undefined) => {
+  net.set(f);
+  getCircuitBreaker('tiktok').reset();
+};
 
 const envelope = z.object({
   code: z.number(),
@@ -157,7 +169,11 @@ async function call<T extends z.ZodType>(
     headers['content-type'] = 'application/json';
     init.body = JSON.stringify(o.params);
   }
-  const out = await jsonFetch(envelope, url, init, fromHttp, { fetch: net.fetch });
+  const out = await jsonFetch(envelope, url, init, fromHttp, {
+    fetch: net.fetch,
+    circuit: 'tiktok',
+    retries: method === 'GET' ? 1 : 0,
+  });
   if (out.code !== CODE_OK) throw new TiktokError(kindOfCode(out.code), out.code);
   const data = schema.safeParse(out.data ?? {});
   if (!data.success) throw new TiktokError('unavailable'); // a shape we do not know is never trusted
@@ -437,23 +453,40 @@ function parseCsv(text: string): string[][] {
       pushRow();
     } else cell += c;
   }
+  // A quote that never closes would swallow every later row into one cell. Refuse the file.
+  if (quoted) throw new TiktokError('unavailable');
   if (cell !== '' || row.length > 0) pushRow();
   return rows;
 }
 
+/** One form's file: its leads, or a zip we do not read, plus rows dropped for a bad cell count. */
+export type LeadFile = {
+  zip: boolean;
+  leads: TiktokLead[];
+  /** Rows whose cell count was not the header's. They are not leads and the boundary is not guessed. */
+  droppedRows: number;
+};
+
 /**
  * The download sample: a header row, then one lead per row. Question columns are everything that is not metadata.
- * A file that is not that header is not a lead list.
+ * A file that is not that header is not a lead list. A row with a different cell count is dropped, not repaired:
+ * an unquoted comma must not become two answers.
  */
-function leadsFromCsv(text: string, formId: string): TiktokLead[] {
+function leadsFromCsv(text: string, formId: string): { leads: TiktokLead[]; droppedRows: number } {
   const rows = parseCsv(text);
   const header = rows[0]?.map((h) => h.trim()) ?? [];
   if (!header.includes('lead id') || !header.includes('created_time')) {
     throw new TiktokError('unavailable');
   }
+  const width = header.length;
   const at = (cells: string[], name: string) => cells[header.indexOf(name)] ?? '';
   const leads: TiktokLead[] = [];
+  let droppedRows = 0;
   for (const cells of rows.slice(1)) {
+    if (cells.length !== width) {
+      droppedRows += 1;
+      continue;
+    }
     const leadId = at(cells, 'lead id').trim();
     if (leadId === '') continue;
     const fields = header.flatMap((name, i) => {
@@ -472,7 +505,7 @@ function leadsFromCsv(text: string, formId: string): TiktokLead[] {
       fields,
     });
   }
-  return leads;
+  return { leads, droppedRows };
 }
 
 /** A download answer: a CSV file, or a JSON error envelope (Download leads). */
@@ -483,12 +516,18 @@ async function downloadCsv(token: string, advertiserId: string, taskId: string):
     res = await net.fetch(`${API_BASE}${PATHS.leadTaskDownload}?${q.toString()}`, {
       method: 'GET',
       headers: { 'Access-Token': token, accept: 'text/csv, application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
   } catch {
     throw new TiktokError('unavailable');
   }
-  const text = await res.text();
+  let text: string;
+  try {
+    text = await readBoundedText(res, MAX_RESPONSE_BYTES * 2);
+  } catch {
+    throw new TiktokError('unavailable');
+  }
   const trimmed = text.replace(/^\uFEFF/, '').trim();
   if (trimmed.startsWith('{')) {
     let body: unknown;
@@ -508,7 +547,7 @@ async function downloadCsv(token: string, advertiserId: string, taskId: string):
 /**
  * Leads of one form, then only those created inside `window`. The task itself has no time filter (Create a lead
  * download task): it is created and polled with POST, and a finished task is a CSV file (or a zip when the file is
- * over 10MB). ⚑ A zip is not unpacked here. ⚑ No `x-lead-region` header: `eu` and `us` are separate lead stores,
+ * over 10MB). ⚑ A zip is not unpacked here: that form is skipped and the other forms still run. ⚑ No `x-lead-region` header: `eu` and `us` are separate lead stores,
  * and which one a client needs depends on where that ad targets. Waits at most `maxWaitMs`, then `unavailable`.
  */
 export async function downloadLeads(
@@ -521,7 +560,7 @@ export async function downloadLeads(
     intervalMs?: number;
     sleep?: (ms: number) => Promise<void>;
   } = {},
-): Promise<TiktokLead[]> {
+): Promise<LeadFile> {
   const maxWaitMs = opts.maxWaitMs ?? TASK_MAX_WAIT_MS;
   const intervalMs = opts.intervalMs ?? TASK_POLL_INTERVAL_MS;
   const sleep = opts.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -546,12 +585,16 @@ export async function downloadLeads(
     if (i < attempts - 1) await sleep(intervalMs);
   }
   if (!done) throw new TiktokError('unavailable');
-  // A zip is the documented form of a CSV over 10MB. Unpacking it would be a new dependency, so this run stops
-  // and the next poll tries again. It is not a lost lead and it is not a retry loop inside this call.
-  if (fileType === 'zip') throw new TiktokError('unavailable');
-  const leads = leadsFromCsv(await downloadCsv(token, advertiserId, created.task_id), formId);
-  return leads.filter((l) => {
-    const ms = createTimeMs(l.createTime);
-    return ms !== null && ms >= window.from.getTime() && ms <= window.to.getTime();
-  });
+  // ⚑ A zip is the documented form of a CSV over 10MB. It is not unpacked (no new dependency). This form is
+  // skipped; the caller keeps going with the other forms. The next poll tries this form again.
+  if (fileType === 'zip') return { zip: true, leads: [], droppedRows: 0 };
+  const parsed = leadsFromCsv(await downloadCsv(token, advertiserId, created.task_id), formId);
+  return {
+    zip: false,
+    droppedRows: parsed.droppedRows,
+    leads: parsed.leads.filter((l) => {
+      const ms = createTimeMs(l.createTime);
+      return ms !== null && ms >= window.from.getTime() && ms <= window.to.getTime();
+    }),
+  };
 }

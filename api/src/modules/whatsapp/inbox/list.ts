@@ -22,7 +22,7 @@ export async function listInboxChats(
 ): Promise<InboxChatsPage> {
   const q = inboxChatsQuery.parse(raw);
   if (q.q) await charge(session.userId, rules.inboxSearch, 'inbox-search');
-  else if (q.cursor) await charge(session.userId, rules.inboxPage, 'inbox-page');
+  else await charge(session.userId, rules.inboxPage, 'inbox-page');
   const cursor = q.cursor ? decodeCursor(q.cursor) : null;
   const filters: SQL[] = [
     sql`c.project_id = ${projectId}::uuid`,

@@ -11,7 +11,7 @@ export function SettingsTabs({ projectId }: { projectId: string }) {
   return (
     <nav
       aria-label={t('tabsLabel')}
-      className="flex gap-6 overflow-x-auto overflow-y-hidden border-b border-role-line"
+      className="flex gap-6 overflow-x-auto overflow-y-hidden border-b border-role-line scrollbar-none"
     >
       {SETTINGS_TABS.map((tab) => {
         const href = `/p/${projectId}/settings/${tab.slug}`;

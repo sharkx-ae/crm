@@ -130,3 +130,45 @@ describe('sorting in the address', () => {
     ).toBe('lead');
   });
 });
+
+describe('the day filter in the address', () => {
+  it('reads a day range, one day (from = to) included, and a client may use it too', () => {
+    expect(parseLeadFilters({ from: '2026-11-13', to: '2026-11-13' }, staff)).toMatchObject({
+      from: '2026-11-13',
+      to: '2026-11-13',
+    });
+    expect(
+      parseLeadFilters({ from: '2026-11-01', to: '2026-11-13' }, { client: true }),
+    ).toMatchObject({
+      from: '2026-11-01',
+      to: '2026-11-13',
+    });
+  });
+
+  it('drops half a range, a backwards range and anything that is not a real day', () => {
+    const none = { from: '', to: '' };
+    for (const raw of [
+      { from: '2026-11-13' },
+      { to: '2026-11-13' },
+      { from: '2026-11-14', to: '2026-11-13' },
+      { from: '2026-02-30', to: '2026-02-30' },
+      { from: 'today', to: 'today' },
+      { from: '13-11-2026', to: '13-11-2026' },
+    ]) {
+      expect(parseLeadFilters(raw, staff), JSON.stringify(raw)).toMatchObject(none);
+    }
+  });
+
+  it('is written to the address and to the api and export query, and changing it starts over at page 1', () => {
+    const day = at({ from: '2026-11-13', to: '2026-11-13', page: 3 });
+    expect(leadsSearch(day, {})).toBe('?from=2026-11-13&to=2026-11-13&page=3');
+    expect(leadsSearch(day, { from: '', to: '' })).toBe('');
+    expect(leadsSearch(at({ page: 4 }), { from: '2026-11-13', to: '2026-11-14' })).toBe(
+      '?from=2026-11-13&to=2026-11-14',
+    );
+    const p = leadsApiParams('p1', day, { withPaging: false });
+    expect(p.get('from')).toBe('2026-11-13');
+    expect(p.get('to')).toBe('2026-11-13');
+    expect(leadsApiParams('p1', at({}), { withPaging: false }).has('from')).toBe(false);
+  });
+});

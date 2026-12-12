@@ -17,77 +17,122 @@ export type EventsBody = {
   changes?: { kind: string; id: string }[];
 };
 
+class EventsHttpError extends Error {
+  retryAfterMs?: number;
+  constructor(retryAfterMs?: number) {
+    super('events');
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
 /**
- * Inbox signal from one events page. A message names its conversation. A lead or a health change,
- * or a pruned cursor, refreshes the whole list. Anything else (a task, a bell row) is not an inbox change.
+ * Inbox signal from one events page. When `acceptKinds` is omitted, defaults to inbox kinds:
+ * a message names its conversation; a lead or health change, or a pruned cursor, refreshes the whole list.
  */
-export function signalFromEvents(body: EventsBody): InboxSignal | null {
+export function signalFromEvents(
+  body: EventsBody,
+  acceptKinds?: readonly string[],
+): InboxSignal | null {
   if (body.refresh) return TICK;
   const changes = body.changes ?? [];
+  if (acceptKinds) {
+    return changes.some((c) => acceptKinds.includes(c.kind)) ? TICK : null;
+  }
   if (changes.some((c) => c.kind === 'lead' || c.kind === 'health')) return TICK;
   const ids = changes.filter((c) => c.kind === 'message').map((c) => c.id);
   if (ids.length === 0) return null;
   return { conversationIds: ids, summary: true };
 }
 
-type FetchEvents = (since: string | null) => Promise<EventsBody>;
+type FetchEvents = (since: string | null, signal?: AbortSignal) => Promise<EventsBody>;
 
-async function fetchEvents(since: string | null): Promise<EventsBody> {
+async function fetchEvents(since: string | null, signal?: AbortSignal): Promise<EventsBody> {
   const path = since ? `/api/events?since=${encodeURIComponent(since)}` : '/api/events';
-  const res = await fetch(path, { cache: 'no-store', credentials: 'same-origin' });
-  if (!res.ok) throw new Error('events');
+  const res = await fetch(path, { cache: 'no-store', credentials: 'same-origin', signal });
+  if (!res.ok) {
+    const raw = res.headers.get('retry-after');
+    const sec = raw ? Number(raw) : Number.NaN;
+    throw new EventsHttpError(Number.isFinite(sec) && sec > 0 ? sec * 1000 : undefined);
+  }
   return (await res.json()) as EventsBody;
 }
 
 /**
- * Polls `/api/events` and turns the page into an inbox signal. A failed request still signals a full
- * refresh, so a down endpoint does not freeze the screen. Hidden tabs stay quiet.
+ * Polls `/api/events` and turns the page into an inbox signal. Errors back off (respecting Retry-After)
+ * without triggering a redundant full refresh. Hidden tabs stay quiet.
  */
-export function eventsSource(o?: { intervalMs?: number; fetchEvents?: FetchEvents }): SignalSource {
+export function eventsSource(o?: {
+  intervalMs?: number;
+  fetchEvents?: FetchEvents;
+  acceptKinds?: readonly string[];
+}): SignalSource {
   const intervalMs = o?.intervalMs ?? POLL_MS;
   const load = o?.fetchEvents ?? fetchEvents;
+  const acceptKinds = o?.acceptKinds;
   return ({ onSignal, paused }) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    let inflight = false;
+    let controller: AbortController | null = null;
     let cursor: string | null = null;
     let failures = 0;
+    let lastShowAt = 0;
 
     const arm = (ms: number) => {
       if (stopped) return;
+      if (timer) clearTimeout(timer);
       timer = setTimeout(() => void tick(), ms);
     };
 
     const tick = async () => {
-      if (stopped) return;
+      if (stopped || inflight) return;
+      let retryAfterMs: number | undefined;
       if (isVisible() && !paused()) {
+        inflight = true;
+        controller = new AbortController();
+        const current = controller;
         try {
-          const body = await load(cursor);
+          const body = await load(cursor, current.signal);
+          if (stopped || current.signal.aborted) return;
           if (typeof body.cursor === 'string') cursor = body.cursor;
           failures = 0;
-          const signal = signalFromEvents(body);
+          const signal = signalFromEvents(body, acceptKinds);
           if (!stopped && signal) onSignal(signal);
-        } catch {
+        } catch (err) {
+          if (stopped || current.signal.aborted) return;
           failures += 1;
-          if (!stopped) onSignal(TICK);
+          if (err instanceof EventsHttpError && err.retryAfterMs !== undefined) {
+            retryAfterMs = err.retryAfterMs;
+          }
+        } finally {
+          if (controller === current) {
+            inflight = false;
+            controller = null;
+          }
         }
       }
-      const wait = failures > 0 ? backoffMs(failures) : intervalMs;
-      arm(jitter(wait));
+      const wait = retryAfterMs ?? (failures > 0 ? backoffMs(failures) : intervalMs);
+      arm(retryAfterMs !== undefined ? wait : jitter(wait));
     };
 
     const onShow = () => {
       if (stopped || !isVisible() || paused()) return;
+      const now = Date.now();
+      if (now - lastShowAt < 250) return;
+      lastShowAt = now;
       if (timer) clearTimeout(timer);
       void tick();
     };
 
     globalThis.document?.addEventListener('visibilitychange', onShow);
     globalThis.window?.addEventListener('focus', onShow);
-    arm(jitter(intervalMs));
+    // Prime the cursor immediately so the first ~30s of events are not swallowed by a cursorless jump to max.
+    void tick();
 
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
+      controller?.abort();
       globalThis.document?.removeEventListener('visibilitychange', onShow);
       globalThis.window?.removeEventListener('focus', onShow);
     };

@@ -36,7 +36,8 @@
     "allOwners": "All owners",
     "unassigned": "Unassigned",
     "unknownOwner": "Unknown owner",
-    "inactiveOwner": "{name} (inactive)"
+    "inactiveOwner": "{name} (inactive)",
+    "clearDay": "Clear dates"
   },
   "columns": {
     "lead": "Lead",

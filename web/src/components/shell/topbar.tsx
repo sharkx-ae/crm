@@ -7,6 +7,7 @@ import { logout, updateMe } from '../../lib/actions/auth.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { MULTI_LANGUAGE, routing } from '../../lib/i18n/routing.ts';
 import { clearSavedViews } from '../../lib/saved-views.ts';
+import { otherTheme } from '../../lib/theme.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
 import { IconButton } from '../ui/button.tsx';
@@ -16,6 +17,7 @@ import { useToast } from '../ui/toast.tsx';
 import { Bell } from './bell.tsx';
 import { ClientBlock, ProjectSwitcher } from './project-switcher.tsx';
 import { useShell } from './shell-context.tsx';
+import { useTheme } from './theme-provider.tsx';
 
 /** EN / العربية / FR. Saves the choice on the user, then reloads the same page in that language. */
 export function LanguageMenu() {
@@ -74,6 +76,19 @@ export function LanguageMenu() {
   );
 }
 
+/** Dark or light. Shows the icon of the theme it switches TO (a sun in the dark theme), and says so in its name. */
+export function ThemeToggle() {
+  const t = useTranslations('shell.theme');
+  const { theme, setTheme } = useTheme();
+  return (
+    <IconButton
+      icon={theme === 'dark' ? 'sun' : 'moon'}
+      label={theme === 'dark' ? t('toLight') : t('toDark')}
+      onClick={() => setTheme(otherTheme(theme))}
+    />
+  );
+}
+
 /** Name, role and sign out. */
 export function MeBlock() {
   const t = useTranslations('shell.me');
@@ -81,7 +96,7 @@ export function MeBlock() {
   const { me } = useShell();
   const [pending, start] = useTransition();
   return (
-    <div className="flex flex-none items-center gap-2.5">
+    <div className="flex flex-none items-center gap-1.5 rail:gap-2.5">
       <Avatar name={me.name} />
       <div className="hidden min-w-0 leading-tight wide:block">
         <p className="truncate font-label text-role-ink">
@@ -118,7 +133,7 @@ export function Topbar({
   const t = useTranslations('shell.menu');
   const { me } = useShell();
   return (
-    <header className="sticky top-0 z-80 flex h-(--top-h) items-center gap-2 border-b border-role-line bg-role-panel ps-3 pe-3 rail:ps-6 rail:pe-6">
+    <header className="sticky top-0 z-80 flex h-(--top-h) items-center gap-1 border-b border-role-line bg-role-panel ps-2 pe-2 rail:gap-2 rail:ps-6 rail:pe-6">
       <IconButton
         id={`${railId}-toggle`}
         icon="menu"
@@ -131,6 +146,7 @@ export function Topbar({
       <div className="min-w-0 flex-1">
         {me.role === 'client' ? <ClientBlock /> : <ProjectSwitcher projectId={projectId} />}
       </div>
+      <ThemeToggle />
       <Bell projectId={projectId} />
       {MULTI_LANGUAGE ? <LanguageMenu /> : null}
       <MeBlock />

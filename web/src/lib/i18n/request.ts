@@ -27,7 +27,17 @@ export const MESSAGE_MODULES = [
   'inbox',
 ] as const;
 
-// The modules the browser receives (NextIntlClientProvider). Add one when a client component starts using it.
+export type MessageModule = (typeof MESSAGE_MODULES)[number];
+
+// Shell/shared modules sent by the root `[locale]/layout.tsx`. Feature routes scope their own via `<ScopedMessages>`.
+export const SHELL_MODULES = [
+  'common',
+  'ui',
+  'shell',
+  'errors',
+] as const satisfies readonly MessageModule[];
+
+// The full set of modules that client components may request across all routes.
 export const CLIENT_MODULES = [
   'common',
   'ui',

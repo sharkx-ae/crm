@@ -13,7 +13,7 @@ import {
 import type { InboxChatsPage, InboxSummary, InboxThreadPage } from '../../contracts/inbox.ts';
 import { cx } from '../../lib/cx.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
-import { inboxPollResponse } from '../../lib/inbox/poll-schema.ts';
+import type { InboxPollResponse } from '../../lib/inbox/poll-schema.ts';
 import { eventsSource } from '../../lib/inbox/signal.ts';
 import { inboxReducer, inboxViewKey, initialInboxState } from '../../lib/inbox/store.ts';
 import { type InboxUrlState, inboxSearch } from '../../lib/inbox/url.ts';
@@ -239,18 +239,18 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
         if (isSearchTooBroad(data)) setSearchBroad(true);
         return;
       }
-      const parsed = inboxPollResponse.safeParse(data);
-      if (!parsed.success) {
+      if (!data || typeof data !== 'object') {
         failCount.current += 1;
         if (failCount.current >= 3) setPollFailing(true);
         return;
       }
+      const payload = data as InboxPollResponse;
       failCount.current = 0;
       setPollFailing(false);
       setSearchBroad(false);
-      if (parsed.data.chats) setChatsCursor(parsed.data.chats.nextCursor);
-      if (parsed.data.thread) adoptThreadCursor(parsed.data.thread.nextCursor);
-      dispatch({ type: 'snapshot', payload: parsed.data, forView });
+      if (payload.chats) setChatsCursor(payload.chats.nextCursor);
+      if (payload.thread) adoptThreadCursor(payload.thread.nextCursor);
+      dispatch({ type: 'snapshot', payload, forView });
     },
     [adoptThreadCursor],
   );
@@ -374,10 +374,10 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
         cache: 'no-store',
       });
       if (!res.ok) return;
-      const parsed = inboxPollResponse.safeParse(await res.json());
-      if (!parsed.success || !parsed.data.chats) return;
-      setChatsCursor(parsed.data.chats.nextCursor);
-      dispatch({ type: 'older-chats', page: parsed.data.chats });
+      const payload = (await res.json()) as InboxPollResponse;
+      if (!payload?.chats) return;
+      setChatsCursor(payload.chats.nextCursor);
+      dispatch({ type: 'older-chats', page: payload.chats });
     } finally {
       setLoadingMoreChats(false);
     }
@@ -398,11 +398,11 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
         cache: 'no-store',
       });
       if (!res.ok) return;
-      const parsed = inboxPollResponse.safeParse(await res.json());
-      if (!parsed.success || !parsed.data.thread) return;
-      if (parsed.data.thread.nextCursor === null) threadStartReached.current = true;
-      setMessagesCursor(parsed.data.thread.nextCursor);
-      dispatch({ type: 'older-messages', page: parsed.data.thread });
+      const payload = (await res.json()) as InboxPollResponse;
+      if (!payload?.thread) return;
+      if (payload.thread.nextCursor === null) threadStartReached.current = true;
+      setMessagesCursor(payload.thread.nextCursor);
+      dispatch({ type: 'older-messages', page: payload.thread });
     } finally {
       setLoadingEarlier(false);
     }
@@ -425,7 +425,7 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
   const showThreadPane = threadOpen || rail;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 rail:gap-4">
       <InboxBanners summary={state.summary ?? summary} projectId={projectId} />
       {pollFailing ? (
         <p className="text-label text-role-ink-muted" role="status">

@@ -61,6 +61,7 @@ export async function POST(
       headers,
       body: raw,
       cache: 'no-store',
+      signal: AbortSignal.timeout(5_000),
     });
     if (res.status >= 500) {
       console.error(JSON.stringify({ level: 'error', service: 'web', route: 'forms' }));

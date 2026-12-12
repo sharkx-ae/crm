@@ -3,8 +3,9 @@
 import { useTranslations } from 'next-intl';
 import type { MouseEvent } from 'react';
 import type { Me } from '../../contracts/auth.ts';
-import { can } from '../../contracts/session.ts';
+import { can } from '../../lib/constants.ts';
 import { type LeadFilters, leadsApiParams } from '../../lib/leads-url.ts';
+import { useSubmitGuard } from '../../lib/use-submit-guard.ts';
 import { Button } from '../ui/button.tsx';
 import { useToast } from '../ui/toast.tsx';
 
@@ -23,36 +24,37 @@ export function ExportButton({
 }) {
   const t = useTranslations('leads');
   const { toast } = useToast();
+  const guard = useSubmitGuard();
   if (!can(me, 'lead.export', projectId)) return null;
 
   const href = `/api/export/leads?${leadsApiParams(projectId, filters, { withPaging: false })}`;
 
-  const download = async (event: MouseEvent<HTMLAnchorElement>) => {
+  const download = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
-    let res: Response;
-    try {
-      res = await fetch(href);
-    } catch {
-      toast(t('export.failed'), { tone: 'error' });
-      return;
-    }
-    if (!res.ok) {
-      const message = (await res.text()).trim();
-      toast(message || t('export.failed'), { tone: 'error' });
-      return;
-    }
-    const blob = await res.blob();
-    const named = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '');
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = named?.[1] ?? 'leads.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    void guard(async () => {
+      try {
+        const res = await fetch(href);
+        if (!res.ok) {
+          const message = (await res.text().catch(() => '')).trim();
+          toast(message || t('export.failed'), { tone: 'error' });
+          return;
+        }
+        const blob = await res.blob();
+        const named = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '');
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = named?.[1] ?? 'leads.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch {
+        toast(t('export.failed'), { tone: 'error' });
+      }
+    });
   };
 
   return (
-    <Button asChild variant="secondary" icon="download">
+    <Button asChild variant="secondary" size="sm" icon="download">
       <a href={href} onClick={download}>
         {t('export.button')}
       </a>

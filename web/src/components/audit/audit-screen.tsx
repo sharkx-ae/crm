@@ -2,7 +2,6 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useTransition } from 'react';
-import { knownAuditActions } from '../../contracts/audit.ts';
 import {
   type ActionCatalog,
   type ActorTranslator,
@@ -16,6 +15,7 @@ import {
   auditZone,
   auditZoneInstant,
 } from '../../lib/audit-url.ts';
+import { KNOWN_AUDIT_ACTIONS as knownAuditActions } from '../../lib/constants.ts';
 import { createFormat, EMPTY, zoneLabel } from '../../lib/i18n/format.ts';
 import { Link, usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import type { Locale } from '../../lib/i18n/routing.ts';

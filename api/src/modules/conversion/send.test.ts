@@ -190,8 +190,8 @@ describe('a pending row', () => {
     });
     const first = send(c);
     await vi.waitFor(() => expect(calls).toHaveLength(1));
-    const second = await send(c); // SKIP LOCKED: nothing to claim
-    expect(second.result).toBe('busy');
+    // First worker holds the in_flight lease during HTTP; second run must retry (not complete as busy).
+    await expect(send(c)).rejects.toThrow('conversion_in_flight');
     gate.resolve();
     expect((await first).result).toBe('sent');
     expect(calls).toHaveLength(1);

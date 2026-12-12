@@ -41,10 +41,14 @@ export function Tabs({
 }
 
 const LIST: Record<TabsVariant, string> = {
-  underline: 'flex gap-6 overflow-x-auto overflow-y-hidden border-role-line border-b',
-  ribbon: 'flex flex-none overflow-x-auto overflow-y-hidden border-role-line border-b',
-  // Separate stat cards: two across on a phone, then one row of equal cards.
-  cards: 'grid flex-none grid-cols-2 gap-3 rail:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]',
+  // Horizontal strips hide their scrollbar: the chrome is the underline/ribbon, not a second bar.
+  underline:
+    'flex gap-6 overflow-x-auto overflow-y-hidden border-role-line border-b scrollbar-none',
+  ribbon:
+    'flex flex-none overflow-x-auto overflow-y-hidden border-role-line border-b scrollbar-none',
+  // Separate stat cards: one swipeable row on a phone (no stacked orphan tile), equal grid from 900px.
+  cards:
+    'flex flex-none gap-3 overflow-x-auto scrollbar-none rail:grid rail:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] rail:overflow-visible',
 };
 
 export function TabsList({
@@ -74,7 +78,7 @@ const TRIGGER: Record<TabsVariant, string> = {
   ribbon:
     'group -mb-px flex min-w-[96px] shrink-0 grow flex-col border-transparent border-b-[3px] px-4 pt-3.5 pb-3 text-start transition-colors duration-150 hover:bg-role-page data-[state=active]:border-role-accent not-first:border-s not-first:border-s-role-line rail:min-w-[116px] rail:px-6',
   cards:
-    'group flex min-w-0 flex-col gap-1.5 rounded-card border border-role-line border-t-[3px] bg-role-panel px-4 pt-3.5 pb-4 text-start shadow-sx transition-[border-color,background-color,box-shadow] duration-150 hover:bg-role-page data-[state=active]:border-role-accent data-[state=active]:shadow-[inset_0_0_0_1px_var(--color-role-accent)]',
+    'group flex min-w-[148px] flex-1 flex-col gap-1.5 rounded-card border border-role-line border-t-[3px] bg-role-panel px-3.5 pt-3 pb-3.5 text-start shadow-sx transition-[border-color,background-color,box-shadow] duration-150 hover:bg-role-page data-[state=active]:border-role-accent data-[state=active]:shadow-[inset_0_0_0_1px_var(--color-role-accent)] rail:min-w-0 rail:px-4 rail:pt-3.5 rail:pb-4',
 };
 
 // A stat card's accent (its top edge and its figure): the status colours of the chips (Blue, Violet, Ember), ink for the neutral ones.
@@ -130,7 +134,7 @@ export function TabsTrigger({
           {hasCount ? (
             <span
               className={cx(
-                'font-heading text-hero leading-none tabular-nums',
+                'font-heading text-[28px] leading-none tabular-nums rail:text-hero',
                 ACCENT[keyTone ?? 'none'].split(' ')[1],
               )}
             >

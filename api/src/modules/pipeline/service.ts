@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type {
   BoardQuery,
   BoardResponse,
@@ -9,15 +9,16 @@ import type {
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { emitChange, type Tx, withTenant } from '../../lib/tenant/index.ts';
+import { changeFeed } from '../../lib/tenant/schema.ts';
 import { type Actor, audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
-import { users } from '../auth/schema.ts';
-import { contacts } from '../contacts/schema.ts';
 import { assertCan } from '../leads/index.ts';
 import { leadEvents, leads } from '../leads/schema.ts';
 import { pipelineStages } from './schema.ts';
 
 const STAGE_CAP = 20;
+/** Stay under Postgres bind-param limits when relocating leads off a deleted stage. */
+const DELETE_STAGE_CHUNK = 500;
 
 async function loadStages(tx: Tx, projectId: string): Promise<Stage[]> {
   const rows = await tx
@@ -180,11 +181,15 @@ export async function reorderStages(
       .update(pipelineStages)
       .set({ position: sql`-${pipelineStages.position}` })
       .where(eq(pipelineStages.projectId, projectId));
-    for (let i = 0; i < ids.length; i++) {
+    if (ids.length > 0) {
+      const cases = sql.join(
+        ids.map((id, i) => sql`when ${pipelineStages.id} = ${id}::uuid then ${i + 1}`),
+        sql` `,
+      );
       await tx
         .update(pipelineStages)
-        .set({ position: i + 1 })
-        .where(and(eq(pipelineStages.id, ids[i] ?? ''), eq(pipelineStages.projectId, projectId)));
+        .set({ position: sql`case ${cases} else ${pipelineStages.position} end` })
+        .where(eq(pipelineStages.projectId, projectId));
     }
     await audit(tx, {
       actor: actorOf(session),
@@ -230,22 +235,31 @@ export async function deleteStage(
         .update(leads)
         .set({ stageId: target.id })
         .where(and(eq(leads.projectId, projectId), eq(leads.stageId, id)));
-      for (const lead of sitting) {
-        await tx.insert(leadEvents).values({
-          projectId,
-          leadId: lead.id,
-          kind: 'stage_changed',
-          data: {
-            fromStageId: from.id,
-            toStageId: target.id,
-            fromName: from.name,
-            toName: target.name,
-            via: 'stage_deleted',
-          },
-          actorKind: 'user',
-          actorId: session.userId,
-        });
-        await emitChange(tx, 'lead', projectId, lead.id);
+      for (let i = 0; i < sitting.length; i += DELETE_STAGE_CHUNK) {
+        const chunk = sitting.slice(i, i + DELETE_STAGE_CHUNK);
+        await tx.insert(leadEvents).values(
+          chunk.map((lead) => ({
+            projectId,
+            leadId: lead.id,
+            kind: 'stage_changed',
+            data: {
+              fromStageId: from.id,
+              toStageId: target.id,
+              fromName: from.name,
+              toName: target.name,
+              via: 'stage_deleted',
+            },
+            actorKind: 'user' as const,
+            actorId: session.userId,
+          })),
+        );
+        await tx.insert(changeFeed).values(
+          chunk.map((lead) => ({
+            projectId,
+            kind: 'lead' as const,
+            refId: lead.id,
+          })),
+        );
       }
     }
     await tx.delete(pipelineStages).where(eq(pipelineStages.id, id));
@@ -291,7 +305,11 @@ async function writeStageMove(
           .from(pipelineStages)
           .where(eq(pipelineStages.id, lead.stageId))
       : [];
-    await tx.update(leads).set({ stageId: to.id }).where(eq(leads.id, lead.id));
+    // stageChangedAt puts the card on top of the new stage: the board lists newest arrival first.
+    await tx
+      .update(leads)
+      .set({ stageId: to.id, stageChangedAt: sql`now()` })
+      .where(eq(leads.id, lead.id));
     await tx.insert(leadEvents).values({
       projectId: input.projectId,
       leadId: lead.id,
@@ -362,28 +380,66 @@ export async function board(
       .from(pipelineStages)
       .where(eq(pipelineStages.projectId, projectId))
       .orderBy(asc(pipelineStages.position));
-    const columns = [];
-    for (const stage of stages) {
-      const [totals] = await tx
-        .select({ n: sql<number>`count(*)::int`.mapWith(Number) })
-        .from(leads)
-        .where(and(eq(leads.projectId, projectId), eq(leads.stageId, stage.id), ...narrow));
-      const cards = await tx
-        .select({
-          id: leads.id,
-          name: contacts.name,
-          campaign: leads.campaign,
-          status: leads.status,
-          ownerName: users.name,
-        })
-        .from(leads)
-        .innerJoin(contacts, eq(contacts.id, leads.contactId))
-        .leftJoin(users, eq(users.id, leads.ownerId))
-        .where(and(eq(leads.projectId, projectId), eq(leads.stageId, stage.id), ...narrow))
-        .orderBy(desc(leads.createdAt))
-        .limit(50);
-      columns.push({ stage, total: totals?.n ?? 0, cards });
+    if (stages.length === 0) return { columns: [] };
+
+    const countRows = await tx
+      .select({
+        stageId: leads.stageId,
+        n: sql<number>`count(*)::int`.mapWith(Number),
+      })
+      .from(leads)
+      .where(and(eq(leads.projectId, projectId), sql`${leads.stageId} is not null`, ...narrow))
+      .groupBy(leads.stageId);
+
+    const totalsByStage = new Map<string, number>();
+    for (const r of countRows) {
+      if (r.stageId) totalsByStage.set(r.stageId, r.n);
     }
-    return { columns };
+
+    type CardRow = {
+      stage_id: string;
+      id: string;
+      name: string | null;
+      campaign: string | null;
+      status: BoardResponse['columns'][number]['cards'][number]['status'];
+      owner_name: string | null;
+    };
+    // The same date, source and status filters as the counts. `leads` is not aliased here: the filter fragments are
+    // drizzle column references and render as "leads"."column".
+    const narrowSql = narrow.filter((c): c is NonNullable<typeof c> => c !== undefined);
+    const narrowWhere = narrowSql.length > 0 ? sql` and ${sql.join(narrowSql, sql` and `)}` : sql``;
+    const cardRes = await tx.execute<CardRow>(sql`
+      select stage_id, id, name, campaign, status, owner_name
+      from (
+        select leads.stage_id, leads.id, c.name, leads.campaign, leads.status, u.name as owner_name,
+               row_number() over (partition by leads.stage_id order by coalesce(leads.stage_changed_at, leads.created_at) desc, leads.id desc) as rn
+        from leads
+        inner join contacts c on c.id = leads.contact_id
+        left join users u on u.id = leads.owner_id
+        where leads.project_id = ${projectId}::uuid and leads.stage_id is not null${narrowWhere}
+      ) ranked
+      where rn <= 50
+      order by stage_id, rn`);
+
+    const cardsByStage = new Map<string, BoardResponse['columns'][number]['cards']>();
+    for (const r of cardRes.rows) {
+      const list = cardsByStage.get(r.stage_id) ?? [];
+      list.push({
+        id: r.id,
+        name: r.name,
+        campaign: r.campaign,
+        status: r.status,
+        ownerName: r.owner_name,
+      });
+      cardsByStage.set(r.stage_id, list);
+    }
+
+    return {
+      columns: stages.map((stage) => ({
+        stage,
+        total: totalsByStage.get(stage.id) ?? 0,
+        cards: cardsByStage.get(stage.id) ?? [],
+      })),
+    };
   });
 }

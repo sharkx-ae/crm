@@ -6,16 +6,33 @@ import pg from 'pg';
 export const MIGRATIONS_FOLDER = 'src/db/migrations';
 export const MIGRATIONS_SCHEMA = 'drizzle';
 export const MIGRATIONS_TABLE = '__drizzle_migrations';
+// Fixed 64-bit advisory lock key for serializing concurrent migrator runs across deploys.
+export const MIGRATION_LOCK_KEY = 736861726;
 
-export async function runMigrations(databaseUrl: string): Promise<void> {
+export async function runMigrations(
+  databaseUrl: string,
+  opts: { lockTimeoutMs?: number } = {},
+): Promise<void> {
+  const lockTimeoutMs = opts.lockTimeoutMs ?? 10_000;
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
+  const client = await pool.connect();
+  let locked = false;
   try {
-    await migrate(drizzle(pool), {
+    await client.query(`SET lock_timeout = '${Math.max(100, Math.floor(lockTimeoutMs))}ms'`);
+    await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
+    locked = true;
+    await migrate(drizzle(client), {
       migrationsFolder: MIGRATIONS_FOLDER,
       migrationsSchema: MIGRATIONS_SCHEMA,
       migrationsTable: MIGRATIONS_TABLE,
     });
   } finally {
+    if (locked) {
+      await client
+        .query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY])
+        .catch(() => undefined);
+    }
+    client.release();
     await pool.end();
   }
 }

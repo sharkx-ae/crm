@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '../../lib/i18n/navigation.ts';
 import { ConvergenceOrbit } from '../brand/convergence-orbit.tsx';
-import { YanLogo } from '../brand/yan-logo.tsx';
+import { ThemedLogo } from '../brand/themed-logo.tsx';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -45,7 +45,7 @@ export async function PublicHome() {
     <div className="flex min-h-dvh flex-col bg-role-page text-role-ink">
       <header className="border-role-line border-b bg-role-panel">
         <div className="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rail:px-8">
-          <YanLogo tone="white" width={104} label={common('logoAlt')} className="block" />
+          <ThemedLogo width={104} label={common('logoAlt')} className="block" />
           <nav
             aria-label={common('navLabel')}
             className="ms-auto flex flex-wrap items-center gap-1"

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { memo } from 'react';
 import type { InboxChat } from '../../contracts/inbox.ts';
 import { cx } from '../../lib/cx.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
@@ -27,7 +28,7 @@ function previewText(
   return '';
 }
 
-export function ChatRow({
+export const ChatRow = memo(function ChatRow({
   chat,
   current,
   onOpen,
@@ -83,7 +84,7 @@ export function ChatRow({
           <span
             role="status"
             aria-label={t('list.unreadCount', { n: chat.unreadCount })}
-            className="grid h-5 min-w-5 flex-none place-items-center rounded-[10px] bg-role-accent px-1.5 font-heading text-[12px] text-role-on-accent tabular-nums"
+            className="grid h-5 min-w-5 flex-none place-items-center rounded-[10px] bg-role-accent px-1.5 font-heading text-[12px] text-role-on-fill tabular-nums"
           >
             {pill}
           </span>
@@ -91,4 +92,4 @@ export function ChatRow({
       </button>
     </li>
   );
-}
+});

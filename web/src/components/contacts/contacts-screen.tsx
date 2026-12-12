@@ -1,26 +1,82 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import type { ContactProfile, ContactsPage } from '../../contracts/contacts.ts';
 import { type ContactFilters, contactsSearch } from '../../lib/contacts-url.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
-import { useAutoRefresh } from '../../lib/use-auto-refresh.ts';
+import { SLOW_POLL_MS } from '../../lib/inbox/signal.ts';
+import { useEventsRefresh } from '../../lib/use-events-refresh.ts';
 import { Card, CardToolbar } from '../ui/card.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
 import { Pagination } from '../ui/pagination.tsx';
 import { SearchField } from '../ui/search-field.tsx';
 import { Select } from '../ui/select.tsx';
 import { useToast } from '../ui/toast.tsx';
-import { ContactDrawer } from './contact-drawer.tsx';
 import { ContactsTable } from './contacts-table.tsx';
 
-const REFRESH_MS = 5000;
+const ContactDrawer = dynamic(() => import('./contact-drawer.tsx').then((m) => m.ContactDrawer));
+
 const SEARCH_DELAY_MS = 300;
+
+function ContactsToolbar({
+  q,
+  status,
+  onChange,
+}: {
+  q: string;
+  status: ContactFilters['status'];
+  onChange: (change: Partial<ContactFilters>) => void;
+}) {
+  const t = useTranslations('contacts');
+  const tStatus = useTranslations('common.status');
+  const [value, setValue] = useState(q);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => setValue((v) => (v.trim() === q ? v : q)), [q]);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const type = (next: string) => {
+    setValue(next);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => onChange({ q: next.trim() }), SEARCH_DELAY_MS);
+  };
+
+  return (
+    <CardToolbar>
+      <SearchField
+        label={t('searchLabel')}
+        placeholder={t('search')}
+        value={value}
+        onChange={type}
+      />
+      <Select
+        size="sm"
+        fit
+        aria-label={t('status')}
+        value={status}
+        onValueChange={(next) => onChange({ status: next as ContactFilters['status'] })}
+        options={[
+          { value: '', label: t('allStatuses') },
+          ...(['new', 'mql', 'sql', 'not_qualified'] as const).map((s) => ({
+            value: s,
+            label: tStatus(s),
+          })),
+        ]}
+      />
+    </CardToolbar>
+  );
+}
 
 /**
  * Contacts (F4b S8, S9): one flush card (search toolbar, table, paging footer) and a profile drawer on `?contact=`.
- * The address is the state and the page refreshes itself every 5 s (F4b D2). Nothing here filters or slices.
+ * The address is the state and the page refreshes on `/api/events` (30s). Nothing here filters or slices.
  */
 export function ContactsScreen({
   projectId,
@@ -41,32 +97,22 @@ export function ContactsScreen({
   pageClamped: boolean;
 }) {
   const t = useTranslations('contacts');
-  const tStatus = useTranslations('common.status');
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
   const [pending, start] = useTransition();
-  const [value, setValue] = useState(filters.q);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const go = (change: Partial<ContactFilters> & { contact?: string | null }) =>
     start(() =>
       router.replace(`${pathname}${contactsSearch(filters, change, contactId)}`, { scroll: false }),
     );
 
-  useAutoRefresh({
-    intervalMs: REFRESH_MS,
+  useEventsRefresh({
+    intervalMs: SLOW_POLL_MS,
     paused: pending,
+    acceptKinds: ['lead'],
     onRefresh: () => start(() => router.refresh()),
   });
-
-  useEffect(() => setValue((v) => (v.trim() === filters.q ? v : filters.q)), [filters.q]);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
 
   // Once per missing contact: after the replace the address no longer names it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a missing contact appears, not on every search change
@@ -85,39 +131,12 @@ export function ContactsScreen({
       router.replace(`${pathname}${contactsSearch(filters, {}, contactId)}`, { scroll: false });
   }, [pageClamped]);
 
-  const type = (next: string) => {
-    setValue(next);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => go({ q: next.trim() }), SEARCH_DELAY_MS);
-  };
-
   const nothingYet = data.total === 0 && !filters.q && !filters.status;
 
   return (
     <>
       <Card flush fill>
-        <CardToolbar>
-          <SearchField
-            label={t('searchLabel')}
-            placeholder={t('search')}
-            value={value}
-            onChange={type}
-          />
-          <Select
-            size="sm"
-            fit
-            aria-label={t('status')}
-            value={filters.status}
-            onValueChange={(status) => go({ status: status as ContactFilters['status'] })}
-            options={[
-              { value: '', label: t('allStatuses') },
-              ...(['new', 'mql', 'sql', 'not_qualified'] as const).map((s) => ({
-                value: s,
-                label: tStatus(s),
-              })),
-            ]}
-          />
-        </CardToolbar>
+        <ContactsToolbar q={filters.q} status={filters.status} onChange={go} />
         {data.rows.length === 0 ? (
           <EmptyState title={nothingYet ? t('empty.noneTitle') : t('empty.matchTitle')} />
         ) : (

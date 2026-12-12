@@ -151,7 +151,7 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
       <div className="relative min-h-[24rem] flex-1">
         <section
           ref={track}
-          className="absolute inset-0 flex gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="absolute inset-0 flex gap-4 overflow-x-auto pb-2 scrollbar-none"
           aria-label={t('label')}
         >
           {board.map((column, index) => {
@@ -174,7 +174,7 @@ export function Board({ projectId, columns }: { projectId: string; columns: Boar
                     {column.total}
                   </span>
                 </header>
-                <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-2 pt-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-2 pt-0 scrollbar-none">
                   {column.cards.length === 0 ? (
                     <li className="rounded-field border border-role-line-strong border-dashed p-4 text-center text-label text-role-ink-muted">
                       {t('empty')}
@@ -319,6 +319,7 @@ function LeadCard({
   );
 }
 
+// A moved card goes to the TOP of its new stage, as the server will order it (newest arrival first).
 function relocate(columns: BoardColumn[], leadId: string, stageId: string): BoardColumn[] {
   let moving: Card | undefined;
   const without = columns.map((column) => {
@@ -333,7 +334,7 @@ function relocate(columns: BoardColumn[], leadId: string, stageId: string): Boar
   const card = moving;
   return without.map((column) =>
     column.stage.id === stageId
-      ? { ...column, cards: [...column.cards, card], total: column.total + 1 }
+      ? { ...column, cards: [card, ...column.cards], total: column.total + 1 }
       : column,
   );
 }

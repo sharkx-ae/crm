@@ -1,5 +1,4 @@
-import { z } from 'zod';
-import { auditAction } from '../contracts/audit.ts';
+import { isAuditAction, isUuid } from './constants.ts';
 
 // The audit address stores calendar days. The api compares instants (`from` / `to` inclusive), so the page
 // expands each day in the active zone before the call. The cursor is opaque and is never decoded here.
@@ -57,9 +56,9 @@ export function parseAuditAddress(raw: Raw): AuditFilters {
   const projectId = first(raw.projectId);
   const cursor = first(raw.cursor);
   return {
-    userId: kept(userId, z.uuid().safeParse(userId).success),
-    action: kept(action, auditAction.safeParse(action).success),
-    projectId: kept(projectId, z.uuid().safeParse(projectId).success),
+    userId: kept(userId, isUuid(userId)),
+    action: kept(action, isAuditAction(action)),
+    projectId: kept(projectId, isUuid(projectId)),
     from: kept(first(raw.from), isDay(first(raw.from))),
     to: kept(first(raw.to), isDay(first(raw.to))),
     cursor: kept(cursor, cursor.length > 0 && cursor.length <= 200),

@@ -8,7 +8,7 @@ import { Link } from '../../lib/i18n/navigation.ts';
 import { visibleNav } from '../../lib/nav/config.ts';
 import { routePath } from '../../lib/nav/routes.ts';
 import { savedView, saveView } from '../../lib/saved-views.ts';
-import { YanLogo } from '../brand/yan-logo.tsx';
+import { ThemedLogo } from '../brand/themed-logo.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useShell } from './shell-context.tsx';
 
@@ -64,15 +64,13 @@ export function Rail({
           below). The collapsed 72px rail shows the monogram Y centred (20 + 32 + 20); the open rail shows the 104px lockup.
           Only one of the two is ever displayed: the monogram is never paired with the wordmark. */}
       <div className="flex h-(--brand-h) flex-none items-center border-role-line border-b ps-5">
-        <YanLogo
-          tone="white"
+        <ThemedLogo
           variant="monogram"
           width={32}
           label={t('brand.logoAlt')}
           className="hidden desk:block desk:group-hover/rail:hidden desk:group-focus-within/rail:hidden"
         />
-        <YanLogo
-          tone="white"
+        <ThemedLogo
           width={104}
           label={t('brand.logoAlt')}
           className="block desk:hidden desk:group-hover/rail:block desk:group-focus-within/rail:block"
@@ -82,7 +80,7 @@ export function Rail({
           collapsed 72px rail showing a sideways bar for its no-wrap labels. */}
       <nav
         aria-label={t('nav.label')}
-        className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 scrollbar-none"
       >
         {groups.map((g) => (
           <div key={g.labelKey ?? 'items'} className="mt-3">

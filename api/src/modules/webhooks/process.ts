@@ -44,12 +44,21 @@ async function state(id: string): Promise<'missing' | 'processed' | 'claimed'> {
   return !row ? 'missing' : row.processed ? 'processed' : 'claimed';
 }
 
-const heartbeat = (id: string) => async (): Promise<void> => {
-  await withSystem(null, (tx) =>
-    tx.execute(
-      sql`UPDATE webhook_events SET claimed_at = now() WHERE id = ${id} AND processed_at IS NULL`,
-    ),
-  );
+/** Lease refresh interval. A thousand-message row must not write claimed_at once per message. */
+export const HEARTBEAT_MS = 60_000;
+
+const heartbeat = (id: string) => {
+  let lastBeat = Date.now();
+  return async (): Promise<void> => {
+    const now = Date.now();
+    if (now - lastBeat < HEARTBEAT_MS) return;
+    lastBeat = now;
+    await withSystem(null, (tx) =>
+      tx.execute(
+        sql`UPDATE webhook_events SET claimed_at = now() WHERE id = ${id} AND processed_at IS NULL`,
+      ),
+    );
+  };
 };
 
 async function release(id: string): Promise<void> {

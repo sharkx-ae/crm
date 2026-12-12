@@ -63,23 +63,29 @@ export async function login(
   ctx: { ip: string; forwardedSessionToken?: string; forwardedDeviceToken?: string },
   now: Date = new Date(),
 ): Promise<LoginResponse> {
-  // Account bucket ignores a rotated x-client-ip. Address bucket is the existing per-IP cap.
+  // Account bucket ignores a rotated x-client-ip. Address bucket is per (email, ip). IP-only bucket stops credential stuffing.
   const emailKey = rateKey('login', input.email);
   const ipKey = rateKey('login', input.email, ctx.ip);
+  const ipOnlyKey = rateKey('login_ip', ctx.ip);
 
-  // 1. rate limit and user lookup, one short tx. Both attempts are reserved with an atomic `hit` BEFORE the
+  // 1. rate limit and user lookup, one short tx. All attempts are reserved with an atomic `hit` BEFORE the
   // ~100 ms password check: a peek here would let a parallel burst all read "0 so far" and every guess through.
-  // A correct password gives exactly those two reservations back (step 3), so the limit still counts failures only.
+  // A correct password gives those reservations back (step 3), so the limit still counts failures only.
   const first = await withSystem(null, async (tx) => {
     const emailLimit = await hit(tx, emailKey, rules.login, now);
     const ipLimit = await hit(tx, ipKey, rules.login, now);
-    if (!emailLimit.allowed || !ipLimit.allowed) {
+    const ipOnlyLimit = await hit(tx, ipOnlyKey, rules.loginIp, now);
+    if (!emailLimit.allowed || !ipLimit.allowed || !ipOnlyLimit.allowed) {
       await audit(tx, {
         actor: { kind: 'system' },
         action: 'auth.login_failed',
         meta: { reason: 'rate_limited' },
       });
-      const retryAfterSec = emailLimit.allowed ? ipLimit.retryAfterSec : emailLimit.retryAfterSec;
+      const retryAfterSec = !emailLimit.allowed
+        ? emailLimit.retryAfterSec
+        : !ipLimit.allowed
+          ? ipLimit.retryAfterSec
+          : ipOnlyLimit.retryAfterSec;
       return { limited: retryAfterSec } as const;
     }
     const [user] = await tx.select().from(users).where(eq(users.email, input.email));
@@ -119,6 +125,7 @@ export async function login(
   const out = await withSystem(null, async (tx) => {
     await release(tx, emailKey, rules.login, now);
     await release(tx, ipKey, rules.login, now);
+    await release(tx, ipOnlyKey, rules.loginIp, now);
 
     const trusted = await useDevice(tx, user.id, ctx.forwardedDeviceToken, now);
     if (trusted) {
@@ -146,7 +153,9 @@ export async function login(
     }
 
     const sendLimit = await hit(tx, rateKey('code_send', user.id), rules.codeSend, now);
-    if (!sendLimit.allowed) return { limited: sendLimit.retryAfterSec } as const;
+    // R1-04 / F15e-05: return the same 401 as a bad password when code sending is exhausted,
+    // so an attacker cannot distinguish a right password from a wrong one.
+    if (!sendLimit.allowed) return { codeSendExhausted: true } as const;
 
     if (upgraded) await tx.update(users).set({ pwHash: upgraded }).where(eq(users.id, user.id));
     if (ctx.forwardedSessionToken) await revokeByToken(tx, ctx.forwardedSessionToken);
@@ -161,7 +170,7 @@ export async function login(
     });
     return { session, code } as const;
   });
-  if ('limited' in out) throw new AppError('RATE_LIMITED', { retryAfterSec: out.limited });
+  if ('codeSendExhausted' in out) throw new AppError('UNAUTHENTICATED');
   if (out.trusted) {
     const { active, deviceExpiresAt, projectIds } = out.trusted;
     return {
@@ -296,12 +305,16 @@ export async function updateMe(session: ResolvedSession, input: { locale: Locale
  */
 export async function requestReset(
   input: { email: string },
-  o: { appUrl: string; now?: Date },
+  o: { appUrl: string; now?: Date; ip?: string },
 ): Promise<{ deliver: (() => Promise<void>) | null }> {
   const now = o.now ?? new Date();
   const out = await withSystem(null, async (tx) => {
     const limit = await hit(tx, rateKey('reset', input.email), rules.reset, now);
     if (!limit.allowed) return { limited: limit.retryAfterSec } as const;
+    if (o.ip) {
+      const ipLimit = await hit(tx, rateKey('reset_ip', o.ip), rules.resetIp, now);
+      if (!ipLimit.allowed) return { limited: ipLimit.retryAfterSec } as const;
+    }
 
     const [user] = await tx.select().from(users).where(eq(users.email, input.email));
     if (!user || user.status !== 'active') return { user: null } as const;

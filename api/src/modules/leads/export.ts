@@ -1,4 +1,4 @@
-import { and, desc } from 'drizzle-orm';
+import { and, desc, lt, or, sql } from 'drizzle-orm';
 import type { LeadExportRequest, LeadExportRows } from '../../contracts/leads.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
@@ -9,14 +9,22 @@ import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
 import { assertCan } from './access.ts';
 import { leadFilterSql, tabSql } from './filters.ts';
-import { leadContactJoin, leadOwnerJoin, leadRowColumns, projectLeadExport } from './projection.ts';
+import {
+  leadContactJoin,
+  leadExportColumns,
+  leadOwnerJoin,
+  projectLeadExport,
+} from './projection.ts';
 import { leads } from './schema.ts';
 
-// POST /leads/export (F4b S4): the list's filter and tab with no paging, newest first. The same `leadFilterSql` as the
-// list, so the export is the filtered list's rows; test leads never appear; notes are never exported; a client gets
-// its own client and no owner column (projectLeadExport).
+// POST /leads/export (F4b S4): the list's filter and tab, newest first, with optional keyset chunking (F15g-17).
+// The same `leadFilterSql` as the list, so the export is the filtered list's rows; test leads never appear;
+// notes and `answers` JSONB are never exported; a client gets its own client and no owner column (projectLeadExport).
 
 export const EXPORT_MAX_ROWS = 10_000;
+
+/** Postgres microsecond timestamptz as an ISO-8601 UTC string (preserves µs that `Date.toISOString()` drops). */
+const createdAtIso = sql<string>`trim(both '"' from to_jsonb(${leads.createdAt})::text)`;
 
 export async function exportLeads(
   session: ResolvedSession,
@@ -24,15 +32,84 @@ export async function exportLeads(
 ): Promise<LeadExportRows> {
   assertCan(session, 'lead.export', body.projectId);
   const filter = leadFilterSql(session, body);
+  const baseWhere = and(filter, tabSql(body.tab));
 
   return withTenant(session, async (tx) => {
-    // One more than the cap tells "exactly 10 000" from "too many" without counting twice.
+    if (body.limit !== undefined) {
+      // Chunked keyset mode: on the first chunk, verify the total does not exceed EXPORT_MAX_ROWS before streaming.
+      if (!body.cursor) {
+        const overflow = await tx
+          .select({ id: leads.id })
+          .from(leads)
+          .innerJoin(contacts, leadContactJoin)
+          .where(baseWhere)
+          .orderBy(desc(leads.createdAt), desc(leads.id))
+          .offset(EXPORT_MAX_ROWS)
+          .limit(1);
+        if (overflow.length > 0) {
+          throw new AppError('VALIDATION', {
+            details: { reason: 'too_many', max: EXPORT_MAX_ROWS },
+          });
+        }
+      }
+
+      // Compare against the exact cursor string cast back to timestamptz (microsecond-safe).
+      const cursorWhere = body.cursor
+        ? or(
+            sql`${leads.createdAt} < ${body.cursor.createdAt}::timestamptz`,
+            and(
+              sql`${leads.createdAt} = ${body.cursor.createdAt}::timestamptz`,
+              lt(leads.id, body.cursor.id),
+            ),
+          )
+        : undefined;
+
+      const records = await tx
+        .select({ ...leadExportColumns, createdAtIso })
+        .from(leads)
+        .innerJoin(contacts, leadContactJoin)
+        .leftJoin(users, leadOwnerJoin)
+        .where(cursorWhere ? and(baseWhere, cursorWhere) : baseWhere)
+        .orderBy(desc(leads.createdAt), desc(leads.id))
+        .limit(body.limit + 1);
+
+      const hasMore = records.length > body.limit;
+      const page = hasMore ? records.slice(0, body.limit) : records;
+      const last = page[page.length - 1];
+      const nextCursor =
+        hasMore && last ? { createdAt: last.createdAtIso, id: last.id } : null;
+
+      const out = projectLeadExport(session, page);
+      // One audit row per export initiation (first chunk only). Continuations must still write a row so
+      // `audit: 'one'` on the route stays true under sharkxAssertAudit.
+      await audit(tx, {
+        actor: actorOf(session),
+        action: 'lead.exported',
+        projectId: body.projectId,
+        entity: 'lead',
+        meta: body.cursor
+          ? { continuation: true, rows: out.rows.length }
+          : {
+              rows: out.rows.length,
+              chunked: true,
+              tab: body.tab,
+              source: body.source ?? null,
+              owner: body.owner ?? null,
+              from: body.from ?? null,
+              to: body.to ?? null,
+              search: Boolean(body.q),
+            },
+      });
+      return { ...out, nextCursor };
+    }
+
+    // Legacy unchunked mode: one more than the cap tells "exactly 10 000" from "too many" without counting twice.
     const records = await tx
-      .select(leadRowColumns)
+      .select(leadExportColumns)
       .from(leads)
       .innerJoin(contacts, leadContactJoin)
       .leftJoin(users, leadOwnerJoin)
-      .where(and(filter, tabSql(body.tab)))
+      .where(baseWhere)
       .orderBy(desc(leads.createdAt), desc(leads.id))
       .limit(EXPORT_MAX_ROWS + 1);
     if (records.length > EXPORT_MAX_ROWS) {
@@ -51,6 +128,8 @@ export async function exportLeads(
         tab: body.tab,
         source: body.source ?? null,
         owner: body.owner ?? null,
+        from: body.from ?? null,
+        to: body.to ?? null,
         search: Boolean(body.q),
       },
     });

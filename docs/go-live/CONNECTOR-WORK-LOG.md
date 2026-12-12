@@ -49,6 +49,13 @@ Scope: connector code, tests and fixtures only. Real-account steps are tracked i
 - `git pull --rebase` refused because of unstaged TikTok and docs changes. HEAD was already even with `origin/master` (0 behind, 0 ahead).
 - Postgres was already up (`sharkx-crm-postgres-1`). `node scripts/verify.mjs` exit 0. api: 134 files, 2231 passed, 12 skipped (2243). web: 75 files, 1105 passed, 5 skipped (1110). Api lint reported 17 warnings and 2 infos in other files; it did not fail.
 
+## 2026-12-12 · LinkedIn Lead Sync access granted (LI2)
+
+- Seen on the LinkedIn app SHARKX CRM: Lead Sync API (Standard Tier) is under Added products. The Auth tab lists `r_marketing_leadgen_automation`, `r_ads`, `r_ads_leadgen_automation`, `r_organization_admin`, `r_events`, `r_liteprofile`. No `rw_ads`. The CRM requests only the first two.
+- Not yet done: read the decision email and note its date; set `LINKEDIN_CLIENT_ID/SECRET` on the production api and worker; release `master` to `main` (the R-L and LI3 fixes are not on production); then LI4 (client roles), LI5 (test lead, fixtures), LI6 (real lead, `release: 'live'`).
+- R-L review is done (2026-12-11 entry above, commit d16452c). Tell John before it is pushed or released.
+- Later 2026-12-12: Vansh set `LINKEDIN_CLIENT_ID` and `LINKEDIN_CLIENT_SECRET` on the production api and worker in Railway. `origin/main` already contains the LinkedIn code and the R-L fixes (`master` is 0 ahead), so the release step is done. Not yet checked: both services redeployed from d16452c or later; the LinkedIn card no longer says "Awaiting access"; the consent screen asks only for the lead and ad-account scopes. Then LI4 and LI5.
+
 ## Next
 
 1. Read the R-T review; fix blockers; run `node scripts/verify.mjs` twice (watch the inbox test); push only when Vansh says so.

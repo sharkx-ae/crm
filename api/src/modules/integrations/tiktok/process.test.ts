@@ -14,7 +14,7 @@ import { leads } from '../../leads/schema.ts';
 import { webhookEvents } from '../../webhooks/schema.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { runPoll, sweepPolls } from '../hub/poll.ts';
-import { PATHS, setTiktokFetch, TiktokError } from './api.ts';
+import { isTransient, PATHS, setTiktokFetch, TiktokError } from './api.ts';
 import { tiktokAdapter } from './index.ts';
 import { receivedAtOf, tiktokPoll, tiktokProcessEvent } from './process.ts';
 import { tiktokCallback, tiktokSaveChoices, tiktokStart } from './service.ts';
@@ -302,25 +302,24 @@ describe('F9a TikTok: webhook delivery', () => {
     expect(await allTiktokLeads()).toBe(0);
   });
 
-  it('a service error is retried and still does not take answers from the body', async () => {
-    stub({ [`GET ${PATHS.leadGet}`]: () => json(200, { code: 50000, message: 'down' }) });
+  it('a refused lead read (40007) with answers in the body creates no lead', async () => {
+    stub({ [`GET ${PATHS.leadGet}`]: () => json(200, { code: 40007, message: 'gone' }) });
     await wipeLeads();
-    await expect(
-      tiktokProcessEvent(
-        event({
-          object: 1,
-          entry: [
-            {
-              id: LEAD1,
-              page_id: FORM,
-              changes: [{ field: 'Full name', value: 'FORGED NAME' }],
-            },
-          ],
-        }),
-        cfg,
-        log,
-      ),
-    ).rejects.toBeInstanceOf(TiktokError);
+    const out = await tiktokProcessEvent(
+      event({
+        object: 1,
+        entry: [
+          {
+            id: LEAD1,
+            page_id: FORM,
+            changes: [{ field: 'Full name', value: 'FORGED NAME' }],
+          },
+        ],
+      }),
+      cfg,
+      log,
+    );
+    expect(out).toEqual({ note: 'lead_gone:1' });
     expect(await allTiktokLeads()).toBe(0);
   });
 
@@ -616,6 +615,98 @@ describe('F9a lead.poll and lead.poll.sweep', () => {
     expect(tiktokAdapter.poll).toBeDefined();
     const out = await runPoll({ integrationId, projectId: project() }, cfg, log);
     expect(out).toEqual({ ingested: 2, note: null });
+  });
+
+  it('an unclosed quote ingests nothing and the error is retryable', async () => {
+    stub({
+      [`GET ${PATHS.leadTaskDownload}`]: () =>
+        csv('lead id,created_time\n7300000000000000001,2026-12-01 12:00:00(UTC+00:00),"Dubai'),
+    });
+    await wipeLeads();
+    const err = await tiktokPoll(project(), integrationId, cfg, log).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(TiktokError);
+    expect((err as TiktokError).kind).toBe('unavailable');
+    expect(isTransient(err)).toBe(true);
+    expect(await allTiktokLeads()).toBe(0);
+  });
+
+  it('drops a short or long row and still ingests the good rows around it', async () => {
+    const at = new Date(Date.now() - 60_000);
+    const stamp = `${at.toISOString().slice(0, 19).replace('T', ' ')}(UTC+00:00)`;
+    const header =
+      'lead id,created_time,ad_id,ad_name,adgroup_id,adgroup_name,campaign_id,campaign_name,form_id,form_name,Full name,Email,Phone number';
+    const good = (id: string, name: string, email: string, phone: string) =>
+      `${id},${stamp},7500000000000000001,,0,,7400000000000000001,Botox Nov,${FORM},Botox,${name},${email},${phone}`;
+    const tooMany = `7300000000000000091,${stamp},7500000000000000001,,0,,7400000000000000001,Botox Nov,${FORM},Botox,Dubai, UAE,a@example.test,+971501110000`;
+    const tooFew = `7300000000000000094,${stamp},7500000000000000001`;
+    stub({
+      [`GET ${PATHS.leadTaskDownload}`]: () =>
+        csv(
+          [
+            header,
+            good('7300000000000000092', 'First Good', 'first.good@example.test', '+971501110001'),
+            tooMany,
+            tooFew,
+            good('7300000000000000093', 'Second Good', 'second.good@example.test', '+971501110002'),
+          ].join('\n'),
+        ),
+    });
+    await wipeLeads();
+    const out = await tiktokPoll(project(), integrationId, cfg, log);
+    expect(out).toEqual({ ingested: 2, note: 'bad_row:2' });
+    expect(await leadsOf('7300000000000000092')).toHaveLength(1);
+    expect(await leadsOf('7300000000000000093')).toHaveLength(1);
+    expect(await leadsOf('7300000000000000091')).toHaveLength(0);
+    expect(await leadsOf('7300000000000000094')).toHaveLength(0);
+  });
+
+  it('a zip on one form is skipped and the next form still ingests', async () => {
+    const formB = '7200000000000000099';
+    await raw.query(
+      `insert into lead_forms (project_id, integration_id, external_form_id, name, mapping)
+       values ($1, $2, $3, 'Oversized form', '{}')`,
+      [project(), integrationId, `tiktok:${formB}`],
+    );
+    try {
+      stub({
+        [`POST ${PATHS.leadTask}`]: () => {
+          const body = JSON.parse(seen.at(-1)?.body ?? '{}') as {
+            page_id?: string;
+            task_id?: string;
+          };
+          if (typeof body.task_id === 'string') {
+            if (body.page_id === formB) {
+              return json(200, {
+                code: 0,
+                data: { status: 'SUCCEED', task_id: body.task_id, file_type: 'zip' },
+              });
+            }
+            return json(200, fixture('lead-task-status'));
+          }
+          return json(200, fixture('lead-task-create'));
+        },
+        [`GET ${PATHS.leadTaskDownload}`]: () => csv(freshFile()),
+      });
+      await wipeLeads();
+      const out = await tiktokPoll(project(), integrationId, cfg, log);
+      expect(out.note).toContain('zip_skipped:1');
+      expect(out.ingested).toBe(2);
+      expect(await leadsOf(LEAD1)).toHaveLength(1);
+      expect(seen.filter((s) => s.path === PATHS.leadTaskDownload)).toHaveLength(1);
+      expect(await row()).toMatchObject({ status: 'needs_attention', note: 'zip_skipped' });
+
+      await raw.query(`delete from lead_forms where external_form_id = $1`, [`tiktok:${formB}`]);
+      stub();
+      const again = await tiktokPoll(project(), integrationId, cfg, log);
+      expect(again.note ?? '').not.toContain('zip_skipped');
+      expect(await row()).toMatchObject({ status: 'connected', note: null });
+    } finally {
+      await raw.query(`delete from lead_forms where external_form_id = $1`, [`tiktok:${formB}`]);
+      await reset();
+    }
   });
 
   it('a poll for an integration that is gone is a quiet no-op', async () => {

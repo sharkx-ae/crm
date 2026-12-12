@@ -1,5 +1,3 @@
-'use client';
-
 import { useTranslations } from 'next-intl';
 import type { InboxNumber, InboxSummary } from '../../contracts/inbox.ts';
 import { Link } from '../../lib/i18n/navigation.ts';

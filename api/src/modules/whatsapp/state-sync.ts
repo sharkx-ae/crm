@@ -1,7 +1,6 @@
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { contacts } from '../contacts/schema.ts';
-import { projects } from '../projects/schema.ts';
 import type { Counts, ParsedStateSync } from './payload.ts';
 import type { RoutedNumber } from './route-number.ts';
 import { waPendingNames } from './schema.ts';
@@ -30,11 +29,9 @@ export async function applyStateSync(
     }
     const name = c.name;
     const outcome = await withSystem(number.projectId, async (tx) => {
-      await tx
-        .select({ id: projects.id })
-        .from(projects)
-        .where(eq(projects.id, number.projectId))
-        .for('update');
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`contact:${number.projectId}:${c.customerPhone}`}, 0))`,
+      );
       const named = await tx
         .update(contacts)
         .set({ name })

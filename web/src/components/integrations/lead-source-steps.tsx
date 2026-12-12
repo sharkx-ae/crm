@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Choice } from '../../contracts/functions.ts';
 import type { GoogleWebhookResponse, LeadFormsResponse } from '../../contracts/hub.ts';
-import { type MappingTarget, mappingTarget } from '../../contracts/leads.ts';
+import type { MappingTarget } from '../../contracts/leads.ts';
 import type { ActionError } from '../../lib/action.ts';
 import {
   listChoices,
@@ -13,6 +13,7 @@ import {
   saveChoices,
 } from '../../lib/actions/hub.ts';
 import { saveFormMapping } from '../../lib/actions/leads.ts';
+import { MAPPING_TARGETS } from '../../lib/constants.ts';
 import { cx } from '../../lib/cx.ts';
 import type { OauthPlatform } from '../../lib/oauth-cookie.ts';
 import { MappingStep } from '../mapping/mapping-step.tsx';
@@ -697,7 +698,9 @@ export function LeadSourceMapping({
             Object.fromEntries(
               Object.entries(f.mapping).map(([k, v]) => [
                 k,
-                (mappingTarget.safeParse(v).success ? v : 'custom') as MappingTarget,
+                ((MAPPING_TARGETS as readonly string[]).includes(v)
+                  ? v
+                  : 'custom') as MappingTarget,
               ]),
             ),
           ]),

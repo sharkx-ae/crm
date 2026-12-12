@@ -1,5 +1,5 @@
 import { defineRouting } from 'next-intl/routing';
-import { LOCALE_IN_URL } from '../../contracts/common.ts';
+import { LOCALE_IN_URL } from '../constants.ts';
 
 // Every locale the product supports. AR/FR are built-but-off (F2.6 parked 2026-11-28).
 export const ALL_LOCALES = ['en', 'ar', 'fr'] as const;

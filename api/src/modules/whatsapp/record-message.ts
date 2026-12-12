@@ -97,17 +97,16 @@ export async function mergeExistingMessageTx(
   return true;
 }
 
-/** A Business-app name stored before this phone had a contact. */
+/** A Business-app name stored before this phone had a contact; deleted once consumed. */
 async function rememberedName(
   tx: Tx,
   projectId: string,
   phone: string,
 ): Promise<string | undefined> {
   const [row] = await tx
-    .select({ name: waPendingNames.name })
-    .from(waPendingNames)
+    .delete(waPendingNames)
     .where(and(eq(waPendingNames.projectId, projectId), eq(waPendingNames.phoneE164, phone)))
-    .limit(1);
+    .returning({ name: waPendingNames.name });
   const name = row?.name.trim();
   return name ? name : undefined;
 }
@@ -132,12 +131,11 @@ export async function recordMessageTx(
     ...flags,
   });
 
-  // 1. One client's recording is serial (the same lock ingestLeadTx takes): no duplicate contact, no double lead.
+  // 1. Verify the project exists (no coarse `projects FOR UPDATE`; contact-key advisory lock below serializes per contact).
   const [project] = await tx
     .select({ id: projects.id })
     .from(projects)
-    .where(eq(projects.id, projectId))
-    .for('update');
+    .where(eq(projects.id, projectId));
   if (!project) throw new AppError('NOT_FOUND');
 
   // 2. The number must be this client's (row-level security also hides another client's).
@@ -153,6 +151,11 @@ export async function recordMessageTx(
   if (!phone?.valid || phone.e164 !== input.customerPhone) {
     throw new AppError('VALIDATION', { details: { field: 'customerPhone' } });
   }
+
+  // Contact-scoped advisory lock: serializes concurrent messages/ingests/state-sync for this phone without blocking other contacts.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`contact:${projectId}:${phone.e164}`}, 0))`,
+  );
 
   // 4. Duplicate fast path: merge, never create a lead, a bell or a feed row.
   const [existing] = await tx

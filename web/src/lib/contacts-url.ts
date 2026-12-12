@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import { type LeadStatus, leadStatus, type SortDir } from '../contracts/common.ts';
-import { type ContactSort, contactSort } from '../contracts/contacts.ts';
+import type { LeadStatus, SortDir } from '../contracts/common.ts';
+import type { ContactSort } from '../contracts/contacts.ts';
+import { CONTACT_SORTS, isUuid, LEAD_STATUSES } from './constants.ts';
 import {
   DEFAULT_PAGE,
   DEFAULT_PAGE_SIZE,
@@ -37,6 +37,8 @@ export const DEFAULT_FILTERS: ContactFilters = {
 type Raw = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
+const STATUS_SET = new Set<string>(LEAD_STATUSES);
+
 /** Reads the address. A page or size the contract refuses is dropped (an old `?limit=` is ignored); a contact id that is not a uuid is ignored. */
 export function parseContactsAddress(raw: Raw): {
   filters: ContactFilters;
@@ -44,16 +46,16 @@ export function parseContactsAddress(raw: Raw): {
 } {
   const q = first(raw.q)?.trim().slice(0, 120) ?? '';
   const contact = first(raw.contact);
-  const status = leadStatus.safeParse(first(raw.status));
+  const statusRaw = first(raw.status);
   return {
     filters: {
       q,
-      status: status.success ? status.data : '',
-      ...parseSort(raw.sort, raw.dir, contactSort.options),
+      status: statusRaw && STATUS_SET.has(statusRaw) ? (statusRaw as LeadStatus) : '',
+      ...parseSort(raw.sort, raw.dir, CONTACT_SORTS),
       page: parsePage(raw.page),
       size: parsePageSize(raw.size),
     },
-    contactId: contact && z.uuid().safeParse(contact).success ? contact : null,
+    contactId: contact && isUuid(contact) ? contact : null,
   };
 }
 

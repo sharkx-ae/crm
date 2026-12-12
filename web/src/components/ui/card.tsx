@@ -5,7 +5,7 @@ import { cx } from '../../lib/cx.ts';
 // `flush` removes the padding for a table or toolbar that runs edge to edge; the table's first and last cells
 // then get the card's inner padding back (24px, 16px under 900px), as in the mockup.
 const FLUSH_CELLS =
-  '[&_td:first-child]:ps-4 [&_th:first-child]:ps-4 [&_td:last-child]:pe-4 [&_th:last-child]:pe-4 rail:[&_td:first-child]:ps-6 rail:[&_th:first-child]:ps-6 rail:[&_td:last-child]:pe-6 rail:[&_th:last-child]:pe-6';
+  '[&_td:first-child]:ps-3 [&_th:first-child]:ps-3 [&_td:last-child]:pe-3 [&_th:last-child]:pe-3 rail:[&_td:first-child]:ps-6 rail:[&_th:first-child]:ps-6 rail:[&_td:last-child]:pe-6 rail:[&_th:last-child]:pe-6';
 
 export function Card({
   flush = false,
@@ -33,13 +33,16 @@ export function Card({
 
 /**
  * The row of filters at the top of a flush card (mockup `.card > .toolbar`): search first, then selects, wrapping.
- * 16px 24px, 12px 16px under 900px, so it lines up with the table's first and last cells below it.
+ * Tighter on a phone so the table keeps the height; from 900px it matches the table's first and last cells.
  */
 export function CardToolbar({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       {...rest}
-      className={cx('flex flex-wrap items-center gap-3 px-4 py-3 rail:px-6 rail:py-4', className)}
+      className={cx(
+        'flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 rail:gap-3 rail:px-6 rail:py-4',
+        className,
+      )}
     />
   );
 }

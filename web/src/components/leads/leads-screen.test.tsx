@@ -191,7 +191,14 @@ describe('empty states, paging', () => {
     setup(staffPage({ rows: [], total: 0 }), { q: 'zzz' });
     expect(screen.getByText('No leads match')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(onChange).toHaveBeenCalledWith({ tab: 'all', q: '', source: '', owner: '' });
+    expect(onChange).toHaveBeenCalledWith({
+      tab: 'all',
+      q: '',
+      source: '',
+      owner: '',
+      from: '',
+      to: '',
+    });
   });
 
   it('shows the range and a page footer; the current page is marked and is not a red button', () => {

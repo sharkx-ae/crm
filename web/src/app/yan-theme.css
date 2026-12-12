@@ -41,6 +41,7 @@
   --color-role-danger: var(--role-danger);
   --color-role-focus: var(--role-focus);
   --color-role-on-accent: var(--role-on-accent);
+  --color-role-on-fill: var(--role-on-fill);
   --color-role-hover: var(--role-hover);
   --color-role-line-strong: var(--role-line-strong);
   --color-role-accent-soft: var(--role-accent-soft);
@@ -69,6 +70,7 @@
   --role-danger: #e0526e;
   --role-focus: #f287b7;
   --role-on-accent: #07081f;
+  --role-on-fill: #07081f;
   --role-hover: rgb(255 254 255 / 0.07);
   --role-line-strong: rgb(255 254 255 / 0.4);
   --role-accent-soft: #35273f;
@@ -90,6 +92,7 @@
   --role-danger: #e0526e;
   --role-focus: #292b6f;
   --role-on-accent: #07081f;
+  --role-on-fill: #fffeff;
   --role-hover: rgb(41 43 111 / 0.06);
   --role-line-strong: rgb(41 43 111 / 0.55);
   --role-accent-soft: #e6e5ff;

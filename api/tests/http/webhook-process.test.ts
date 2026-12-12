@@ -13,6 +13,7 @@ import {
   type ObjectHandler,
   processWebhookRow,
 } from '../../src/modules/webhooks/index.ts';
+import { HEARTBEAT_MS } from '../../src/modules/webhooks/process.ts';
 import { webhookEvents } from '../../src/modules/webhooks/schema.ts';
 import { processWhatsappPayload } from '../../src/modules/whatsapp/process.ts';
 import { recordMessageTx } from '../../src/modules/whatsapp/record-message.ts';
@@ -385,6 +386,9 @@ describe('webhook.process: lease and retry safety', () => {
     type RecordFn = typeof recordMessageTx;
     let calls = 0;
     const claimedAt: (number | undefined)[] = [];
+    const realNow = Date.now;
+    let extra = 0;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + extra);
     const flaky = (failAt: number | null): Map<string, ObjectHandler> =>
       new Map([
         [
@@ -394,6 +398,9 @@ describe('webhook.process: lease and retry safety', () => {
               ...ctx,
               record: (async (...args: Parameters<RecordFn>) => {
                 calls++;
+                // The lease refreshes at most once a minute, after the unit's heartbeat. Jump the clock on the
+                // message before the second sample so that heartbeat writes, then the next message can see it.
+                if (calls === 59) extra = HEARTBEAT_MS + 1;
                 if (calls === 1 || calls === 60) {
                   claimedAt.push((await rowState(id)).claimed_at?.getTime());
                 }
@@ -404,7 +411,11 @@ describe('webhook.process: lease and retry safety', () => {
         ],
       ]);
 
-    await expect(processWebhookRow(id, flaky(500))).rejects.toThrow('unit failed');
+    try {
+      await expect(processWebhookRow(id, flaky(500))).rejects.toThrow('unit failed');
+    } finally {
+      nowSpy.mockRestore();
+    }
     expect(await messages(c)).toBe(499);
     const mid = await rowState(id);
     expect(mid.processed_at).toBeNull();

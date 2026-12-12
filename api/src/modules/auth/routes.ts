@@ -135,8 +135,8 @@ export const authRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env
       response: okResponse,
       audit: 'none', // an unknown email mutates nothing; a known one writes auth.reset_requested
     },
-    async ({ body, req }) => {
-      const { deliver } = await requestReset(body, { appUrl: env.APP_URL });
+    async ({ body, req, ip }) => {
+      const { deliver } = await requestReset(body, { appUrl: env.APP_URL, ip });
       if (deliver) {
         // Not awaited. A failure is logged by name only (F1d routes it to error_log and the alert inbox).
         void deliver().catch((err: unknown) =>
@@ -177,7 +177,7 @@ export const authRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env
       response: inviteInfoResponse,
       audit: 'none',
     },
-    async ({ body }) => inspectInvite(body.token),
+    async ({ body, ip }) => inspectInvite(body.token, new Date(), ip),
   );
 
   defineRoute(

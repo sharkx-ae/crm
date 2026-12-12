@@ -61,7 +61,8 @@ export async function listLeadNotes(
       .from(notes)
       .leftJoin(users, eq(users.id, notes.authorId))
       .where(and(eq(notes.leadId, leadId), eq(notes.projectId, projectId)))
-      .orderBy(desc(notes.createdAt), desc(notes.id));
+      .orderBy(desc(notes.createdAt), desc(notes.id))
+      .limit(500);
 
     return {
       notes: rows.map((row) => ({

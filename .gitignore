@@ -37,3 +37,7 @@ docs/inputs/
 
 # local email transport output (APP_ENV=local)
 api/.mail/
+
+# raw security scanner output (may contain secrets or PII)
+docs/security/raw/
+

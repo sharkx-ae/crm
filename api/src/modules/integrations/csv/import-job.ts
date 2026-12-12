@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { csvMapping } from '../../../contracts/csv.ts';
+import { queuePolicies } from '../../../lib/queue/policy.ts';
 import { withSystem } from '../../../lib/tenant/index.ts';
 import type { JobHandler } from '../../../worker/run-job.ts';
 import { scheduleUnreviewed } from '../../automation/timer.ts';
@@ -10,9 +11,10 @@ import { projects } from '../../projects/schema.ts';
 import { integrations } from '../hub/schema.ts';
 import { type CsvSummary, csvImports } from './schema.ts';
 
-// One row per transaction, together with the cursor. A crash rolls both back, so a later run retries
-// that row. `ingestLeadTx` is not followed by `afterCommit`: a file must not write one bell row per lead.
-// A created lead still arms unreviewed rules, after the row commits.
+// Chunked resumable CSV import: reads headers + rows once, then processes BATCH_SIZE rows per
+// transaction while advancing `cursor` and `summary` atomically. A crash rolls back only the
+// current batch, so a retry resumes cleanly from `cursor`.
+const BATCH_SIZE = 100;
 
 function nextSummary(
   summary: CsvSummary,
@@ -33,7 +35,7 @@ async function markFailed(projectId: string, uploadId: string): Promise<void> {
   );
 }
 
-export const csvImport: JobHandler<'csv.import'> = async (data) => {
+export const csvImport: JobHandler<'csv.import'> = async (data, ctx) => {
   const mapping = csvMapping.safeParse(data.mapping);
   if (!mapping.success) {
     await markFailed(data.projectId, data.uploadId);
@@ -41,22 +43,92 @@ export const csvImport: JobHandler<'csv.import'> = async (data) => {
   }
 
   try {
+    // Load the immutable headers + rows once (avoids O(N^2) JSONB transfer per row).
+    const payload = await withSystem(data.projectId, async (tx) => {
+      const [row] = await tx
+        .select({
+          status: csvImports.status,
+          headers: csvImports.headers,
+          rows: csvImports.rows,
+        })
+        .from(csvImports)
+        .where(eq(csvImports.id, data.uploadId));
+      return row ?? null;
+    });
+    if (!payload || payload.status === 'done' || payload.status === 'failed') return;
+
+    const totalRows = payload.rows.length;
+
     for (;;) {
       const receivedAt = new Date();
       const armed: { leadId: string }[] = [];
       const finished = await withSystem(data.projectId, async (tx) => {
+        // Lock only the lightweight metadata columns (no `rows` JSONB).
         const [row] = await tx
-          .select()
+          .select({
+            id: csvImports.id,
+            status: csvImports.status,
+            cursor: csvImports.cursor,
+            summary: csvImports.summary,
+          })
           .from(csvImports)
           .where(eq(csvImports.id, data.uploadId))
           .for('update');
         if (!row || row.status === 'done' || row.status === 'failed') return true;
-        if (row.cursor >= row.rows.length) {
-          const summary = row.summary;
+
+        const [project] = await tx
+          .select({ city: projects.city })
+          .from(projects)
+          .where(eq(projects.id, data.projectId));
+
+        let summary = row.summary;
+        const start = row.cursor;
+        const end = Math.min(start + BATCH_SIZE, totalRows);
+
+        for (let index = start; index < end; index++) {
+          const cells = payload.rows[index] ?? [];
+          const answers: Record<string, string> = {};
+          payload.headers.forEach((header, i) => {
+            answers[header] = cells[i] ?? '';
+          });
+          const mapped = applyMapping(answers, mapping.data);
+          const phone = normalisePhone(mapped.phone, project?.city);
+          const email = normaliseEmail(mapped.email);
+          if (!(phone?.valid || email)) {
+            summary = nextSummary(summary, 'skipped', {
+              row: index + 1,
+              reason: 'no_contact',
+            });
+            continue;
+          }
+
+          const result = await ingestLeadTx(tx, {
+            projectId: data.projectId,
+            source: 'csv',
+            externalId: `csv:${data.uploadId}:${index + 1}`,
+            name: mapped.name,
+            phone: mapped.phone,
+            email: mapped.email,
+            answers: mapped.custom,
+            receivedAt: receivedAt.toISOString(),
+          });
+          if (result.created) armed.push({ leadId: result.leadId });
+          if ((result.created || result.merged) && mapped.notes.length > 0) {
+            await tx.insert(notes).values({
+              projectId: data.projectId,
+              leadId: result.leadId,
+              text: mapped.notes.join('\n'),
+            });
+          }
+          const key = result.created ? 'created' : result.merged ? 'merged' : 'already';
+          summary = nextSummary(summary, key);
+        }
+
+        if (end >= totalRows) {
           const touched = summary.created + summary.merged > 0;
           await tx
             .update(csvImports)
-            .set({ status: 'done', finishedAt: new Date() })
+            .set({ cursor: end, summary, status: 'done', finishedAt: new Date() })
             .where(eq(csvImports.id, row.id));
           const patch = {
             status: 'connected' as const,
@@ -81,60 +153,14 @@ export const csvImport: JobHandler<'csv.import'> = async (data) => {
           return true;
         }
 
-        const index = row.cursor;
-        const cells = row.rows[index] ?? [];
-        const answers: Record<string, string> = {};
-        row.headers.forEach((header, i) => {
-          answers[header] = cells[i] ?? '';
-        });
-        const mapped = applyMapping(answers, mapping.data);
-        const [project] = await tx
-          .select({ city: projects.city })
-          .from(projects)
-          .where(eq(projects.id, data.projectId));
-        const phone = normalisePhone(mapped.phone, project?.city);
-        const email = normaliseEmail(mapped.email);
-        if (!(phone?.valid || email)) {
-          await tx
-            .update(csvImports)
-            .set({
-              cursor: index + 1,
-              summary: nextSummary(row.summary, 'skipped', {
-                row: index + 1,
-                reason: 'no_contact',
-              }),
-            })
-            .where(eq(csvImports.id, row.id));
-          return false;
-        }
-
-        const result = await ingestLeadTx(tx, {
-          projectId: data.projectId,
-          source: 'csv',
-          externalId: `csv:${data.uploadId}:${index + 1}`,
-          name: mapped.name,
-          phone: mapped.phone,
-          email: mapped.email,
-          answers: mapped.custom,
-          receivedAt: receivedAt.toISOString(),
-        });
-        if (result.created) armed.push({ leadId: result.leadId });
-        if ((result.created || result.merged) && mapped.notes.length > 0) {
-          await tx.insert(notes).values({
-            projectId: data.projectId,
-            leadId: result.leadId,
-            text: mapped.notes.join('\n'),
-          });
-        }
-        const key = result.created ? 'created' : result.merged ? 'merged' : 'already';
         await tx
           .update(csvImports)
-          .set({ cursor: index + 1, summary: nextSummary(row.summary, key) })
+          .set({ cursor: end, summary })
           .where(eq(csvImports.id, row.id));
         return false;
       });
-      const created = armed[0];
-      if (created) {
+
+      for (const created of armed) {
         await scheduleUnreviewed({
           projectId: data.projectId,
           leadId: created.leadId,
@@ -144,7 +170,10 @@ export const csvImport: JobHandler<'csv.import'> = async (data) => {
       if (finished) return;
     }
   } catch (err) {
-    await markFailed(data.projectId, data.uploadId);
+    // Only mark permanently failed once retries are exhausted; transient failures stay `running` so pg-boss resumes.
+    if (ctx.retryCount >= queuePolicies['csv.import'].retryLimit) {
+      await markFailed(data.projectId, data.uploadId);
+    }
     throw err;
   }
 };

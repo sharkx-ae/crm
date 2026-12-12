@@ -44,17 +44,20 @@ export async function projectsHome(
       select p.id, p.name, p.city, p.industry, p.color, p.timezone,
         (select count(*)::int from leads l
           where l.project_id = p.id and not l.is_test
-            and (l.created_at at time zone p.timezone)::date = (${now}::timestamptz at time zone p.timezone)::date
+            and l.created_at >= (date_trunc('day', ${now}::timestamptz at time zone p.timezone) at time zone p.timezone)
+            and l.created_at < ((date_trunc('day', ${now}::timestamptz at time zone p.timezone) + interval '1 day') at time zone p.timezone)
         ) as new_today,
         (select count(*)::int from wa_conversations c
           where c.project_id = p.id
+            and c.last_inbound_at is not null
+            and (c.last_outbound_at is null or c.last_inbound_at > c.last_outbound_at)
             and exists (select 1 from leads lc where lc.contact_id = c.contact_id and not lc.is_test)
-            and (select m.direction from wa_messages m where m.conversation_id = c.id order by m.ts desc limit 1) = 'in'
         ) as unreplied,
         (select json_agg(json_build_object('platform', i.platform, 'status', i.status))
            from integrations i where i.project_id = p.id
         ) as integrations
-      from projects p`);
+      from projects p
+      limit 500`);
     return { rows: res.rows, overdue: await overdueCounts(tx, now) };
   });
 

@@ -20,6 +20,8 @@ import {
 import { qualificationResponse, saveQualificationRequest } from '../../contracts/qualification.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import { defineRoute } from '../../lib/http/route.ts';
+import { hit, rateKey, rules } from '../../lib/rate-limit/index.ts';
+import { withSystem } from '../../lib/tenant/index.ts';
 import { assignLead } from './assign.ts';
 import { getLead } from './detail.ts';
 import { exportLeads } from './export.ts';
@@ -87,7 +89,18 @@ export const leadRoutes: FastifyPluginAsync = async (app) => {
       response: leadExportRows,
       audit: 'one',
     },
-    async ({ body, session }) => exportLeads(session, body),
+    async ({ body, session }) => {
+      // Charge once per export initiation, not per keyset continuation chunk (a 10k export is ~10 chunks).
+      if (!body.cursor) {
+        const limit = await withSystem(null, (tx) =>
+          hit(tx, rateKey('leads_export', session.userId), rules.leadsExport),
+        );
+        if (!limit.allowed) {
+          throw new AppError('RATE_LIMITED', { retryAfterSec: limit.retryAfterSec });
+        }
+      }
+      return exportLeads(session, body);
+    },
   );
 
   // Owner (assign or unassign): staff only (lead.assign). A no-op still writes one audit row.

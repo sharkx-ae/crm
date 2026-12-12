@@ -16,5 +16,8 @@ export const contacts = pgTable(
   (t) => [
     unique('contacts_project_phone').on(t.projectId, t.phoneE164),
     index('contacts_project_email_idx').on(t.projectId, t.email),
+    index('contacts_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+    index('contacts_email_trgm_idx').using('gin', t.email.op('gin_trgm_ops')),
+    index('contacts_phone_trgm_idx').using('gin', t.phoneE164.op('gin_trgm_ops')),
   ],
 );

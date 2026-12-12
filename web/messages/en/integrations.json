@@ -396,6 +396,7 @@
     "token_expired": "This sign-in has ended. Select Reconnect to sign in again.",
     "webhook_off": "TikTok did not accept the live lead link, so new leads arrive every 15 minutes instead of at once.",
     "tiktok_access": "TikTok no longer accepts this connection. Select Reconnect to sign in again.",
+    "zip_skipped": "One TikTok form could not be read because its file is too large. Leads from the other forms still arrive.",
     "linkedin_access": "LinkedIn no longer accepts this connection. Select Reconnect to sign in again.",
     "linkedin_version": "LinkedIn has retired the version SharkX uses to read leads, so new leads are paused. Nothing already saved was lost. SharkX has to update the connection. Select Reconnect after that update.",
     "snapchat_access": "Snapchat no longer accepts this connection. Select Reconnect to sign in again.",

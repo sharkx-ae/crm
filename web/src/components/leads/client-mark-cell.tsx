@@ -1,5 +1,3 @@
-'use client';
-
 import { useTranslations } from 'next-intl';
 import type { ClientLeadRow } from '../../contracts/leads.ts';
 import { MarkControl } from './mark-control.tsx';

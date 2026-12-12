@@ -45,7 +45,8 @@ export async function getContactProfile(
       .innerJoin(contacts, leadContactJoin)
       .leftJoin(users, leadOwnerJoin)
       .where(and(eq(leads.contactId, id), eq(leads.projectId, projectId), eq(leads.isTest, false)))
-      .orderBy(desc(leads.createdAt), desc(leads.id));
+      .orderBy(desc(leads.createdAt), desc(leads.id))
+      .limit(200);
     if (records.length === 0) throw new AppError('NOT_FOUND');
 
     const shown = records.map(toStaffLead);
@@ -79,7 +80,8 @@ async function chatsOf(tx: Tx, projectId: string, contactId: string) {
     .leftJoin(waMessages, eq(waMessages.conversationId, waConversations.id))
     .where(and(eq(waConversations.contactId, contactId), eq(waConversations.projectId, projectId)))
     .groupBy(waNumbers.id, waNumbers.label, waNumbers.phoneE164)
-    .orderBy(asc(waNumbers.label), asc(waNumbers.id));
+    .orderBy(asc(waNumbers.label), asc(waNumbers.id))
+    .limit(100);
   return rows.map((row) => ({
     numberLabel: row.numberLabel,
     phoneDisplay: phoneDisplay(row.phoneE164),
@@ -102,7 +104,8 @@ async function notesOf(tx: Tx, projectId: string, contactId: string) {
     .where(
       and(eq(leads.contactId, contactId), eq(leads.projectId, projectId), eq(leads.isTest, false)),
     )
-    .orderBy(desc(notes.createdAt), desc(notes.id));
+    .orderBy(desc(notes.createdAt), desc(notes.id))
+    .limit(500);
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
 
@@ -126,7 +129,8 @@ async function marksOf(tx: Tx, projectId: string, contactId: string) {
         eq(leads.isTest, false),
       ),
     )
-    .orderBy(desc(leadEvents.at), desc(leadEvents.id));
+    .orderBy(desc(leadEvents.at), desc(leadEvents.id))
+    .limit(500);
 
   const out: ContactProfile['statusChanges'] = [];
   for (const row of rows) {

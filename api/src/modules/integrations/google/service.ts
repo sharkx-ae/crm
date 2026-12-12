@@ -48,6 +48,8 @@ export const keyRowId = (key: string): string => `${KEY_PREFIX}${sha256(key)}`;
 export const googleFormId = (id: string): string => `google:${id}`;
 const KEY_REF = 'webhook-key';
 const OAUTH_REF = 'oauth';
+/** Short-lived access token cached by the conversion sender; cleared on reconnect. */
+const ACCESS_REF = 'oauth_access';
 
 export const webhookUrl = (cfg: ConnectConfig): string => `${cfg.apiUrl}/webhooks/google`;
 
@@ -104,6 +106,15 @@ export async function googleCallback(
         value: grant.refreshToken,
         expiresAt: null,
       });
+      // Drop any short-lived access token from a previous account so conversions do not reuse it.
+      await tx
+        .delete(integrationTokens)
+        .where(
+          and(
+            eq(integrationTokens.integrationId, integration.id),
+            eq(integrationTokens.accountRef, ACCESS_REF),
+          ),
+        );
       // A new key every connect and reconnect: the old one stops working at once.
       await putToken(tx, ring, {
         projectId,
@@ -401,10 +412,17 @@ async function readGoogle(
     if (sticky && integration.status === 'broken' && integration.note === 'google_access') {
       return { status: 'broken', note: 'google_access' };
     }
+    // Only the long-lived refresh token (`oauth`) drives expiry health. A short-lived
+    // `oauth_access` cache (conversion sender) must not flip a healthy connection to broken.
     const [tok] = await tx
       .select({ expiresAt: integrationTokens.expiresAt })
       .from(integrationTokens)
-      .where(eq(integrationTokens.integrationId, integrationId));
+      .where(
+        and(
+          eq(integrationTokens.integrationId, integrationId),
+          eq(integrationTokens.accountRef, OAUTH_REF),
+        ),
+      );
     if (!tok) return { status: 'not_connected', note: null };
     return worstOf<GoogleHealth>([
       healthOfExpiry(tok.expiresAt, now),

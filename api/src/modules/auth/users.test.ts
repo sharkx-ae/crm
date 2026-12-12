@@ -413,9 +413,9 @@ describe('disabling and enabling', () => {
     expect((await accept(lastLinkToken(mail, 'invite', email))).statusCode).toBe(200);
   });
 
-  it('a manager cannot disable a manager (403); nobody disables themselves or the super admin (409)', async () => {
+  it('a manager disabling another manager looks like a missing user (404); nobody disables themselves or the super admin (409)', async () => {
     const other = await seedUser({ role: 'manager' });
-    expect((await status(managerToken, other.id, 'disabled')).statusCode).toBe(403);
+    expect((await status(managerToken, other.id, 'disabled')).statusCode).toBe(404);
     expect((await status(superToken, superId, 'disabled')).statusCode).toBe(409);
     expect((await status(superToken, other.id, 'disabled')).statusCode).toBe(200);
   });

@@ -206,9 +206,10 @@ export async function metaChoices(
 ): Promise<{ choices: Choice[]; stage: 'account' | 'forms' }> {
   const gc = gcOf(cfg);
   const ring = cfg.ring as NonNullable<ConnectConfig['ring']>;
-  return withSystem(projectId, async (tx) => {
+  // Short read tx: load integration state, stored forms, and page tokens; release before Meta Graph HTTP calls.
+  const snap = await withSystem(projectId, async (tx) => {
     const integration = await findIntegration(tx, projectId, 'meta');
-    if (!integration) return { choices: [], stage: 'account' as const };
+    if (!integration) return null;
     const chosen = integration.status !== 'not_connected';
     const storedForms = new Set(
       (
@@ -222,7 +223,7 @@ export async function metaChoices(
       .select({ ref: integrationTokens.accountRef })
       .from(integrationTokens)
       .where(eq(integrationTokens.integrationId, integration.id));
-    const choices: Choice[] = [];
+    const pages: { ref: string; name: string; token: string }[] = [];
     for (const r of rows) {
       const tok = await getToken(tx, ring, {
         projectId,
@@ -231,30 +232,37 @@ export async function metaChoices(
       });
       if (!tok) continue;
       const page = openPage(tok.value);
-      choices.push({
-        id: r.ref,
-        label: page.name,
-        kind: 'page',
-        ...(chosen ? { saved: true } : {}),
-      });
-      if (chosen) {
-        try {
-          for (const f of await listLeadForms(gc, page.token, r.ref)) {
-            choices.push({
-              id: f.id,
-              label: f.name,
-              kind: 'form',
-              ...(storedForms.has(f.id) ? { saved: true } : {}),
-            });
-          }
-        } catch (err) {
-          if (err instanceof GraphError) return fail(graphReason(err));
-          throw err;
+      pages.push({ ref: r.ref, name: page.name, token: page.token });
+    }
+    return { chosen, storedForms, pages };
+  });
+  if (!snap) return { choices: [], stage: 'account' as const };
+
+  const choices: Choice[] = [];
+  for (const page of snap.pages) {
+    choices.push({
+      id: page.ref,
+      label: page.name,
+      kind: 'page',
+      ...(snap.chosen ? { saved: true } : {}),
+    });
+    if (snap.chosen) {
+      try {
+        for (const f of await listLeadForms(gc, page.token, page.ref)) {
+          choices.push({
+            id: f.id,
+            label: f.name,
+            kind: 'form',
+            ...(snap.storedForms.has(f.id) ? { saved: true } : {}),
+          });
         }
+      } catch (err) {
+        if (err instanceof GraphError) return fail(graphReason(err));
+        throw err;
       }
     }
-    return { choices, stage: chosen ? ('forms' as const) : ('account' as const) };
-  });
+  }
+  return { choices, stage: snap.chosen ? ('forms' as const) : ('account' as const) };
 }
 
 const defaultTarget = (type: string | null): 'name' | 'email' | 'phone' | 'custom' =>
@@ -279,17 +287,18 @@ export async function metaSaveChoices(
   const gc = gcOf(cfg);
   const ring = cfg.ring as NonNullable<ConnectConfig['ring']>;
   const unique = [...new Set(ids)];
-  return withSystem(projectId, async (tx) => {
+
+  // Tx 1: short read transaction to load current integration status, tokens, and existing forms.
+  const snap = await withSystem(projectId, async (tx) => {
     const found = await findIntegration(tx, projectId, 'meta');
     // Nothing stored to choose from (the sign-in is gone or was cleared elsewhere): say so, so the person signs in again.
     if (!found) return fail('signin_expired');
-    const integration = await lockIntegration(tx, found);
     const tokens = await tx
       .select({ ref: integrationTokens.accountRef })
       .from(integrationTokens)
-      .where(eq(integrationTokens.integrationId, integration.id));
+      .where(eq(integrationTokens.integrationId, found.id));
 
-    if (integration.status === 'not_connected') {
+    if (found.status === 'not_connected') {
       const pageId = unique[0];
       if (tokens.length === 0) return fail('signin_expired');
       if (unique.length !== 1 || !pageId || !tokens.some((t) => t.ref === pageId)) {
@@ -297,30 +306,73 @@ export async function metaSaveChoices(
       }
       const tok = await getToken(tx, ring, {
         projectId,
-        integrationId: integration.id,
+        integrationId: found.id,
         accountRef: pageId,
       });
       if (!tok) throw new AppError('NOT_FOUND');
-      const page = openPage(tok.value);
-      let subscribed = false;
-      try {
-        subscribed = await subscribePage(gc, page.token, pageId);
-      } catch (err) {
-        if (!(err instanceof GraphError)) throw err;
-        return fail(graphReason(err));
-      }
-      if (!subscribed) return fail('subscribe_failed');
+      return {
+        stage: 'page' as const,
+        integrationId: found.id,
+        pageId,
+        page: openPage(tok.value),
+      };
+    }
+
+    const pageId = tokens[0]?.ref;
+    if (!pageId || tokens.length !== 1) return fail('signin_expired');
+    const tok = await getToken(tx, ring, {
+      projectId,
+      integrationId: found.id,
+      accountRef: pageId,
+    });
+    if (!tok) throw new AppError('NOT_FOUND');
+    const taken = await tx
+      .select({ id: leadForms.externalFormId, integrationId: leadForms.integrationId })
+      .from(leadForms)
+      .where(inArray(leadForms.externalFormId, unique));
+    if (taken.some((t) => t.integrationId !== found.id)) return fail('form_taken');
+    return {
+      stage: 'forms' as const,
+      integrationId: found.id,
+      pageId,
+      page: openPage(tok.value),
+      have: new Set(taken.map((t) => t.id)),
+    };
+  });
+
+  // Execute all Meta Graph HTTP calls outside any DB transaction.
+  if (snap.stage === 'page') {
+    let subscribed = false;
+    try {
+      subscribed = await subscribePage(gc, snap.page.token, snap.pageId);
+    } catch (err) {
+      if (!(err instanceof GraphError)) throw err;
+      return fail(graphReason(err));
+    }
+    if (!subscribed) return fail('subscribe_failed');
+
+    // Tx 2: acquire lockIntegration and commit page choice.
+    await withSystem(projectId, async (tx) => {
+      const found = await findIntegration(tx, projectId, 'meta');
+      if (!found || found.id !== snap.integrationId) return fail('signin_expired');
+      const integration = await lockIntegration(tx, found);
+      if (integration.status !== 'not_connected') return fail('signin_expired');
       await tx
         .delete(integrationTokens)
         .where(
           and(
             eq(integrationTokens.integrationId, integration.id),
-            ne(integrationTokens.accountRef, pageId),
+            ne(integrationTokens.accountRef, snap.pageId),
           ),
         );
       await tx
         .update(integrations)
-        .set({ status: 'connected', accountLabel: page.name, note: null, updatedAt: new Date() })
+        .set({
+          status: 'connected',
+          accountLabel: snap.page.name,
+          note: null,
+          updatedAt: new Date(),
+        })
         .where(eq(integrations.id, integration.id));
       await audit(tx, {
         actor: actorOf(session),
@@ -331,48 +383,40 @@ export async function metaSaveChoices(
         meta: { platform: 'meta', pages: 1, forms: 0 },
       });
       await emitChange(tx, 'health', projectId, integration.id);
-      return;
-    }
-
-    const pageId = tokens[0]?.ref;
-    if (!pageId || tokens.length !== 1) return fail('signin_expired');
-    const tok = await getToken(tx, ring, {
-      projectId,
-      integrationId: integration.id,
-      accountRef: pageId,
     });
-    if (!tok) throw new AppError('NOT_FOUND');
-    const page = openPage(tok.value);
-    let available: { id: string; name: string }[];
+    return;
+  }
+
+  let available: { id: string; name: string }[];
+  try {
+    available = await listLeadForms(gc, snap.page.token, snap.pageId);
+  } catch (err) {
+    if (err instanceof GraphError) return fail(graphReason(err));
+    throw err;
+  }
+  const chosen = available.filter((f) => unique.includes(f.id));
+  if (chosen.length !== unique.length) {
+    throw new AppError('VALIDATION', { details: { reason: 'unknown_form' } });
+  }
+  const forms: { externalFormId: string; name: string; mapping: Record<string, string> }[] = [];
+  for (const f of chosen) {
+    if (snap.have.has(f.id)) continue;
+    let mapping: Record<string, string> = {};
     try {
-      available = await listLeadForms(gc, page.token, pageId);
+      const questions = await formQuestions(gc, snap.page.token, f.id);
+      mapping = Object.fromEntries(questions.map((q) => [q.key, defaultTarget(q.type)]));
     } catch (err) {
-      if (err instanceof GraphError) return fail(graphReason(err));
-      throw err;
+      if (!(err instanceof GraphError)) throw err; // questions are a convenience: the form still connects
     }
-    const chosen = available.filter((f) => unique.includes(f.id));
-    if (chosen.length !== unique.length) {
-      throw new AppError('VALIDATION', { details: { reason: 'unknown_form' } });
-    }
-    // A form that already belongs to another client is invisible here (RLS) but the global unique key still refuses it.
-    const taken = await tx
-      .select({ id: leadForms.externalFormId, integrationId: leadForms.integrationId })
-      .from(leadForms)
-      .where(inArray(leadForms.externalFormId, unique));
-    if (taken.some((t) => t.integrationId !== integration.id)) return fail('form_taken');
-    const have = new Set(taken.map((t) => t.id));
-    const forms: { externalFormId: string; name: string; mapping: Record<string, string> }[] = [];
-    for (const f of chosen) {
-      if (have.has(f.id)) continue;
-      let mapping: Record<string, string> = {};
-      try {
-        const questions = await formQuestions(gc, page.token, f.id);
-        mapping = Object.fromEntries(questions.map((q) => [q.key, defaultTarget(q.type)]));
-      } catch (err) {
-        if (!(err instanceof GraphError)) throw err; // questions are a convenience: the form still connects
-      }
-      forms.push({ externalFormId: f.id, name: f.name, mapping });
-    }
+    forms.push({ externalFormId: f.id, name: f.name, mapping });
+  }
+
+  // Tx 2: acquire lockIntegration and commit form choices.
+  await withSystem(projectId, async (tx) => {
+    const found = await findIntegration(tx, projectId, 'meta');
+    if (!found || found.id !== snap.integrationId) return fail('signin_expired');
+    const integration = await lockIntegration(tx, found);
+    if (integration.status === 'not_connected') return fail('signin_expired');
     // Another client may already hold a form: the global unique key refuses it, and nothing about them is revealed.
     if (
       (await addLeadForms(tx, { projectId, integrationId: integration.id, forms })) === 'form_taken'

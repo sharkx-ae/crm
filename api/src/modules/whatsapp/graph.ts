@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { metaId } from '../../contracts/whatsapp.ts';
 import { hmacSha256 } from '../../lib/crypto/index.ts';
+import {
+  getCircuitBreaker,
+  parseMetaUsageRetrySec,
+  parseRetryAfterSec,
+  readBoundedText,
+} from '../integrations/_shared/http.ts';
 
 // Thin Graph API client over `fetch` (no SDK, no dependency). Only the four calls F3a needs. Rules (plan F3a §4.1, §7.1):
 // every call is bounded by a timeout; every call with a user/business token carries `appsecret_proof`; a response is
@@ -18,6 +24,7 @@ export class GraphError extends Error {
   readonly code: number | null;
   readonly subcode: number | null;
   readonly fbtraceId: string | null;
+  readonly retryAfterSec: number | null;
 
   constructor(
     kind: 'unavailable' | 'rejected',
@@ -26,6 +33,7 @@ export class GraphError extends Error {
       code?: number | null;
       subcode?: number | null;
       fbtraceId?: string | null;
+      retryAfterSec?: number | null;
     } = {},
   ) {
     super(`graph request failed (${kind}${f.status ? ` ${f.status}` : ''})`);
@@ -35,6 +43,7 @@ export class GraphError extends Error {
     this.code = f.code ?? null;
     this.subcode = f.subcode ?? null;
     this.fbtraceId = f.fbtraceId ?? null;
+    this.retryAfterSec = f.retryAfterSec ?? null;
   }
 }
 
@@ -43,9 +52,11 @@ let doFetch: Fetch = (input, init) => fetch(input, init);
 /** Tests stub the network with recorded-shape fixtures; `undefined` restores the real `fetch`. */
 export function setGraphFetch(f: Fetch | undefined): void {
   doFetch = f ?? ((input, init) => fetch(input, init));
+  getCircuitBreaker('meta').reset();
 }
 
 export const GRAPH_TIMEOUT_MS = 10_000;
+export const MAX_GRAPH_RESPONSE_BYTES = 5 * 1024 * 1024;
 let timeoutMs = GRAPH_TIMEOUT_MS;
 /** Tests shorten the timeout; `undefined` restores the default. */
 export function setGraphTimeout(ms: number | undefined): void {
@@ -71,30 +82,52 @@ export async function call<T extends z.ZodType>(
   url: string,
   init: { method: 'GET' | 'POST' | 'DELETE'; headers?: Record<string, string>; body?: string },
 ): Promise<z.infer<T>> {
+  const breaker = getCircuitBreaker('meta');
+  if (!breaker.allow()) {
+    throw new GraphError('unavailable', { retryAfterSec: 30 });
+  }
   let res: Response;
   try {
-    res = await doFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    res = await doFetch(url, {
+      ...init,
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
   } catch {
+    breaker.recordFailure();
     throw new GraphError('unavailable'); // timeout or network: no detail (the cause can echo the URL)
   }
   let json: unknown;
   try {
-    json = await res.json();
+    const text = await readBoundedText(res, MAX_GRAPH_RESPONSE_BYTES);
+    json = text === '' ? undefined : JSON.parse(text);
   } catch {
     json = undefined;
   }
   if (!res.ok) {
+    const retryAfterSec =
+      res.status === 429 || res.status === 503
+        ? (parseRetryAfterSec(res.headers) ?? parseMetaUsageRetrySec(res.headers))
+        : parseMetaUsageRetrySec(res.headers);
+    const unavailable = res.status >= 500;
+    if (unavailable) breaker.recordFailure();
+    else breaker.recordSuccess();
     const e = errorBody.safeParse(json);
     const f = {
       status: res.status,
       code: e.success ? (e.data.error.code ?? null) : null,
       subcode: e.success ? (e.data.error.error_subcode ?? null) : null,
       fbtraceId: e.success ? (e.data.error.fbtrace_id ?? null) : null,
+      retryAfterSec,
     };
-    throw new GraphError(res.status >= 500 ? 'unavailable' : 'rejected', f);
+    throw new GraphError(unavailable ? 'unavailable' : 'rejected', f);
   }
   const parsed = schema.safeParse(json);
-  if (!parsed.success) throw new GraphError('unavailable', { status: res.status });
+  if (!parsed.success) {
+    breaker.recordFailure();
+    throw new GraphError('unavailable', { status: res.status });
+  }
+  breaker.recordSuccess();
   return parsed.data;
 }
 

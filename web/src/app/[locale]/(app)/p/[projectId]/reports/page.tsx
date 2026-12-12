@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
+import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import {
   type RangeTab,
   ReportFilters,
@@ -65,10 +66,13 @@ export default async function ReportsPage({
   if (!project) notFound();
   const format = createFormat({ locale: locale as Locale, timeZone: project.timezone });
   return (
-    <ReportsScreen
-      data={data}
-      format={format}
-      filters={<ReportFilters tab={tab} campaigns={data.campaigns} />}
-    />
+    <ScopedMessages modules={['reports', 'leads']}>
+      <ReportsScreen
+        data={data}
+        projectId={projectId}
+        format={format}
+        filters={<ReportFilters tab={tab} campaigns={data.campaigns} />}
+      />
+    </ScopedMessages>
   );
 }

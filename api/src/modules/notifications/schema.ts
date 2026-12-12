@@ -17,5 +17,9 @@ export const notifications = pgTable(
     readAt: tstz('read_at'),
     createdAt: createdAt(),
   },
-  (t) => [index('notifications_user_unread_idx').on(t.userId, t.readAt)],
+  (t) => [
+    index('notifications_user_unread_idx').on(t.userId, t.readAt),
+    index('notifications_user_created_idx').on(t.userId, t.createdAt.desc()),
+    index('notifications_user_project_created_idx').on(t.userId, t.projectId, t.createdAt.desc()),
+  ],
 );

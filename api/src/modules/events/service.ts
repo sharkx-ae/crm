@@ -57,8 +57,8 @@ export async function listEvents(
           select distinct ref_id::text as ref_id from notifications
           where user_id = ${session.userId}::uuid
             and kind in ('connection_issue', 'new_lead', 'new_message')
-            and ref_id::text in (${sql.join(
-              refs.map((id) => sql`${id}`),
+            and ref_id in (${sql.join(
+              refs.map((id) => sql`${id}::uuid`),
               sql`, `,
             )})
         `);

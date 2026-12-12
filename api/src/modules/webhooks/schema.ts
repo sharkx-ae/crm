@@ -24,5 +24,14 @@ export const webhookEvents = pgTable(
     unique('webhook_events_provider_external').on(t.provider, t.externalId),
     // The sweep and the sync watchdog read only the unprocessed tail.
     index('webhook_events_unprocessed_idx').on(t.receivedAt).where(sql`${t.processedAt} is null`),
+    index('webhook_events_received_at_idx').on(t.receivedAt.desc()),
+    index('webhook_events_project_provider_received_idx').on(
+      t.projectId,
+      t.provider,
+      t.receivedAt.desc(),
+    ),
+    index('webhook_events_processed_at_idx')
+      .on(t.processedAt)
+      .where(sql`${t.processedAt} is not null`),
   ],
 );

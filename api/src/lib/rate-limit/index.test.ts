@@ -81,8 +81,10 @@ describe('rate limits', () => {
   it('ships the plan’s rules', () => {
     expect(rules).toEqual({
       login: { limit: 5, windowSec: 900 },
+      loginIp: { limit: 25, windowSec: 900 },
       codeSend: { limit: 3, windowSec: 600 },
       reset: { limit: 3, windowSec: 3600 },
+      resetIp: { limit: 15, windowSec: 3600 },
       tokenUse: { limit: 10, windowSec: 900 },
       alert: { limit: 1, windowSec: 3600 },
       formIp: { limit: 30, windowSec: 60 },
@@ -92,6 +94,13 @@ describe('rate limits', () => {
       inboxSearch: { limit: 30, windowSec: 60 },
       inboxRead: { limit: 120, windowSec: 60 },
       leadNote: { limit: 30, windowSec: 60 },
+      inviteActor: { limit: 20, windowSec: 3600 },
+      inviteTarget: { limit: 5, windowSec: 3600 },
+      csvImport: { limit: 20, windowSec: 3600 },
+      leadsExport: { limit: 20, windowSec: 900 },
+      reports: { limit: 60, windowSec: 60 },
+      events: { limit: 120, windowSec: 60 },
+      oauthComplete: { limit: 20, windowSec: 900 },
     });
   });
 });

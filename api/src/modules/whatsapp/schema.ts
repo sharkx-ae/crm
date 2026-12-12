@@ -44,6 +44,8 @@ export const waNumbers = pgTable(
   (t) => [
     unique('wa_numbers_phone_number_id_unique').on(t.phoneNumberId),
     index('wa_numbers_waba_idx').on(t.wabaId),
+    index('wa_numbers_project_created_idx').on(t.projectId, t.createdAt, t.id),
+    index('wa_numbers_sync_pending_idx').on(t.id).where(sql`${t.syncState} in ('none', 'syncing')`),
   ],
 );
 
@@ -68,6 +70,10 @@ export const waConversations = pgTable(
   (t) => [
     unique('wa_conversations_number_contact').on(t.numberId, t.contactId),
     index('wa_conversations_project_last_idx').on(t.projectId, t.lastMessageAt),
+    index('wa_conversations_project_contact_idx').on(t.projectId, t.contactId),
+    index('wa_conversations_project_number_last_idx')
+      .on(t.projectId, t.numberId, t.lastMessageAt.desc(), t.id.desc())
+      .where(sql`${t.lastMessageAt} is not null`),
     index('wa_conversations_unreplied_idx')
       .on(t.projectId, t.lastInboundAt)
       .where(sql`${t.lastOutboundAt} is null or ${t.lastInboundAt} > ${t.lastOutboundAt}`),
@@ -90,7 +96,14 @@ export const waMessages = pgTable(
     ts: tstz('ts').notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index('wa_messages_conversation_ts_idx').on(t.conversationId, t.ts)],
+  (t) => [
+    index('wa_messages_conversation_ts_idx').on(t.conversationId, t.ts),
+    index('wa_messages_conversation_ts_desc_idx').on(t.conversationId, t.ts.desc(), t.id.desc()),
+    index('wa_messages_conversation_dir_ts_idx').on(t.conversationId, t.direction, t.ts),
+    index('wa_messages_text_trgm_idx')
+      .using('gin', t.text.op('gin_trgm_ops'))
+      .where(sql`${t.text} is not null`),
+  ],
 );
 
 /**

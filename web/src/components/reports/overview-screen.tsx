@@ -73,6 +73,8 @@ export async function OverviewScreen({
         tableHeads={{ day: t('perDay.tableDay'), value: t('perDay.tableLeads') }}
         bestLabel={t('perDay.best', { n: points[peak]?.count ?? 0 })}
         hint={t('perDay.hint')}
+        // A day with leads opens the Leads screen on that day (from = to, in the client's own calendar).
+        hrefFor={(p) => (p.count > 0 ? `/p/${projectId}/leads?from=${p.key}&to=${p.key}` : null)}
       />
     </>
   );
@@ -87,6 +89,7 @@ export async function OverviewScreen({
         <RankedBars
           rows={rows}
           format={(n) => format.number(n)}
+          hrefFor={(r) => (r.kind === 'source' ? `/p/${projectId}/leads?source=${r.source}` : null)}
           labelOf={(r) =>
             r.kind === 'source' ? tSource(r.source) : t('bySource.other', { n: r.sources })
           }
@@ -96,7 +99,7 @@ export async function OverviewScreen({
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <div className="flex flex-1 flex-col gap-3 rail:gap-4">
       <KpiStrip>
         <Kpi label={t('kpi.leads30')} value={format.number(kpis.leads30)} />
         <Kpi label={t('kpi.newToday')} value={format.number(kpis.newToday)} />

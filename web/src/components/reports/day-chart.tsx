@@ -1,4 +1,5 @@
 import { cx } from '../../lib/cx.ts';
+import { Link } from '../../lib/i18n/navigation.ts';
 
 // Leads per day (F13a): ONE idea, "each bar is one day". One column per day in muted accent, the best day in full
 // accent with a plain label, whole-number gridlines, one date label a week. No averages, no legend, no jargon: a person
@@ -56,6 +57,7 @@ export function DayChart({
   tableHeads,
   bestLabel,
   hint,
+  hrefFor,
 }: {
   points: readonly DayPoint[];
   /** What the chart shows, for screen readers ("Leads per day, last 30 days, days in GMT+4"). */
@@ -69,6 +71,8 @@ export function DayChart({
   bestLabel: string;
   /** One plain sentence under the chart ("Each bar is one day. Hover or tap a bar to see its leads."). */
   hint: string;
+  /** Where a day with leads opens (the Leads screen for that day); null or no function keeps the bar plain. */
+  hrefFor?: (point: DayPoint) => string | null;
 }) {
   const n = points.length;
   const top = niceMax(Math.max(0, ...points.map((p) => p.count)));
@@ -138,6 +142,16 @@ export function DayChart({
           <div aria-hidden="true" className="absolute inset-0 flex">
             {points.map((p, i) => (
               <div key={p.key} className="group/day relative min-w-0 flex-1">
+                {/* The whole day's column opens that day's leads; keyboards and screen readers use the table's links. */}
+                {hrefFor?.(p) ? (
+                  <Link
+                    href={hrefFor(p) as string}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    data-part="day-link"
+                    className="pointer-events-auto absolute inset-0 z-[1] cursor-pointer"
+                  />
+                ) : null}
                 <span className="absolute inset-0 bg-role-ink/[0.05] opacity-0 transition-opacity duration-150 group-hover/day:opacity-100" />
                 <span
                   dir="auto"
@@ -209,7 +223,9 @@ export function DayChart({
           <tbody>
             {points.map((p) => (
               <tr key={p.key}>
-                <td>{p.label}</td>
+                <td>
+                  {hrefFor?.(p) ? <Link href={hrefFor(p) as string}>{p.label}</Link> : p.label}
+                </td>
                 <td>{p.count}</td>
               </tr>
             ))}

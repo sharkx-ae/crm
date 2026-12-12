@@ -4,6 +4,7 @@ import { Card } from '../../../../../../../components/ui/card.tsx';
 import { InviteUser } from '../../../../../../../components/users/invite-user.tsx';
 import { UsersTable } from '../../../../../../../components/users/users-table.tsx';
 import { can } from '../../../../../../../contracts/session.ts';
+import { isUuid } from '../../../../../../../lib/constants.ts';
 import { getProject } from '../../../../../../../lib/data/projects.ts';
 import { getUsers } from '../../../../../../../lib/data/users.ts';
 import { guardRoute } from '../../../../../../../lib/nav/guard.ts';
@@ -17,13 +18,14 @@ export default async function ClientUsersPage({
 }) {
   const { locale, projectId } = await params;
   setRequestLocale(locale);
+  if (!isUuid(projectId)) notFound();
   const me = await guardRoute('settings', projectId);
-  const project = await getProject(projectId);
-  if (!project) notFound();
-  const [t, users] = await Promise.all([
+  const [project, t, users] = await Promise.all([
+    getProject(projectId),
     getTranslations('team.clientUsers'),
     getUsers({ kind: 'client', projectId }),
   ]);
+  if (!project) notFound();
 
   return (
     <Card flush fill>

@@ -60,4 +60,14 @@ describe('csv upload route', () => {
     expect(res.status).toBe(422);
     expect(apiCall).not.toHaveBeenCalled();
   });
+
+  it('rejects a non-UUID projectId (path traversal) and sends cache-control: no-store (F15e-01)', async () => {
+    vi.mocked(apiCall).mockClear();
+    const res = await POST(upload('name\nAda'), {
+      params: Promise.resolve({ projectId: '../../audit' }),
+    });
+    expect(res.status).toBe(422);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(apiCall).not.toHaveBeenCalled();
+  });
 });

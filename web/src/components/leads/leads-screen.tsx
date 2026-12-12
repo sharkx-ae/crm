@@ -59,7 +59,7 @@ export function LeadsScreen({
   ];
   const tabs = staff ? [all, unreviewed, ...rest] : [unreviewed, all, ...rest];
 
-  const filtered = Boolean(filters.q || filters.source || filters.owner);
+  const filtered = Boolean(filters.q || filters.source || filters.owner || filters.from);
   const nothingYet = c.all === 0 && !filtered;
 
   return (
@@ -67,7 +67,7 @@ export function LeadsScreen({
       value={filters.tab}
       onValueChange={(tab) => onChange({ tab: tab as LeadTab })}
       variant="cards"
-      className="flex min-h-0 flex-1 flex-col gap-4"
+      className="flex min-h-0 flex-1 flex-col gap-3 rail:gap-4"
     >
       <TabsList label={t('tabs.label')}>
         {tabs.map((tab) => (
@@ -99,7 +99,11 @@ export function LeadsScreen({
                 title={t('empty.matchTitle')}
                 body={t('empty.matchBody')}
                 action={
-                  <Button onClick={() => onChange({ tab: 'all', q: '', source: '', owner: '' })}>
+                  <Button
+                    onClick={() =>
+                      onChange({ tab: 'all', q: '', source: '', owner: '', from: '', to: '' })
+                    }
+                  >
                     {t('empty.clear')}
                   </Button>
                 }

@@ -31,12 +31,29 @@ export const genReqId = (req: {
   return typeof h === 'string' && /^[\w.-]{8,64}$/.test(h) ? h : randomUUID();
 };
 
+const QUIET_ROUTES = new Set(['/health', '/events', '/projects/:projectId/inbox/summary']);
+
 /** Logger and server options shared by the real app and the tests. Logs carry ids and codes, never bodies. */
 export function serverOptions(env: ApiEnv): FastifyServerOptions {
   return {
     logger: {
       level: env.LOG_LEVEL,
       base: { service: 'api', appEnv: env.APP_ENV },
+      redact: {
+        paths: [
+          'req.headers.authorization',
+          'req.headers.cookie',
+          'req.headers["x-internal-token"]',
+          '*.password',
+          '*.token',
+          '*.accessToken',
+          '*.refreshToken',
+          '*.secret',
+          '*.email',
+          '*.phone',
+        ],
+        censor: '[REDACTED]',
+      },
       serializers: {
         req: (req: { id?: string; method?: string; url?: string }) => ({
           id: req.id,
@@ -54,6 +71,11 @@ export function serverOptions(env: ApiEnv): FastifyServerOptions {
     genReqId,
     trustProxy: (_address: string, hop: number) => hop < 1, // one hop: the Railway edge
     exposeHeadRoutes: false,
+    bodyLimit: 256 * 1024, // 256 KiB default; CSV (5 MiB) and webhooks override per route
+    requestTimeout: 30_000,
+    connectionTimeout: 10_000,
+    keepAliveTimeout: 65_000, // above Railway's 60 s proxy idle timeout
+    maxParamLength: 200,
   };
 }
 
@@ -99,16 +121,19 @@ export const httpPlugin: FastifyPluginAsync<HttpPluginOptions> = async (app, opt
   });
 
   app.addHook('onResponse', async (req, reply) => {
-    req.log.info(
-      {
-        method: req.method,
-        route: req.routeOptions.url ?? 'unmatched',
-        statusCode: reply.statusCode,
-        durationMs: Math.round(reply.elapsedTime),
-        userId: req.sx?.userId,
-      },
-      'request',
-    );
+    const route = req.routeOptions.url ?? 'unmatched';
+    const fields = {
+      method: req.method,
+      route,
+      statusCode: reply.statusCode,
+      durationMs: Math.round(reply.elapsedTime),
+      userId: req.sx?.userId,
+    };
+    if (reply.statusCode === 200 && QUIET_ROUTES.has(route)) {
+      req.log.debug(fields, 'request');
+    } else {
+      req.log.info(fields, 'request');
+    }
   });
 
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: { code: 'NOT_FOUND' } }));

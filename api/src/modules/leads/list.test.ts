@@ -4,8 +4,8 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectClientSafe } from '../../../tests/helpers/client-safe.ts';
 import { rawClient } from '../../../tests/helpers/db.ts';
-import { allPages } from '../../../tests/helpers/paging.ts';
 import { asSession, buildTestApp, seedUser, signIn } from '../../../tests/helpers/http.ts';
+import { allPages } from '../../../tests/helpers/paging.ts';
 import { clientLeadRow, type LeadsPage, leadsPage } from '../../contracts/leads.ts';
 import { getPool } from '../../db/index.ts';
 import { buildSeed, type SeedLead } from '../../db/seed/build.ts';
@@ -383,5 +383,82 @@ describe('client view', () => {
   it('needs a session and a client id', async () => {
     expect((await get({ projectId: project.lum as string }, 'nope')).statusCode).toBe(401);
     expect((await get({})).statusCode).toBe(422);
+  });
+});
+
+describe('the day filter (from, to)', () => {
+  // The client's own calendar day of every seeded lead, worked out here from buildSeed and not by the query under test.
+  const lum = CLIENTS.find((c) => c.key === 'lum');
+  const dayOf = (d: Date) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: lum?.timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(d);
+  const days = () => {
+    const by = new Map<string, SeedLead[]>();
+    for (const l of realOf('lum'))
+      by.set(dayOf(l.createdAt), [...(by.get(dayOf(l.createdAt)) ?? []), l]);
+    return by;
+  };
+
+  it('one day (from = to) lists exactly the leads created on that day, and the tab counts follow it', async () => {
+    const by = days();
+    const [day, ls] = [...by.entries()].sort((a, b) => b[1].length - a[1].length)[0] ?? [];
+    if (!day || !ls) throw new Error('the seed has no leads');
+    const p = await page({ projectId: project.lum as string, from: day, to: day });
+    expect(p.total).toBe(ls.length);
+    expect(p.counts.all).toBe(ls.length);
+    expect(
+      phones(await everyLead({ projectId: project.lum as string, from: day, to: day })),
+    ).toEqual(phonesOf(ls));
+  });
+
+  it('a range includes both ends, and a day with no leads is an empty list, not an error', async () => {
+    const sorted = [...days().keys()].sort();
+    const a = sorted[0] as string;
+    const b = sorted[Math.min(2, sorted.length - 1)] as string;
+    const inRange = realOf('lum').filter((l) => dayOf(l.createdAt) >= a && dayOf(l.createdAt) <= b);
+    const p = await page({ projectId: project.lum as string, from: a, to: b });
+    expect(p.total).toBe(inRange.length);
+    const none = await page({
+      projectId: project.lum as string,
+      from: '2001-01-01',
+      to: '2001-01-01',
+    });
+    expect(none.total).toBe(0);
+    expect(none.rows).toEqual([]);
+  });
+
+  it('works with the other filters, and for the client user too', async () => {
+    const [day] = [...days().keys()].sort();
+    const ls = (days().get(day as string) ?? []).filter((l) => l.status === 'new');
+    const withTab = await page({
+      projectId: project.lum as string,
+      from: day as string,
+      to: day as string,
+      tab: 'unreviewed',
+    });
+    expect(withTab.total).toBe(ls.length);
+    const asClient = await page(
+      { projectId: project.lum as string, from: day as string, to: day as string },
+      clientToken,
+    );
+    expect(asClient.total).toBe((days().get(day as string) ?? []).length);
+  });
+
+  it('refuses half a range, a backwards range and a date that is not a day', async () => {
+    const base: Record<string, string> = { projectId: project.lum as string };
+    const bad: Record<string, string>[] = [
+      { from: '2026-11-13' },
+      { to: '2026-11-13' },
+      { from: '2026-11-14', to: '2026-11-13' },
+      { from: '2026-13-45', to: '2026-13-45' },
+      { from: 'yesterday', to: 'today' },
+    ];
+    for (const q of bad) {
+      expect((await get({ ...base, ...q })).statusCode, JSON.stringify(q)).toBe(422);
+    }
   });
 });

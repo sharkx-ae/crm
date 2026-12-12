@@ -20,7 +20,7 @@
       "tableLeads": "Leads",
       "best": "Best day: {n}",
       "summary": "{total, plural, one {# lead} other {# leads}} in the last 30 days, about {perDay} a day.",
-      "hint": "Each bar is one day. Hover or tap a bar to see its leads."
+      "hint": "Each bar is one day. Hover a bar to see its count, click or tap it to open that day's leads."
     },
     "bySource": {
       "title": "Leads by source",
@@ -87,7 +87,7 @@
       "label": "Leads per day, days in {zone}",
       "tableDay": "Day",
       "tableLeads": "Leads",
-      "hint": "Each bar is one day. Hover or tap a bar to see its leads."
+      "hint": "Each bar is one day. Hover a bar to see its count, click or tap it to open that day's leads."
     },
     "mix": {
       "title": "How leads qualified",
