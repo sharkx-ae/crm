@@ -9,7 +9,7 @@ import {
 } from './paging.ts';
 import { parseSort } from './sort.ts';
 
-// The Leads screen's state lives in the address (F4b §4.8): ?tab&q&source&owner&page&size&lead, so a reload or a shared
+// The Leads screen's state lives in the address (F4b §4.8): ?tab&q&source&owner&from&to&page&size&lead, so a reload or a shared
 // link keeps the view. Pure, so the page, the toolbar and the tests share one reading and one writing of it.
 
 export type LeadFilters = {
@@ -17,6 +17,9 @@ export type LeadFilters = {
   q: string;
   source: string;
   owner: string;
+  /** A day range in the client's own calendar (2026-11-13), both ends included; '' for none. They come together. */
+  from: string;
+  to: string;
   /** A sortable column, or '' for the natural order (newest first). */
   sort: LeadSort | '';
   dir: SortDir;
@@ -31,6 +34,8 @@ export const DEFAULT_FILTERS: LeadFilters = {
   q: '',
   source: '',
   owner: '',
+  from: '',
+  to: '',
   sort: '',
   dir: 'asc',
   page: DEFAULT_PAGE,
@@ -46,6 +51,13 @@ const PROBE = '00000000-0000-4000-8000-000000000000';
 const accepted = (key: string, value: string) =>
   leadsQuery.safeParse({ projectId: PROBE, [key]: value }).success;
 
+/** A real calendar day written 2026-11-13, or ''. */
+function parseDay(v: string | undefined): string {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return '';
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? '' : v;
+}
+
 /**
  * Reads the address. A value the contract refuses (an unknown tab, a page of 0, a size of 5000) is dropped, never an
  * error page; an old `?limit=` link is ignored; and a client never carries an owner filter.
@@ -56,15 +68,41 @@ export function parseLeadFilters(raw: Raw, o: { client: boolean }): LeadFilters 
     return v !== undefined && accepted(key, v) ? v : undefined;
   };
   const q = first(raw.q)?.trim().slice(0, 120);
+  // A range needs both ends, in order; anything else is dropped (a half-typed link still opens the list).
+  const fromRaw = parseDay(first(raw.from));
+  const toRaw = parseDay(first(raw.to));
+  const days =
+    fromRaw && toRaw && fromRaw <= toRaw ? { from: fromRaw, to: toRaw } : { from: '', to: '' };
   return {
     tab: (pick('tab') as LeadTab | undefined) ?? DEFAULT_FILTERS.tab,
     q: q ?? '',
     source: pick('source') ?? '',
     owner: o.client ? '' : (pick('owner') ?? ''),
+    ...days,
     ...parseSort(raw.sort, raw.dir, o.client ? CLIENT_SORTS : leadSort.options),
     page: parsePage(raw.page),
     size: parsePageSize(raw.size),
   };
+}
+
+/**
+ * The day range after the person edits one end of it. The two ends always travel together: choosing a first date makes
+ * that one day (the other end follows it), choosing the other end makes a range, an end that would cross the other
+ * pulls it along, and clearing either end clears both.
+ */
+export function pairDays(
+  current: { from: string; to: string },
+  change: Partial<{ from: string; to: string }>,
+): { from: string; to: string } {
+  const next = { ...current, ...change };
+  if (!next.from || !next.to) {
+    const picked = (change.from ?? change.to) || '';
+    return picked ? { from: picked, to: picked } : { from: '', to: '' };
+  }
+  if (next.from > next.to) {
+    return 'from' in change ? { from: next.from, to: next.from } : { from: next.to, to: next.to };
+  }
+  return next;
 }
 
 /**
@@ -78,9 +116,9 @@ export function leadsSearch(
   lead: string | null = null,
 ): string {
   const { lead: nextLead = lead, ...patch } = change;
-  const resets = (['tab', 'q', 'source', 'owner', 'size', 'sort', 'dir'] as const).some(
-    (k) => k in patch && patch[k] !== current[k],
-  );
+  const resets = (
+    ['tab', 'q', 'source', 'owner', 'from', 'to', 'size', 'sort', 'dir'] as const
+  ).some((k) => k in patch && patch[k] !== current[k]);
   const f: LeadFilters = {
     ...current,
     ...patch,
@@ -91,6 +129,10 @@ export function leadsSearch(
   if (f.q) p.set('q', f.q);
   if (f.source) p.set('source', f.source);
   if (f.owner) p.set('owner', f.owner);
+  if (f.from && f.to) {
+    p.set('from', f.from);
+    p.set('to', f.to);
+  }
   if (f.sort) {
     p.set('sort', f.sort);
     p.set('dir', f.dir);
@@ -112,6 +154,10 @@ export function leadsApiParams(
   if (f.q) p.set('q', f.q);
   if (f.source) p.set('source', f.source);
   if (f.owner) p.set('owner', f.owner);
+  if (f.from && f.to) {
+    p.set('from', f.from);
+    p.set('to', f.to);
+  }
   if (f.sort) {
     p.set('sort', f.sort);
     p.set('dir', f.dir);

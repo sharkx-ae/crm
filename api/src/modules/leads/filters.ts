@@ -1,4 +1,4 @@
-import { and, eq, ilike, isNull, like, or, type SQL } from 'drizzle-orm';
+import { and, eq, ilike, isNull, like, or, type SQL, sql } from 'drizzle-orm';
 import type { Source } from '../../contracts/common.ts';
 import type { LeadTab } from '../../contracts/leads.ts';
 import { AppError } from '../../lib/errors/index.ts';
@@ -14,6 +14,9 @@ export type LeadFilter = {
   source?: Source;
   /** A user id, or 'unassigned'. Staff only. */
   owner?: string;
+  /** Calendar days of the client's own time zone, both ends included (`from` and `to` come together). */
+  from?: string;
+  to?: string;
 };
 
 /** `%`, `_` and `\` typed by a person mean themselves, not "anything". */
@@ -29,6 +32,19 @@ export function phoneDigits(q: string): string | null {
   return digits.replace(/^0{1,2}/, '') || null;
 }
 
+/**
+ * The days `from` to `to` (both included) in the client's own time zone. Compared as instants, like the reports window,
+ * so the created_at indexes can still serve it.
+ */
+function inDays(f: LeadFilter): SQL | undefined {
+  if (!f.from || !f.to) return undefined;
+  const tz = sql`(select p.timezone from projects p where p.id = ${f.projectId})`;
+  return and(
+    sql`${leads.createdAt} >= (${f.from}::date::timestamp at time zone ${tz})`,
+    sql`${leads.createdAt} < ((${f.to}::date + 1)::timestamp at time zone ${tz})`,
+  );
+}
+
 /** Every condition but the tab. Test leads never pass, for staff too. */
 export function leadFilterSql(session: ResolvedSession, f: LeadFilter): SQL {
   if (session.role === 'client' && f.owner !== undefined) {
@@ -42,6 +58,7 @@ export function leadFilterSql(session: ResolvedSession, f: LeadFilter): SQL {
     eq(leads.projectId, f.projectId),
     eq(leads.isTest, false),
     f.source ? eq(leads.source, f.source) : undefined,
+    inDays(f),
     f.owner === undefined
       ? undefined
       : f.owner === 'unassigned'

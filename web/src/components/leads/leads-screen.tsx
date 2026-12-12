@@ -59,7 +59,7 @@ export function LeadsScreen({
   ];
   const tabs = staff ? [all, unreviewed, ...rest] : [unreviewed, all, ...rest];
 
-  const filtered = Boolean(filters.q || filters.source || filters.owner);
+  const filtered = Boolean(filters.q || filters.source || filters.owner || filters.from);
   const nothingYet = c.all === 0 && !filtered;
 
   return (
@@ -99,7 +99,11 @@ export function LeadsScreen({
                 title={t('empty.matchTitle')}
                 body={t('empty.matchBody')}
                 action={
-                  <Button onClick={() => onChange({ tab: 'all', q: '', source: '', owner: '' })}>
+                  <Button
+                    onClick={() =>
+                      onChange({ tab: 'all', q: '', source: '', owner: '', from: '', to: '' })
+                    }
+                  >
                     {t('empty.clear')}
                   </Button>
                 }

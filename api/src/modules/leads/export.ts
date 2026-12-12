@@ -51,6 +51,8 @@ export async function exportLeads(
         tab: body.tab,
         source: body.source ?? null,
         owner: body.owner ?? null,
+        from: body.from ?? null,
+        to: body.to ?? null,
         search: Boolean(body.q),
       },
     });

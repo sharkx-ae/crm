@@ -4,8 +4,8 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectClientSafe } from '../../../tests/helpers/client-safe.ts';
 import { rawClient } from '../../../tests/helpers/db.ts';
-import { allPages } from '../../../tests/helpers/paging.ts';
 import { asSession, buildTestApp, seedUser, signIn } from '../../../tests/helpers/http.ts';
+import { allPages } from '../../../tests/helpers/paging.ts';
 import { leadExportRows, leadsPage } from '../../contracts/leads.ts';
 import { getPool } from '../../db/index.ts';
 import { CLIENTS } from '../../db/seed/data.ts';
@@ -143,7 +143,15 @@ describe('audit', () => {
     );
     expect(audit.length).toBe(Number(before.rows[0].n) + 1);
     expect(audit[0].actor_kind).toBe('user');
-    expect(audit[0].meta).toEqual({ rows, tab: 'sql', source: null, owner: null, search: true });
+    expect(audit[0].meta).toEqual({
+      rows,
+      tab: 'sql',
+      source: null,
+      owner: null,
+      from: null,
+      to: null,
+      search: true,
+    });
     expect(JSON.stringify(audit[0].meta)).not.toContain(search);
   });
 
