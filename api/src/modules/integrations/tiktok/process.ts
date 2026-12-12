@@ -1,7 +1,7 @@
 import { and, eq, like } from 'drizzle-orm';
 import { z } from 'zod';
 import { AppError } from '../../../lib/errors/index.ts';
-import { withSystem } from '../../../lib/tenant/index.ts';
+import { emitChange, withSystem } from '../../../lib/tenant/index.ts';
 import { ingestLead } from '../../leads/index.ts';
 import { leadForms } from '../../leads/schema.ts';
 import type { AdapterLog, WebhookEvent } from '../_shared/adapter.ts';
@@ -27,6 +27,9 @@ type Log = AdapterLog;
 
 /** `integrations.note` for a token TikTok refused: the card says Reconnect. */
 export const NOTE_ACCESS = 'tiktok_access';
+
+/** `integrations.note` when one form's file was a zip (over 10MB) and was not read. */
+export const NOTE_ZIP = 'zip_skipped';
 
 /** Poll window (plan D4): leads created in the last 48 hours, never before the connection existed. */
 export const POLL_WINDOW_MS = 48 * 3_600_000;
@@ -132,7 +135,7 @@ const hookLead = z
   );
 /**
  * The lead webhook for `subscribe_entity: LEAD` (Subscribe to leads): `entry[]` with `id` and `page_id`.
- * `changes` is the answers. They are not read. The signature scheme for this product is not in that page
+ * `changes` is the answers. They are not read and are not copied onto a lead. The signature scheme for this product is not in that page
  * (⚑2), so a delivery is never a source of lead content.
  */
 const entryLead = z
@@ -273,20 +276,29 @@ export async function tiktokPoll(
   const from = new Date(Math.max(now.getTime() - POLL_WINDOW_MS, integration.createdAt.getTime()));
 
   let ingested = 0;
+  let sawZip = false;
   const skipped: Skips = {};
   const skip = skipper(skipped);
   for (const form of forms) {
     const formId = form.externalFormId.slice(TIKTOK_FORM_PREFIX.length);
-    let leads: TiktokLead[];
+    let file: Awaited<ReturnType<typeof downloadLeads>>;
     try {
-      leads = await downloadLeads(secret.token, advertiserId, formId, { from, to: now });
+      file = await downloadLeads(secret.token, advertiserId, formId, { from, to: now });
     } catch (err) {
       const why = await skipReasonOf(err, projectId, integrationId, log, 'tiktok.poll');
       skip(why);
       if (why === NOTE_ACCESS) break; // the token is refused for every form: stop
       continue;
     }
-    for (const lead of leads) {
+    if (file.zip) {
+      // One oversized file must not stop the other forms, and must not look like a healthy poll.
+      sawZip = true;
+      await rememberZip(projectId, integrationId, true);
+      skip(NOTE_ZIP);
+      continue;
+    }
+    if (file.droppedRows > 0) skipped.bad_row = (skipped.bad_row ?? 0) + file.droppedRows;
+    for (const lead of file.leads) {
       try {
         const out = await processTiktokLead({ projectId, integrationId, lead });
         if (out.created) ingested += 1;
@@ -295,5 +307,36 @@ export async function tiktokPoll(
       }
     }
   }
+  if (!sawZip) await rememberZip(projectId, integrationId, false);
   return { ingested, note: noteOf(skipped) };
+}
+
+/**
+ * The card for a zip we could not read. A broken token or another note (the webhook refusal) is left as it is.
+ * A later poll with no zip clears only this note.
+ */
+async function rememberZip(projectId: string, integrationId: string, zip: boolean): Promise<void> {
+  await withSystem(projectId, async (tx) => {
+    const [row] = await tx
+      .select({ status: integrations.status, note: integrations.note })
+      .from(integrations)
+      .where(eq(integrations.id, integrationId));
+    if (!row || row.status === 'broken' || row.status === 'not_connected') return;
+    if (zip) {
+      if (row.note !== null && row.note !== NOTE_ZIP) return;
+      if (row.note === NOTE_ZIP && row.status === 'needs_attention') return;
+      await tx
+        .update(integrations)
+        .set({ status: 'needs_attention', note: NOTE_ZIP, updatedAt: new Date() })
+        .where(eq(integrations.id, integrationId));
+      await emitChange(tx, 'health', projectId, integrationId);
+      return;
+    }
+    if (row.note !== NOTE_ZIP) return;
+    await tx
+      .update(integrations)
+      .set({ status: 'connected', note: null, updatedAt: new Date() })
+      .where(eq(integrations.id, integrationId));
+    await emitChange(tx, 'health', projectId, integrationId);
+  });
 }

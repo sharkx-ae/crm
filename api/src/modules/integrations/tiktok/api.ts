@@ -453,23 +453,40 @@ function parseCsv(text: string): string[][] {
       pushRow();
     } else cell += c;
   }
+  // A quote that never closes would swallow every later row into one cell. Refuse the file.
+  if (quoted) throw new TiktokError('unavailable');
   if (cell !== '' || row.length > 0) pushRow();
   return rows;
 }
 
+/** One form's file: its leads, or a zip we do not read, plus rows dropped for a bad cell count. */
+export type LeadFile = {
+  zip: boolean;
+  leads: TiktokLead[];
+  /** Rows whose cell count was not the header's. They are not leads and the boundary is not guessed. */
+  droppedRows: number;
+};
+
 /**
  * The download sample: a header row, then one lead per row. Question columns are everything that is not metadata.
- * A file that is not that header is not a lead list.
+ * A file that is not that header is not a lead list. A row with a different cell count is dropped, not repaired:
+ * an unquoted comma must not become two answers.
  */
-function leadsFromCsv(text: string, formId: string): TiktokLead[] {
+function leadsFromCsv(text: string, formId: string): { leads: TiktokLead[]; droppedRows: number } {
   const rows = parseCsv(text);
   const header = rows[0]?.map((h) => h.trim()) ?? [];
   if (!header.includes('lead id') || !header.includes('created_time')) {
     throw new TiktokError('unavailable');
   }
+  const width = header.length;
   const at = (cells: string[], name: string) => cells[header.indexOf(name)] ?? '';
   const leads: TiktokLead[] = [];
+  let droppedRows = 0;
   for (const cells of rows.slice(1)) {
+    if (cells.length !== width) {
+      droppedRows += 1;
+      continue;
+    }
     const leadId = at(cells, 'lead id').trim();
     if (leadId === '') continue;
     const fields = header.flatMap((name, i) => {
@@ -488,7 +505,7 @@ function leadsFromCsv(text: string, formId: string): TiktokLead[] {
       fields,
     });
   }
-  return leads;
+  return { leads, droppedRows };
 }
 
 /** A download answer: a CSV file, or a JSON error envelope (Download leads). */
@@ -530,7 +547,7 @@ async function downloadCsv(token: string, advertiserId: string, taskId: string):
 /**
  * Leads of one form, then only those created inside `window`. The task itself has no time filter (Create a lead
  * download task): it is created and polled with POST, and a finished task is a CSV file (or a zip when the file is
- * over 10MB). ⚑ A zip is not unpacked here. ⚑ No `x-lead-region` header: `eu` and `us` are separate lead stores,
+ * over 10MB). ⚑ A zip is not unpacked here: that form is skipped and the other forms still run. ⚑ No `x-lead-region` header: `eu` and `us` are separate lead stores,
  * and which one a client needs depends on where that ad targets. Waits at most `maxWaitMs`, then `unavailable`.
  */
 export async function downloadLeads(
@@ -543,7 +560,7 @@ export async function downloadLeads(
     intervalMs?: number;
     sleep?: (ms: number) => Promise<void>;
   } = {},
-): Promise<TiktokLead[]> {
+): Promise<LeadFile> {
   const maxWaitMs = opts.maxWaitMs ?? TASK_MAX_WAIT_MS;
   const intervalMs = opts.intervalMs ?? TASK_POLL_INTERVAL_MS;
   const sleep = opts.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -568,12 +585,16 @@ export async function downloadLeads(
     if (i < attempts - 1) await sleep(intervalMs);
   }
   if (!done) throw new TiktokError('unavailable');
-  // A zip is the documented form of a CSV over 10MB. Unpacking it would be a new dependency, so this run stops
-  // and the next poll tries again. It is not a lost lead and it is not a retry loop inside this call.
-  if (fileType === 'zip') throw new TiktokError('unavailable');
-  const leads = leadsFromCsv(await downloadCsv(token, advertiserId, created.task_id), formId);
-  return leads.filter((l) => {
-    const ms = createTimeMs(l.createTime);
-    return ms !== null && ms >= window.from.getTime() && ms <= window.to.getTime();
-  });
+  // ⚑ A zip is the documented form of a CSV over 10MB. It is not unpacked (no new dependency). This form is
+  // skipped; the caller keeps going with the other forms. The next poll tries this form again.
+  if (fileType === 'zip') return { zip: true, leads: [], droppedRows: 0 };
+  const parsed = leadsFromCsv(await downloadCsv(token, advertiserId, created.task_id), formId);
+  return {
+    zip: false,
+    droppedRows: parsed.droppedRows,
+    leads: parsed.leads.filter((l) => {
+      const ms = createTimeMs(l.createTime);
+      return ms !== null && ms >= window.from.getTime() && ms <= window.to.getTime();
+    }),
+  };
 }

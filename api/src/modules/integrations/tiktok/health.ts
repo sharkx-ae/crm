@@ -7,7 +7,7 @@ import type { ConnectConfig } from '../connect/config.ts';
 import { getToken } from '../connect/store.ts';
 import { integrations } from '../hub/schema.ts';
 import { listAdvertisers, TiktokError } from './api.ts';
-import { NOTE_ACCESS } from './process.ts';
+import { NOTE_ACCESS, NOTE_ZIP } from './process.ts';
 import { NOTE_WEBHOOK_OFF, OAUTH_REF, openSecret } from './service.ts';
 
 // F9a · TikTok health (plan §4.6). `tiktokHealth` is a cheap read of our own tables, safe every 5 minutes. `tiktokRefresh`
@@ -56,10 +56,15 @@ export async function tiktokHealth(
   if (!token || !openSecret(token.value).advertiserId)
     return { status: 'not_connected', note: null };
 
-  const candidates: Result[] = [
+  const candidates: Result[] = [];
+  // A zip we could not read stays on the card. It is listed first so a quiet account does not hide it.
+  if (integration.note === NOTE_ZIP) {
+    candidates.push({ status: 'needs_attention', note: NOTE_ZIP });
+  }
+  candidates.push(
     healthOfExpiry(token.expiresAt, now),
     quietHealth(integration.lastDataAt, integration.createdAt, now),
-  ];
+  );
   // The webhook subscription was refused: leads still arrive by polling, but not at once. Say so in plain words.
   if (integration.note === NOTE_WEBHOOK_OFF) {
     candidates.push({ status: 'needs_attention', note: NOTE_WEBHOOK_OFF });

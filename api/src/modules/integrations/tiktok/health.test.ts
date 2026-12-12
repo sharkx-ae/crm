@@ -177,6 +177,15 @@ describe('F9a TikTok health (database read)', () => {
     expect((await tiktokHealth(ref(), cfg, now)).status).toBe('needs_attention');
   });
 
+  it('a form file that is too large needs attention, not a healthy card', async () => {
+    await base();
+    await set(`update integrations set note = 'zip_skipped' where id = $1`);
+    expect(await tiktokHealth(ref(), cfg, now)).toEqual({
+      status: 'needs_attention',
+      note: 'zip_skipped',
+    });
+  });
+
   it('a refused webhook subscription needs attention, in plain terms (polling still brings the leads)', async () => {
     await base();
     await set(`update integrations set note = 'webhook_off' where id = $1`);

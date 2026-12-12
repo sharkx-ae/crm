@@ -62,6 +62,20 @@ export async function acceptTiktokWebhook(
     return null;
   }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
-  const stored = await storeWebhook('tiktok', raw, body);
+  // `changes` is the lead's answers. The raw row does not need them: the dedupe key is the hash of `raw`
+  // (storeWebhook), and the processor reads only the lead id and the form id. Same bytes stay one row.
+  const stored = await storeWebhook('tiktok', raw, withoutChanges(body));
   return stored;
+}
+
+/** Drop every `changes` key. Other fields stay, so the stored row can still be routed. */
+function withoutChanges(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutChanges);
+  if (typeof value !== 'object' || value === null) return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (key === 'changes') continue;
+    out[key] = withoutChanges(child);
+  }
+  return out;
 }

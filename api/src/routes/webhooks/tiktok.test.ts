@@ -175,6 +175,34 @@ describe('POST /webhooks/tiktok', () => {
     expect(other.statusCode).toBe(200);
   });
 
+  it('strips changes before storing and still dedupes the same raw bytes', async () => {
+    const payload = JSON.stringify({
+      object: 1,
+      entry: [
+        {
+          id: '7300000000000000888',
+          page_id: '7200000000000000001',
+          changes: [{ field: 'Email', value: 'stored-should-not-see@example.test' }],
+        },
+      ],
+      nonce: randomUUID(),
+    });
+    const nonce = (JSON.parse(payload) as { nonce: string }).nonce;
+    const first = await deliver(on, payload, signed(payload), '203.0.113.21');
+    expect(first.statusCode).toBe(200);
+    const stored = (await rows()).filter((r) => (r.payload as { nonce?: string }).nonce === nonce);
+    expect(stored).toHaveLength(1);
+    const text = JSON.stringify(stored[0]?.payload);
+    expect(text).not.toContain('changes');
+    expect(text).not.toContain('stored-should-not-see@example.test');
+    expect(text).toContain('7300000000000000888');
+    const second = await deliver(on, payload, signed(payload), '203.0.113.21');
+    expect(second.statusCode).toBe(200);
+    expect(
+      (await rows()).filter((r) => (r.payload as { nonce?: string }).nonce === nonce),
+    ).toHaveLength(1);
+  });
+
   it('nothing in the stored row or a response carries the secret or the signature', async () => {
     const payload = fresh();
     const headers = signed(payload);
