@@ -111,7 +111,7 @@ function base(tx: Tx) {
 /** A task of a test lead is never shown (test leads are hidden everywhere). */
 const notTest = sql`coalesce(${leads.isTest}, false) = false`;
 
-/** One lead's tasks, open first by due time. Used by the lead drawer (staff). */
+/** One lead's tasks: open first, newest created first (a task just added is on top). Used by the lead drawer (staff). */
 export async function leadTasks(
   tx: Tx,
   projectId: string,
@@ -121,7 +121,7 @@ export async function leadTasks(
   const timezone = await timezoneOf(tx, projectId);
   const rows = await base(tx)
     .where(and(eq(tasks.projectId, projectId), eq(tasks.leadId, leadId)))
-    .orderBy(sql`${tasks.doneAt} is not null`, asc(tasks.dueAt), asc(tasks.id))
+    .orderBy(sql`${tasks.doneAt} is not null`, desc(tasks.createdAt), desc(tasks.id))
     .limit(LIST_CAP);
   return rows.map((r) => toTask(r, timezone, now));
 }
@@ -149,7 +149,12 @@ export async function listTasks(
           notTest,
         ),
       )
-      .orderBy(q.status === 'done' ? desc(tasks.doneAt) : asc(tasks.dueAt), asc(tasks.id))
+      // Done: the latest finished first. Open (and all): the newest task first, so one just created is on top; a column
+      // header sorts it by anything else (due date included) in the browser.
+      .orderBy(
+        q.status === 'done' ? desc(tasks.doneAt) : desc(tasks.createdAt),
+        q.status === 'done' ? asc(tasks.id) : desc(tasks.id),
+      )
       .limit(LIST_CAP);
     return {
       tasks: rows.map((r) => toTask(r, timezone, now)),
