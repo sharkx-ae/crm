@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { leadStatus } from './common.ts';
+import { leadStatus, source } from './common.ts';
 
 // F8a. There is no client variant: a client never receives stages or the board.
 export const stageName = z.string().trim().min(1).max(40);
@@ -39,6 +39,16 @@ export const boardColumn = z.object({
   total: z.number().int().nonnegative(),
   cards: z.array(boardCard).max(50),
 });
+// Optional filters on the board: created date (project time zone, both ends included), source, qualification.
+const boardDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const boardQuery = z
+  .object({
+    from: boardDay.optional(),
+    to: boardDay.optional(),
+    source: source.optional(),
+    status: leadStatus.optional(),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { path: ['to'] });
 export const boardResponse = z.object({ columns: z.array(boardColumn) });
 
 export type StageName = z.infer<typeof stageName>;
@@ -52,4 +62,5 @@ export type MoveLeadStageRequest = z.infer<typeof moveLeadStageRequest>;
 export type MoveLeadStageResponse = z.infer<typeof moveLeadStageResponse>;
 export type BoardCard = z.infer<typeof boardCard>;
 export type BoardColumn = z.infer<typeof boardColumn>;
+export type BoardQuery = z.infer<typeof boardQuery>;
 export type BoardResponse = z.infer<typeof boardResponse>;

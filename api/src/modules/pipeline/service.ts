@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type {
+  BoardQuery,
   BoardResponse,
   MoveLeadStageResponse,
   Stage,
@@ -337,8 +338,20 @@ export async function moveLeadStage(
   );
 }
 
-export async function board(session: ResolvedSession, projectId: string): Promise<BoardResponse> {
+export async function board(
+  session: ResolvedSession,
+  projectId: string,
+  filter: BoardQuery = {},
+): Promise<BoardResponse> {
   assertCan(session, 'pipeline.manage', projectId);
+  // Dates are the project's own calendar days, so the day is read in its time zone.
+  const day = sql`(${leads.createdAt} at time zone (select p.timezone from projects p where p.id = ${projectId}))::date`;
+  const narrow = [
+    filter.from ? sql`${day} >= ${filter.from}::date` : undefined,
+    filter.to ? sql`${day} <= ${filter.to}::date` : undefined,
+    filter.source ? eq(leads.source, filter.source) : undefined,
+    filter.status ? eq(leads.status, filter.status) : undefined,
+  ];
   return withTenant(session, async (tx) => {
     const stages = await tx
       .select({
@@ -354,7 +367,7 @@ export async function board(session: ResolvedSession, projectId: string): Promis
       const [totals] = await tx
         .select({ n: sql<number>`count(*)::int`.mapWith(Number) })
         .from(leads)
-        .where(and(eq(leads.projectId, projectId), eq(leads.stageId, stage.id)));
+        .where(and(eq(leads.projectId, projectId), eq(leads.stageId, stage.id), ...narrow));
       const cards = await tx
         .select({
           id: leads.id,
@@ -366,7 +379,7 @@ export async function board(session: ResolvedSession, projectId: string): Promis
         .from(leads)
         .innerJoin(contacts, eq(contacts.id, leads.contactId))
         .leftJoin(users, eq(users.id, leads.ownerId))
-        .where(and(eq(leads.projectId, projectId), eq(leads.stageId, stage.id)))
+        .where(and(eq(leads.projectId, projectId), eq(leads.stageId, stage.id), ...narrow))
         .orderBy(desc(leads.createdAt))
         .limit(50);
       columns.push({ stage, total: totals?.n ?? 0, cards });

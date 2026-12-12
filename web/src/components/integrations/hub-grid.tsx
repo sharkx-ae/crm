@@ -212,16 +212,20 @@ export function HubGrid({
           const unfinished = pending.includes(card.platform) && !mask;
           // Connect and Continue are the red buttons; everything else on a card is the outlined one.
           const red = unfinished || card.status === 'not_connected';
-          const label = unfinished
-            ? t('hub.continue')
-            : card.status === 'not_connected'
-              ? // A website form is not one link to one account: one snippet, any number of sites.
-                t(card.platform === 'website' ? 'hub.setUp' : 'hub.connect')
-              : card.platform === 'website'
-                ? t('hub.addNew')
-                : oauthPlatform(card.platform) && card.status === 'connected'
-                  ? t('hub.change')
-                  : t('hub.reconnect');
+          // A CSV import is a one-off file, not a link to an account: it is never "connected" or "reconnected".
+          const label =
+            card.platform === 'csv'
+              ? t('hub.importLeads')
+              : unfinished
+                ? t('hub.continue')
+                : card.status === 'not_connected'
+                  ? // A website form is not one link to one account: one snippet, any number of sites.
+                    t(card.platform === 'website' ? 'hub.setUp' : 'hub.connect')
+                  : card.platform === 'website'
+                    ? t('hub.addNew')
+                    : oauthPlatform(card.platform) && card.status === 'connected'
+                      ? t('hub.change')
+                      : t('hub.reconnect');
           return (
             <li key={card.platform}>
               <Card className="relative flex h-full flex-col gap-4 overflow-hidden">

@@ -51,11 +51,15 @@
       "source": "Source",
       "campaign": "Campaign",
       "leads": "Leads",
+      "new": "New",
       "mql": "MQL",
       "sql": "SQL",
+      "notQualified": "Not qualified",
+      "mqlRate": "MQL rate",
       "sqlRate": "SQL rate"
     },
     "noCampaign": "(no campaign)",
-    "empty": "No leads in the last {n} days."
+    "empty": "No leads in the last {n} days.",
+    "emptyCustom": "No leads between these dates."
   }
 }

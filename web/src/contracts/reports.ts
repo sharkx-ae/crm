@@ -36,20 +36,35 @@ export type OverviewResponse = z.infer<typeof overviewResponse>;
 export const reportRange = z.union([z.literal(7), z.literal(30), z.literal(90)]);
 const quality = {
   leads: count,
+  new: count,
   mql: count,
   sql: count,
+  notQualified: count,
+  mqlRate: z.number().min(0).max(1),
   // A row always has at least one lead, so the rate is a number. Null is the empty-window case, which has no row.
   sqlRate: z.number().min(0).max(1),
 };
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-export const reportsQuery = z.object({
-  projectId: z.uuid(),
-  range: z.coerce.number().pipe(reportRange).default(30),
-});
+// `from` and `to` (both, local days, at most 366 apart) replace `range`; `source` narrows every row.
+export const reportsQuery = z
+  .object({
+    projectId: z.uuid(),
+    range: z.coerce.number().pipe(reportRange).default(30),
+    from: day.optional(),
+    to: day.optional(),
+    source: source.optional(),
+  })
+  .refine((q) => (q.from === undefined) === (q.to === undefined), { path: ['to'] })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { path: ['to'] })
+  .refine((q) => !q.from || !q.to || Date.parse(q.to) - Date.parse(q.from) <= 365 * 864e5, {
+    path: ['to'],
+  });
 
 export const reportsBreakdown = z.object({
   range: reportRange,
+  /** True when `from` and `to` were asked for; then `range` is only the default. */
+  custom: z.boolean(),
   from: day,
   to: day,
   bySource: z.array(z.object({ source, ...quality })),

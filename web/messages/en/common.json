@@ -1,6 +1,16 @@
 {
   "hello": "YAN CRM",
   "tagline": "Every client's leads, conversations and results in one place.",
+  "filters": {
+    "label": "Filters",
+    "from": "From",
+    "to": "To",
+    "source": "Source",
+    "allSources": "All sources",
+    "status": "Lead status",
+    "allStatuses": "All statuses",
+    "clear": "Clear filters"
+  },
   "status": {
     "new": "New",
     "mql": "MQL",

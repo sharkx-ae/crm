@@ -234,6 +234,12 @@ describe('hub card buttons and unfinished connects', () => {
     expect(buttonFor(integrations.platform.google).textContent).toBe(integrations.hub.connect);
   });
 
+  it('the CSV card says Import leads, never Connect or Reconnect', () => {
+    show();
+    expect(buttonFor(integrations.platform.csv).textContent).toBe(integrations.hub.importLeads);
+    expect(integrations.hub.importLeads).toBe('Import leads');
+  });
+
   it('every Connect button is the Spectrum primary; Change and Add new are outlined', () => {
     show();
     const red = (name: string) => buttonFor(name).className.includes('bg-spectrum');

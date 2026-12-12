@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
+  boardQuery,
   boardResponse,
   createStageRequest,
   deleteStageRequest,
@@ -142,9 +143,10 @@ export const pipelineRoutes: FastifyPluginAsync = async (app) => {
       url: '/projects/:projectId/pipeline',
       access: 'session',
       params: projectParams,
+      query: boardQuery,
       action: ({ params }) => ({ action: 'pipeline.manage', projectId: params.projectId }),
       response: boardResponse,
     },
-    async ({ params, session }) => board(session, params.projectId),
+    async ({ params, query, session }) => board(session, params.projectId, query),
   );
 };

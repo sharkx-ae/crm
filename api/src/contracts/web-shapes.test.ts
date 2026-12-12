@@ -165,9 +165,10 @@ describe('overviewResponse', () => {
   };
 
   it('parses a breakdown and rejects a bad range or rate', () => {
-    const row = { leads: 4, mql: 2, sql: 1, sqlRate: 0.25 };
+    const row = { leads: 4, new: 1, mql: 2, sql: 1, notQualified: 0, mqlRate: 0.5, sqlRate: 0.25 };
     const body = {
       range: 30,
+      custom: false,
       from: '2026-10-27',
       to: '2026-11-25',
       bySource: [{ source: 'meta' as const, ...row }],
