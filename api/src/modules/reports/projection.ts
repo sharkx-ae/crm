@@ -44,10 +44,17 @@ export function projectOverview(session: { role: Role }, data: OverviewData): Ov
 // F13b. Staff and client get the same fields. Copied one by one so a column the query selects
 // (owner, stage, a test flag) cannot ride along. SQL rate is sql / leads; MQL is the status count.
 
-type QualityCounts = { leads: number; mql: number; sql: number };
+type QualityCounts = {
+  leads: number;
+  new: number;
+  mql: number;
+  sql: number;
+  notQualified: number;
+};
 
 export type BreakdownData = {
   range: ReportsBreakdown['range'];
+  custom: boolean;
   from: string;
   to: string;
   bySource: ({ source: Source } & QualityCounts)[];
@@ -56,14 +63,18 @@ export type BreakdownData = {
 
 const quality = (row: QualityCounts) => ({
   leads: row.leads,
+  new: row.new,
   mql: row.mql,
   sql: row.sql,
+  notQualified: row.notQualified,
+  mqlRate: row.mql / row.leads,
   sqlRate: row.sql / row.leads,
 });
 
 export function projectBreakdown(data: BreakdownData): ReportsBreakdown {
   return {
     range: data.range,
+    custom: data.custom,
     from: data.from,
     to: data.to,
     bySource: data.bySource.map((row) => ({ source: row.source, ...quality(row) })),

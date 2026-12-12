@@ -1,4 +1,5 @@
 import {
+  type BoardQuery,
   type BoardResponse,
   boardResponse,
   type StagesResponse,
@@ -10,6 +11,9 @@ export async function getStages(projectId: string): Promise<StagesResponse> {
   return apiCall(stagesResponse, `/projects/${projectId}/stages`);
 }
 
-export async function getBoard(projectId: string): Promise<BoardResponse> {
-  return apiCall(boardResponse, `/projects/${projectId}/pipeline`);
+export async function getBoard(projectId: string, filter: BoardQuery = {}): Promise<BoardResponse> {
+  const query = new URLSearchParams(
+    Object.entries(filter).filter((e): e is [string, string] => Boolean(e[1])),
+  ).toString();
+  return apiCall(boardResponse, `/projects/${projectId}/pipeline${query ? `?${query}` : ''}`);
 }

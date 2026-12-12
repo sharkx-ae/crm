@@ -31,6 +31,10 @@ export const reportRoutes: FastifyPluginAsync = async (app) => {
       action: ({ query }) => ({ action: 'report.read', projectId: query.projectId }),
       response: reportsBreakdown,
     },
-    async ({ query, session }) => getBreakdown(session, query.projectId, query.range),
+    async ({ query, session }) => getBreakdown(session, query.projectId, query.range, new Date(), {
+        from: query.from,
+        to: query.to,
+        source: query.source,
+      }),
   );
 };

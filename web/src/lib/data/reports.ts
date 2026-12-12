@@ -16,9 +16,9 @@ export async function getOverview(projectId: string): Promise<OverviewResponse> 
 export async function getBreakdown(
   projectId: string,
   range: 7 | 30 | 90,
+  filter: { from?: string; to?: string; source?: string } = {},
 ): Promise<ReportsBreakdown> {
-  return apiCall(
-    reportsBreakdown,
-    `/reports/breakdown?${new URLSearchParams({ projectId, range: String(range) })}`,
-  );
+  const query = new URLSearchParams({ projectId, range: String(range) });
+  for (const [key, value] of Object.entries(filter)) if (value) query.set(key, value);
+  return apiCall(reportsBreakdown, `/reports/breakdown?${query}`);
 }

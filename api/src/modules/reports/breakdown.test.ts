@@ -266,7 +266,7 @@ describe('reports breakdown edges', () => {
     const inCasa = await getBreakdown(staff, casa, 7, NOW);
     expect(inDubai.from).toBe('2026-11-19');
     expect(inDubai.to).toBe('2026-11-25');
-    expect(inDubai.byCampaign).toEqual([
+    expect(inDubai.byCampaign).toMatchObject([
       { campaign: 'Edge', leads: 1, mql: 0, sql: 1, sqlRate: 1 },
     ]);
     expect(inCasa.from).toBe('2026-11-19');
@@ -283,7 +283,7 @@ describe('reports breakdown edges', () => {
     const wide = await getBreakdown(staff, id, 90, NOW);
     const narrow = await getBreakdown(staff, id, 30, NOW);
     expect(wide.from).toBe('2026-08-28');
-    expect(wide.byCampaign).toEqual([{ campaign: 'Old', leads: 1, mql: 1, sql: 0, sqlRate: 0 }]);
+    expect(wide.byCampaign).toMatchObject([{ campaign: 'Old', leads: 1, mql: 1, sql: 0, sqlRate: 0 }]);
     expect(narrow.from).toBe('2026-10-27');
     expect(narrow.bySource).toEqual([]);
     expect(narrow.byCampaign).toEqual([]);
@@ -312,7 +312,7 @@ describe('reports breakdown edges', () => {
     const got = await getBreakdown(staff, id, 7, parisNow);
     expect(got.from).toBe('2026-10-21');
     expect(got.to).toBe('2026-10-27');
-    expect(got.bySource).toEqual([{ source: 'meta', leads: 3, mql: 1, sql: 1, sqlRate: 1 / 3 }]);
+    expect(got.bySource).toMatchObject([{ source: 'meta', leads: 3, mql: 1, sql: 1, sqlRate: 1 / 3 }]);
     expect(got.byCampaign.map((row) => row.campaign)).toEqual(['After', 'Before', 'Start']);
   });
 
@@ -327,7 +327,7 @@ describe('reports breakdown edges', () => {
     await addLead(id, { at, campaign: 'foo' });
 
     const got = await getBreakdown(staff, id, 30, NOW);
-    expect(got.byCampaign).toEqual([
+    expect(got.byCampaign).toMatchObject([
       { campaign: null, leads: 3, mql: 0, sql: 0, sqlRate: 0 },
       { campaign: 'Foo', leads: 2, mql: 1, sql: 1, sqlRate: 0.5 },
       { campaign: 'foo', leads: 1, mql: 0, sql: 0, sqlRate: 0 },
@@ -344,9 +344,26 @@ describe('reports breakdown edges', () => {
 
     for (const who of [staff, client]) {
       const got = await getBreakdown(who, id, 7, NOW);
-      expect(got.bySource).toEqual([{ source: 'meta', leads: 1, mql: 0, sql: 1, sqlRate: 1 }]);
-      expect(got.byCampaign).toEqual([{ campaign: 'Real', leads: 1, mql: 0, sql: 1, sqlRate: 1 }]);
+      expect(got.bySource).toMatchObject([{ source: 'meta', leads: 1, mql: 0, sql: 1, sqlRate: 1 }]);
+      expect(got.byCampaign).toMatchObject([{ campaign: 'Real', leads: 1, mql: 0, sql: 1, sqlRate: 1 }]);
     }
+  });
+
+  it('a custom range and a source narrow every row, and count new and not qualified', async () => {
+    const id = await newClient('Asia/Dubai');
+    const day = new Date('2026-11-10T08:00:00.000Z');
+    await addLead(id, { at: day, status: 'new', campaign: 'A', source: 'meta' });
+    await addLead(id, { at: day, status: 'not_qualified', campaign: 'A', source: 'google' });
+    await addLead(id, { at: new Date('2026-11-20T08:00:00.000Z'), status: 'mql', campaign: 'B', source: 'website' });
+
+    const got = await getBreakdown(staff, id, 30, NOW, { from: '2026-11-09', to: '2026-11-11' });
+    expect(got).toMatchObject({ custom: true, from: '2026-11-09', to: '2026-11-11' });
+    expect(got.bySource.map((r) => r.source).sort()).toEqual(['google', 'meta']);
+    expect(got.byCampaign).toMatchObject([{ campaign: 'A', leads: 2, new: 1, notQualified: 1 }]);
+
+    const meta = await getBreakdown(staff, id, 30, NOW, { source: 'meta' });
+    expect(meta.custom).toBe(false);
+    expect(meta.bySource).toMatchObject([{ source: 'meta', leads: 1, new: 1, mqlRate: 0 }]);
   });
 
   it('an empty project is empty arrays, not 404; a missing project is 404', async () => {
