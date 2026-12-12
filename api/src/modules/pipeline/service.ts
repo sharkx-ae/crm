@@ -291,7 +291,11 @@ async function writeStageMove(
           .from(pipelineStages)
           .where(eq(pipelineStages.id, lead.stageId))
       : [];
-    await tx.update(leads).set({ stageId: to.id }).where(eq(leads.id, lead.id));
+    // stageChangedAt puts the card on top of the new stage: the board lists newest arrival first.
+    await tx
+      .update(leads)
+      .set({ stageId: to.id, stageChangedAt: sql`now()` })
+      .where(eq(leads.id, lead.id));
     await tx.insert(leadEvents).values({
       projectId: input.projectId,
       leadId: lead.id,
@@ -380,7 +384,8 @@ export async function board(
         .innerJoin(contacts, eq(contacts.id, leads.contactId))
         .leftJoin(users, eq(users.id, leads.ownerId))
         .where(and(eq(leads.projectId, projectId), eq(leads.stageId, stage.id), ...narrow))
-        .orderBy(desc(leads.createdAt))
+        // Newest arrival first: a card dropped on this stage is on top, and stays there after a reload.
+        .orderBy(desc(sql`coalesce(${leads.stageChangedAt}, ${leads.createdAt})`), desc(leads.id))
         .limit(50);
       columns.push({ stage, total: totals?.n ?? 0, cards });
     }

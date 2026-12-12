@@ -27,6 +27,9 @@ export const leads = pgTable(
     statusSeq: integer('status_seq').notNull().default(0),
     reason: text('reason'),
     stageId: uuid('stage_id').references(() => pipelineStages.id, { onDelete: 'set null' }),
+    // When the lead last MOVED to its stage (null until it is moved). The board lists a stage newest arrival first:
+    // coalesce(stage_changed_at, created_at) desc, so a card dropped on a column lands on top of it.
+    stageChangedAt: tstz('stage_changed_at'),
     ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
     isTest: boolean('is_test').notNull().default(false),
     firstReplyAt: tstz('first_reply_at'),
@@ -38,6 +41,15 @@ export const leads = pgTable(
     index('leads_project_created_idx').on(t.projectId, t.createdAt),
     index('leads_project_status_idx').on(t.projectId, t.status),
     index('leads_contact_idx').on(t.contactId),
+    // The board lists a stage newest arrival first (a dropped card is on top): see stageChangedAt.
+    index('leads_project_stage_order_idx')
+      .on(
+        t.projectId,
+        t.stageId,
+        sql`coalesce(${t.stageChangedAt}, ${t.createdAt}) desc`,
+        t.id.desc(),
+      )
+      .where(sql`${t.isTest} = false`),
   ],
 );
 

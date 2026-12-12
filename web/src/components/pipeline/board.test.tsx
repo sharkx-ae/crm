@@ -76,6 +76,28 @@ function renderBoard(locale: 'en' | 'ar' = 'en', cols: BoardColumn[] = columns) 
 }
 
 describe('pipeline board', () => {
+  it('a moved card is shown first in its new column, ahead of the cards already there', async () => {
+    const withCards: BoardColumn[] = [
+      columns[0] as BoardColumn,
+      {
+        stage: { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: 'Visit', position: 2 },
+        total: 2,
+        cards: [
+          { id: 'e1', name: 'Omar', campaign: null, status: 'mql', ownerName: null },
+          { id: 'e2', name: 'Sara', campaign: null, status: 'sql', ownerName: null },
+        ],
+      },
+    ];
+    renderBoard('en', withCards);
+    fireEvent.keyDown(screen.getByRole('button', { name: /Drag Layla/ }), { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.getByText('Moved to Visit. Status unchanged.')).toBeTruthy());
+    const visit = document.querySelector('[data-stage-id="cccccccc-cccc-4ccc-8ccc-cccccccccccc"]');
+    const names = [
+      ...(visit?.querySelectorAll('[aria-label^="Drag"],button[aria-label*="Drag"]') ?? []),
+    ].map((b) => b.getAttribute('aria-label') ?? '');
+    expect(names.map((n) => /Drag (\w+)/.exec(n)?.[1])).toEqual(['Layla', 'Omar', 'Sara']);
+  });
+
   it('moves toward the next stage with ArrowRight in LTR', async () => {
     moveLeadStage.mockClear();
     renderBoard('en');

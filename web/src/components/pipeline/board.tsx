@@ -319,6 +319,7 @@ function LeadCard({
   );
 }
 
+// A moved card goes to the TOP of its new stage, as the server will order it (newest arrival first).
 function relocate(columns: BoardColumn[], leadId: string, stageId: string): BoardColumn[] {
   let moving: Card | undefined;
   const without = columns.map((column) => {
@@ -333,7 +334,7 @@ function relocate(columns: BoardColumn[], leadId: string, stageId: string): Boar
   const card = moving;
   return without.map((column) =>
     column.stage.id === stageId
-      ? { ...column, cards: [...column.cards, card], total: column.total + 1 }
+      ? { ...column, cards: [card, ...column.cards], total: column.total + 1 }
       : column,
   );
 }
