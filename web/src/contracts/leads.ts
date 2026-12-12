@@ -145,7 +145,12 @@ export const saveFormMappingRequest = z.object({
   mapping: z.record(z.string(), mappingTarget),
 });
 
-// POST /leads/export: same filters as the list, no paging. Test leads never appear.
+export const leadExportCursor = z.object({
+  createdAt: iso,
+  id: z.uuid(),
+});
+
+// POST /leads/export: same filters as the list, optional keyset chunking. Test leads never appear.
 export const leadExportRequest = z
   .object({
     projectId: z.uuid(),
@@ -154,6 +159,8 @@ export const leadExportRequest = z
     source: source.optional(),
     owner: owner.optional(),
     ...dayRange,
+    cursor: leadExportCursor.optional(),
+    limit: z.number().int().min(1).max(2_000).optional(),
   })
   .refine(dayPair, { path: ['to'] })
   .refine(dayOrder, { path: ['to'] });
@@ -171,10 +178,12 @@ export const leadExportRows = z.discriminatedUnion('view', [
   z.object({
     view: z.literal('staff'),
     rows: z.array(z.object({ ...exportRowShape, ownerName: z.string().nullable() })).max(10_000),
+    nextCursor: leadExportCursor.nullable().optional(),
   }),
   z.object({
     view: z.literal('client'),
     rows: z.array(z.object(exportRowShape).strict()).max(10_000),
+    nextCursor: leadExportCursor.nullable().optional(),
   }),
 ]);
 
