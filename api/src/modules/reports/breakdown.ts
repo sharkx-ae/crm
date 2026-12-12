@@ -69,8 +69,8 @@ export async function getBreakdown(
     ).rows;
     if (!row) throw new AppError('NOT_FOUND');
 
-    const nDays = Math.round((Date.parse(bound.today) - Date.parse(bound.from_day)) / DAY) + 1;
-    const prevTo = shiftDay(bound.from_day, -1);
+    const nDays = Math.round((Date.parse(row.today) - Date.parse(row.from_day)) / DAY) + 1;
+    const prevTo = shiftDay(row.from_day, -1);
     const prevFrom = shiftDay(prevTo, -(nDays - 1));
 
     const [totals] = (await tx.execute<Counts>(sql`with ${ctes} select ${COUNTS} from w`)).rows;
