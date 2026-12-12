@@ -28,7 +28,7 @@ export type Entry<N extends JobName> = {
 };
 export type Registry = { [N in JobName]: Entry<N> };
 
-// Keep the sum of localConcurrency at or under the worker DB_POOL_MAX default (10) so concurrent
+// Keep the sum of localConcurrency at or under the worker DB_POOL_MAX default (16) so concurrent
 // jobs cannot exhaust the pool (F15g review). Cron sweeps stay at 1; IO-bound queues share the rest.
 export const registry: Registry = {
   'webhook.process': {

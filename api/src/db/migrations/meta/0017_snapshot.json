@@ -2215,6 +2215,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "stage_changed_at": {
+          "name": "stage_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "owner_id": {
           "name": "owner_id",
           "type": "uuid",
@@ -2307,6 +2313,40 @@
           "method": "btree",
           "with": {}
         },
+        "leads_project_stage_order_idx": {
+          "name": "leads_project_stage_order_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "stage_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coalesce(\"stage_changed_at\", \"created_at\") desc",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"leads\".\"is_test\" = false",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "leads_project_stage_created_idx": {
           "name": "leads_project_stage_created_idx",
           "columns": [
@@ -2336,7 +2376,7 @@
             }
           ],
           "isUnique": false,
-          "where": "\"leads\".\"is_test\" = false",
+          "where": "\"leads\".\"stage_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

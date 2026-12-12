@@ -24,16 +24,26 @@ describe('audit_log insert-only enforcement (app_user)', () => {
     });
     expect(rowId).toBeTruthy();
 
+    const denied = (err: unknown) => {
+      const parts: string[] = [];
+      let current: unknown = err;
+      for (let i = 0; i < 5 && current instanceof Error; i++) {
+        parts.push(current.message);
+        current = current.cause;
+      }
+      return /permission denied/i.test(parts.join('\n'));
+    };
+
     await expect(
       withTenant({ userId: world.superAdmin, role: 'super_admin' }, (tx) =>
         tx.execute(sql`update audit_log set action = 'tampered' where id = ${rowId}`),
       ),
-    ).rejects.toThrow(/permission denied/i);
+    ).rejects.toSatisfy(denied);
 
     await expect(
       withTenant({ userId: world.superAdmin, role: 'super_admin' }, (tx) =>
         tx.execute(sql`delete from audit_log where id = ${rowId}`),
       ),
-    ).rejects.toThrow(/permission denied/i);
+    ).rejects.toSatisfy(denied);
   });
 });

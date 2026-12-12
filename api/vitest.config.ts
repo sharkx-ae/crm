@@ -12,6 +12,8 @@ export default defineConfig({
     hookTimeout: 30_000,
     // Migrates a fresh schema into TEST_DATABASE_URL before any test (RLS/security suite builds on this).
     globalSetup: ['./tests/setup/global-db.ts'],
+    // One database, one clock window: a later file must not inherit an earlier file's rate-limit counts.
+    setupFiles: ['./tests/setup/clear-rate-limits.ts'],
     // Code under test (getDbEnv/getPool) must never touch the dev database.
     env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? '' },
   },

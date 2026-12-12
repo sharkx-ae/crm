@@ -44,7 +44,8 @@ async function state(id: string): Promise<'missing' | 'processed' | 'claimed'> {
   return !row ? 'missing' : row.processed ? 'processed' : 'claimed';
 }
 
-const HEARTBEAT_MS = 60_000;
+/** Lease refresh interval. A thousand-message row must not write claimed_at once per message. */
+export const HEARTBEAT_MS = 60_000;
 
 const heartbeat = (id: string) => {
   let lastBeat = Date.now();

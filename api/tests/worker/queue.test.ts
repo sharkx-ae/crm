@@ -95,7 +95,12 @@ describe('the queue registry', () => {
       retryBackoff: true,
       deleteAfterSeconds: 86_400,
     });
-    expect(queuePolicies['csv.import']).toMatchObject({ retryLimit: 0 });
+    expect(queuePolicies['csv.import']).toMatchObject({
+      retryLimit: 3,
+      retryDelay: 15,
+      retryBackoff: true,
+      expireInSeconds: 1800,
+    });
     expect(queuePolicies.maintenance).toMatchObject({ retryLimit: 0, cron: '0 3 * * *' });
     // F3b: a history row can run long, so its job outlives pg-boss's default 15 minutes.
     expect(queuePolicies['webhook.process']).toMatchObject({

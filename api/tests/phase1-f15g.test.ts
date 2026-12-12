@@ -65,7 +65,7 @@ describe('F15g Phase 1 — availability, pool safety & observability', () => {
 
   it('parses DB_POOL_MAX and BOSS_POOL_MAX with safe defaults', () => {
     const defaults = parseEnv(dbSchema, { DATABASE_URL: env.DATABASE_URL }, 'db');
-    expect(defaults.DB_POOL_MAX).toBe(10);
+    expect(defaults.DB_POOL_MAX).toBe(16);
     expect(defaults.BOSS_POOL_MAX).toBe(5);
 
     const custom = parseEnv(

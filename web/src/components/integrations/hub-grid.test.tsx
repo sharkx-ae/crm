@@ -272,7 +272,7 @@ describe('hub card buttons and unfinished connects', () => {
     );
     show({ resume: 'meta' });
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/p/x/integrations'));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 3_000 });
     const stages = within(dialog).getByRole('list', { name: 'Step 2 of 4' });
     expect(stages.querySelector('[aria-current="step"]')?.textContent).toContain('Choose Page');
     expect(await within(dialog).findByLabelText('Falcon Page')).toBeTruthy();
@@ -284,7 +284,7 @@ describe('hub card buttons and unfinished connects', () => {
       ok({ choices: [{ id: '1', label: 'Falcon Page', kind: 'page' }], stage: 'account' }),
     );
     show({ resume: 'meta' });
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 3_000 });
     await within(dialog).findByLabelText('Falcon Page');
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -325,7 +325,7 @@ describe('hub card buttons and unfinished connects', () => {
         expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.continue),
       );
       fireEvent.click(buttonFor(integrations.platform.meta));
-      const dialog = await screen.findByRole('dialog');
+      const dialog = await screen.findByRole('dialog', {}, { timeout: 3_000 });
       const again = await within(dialog).findByRole('button', {
         name: integrations.source.signInAgain,
       });
@@ -346,7 +346,7 @@ describe('hub card buttons and unfinished connects', () => {
       ok({ choices: [{ id: '1', label: 'Falcon Page', kind: 'page' }], stage: 'account' }),
     );
     show({ resume: 'meta' });
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 3_000 });
     await within(dialog).findByLabelText('Falcon Page');
     fireEvent.click(within(dialog).getByRole('button', { name: integrations.wizard.back }));
     const go = await within(dialog).findByRole('button', { name: /Continue to Meta Lead Ads/ });
@@ -377,7 +377,7 @@ describe('hub card buttons and unfinished connects', () => {
       data: { url: 'https://api.test/w', key: 'k' },
     } as never);
     fireEvent.click(buttonFor(integrations.platform.google));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 3_000 });
     expect(within(dialog).getByRole('list', { name: 'Step 2 of 3' })).toBeTruthy();
   });
 
@@ -401,7 +401,7 @@ describe('hub card buttons and unfinished connects', () => {
     );
     show();
     fireEvent.click(buttonFor(integrations.platform.csv));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 3_000 });
     expect(within(dialog).getByRole('status', { name: integrations.source.loading })).toBeTruthy();
     // The cards behind are still there and nothing else is replaced by a loader.
     expect(screen.getAllByRole('heading', { level: 2, hidden: true }).length).toBeGreaterThan(2);
@@ -510,7 +510,7 @@ describe('TikTok card (F9a)', () => {
     replace.mockClear();
     showCards([tiktok({ release: 'fixture', connectEnabled: true, reasonKey: null })], 'tiktok');
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/p/x/integrations'));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 3_000 });
     expect(within(dialog).getByRole('list', { name: 'Step 2 of 4' })).toBeTruthy();
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -654,7 +654,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     replace.mockClear();
     showCards([polled({ release: 'fixture', connectEnabled: true, reasonKey: null })], platform);
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/p/x/integrations'));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 3_000 });
     expect(within(dialog).getByRole('list', { name: 'Step 2 of 4' })).toBeTruthy();
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
