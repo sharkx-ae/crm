@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { source } from './common.ts';
+import { leadStatus, source } from './common.ts';
 import { clientLeadRow } from './leads.ts';
 
 // F13a S1 (web plan §4.5). Buckets and "new today" are in the project's time zone; test leads are excluded.
@@ -32,7 +32,9 @@ export type OverviewResponse = z.infer<typeof overviewResponse>;
 
 // F13b. Last 7, 30 or 90 local calendar days. One shape for staff and client: no owner, stage,
 // notes, events, tasks or per-manager data. `campaign: null` is the "(no campaign)" bucket.
-export const reportRange = z.union([z.literal(7), z.literal(30), z.literal(90)]);
+export const reportRange = z.union([z.literal(7), z.literal(15), z.literal(30), z.literal(90)]);
+/** The `campaign` filter value that means "leads with no campaign". */
+export const NO_CAMPAIGN = '__none__';
 const quality = {
   leads: count,
   new: count,
@@ -53,6 +55,8 @@ export const reportsQuery = z
     from: day.optional(),
     to: day.optional(),
     source: source.optional(),
+    status: leadStatus.optional(),
+    campaign: z.string().trim().min(1).max(200).optional(),
   })
   .refine((q) => (q.from === undefined) === (q.to === undefined), { path: ['to'] })
   .refine((q) => !q.from || !q.to || q.from <= q.to, { path: ['to'] })
@@ -66,6 +70,23 @@ export const reportsBreakdown = z.object({
   custom: z.boolean(),
   from: day,
   to: day,
+  // The whole window in one line, and the same number of days just before it (for "vs the period before").
+  totals: z.object({
+    leads: count,
+    new: count,
+    mql: count,
+    sql: count,
+    notQualified: count,
+    mqlRate: z.number().min(0).max(1).nullable(),
+    sqlRate: z.number().min(0).max(1).nullable(),
+  }),
+  previous: z.object({ leads: count, mql: count, sql: count }),
+  /** Leads per local day, zero-filled, oldest first. */
+  perDay: z.array(z.object({ date: day, count })),
+  /** Leads by local hour of arrival, 0 to 23. */
+  byHour: z.array(count).length(24),
+  /** Every campaign in the window (ignoring the campaign, source and status filters), for the filter's list. */
+  campaigns: z.array(z.string()),
   bySource: z.array(z.object({ source, ...quality })),
   byCampaign: z.array(z.object({ campaign: z.string().min(1).nullable(), ...quality })),
 });

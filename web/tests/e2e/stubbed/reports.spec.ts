@@ -20,6 +20,15 @@ test('staff: both tables, and 7 days changes the figures', async ({ page }) => {
   await expect(main.getByRole('tab', { name: '7 days' })).toBeVisible();
   await expect(main.getByRole('tab', { name: '30 days' })).toHaveAttribute('aria-selected', 'true');
   await expect(main.getByRole('tab', { name: '90 days' })).toBeVisible();
+  await expect(main.getByRole('tab', { name: '15 days' })).toBeVisible();
+  await expect(main.getByRole('tab', { name: 'Custom' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'What stands out' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Leads per day' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'When leads arrive' })).toBeVisible();
+  await expect(main.getByLabel('From')).toHaveCount(0);
+  await main.getByRole('tab', { name: 'Custom' }).click();
+  await expect(main.getByLabel('From')).toBeVisible();
+  await main.getByRole('tab', { name: '30 days' }).click();
   await expect(main.getByRole('heading', { name: 'By source' })).toBeVisible();
   await expect(main.getByRole('heading', { name: 'By campaign' })).toBeVisible();
 

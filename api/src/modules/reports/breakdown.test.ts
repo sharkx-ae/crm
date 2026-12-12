@@ -283,7 +283,9 @@ describe('reports breakdown edges', () => {
     const wide = await getBreakdown(staff, id, 90, NOW);
     const narrow = await getBreakdown(staff, id, 30, NOW);
     expect(wide.from).toBe('2026-08-28');
-    expect(wide.byCampaign).toMatchObject([{ campaign: 'Old', leads: 1, mql: 1, sql: 0, sqlRate: 0 }]);
+    expect(wide.byCampaign).toMatchObject([
+      { campaign: 'Old', leads: 1, mql: 1, sql: 0, sqlRate: 0 },
+    ]);
     expect(narrow.from).toBe('2026-10-27');
     expect(narrow.bySource).toEqual([]);
     expect(narrow.byCampaign).toEqual([]);
@@ -312,7 +314,9 @@ describe('reports breakdown edges', () => {
     const got = await getBreakdown(staff, id, 7, parisNow);
     expect(got.from).toBe('2026-10-21');
     expect(got.to).toBe('2026-10-27');
-    expect(got.bySource).toMatchObject([{ source: 'meta', leads: 3, mql: 1, sql: 1, sqlRate: 1 / 3 }]);
+    expect(got.bySource).toMatchObject([
+      { source: 'meta', leads: 3, mql: 1, sql: 1, sqlRate: 1 / 3 },
+    ]);
     expect(got.byCampaign.map((row) => row.campaign)).toEqual(['After', 'Before', 'Start']);
   });
 
@@ -344,8 +348,12 @@ describe('reports breakdown edges', () => {
 
     for (const who of [staff, client]) {
       const got = await getBreakdown(who, id, 7, NOW);
-      expect(got.bySource).toMatchObject([{ source: 'meta', leads: 1, mql: 0, sql: 1, sqlRate: 1 }]);
-      expect(got.byCampaign).toMatchObject([{ campaign: 'Real', leads: 1, mql: 0, sql: 1, sqlRate: 1 }]);
+      expect(got.bySource).toMatchObject([
+        { source: 'meta', leads: 1, mql: 0, sql: 1, sqlRate: 1 },
+      ]);
+      expect(got.byCampaign).toMatchObject([
+        { campaign: 'Real', leads: 1, mql: 0, sql: 1, sqlRate: 1 },
+      ]);
     }
   });
 
@@ -354,7 +362,12 @@ describe('reports breakdown edges', () => {
     const day = new Date('2026-11-10T08:00:00.000Z');
     await addLead(id, { at: day, status: 'new', campaign: 'A', source: 'meta' });
     await addLead(id, { at: day, status: 'not_qualified', campaign: 'A', source: 'google' });
-    await addLead(id, { at: new Date('2026-11-20T08:00:00.000Z'), status: 'mql', campaign: 'B', source: 'website' });
+    await addLead(id, {
+      at: new Date('2026-11-20T08:00:00.000Z'),
+      status: 'mql',
+      campaign: 'B',
+      source: 'website',
+    });
 
     const got = await getBreakdown(staff, id, 30, NOW, { from: '2026-11-09', to: '2026-11-11' });
     expect(got).toMatchObject({ custom: true, from: '2026-11-09', to: '2026-11-11' });
@@ -364,6 +377,57 @@ describe('reports breakdown edges', () => {
     const meta = await getBreakdown(staff, id, 30, NOW, { source: 'meta' });
     expect(meta.custom).toBe(false);
     expect(meta.bySource).toMatchObject([{ source: 'meta', leads: 1, new: 1, mqlRate: 0 }]);
+  });
+
+  it('status and campaign filters, totals, the period before, per-day and per-hour counts', async () => {
+    const id = await newClient('Asia/Dubai');
+    const at = (iso: string) => new Date(iso);
+    // NOW is 25 Nov 2026. A 7-day window is 19 to 25 Nov; the 7 days before are 12 to 18 Nov.
+    await addLead(id, {
+      at: at('2026-11-20T06:30:00.000Z'),
+      status: 'sql',
+      campaign: 'A',
+      source: 'meta',
+    }); // 10:30 Dubai
+    await addLead(id, {
+      at: at('2026-11-20T06:40:00.000Z'),
+      status: 'new',
+      campaign: 'A',
+      source: 'meta',
+    });
+    await addLead(id, {
+      at: at('2026-11-22T10:00:00.000Z'),
+      status: 'mql',
+      campaign: null,
+      source: 'google',
+    });
+    await addLead(id, {
+      at: at('2026-11-14T10:00:00.000Z'),
+      status: 'sql',
+      campaign: 'A',
+      source: 'meta',
+    }); // before
+
+    const all = await getBreakdown(staff, id, 7, NOW);
+    expect(all.totals).toMatchObject({ leads: 3, new: 1, mql: 1, sql: 1, notQualified: 0 });
+    expect(all.totals.sqlRate).toBeCloseTo(1 / 3);
+    expect(all.previous).toEqual({ leads: 1, mql: 0, sql: 1 });
+    expect(all.perDay).toHaveLength(7);
+    expect(all.perDay.find((d) => d.date === '2026-11-20')?.count).toBe(2);
+    expect(all.byHour[10]).toBe(2);
+    expect(all.byHour.reduce((a, b) => a + b, 0)).toBe(3);
+    expect(all.campaigns).toEqual(['A']);
+
+    const sqlOnly = await getBreakdown(staff, id, 7, NOW, { status: 'sql' });
+    expect(sqlOnly.totals.leads).toBe(1);
+    expect(sqlOnly.campaigns).toEqual(['A']); // the list ignores the filters
+    const noCampaign = await getBreakdown(staff, id, 7, NOW, { campaign: '__none__' });
+    expect(noCampaign.totals.leads).toBe(1);
+    const camp = await getBreakdown(staff, id, 7, NOW, { campaign: 'A' });
+    expect(camp.totals.leads).toBe(2);
+    expect(camp.previous.leads).toBe(1);
+    const empty = await getBreakdown(staff, id, 15, NOW, { source: 'tiktok' });
+    expect(empty.totals).toMatchObject({ leads: 0, mqlRate: null, sqlRate: null });
   });
 
   it('an empty project is empty arrays, not 404; a missing project is 404', async () => {
@@ -421,7 +485,7 @@ describe('reports breakdown edges', () => {
     });
     expect(res.statusCode).toBe(200);
     expectClientSafe(res.body);
-    for (const key of ['medianFirstReplyMin', 'waiting', 'perDay', 'ownerId', 'stageId']) {
+    for (const key of ['medianFirstReplyMin', 'waiting', 'ownerId', 'stageId']) {
       expect(res.body, key).not.toContain(`"${key}"`);
     }
     expect(reportsBreakdown.parse(res.json()).byCampaign[0]?.campaign).toBe('Shown');
