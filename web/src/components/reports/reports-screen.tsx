@@ -2,8 +2,10 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import type { ReportsBreakdown } from '../../contracts/reports.ts';
 import type { Formatter } from '../../lib/i18n/format.ts';
+import { Link } from '../../lib/i18n/navigation.ts';
 import { UserText } from '../ui/bidi.tsx';
 import { Card } from '../ui/card.tsx';
+import { ClickRow } from '../ui/click-row.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
 import { Kpi, KpiStrip } from '../ui/kpi.tsx';
 import { Table, Td, Th } from '../ui/table.tsx';
@@ -23,10 +25,12 @@ const MIN_LEADS_FOR_RATE = 5;
 
 export async function ReportsScreen({
   data,
+  projectId,
   format,
   filters,
 }: {
   data: ReportsBreakdown;
+  projectId: string;
   format: Formatter;
   /** The filter line (a client component). */
   filters: ReactNode;
@@ -200,6 +204,9 @@ export async function ReportsScreen({
               <RankedBars
                 rows={rows}
                 format={(n) => format.number(n)}
+                hrefFor={(r) =>
+                  r.kind === 'source' ? `/p/${projectId}/leads?source=${r.source}` : null
+                }
                 labelOf={(r) =>
                   r.kind === 'source' ? tSource(r.source) : t('otherSources', { n: r.sources })
                 }
@@ -230,6 +237,7 @@ export async function ReportsScreen({
               rows={data.bySource.map((row) => ({
                 key: row.source,
                 name: tSource(row.source),
+                href: `/p/${projectId}/leads?source=${row.source}`,
                 ...row,
               }))}
             />
@@ -244,6 +252,10 @@ export async function ReportsScreen({
               rows={data.byCampaign.map((row) => ({
                 key: row.campaign ?? 'none',
                 name: row.campaign ? <UserText>{row.campaign}</UserText> : t('noCampaign'),
+                // A campaign opens the Leads search for its name; the "no campaign" bucket has nothing to search for.
+                href: row.campaign
+                  ? `/p/${projectId}/leads?q=${encodeURIComponent(row.campaign)}`
+                  : undefined,
                 ...row,
               }))}
             />
@@ -273,7 +285,7 @@ function QualityTable({
   label: string;
   nameHead: string;
   heads: Record<'leads' | 'new' | 'mql' | 'sql' | 'notQualified' | 'mqlRate' | 'sqlRate', string>;
-  rows: ({ key: string; name: ReactNode } & Quality)[];
+  rows: ({ key: string; name: ReactNode; href?: string } & Quality)[];
   format: Formatter;
 }) {
   return (
@@ -292,18 +304,36 @@ function QualityTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.key}>
-              <Td>{row.name}</Td>
-              <Td num>{format.number(row.leads)}</Td>
-              <Td num>{format.number(row.new)}</Td>
-              <Td num>{format.number(row.mql)}</Td>
-              <Td num>{format.number(row.sql)}</Td>
-              <Td num>{format.number(row.notQualified)}</Td>
-              <Td num>{format.percent(row.mqlRate)}</Td>
-              <Td num>{format.percent(row.sqlRate)}</Td>
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const cells = (
+              <>
+                <Td>
+                  {row.href ? (
+                    <Link href={row.href} className="text-role-ink no-underline">
+                      {row.name}
+                    </Link>
+                  ) : (
+                    row.name
+                  )}
+                </Td>
+                <Td num>{format.number(row.leads)}</Td>
+                <Td num>{format.number(row.new)}</Td>
+                <Td num>{format.number(row.mql)}</Td>
+                <Td num>{format.number(row.sql)}</Td>
+                <Td num>{format.number(row.notQualified)}</Td>
+                <Td num>{format.percent(row.mqlRate)}</Td>
+                <Td num>{format.percent(row.sqlRate)}</Td>
+              </>
+            );
+            // A row with a destination opens it on a click anywhere; its name is the real link for keyboards.
+            return row.href ? (
+              <ClickRow key={row.key} href={row.href}>
+                {cells}
+              </ClickRow>
+            ) : (
+              <tr key={row.key}>{cells}</tr>
+            );
+          })}
         </tbody>
       </Table>
     </Card>

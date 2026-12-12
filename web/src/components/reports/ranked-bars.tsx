@@ -1,4 +1,5 @@
 import type { Source } from '../../contracts/common.ts';
+import { Link } from '../../lib/i18n/navigation.ts';
 
 // Leads by source (F13a, mockup `hbars`): at most five ranked rows, each with its name, its value written out and a
 // thin bar. Bars grow from the inline start, so they mirror in Arabic. The top row is the Spectrum gradient, the rest Mist at low opacity.
@@ -27,10 +28,13 @@ export function RankedBars({
   rows,
   labelOf,
   format,
+  hrefFor,
 }: {
   rows: readonly RankedRow[];
   labelOf: (row: RankedRow) => string;
   format: (n: number) => string;
+  /** Where a row leads (the Leads screen for that source); null keeps the row as plain text. */
+  hrefFor?: (row: RankedRow) => string | null;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
@@ -38,8 +42,9 @@ export function RankedBars({
       {rows.map((r, i) => {
         const key = r.kind === 'source' ? r.source : 'other';
         const fill = i === 0 && r.kind === 'source' ? 'bg-spectrum' : 'bg-role-ink/30';
-        return (
-          <li key={key} data-rank={key}>
+        const href = hrefFor?.(r) ?? null;
+        const bar = (
+          <>
             <div className="flex justify-between gap-3">
               <span className="min-w-0">{labelOf(r)}</span>
               <span className="font-heading tabular-nums">{format(r.count)}</span>
@@ -53,6 +58,20 @@ export function RankedBars({
                 style={{ inlineSize: `${(r.count / max) * 100}%` }}
               />
             </div>
+          </>
+        );
+        return (
+          <li key={key} data-rank={key}>
+            {href ? (
+              <Link
+                href={href}
+                className="focus-ring -mx-2 block rounded-field px-2 py-1.5 text-inherit no-underline transition-colors duration-150 hover:bg-role-hover"
+              >
+                {bar}
+              </Link>
+            ) : (
+              bar
+            )}
           </li>
         );
       })}

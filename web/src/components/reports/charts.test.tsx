@@ -1,9 +1,22 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import type { AnchorHTMLAttributes } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import type { Source } from '../../contracts/common.ts';
 import { renderIntl } from '../../test/render.tsx';
 import { axisIndices, DayChart, niceMax, peakIndex } from './day-chart.tsx';
 import { foldSources, MAX_ROWS, RankedBars, type RankedRow } from './ranked-bars.tsx';
+
+vi.mock('../../lib/i18n/navigation.ts', () => ({
+  Link: ({
+    href,
+    children,
+    ...rest
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 const days = (counts: number[]) =>
   counts.map((count, i) => ({
@@ -105,6 +118,48 @@ describe('DayChart', () => {
 const src = (pairs: [Source, number][]) => pairs.map(([source, count]) => ({ source, count }));
 const label = (r: RankedRow) => (r.kind === 'source' ? r.source : `Other (${r.sources} sources)`);
 
+describe('Leads per day: a bar opens that day', () => {
+  const linked = (points: ReturnType<typeof days>) =>
+    renderIntl(
+      <DayChart
+        points={points}
+        label="Leads per day"
+        heightPx={200}
+        tableHeads={{ day: 'Day', value: 'Leads' }}
+        bestLabel="Best day"
+        hint="hint"
+        hrefFor={(p) => (p.count > 0 ? `/p/1/leads?from=${p.key}&to=${p.key}` : null)}
+      />,
+    );
+
+  it('links every day that has leads to the Leads screen for that day, and no empty day', () => {
+    const { container } = linked(days([0, 3, 0, 5]));
+    const hrefs = [...container.querySelectorAll('[data-part="day-link"]')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(hrefs).toEqual(['/p/1/leads?from=d1&to=d1', '/p/1/leads?from=d3&to=d3']);
+    // the mouse-only overlay is hidden from assistive technology and out of the tab order
+    const link = container.querySelector('[data-part="day-link"]');
+    expect(link?.getAttribute('aria-hidden')).toBe('true');
+    expect(link?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('gives keyboards and screen readers the same links in the table of days', () => {
+    const { container } = linked(days([0, 3, 0, 5]));
+    const cells = [...container.querySelectorAll('table tbody tr td:first-child')];
+    expect(cells.map((c) => c.querySelector('a')?.getAttribute('href') ?? null)).toEqual([
+      null,
+      '/p/1/leads?from=d1&to=d1',
+      null,
+      '/p/1/leads?from=d3&to=d3',
+    ]);
+  });
+
+  it('without hrefFor the chart has no links at all', () => {
+    expect(chart(days([1, 2])).querySelector('a')).toBeNull();
+  });
+});
+
 describe('Leads by source', () => {
   it('up to five sources are shown as they are', () => {
     const rows = foldSources(
@@ -154,5 +209,44 @@ describe('Leads by source', () => {
     expect(fills[1]?.className).toContain('bg-role-ink/30');
     expect(fills[0]?.style.inlineSize).toBe('100%');
     expect(fills[1]?.style.inlineSize).toBe('50%');
+  });
+
+  it('a source row opens the Leads screen for that source; the "other" row stays plain text', () => {
+    const rows = foldSources(
+      src([
+        ['meta', 9],
+        ['google', 8],
+        ['website', 7],
+        ['whatsapp', 6],
+        ['tiktok', 5],
+        ['linkedin', 4],
+      ]),
+    );
+    const { container } = renderIntl(
+      <RankedBars
+        rows={rows}
+        labelOf={label}
+        format={String}
+        hrefFor={(r) => (r.kind === 'source' ? `/p/1/leads?source=${r.source}` : null)}
+      />,
+    );
+    const items = [...container.querySelectorAll('li')];
+    const links = items.map((li) => li.querySelector('a')?.getAttribute('href') ?? null);
+    expect(links).toEqual([
+      '/p/1/leads?source=meta',
+      '/p/1/leads?source=google',
+      '/p/1/leads?source=website',
+      '/p/1/leads?source=whatsapp',
+      null, // "Other (2 sources)": nothing single to open
+    ]);
+    // the row still reads as before: label then value
+    expect(items[0]?.textContent).toBe('meta9');
+  });
+
+  it('without hrefFor no row is a link', () => {
+    const { container } = renderIntl(
+      <RankedBars rows={foldSources(src([['meta', 4]]))} labelOf={label} format={String} />,
+    );
+    expect(container.querySelector('a')).toBeNull();
   });
 });

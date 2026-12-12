@@ -67,6 +67,7 @@ export default async function ReportsPage({
   return (
     <ReportsScreen
       data={data}
+      projectId={projectId}
       format={format}
       filters={<ReportFilters tab={tab} campaigns={data.campaigns} />}
     />
