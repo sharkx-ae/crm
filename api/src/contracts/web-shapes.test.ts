@@ -169,6 +169,11 @@ describe('overviewResponse', () => {
     const body = {
       range: 30,
       custom: false,
+      totals: { leads: 4, new: 1, mql: 2, sql: 1, notQualified: 0, mqlRate: 0.5, sqlRate: 0.25 },
+      previous: { leads: 3, mql: 1, sql: 1 },
+      perDay: [{ date: '2026-11-25', count: 4 }],
+      byHour: Array.from({ length: 24 }, () => 0),
+      campaigns: ['Foo'],
       from: '2026-10-27',
       to: '2026-11-25',
       bySource: [{ source: 'meta' as const, ...row }],
