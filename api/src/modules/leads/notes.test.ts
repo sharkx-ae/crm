@@ -258,8 +258,10 @@ describe('lead notes routes (F3c T14)', () => {
   it('the 31st note in a minute is 429', async () => {
     const user = await seedUser({ role: 'manager' });
     const token = (await signIn(app, mail, user.email)).token;
-    let last = await postNote(token, leadId, projectId, 'rate-1');
-    for (let i = 0; i < 30; i++) {
+    // The cap is a fixed 60s window. A burst that crosses a minute boundary is split, so the
+    // refusing request is not always the 31st. One extra window of tries still has to refuse.
+    let last = await postNote(token, leadId, projectId, 'rate-0');
+    for (let i = 1; i < 62 && last.statusCode !== 429; i++) {
       last = await postNote(token, leadId, projectId, `rate-${i}`);
     }
     expect(last.statusCode).toBe(429);
