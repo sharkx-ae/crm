@@ -65,16 +65,28 @@ afterAll(async () => {
   await getPool().end();
 });
 
-async function connectGoogle() {
+async function connectGoogle(opts?: { refresh?: boolean }) {
+  const withRefresh = opts?.refresh !== false;
   await withSystem(project(), async (tx) => {
     const integration = await ensureIntegration(tx, project(), 'google', 'fixture');
-    await putToken(tx, ring, {
-      projectId: project(),
-      integrationId: integration.id,
-      accountRef: OAUTH_REF,
-      value: REFRESH,
-      expiresAt: null,
-    });
+    if (withRefresh) {
+      await putToken(tx, ring, {
+        projectId: project(),
+        integrationId: integration.id,
+        accountRef: OAUTH_REF,
+        value: REFRESH,
+        expiresAt: null,
+      });
+    } else {
+      await tx
+        .delete(integrationTokens)
+        .where(
+          and(
+            eq(integrationTokens.integrationId, integration.id),
+            eq(integrationTokens.accountRef, OAUTH_REF),
+          ),
+        );
+    }
     await putToken(tx, ring, {
       projectId: project(),
       integrationId: integration.id,
@@ -145,14 +157,31 @@ describe('Google disconnect', () => {
     setGoogleFetch(async () => new Response('', { status: 500 }));
     const before = await auditCount();
     const out = await disconnect(session(), project(), 'google', cfg, log);
-    expect(out.forms).toBe(1);
-    expect((await googleRow())?.status).toBe('not_connected');
+    expect(out).toEqual({ ok: true, pages: 0, forms: 1 });
+    const row = await googleRow();
+    expect(row?.status).toBe('not_connected');
+    expect(row?.forms).toBe(0);
+    expect(await acceptGoogleWebhook(post(KEY))).toBeNull();
+    const warning = JSON.parse(warnings[0] ?? '[]') as [Record<string, unknown>, string];
+    expect(warning[0]).toEqual({ route: 'google.disconnect', reason: 'revoke_failed' });
+    expect(warning[0]).not.toHaveProperty('token');
     expect(warnings.join('\n')).toContain('revoke_failed');
     expect(warnings.join('\n')).not.toContain(REFRESH);
+    expect(warnings.join('\n')).not.toContain(KEY);
 
     const again = await disconnect(session(), project(), 'google', cfg, log);
     expect(again).toEqual({ ok: true, pages: 0, forms: 0 });
     expect(await auditCount()).toBe(before + 2);
+  });
+
+  it('still deletes the key when the row has no refresh token', async () => {
+    await connectGoogle({ refresh: false });
+    expect(await acceptGoogleWebhook(post(KEY))).not.toBeNull();
+    const out = await disconnect(session(), project(), 'google', cfg, log);
+    expect(out).toEqual({ ok: true, pages: 0, forms: 1 });
+    expect(seen).toEqual([]);
+    expect((await googleRow())?.forms).toBe(0);
+    expect(await acceptGoogleWebhook(post(KEY))).toBeNull();
   });
 
   it('a project with nothing connected writes one audit row and calls Google nothing', async () => {
