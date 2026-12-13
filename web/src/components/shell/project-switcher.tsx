@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { faviconSrc } from '../../lib/favicon.ts';
 import { Link } from '../../lib/i18n/navigation.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
@@ -30,7 +31,12 @@ export function ProjectSwitcher({ projectId }: { projectId: string | null }) {
           className="focus-ring flex h-10 max-w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-field ps-2 pe-2 text-start transition-colors duration-150 hover:bg-role-hover"
         >
           {current ? (
-            <Avatar name={current.name} shape="square" color={current.color} />
+            <Avatar
+              name={current.name}
+              shape="square"
+              color={current.color}
+              src={faviconSrc(current)}
+            />
           ) : (
             <Icon name="grid" />
           )}
@@ -69,7 +75,13 @@ export function ProjectSwitcher({ projectId }: { projectId: string | null }) {
                 href={`/p/${o.id}/overview`}
                 aria-current={o.id === projectId ? 'true' : undefined}
               >
-                <Avatar name={o.name} shape="square" size="sm" color={o.color} />
+                <Avatar
+                  name={o.name}
+                  shape="square"
+                  size="sm"
+                  color={o.color}
+                  src={faviconSrc(o)}
+                />
                 <UserText>{o.name}</UserText>
               </Link>
             </MenuItem>
@@ -101,7 +113,7 @@ export function ClientBlock() {
   if (!own) return null;
   return (
     <div className="flex min-w-0 items-center gap-2 ps-1 rail:gap-2.5 rail:ps-2">
-      <Avatar name={own.name} shape="square" color={own.color} />
+      <Avatar name={own.name} shape="square" color={own.color} src={faviconSrc(own)} />
       <div className="min-w-0 leading-tight">
         <p className="truncate font-label text-role-ink">
           <UserText>{own.name}</UserText>

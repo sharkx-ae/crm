@@ -123,7 +123,18 @@ describe('GET /projects/options and /projects/:id', () => {
     expect(body).toMatchObject({ id: w.a.projectId, color: '#f287b7', timezone: 'Asia/Dubai' });
     expect(body.businessHours).toHaveLength(7);
     expect(Object.keys(res.json()).sort()).toEqual(
-      ['businessHours', 'city', 'color', 'id', 'industry', 'name', 'timezone'].sort(),
+      [
+        'businessHours',
+        'city',
+        'color',
+        'faviconAt',
+        'hasFavicon',
+        'id',
+        'industry',
+        'name',
+        'timezone',
+        'website',
+      ].sort(),
     );
   });
 

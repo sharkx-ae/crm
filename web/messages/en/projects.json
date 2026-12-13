@@ -36,6 +36,10 @@
     "industryPlaceholder": "Dental clinic",
     "email": "Email",
     "emailPlaceholder": "owner@client.ae",
+    "website": "Website",
+    "websitePlaceholder": "https://client.ae",
+    "websiteHint": "Optional. We use it to show the client's icon.",
+    "websiteInvalid": "Use a full address that starts with https://, for example https://client.ae.",
     "submit": "Create client",
     "submitting": "Creating...",
     "conflict": "A client with this name, or an account with this email, already exists.",
@@ -71,5 +75,31 @@
     "saving": "Saving...",
     "saved": "Business hours saved",
     "invalid": "On each open day, closing time must be after opening time."
+  },
+  "website": {
+    "title": "Website",
+    "help": "Shown as the client's icon in the portal. We read the icon from the site once, when you save.",
+    "label": "Website",
+    "placeholder": "https://client.ae",
+    "save": "Save website",
+    "saving": "Saving...",
+    "clear": "Clear",
+    "saved": "Website saved. The icon is updated.",
+    "savedNoIcon": "Website saved. We could not read an icon, so the initials stay.",
+    "cleared": "Website cleared. The initials are back.",
+    "invalid": "Use a full address that starts with https://, for example https://client.ae."
+  },
+  "delete": {
+    "button": "Delete {name}",
+    "title": "Delete {name}?",
+    "removesTitle": "This removes",
+    "removes": "This client, its leads, contacts, chats, tasks, pipeline, connectors and saved sign-ins, and its client users. Those people are signed out and cannot sign in again.",
+    "staysTitle": "This stays",
+    "stays": "The audit history.",
+    "after": "This cannot be undone. A platform may keep trying to send leads until the connection is removed there.",
+    "cancel": "Cancel",
+    "confirm": "Delete client",
+    "working": "Deleting...",
+    "done": "{name} deleted"
   }
 }

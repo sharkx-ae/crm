@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import { cx } from '../../lib/cx.ts';
 import { displayColor, initials, onColor } from '../../lib/design/avatar.ts';
 
@@ -17,6 +20,8 @@ const SIZE = {
 /**
  * Initials in a circle (a person) or a square (a client). Decorative: the name always sits next to it.
  * Pass `color` (a brand token hex) for a client square; the letters switch between ink and white for contrast.
+ * `src` (a client square only) shows the client's site icon instead of the letters; if it fails to load the letters
+ * come back. A circle ignores `src`.
  */
 export function Avatar({
   name,
@@ -24,28 +29,42 @@ export function Avatar({
   size = 'md',
   tone = 'ink',
   color,
+  src,
 }: {
   name: string;
   shape?: 'circle' | 'square';
   size?: 'md' | 'sm';
   tone?: AvatarTone;
   color?: string;
+  src?: string | undefined;
 }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const image = shape === 'square' && src && failed !== src ? src : null;
   return (
     <span
       aria-hidden="true"
       className={cx(
-        'grid flex-none place-items-center font-heading',
+        'grid flex-none place-items-center overflow-hidden font-heading',
         SIZE[shape][size],
-        !color && TONE[tone],
+        image ? 'bg-white p-0.5' : !color && TONE[tone],
       )}
       style={
-        color
+        color && !image
           ? { backgroundColor: displayColor(color), color: onColor(displayColor(color)) }
           : undefined
       }
     >
-      {initials(name)}
+      {image ? (
+        // biome-ignore lint/performance/noImgElement: a small same-origin icon served by our own route
+        <img
+          src={image}
+          alt=""
+          className="size-full object-contain"
+          onError={() => setFailed(image)}
+        />
+      ) : (
+        initials(name)
+      )}
     </span>
   );
 }

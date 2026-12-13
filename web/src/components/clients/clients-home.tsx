@@ -17,11 +17,14 @@ export async function ClientsHome({
   data,
   searching,
   canCreate,
+  canDelete = false,
   action,
 }: {
   data: ProjectsHomeResponse;
   searching: boolean;
   canCreate: boolean;
+  /** `project.delete` (super admin): the row's Delete button. */
+  canDelete?: boolean;
   /** The primary action (Add client), super admin only. */
   action?: ReactNode;
 }) {
@@ -53,6 +56,7 @@ export async function ClientsHome({
           )
         ) : (
           <ClientsTable
+            canDelete={canDelete}
             items={rows.map((row) => ({
               row,
               place: t('place', {

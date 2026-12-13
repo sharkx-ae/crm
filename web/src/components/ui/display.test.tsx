@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderIntl } from '../../test/render.tsx';
@@ -226,6 +226,47 @@ describe('Avatar', () => {
     expect(screen.getByText('FP').style.backgroundColor).toBe('rgb(242, 135, 183)');
     expect(screen.getByText('LA').style.color).toBe('rgb(255, 254, 255)');
     expect(screen.getByText('LA').className).toContain('rounded-lg');
+  });
+});
+
+describe('Avatar icon (R5)', () => {
+  it('a client square shows the icon in place of the letters, decorative', () => {
+    const { container } = renderIntl(
+      <Avatar
+        name="Lumière Aesthetics"
+        shape="square"
+        color="#292b6f"
+        src="/api/projects/x/favicon?v=1"
+      />,
+    );
+    const img = container.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('/api/projects/x/favicon?v=1');
+    expect(img?.getAttribute('alt')).toBe('');
+    expect(img?.className).toContain('object-contain');
+    expect(screen.queryByText('LA')).toBeNull();
+    expect(container.firstElementChild?.className).toContain('rounded-lg');
+  });
+
+  it('falls back to the initials when the image fails to load', () => {
+    const { container } = renderIntl(
+      <Avatar
+        name="Lumière Aesthetics"
+        shape="square"
+        color="#292b6f"
+        src="/api/projects/x/favicon"
+      />,
+    );
+    const img = container.querySelector('img');
+    expect(img).not.toBeNull();
+    if (img) fireEvent.error(img);
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('LA').style.backgroundColor).toBe('rgb(41, 43, 111)');
+  });
+
+  it('a circle ignores src and keeps the initials', () => {
+    const { container } = renderIntl(<Avatar name="Aisha Rahman" src="/x.png" />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('AR')).toBeTruthy();
   });
 });
 

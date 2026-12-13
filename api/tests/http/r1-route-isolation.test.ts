@@ -184,6 +184,35 @@ describe('client of A, every route', () => {
     expect(after.rows).toEqual(before.rows);
   });
 
+  it('website, icon and delete (R5): 403 on A, 404 on B, and B is unchanged', async () => {
+    await expectForbidden(
+      'PATCH /projects/:id/website',
+      'PATCH',
+      `/projects/${w.a.projectId}/website`,
+      { projectId: w.a.projectId, website: 'https://client.ae' },
+    );
+    await expectHidden(
+      'PATCH /projects/:id/website',
+      'PATCH',
+      `/projects/${w.b.projectId}/website`,
+      { projectId: w.b.projectId, website: 'https://client.ae' },
+    );
+    // A has no stored icon: 404 for its own client, and the same 404 for B's.
+    await expectHidden('GET /projects/:id/favicon', 'GET', `/projects/${w.a.projectId}/favicon`);
+    await expectHidden('GET /projects/:id/favicon', 'GET', `/projects/${w.b.projectId}/favicon`);
+    await expectForbidden('DELETE /projects/:id', 'DELETE', `/projects/${w.a.projectId}`, {
+      projectId: w.a.projectId,
+    });
+    await expectHidden('DELETE /projects/:id', 'DELETE', `/projects/${w.b.projectId}`, {
+      projectId: w.b.projectId,
+    });
+    const rows = await db.query('select id, website from projects where id = any($1)', [
+      [w.a.projectId, w.b.projectId],
+    ]);
+    expect(rows.rows).toHaveLength(2);
+    expect(rows.rows.every((r) => r.website === null)).toBe(true);
+  });
+
   it('users: 403 on A, 404 on B, and a user id of B reveals nothing', async () => {
     await expectForbidden('GET /users', 'GET', `/users?kind=client&projectId=${w.a.projectId}`);
     await expectHidden('GET /users', 'GET', `/users?kind=client&projectId=${w.b.projectId}`);

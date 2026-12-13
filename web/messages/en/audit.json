@@ -45,7 +45,8 @@
     },
     "project": {
       "created": "Created a client",
-      "updated": "Updated a client"
+      "updated": "Updated a client",
+      "deleted": "Deleted a client"
     },
     "lead": {
       "created": "Created a lead",

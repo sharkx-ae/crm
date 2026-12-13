@@ -21,7 +21,8 @@ import { CLIENTS } from '../../db/seed/data.ts';
 import { seed } from '../../db/seed.ts';
 import { setEmailTransport } from '../../lib/email/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
-import { DEFAULT_STAGES, nameFromEmail } from './create.ts';
+import { DEFAULT_STAGES, nameFromEmail, updateProjectWebsite } from './create.ts';
+import { settleFavicons } from './favicon.ts';
 import { projectsHome } from './home.ts';
 
 const expected = JSON.parse(readFileSync('tests/fixtures/seed/expected.json', 'utf8')) as {
@@ -71,8 +72,12 @@ afterAll(async () => {
   await getPool().end();
 });
 
-const call = (method: 'GET' | 'POST' | 'PATCH', url: string, token: string, payload?: object) =>
-  app.inject({ method, url, headers: asSession(token), payload });
+const call = (
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  url: string,
+  token: string,
+  payload?: object,
+) => app.inject({ method, url, headers: asSession(token), payload });
 
 describe('clients home (GET /projects)', () => {
   it('every number matches the hand-checked seed numbers for the frozen now', async () => {
@@ -368,5 +373,194 @@ describe('nameFromEmail', () => {
     expect(nameFromEmail('omar_farouk+crm@x.ae')).toBe('Omar Farouk');
     expect(nameFromEmail('info@clinic.ae')).toBe('Info');
     expect(nameFromEmail('12345@x.ae')).toBe('12345');
+  });
+});
+
+describe('client website and icon (R5 S1)', () => {
+  const PNG = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.alloc(30, 7),
+  ]);
+  const deps = {
+    resolve: async () => ['93.184.216.34'],
+    get: async ({ path }: { path: string }) =>
+      path === '/'
+        ? {
+            status: 200,
+            headers: {},
+            body: Buffer.from('<link rel="icon" href="/i.png">'),
+            truncated: false,
+          }
+        : { status: 200, headers: {}, body: PNG, truncated: false },
+  };
+  const create = (name: string, website?: string) =>
+    call('POST', '/projects', superToken, {
+      name,
+      city: 'Dubai',
+      industry: 'Dental clinic',
+      firstUser: { email: `owner@${name.toLowerCase().replace(/\W+/g, '')}.test` },
+      ...(website === undefined ? {} : { website }),
+    });
+
+  it('creates a client with no website exactly as before', async () => {
+    const res = await create('R5 Plain Clinic');
+    expect(res.statusCode).toBe(200);
+    const { projectId } = res.json() as { projectId: string };
+    const p = (await db.query('select website, favicon from projects where id = $1', [projectId]))
+      .rows[0];
+    expect(p).toEqual({ website: null, favicon: null });
+    const opt = (await call('GET', '/projects/options', superToken))
+      .json()
+      .options.find((o: { id: string }) => o.id === projectId);
+    expect(opt).toMatchObject({ hasFavicon: false, faviconAt: null });
+  });
+
+  it('stores the origin only, answers without waiting, and still saves when the icon cannot be read', async () => {
+    const res = await create('R5 Site Clinic', 'https://Nope-Clinic.invalid/some/path?x=1');
+    expect(res.statusCode).toBe(200);
+    const { projectId } = res.json() as { projectId: string };
+    await settleFavicons();
+    const p = (await db.query('select website, favicon from projects where id = $1', [projectId]))
+      .rows[0];
+    expect(p).toEqual({ website: 'https://nope-clinic.invalid', favicon: null });
+    expect(
+      Number(
+        (
+          await db.query('select count(*)::int n from project_members where project_id = $1', [
+            projectId,
+          ])
+        ).rows[0].n,
+      ),
+    ).toBe(1);
+  });
+
+  it.each([
+    'http://client.ae',
+    'https://127.0.0.1',
+    'https://localhost',
+    'client',
+    'https://u:p@client.ae',
+    'https://[::1]',
+    'ftp://client.ae',
+  ])('rejects %s with 422 and creates nothing', async (site) => {
+    const name = `R5 Bad ${Math.random().toString(36).slice(2, 8)}`;
+    const res = await create(name, site);
+    expect(res.statusCode).toBe(422);
+    expect(
+      Number(
+        (await db.query('select count(*)::int n from projects where name = $1', [name])).rows[0].n,
+      ),
+    ).toBe(0);
+  });
+
+  it('stores the origin only: no port, path or query, host lowercased', async () => {
+    const res = await call('PATCH', `/projects/${lumiere}/website`, managerToken, {
+      projectId: lumiere,
+      website: 'https://Nope.INVALID:8443/a/b?x=1',
+    });
+    expect(res.json().website).toBe('https://nope.invalid');
+  });
+
+  it('a manager still cannot create a client', async () => {
+    const res = await call('POST', '/projects', managerToken, {
+      name: 'R5 Manager Try',
+      city: 'Dubai',
+      industry: 'x',
+      firstUser: { email: 'a@b.test' },
+      website: 'https://client.ae',
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('a manager sets the website (icon stored), reads it back, and clears it', async () => {
+    const saved = await updateProjectWebsite(
+      staff,
+      lumiere,
+      { projectId: lumiere, website: 'https://lumiere.ae' },
+      { faviconDeps: deps },
+    );
+    expect(saved).toMatchObject({ website: 'https://lumiere.ae', hasFavicon: true });
+    const icon = await call('GET', `/projects/${lumiere}/favicon`, clientToken);
+    expect(icon.statusCode).toBe(200);
+    expect(icon.json()).toEqual({ mediaType: 'image/png', bytes: PNG.toString('base64') });
+
+    const cleared = await call('PATCH', `/projects/${lumiere}/website`, managerToken, {
+      projectId: lumiere,
+      website: '',
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json()).toMatchObject({ website: null, hasFavicon: false, faviconAt: null });
+    expect((await call('GET', `/projects/${lumiere}/favicon`, managerToken)).statusCode).toBe(404);
+    const meta = (
+      await db.query(
+        "select meta from audit_log where project_id = $1 and action = 'project.updated' order by at desc limit 2",
+        [lumiere],
+      )
+    ).rows.map((r) => r.meta);
+    expect(meta).toEqual([{ website: false }, { website: true }]);
+  });
+
+  it('saving a site whose icon cannot be read keeps the site, drops the old icon', async () => {
+    const res = await call('PATCH', `/projects/${lumiere}/website`, managerToken, {
+      projectId: lumiere,
+      website: 'https://never-resolves.invalid',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      website: 'https://never-resolves.invalid',
+      hasFavicon: false,
+    });
+  });
+
+  it('refuses a bad website, a mismatched path and a client user, and changes nothing', async () => {
+    const before = (await call('GET', `/projects/${lumiere}`, managerToken)).json().website;
+    for (const website of ['http://x.ae', 'https://10.0.0.1']) {
+      const r = await call('PATCH', `/projects/${lumiere}/website`, managerToken, {
+        projectId: lumiere,
+        website,
+      });
+      expect(r.statusCode).toBe(422);
+    }
+    const other = (
+      await db.query("select id from projects where name <> 'Lumière Aesthetics' limit 1")
+    ).rows[0].id;
+    expect(
+      (
+        await call('PATCH', `/projects/${other}/website`, managerToken, {
+          projectId: lumiere,
+          website: null,
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await call('PATCH', `/projects/${lumiere}/website`, clientToken, {
+          projectId: lumiere,
+          website: null,
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect((await call('GET', `/projects/${lumiere}`, managerToken)).json().website).toBe(before);
+  });
+
+  it('a client user gets 404 for another client’s icon', async () => {
+    const other = (
+      await db.query("select id from projects where name <> 'Lumière Aesthetics' limit 1")
+    ).rows[0].id;
+    expect((await call('GET', `/projects/${other}/favicon`, clientToken)).statusCode).toBe(404);
+  });
+
+  it('the clients home row carries hasFavicon and faviconAt', async () => {
+    await updateProjectWebsite(
+      staff,
+      lumiere,
+      { projectId: lumiere, website: 'https://lumiere.ae' },
+      { faviconDeps: deps },
+    );
+    const home = await projectsHome(staff, undefined, NOW);
+    const row = home.rows.find((r) => r.id === lumiere);
+    expect(row?.hasFavicon).toBe(true);
+    expect(row?.faviconAt).toMatch(/^\d{4}-/);
+    expect(projectsHomeResponse.safeParse(home).success).toBe(true);
   });
 });

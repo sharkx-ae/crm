@@ -57,6 +57,9 @@ const projects: ProjectDetail[] = [
     color: '#e70101',
     timezone: 'Asia/Dubai',
     businessHours: weekdays,
+    website: null,
+    hasFavicon: false,
+    faviconAt: null,
   },
   {
     id: PEARL,
@@ -66,6 +69,9 @@ const projects: ProjectDetail[] = [
     color: '#1c0f0f',
     timezone: 'Asia/Dubai',
     businessHours: weekdays,
+    website: null,
+    hasFavicon: false,
+    faviconAt: null,
   },
 ];
 

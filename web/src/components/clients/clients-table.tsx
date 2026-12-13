@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import type { HealthState } from '../../contracts/common.ts';
 import type { ProjectsHomeResponse } from '../../contracts/projects.ts';
+import { faviconSrc } from '../../lib/favicon.ts';
 import { Link } from '../../lib/i18n/navigation.ts';
 import { useLocalTable } from '../../lib/use-local-table.ts';
 import { Avatar } from '../ui/avatar.tsx';
@@ -13,6 +14,7 @@ import { type DotState, Dots } from '../ui/dots.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Pagination } from '../ui/pagination.tsx';
 import { SortTh, Table, Td, Th } from '../ui/table.tsx';
+import { DeleteClient } from './delete-client.tsx';
 
 const DOT: Record<HealthState, DotState> = {
   connected: 'ok',
@@ -48,7 +50,14 @@ const sortValue = ({ row }: ClientRowItem, key: SortKey): string | number => {
  * The Clients home table: sortable columns and a paging footer. The api returns every client the staff member can
  * see (a short list), so sorting and paging happen here; the red header and the footer stay put and only the rows scroll.
  */
-export function ClientsTable({ items }: { items: ClientRowItem[] }) {
+export function ClientsTable({
+  items,
+  canDelete = false,
+}: {
+  items: ClientRowItem[];
+  /** Super admin only (`project.delete`): shows the trash button in the last cell. */
+  canDelete?: boolean;
+}) {
   const t = useTranslations('projects.home');
   const tUi = useTranslations('ui');
   const table = useLocalTable(items, sortValue);
@@ -96,7 +105,7 @@ export function ClientsTable({ items }: { items: ClientRowItem[] }) {
                     aria-label={t('open', { name: r.name })}
                     className="flex min-w-0 items-center gap-2.5 text-role-ink no-underline"
                   >
-                    <Avatar name={r.name} shape="square" color={r.color} />
+                    <Avatar name={r.name} shape="square" color={r.color} src={faviconSrc(r)} />
                     <span className="min-w-0 leading-tight">
                       <span className="block truncate font-heading">
                         <UserText>{r.name}</UserText>
@@ -122,12 +131,15 @@ export function ClientsTable({ items }: { items: ClientRowItem[] }) {
                   </span>
                 </Td>
                 <Td num>
-                  <Icon
-                    name="right"
-                    size="sm"
-                    flip
-                    className="text-role-ink-muted transition-[transform,color] duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-role-accent rtl:group-hover/row:-translate-x-0.5"
-                  />
+                  <span className="inline-flex items-center gap-2">
+                    {canDelete ? <DeleteClient projectId={r.id} name={r.name} /> : null}
+                    <Icon
+                      name="right"
+                      size="sm"
+                      flip
+                      className="text-role-ink-muted transition-[transform,color] duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-role-accent rtl:group-hover/row:-translate-x-0.5"
+                    />
+                  </span>
                 </Td>
               </ClickRow>
             );
