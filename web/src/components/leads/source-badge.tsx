@@ -22,7 +22,7 @@ export function SourceMark({ source, size = TILE }: { source: MarkName; size?: n
     <span
       aria-hidden="true"
       style={style}
-      className="inline-grid flex-none place-items-center overflow-hidden shadow-[inset_0_0_0_1px_rgb(255_254_255/0.14)]"
+      className="inline-grid flex-none place-items-center overflow-hidden shadow-[inset_0_0_0_1px_rgb(41_43_111/0.14)]"
     >
       {mark ? (
         <svg
