@@ -119,7 +119,14 @@ export const updateProjectWebsiteRequest = z.object({
 
 // R5: the stored icon, base64 (standard alphabet). Only these five types are ever stored.
 export const projectFaviconResponse = z.object({
-  mediaType: z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/x-icon']),
+  mediaType: z.enum([
+    'image/png',
+    'image/jpeg',
+    'image/gif',
+    'image/webp',
+    'image/x-icon',
+    'image/svg+xml',
+  ]),
   bytes: z.string().min(1),
 });
 
