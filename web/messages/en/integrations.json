@@ -98,6 +98,15 @@
       "messaging": "Messaging",
       "leads": "Lead source"
     },
+    "covers": {
+      "label": "Covers",
+      "meta": "One Facebook sign-in reads lead forms from both.",
+      "google": "One Google sign-in reads Search, YouTube and Demand Gen lead forms.",
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "googleAds": "Google Ads",
+      "youtube": "YouTube"
+    },
     "lastDataLabel": "Last lead",
     "noDataShort": "No leads yet",
     "account": "Account",
