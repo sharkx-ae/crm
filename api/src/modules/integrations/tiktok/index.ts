@@ -1,4 +1,5 @@
 import { type LeadAdapter, oauthSteps } from '../_shared/adapter.ts';
+import { tiktokDisconnect } from './disconnect.ts';
 import { tiktokHealth, tiktokRefresh } from './health.ts';
 import { tiktokPoll, tiktokProcessEvent } from './process.ts';
 import { tiktokCallback, tiktokChoices, tiktokSaveChoices, tiktokStart } from './service.ts';
@@ -17,6 +18,7 @@ export const tiktokAdapter: LeadAdapter = {
   oauth: { start: tiktokStart, callback: tiktokCallback },
   choices: tiktokChoices,
   saveChoices: tiktokSaveChoices,
+  disconnect: tiktokDisconnect,
   webhookProvider: 'tiktok',
   processEvent: tiktokProcessEvent,
   poll: tiktokPoll,

@@ -81,13 +81,22 @@ Build S1–S3 in any order after the contract commit. S4 needs the contract. S5 
 
 **What is stored today:** OAuth secret at `account_ref = 'oauth'` (`OAUTH_REF` in `tiktok/service.ts`), chosen forms, and a lead subscription created by `subscribeLeads` in `tiktok/api.ts` (`PATHS.subscribe`).
 
+**Platform calls (confirmed 2026-12-13):**
+
+Unsubscribe exists. `POST https://business-api.tiktok.com/open_api/v1.3/subscription/unsubscribe/` with JSON `app_id`, `secret`, `subscription_id` (Cancel a subscription, v1.3). `subscription_id` is not stored: `subscribeLeads` discards the create response. It is read with `GET https://business-api.tiktok.com/open_api/v1.3/subscription/get/` (`app_id`, `secret`, `subscribe_entity=LEAD`, `page`, `page_size`; the official example is `curl --get`). Get subscription details of a developer app, v1.3. The list is filtered to our callback (`{apiUrl}/webhooks/tiktok`) and this advertiser. A failure of get or unsubscribe throws `INTEGRATION_ERROR` reason `tiktok_unavailable` (the existing `integrations.reason.tiktok_unavailable` sentence) and leaves the secret and the forms. No matching subscription: disconnect continues. No advertiser yet (subscribe was never called): skip unsubscribe. App credentials missing while an advertiser is stored: throw, because the webhook cannot be confirmed gone.
+
+Token revoke exists and is best effort, after unsubscribe has succeeded. `POST https://business-api.tiktok.com/open_api/v1.3/oauth2/revoke_token/` with JSON `app_id`, `secret`, `access_token` and header `Access-Token` (Revoke a long-term access token, v1.3). A failure is a warning and the disconnect still finishes. Revoke does not run when unsubscribe failed.
+
+**Dialog** (unsubscribe exists, so the subscription does not remain):
+
+- Removes: the saved TikTok sign-in and the lead subscription for this advertiser.
+- Stays: every lead and contact already received.
+- After: new TikTok leads stop being accepted here. The lead subscription for this advertiser is cancelled. You can connect again any time.
+
 **Rules (`tiktok/disconnect.ts`, wired from `tiktok/index.ts`):**
 
 1. Read the secret, the advertiser and the forms. None found: the no-op.
-2. Before writing the confirmed behaviour into code, read TikTok's current Marketing API for unsubscribing a LEAD subscription and for revoking a token. Write the answer under this section.
-   - If a documented unsubscribe exists: call it outside the transaction, before the local delete. A failure throws `INTEGRATION_ERROR` and leaves the secret and the forms in place, same as Snapchat, so a live webhook is not left without the secret that verifies it. The person sees the usual "TikTok is not responding, nothing was changed" style message (`integrations.reason`, a new key only if none fits).
-   - If no documented unsubscribe exists: do not invent one. The dialog's After line says deliveries for this advertiser are refused here, and the subscription remains until it is removed in TikTok.
-   - Token revoke, if documented, is best effort (a warning, never a failed disconnect). If it is not documented, skip it and say so here.
+2. The calls recorded above. Unsubscribe is outside the transaction, before the local delete. A failure throws `INTEGRATION_ERROR` and leaves the secret and the forms. Token revoke is best effort and runs only after unsubscribe succeeded.
 3. Transaction as in the shared pattern. Clearing the row also clears the `webhook_off` note.
 
 **Done when:** Disconnect on every non-empty TikTok state. A later delivery for that advertiser is stored raw and closed as unrouted, and is not replayed after reconnect. Leads unchanged. The unsubscribe failure mode matches whichever branch step 2 recorded.
