@@ -96,3 +96,6 @@ Note: F6 needs the F14b wizard (D14), so John builds F6 on fixtures D13 and wire
 ## External milestones (not build work)
 - Meta App Review: WhatsApp about D11, lead retrieval about D16.
 - LinkedIn, TikTok, Snapchat access requests: D1–5 (no SLA for LinkedIn).
+
+## Extras (not scheduled, not approved)
+[F6x Google Ads metrics](F6x-google-ads-metrics.md) and [U1 First-login tour](U1-user-guide-tour.md): John, after F1–F15 are done and Vansh approves; days to be set then. F6x depends on F6, F11b, F13b, F1d, F16d; U1 on F2a, F1c, F2c.

@@ -31,6 +31,7 @@ import {
 const projectParams = z.object({ projectId: z.uuid() });
 const platformParams = projectParams.extend({ platform: hubPlatform });
 const startBody = z.object({ projectId: z.uuid() });
+const disconnectBody = startBody.extend({ numberId: z.uuid().optional() });
 
 export const hubRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env }) => {
   const cfg = connectConfigOf(env);
@@ -96,7 +97,7 @@ export const hubRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env 
       url: '/projects/:projectId/integrations/:platform/disconnect',
       access: 'session',
       params: platformParams,
-      body: startBody,
+      body: disconnectBody,
       action: ({ params }) => ({ action: 'integration.manage', projectId: params.projectId }),
       response: disconnectResponse,
       audit: 'one',
@@ -106,7 +107,7 @@ export const hubRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env 
         throw new AppError('VALIDATION', { details: { path: 'projectId' } });
       }
       const log = { warn: (o: Record<string, unknown>, m: string) => req.log.warn(o, m) };
-      return disconnect(session, params.projectId, params.platform, cfg, log);
+      return disconnect(session, params.projectId, params.platform, cfg, log, body.numberId);
     },
   );
 

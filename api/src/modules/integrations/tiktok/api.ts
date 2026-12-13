@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { TiktokEnv } from '../../../lib/env.ts';
 import {
   DEFAULT_TIMEOUT_MS,
-  fetcher,
   type Fetcher,
+  fetcher,
   getCircuitBreaker,
   type HttpFailure,
   jsonFetch,
@@ -37,6 +37,9 @@ export const PATHS = {
   forms: 'page/get/',
   fields: 'page/field/get/',
   subscribe: 'subscription/subscribe/',
+  subscriptions: 'subscription/get/',
+  unsubscribe: 'subscription/unsubscribe/',
+  revoke: 'oauth2/revoke_token/',
   leadTask: 'page/lead/task/',
   leadTaskDownload: 'page/lead/task/download/',
   leadGet: 'lead/get/',
@@ -302,6 +305,90 @@ export async function subscribeLeads(
       subscription_detail: { access_token: token, advertiser_id: advertiserId },
     },
   });
+}
+
+/** Pages of LEAD subscriptions we will walk before refusing to disconnect (page size is the documented maximum). */
+const MAX_SUBSCRIPTION_PAGES = 20;
+
+const leadSubscription = z.object({
+  subscription_id: id,
+  callback_url: z.string(),
+  subscription_detail: z.object({ advertiser_id: id.optional() }).optional(),
+});
+
+const subscriptionPage = z.object({
+  subscriptions: z.array(leadSubscription),
+  page_info: z.object({ total_page: z.number().int().positive() }),
+});
+
+export type LeadSubscription = {
+  subscriptionId: string;
+  callbackUrl: string;
+  advertiserId: string | null;
+};
+
+/**
+ * Every LEAD subscription on this app (Get subscription details of a developer app, v1.3, checked 2026-12-13).
+ * A page we cannot read throws, so the caller does not delete a secret while a webhook may still be live.
+ */
+export async function listLeadSubscriptions(
+  app: TiktokEnv,
+  token: string,
+): Promise<LeadSubscription[]> {
+  const out: LeadSubscription[] = [];
+  for (let page = 1; page <= MAX_SUBSCRIPTION_PAGES; page += 1) {
+    const d = await call(subscriptionPage, PATHS.subscriptions, {
+      token,
+      params: {
+        app_id: app.appId,
+        secret: app.appSecret,
+        subscribe_entity: 'LEAD',
+        page,
+        page_size: 1000,
+      },
+    });
+    for (const s of d.subscriptions) {
+      out.push({
+        subscriptionId: s.subscription_id,
+        callbackUrl: s.callback_url,
+        advertiserId: s.subscription_detail?.advertiser_id ?? null,
+      });
+    }
+    if (page >= d.page_info.total_page) return out;
+  }
+  throw new TiktokError('unavailable');
+}
+
+/**
+ * Cancels one subscription (Cancel a subscription, v1.3, checked 2026-12-13).
+ * `subscription_id` comes from `listLeadSubscriptions`; create does not store it.
+ */
+export async function unsubscribeLead(
+  app: TiktokEnv,
+  token: string,
+  subscriptionId: string,
+): Promise<void> {
+  await call(z.object({ subscription_id: id.optional() }), PATHS.unsubscribe, {
+    method: 'POST',
+    token,
+    params: { app_id: app.appId, secret: app.appSecret, subscription_id: subscriptionId },
+  });
+}
+
+/**
+ * Revokes the long-term token (Revoke a long-term access token, v1.3, checked 2026-12-13).
+ * The caller treats a failure as a warning: the local row is still removed.
+ */
+export async function revokeAccessToken(app: TiktokEnv, token: string): Promise<void> {
+  await call(
+    z.object({ app_id: z.string().optional(), advertiser_ids: z.array(id).optional() }),
+    PATHS.revoke,
+    {
+      method: 'POST',
+      token,
+      params: { app_id: app.appId, secret: app.appSecret, access_token: token },
+    },
+  );
 }
 
 // ---- leads -----------------------------------------------------------------------------------------------------------

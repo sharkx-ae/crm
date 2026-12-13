@@ -142,3 +142,13 @@ Specs: F16a (F16.1) · F16b (F16.2) · F16c (F16.3) · F16d (F16.4) · F16e (F16
 - F16.5 | TikTok go-live: app, review, first lead | doing
 - F16.6 | LinkedIn go-live: Lead Sync access, first lead | doing
 - F16.7 | Snapchat go-live: lead webhook, first real lead | doing
+
+## Extras (proposed, not approved; build only after F1–F15 and Vansh's OK)
+- F6x | Google Ads metrics sync and Ads screen | B | docs/specs/F6x-google-ads-metrics.md
+  - F6x.1 | Ads scope, developer token, re-consent | todo
+  - F6x.2 | Metrics sync job | todo
+  - F6x.3 | Ads performance screen | todo
+- U1 | First-login guided tour | B | docs/specs/U1-user-guide-tour.md
+  - U1.1 | Tour state (table, api, contract) | todo
+  - U1.2 | Tour engine and first-login trigger | todo
+  - U1.3 | Step catalogs, replay, i18n/RTL | todo

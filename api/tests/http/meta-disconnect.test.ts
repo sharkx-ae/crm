@@ -417,9 +417,9 @@ describe('L6 S1: who may disconnect', () => {
       projectId: w.b.projectId,
     });
     expect(mismatch.statusCode).toBe(422);
-    const google = await disconnect(w.a.projectId, staff, 'google');
-    expect(google.statusCode).toBe(422);
-    expect(google.json().error.details.reason).toBe('no_disconnect');
+    const website = await disconnect(w.a.projectId, staff, 'website');
+    expect(website.statusCode).toBe(422);
+    expect(website.json().error.details.reason).toBe('no_disconnect');
   });
 });
 

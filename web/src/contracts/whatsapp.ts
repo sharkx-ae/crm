@@ -43,6 +43,8 @@ export const waHealthReason = z.enum([
   'token_expired',
   'token_expiring',
   'permission_removed',
+  // R4: someone who manages the client disconnected this number in the CRM. Chats stay; new messages are not recorded.
+  'disconnected_by_user',
 ]);
 
 // Client-safe as is: no WABA id, no phone number id, no token data.

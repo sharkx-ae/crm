@@ -1,4 +1,5 @@
 import { type LeadAdapter, oauthSteps } from '../_shared/adapter.ts';
+import { googleDisconnect } from './disconnect.ts';
 import {
   googleCallback,
   googleHealth,
@@ -18,6 +19,7 @@ export const googleAdapter: LeadAdapter = {
   reasonKey: 'awaiting',
   oauth: { start: googleStart, callback: googleCallback },
   saveChoices: (session, projectId, ids) => googleSaveAccount(session, projectId, ids),
+  disconnect: googleDisconnect,
   webhookProvider: 'google',
   processEvent: (event) => googleProcessEvent(event),
   health: ({ projectId, integrationId }, cfg, now) =>

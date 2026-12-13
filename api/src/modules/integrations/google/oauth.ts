@@ -145,6 +145,35 @@ export async function refreshAccessTokenInfo(
   };
 }
 
+/**
+ * `POST https://oauth2.googleapis.com/revoke` (OpenID Connect revocation endpoint). An empty HTTP 200 is success.
+ * The body is not kept: a failure carries only a kind, never the token.
+ */
+export async function revokeRefreshToken(refreshToken: string): Promise<void> {
+  const breaker = getCircuitBreaker('google');
+  if (!breaker.allow()) throw new GoogleError('unavailable', 30);
+  let res: Response;
+  try {
+    res = await doFetch('https://oauth2.googleapis.com/revoke', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: refreshToken }).toString(),
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    breaker.recordFailure();
+    throw new GoogleError('unavailable');
+  }
+  await readBoundedText(res, MAX_RESPONSE_BYTES).catch(() => undefined);
+  if (!res.ok) {
+    if (res.status >= 500) breaker.recordFailure();
+    else breaker.recordSuccess();
+    throw new GoogleError(res.status >= 500 ? 'unavailable' : 'rejected');
+  }
+  breaker.recordSuccess();
+}
+
 /** Proves the grant still works (health) and gives an access token. `revoked` when the person removed the access. */
 export async function refreshAccessToken(g: GoogleEnv, refreshToken: string): Promise<string> {
   const { accessToken } = await refreshAccessTokenInfo(g, refreshToken);

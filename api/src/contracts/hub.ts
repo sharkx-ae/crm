@@ -82,11 +82,18 @@ export const oauthCompleteResponse = z.object({
 });
 
 // L6: take a connection apart. The platform comes from the path; counts only, never a token or a name.
-export const disconnectRequest = z.object({ projectId: z.uuid(), platform: hubPlatform });
+// R4: `numberId` is the CRM id of one WhatsApp number (required there, forbidden elsewhere). `numbers` is how many
+// numbers this call marked not connected (0 on a repeat).
+export const disconnectRequest = z.object({
+  projectId: z.uuid(),
+  platform: hubPlatform,
+  numberId: z.uuid().optional(),
+});
 export const disconnectResponse = z.object({
   ok: z.literal(true),
   pages: z.number().int().min(0),
   forms: z.number().int().min(0),
+  numbers: z.number().int().min(0).optional(),
 });
 
 export const listChoicesQuery = z.object({ projectId: z.uuid() });

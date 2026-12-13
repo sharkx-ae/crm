@@ -10,6 +10,7 @@ import {
   listForms,
   listLeads,
 } from './api.ts';
+import { linkedinDisconnect } from './disconnect.ts';
 
 // F9b · LinkedIn Lead Gen Forms behind the shared adapter shape. `fixture`: verified on docs-shape fixtures only (no
 // LinkedIn credentials yet). While the app credentials are unset the card reads "Awaiting access". Leads arrive by polling
@@ -73,4 +74,5 @@ export const linkedinAdapter: LeadAdapter = {
   connectEnabled: (on) => on.linkedin,
   reasonKey: 'awaiting',
   ...makeAccountFormsSlots(linkedinDriver),
+  disconnect: linkedinDisconnect,
 };

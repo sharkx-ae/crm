@@ -27,13 +27,17 @@ export function WaNumberList({
   numbers,
   timeZone,
   onReconnect,
+  onDisconnect,
 }: {
   numbers: WaNumber[];
   timeZone: string;
   /** Opens the QR step. Absent (or while Meta is not ready) the button stays disabled. */
   onReconnect?: () => void;
+  /** Opens the confirm dialog for this number. Hidden when the number is already not connected. */
+  onDisconnect?: (number: WaNumber, opener: HTMLElement) => void;
 }) {
   const t = useTranslations('integrations.whatsapp');
+  const tHub = useTranslations('integrations');
   const locale = useLocale() as Locale;
   const format = createFormat({ locale, timeZone });
 
@@ -73,6 +77,11 @@ export function WaNumberList({
                     <p className="text-start text-label text-role-ink-muted">
                       {t(`healthReason.${n.healthReason}`)}
                     </p>
+                  ) : null}
+                  {n.health !== 'not_connected' && onDisconnect ? (
+                    <Button size="sm" onClick={(e) => onDisconnect(n, e.currentTarget)}>
+                      {tHub('disconnect.button')}
+                    </Button>
                   ) : null}
                   {n.needsReconnect ? (
                     <Button size="sm" icon="qr" disabled={!onReconnect} onClick={onReconnect}>

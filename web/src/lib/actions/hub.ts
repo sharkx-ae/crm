@@ -155,6 +155,12 @@ export const disconnectIntegration = defineAction(
     apiCall(
       disconnectResponse,
       `/projects/${input.projectId}/integrations/${input.platform}/disconnect`,
-      { method: 'POST', body: { projectId: input.projectId } },
+      {
+        method: 'POST',
+        body: {
+          projectId: input.projectId,
+          ...(input.platform === 'whatsapp' && input.numberId ? { numberId: input.numberId } : {}),
+        },
+      },
     ),
 );
