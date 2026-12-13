@@ -36,40 +36,45 @@
     hp.style.position = 'absolute';
     hp.style.left = '-9999px';
     form.appendChild(hp);
-    form.addEventListener('submit', () => {
-      var data = {};
-      var elements = form.elements;
-      var i;
-      var el;
-      for (i = 0; i < elements.length; i++) {
-        el = elements[i];
-        if (!el.name || el.disabled) continue;
-        if (el.getAttribute && el.getAttribute('data-sharkx-hp') === '1') continue;
-        if (el.type === 'file' || el.type === 'submit' || el.type === 'button') continue;
-        if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) continue;
-        if (typeof el.value === 'string') data[el.name] = el.value;
-      }
-      if (hp.value) data.sharkx_hp = hp.value;
-      var params = new URLSearchParams(location.search);
-      fields.forEach((name) => {
-        var value = params.get(name);
-        if (value) data[name] = value;
-      });
-      var body = JSON.stringify(data);
-      var url = origin + '/api/forms/' + encodeURIComponent(key);
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }));
-        return;
-      }
-      fetch(url, {
-        method: 'POST',
-        mode: 'cors',
-        credentials: 'omit',
-        headers: { 'content-type': 'text/plain' },
-        body: body,
-        keepalive: true,
-      }).catch(() => {});
+  }
+
+  // One listener on the document, in the capture phase: it runs before any handler the page has on the form, so a
+  // page that reads the fields and then clears the form (form.reset()) in its own submit handler cannot empty the
+  // answers before we read them. Forms added later are covered because the check is made at submit time.
+  function send(form) {
+    var hp = form.querySelector('[data-sharkx-hp]');
+    var data = {};
+    var elements = form.elements;
+    var i;
+    var el;
+    for (i = 0; i < elements.length; i++) {
+      el = elements[i];
+      if (!el.name || el.disabled) continue;
+      if (el.getAttribute && el.getAttribute('data-sharkx-hp') === '1') continue;
+      if (el.type === 'file' || el.type === 'submit' || el.type === 'button') continue;
+      if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) continue;
+      if (typeof el.value === 'string') data[el.name] = el.value;
+    }
+    if (hp && hp.value) data.sharkx_hp = hp.value;
+    var params = new URLSearchParams(location.search);
+    fields.forEach((name) => {
+      var value = params.get(name);
+      if (value) data[name] = value;
     });
+    var body = JSON.stringify(data);
+    var url = origin + '/api/forms/' + encodeURIComponent(key);
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }));
+      return;
+    }
+    fetch(url, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      headers: { 'content-type': 'text/plain' },
+      body: body,
+      keepalive: true,
+    }).catch(() => {});
   }
 
   function scan(root) {
@@ -109,6 +114,16 @@
   function start() {
     if (started) return;
     started = true;
+    document.addEventListener(
+      'submit',
+      (event) => {
+        var form = event.target;
+        if (form && form.nodeName === 'FORM' && form.getAttribute('data-sharkx-bound') === '1') {
+          send(form);
+        }
+      },
+      true,
+    );
     scan(document);
     watch();
   }

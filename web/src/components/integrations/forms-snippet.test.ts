@@ -134,6 +134,52 @@ describe('website snippet', () => {
     expectLeadPost(posts);
   });
 
+  it('keeps the answers when the page clears the form in its own submit handler first', async () => {
+    // A page handler registered before the snippet reads the fields, then calls form.reset(). The snippet must read the
+    // answers before that handler runs, or the lead arrives with every field empty.
+    const form = `<form id="contact">
+      <input name="name"><input name="phone"><input name="email">
+      <textarea name="message"></textarea><button type="submit">Send</button>
+    </form>
+    <script>
+      document.getElementById('contact').addEventListener('submit', function (e) {
+        e.preventDefault();
+        e.target.reset();
+      });
+    </script>`;
+    const { dom, posts } = await openPage(
+      `<!doctype html><html><body>${form}${SCRIPT}</body></html>`,
+    );
+    const el = dom.window.document.querySelector('#contact');
+    if (!(el instanceof dom.window.HTMLFormElement)) throw new Error('missing form');
+    const set = (name: string, value: string) => {
+      const field = el.elements.namedItem(name);
+      if (
+        !(
+          field instanceof dom.window.HTMLInputElement ||
+          field instanceof dom.window.HTMLTextAreaElement
+        )
+      )
+        throw new Error(`missing ${name}`);
+      field.value = value;
+    };
+    set('name', 'Ada Lovelace');
+    set('phone', '+971501234567');
+    set('email', 'ada@clinic.test');
+    set('message', 'Hello');
+    el.requestSubmit();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0]?.body ?? '{}')).toMatchObject({
+      name: 'Ada Lovelace',
+      phone: '+971501234567',
+      email: 'ada@clinic.test',
+      message: 'Hello',
+    });
+    // The page really did clear the form afterwards.
+    expect((el.elements.namedItem('name') as HTMLInputElement).value).toBe('');
+  });
+
   it('sends a filled snippet honeypot and keeps the page company_website field', async () => {
     const { dom, posts } = await openPage(
       `<!doctype html><html><body>${FORM}${SCRIPT}</body></html>`,
