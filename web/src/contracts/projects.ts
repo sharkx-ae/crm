@@ -117,6 +117,14 @@ export const updateProjectWebsiteRequest = z.object({
   website: z.preprocess((v) => (v === '' ? null : v), website.nullable()),
 });
 
+// Edit a client's details (name, city, industry). Time zone and hours stay on Business hours, the website on its own form.
+export const updateProjectDetailsRequest = z.object({
+  projectId: z.uuid(),
+  name,
+  city: projectCity,
+  industry: z.string().trim().min(1).max(120),
+});
+
 // R5: the stored icon, base64 (standard alphabet). Only these five types are ever stored.
 export const projectFaviconResponse = z.object({
   mediaType: z.enum([
@@ -143,6 +151,7 @@ export type ProjectHomeRow = z.infer<typeof projectHomeRow>;
 export type ProjectsHomeResponse = z.infer<typeof projectsHomeResponse>;
 export type CreateProjectRequest = z.infer<typeof createProjectRequest>;
 export type UpdateProjectSettingsRequest = z.infer<typeof updateProjectSettingsRequest>;
+export type UpdateProjectDetailsRequest = z.infer<typeof updateProjectDetailsRequest>;
 export type UpdateProjectWebsiteRequest = z.infer<typeof updateProjectWebsiteRequest>;
 export type ProjectFaviconResponse = z.infer<typeof projectFaviconResponse>;
 export type DeleteProjectRequest = z.infer<typeof deleteProjectRequest>;
