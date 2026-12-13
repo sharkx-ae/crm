@@ -153,14 +153,8 @@ describe('website snippet', () => {
     const el = dom.window.document.querySelector('#contact');
     if (!(el instanceof dom.window.HTMLFormElement)) throw new Error('missing form');
     const set = (name: string, value: string) => {
-      const field = el.elements.namedItem(name);
-      if (
-        !(
-          field instanceof dom.window.HTMLInputElement ||
-          field instanceof dom.window.HTMLTextAreaElement
-        )
-      )
-        throw new Error(`missing ${name}`);
+      const field = el.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`);
+      if (!field) throw new Error(`missing ${name}`);
       field.value = value;
     };
     set('name', 'Ada Lovelace');
