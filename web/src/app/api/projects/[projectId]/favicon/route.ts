@@ -24,6 +24,8 @@ export async function GET(
         'content-type': icon.mediaType,
         'cache-control': 'private, max-age=86400',
         'x-content-type-options': 'nosniff',
+        // An SVG icon may be opened directly: nothing in it may run or load anything.
+        'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
       },
     });
   } catch (err) {

@@ -277,7 +277,39 @@ export function iconHref(html: string, base: URL): URL | null {
 
 // ---------- step 6: keep only a real small image ----------
 
-/** The type the bytes really are (magic bytes), or null. SVG, HTML and everything else are discarded. */
+// R5 follow-up (owner decision, 2026-12-13): a site whose only icon is an SVG may keep it, but only when the file is
+// plain vector art. Anything that can run or fetch (script, event handlers, foreignObject, external references,
+// entities, animation of links) is refused, and the icon route serves the file sandboxed.
+const SVG_FORBIDDEN_TAGS =
+  /<\s*(script|foreignobject|iframe|embed|object|link|meta|a|animate|animatemotion|animatetransform|set|handler|listener|audio|video|canvas|body|html|style\b[^>]*@import)\b/i;
+
+/** True for a small, self-contained SVG: no script, no event handler, no external reference, no entity. */
+export function isSafeSvg(buf: Buffer): boolean {
+  if (buf.length === 0 || buf.length > ICON_MAX || buf.includes(0)) return false;
+  const text = buf.toString('utf8').replace(/^\uFEFF/, '');
+  // Only an XML declaration or comments may come before the root <svg>.
+  if (!/^\s*(?:<\?xml[^>]*\?>\s*|<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text)) return false;
+  if (/<!doctype|<!entity|<!\[cdata\[(?=[\s\S]*<script)/i.test(text)) return false;
+  if (SVG_FORBIDDEN_TAGS.test(text)) return false;
+  if (/\bon[a-z]+\s*=/i.test(text)) return false;
+  if (/javascript:|vbscript:|@import|expression\s*\(/i.test(text)) return false;
+  // url(...) may only point at an id inside the file.
+  for (const m of text.matchAll(/url\(\s*(['"]?)([^)'"]*)\1\s*\)/gi)) {
+    if (!(m[2] ?? '').trim().startsWith('#')) return false;
+  }
+  // href / xlink:href may only be an id inside the file or an inline raster image.
+  for (const m of text.matchAll(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const v = (m[1] ?? m[2] ?? '').trim();
+    if (
+      !(v.startsWith('#') || /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]*$/i.test(v))
+    ) {
+      return false;
+    }
+  }
+  return !/&#?\w+;/.test(text.replace(/&(amp|lt|gt|quot|apos);/g, ''));
+}
+
+/** The type the bytes really are (magic bytes), or null. HTML and everything else are discarded; SVG is judged by `isSafeSvg`. */
 export function sniffImage(buf: Buffer): MediaType | null {
   if (buf.length === 0 || buf.length > ICON_MAX) return null;
   const starts = (...bytes: number[]) => bytes.every((b, i) => buf[i] === b);
@@ -305,9 +337,10 @@ async function fetchImage(url: URL, deps: FaviconDeps, budget: Budget): Promise<
   const res = await fetchUrl(url, ICON_MAX + 1, deps, budget);
   if (!res || res.status !== 200 || res.truncated) return null;
   const declared = String(res.headers['content-type'] ?? '').toLowerCase();
-  if (declared.includes('svg') || declared.includes('html')) return null;
+  if (declared.includes('html')) return null;
   const type = sniffImage(res.body);
-  return type ? { bytes: res.body, type } : null;
+  if (type) return { bytes: res.body, type };
+  return isSafeSvg(res.body) ? { bytes: res.body, type: 'image/svg+xml' } : null;
 }
 
 /**
