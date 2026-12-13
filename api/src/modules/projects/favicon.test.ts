@@ -5,6 +5,7 @@ import {
   type HttpGet,
   iconHref,
   isPublicAddress,
+  isSafeSvg,
   sniffImage,
 } from './favicon.ts';
 
@@ -89,11 +90,55 @@ describe('sniffImage', () => {
     expect(sniffImage(ICO)).toBe('image/x-icon');
   });
 
-  it('discards SVG, HTML, empty and anything over 32 KiB', () => {
+  it('discards SVG (judged separately), HTML, empty and anything over 32 KiB', () => {
     expect(sniffImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).toBeNull();
     expect(sniffImage(Buffer.from('<!doctype html><html></html>'))).toBeNull();
     expect(sniffImage(Buffer.alloc(0))).toBeNull();
     expect(sniffImage(Buffer.concat([PNG, Buffer.alloc(32 * 1024)]))).toBeNull();
+  });
+});
+
+describe('isSafeSvg', () => {
+  const wrap = (inner: string) =>
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`);
+  it('accepts plain vector art, inner references and inline raster images', () => {
+    expect(
+      isSafeSvg(
+        wrap('<defs><linearGradient id="g"/></defs><rect fill="url(#g)" width="4" height="4"/>'),
+      ),
+    ).toBe(true);
+    expect(isSafeSvg(wrap('<use href="#g"/>'))).toBe(true);
+    expect(isSafeSvg(wrap('<image href="data:image/png;base64,iVBORw0KGgo="/>'))).toBe(true);
+    expect(isSafeSvg(Buffer.from('<!-- c --><svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ['a script', '<script>alert(1)</script>'],
+    ['an event handler', '<rect onload="x()" width="1" height="1"/>'],
+    ['foreignObject', '<foreignObject><div/></foreignObject>'],
+    ['an external image', '<image href="https://evil.test/x.png"/>'],
+    ['an external use', '<use xlink:href="https://evil.test/a.svg#x"/>'],
+    ['a javascript link', '<a href="javascript:alert(1)"><rect/></a>'],
+    ['an external url()', '<rect fill="url(https://evil.test/p)"/>'],
+    ['an import', '<style>@import "https://evil.test/a.css";</style>'],
+    ['an animate that rewrites a link', '<a><animate attributeName="href" to="javascript:x"/></a>'],
+    ['an entity', '<text>&xxe;</text>'],
+    ['an iframe', '<iframe src="https://evil.test"/>'],
+  ])('rejects %s', (_n, inner) => {
+    expect(isSafeSvg(wrap(inner))).toBe(false);
+  });
+
+  it('rejects a doctype with entities, HTML, an oversize file and a non-SVG root', () => {
+    expect(
+      isSafeSvg(
+        Buffer.from('<!DOCTYPE svg [<!ENTITY x "y">]><svg xmlns="http://www.w3.org/2000/svg"/>'),
+      ),
+    ).toBe(false);
+    expect(isSafeSvg(Buffer.from('<html><svg/></html>'))).toBe(false);
+    expect(isSafeSvg(Buffer.concat([wrap('<rect/>'), Buffer.alloc(33 * 1024, 32)]))).toBe(false);
+    expect(isSafeSvg(Buffer.from('<div>hi</div>'))).toBe(false);
   });
 });
 
@@ -134,16 +179,33 @@ describe('fetchFavicon', () => {
     expect(connections.map((c) => c.path)).toEqual(['/', '/favicon.ico']);
   });
 
-  it('stores no bytes for an SVG, and keeps nothing when the type lies', async () => {
-    const svg = net(
+  it('keeps a plain SVG icon, with the type image/svg+xml', async () => {
+    const svg =
+      '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M0 0h8v8z" fill="#000"/></svg>';
+    const { deps } = net(
       { 'client.ae': [PUBLIC] },
       {
         'client.ae/': { body: '<link rel="icon" href="/a.svg">' },
-        'client.ae/a.svg': { body: '<svg/>', headers: { 'content-type': 'image/svg+xml' } },
+        'client.ae/a.svg': { body: svg, headers: { 'content-type': 'image/svg+xml' } },
+      },
+    );
+    const icon = await fetchFavicon('https://client.ae', { deps });
+    expect(icon?.type).toBe('image/svg+xml');
+    expect(icon?.bytes.toString()).toBe(svg);
+  });
+
+  it('drops an unsafe SVG and an HTML page that calls itself an icon', async () => {
+    const bad = net(
+      { 'client.ae': [PUBLIC] },
+      {
+        'client.ae/': { body: '<link rel="icon" href="/a.svg">' },
+        'client.ae/a.svg': {
+          body: '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+        },
         'client.ae/favicon.ico': { body: '<html>not an icon</html>' },
       },
     );
-    expect(await fetchFavicon('https://client.ae', { deps: svg.deps })).toBeNull();
+    expect(await fetchFavicon('https://client.ae', { deps: bad.deps })).toBeNull();
   });
 
   it.each(['10.0.0.5', '169.254.169.254', '127.0.0.1', '::1'])(

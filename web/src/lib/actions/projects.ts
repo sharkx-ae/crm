@@ -7,6 +7,7 @@ import {
   deleteProjectRequest,
   deleteProjectResponse,
   projectDetail,
+  updateProjectDetailsRequest,
   updateProjectSettingsRequest,
   updateProjectWebsiteRequest,
 } from '../../contracts/projects.ts';
@@ -69,6 +70,22 @@ export const deleteProject = defineAction(
       body: input,
     });
     revalidatePath('/[locale]', 'layout');
+    return res;
+  },
+);
+
+/** Staff: a client's name, city and industry. */
+export const updateProjectDetails = defineAction(
+  {
+    input: updateProjectDetailsRequest,
+    action: (i) => ({ action: 'project.update', projectId: i.projectId }),
+  },
+  async ({ input }) => {
+    const res = await apiCall(projectDetail, `/projects/${input.projectId}/details`, {
+      method: 'PATCH',
+      body: input,
+    });
+    revalidatePath('/[locale]', 'layout'); // the switcher shows the name
     return res;
   },
 );

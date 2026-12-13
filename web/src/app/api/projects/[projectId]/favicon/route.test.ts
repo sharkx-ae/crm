@@ -32,6 +32,17 @@ describe('GET /api/projects/[projectId]/favicon', () => {
     expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true);
   });
 
+  it('serves an SVG sandboxed, so it cannot run if opened directly', async () => {
+    vi.mocked(apiCall).mockResolvedValueOnce({
+      mediaType: 'image/svg+xml',
+      bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64'),
+    });
+    const res = await GET(req(), ctx());
+    expect(res.headers.get('content-type')).toBe('image/svg+xml');
+    expect(res.headers.get('content-security-policy')).toContain('sandbox');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
   it('answers 404 with an empty body when there is no icon, and for a malformed id', async () => {
     vi.mocked(apiCall).mockRejectedValueOnce(new ApiError('NOT_FOUND', 404));
     const none = await GET(req(), ctx());

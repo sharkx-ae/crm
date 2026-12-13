@@ -376,6 +376,76 @@ describe('nameFromEmail', () => {
   });
 });
 
+describe('edit client details', () => {
+  const payload = (id: string, over: object = {}) => ({
+    projectId: id,
+    name: 'Lumière Aesthetics',
+    city: 'Dubai',
+    industry: 'Aesthetic clinic',
+    ...over,
+  });
+
+  it('a manager edits name, city and industry; hours, zone and website stay', async () => {
+    const before = (await call('GET', `/projects/${lumiere}`, managerToken)).json();
+    const res = await call(
+      'PATCH',
+      `/projects/${lumiere}/details`,
+      managerToken,
+      payload(lumiere, { industry: 'Medical aesthetics', city: 'Abu Dhabi' }),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ industry: 'Medical aesthetics', city: 'Abu Dhabi' });
+    expect(res.json().timezone).toBe(before.timezone);
+    expect(res.json().businessHours).toEqual(before.businessHours);
+    expect(res.json().website).toBe(before.website);
+    const meta = (
+      await db.query(
+        "select meta from audit_log where project_id = $1 and action = 'project.updated' order by at desc limit 1",
+        [lumiere],
+      )
+    ).rows[0].meta;
+    expect(meta).toEqual({ details: true, city: 'Abu Dhabi' });
+    await call(
+      'PATCH',
+      `/projects/${lumiere}/details`,
+      managerToken,
+      payload(lumiere, { industry: 'Aesthetic clinic' }),
+    );
+  });
+
+  it('refuses a name another client has (409), an empty field (422), a client user (403) and a mismatched id (404)', async () => {
+    const other = (await db.query('select name from projects where id <> $1 limit 1', [lumiere]))
+      .rows[0].name as string;
+    const taken = await call(
+      'PATCH',
+      `/projects/${lumiere}/details`,
+      managerToken,
+      payload(lumiere, { name: other.toUpperCase() }),
+    );
+    expect(taken.statusCode).toBe(409);
+    expect(
+      (
+        await call(
+          'PATCH',
+          `/projects/${lumiere}/details`,
+          managerToken,
+          payload(lumiere, { industry: ' ' }),
+        )
+      ).statusCode,
+    ).toBe(422);
+    expect(
+      (await call('PATCH', `/projects/${lumiere}/details`, clientToken, payload(lumiere)))
+        .statusCode,
+    ).toBe(403);
+    const otherId = (await db.query('select id from projects where id <> $1 limit 1', [lumiere]))
+      .rows[0].id;
+    expect(
+      (await call('PATCH', `/projects/${otherId}/details`, managerToken, payload(lumiere)))
+        .statusCode,
+    ).toBe(404);
+  });
+});
+
 describe('client website and icon (R5 S1)', () => {
   const PNG = Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

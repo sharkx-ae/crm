@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import type {
   CreateProjectRequest,
   ProjectDetail,
+  UpdateProjectDetailsRequest,
   UpdateProjectSettingsRequest,
   UpdateProjectWebsiteRequest,
 } from '../../contracts/projects.ts';
@@ -203,4 +204,44 @@ export async function updateProjectWebsite(
     });
     return toDetail(row);
   });
+}
+
+/** Name, city and industry of a client (staff). The time zone, hours and website are saved by their own forms. */
+export async function updateProjectDetails(
+  session: ResolvedSession,
+  projectId: string,
+  input: UpdateProjectDetailsRequest,
+): Promise<ProjectDetail> {
+  if (input.projectId !== projectId) throw new AppError('NOT_FOUND');
+  if (!can(session, 'project.update', projectId)) throw new AppError('FORBIDDEN');
+  try {
+    return await withTenant(session, async (tx) => {
+      const [row] = await tx
+        .update(projects)
+        .set({
+          name: input.name,
+          city: input.city,
+          industry: input.industry,
+          updatedAt: new Date(),
+        })
+        .where(eq(projects.id, projectId))
+        .returning(detailColumns);
+      if (!row) throw new AppError('NOT_FOUND');
+      await audit(tx, {
+        actor: actorOf(session),
+        action: 'project.updated',
+        projectId,
+        entity: 'project',
+        entityId: projectId,
+        meta: { details: true, city: input.city },
+      });
+      return toDetail(row);
+    });
+  } catch (err) {
+    // The unique index on lower(name) is the backstop for a name another client already has.
+    if (uniqueViolation(err)?.constraint === 'projects_name_lower_idx') {
+      throw new AppError('CONFLICT', { details: { field: 'name' } });
+    }
+    throw err;
+  }
 }
