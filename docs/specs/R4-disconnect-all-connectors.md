@@ -109,10 +109,18 @@ Token revoke exists and is best effort, after unsubscribe has succeeded. `POST h
 
 **What is stored today:** OAuth secret and the poll cursor (`integration_tokens.account_ref = 'poll_cursor'`, `CURSOR_REF` in `_shared/poll.ts`), chosen forms, and the card note (`linkedin_access` or `linkedin_version`). LinkedIn is polled. There is no webhook to remove.
 
+**Platform call (confirmed 2026-12-13):** no such call. Microsoft Learn's Authorization Code Flow (3-legged OAuth; the page lists authorize, exchange, authenticated requests and refresh, and no revoke), Programmatic Refresh Tokens, Token Introspection (updated 2025-02-05) and Error Handling do not document `POST https://www.linkedin.com/oauth/v2/revoke`. A member removes access in LinkedIn settings; introspection can then report `status: revoked`. That is not a revoke call, and disconnect does not call LinkedIn. Deleting the stored secret is what stops the poll.
+
+**Dialog:**
+
+- Removes: the saved LinkedIn sign-in.
+- Stays: every lead and contact already received.
+- After: polling stops, so new LinkedIn leads are not read here. Connect again starts a fresh window.
+
 **Rules (`linkedin/disconnect.ts`, wired from `linkedin/index.ts`):**
 
 1. Read the secret. None found: the no-op.
-2. Best-effort token revoke only if LinkedIn's current docs describe one (expected family: `POST https://www.linkedin.com/oauth/v2/revoke`). Confirm and write the URL here first. A failure is a warning. If the docs have no revoke, skip it and say so here.
+2. No revoke call, as recorded above.
 3. Transaction as in the shared pattern. Deleting `integration_tokens` removes the secret and the `poll_cursor`. Reset clears `note`. The existing `lead.poll` job already skips `status = 'not_connected'`; add a test that it does for this client after disconnect. Reconnect starts with no cursor, so the next poll uses a fresh window.
 
 **Done when:** Disconnect on every non-empty LinkedIn state. The poll does not run for that client. Leads unchanged. Reconnect does not resume the old cursor.
