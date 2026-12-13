@@ -61,7 +61,8 @@ describe('F3b contract additions', () => {
     expect(waNumber.safeParse(base).success).toBe(true);
     expect(waNumber.safeParse({ ...base, healthReason: 'whatever' }).success).toBe(false);
     expect(waNumber.safeParse({ ...base, health: undefined }).success).toBe(false);
-    expect(waHealthReason.options).toHaveLength(13);
+    expect(waHealthReason.options).toHaveLength(14);
+    expect(waHealthReason.options).toContain('disconnected_by_user');
   });
 
   it('chat read shapes are strict: no owner, stage, notes or wamid can ride along', () => {

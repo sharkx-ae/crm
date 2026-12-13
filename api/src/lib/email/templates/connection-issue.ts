@@ -36,6 +36,7 @@ const REASONS: Record<z.infer<typeof waHealthReason>, string> = {
   token_expired: 'The connection expired.',
   token_expiring: 'The connection expires soon.',
   permission_removed: 'A permission was removed from the connection.',
+  disconnected_by_user: 'The number was disconnected from the CRM.',
 };
 
 export const render = (_locale: Locale, d: z.infer<typeof schema>): Rendered => {

@@ -55,6 +55,8 @@ export const healthNote = (reason: WaHealthReason): string =>
     token_expiring: 'The WhatsApp connection expires soon. Reconnect the number to renew it.',
     permission_removed:
       'A permission was removed from the WhatsApp connection. Reconnect the number.',
+    disconnected_by_user:
+      'A number was disconnected from the CRM. Reconnect it to receive new messages.',
   })[reason];
 
 // ---- mapping (plan §7.7, §7.8) -----------------------------------------------------------------------------------
