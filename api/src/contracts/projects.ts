@@ -33,11 +33,17 @@ export const projectOption = z.object({
   industry: z.string().nullable(),
   color,
   timezone: z.string(),
+  // R5: true when the client's site icon is stored; `faviconAt` versions the same-origin icon URL.
+  hasFavicon: z.boolean(),
+  faviconAt: z.string().datetime().nullable(),
 });
 export const projectOptionsResponse = z.object({ options: z.array(projectOption) });
 
 // GET /projects/:id and the response of PATCH /projects/:id/settings.
-export const projectDetail = projectOption.extend({ businessHours });
+export const projectDetail = projectOption.extend({
+  businessHours,
+  website: z.string().nullable(),
+});
 
 // Clients home (GET /projects): `totals` ignore the search so the KPI strip stays put.
 export const projectHomeRow = projectOption.extend({
@@ -56,6 +62,36 @@ export const projectsHomeResponse = z.object({
   rows: z.array(projectHomeRow),
 });
 
+// R5: an https origin with a dotted hostname, no credentials, no IP address. The value kept is the origin only.
+const isIp = (host: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':');
+export const website = z
+  .string()
+  .trim()
+  .max(200)
+  .transform((value, ctx) => {
+    let u: URL;
+    try {
+      u = new URL(value);
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'website' });
+      return z.NEVER;
+    }
+    const host = u.hostname.toLowerCase();
+    if (
+      u.protocol !== 'https:' ||
+      u.username ||
+      u.password ||
+      !host.includes('.') ||
+      host.startsWith('.') ||
+      host.endsWith('.') ||
+      isIp(host.replace(/^\[|\]$/g, ''))
+    ) {
+      ctx.addIssue({ code: 'custom', message: 'website' });
+      return z.NEVER;
+    }
+    return `https://${host}`; // origin only: no port, path or query
+  });
+
 const name = z.string().trim().min(1).max(120);
 export const createProjectRequest = z.object({
   name,
@@ -63,6 +99,7 @@ export const createProjectRequest = z.object({
   industry: z.string().trim().min(1).max(120),
   // The Add-client modal asks only for the email (mockup, decision D3); the invite name is derived from it when absent.
   firstUser: z.object({ email, name: name.optional() }),
+  website: website.optional(),
 });
 export const createProjectResponse = z.object({ projectId: z.uuid() });
 
@@ -73,6 +110,22 @@ export const updateProjectSettingsRequest = z.object({
   businessHours,
 });
 
+// R5: set, change or clear the client's website. `null` or "" clears it.
+export const updateProjectWebsiteRequest = z.object({
+  projectId: z.uuid(),
+  website: z.preprocess((v) => (v === '' ? null : v), website.nullable()),
+});
+
+// R5: the stored icon, base64 (standard alphabet). Only these five types are ever stored.
+export const projectFaviconResponse = z.object({
+  mediaType: z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/x-icon']),
+  bytes: z.string().min(1),
+});
+
+// R5 S2: delete a client (super admin). The body repeats the path id so can() runs before any read.
+export const deleteProjectRequest = z.object({ projectId: z.uuid() });
+export const deleteProjectResponse = z.object({ ok: z.literal(true) });
+
 export type ProjectCity = z.infer<typeof projectCity>;
 export type BusinessHoursDay = z.infer<typeof businessHoursDay>;
 export type ProjectOption = z.infer<typeof projectOption>;
@@ -82,3 +135,7 @@ export type ProjectHomeRow = z.infer<typeof projectHomeRow>;
 export type ProjectsHomeResponse = z.infer<typeof projectsHomeResponse>;
 export type CreateProjectRequest = z.infer<typeof createProjectRequest>;
 export type UpdateProjectSettingsRequest = z.infer<typeof updateProjectSettingsRequest>;
+export type UpdateProjectWebsiteRequest = z.infer<typeof updateProjectWebsiteRequest>;
+export type ProjectFaviconResponse = z.infer<typeof projectFaviconResponse>;
+export type DeleteProjectRequest = z.infer<typeof deleteProjectRequest>;
+export type DeleteProjectResponse = z.infer<typeof deleteProjectResponse>;

@@ -37,6 +37,7 @@ export const actionRoles = {
   'clientuser.manage': STAFF,
   'agency.read': STAFF,
   'project.create': SUPER,
+  'project.delete': SUPER,
   'user.manage': SUPER,
   'audit.read': SUPER,
 } as const satisfies Record<string, readonly Role[]>;
