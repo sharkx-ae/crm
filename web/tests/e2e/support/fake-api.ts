@@ -323,6 +323,9 @@ const server = createServer(async (req, res) => {
       color: '#776f6f',
       timezone: city === 'Morocco' ? 'Africa/Casablanca' : 'Asia/Dubai',
       businessHours: FIXTURE.projects[0]?.businessHours ?? [],
+      website: null,
+      hasFavicon: false,
+      faviconAt: null,
     });
     return ok(res, createProjectResponse, { projectId: id });
   }

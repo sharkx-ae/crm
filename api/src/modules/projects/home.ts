@@ -29,6 +29,8 @@ type Row = {
   industry: string | null;
   color: string | null;
   timezone: string;
+  has_favicon: boolean;
+  favicon_at: Date | string | null;
   new_today: number;
   unreplied: number;
   integrations: { platform: string; status: HealthState }[] | null;
@@ -42,6 +44,7 @@ export async function projectsHome(
   const rows = await withTenant(session, async (tx) => {
     const res = await tx.execute<Row>(sql`
       select p.id, p.name, p.city, p.industry, p.color, p.timezone,
+        (p.favicon is not null) as has_favicon, p.favicon_at,
         (select count(*)::int from leads l
           where l.project_id = p.id and not l.is_test
             and l.created_at >= (date_trunc('day', ${now}::timestamptz at time zone p.timezone) at time zone p.timezone)
@@ -92,6 +95,8 @@ function toHomeRow(r: Row, overdue: number): ProjectHomeRow {
     industry: r.industry,
     color: colorFor(r.id, r.color),
     timezone: r.timezone,
+    hasFavicon: r.has_favicon,
+    faviconAt: r.favicon_at ? new Date(r.favicon_at).toISOString() : null,
     newToday: Number(r.new_today),
     unreplied: Number(r.unreplied),
     overdue,

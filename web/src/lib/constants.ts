@@ -91,6 +91,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'user.locale_changed',
   'project.created',
   'project.updated',
+  'project.deleted',
   'lead.created',
   'lead.merged',
   'lead.status_changed',
@@ -152,6 +153,7 @@ export const actionRoles = {
   'clientuser.manage': STAFF,
   'agency.read': STAFF,
   'project.create': SUPER,
+  'project.delete': SUPER,
   'user.manage': SUPER,
   'audit.read': SUPER,
 } as const satisfies Record<Action, readonly Role[]>;

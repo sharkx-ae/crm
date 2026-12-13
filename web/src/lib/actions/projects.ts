@@ -4,8 +4,11 @@ import { revalidatePath } from 'next/cache';
 import {
   createProjectRequest,
   createProjectResponse,
+  deleteProjectRequest,
+  deleteProjectResponse,
   projectDetail,
   updateProjectSettingsRequest,
+  updateProjectWebsiteRequest,
 } from '../../contracts/projects.ts';
 import { defineAction } from '../action.ts';
 import { apiCall } from '../api/client.ts';
@@ -35,4 +38,37 @@ export const updateProjectSettings = defineAction(
       method: 'PATCH',
       body: input,
     }),
+);
+
+/** Staff: set, change or clear a client's website. Its own save, separate from the hours. The api waits for the icon read. */
+export const updateProjectWebsite = defineAction(
+  {
+    input: updateProjectWebsiteRequest,
+    action: (i) => ({ action: 'project.update', projectId: i.projectId }),
+  },
+  async ({ input }) => {
+    const res = await apiCall(projectDetail, `/projects/${input.projectId}/website`, {
+      method: 'PATCH',
+      body: input,
+    });
+    // The icon sits in the shell's client list (switcher), which lives in the layout.
+    revalidatePath('/[locale]', 'layout');
+    return res;
+  },
+);
+
+/** Super admin: delete a client, its data and its client users. The audit history stays. No platform is called. */
+export const deleteProject = defineAction(
+  {
+    input: deleteProjectRequest,
+    action: (i) => ({ action: 'project.delete', projectId: i.projectId }),
+  },
+  async ({ input }) => {
+    const res = await apiCall(deleteProjectResponse, `/projects/${input.projectId}`, {
+      method: 'DELETE',
+      body: input,
+    });
+    revalidatePath('/[locale]', 'layout');
+    return res;
+  },
 );

@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
-import type { CreateProjectRequest } from '../../contracts/projects.ts';
+import { type CreateProjectRequest, website as websiteShape } from '../../contracts/projects.ts';
 import { createProject } from '../../lib/actions/projects.ts';
 import { PROJECT_CITIES } from '../../lib/constants.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
@@ -32,17 +32,25 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
     city: CreateProjectRequest['city'];
     industry: string;
     email: string;
-  }>({ name: '', city: 'Dubai', industry: '', email: '' });
+    website: string;
+  }>({ name: '', city: 'Dubai', industry: '', email: '', website: '' });
+  const [touched, setTouched] = useState(false);
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const site = form.website.trim();
+  const siteInvalid = site !== '' && !websiteShape.safeParse(site).success;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    setTouched(true);
+    if (siteInvalid) return; // a bad website creates nothing
     start(async () => {
       const res = await createProject({
         name: form.name,
         city: form.city,
         industry: form.industry,
         firstUser: { email: form.email },
+        ...(site ? { website: site } : {}),
       });
       if (!res.ok) {
         showError(res.error);
@@ -119,6 +127,21 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
               placeholder={t('emailPlaceholder')}
               dir="ltr"
               required
+            />
+          </Field>
+          <Field
+            label={t('website')}
+            hint={t('websiteHint')}
+            {...(touched && siteInvalid ? { error: t('websiteInvalid') } : {})}
+          >
+            <Input
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              value={form.website}
+              onChange={(e) => set('website')(e.target.value)}
+              placeholder={t('websitePlaceholder')}
+              dir="ltr"
             />
           </Field>
         </form>

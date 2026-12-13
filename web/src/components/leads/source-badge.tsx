@@ -4,8 +4,11 @@ import { SOURCE_MARKS, type SourceMarkShape } from './source-marks.ts';
 
 const TILE = 22;
 
+/** Lead sources, plus Facebook and Instagram, which are named on the Meta card and are not sources. */
+export type MarkName = Source | 'facebook' | 'instagram';
+
 /** A platform's mark on an app-icon tile. Decorative: the platform's name always sits next to it. */
-export function SourceMark({ source, size = TILE }: { source: Source; size?: number }) {
+export function SourceMark({ source, size = TILE }: { source: MarkName; size?: number }) {
   const mark: SourceMarkShape | null =
     source in SOURCE_MARKS ? SOURCE_MARKS[source as keyof typeof SOURCE_MARKS] : null;
   const style = {

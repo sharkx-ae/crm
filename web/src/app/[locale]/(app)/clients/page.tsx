@@ -30,6 +30,7 @@ export default async function ClientsPage({
           data={data}
           searching={!!query}
           canCreate={canCreate}
+          canDelete={can(me, 'project.delete')}
           action={canCreate ? <AddClient defaultOpen={openNew === '1'} /> : null}
         />
       </div>

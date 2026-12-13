@@ -18,6 +18,7 @@ export const knownAuditActions = [
   'user.locale_changed',
   'project.created',
   'project.updated',
+  'project.deleted',
   'lead.created',
   'lead.merged',
   'lead.status_changed',

@@ -4,6 +4,7 @@ import type {
   CreateProjectRequest,
   ProjectDetail,
   UpdateProjectSettingsRequest,
+  UpdateProjectWebsiteRequest,
 } from '../../contracts/projects.ts';
 import { can } from '../../contracts/session.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
@@ -14,9 +15,10 @@ import { actorOf, chargeInviteLimits, inviteUserTx } from '../auth/index.ts';
 import { ensureDefaultMappings } from '../conversion/index.ts';
 import { qualificationSettings } from '../leads/schema.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
-import { colorFor, PROJECT_COLORS } from './colors.ts';
-import { toDailyHours } from './hours.ts';
+import { PROJECT_COLORS } from './colors.ts';
+import { type FaviconDeps, fetchFavicon, storeFaviconInBackground } from './favicon.ts';
 import { DEFAULT_BUSINESS_HOURS, projects } from './schema.ts';
+import { detailColumns, toDetail } from './service.ts';
 
 // Create client (F2b S2) and client settings (F2b S4).
 
@@ -61,7 +63,7 @@ const CONFLICT_FIELD: Record<string, 'name' | 'email'> = {
 export async function createProject(
   session: ResolvedSession,
   input: CreateProjectRequest,
-  o: { appUrl: string; now?: Date },
+  o: { appUrl: string; now?: Date; faviconDeps?: Partial<FaviconDeps> },
 ): Promise<{ projectId: string }> {
   // F15e-08 / R1-07: defense-in-depth authorisation check inside the service.
   if (!can(session, 'project.create')) throw new AppError('FORBIDDEN');
@@ -92,6 +94,7 @@ export async function createProject(
         timezone: ZONE_BY_CITY[input.city],
         businessHours: DEFAULT_BUSINESS_HOURS,
         color: PROJECT_COLORS[n % PROJECT_COLORS.length],
+        website: input.website ?? null,
         createdBy: session.userId,
       });
       await tx
@@ -129,6 +132,8 @@ export async function createProject(
       context: { projectId, errorName: err instanceof Error ? err.name : 'unknown' },
     });
   }
+  // R5: the icon is read after the commit and not awaited; a failure leaves the initials and never undoes the client.
+  if (input.website) storeFaviconInBackground(projectId, input.website, o.faviconDeps);
   return { projectId };
 }
 
@@ -145,15 +150,7 @@ export async function updateProjectSettings(
       .update(projects)
       .set({ timezone: input.timezone, businessHours: days, updatedAt: new Date() })
       .where(eq(projects.id, projectId))
-      .returning({
-        id: projects.id,
-        name: projects.name,
-        city: projects.city,
-        industry: projects.industry,
-        color: projects.color,
-        timezone: projects.timezone,
-        businessHours: projects.businessHours,
-      });
+      .returning(detailColumns);
     if (!row) throw new AppError('NOT_FOUND');
     await audit(tx, {
       actor: actorOf(session),
@@ -163,10 +160,47 @@ export async function updateProjectSettings(
       entityId: projectId,
       meta: { timezone: input.timezone, openDays: days.filter((d) => d.open).length },
     });
-    return {
-      ...row,
-      color: colorFor(row.id, row.color),
-      businessHours: toDailyHours(row.businessHours),
-    };
+    return toDetail(row);
+  });
+}
+
+/**
+ * R5: set, change or clear the client's website (staff). Setting waits for the icon read (4 s budget) so the answer
+ * says whether the icon was stored; clearing touches no network. A site whose icon cannot be read is still saved.
+ */
+export async function updateProjectWebsite(
+  session: ResolvedSession,
+  projectId: string,
+  input: UpdateProjectWebsiteRequest,
+  o: { faviconDeps?: Partial<FaviconDeps> } = {},
+): Promise<ProjectDetail> {
+  if (input.projectId !== projectId) throw new AppError('NOT_FOUND');
+  if (!can(session, 'project.update', projectId)) throw new AppError('FORBIDDEN');
+  const website = input.website;
+  const icon = website
+    ? await fetchFavicon(website, { deps: o.faviconDeps, budgetMs: 4000 })
+    : null;
+  return withTenant(session, async (tx) => {
+    const [row] = await tx
+      .update(projects)
+      .set({
+        website,
+        favicon: icon?.bytes ?? null,
+        faviconType: icon?.type ?? null,
+        faviconAt: icon ? new Date() : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(projects.id, projectId))
+      .returning(detailColumns);
+    if (!row) throw new AppError('NOT_FOUND');
+    await audit(tx, {
+      actor: actorOf(session),
+      action: 'project.updated',
+      projectId,
+      entity: 'project',
+      entityId: projectId,
+      meta: { website: website !== null },
+    });
+    return toDetail(row);
   });
 }

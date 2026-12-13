@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  customType,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import type { BusinessHoursDay } from '../../contracts/projects.ts';
 import { createdAt, pk, updatedAt } from '../../db/schema/columns.ts';
 import { users } from '../auth/schema.ts';
@@ -16,6 +26,11 @@ export const DEFAULT_BUSINESS_HOURS: BusinessHours = [1, 2, 3, 4, 5, 6, 7].map((
   from: '09:00',
   to: '18:00',
 }));
+
+// R5: Drizzle has no bytea helper in this repo; the icon is read and written as a Buffer.
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => 'bytea',
+});
 
 // A project is one client = the tenant. Its own `id` is the tenant key (policy key 'id' in migration 0002).
 export const projects = pgTable(
@@ -34,6 +49,11 @@ export const projects = pgTable(
     // F12: off skips nextManager and leaves assign_cursor where it is. On again continues from that cursor.
     roundRobin: boolean('round_robin').notNull().default(true),
     color: text('color'),
+    // R5: the client's https origin and its stored icon. List and detail queries never select `favicon`.
+    website: text('website'),
+    favicon: bytea('favicon'),
+    faviconType: text('favicon_type'),
+    faviconAt: timestamp('favicon_at', { withTimezone: true }),
     // Round-robin (F4a S3): the manager who got the last lead. The next lead goes to the active manager after them.
     assignCursor: uuid('assign_cursor').references(() => users.id, { onDelete: 'set null' }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),

@@ -48,6 +48,8 @@ const option = (id: string, name: string): ProjectOption => ({
   industry: null,
   color: '#e70101',
   timezone: 'Asia/Dubai',
+  hasFavicon: false,
+  faviconAt: null,
 });
 const OPTIONS = [option(A, 'Lumière Aesthetics'), option(B, 'Pearl Derma Clinic')];
 const SUPER: ShellMe = { name: 'Admin', role: 'super_admin', projectIds: [] };

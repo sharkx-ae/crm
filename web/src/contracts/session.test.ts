@@ -14,8 +14,8 @@ const sessionOf = (role: Role, stage: 'active' | 'pending_2fa' = 'active') => ({
 });
 
 describe('can()', () => {
-  it('covers the 22 actions', () => {
-    expect(actions).toHaveLength(22);
+  it('covers the 23 actions', () => {
+    expect(actions).toHaveLength(23);
   });
 
   describe.each(actions)('%s', (a) => {
@@ -46,6 +46,7 @@ describe('can()', () => {
     expect(can(sessionOf('manager'), 'user.manage')).toBe(false);
     expect(can(sessionOf('manager'), 'audit.read')).toBe(false);
     expect(can(sessionOf('manager'), 'project.create')).toBe(false);
+    expect(can(sessionOf('manager'), 'project.delete')).toBe(false);
     expect(can(sessionOf('manager'), 'clientuser.manage')).toBe(true);
   });
 

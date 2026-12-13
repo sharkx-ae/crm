@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type {
   InviteInfoResponse,
   InviteRequest,
@@ -365,4 +365,25 @@ export async function acceptInvite(
     expiresAt: out.session.expiresAt.toISOString(),
     maskedEmail: maskEmail(out.user.email),
   };
+}
+
+/**
+ * R5 S2: deletes client users inside the caller's transaction (a client is deleted with its people). Deletes nothing
+ * unless every id is a `client` user, and only those ids. Sessions, trusted devices and auth tokens cascade from
+ * `users`. Returns how many rows went. Runs as the system role, so the caller has already checked can().
+ */
+export async function removeClientUsersTx(tx: Tx, userIds: string[]): Promise<number> {
+  if (userIds.length === 0) return 0;
+  const rows = await tx
+    .select({ id: users.id, role: users.role })
+    .from(users)
+    .where(inArray(users.id, userIds));
+  if (rows.length !== new Set(userIds).size || rows.some((r) => r.role !== 'client')) {
+    throw new AppError('CONFLICT');
+  }
+  const gone = await tx
+    .delete(users)
+    .where(and(inArray(users.id, userIds), eq(users.role, 'client')))
+    .returning({ id: users.id });
+  return gone.length;
 }

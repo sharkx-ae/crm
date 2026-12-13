@@ -66,6 +66,54 @@ async function hubActions() {
 const ok = (data: unknown) => ({ ok: true as const, data });
 
 describe('integration hub', () => {
+  it('names both products on the Meta and Google cards', () => {
+    renderIntl(
+      <ProjectProvider
+        value={{
+          id: P,
+          name: 'Clinic',
+          city: 'Dubai',
+          industry: 'Clinic',
+          color: '#e70101',
+          timezone: 'Asia/Dubai',
+        }}
+      >
+        <ToastProvider>
+          <HubGrid
+            projectId={P}
+            cards={[
+              card('meta', 'connected'),
+              card('google', 'not_connected'),
+              card('tiktok', 'not_connected'),
+            ]}
+            numbers={{ numbers: [], connect: { ready: false, limited: false } }}
+            meta={null}
+            scriptOrigin="https://app.sharkx.test"
+          />
+        </ToastProvider>
+      </ProjectProvider>,
+      { extra: { integrations } },
+    );
+    const meta = screen.getByRole('heading', { name: integrations.platform.meta }).closest('li');
+    const google = screen
+      .getByRole('heading', { name: integrations.platform.google })
+      .closest('li');
+    const tiktok = screen
+      .getByRole('heading', { name: integrations.platform.tiktok })
+      .closest('li');
+    if (!meta || !google || !tiktok) throw new Error('missing card');
+    expect(within(meta).getByText(integrations.hub.covers.facebook)).toBeTruthy();
+    expect(within(meta).getByText(integrations.hub.covers.instagram)).toBeTruthy();
+    expect(within(meta).getByText(integrations.hub.covers.meta)).toBeTruthy();
+    expect(meta.innerHTML).toContain('M9.101 23.691');
+    expect(meta.innerHTML).toContain('M7.0301.084');
+    expect(within(google).getByText(integrations.hub.covers.googleAds)).toBeTruthy();
+    expect(within(google).getByText(integrations.hub.covers.youtube)).toBeTruthy();
+    expect(within(google).getByText(integrations.hub.covers.google)).toBeTruthy();
+    expect(google.innerHTML).toContain('M23.498 6.186');
+    expect(within(tiktok).queryByText(integrations.hub.covers.label)).toBeNull();
+  });
+
   it('says Reconnect when a connector is broken or needs attention', () => {
     renderIntl(
       <ProjectProvider

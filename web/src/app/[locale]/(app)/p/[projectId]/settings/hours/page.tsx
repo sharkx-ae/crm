@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import { HoursForm } from '../../../../../../../components/settings/hours-form.tsx';
+import { WebsiteForm } from '../../../../../../../components/settings/website-form.tsx';
 import { getProject } from '../../../../../../../lib/data/projects.ts';
 import { guardRoute } from '../../../../../../../lib/nav/guard.ts';
 
@@ -16,10 +17,13 @@ export default async function HoursPage({
   const project = await getProject(projectId);
   if (!project) notFound();
   return (
-    <HoursForm
-      projectId={project.id}
-      timezone={project.timezone}
-      businessHours={project.businessHours}
-    />
+    <div className="flex flex-col gap-4">
+      <WebsiteForm projectId={project.id} website={project.website} />
+      <HoursForm
+        projectId={project.id}
+        timezone={project.timezone}
+        businessHours={project.businessHours}
+      />
+    </div>
   );
 }

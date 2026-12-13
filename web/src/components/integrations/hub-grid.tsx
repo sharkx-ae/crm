@@ -50,6 +50,18 @@ const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {};
 // Connectors the api can take apart (L6, R4). WhatsApp disconnects from the number row, not this list.
 const DISCONNECTABLE: HubPlatform[] = ['meta', 'snapchat', 'google', 'tiktok', 'linkedin'];
 
+// One sign-in, two products named on the card. Marks are the existing platform glyphs.
+const COVERS = {
+  meta: [
+    { mark: 'facebook' as const, label: 'hub.covers.facebook' as const },
+    { mark: 'instagram' as const, label: 'hub.covers.instagram' as const },
+  ],
+  google: [
+    { mark: 'google' as const, label: 'hub.covers.googleAds' as const },
+    { mark: 'youtube' as const, label: 'hub.covers.youtube' as const },
+  ],
+};
+
 // The connectors that work come first, then the ones behind a label; each group keeps ORDER.
 const rank = (platform: HubPlatform) => {
   const i = ORDER.indexOf(platform);
@@ -251,6 +263,32 @@ export function HubGrid({
                     </p>
                   </div>
                 </div>
+                {card.platform === 'meta' || card.platform === 'google' ? (
+                  <div
+                    className="rounded-btn bg-role-hover px-3 py-2"
+                    inert={mask ? true : undefined}
+                  >
+                    <p className="yan-label m-0 text-[11px] text-role-ink-muted">
+                      {t('hub.covers.label')}
+                    </p>
+                    <p className="m-0 mt-2 flex flex-wrap items-center gap-2">
+                      {COVERS[card.platform].map((item, i) => (
+                        <span key={item.mark} className="inline-flex items-center gap-2">
+                          {i > 0 ? (
+                            <span aria-hidden="true" className="text-role-ink-muted">
+                              +
+                            </span>
+                          ) : null}
+                          <SourceMark source={item.mark} />
+                          <span className="text-body text-role-ink">{t(item.label)}</span>
+                        </span>
+                      ))}
+                    </p>
+                    <p className="m-0 mt-2 text-label text-role-ink-muted">
+                      {t(`hub.covers.${card.platform}`)}
+                    </p>
+                  </div>
+                ) : null}
                 <span
                   className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
                   inert={mask ? true : undefined}
