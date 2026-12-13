@@ -43,7 +43,7 @@ function buttonFor(name: string) {
   const heading = screen.getByRole('heading', { name });
   const item = heading.closest('li');
   if (!item) throw new Error(`missing card for ${name}`);
-  // The card's main button; Disconnect (L6) is the other one on a connected Meta card.
+  // The card's main button. Disconnect (L6, R4) is the other one on a connected card.
   const main = within(item)
     .getAllByRole('button')
     .filter((b) => b.textContent !== integrations.disconnect.button);
@@ -500,7 +500,7 @@ describe('TikTok card (F9a)', () => {
       }),
     ]);
     const item = itemOf(integrations.platform.tiktok);
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.change);
+    expect(buttonFor(integrations.platform.tiktok).textContent).toBe(integrations.hub.change);
     expect(within(item).getByText('Lumiere Aesthetics')).toBeTruthy();
   });
 
@@ -515,7 +515,7 @@ describe('TikTok card (F9a)', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const item = itemOf(integrations.platform.tiktok);
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.continue);
+    expect(buttonFor(integrations.platform.tiktok).textContent).toBe(integrations.hub.continue);
     expect(within(item).getByText(integrations.hub.unfinished)).toBeTruthy();
   });
 
@@ -546,7 +546,7 @@ describe('TikTok card (F9a)', () => {
     ]);
     const item = itemOf(integrations.platform.tiktok);
     expect(within(item).getByText(integrations.note.tiktok_access)).toBeTruthy();
-    expect(within(item).getByRole('button').textContent).toBe(integrations.hub.reconnect);
+    expect(buttonFor(integrations.platform.tiktok).textContent).toBe(integrations.hub.reconnect);
   });
 
   it('a note with no words in the catalog is not shown (no raw codes on screen)', () => {

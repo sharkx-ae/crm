@@ -75,8 +75,9 @@ export type LeadAdapter = {
     cfg: ConnectConfig,
   ): Promise<void>;
   /**
-   * L6: take the connection apart (stored tokens and chosen forms out, row back to "not connected"; leads stay).
-   * One transaction, one audit row, idempotent. Meta and Snapchat fill it; the hub route is generic.
+   * L6 / R4: take the connection apart (stored tokens and chosen forms out, row back to "not connected"; leads stay).
+   * One transaction, one audit row, idempotent. Meta, Snapchat, Google, TikTok and LinkedIn fill it. WhatsApp is the
+   * hub branch, because it disconnects one number at a time.
    */
   disconnect?(
     session: ResolvedSession,

@@ -78,9 +78,11 @@ async function actions() {
   };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   window.localStorage.clear();
   refresh.mockClear();
+  const { disconnectIntegration } = await actions();
+  disconnectIntegration.mockReset();
 });
 
 describe('Disconnect button', () => {
@@ -94,17 +96,53 @@ describe('Disconnect button', () => {
     },
   );
 
-  it('is not offered on a Meta card that is not connected, nor on connectors without a disconnect yet', () => {
+  it.each([
+    ['google', 'connected'],
+    ['google', 'needs_attention'],
+    ['google', 'broken'],
+    ['tiktok', 'connected'],
+    ['tiktok', 'needs_attention'],
+    ['tiktok', 'broken'],
+    ['linkedin', 'connected'],
+    ['linkedin', 'needs_attention'],
+    ['linkedin', 'broken'],
+  ] as const)('shows an outlined Disconnect on a %s card that is %s', (platform, status) => {
+    show([card(platform, status)]);
+    const button = disconnectIn(integrations.platform[platform]);
+    expect(button).not.toBeNull();
+    expect(button?.className).not.toContain('bg-spectrum');
+  });
+
+  it('hides Disconnect when nothing is connected, and never shows it for the website form or CSV', () => {
     show([
       card('meta', 'not_connected'),
-      card('google', 'connected'),
+      card('google', 'not_connected'),
+      card('tiktok', 'not_connected'),
+      card('linkedin', 'not_connected'),
+      card('whatsapp', 'connected'),
       card('csv', 'connected'),
+      card('website', 'connected'),
       card('snapchat', 'connected'),
     ]);
     expect(disconnectIn(meta)).toBeNull();
     expect(disconnectIn(integrations.platform.google)).toBeNull();
+    expect(disconnectIn(integrations.platform.tiktok)).toBeNull();
+    expect(disconnectIn(integrations.platform.linkedin)).toBeNull();
+    expect(disconnectIn(integrations.platform.whatsapp)).toBeNull();
     expect(disconnectIn(integrations.platform.csv)).toBeNull();
+    expect(disconnectIn(integrations.platform.website)).toBeNull();
     expect(disconnectIn(integrations.platform.snapchat)).not.toBeNull();
+  });
+
+  it('shows Disconnect when Connect is disabled but the card is connected', () => {
+    show([{ ...card('google', 'connected'), connectEnabled: false }]);
+    expect(disconnectIn(integrations.platform.google)).not.toBeNull();
+  });
+
+  it('shows Disconnect on a Google card whose setup was left unfinished', async () => {
+    window.localStorage.setItem(`sharkx:connect-pending:${P}:google`, String(Date.now()));
+    show([card('google', 'not_connected')]);
+    await waitFor(() => expect(disconnectIn(integrations.platform.google)).not.toBeNull());
   });
 
   it('shows on a card whose setup was not finished, next to Continue', async () => {
@@ -131,6 +169,27 @@ describe('the confirm dialog', () => {
     fireEvent.click(disconnectIn(meta) as HTMLElement);
     return screen.findByRole('dialog');
   };
+
+  it.each(['google', 'tiktok', 'linkedin'] as const)(
+    'confirms %s once, with no number id, and that platform’s words',
+    async (platform) => {
+      const { disconnectIntegration } = await actions();
+      disconnectIntegration.mockReset();
+      disconnectIntegration.mockResolvedValue({ ok: true });
+      show([card(platform, 'connected')]);
+      fireEvent.click(disconnectIn(integrations.platform[platform]) as HTMLElement);
+      const dialog = await screen.findByRole('dialog');
+      const words = integrations.disconnect.byPlatform[platform];
+      expect(within(dialog).getByText(words.removes)).toBeTruthy();
+      expect(within(dialog).getByText(words.stays)).toBeTruthy();
+      expect(within(dialog).getByText(words.after)).toBeTruthy();
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: integrations.disconnect.confirm }),
+      );
+      await waitFor(() => expect(disconnectIntegration).toHaveBeenCalledTimes(1));
+      expect(disconnectIntegration).toHaveBeenCalledWith({ projectId: P, platform });
+    },
+  );
 
   it('says what is removed, what stays, and that the client can connect again', async () => {
     const dialog = await open();

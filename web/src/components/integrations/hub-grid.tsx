@@ -47,8 +47,8 @@ const ORDER: HubPlatform[] = [
 // (the website form and the CSV import) work.
 const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {};
 
-// Connectors the api can take apart (L6). Google, TikTok and LinkedIn join this list in R4 S5.
-const DISCONNECTABLE: HubPlatform[] = ['meta', 'snapchat'];
+// Connectors the api can take apart (L6, R4). WhatsApp disconnects from the number row, not this list.
+const DISCONNECTABLE: HubPlatform[] = ['meta', 'snapchat', 'google', 'tiktok', 'linkedin'];
 
 // The connectors that work come first, then the ones behind a label; each group keeps ORDER.
 const rank = (platform: HubPlatform) => {
