@@ -46,8 +46,8 @@ export const keyRowId = (key: string): string => `${KEY_PREFIX}${sha256(key)}`;
  * key holder can never claim an id that belongs to a Meta form (or the other way round).
  */
 export const googleFormId = (id: string): string => `google:${id}`;
-const KEY_REF = 'webhook-key';
-const OAUTH_REF = 'oauth';
+export const KEY_REF = 'webhook-key';
+export const OAUTH_REF = 'oauth';
 /** Short-lived access token cached by the conversion sender; cleared on reconnect. */
 const ACCESS_REF = 'oauth_access';
 
