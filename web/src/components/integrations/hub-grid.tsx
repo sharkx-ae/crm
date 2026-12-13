@@ -47,7 +47,7 @@ const ORDER: HubPlatform[] = [
 // (the website form and the CSV import) work.
 const MASK: Partial<Record<HubPlatform, 'development' | 'soon'>> = {};
 
-// Connectors the api can take apart (L6). Google and TikTok join this list when their adapters get a `disconnect`.
+// Connectors the api can take apart (L6). Google, TikTok and LinkedIn join this list in R4 S5.
 const DISCONNECTABLE: HubPlatform[] = ['meta', 'snapchat'];
 
 // The connectors that work come first, then the ones behind a label; each group keeps ORDER.
@@ -131,6 +131,11 @@ export function HubGrid({
   const opener = useRef<HTMLElement | null>(null);
   const [starting, setStarting] = useState<HubPlatform | null>(null);
   const [disconnecting, setDisconnecting] = useState<HubPlatform | null>(null);
+  const [waNumber, setWaNumber] = useState<{
+    id: string;
+    label: string | null;
+    last4: string;
+  } | null>(null);
   // Where focus goes when the confirm dialog closes: the Disconnect button, or after a success the card's main button.
   const disconnectOpener = useRef<HTMLElement | null>(null);
   const shownError = useRef<string | null>(null);
@@ -309,6 +314,16 @@ export function HubGrid({
                       numbers={numbers.numbers}
                       timeZone={timezone}
                       onReconnect={card.connectEnabled ? () => begin('whatsapp') : undefined}
+                      onDisconnect={(n, opener) => {
+                        disconnectOpener.current = opener;
+                        const digits = n.phoneE164.replace(/\D/g, '');
+                        setWaNumber({
+                          id: n.id,
+                          label: n.label,
+                          last4: digits.slice(-4),
+                        });
+                        setDisconnecting('whatsapp');
+                      }}
                     />
                   </div>
                 ) : null}
@@ -320,6 +335,7 @@ export function HubGrid({
                       disabled={starting !== null}
                       onClick={(e) => {
                         disconnectOpener.current = e.currentTarget;
+                        setWaNumber(null);
                         setDisconnecting(card.platform);
                       }}
                     >
@@ -350,7 +366,13 @@ export function HubGrid({
           projectId={projectId}
           platform={disconnecting}
           returnFocusTo={disconnectOpener}
-          onClose={() => setDisconnecting(null)}
+          numberId={waNumber?.id}
+          label={waNumber?.label}
+          last4={waNumber?.last4}
+          onClose={() => {
+            setWaNumber(null);
+            setDisconnecting(null);
+          }}
           onDisconnected={() => {
             // The Disconnect button leaves the card now, so focus moves to the card's main button (Connect).
             disconnectOpener.current = document.querySelector<HTMLElement>(
@@ -358,6 +380,7 @@ export function HubGrid({
             );
             writePending(projectId, disconnecting, false);
             setPending(readPending(projectId));
+            setWaNumber(null);
             setDisconnecting(null);
             router.refresh();
           }}

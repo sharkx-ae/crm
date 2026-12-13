@@ -259,6 +259,16 @@ export async function subscribeApp(c: GraphConfig, token: string, wabaId: string
   if (!out.success) throw new GraphError('rejected', { status: 200 });
 }
 
+/**
+ * `DELETE /<waba>/subscribed_apps` (Unsubscribe from a WABA, checked 2026-12-13). The token says which app.
+ * A `success: false` answer is a failure. The caller treats a failure as a warning.
+ */
+export async function unsubscribeApp(c: GraphConfig, token: string, wabaId: string): Promise<void> {
+  const url = withToken(c, token, `${encodeURIComponent(wabaId)}/subscribed_apps`);
+  const out = await call(successResponse, url, { method: 'DELETE', headers: bearer(token) });
+  if (!out.success) throw new GraphError('rejected', { status: 200 });
+}
+
 // ---- 5. Coexistence history sync request (F3b) --------------------------------------------------------------------------
 
 const smbSyncResponse = z.object({ request_id: z.string().optional() });

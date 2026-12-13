@@ -160,6 +160,12 @@ export async function processWhatsappPayload(
           bump('unknown_number');
           break;
         }
+        // R4: a number disconnected in the CRM keeps its chats, and a later delivery is closed unrouted.
+        // Only this reason. A sibling number in the same payload is still recorded.
+        if (number.healthReason === 'disconnected_by_user') {
+          errors.add('unrouted');
+          break;
+        }
         if (change.field === 'messages') {
           await messages(number, parseMessagesChange(change.value, ctx), 'messages', 'customer');
         } else if (change.field === 'smb_message_echoes') {

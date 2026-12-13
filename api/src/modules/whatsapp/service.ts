@@ -1,6 +1,8 @@
-import { and, asc, eq, or } from 'drizzle-orm';
+import { and, asc, eq, ne, or } from 'drizzle-orm';
+import type { HealthState } from '../../contracts/common.ts';
 import {
   type WaConnectRequest,
+  type WaHealthReason,
   type WaNumber,
   type WaNumbersResponse,
   waHealthReason,
@@ -13,7 +15,11 @@ import { enqueue as defaultEnqueue } from '../../lib/queue/index.ts';
 import { emitChange, withSystem, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
+import type { AdapterLog } from '../integrations/_shared/adapter.ts';
+import type { ConnectConfig } from '../integrations/connect/config.ts';
+import { getToken } from '../integrations/connect/store.ts';
 import { integrations, integrationTokens } from '../integrations/hub/schema.ts';
+import { assertCan } from '../leads/access.ts';
 import { projects } from '../projects/schema.ts';
 import {
   debugToken,
@@ -22,7 +28,9 @@ import {
   type GraphPhoneNumber,
   listPhoneNumbers,
   subscribeApp,
+  unsubscribeApp,
 } from './graph.ts';
+import { healthNote } from './health.ts';
 import { toE164 } from './phone.ts';
 import { waNumbers } from './schema.ts';
 
@@ -355,4 +363,165 @@ export async function listWaNumbers(
     numbers: rows.map(toWaNumber),
     connect: { ready: Boolean(cfg.meta && cfg.ring), limited: cfg.meta?.limited ?? false },
   };
+}
+
+// Worst first, among numbers that are still attached. `not_connected` is not in this set: a disconnected sibling
+// must not drag a live number down to Not connected.
+const LIVE_RANK: Record<Exclude<HealthState, 'not_connected'>, number> = {
+  broken: 0,
+  needs_attention: 1,
+  connected: 2,
+};
+
+/**
+ * Disconnects one number. The row, its chats and its messages stay. The WABA token is removed, and the app is
+ * unsubscribed, only when no other number on that WABA is still attached. The hub has also checked
+ * `can('integration.manage')`. A second call on an already disconnected number is ok and writes one audit row.
+ */
+export async function disconnectWhatsAppNumber(
+  session: ResolvedSession,
+  projectId: string,
+  numberId: string,
+  cfg: ConnectConfig,
+  log: AdapterLog,
+): Promise<{ pages: number; forms: number; numbers: number }> {
+  assertCan(session, 'integration.manage', projectId);
+  const now = new Date();
+  const pending = await withSystem(projectId, async (tx) => {
+    const [integration] = await tx
+      .select()
+      .from(integrations)
+      .where(and(eq(integrations.projectId, projectId), eq(integrations.platform, 'whatsapp')))
+      .for('update')
+      .limit(1);
+    const [number] = await tx
+      .select()
+      .from(waNumbers)
+      .where(and(eq(waNumbers.projectId, projectId), eq(waNumbers.id, numberId)))
+      .for('update')
+      .limit(1);
+    if (!number) return { missing: true as const };
+    if (number.health === 'not_connected') {
+      await audit(tx, {
+        actor: actorOf(session),
+        action: 'integration.disconnected',
+        projectId,
+        entity: 'integration',
+        ...(integration ? { entityId: integration.id } : {}),
+        meta: { platform: 'whatsapp', numberId, numbers: 0 },
+      });
+      return {
+        missing: false as const,
+        numbers: 0,
+        token: null as string | null,
+        removed: false,
+        wabaId: null as string | null,
+      };
+    }
+    await tx
+      .update(waNumbers)
+      .set({
+        health: 'not_connected',
+        healthReason: 'disconnected_by_user',
+        healthAt: now,
+        syncState: 'none',
+        syncContactsAt: null,
+        syncHistoryAt: null,
+        syncAttemptAt: null,
+        syncLastChunkAt: null,
+      })
+      .where(eq(waNumbers.id, number.id));
+    const live = await tx
+      .select({
+        health: waNumbers.health,
+        reason: waNumbers.healthReason,
+        wabaId: waNumbers.wabaId,
+      })
+      .from(waNumbers)
+      .where(and(eq(waNumbers.projectId, projectId), ne(waNumbers.health, 'not_connected')));
+    let token: string | null = null;
+    let removed = false;
+    if (!live.some((n) => n.wabaId === number.wabaId) && integration) {
+      if (cfg.ring) {
+        try {
+          const tok = await getToken(tx, cfg.ring, {
+            projectId,
+            integrationId: integration.id,
+            accountRef: number.wabaId,
+          });
+          token = tok?.value ?? null;
+        } catch {
+          token = null;
+        }
+      }
+      const deleted = await tx
+        .delete(integrationTokens)
+        .where(
+          and(
+            eq(integrationTokens.integrationId, integration.id),
+            eq(integrationTokens.accountRef, number.wabaId),
+          ),
+        )
+        .returning({ id: integrationTokens.id });
+      removed = deleted.length > 0;
+    }
+    if (integration) {
+      if (live.length === 0) {
+        await tx
+          .update(integrations)
+          .set({ status: 'not_connected', accountLabel: null, note: null, updatedAt: now })
+          .where(eq(integrations.id, integration.id));
+      } else {
+        let status: Exclude<HealthState, 'not_connected'> = 'connected';
+        let reason: string | null = null;
+        for (const n of live) {
+          if (n.health === 'not_connected') continue;
+          if (LIVE_RANK[n.health] < LIVE_RANK[status]) {
+            status = n.health;
+            reason = n.reason;
+          }
+        }
+        const note =
+          status === 'connected' || !reason ? null : healthNote(reason as WaHealthReason);
+        await tx
+          .update(integrations)
+          .set({ status, note, updatedAt: now })
+          .where(eq(integrations.id, integration.id));
+      }
+      await emitChange(tx, 'health', projectId, integration.id);
+    }
+    await audit(tx, {
+      actor: actorOf(session),
+      action: 'integration.disconnected',
+      projectId,
+      entity: 'integration',
+      ...(integration ? { entityId: integration.id } : {}),
+      meta: { platform: 'whatsapp', numberId, numbers: 1 },
+    });
+    return { missing: false as const, numbers: 1, token, removed, wabaId: number.wabaId };
+  });
+  if (pending.missing) throw new AppError('NOT_FOUND');
+  if (pending.removed) {
+    const meta = cfg.meta;
+    if (pending.token && pending.wabaId && meta) {
+      try {
+        await unsubscribeApp(
+          { appId: meta.appId, appSecret: meta.appSecret, graphVersion: meta.graphVersion },
+          pending.token,
+          pending.wabaId,
+        );
+      } catch {
+        log.warn(
+          { route: 'whatsapp.disconnect', reason: 'unsubscribe_failed' },
+          'whatsapp unsubscribe failed',
+        );
+      }
+    } else {
+      log.warn(
+        { route: 'whatsapp.disconnect', reason: 'unsubscribe_failed' },
+        'whatsapp unsubscribe failed',
+      );
+    }
+  }
+  return { pages: 0, forms: 0, numbers: pending.numbers };
 }

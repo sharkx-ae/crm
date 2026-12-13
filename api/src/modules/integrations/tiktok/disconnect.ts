@@ -58,7 +58,13 @@ export async function tiktokDisconnect(
   const app = cfg.tiktok;
 
   if (advertiserId) {
-    if (!app || !secret) unavailable(log);
+    if (!app || !secret) {
+      log.warn(
+        { route: 'tiktok.disconnect', reason: 'tiktok_unavailable' },
+        'tiktok unsubscribe failed',
+      );
+      throw new AppError('INTEGRATION_ERROR', { details: { reason: 'tiktok_unavailable' } });
+    }
     const callback = `${cfg.apiUrl}/webhooks/tiktok`;
     try {
       const subs = await listLeadSubscriptions(app, secret.token);

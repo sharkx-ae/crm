@@ -18,6 +18,9 @@ export function DisconnectDialog({
   returnFocusTo,
   onClose,
   onDisconnected,
+  numberId,
+  label,
+  last4,
 }: {
   projectId: string;
   platform: HubPlatform;
@@ -25,6 +28,10 @@ export function DisconnectDialog({
   onClose: () => void;
   /** The api answered ok: the card must now say Not connected and forget its unfinished marker. */
   onDisconnected: () => void;
+  /** Set for one WhatsApp number. Absent for a whole-card disconnect. */
+  numberId?: string;
+  label?: string | null;
+  last4?: string;
 }) {
   const t = useTranslations('integrations');
   const toastError = useIntegrationError();
@@ -37,7 +44,11 @@ export function DisconnectDialog({
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
-    void disconnectIntegration({ projectId, platform }).then((res) => {
+    void disconnectIntegration({
+      projectId,
+      platform,
+      ...(numberId ? { numberId } : {}),
+    }).then((res) => {
       sending.current = false;
       setBusy(false);
       if (!res.ok) {
@@ -49,6 +60,15 @@ export function DisconnectDialog({
     });
   };
 
+  const copy = (part: 'removes' | 'stays' | 'after') => {
+    const key = `disconnect.byPlatform.${platform}.${part}`;
+    return t.has(key) ? t(key) : t(`disconnect.${part}`);
+  };
+  const title =
+    last4 !== undefined
+      ? t('disconnect.numberTitle', { label: label?.trim() || last4, last4 })
+      : t('disconnect.title', { platform: t(`platform.${platform}`) });
+
   return (
     <Modal
       open
@@ -58,7 +78,7 @@ export function DisconnectDialog({
       onEscapeKeyDown={(e) => {
         if (busy) e.preventDefault();
       }}
-      title={t('disconnect.title', { platform: t(`platform.${platform}`) })}
+      title={title}
       returnFocusTo={returnFocusTo}
       footer={
         <>
@@ -74,14 +94,14 @@ export function DisconnectDialog({
       <dl className="m-0 flex flex-col gap-3 text-body">
         <div>
           <dt className="font-label text-role-ink">{t('disconnect.removesTitle')}</dt>
-          <dd className="m-0 text-role-ink-muted">{t('disconnect.removes')}</dd>
+          <dd className="m-0 text-role-ink-muted">{copy('removes')}</dd>
         </div>
         <div>
           <dt className="font-label text-role-ink">{t('disconnect.staysTitle')}</dt>
-          <dd className="m-0 text-role-ink-muted">{t('disconnect.stays')}</dd>
+          <dd className="m-0 text-role-ink-muted">{copy('stays')}</dd>
         </div>
       </dl>
-      <p className="text-role-ink-muted">{t('disconnect.after')}</p>
+      <p className="text-role-ink-muted">{copy('after')}</p>
     </Modal>
   );
 }

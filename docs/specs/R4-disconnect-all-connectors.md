@@ -131,6 +131,10 @@ Token revoke exists and is best effort, after unsubscribe has succeeded. `POST h
 
 **Person story:** As someone who manages a client, I can disconnect one WhatsApp number. Its chats stay. New messages for it are not recorded. The client's other numbers keep working.
 
+**Platform calls (confirmed 2026-12-13):** `DELETE https://graph.facebook.com/<API_VERSION>/<WABA_ID>/subscribed_apps` is documented (Managing webhooks, "Unsubscribe from a WABA", updated 2026-06-30). The token identifies the app. Success is `{ "success": true }`. It runs best-effort after the commit, and only when this call removed that WABA's token. A failure is `log.warn({ route: 'whatsapp.disconnect', reason: 'unsubscribe_failed' })` with no token and no id.
+
+`POST https://graph.facebook.com/<API_VERSION>/<PHONE_NUMBER_ID>/deregister` is documented (Register a business phone number; Graph API v27.0) and those pages say it cannot deregister a number that is in use with both Cloud API and the WhatsApp Business app. This CRM connects coexistence numbers only, so deregister is not called. The dialog's After line is the offboarding path those pages describe: WhatsApp Business, Settings, Account, Business Platform.
+
 **Screens:** each row in `web/src/components/integrations/wa-number-list.tsx` gets a **Disconnect** button for a number whose `health` is not `not_connected`. Outlined, small, not the red primary. The card itself has no Disconnect button. The confirm dialog names the number's label and the last four digits of `phoneE164` only:
 
 - Removes: new messages from this number arriving here, and the history sync.

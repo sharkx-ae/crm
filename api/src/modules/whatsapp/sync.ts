@@ -65,6 +65,8 @@ export async function requestHistorySync(
     return n ?? null;
   });
   if (!row) return 'missing';
+  // R4: clearing the sync markers must not start history again for a number the person disconnected.
+  if (row.healthReason === 'disconnected_by_user') return 'skipped';
   if ((row.syncState !== 'none' && row.syncState !== 'syncing') || row.syncHistoryAt) {
     return 'skipped';
   }
@@ -348,6 +350,8 @@ export async function watchSyncs(
         .for('update')
         .limit(1);
       if (!row) return null;
+      // R4: a disconnected number stays quiet even when a sibling keeps the WABA token.
+      if (row.healthReason === 'disconnected_by_user') return null;
       const [token] = await tx
         .select({ id: integrationTokens.id })
         .from(integrationTokens)

@@ -16,6 +16,7 @@ import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
 import { assertCan } from '../../leads/index.ts';
 import { projects } from '../../projects/schema.ts';
+import { disconnectWhatsAppNumber } from '../../whatsapp/service.ts';
 import type { AdapterLog, Configured, LeadAdapter } from '../_shared/adapter.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { startCsv } from '../csv/service.ts';
@@ -222,8 +223,17 @@ export async function disconnect(
   platform: HubPlatform,
   cfg: ConnectConfig,
   log: AdapterLog,
-): Promise<{ ok: true; pages: number; forms: number }> {
+  numberId?: string,
+): Promise<{ ok: true; pages: number; forms: number; numbers?: number }> {
   assertCan(session, 'integration.manage', projectId);
+  if (numberId && platform !== 'whatsapp') {
+    throw new AppError('VALIDATION', { details: { reason: 'number_id' } });
+  }
+  if (platform === 'whatsapp') {
+    if (!numberId) throw new AppError('VALIDATION', { details: { reason: 'number_id' } });
+    const counts = await disconnectWhatsAppNumber(session, projectId, numberId, cfg, log);
+    return { ok: true, ...counts };
+  }
   const run = adapterByPlatform.get(platform)?.disconnect;
   if (!run) throw new AppError('VALIDATION', { details: { reason: 'no_disconnect' } });
   const counts = await run(session, projectId, cfg, log);
