@@ -57,13 +57,6 @@ const rank = (platform: HubPlatform) => {
 };
 
 /**
- * "Test mode": the connector works end to end on test data but is not live with the platform yet. It is the same
- * signal as the Fixture-verified chip (`release: 'fixture'`, set per platform in the api adapter registry), minus the
- * cards behind a mask. Flipping a platform to `live` there removes the ribbon; nothing here changes.
- */
-const inTestMode = (card: HubCard) => card.release === 'fixture' && !MASK[card.platform];
-
-/**
  * A Meta, Google or TikTok sign-in that came back but whose setup was not finished (Page, forms or fields still to do).
  * It is remembered in this browser, per client, until the wizard reaches Done, and the card then offers Continue.
  * Coming back from the sign-in opens the wizard at its second step by itself (the person has just asked for it). Opening
@@ -220,7 +213,6 @@ export function HubGrid({
           // The note explains a Connect that is off, so it belongs to a card that is not connected yet.
           const mask = MASK[card.platform];
           const explain = awaiting && card.status === 'not_connected' && !mask;
-          const testMode = inTestMode(card);
           const unfinished = pending.includes(card.platform) && !mask;
           // Connect and Continue are the red buttons; everything else on a card is the outlined one.
           const red = unfinished || card.status === 'not_connected';
@@ -248,11 +240,7 @@ export function HubGrid({
                     </span>
                   </span>
                 ) : null}
-                {/* The top end corner is kept free on every card, so the ribbon never meets the title. */}
-                <div
-                  className="flex min-w-0 items-center gap-3 pe-20"
-                  inert={mask ? true : undefined}
-                >
+                <div className="flex min-w-0 items-center gap-3" inert={mask ? true : undefined}>
                   <SourceMark source={card.platform} size={44} />
                   <div className="min-w-0">
                     <h2 className="truncate font-heading text-section text-role-ink">
@@ -263,16 +251,6 @@ export function HubGrid({
                     </p>
                   </div>
                 </div>
-                {testMode ? (
-                  <span
-                    data-testid="test-mode-ribbon"
-                    className="pointer-events-none absolute end-0 top-0 z-10 size-36 overflow-hidden"
-                  >
-                    <span className="absolute -end-[39px] top-[25px] h-[22px] w-[150px] rotate-45 whitespace-nowrap bg-yan-indigo text-center font-label text-[11px] leading-[22px] text-white uppercase tracking-[0.06em] rtl:-rotate-45 rtl:tracking-normal">
-                      {t('hub.testMode')}
-                    </span>
-                  </span>
-                ) : null}
                 <span
                   className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
                   inert={mask ? true : undefined}
