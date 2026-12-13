@@ -9,12 +9,18 @@ import {
   projectFaviconResponse,
   projectOptionsResponse,
   projectsHomeResponse,
+  updateProjectDetailsRequest,
   updateProjectSettingsRequest,
   updateProjectWebsiteRequest,
 } from '../../contracts/projects.ts';
 import type { ApiEnv } from '../../lib/env.ts';
 import { defineRoute } from '../../lib/http/route.ts';
-import { createProject, updateProjectSettings, updateProjectWebsite } from './create.ts';
+import {
+  createProject,
+  updateProjectDetails,
+  updateProjectSettings,
+  updateProjectWebsite,
+} from './create.ts';
 import { deleteProject } from './delete.ts';
 import { projectsHome } from './home.ts';
 import { getProjectDetail, getProjectFavicon, listProjectOptions } from './service.ts';
@@ -91,6 +97,22 @@ export const projectRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { 
       audit: 'one',
     },
     async ({ params, body, session }) => updateProjectSettings(session, params.id, body),
+  );
+
+  // Edit a client's name, city and industry (staff).
+  defineRoute(
+    app,
+    {
+      method: 'PATCH',
+      url: '/projects/:id/details',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      body: updateProjectDetailsRequest,
+      action: ({ body }) => ({ action: 'project.update', projectId: body.projectId }),
+      response: projectDetail,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => updateProjectDetails(session, params.id, body),
   );
 
   // R5: set, change or clear the client's website (staff). Waits for the icon read, at most 4 seconds.

@@ -16,7 +16,7 @@ import { Skeleton } from './skeleton.tsx';
 
 describe('Icon', () => {
   it('has the mockup set plus the sort arrows and the navigation and theme glyphs (sun, moon), every one drawable', () => {
-    expect(ICON_NAMES).toHaveLength(57);
+    expect(ICON_NAMES).toHaveLength(58);
     for (const name of ICON_NAMES) {
       const { container, unmount } = renderIntl(<Icon name={name} />);
       expect(container.querySelector('svg')?.childElementCount, name).toBeGreaterThan(0);

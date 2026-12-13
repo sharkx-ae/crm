@@ -15,6 +15,7 @@ import { Icon } from '../ui/icons.tsx';
 import { Pagination } from '../ui/pagination.tsx';
 import { SortTh, Table, Td, Th } from '../ui/table.tsx';
 import { DeleteClient } from './delete-client.tsx';
+import { EditClient } from './edit-client.tsx';
 
 const DOT: Record<HealthState, DotState> = {
   connected: 'ok',
@@ -53,10 +54,13 @@ const sortValue = ({ row }: ClientRowItem, key: SortKey): string | number => {
 export function ClientsTable({
   items,
   canDelete = false,
+  canEdit = false,
 }: {
   items: ClientRowItem[];
   /** Super admin only (`project.delete`): shows the trash button in the last cell. */
   canDelete?: boolean;
+  /** Staff (`project.update`): the pencil button that edits name, city and industry. */
+  canEdit?: boolean;
 }) {
   const t = useTranslations('projects.home');
   const tUi = useTranslations('ui');
@@ -132,6 +136,14 @@ export function ClientsTable({
                 </Td>
                 <Td num>
                   <span className="inline-flex items-center gap-2">
+                    {canEdit ? (
+                      <EditClient
+                        projectId={r.id}
+                        name={r.name}
+                        city={r.city}
+                        industry={r.industry}
+                      />
+                    ) : null}
                     {canDelete ? <DeleteClient projectId={r.id} name={r.name} /> : null}
                     <Icon
                       name="right"

@@ -213,6 +213,24 @@ describe('client of A, every route', () => {
     expect(rows.rows.every((r) => r.website === null)).toBe(true);
   });
 
+  it('edit details: 403 on A, 404 on B, and B is unchanged', async () => {
+    const body = (id: string) => ({ projectId: id, name: 'Renamed', city: 'Dubai', industry: 'x' });
+    await expectForbidden(
+      'PATCH /projects/:id/details',
+      'PATCH',
+      `/projects/${w.a.projectId}/details`,
+      body(w.a.projectId),
+    );
+    await expectHidden(
+      'PATCH /projects/:id/details',
+      'PATCH',
+      `/projects/${w.b.projectId}/details`,
+      body(w.b.projectId),
+    );
+    const rows = await db.query("select count(*)::int n from projects where name = 'Renamed'");
+    expect(rows.rows[0].n).toBe(0);
+  });
+
   it('users: 403 on A, 404 on B, and a user id of B reveals nothing', async () => {
     await expectForbidden('GET /users', 'GET', `/users?kind=client&projectId=${w.a.projectId}`);
     await expectHidden('GET /users', 'GET', `/users?kind=client&projectId=${w.b.projectId}`);

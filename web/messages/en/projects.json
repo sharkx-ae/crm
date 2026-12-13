@@ -101,5 +101,15 @@
     "confirm": "Delete client",
     "working": "Deleting...",
     "done": "{name} deleted"
+  },
+  "edit": {
+    "button": "Edit {name}",
+    "title": "Edit {name}",
+    "description": "Change how this client is described. The website, time zone and hours are saved in its settings.",
+    "save": "Save changes",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "saved": "{name} updated",
+    "conflict": "Another client already has this name."
   }
 }

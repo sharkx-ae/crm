@@ -4,6 +4,7 @@ export {
   createProject,
   DEFAULT_STAGES,
   nameFromEmail,
+  updateProjectDetails,
   updateProjectSettings,
   updateProjectWebsite,
 } from './create.ts';
