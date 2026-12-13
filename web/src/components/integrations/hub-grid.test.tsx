@@ -166,6 +166,16 @@ describe('hub card buttons and unfinished connects', () => {
     expect(red(integrations.platform.website)).toBe(false);
   });
 
+  it('a short card stays its own height beside a taller one', () => {
+    show();
+    const item = screen.getByRole('heading', { name: integrations.platform.google }).closest('li');
+    if (!item) throw new Error('missing card');
+    const list = item.parentElement;
+    expect(list?.className).toContain('items-start');
+    expect(list?.className).toContain('desk:grid-cols-2');
+    expect(item.firstElementChild?.className.split(/\s+/)).not.toContain('h-full');
+  });
+
   it('shows health chips, and no Fixture-verified chip or Test mode ribbon', () => {
     show();
     expect(screen.queryByText(integrations.release.fixture)).toBeNull();
