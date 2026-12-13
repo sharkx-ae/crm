@@ -207,7 +207,7 @@ export function HubGrid({
 
   return (
     <>
-      <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 desk:grid-cols-2">
+      <ul className="m-0 grid list-none grid-cols-1 items-start gap-4 p-0 desk:grid-cols-2">
         {ordered.map((card, index) => {
           const awaiting = card.reasonKey === 'awaiting';
           // The note explains a Connect that is off, so it belongs to a card that is not connected yet.
@@ -232,7 +232,7 @@ export function HubGrid({
                       : t('hub.reconnect');
           return (
             <li key={card.platform}>
-              <Card className="relative flex h-full flex-col gap-4 overflow-hidden">
+              <Card className="relative flex flex-col gap-4 overflow-hidden">
                 {mask ? (
                   <span className="absolute inset-0 z-20 grid place-items-center rounded-card bg-role-panel/60">
                     <span className="font-heading text-section text-role-ink">
