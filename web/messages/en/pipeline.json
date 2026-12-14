@@ -28,7 +28,7 @@
     "moveLabel": "Move its leads to",
     "confirmDelete": "Delete stage",
     "last": "Keep at least one stage.",
-    "cap": "This client already has the maximum of 20 stages.",
+    "cap": "This client project already has the maximum of 20 stages.",
     "taken": "A stage with this name already exists."
   }
 }

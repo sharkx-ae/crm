@@ -33,7 +33,7 @@
     "noCampaign": "Lead",
     "phone": "Phone",
     "email": "Email",
-    "client": "Client",
+    "client": "Client project",
     "mark": "Marked {to} by {name}",
     "markReason": "Marked {to} ({reason}) by {name}",
     "someone": "someone"

@@ -34,34 +34,40 @@ test('clients home: KPI strip, one row per client, search, row opens the client'
   await signIn(page, 'admin@example.test');
   await expect(page).toHaveURL(/\/clients$/);
   await expect(page.getByText('Connections to fix')).toBeVisible();
-  const table = page.getByRole('table', { name: 'Clients' });
+  const table = page.getByRole('table', { name: 'Client projects' });
   await expect(table.getByRole('link', { name: 'Open Lumière Aesthetics' })).toBeVisible();
   await expect(table.getByRole('link', { name: 'Open Pearl Derma Clinic' })).toBeVisible();
 
-  await page.getByPlaceholder('Find a client').fill('pearl');
+  await page.getByPlaceholder('Find a client project').fill('pearl');
   await expect(page).toHaveURL(/\?q=pearl$/);
   await expect(table.getByRole('link', { name: 'Open Lumière Aesthetics' })).toHaveCount(0);
-  await page.getByPlaceholder('Find a client').fill('nothing like this');
-  await expect(page.getByText('No client matches')).toBeVisible();
+  await page.getByPlaceholder('Find a client project').fill('nothing like this');
+  await expect(page.getByText('No client project matches')).toBeVisible();
 
-  await page.getByPlaceholder('Find a client').fill('');
+  await page.getByPlaceholder('Find a client project').fill('');
   await page.getByRole('link', { name: 'Open Lumière Aesthetics' }).click();
   await expect(page).toHaveURL(new RegExp(`/p/${lumiere}/overview$`));
 });
 
-test('add client: the mockup four fields, and the button waits for them', async ({ page }) => {
+test('add client: name, city and industry are enough; a bad email stays disabled', async ({
+  page,
+}) => {
   await signIn(page, 'admin@example.test');
-  await page.getByRole('button', { name: 'Add client' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a client' });
-  await expect(dialog.getByLabel('Client name')).toBeFocused();
+  await page.getByRole('button', { name: 'New client project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New client project' });
+  await expect(dialog.getByLabel('Client project name')).toBeFocused();
   await expect(dialog.getByLabel('City')).toBeVisible();
   await expect(dialog.getByLabel('Industry')).toBeVisible();
-  await expect(dialog.getByLabel('Email')).toBeVisible();
-  const create = dialog.getByRole('button', { name: 'Create client' });
+  const email = dialog.getByLabel("First client user's email (optional)");
+  await expect(email).toBeVisible();
+  const create = dialog.getByRole('button', { name: 'Create project' });
   await expect(create).toBeDisabled();
-  await dialog.getByLabel('Client name').fill('Marina Dental');
+  await dialog.getByLabel('Client project name').fill('Marina Dental');
   await dialog.getByLabel('Industry').fill('Dental clinic');
-  await dialog.getByLabel('Email').fill('owner@marina.test');
+  await expect(create).toBeEnabled();
+  await email.fill('abc');
+  await expect(create).toBeDisabled();
+  await email.fill('owner@marina.test');
   await expect(create).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -70,10 +76,10 @@ test('add client: the mockup four fields, and the button waits for them', async 
 test('a manager has no Add client and no Team item', async ({ page }) => {
   await signIn(page, 'manager-fr@example.test');
   await page.goto('/clients');
-  await expect(page.getByRole('table', { name: 'Clients' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add client' })).toHaveCount(0);
+  await expect(page.getByRole('table', { name: 'Client projects' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New client project' })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
-    'Clients',
+    'Client projects',
     'Connections',
   ]);
   await page.goto('/team');
@@ -169,12 +175,12 @@ test('a new client shows in the switcher straight away, without a reload', async
   // A fresh name each run: the fake api keeps what it creates, so a retry would otherwise hit "name taken".
   const name = `Marina Dental ${Date.now().toString(36)}`;
   await signIn(page, 'admin@example.test');
-  await page.getByRole('button', { name: 'Add client' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a client' });
-  await dialog.getByLabel('Client name').fill(name);
+  await page.getByRole('button', { name: 'New client project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New client project' });
+  await dialog.getByLabel('Client project name').fill(name);
   await dialog.getByLabel('Industry').fill('Dental clinic');
-  await dialog.getByLabel('Email').fill('owner@marina.test');
-  await dialog.getByRole('button', { name: 'Create client' }).click();
+  await dialog.getByLabel("First client user's email (optional)").fill('owner@marina.test');
+  await dialog.getByRole('button', { name: 'Create project' }).click();
   await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/overview$/);
   // The switcher names the open client, and its menu lists the new one: no page reload happened in between.
   const switcher = page.getByRole('button', { name: new RegExp(name) });

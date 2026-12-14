@@ -6,10 +6,10 @@
       "overdue": "Overdue follow-ups",
       "toFix": "Connections to fix"
     },
-    "search": "Find a client",
-    "tableLabel": "Clients",
+    "search": "Find a client project",
+    "tableLabel": "Client projects",
     "col": {
-      "client": "Client",
+      "client": "Client project",
       "newToday": "New today",
       "unreplied": "Unreplied",
       "overdue": "Overdue",
@@ -20,30 +20,33 @@
     "toFixChip": "{n} to fix",
     "dotsLabel": "{connected} connected, {toFix} to fix",
     "open": "Open {name}",
-    "emptyTitle": "No clients yet",
-    "emptyBody": "Add your first client to start.",
-    "noMatchTitle": "No client matches",
+    "emptyTitle": "No client projects yet",
+    "emptyBody": "Create your first client project to start.",
+    "noMatchTitle": "No client project matches",
     "noMatchBody": "Try another name or city."
   },
   "create": {
-    "button": "Add client",
-    "title": "Add a client",
-    "description": "Creates an isolated workspace with the default pipeline and invites the first client user.",
-    "name": "Client name",
+    "button": "New client project",
+    "title": "New client project",
+    "description": "Creates an isolated workspace with the default pipeline. Optionally invites the first client user.",
+    "name": "Client project name",
     "namePlaceholder": "e.g. Marina Dental Clinic",
     "city": "City",
     "industry": "Industry",
     "industryPlaceholder": "Dental clinic",
-    "email": "Email",
+    "email": "First client user's email (optional)",
+    "emailHint": "Leave empty to create the project now and invite a client user later in Settings.",
+    "emailInvalid": "Enter an email address.",
     "emailPlaceholder": "owner@client.ae",
     "website": "Website",
     "websitePlaceholder": "https://client.ae",
-    "websiteHint": "Optional. We use it to show the client's icon.",
+    "websiteHint": "Optional. We use it to show the client project's icon.",
     "websiteInvalid": "Use a full address that starts with https://, for example https://client.ae.",
-    "submit": "Create client",
+    "submit": "Create project",
     "submitting": "Creating...",
-    "conflict": "A client with this name, or an account with this email, already exists.",
-    "created": "{name} created. Invite sent to {email}."
+    "conflict": "A client project with this name, or an account with this email, already exists.",
+    "created": "{name} created. Invite sent to {email}.",
+    "createdOnly": "{name} created"
   },
   "city": {
     "Dubai": "Dubai",
@@ -51,7 +54,7 @@
     "Morocco": "Morocco"
   },
   "settings": {
-    "tabsLabel": "Client settings",
+    "tabsLabel": "Client project settings",
     "tab": {
       "clientUsers": "Client users",
       "hours": "Business hours",
@@ -78,7 +81,7 @@
   },
   "website": {
     "title": "Website",
-    "help": "Shown as the client's icon in the portal. We read the icon from the site once, when you save.",
+    "help": "Shown as the client project's icon in the portal. We read the icon from the site once, when you save.",
     "label": "Website",
     "placeholder": "https://client.ae",
     "save": "Save website",
@@ -93,23 +96,23 @@
     "button": "Delete {name}",
     "title": "Delete {name}?",
     "removesTitle": "This removes",
-    "removes": "This client, its leads, contacts, chats, tasks, pipeline, connectors and saved sign-ins, and its client users. Those people are signed out and cannot sign in again.",
+    "removes": "This client project, its leads, contacts, chats, tasks, pipeline, connectors and saved sign-ins, and its client users. Those people are signed out and cannot sign in again.",
     "staysTitle": "This stays",
     "stays": "The audit history.",
     "after": "This cannot be undone. A platform may keep trying to send leads until the connection is removed there.",
     "cancel": "Cancel",
-    "confirm": "Delete client",
+    "confirm": "Delete project",
     "working": "Deleting...",
     "done": "{name} deleted"
   },
   "edit": {
     "button": "Edit {name}",
     "title": "Edit {name}",
-    "description": "Change how this client is described. The website, time zone and hours are saved in its settings.",
+    "description": "Change how this client project is described. The website, time zone and hours are saved in its settings.",
     "save": "Save changes",
     "saving": "Saving...",
     "cancel": "Cancel",
     "saved": "{name} updated",
-    "conflict": "Another client already has this name."
+    "conflict": "Another client project already has this name."
   }
 }
