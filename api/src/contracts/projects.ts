@@ -8,8 +8,23 @@ export const projectCity = z.enum(['Dubai', 'Abu Dhabi', 'Morocco']);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 // Canonical IANA names only. `new Intl.DateTimeFormat(…, { timeZone })` also takes "+04:00" and "asia/dubai",
 // and Postgres reads "+04:00" POSIX-style (UTC-4), which would shift every "today" bucket by 8 hours.
-const ianaZones = new Set(Intl.supportedValuesOf('timeZone'));
-const timezone = z.string().refine((tz) => ianaZones.has(tz), 'IANA time zone');
+// Node has the list (`Intl.supportedValuesOf`). Hermes, the phone app's engine, does not and would crash on load:
+// there the shape of a canonical name (Area/Location or UTC, capitalised, no offsets) plus a formatter that accepts it
+// gives the same answer for every real zone.
+const ianaZones =
+  typeof Intl.supportedValuesOf === 'function' ? new Set(Intl.supportedValuesOf('timeZone')) : null;
+const canonicalZone = /^(UTC|[A-Z][A-Za-z_]*(\/[A-Za-z0-9_+-]+)+)$/;
+const isIanaZone = (tz: string): boolean => {
+  if (ianaZones) return ianaZones.has(tz);
+  if (!canonicalZone.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+const timezone = z.string().refine(isIanaZone, 'IANA time zone');
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 // One entry per ISO weekday (1 = Monday … 7 = Sunday); seven different windows are possible.
