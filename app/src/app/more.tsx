@@ -7,29 +7,37 @@ import { Card } from '../components/ui/card.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
-import { useSession } from '../lib/session/session-context.tsx';
-import { space } from '../theme/theme.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
+import { useMe } from '../lib/session/session-context.tsx';
+import { space } from '../theme/theme.ts';
 
-// Account: role, privacy policy (the web page), sign out, version, "Powered by SHARKX" as plain text.
+// Account: who is signed in, the role, the privacy policy (the web page), sign out (after a confirm sheet), the
+// version, and "Powered by SHARKX" as a plain text label.
 function MoreScreen() {
   const router = useRouter();
-  const { state, signOut } = useSession();
-  const role = state.status === 'signedIn' ? state.session.role : null;
+  const me = useMe();
   const webUrl = getEnv().webUrl;
   return (
     <Screen
       edges={['bottom']}
-      footer={<Button variant="danger" label={t('account.signOut')} onPress={signOut} />}
+      footer={
+        <Button
+          variant="danger"
+          label={t('account.signOut')}
+          onPress={() => router.push('/sign-out')}
+        />
+      }
     >
-      {role ? (
-        <Card style={styles.card}>
-          <Text variant="label" tone="muted">
-            {t('account.roleLabel')}
-          </Text>
-          <Text>{t(`account.role.${role}`)}</Text>
-        </Card>
-      ) : null}
+      <Card style={styles.card}>
+        <Text variant="label" tone="muted">
+          {t('account.signedInAs')}
+        </Text>
+        <Text numberOfLines={1}>{me.email}</Text>
+        <Text variant="label" tone="muted" style={styles.gap}>
+          {t('account.roleLabel')}
+        </Text>
+        <Text>{t(`account.role.${me.role}`)}</Text>
+      </Card>
       {webUrl ? (
         <Button label={t('account.privacy')} onPress={() => Linking.openURL(`${webUrl}/privacy`)} />
       ) : null}
@@ -49,11 +57,6 @@ function MoreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  card: { gap: space[1] },
-  center: { textAlign: 'center' },
-});
-
 export default function More() {
   return (
     <RequireSession>
@@ -61,3 +64,9 @@ export default function More() {
     </RequireSession>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { gap: space[1] },
+  gap: { marginTop: space[3] },
+  center: { textAlign: 'center' },
+});

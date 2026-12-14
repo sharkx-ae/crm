@@ -23,6 +23,8 @@ export type RequestInit = {
   body?: unknown;
   /** false for the calls made before there is a session (sign-in, code, reset). */
   auth?: boolean;
+  /** Extra headers, e.g. `x-device-token` on sign-in (the trusted device of this phone). */
+  headers?: Record<string, string>;
   timeoutMs?: number;
 };
 
@@ -49,6 +51,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const headers: Record<string, string> = {
       accept: 'application/json',
       'x-request-id': nextId(),
+      ...init.headers,
     };
     if (sentToken) headers.authorization = `Bearer ${sentToken}`;
     if (init.body !== undefined) headers['content-type'] = 'application/json';

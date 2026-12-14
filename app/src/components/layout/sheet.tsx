@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import type { NativeStackNavigationOptions } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { keyboardPadding } from '../../lib/a11y/keyboard-padding.ts';
+import { useKeyboardHeight } from '../../lib/a11y/use-keyboard-height.ts';
 import { colors, radius, space } from '../../theme/theme.ts';
 import { Text } from '../ui/text.tsx';
 
@@ -28,8 +30,9 @@ export function SheetContent({
   footer?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboard = keyboardPadding(useKeyboardHeight(), insets.bottom);
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingBottom: keyboard }]}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text variant="section">{title}</Text>
         {children}

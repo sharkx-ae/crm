@@ -27,7 +27,7 @@ Three independent projects, each with its own `package.json`, lockfile and `node
 
 ## Layers and ownership
 
-- web (pages, Server Actions, BFF route handlers; no DB) → HTTP via `web/src/lib/api` → api routes → `api/src/modules/<domain>/service.ts` → `api/src/db`. Worker calls the same services. Browser never calls the api.
+- web (pages, Server Actions, BFF route handlers; no DB) → HTTP via `web/src/lib/api` → api routes → `api/src/modules/<domain>/service.ts` → `api/src/db`. Worker calls the same services. Browser never calls the api. The one exception is the phone app (`app/`): it calls only the api's `/m/v1` route group (`api/src/modules/mobile`, declared with `channel: 'mobile'`: no internal token, `Authorization: Bearer` session, socket address). Every mobile route has a web twin with the same `can()` action, audit and schemas (parity test); spec `docs/specs/M2-M3-mobile-api-signin-leads.md`.
 - Spec paths map: `src/app/api/**` → `api/src/routes`; other `src/app/**`, `src/components/**`, `messages/**` → `web/`; other `src/**` → `api/src/`; `src/contracts` → `api/src/contracts` (web gets a generated copy).
 - Imports: relative with explicit `.ts`/`.tsx` extension (api/worker run on Node's native TypeScript); `@/` alias only inside `web`. Erasable syntax only (no enums/namespaces).
 - **Ownership is by feature, full stack.** The dev who owns a spec builds it top to bottom: web screens, Server Actions, api routes, service, schema, tests. Who owns what and in which order: `docs/specs/ORDER.md`. Specs are written per sub-feature (`docs/specs/_TEMPLATE.md`); build one sub-feature at a time and tick its acceptance criteria.

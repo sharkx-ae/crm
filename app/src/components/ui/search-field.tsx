@@ -1,0 +1,65 @@
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { t } from '../../lib/i18n/index.ts';
+import { colors, fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { Icon } from './icon.tsx';
+
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+}: {
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <View style={styles.box}>
+      <Icon name="search" size={22} color={colors.inkMuted} />
+      <TextInput
+        accessibilityLabel={placeholder}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.inkFaint}
+        selectionColor={colors.accent}
+        returnKeyType="search"
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        style={styles.input}
+      />
+      {value ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('common.close')}
+          hitSlop={8}
+          onPress={() => onChangeText('')}
+        >
+          <Icon name="close" size={20} color={colors.inkMuted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: {
+    flex: 1,
+    minHeight: MIN_TARGET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.page,
+    paddingHorizontal: space[3],
+  },
+  input: {
+    flex: 1,
+    color: colors.ink,
+    fontFamily: fonts.text,
+    fontSize: 16,
+    paddingVertical: space[2],
+  },
+});

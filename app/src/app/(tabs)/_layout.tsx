@@ -27,7 +27,7 @@ const screen = (id: TabId) => ({
 // every icon; the selected tab is the accent colour with a filled icon.
 export default function TabsLayout() {
   const { state } = useSession();
-  const staff = state.status === 'signedIn' && state.session.role !== 'client';
+  const staff = state.status === 'signedIn' && state.me.role !== 'client';
   return (
     <RequireSession>
       <View style={{ flex: 1, backgroundColor: colors.page }}>

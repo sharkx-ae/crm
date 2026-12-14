@@ -6,9 +6,11 @@ const envSchema = z.object({
   EXPO_PUBLIC_API_URL: z.url(),
   /** The web portal: password reset, invites and the privacy page open there (M1 spec D9). */
   EXPO_PUBLIC_WEB_URL: z.url().optional(),
+  /** Development only: show the "continue as client / staff" buttons (needs MOBILE_DEV_LOGIN=true on a local api). */
+  EXPO_PUBLIC_DEV_BYPASS: z.enum(['true', 'false']).optional(),
 });
 
-export type AppEnv = { apiUrl: string; webUrl: string | undefined };
+export type AppEnv = { apiUrl: string; webUrl: string | undefined; devBypass: boolean };
 
 const trimSlash = (u: string) => u.replace(/\/+$/, '');
 
@@ -17,12 +19,23 @@ export function parseEnv(raw: Record<string, string | undefined>, dev: boolean):
   const parsed = envSchema.safeParse({
     EXPO_PUBLIC_API_URL: raw.EXPO_PUBLIC_API_URL,
     EXPO_PUBLIC_WEB_URL: raw.EXPO_PUBLIC_WEB_URL || undefined,
+    EXPO_PUBLIC_DEV_BYPASS: raw.EXPO_PUBLIC_DEV_BYPASS || undefined,
   });
   if (!parsed.success) {
     const names = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
     throw new Error(`Invalid environment: ${names}. See app/.env.example.`);
   }
-  const { EXPO_PUBLIC_API_URL: api, EXPO_PUBLIC_WEB_URL: web } = parsed.data;
+  const {
+    EXPO_PUBLIC_API_URL: api,
+    EXPO_PUBLIC_WEB_URL: web,
+    EXPO_PUBLIC_DEV_BYPASS: bypass,
+  } = parsed.data;
+  // The password-free buttons exist in development builds only: a release build with the flag set does not start.
+  if (!dev && bypass === 'true') {
+    throw new Error(
+      'Invalid environment: EXPO_PUBLIC_DEV_BYPASS must not be set in a release build.',
+    );
+  }
   if (!dev) {
     for (const [name, url] of [
       ['EXPO_PUBLIC_API_URL', api],
@@ -32,7 +45,11 @@ export function parseEnv(raw: Record<string, string | undefined>, dev: boolean):
         throw new Error(`Invalid environment: ${name} must be https.`);
     }
   }
-  return { apiUrl: trimSlash(api), webUrl: web ? trimSlash(web) : undefined };
+  return {
+    apiUrl: trimSlash(api),
+    webUrl: web ? trimSlash(web) : undefined,
+    devBypass: dev && bypass === 'true',
+  };
 }
 
 let cached: AppEnv | undefined;
@@ -41,6 +58,7 @@ export function getEnv(): AppEnv {
     {
       EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
       EXPO_PUBLIC_WEB_URL: process.env.EXPO_PUBLIC_WEB_URL,
+      EXPO_PUBLIC_DEV_BYPASS: process.env.EXPO_PUBLIC_DEV_BYPASS,
     },
     __DEV__,
   );

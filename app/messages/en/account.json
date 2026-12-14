@@ -11,5 +11,9 @@
   "signOut": "Sign out",
   "developer": "Foundation preview",
   "statesDemo": "Loading, empty, error and offline",
-  "sheetDemo": "Bottom sheet"
+  "sheetDemo": "Bottom sheet",
+  "signedInAs": "Signed in as",
+  "signOutTitle": "Sign out of YAN CRM?",
+  "signOutBody": "You will need your email, password and a new code to sign in again.",
+  "stay": "Stay signed in"
 }

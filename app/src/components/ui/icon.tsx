@@ -67,6 +67,17 @@ const ICONS = {
       <Path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </>
   ),
+  phone: (
+    <Path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
+  ),
+  mail: (
+    <>
+      <Rect x="3" y="5" width="18" height="14" rx="2" />
+      <Path d="m3 7 9 6 9-6" />
+    </>
+  ),
+  down: <Path d="m6 9 6 6 6-6" />,
+  out: <Path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
   info: (
     <>
       <Circle cx="12" cy="12" r="9" />

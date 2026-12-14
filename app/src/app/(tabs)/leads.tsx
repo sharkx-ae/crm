@@ -1,18 +1,305 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LeadCard } from '../../components/leads/lead-card.tsx';
 import { TabHeader } from '../../components/layout/tab-header.tsx';
-import { Screen } from '../../components/layout/screen.tsx';
 import { EmptyState } from '../../components/states/empty-state.tsx';
+import { ErrorState } from '../../components/states/error-state.tsx';
+import { LoadingState } from '../../components/states/loading-state.tsx';
+import { Button } from '../../components/ui/button.tsx';
+import { Chip } from '../../components/ui/chip.tsx';
+import { Icon } from '../../components/ui/icon.tsx';
+import { SearchField } from '../../components/ui/search-field.tsx';
+import { Text } from '../../components/ui/text.tsx';
+import type { ClientLeadRow, StaffLeadRow } from '../../contracts/leads.ts';
+import { useLeadVersion } from '../../lib/data/lead-store.ts';
+import { activeFilterCount, hasAnyFilter, useLeadsQuery } from '../../lib/data/leads-query.tsx';
+import { usePagedList } from '../../lib/data/use-paged-list.ts';
+import { receivedRange } from '../../lib/format/day-range.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { useProject } from '../../lib/session/project-context.tsx';
+import { useSession } from '../../lib/session/session-context.tsx';
+import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 
-// M1 shell: the title and one empty state. The real content arrives with its own spec (M3 leads, M5 the rest).
+type Row = ClientLeadRow | StaffLeadRow;
+type Meta = {
+  counts: Record<string, number>;
+  sources: string[];
+  owners: { id: string; name: string }[];
+};
+const TABS = ['all', 'unreviewed', 'mql', 'sql', 'not_qualified'] as const;
+
 export default function LeadsTab() {
+  const project = useProject();
+  if (project.status === 'loading') {
+    return (
+      <Shell>
+        <LoadingState />
+      </Shell>
+    );
+  }
+  if (project.status === 'error') {
+    return (
+      <Shell>
+        <ErrorState error={project.error} onRetry={project.reload} />
+      </Shell>
+    );
+  }
+  if (!project.project) {
+    // Staff with no client project: one sentence and no create button (creating one is web only, R6).
+    return (
+      <Shell>
+        <EmptyState
+          icon="leads"
+          title={t('leads.picker.noneTitle')}
+          body={t('leads.picker.noneBody')}
+        />
+      </Shell>
+    );
+  }
+  return <LeadsList projectId={project.project.id} timeZone={project.project.timezone} />;
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <Screen>
-      <TabHeader title={t('shell.tabs.leads')} />
-      <EmptyState
-        icon="leads"
-        title={t('shell.screens.leads.emptyTitle')}
-        body={t('shell.screens.leads.emptyBody')}
-      />
-    </Screen>
+    <SafeAreaView edges={['top']} style={styles.page}>
+      <View style={styles.pad}>
+        <TabHeader title={t('shell.tabs.leads')} />
+        {children}
+      </View>
+    </SafeAreaView>
   );
 }
+
+function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: string }) {
+  const router = useRouter();
+  const { api } = useSession();
+  const project = useProject();
+  const { filters, set, clear, reportPage } = useLeadsQuery();
+  const [search, setSearch] = useState(filters.q);
+
+  // The search box types freely; the list follows 400 ms after the last key.
+  useEffect(() => {
+    const id = setTimeout(() => search !== filters.q && set({ q: search.trim() }), 400);
+    return () => clearTimeout(id);
+  }, [search, filters.q, set]);
+  useEffect(() => setSearch(filters.q), [filters.q]);
+
+  const range = useMemo(
+    () => receivedRange(filters.received, timeZone),
+    [filters.received, timeZone],
+  );
+  const key = [
+    projectId,
+    filters.tab,
+    filters.q,
+    filters.source,
+    filters.owner,
+    filters.received,
+  ].join('|');
+  const list = usePagedList<Row, Meta>(key, async (page) => {
+    const res = await api.leads({
+      projectId,
+      tab: filters.tab,
+      q: filters.q || undefined,
+      source: filters.source ?? undefined,
+      owner: filters.owner ?? undefined,
+      ...range,
+      page,
+    });
+    return {
+      rows: res.rows,
+      total: res.total,
+      extra: {
+        counts: res.counts,
+        sources: res.sources,
+        owners: res.view === 'staff' ? res.owners.map((o) => ({ id: o.id, name: o.name })) : [],
+      },
+    };
+  });
+  const { state } = list;
+
+  useEffect(() => {
+    if (state.extra)
+      reportPage({ total: state.total, sources: state.extra.sources, owners: state.extra.owners });
+  }, [state.total, state.extra, reportPage]);
+
+  // Back from a lead the person changed (marked, assigned): fetch page 1 again, quietly.
+  const version = useLeadVersion();
+  const seen = useRef(version);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current !== version) {
+        seen.current = version;
+        void list.refresh();
+      }
+    }, [version, list.refresh]),
+  );
+
+  const open = useCallback(
+    (row: Row) => router.push({ pathname: '/lead/[id]', params: { id: row.id, projectId } }),
+    [router, projectId],
+  );
+  const filtered = hasAnyFilter(filters);
+  const badge = activeFilterCount(filters);
+
+  const header = (
+    <View style={styles.headerBox}>
+      <TabHeader title={t('shell.tabs.leads')} />
+      {project.status === 'ready' && project.canChoose && project.project ? (
+        <View style={styles.row}>
+          <Chip
+            label={project.project.name}
+            trailingIcon="down"
+            onPress={() => router.push('/project-picker')}
+          />
+        </View>
+      ) : null}
+      <View style={styles.searchRow}>
+        <SearchField value={search} onChangeText={setSearch} placeholder={t('leads.search')} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('leads.moreFilters')}
+          accessibilityState={{ selected: badge > 0 }}
+          onPress={() => router.push('/lead-filters')}
+          style={[styles.filterBtn, badge > 0 && styles.filterOn]}
+        >
+          <Icon name="filter" size={22} />
+          {badge > 0 ? (
+            <View style={styles.badge}>
+              <Text variant="label" tone="onAccent" style={styles.badgeText}>
+                {badge}
+              </Text>
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+      >
+        {TABS.map((tab) => {
+          const n = state.extra?.counts[tab];
+          return (
+            <Chip
+              key={tab}
+              label={n === undefined ? t(`leads.tabs.${tab}`) : `${t(`leads.tabs.${tab}`)} ${n}`}
+              selected={filters.tab === tab}
+              onPress={() => set({ tab })}
+            />
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+
+  let empty: React.ReactNode = null;
+  if (state.status === 'loading') empty = <LoadingState rows={5} />;
+  else if (state.status === 'error')
+    empty = <ErrorState error={state.error} onRetry={list.retry} />;
+  else if (state.rows.length === 0 && filtered) {
+    empty = (
+      <EmptyState
+        icon="search"
+        title={t('leads.noResults.title')}
+        body={t('leads.noResults.body')}
+        actionLabel={t('leads.noResults.action')}
+        onAction={() => {
+          clear();
+          setSearch('');
+        }}
+      />
+    );
+  } else if (state.rows.length === 0) {
+    empty = <EmptyState icon="leads" title={t('leads.empty.title')} body={t('leads.empty.body')} />;
+  }
+
+  return (
+    <SafeAreaView edges={['top']} style={styles.page}>
+      <FlatList
+        data={state.rows}
+        keyExtractor={(row) => row.id}
+        renderItem={({ item }) => <LeadCard row={item} onPress={open} />}
+        ItemSeparatorComponent={Gap}
+        ListHeaderComponent={header}
+        ListHeaderComponentStyle={styles.headerGap}
+        ListEmptyComponent={empty ?? undefined}
+        ListFooterComponent={
+          state.rows.length > 0 ? (
+            <View style={styles.footer}>
+              {state.more === 'loading' ? <LoadingState rows={1} /> : null}
+              {state.more === 'error' ? (
+                <>
+                  <Text tone="muted" style={styles.center}>
+                    {t('leads.loadMoreFailed')}
+                  </Text>
+                  <Button label={t('common.retry')} onPress={list.retry} />
+                </>
+              ) : null}
+              <Text variant="label" tone="muted" style={styles.center}>
+                {t('leads.count', { shown: state.rows.length, total: state.total })}
+              </Text>
+            </View>
+          ) : undefined
+        }
+        onEndReached={list.loadMore}
+        onEndReachedThreshold={0.6}
+        refreshControl={
+          <RefreshControl
+            refreshing={state.status === 'refreshing'}
+            onRefresh={list.refresh}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
+            progressBackgroundColor={colors.raised}
+          />
+        }
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        removeClippedSubviews
+        initialNumToRender={8}
+        windowSize={9}
+        contentContainerStyle={styles.content}
+      />
+    </SafeAreaView>
+  );
+}
+
+const Gap = () => <View style={{ height: space[3] }} />;
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.page },
+  pad: { paddingHorizontal: space[4], gap: space[4] },
+  content: { paddingHorizontal: space[4], paddingBottom: space[8] },
+  headerBox: { gap: space[3] },
+  headerGap: { marginBottom: space[3] },
+  row: { flexDirection: 'row' },
+  searchRow: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
+  chips: { gap: space[2], paddingVertical: space[1] },
+  filterBtn: {
+    width: MIN_TARGET,
+    height: MIN_TARGET,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    end: -6,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: colors.onFill, lineHeight: 16 },
+  footer: { gap: space[3], paddingVertical: space[4] },
+  center: { textAlign: 'center' },
+});

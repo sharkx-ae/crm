@@ -95,6 +95,8 @@ src/app/sheet-demo.tsx         formSheet with the shell's sheet component (devel
 src/app/states-demo.tsx        loading, empty, error, offline side by side (development only)
 src/app/+not-found.tsx
 ```
+> **Superseded in part by [M2 + M3](M2-M3-mobile-api-signin-leads.md):** the sign-in screen is the real one, the session provider is real (token in Keychain / Keystore), and the development-only "Preview as client / staff" buttons are gone. Run the api locally and sign in with a seeded user instead.
+
 Tab access is a pure function `tabsFor(role)` (tested); the session in M1 is a stub provider with the shape of `session` from the contracts, filled by the dev preview only.
 
 ### 3.4 Components

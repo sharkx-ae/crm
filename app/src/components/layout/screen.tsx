@@ -1,13 +1,8 @@
 import type { ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { type Edge, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { keyboardPadding } from '../../lib/a11y/keyboard-padding.ts';
+import { useKeyboardHeight } from '../../lib/a11y/use-keyboard-height.ts';
 import { colors, space } from '../../theme/theme.ts';
 
 // The container of every screen: safe areas (notch, island, home indicator, Android edge-to-edge), the page colour,
@@ -31,6 +26,9 @@ export function Screen({
   refreshing?: boolean;
   padded?: boolean;
 }) {
+  // The keyboard lifts the footer (and shrinks the scrolling body) on both platforms, edge-to-edge or not.
+  const insets = useSafeAreaInsets();
+  const pad = keyboardPadding(useKeyboardHeight(), edges.includes('bottom') ? insets.bottom : 0);
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={[styles.content, padded && styles.padded]}
@@ -55,13 +53,10 @@ export function Screen({
   );
   return (
     <SafeAreaView edges={edges} style={styles.page}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <View style={[styles.flex, { paddingBottom: pad }]}>
         <View style={styles.flex}>{body}</View>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

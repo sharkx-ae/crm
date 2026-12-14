@@ -1,41 +1,141 @@
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
-import type { Role } from '../../contracts/common.ts';
-import type { Session } from '../../contracts/session.ts';
-import { tabsFor } from './role-tabs.ts';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from 'react';
+import type { ActiveSessionResponse } from '../../contracts/auth.ts';
+import { ApiError, createApiClient } from '../api/client.ts';
+import { createEndpoints, type Endpoints } from '../api/endpoints.ts';
+import { getEnv } from '../env.ts';
+import { secureDeviceStore, secureTokenStore } from './secure-token-store.ts';
+import { type SessionState, sessionReducer } from './session-machine.ts';
 
-// M1 holds the session in memory only and has no way to sign in (that is M2: password, emailed code, bearer
-// token in Keychain / Keystore). In development a build can preview the shell as a client or as staff.
-type SessionState = { status: 'signedOut' } | { status: 'signedIn'; session: Session };
-
+// The phone's session (M2). The token is the same opaque session token web keeps in its cookie; here it lives in the
+// Keychain / Keystore, and in memory while the app runs. The rules (12 h idle, 7 d absolute, rotation, revoke on
+// password change) are the api's: this file only carries the token and reacts to a 401.
 type SessionApi = {
   state: SessionState;
-  /** Development only: look at the shell as a role, without a backend. */
-  previewAs: (role: Role) => void;
-  signOut: () => void;
+  api: Endpoints;
+  signIn: (email: string, password: string) => Promise<void>;
+  /** Development only (EXPO_PUBLIC_DEV_BYPASS): sign in as a seeded user, no password. */
+  devSignIn: (as: 'client' | 'staff') => Promise<void>;
+  verifyCode: (code: string, trustDevice: boolean) => Promise<void>;
+  resendCode: () => Promise<void>;
+  signOut: () => Promise<void>;
+  /** After a failed launch (api unreachable): try to restore the session again. */
+  retryBoot: () => void;
 };
-
-const PREVIEW_USER = '00000000-0000-4000-8000-000000000001';
-const PREVIEW_PROJECT = '00000000-0000-4000-8000-000000000002';
 
 const SessionContext = createContext<SessionApi | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<SessionState>({ status: 'signedOut' });
-  const previewAs = useCallback((role: Role) => {
-    if (!__DEV__) return;
-    setState({
-      status: 'signedIn',
-      session: {
-        userId: PREVIEW_USER,
-        role,
-        projectIds: role === 'client' ? [PREVIEW_PROJECT] : [],
-        locale: 'en',
-        stage: 'active',
-      },
-    });
+  const [state, dispatch] = useReducer(sessionReducer, { status: 'booting' });
+  const token = useRef<string | null>(null);
+
+  const api = useMemo(
+    () =>
+      createEndpoints(
+        createApiClient({
+          baseUrl: getEnv().apiUrl,
+          getToken: () => token.current,
+          onUnauthorized: () => {
+            token.current = null;
+            void secureTokenStore.clear();
+            dispatch({ type: 'expired' });
+          },
+        }),
+      ),
+    [],
+  );
+
+  const boot = useCallback(async () => {
+    const stored = await secureTokenStore.get();
+    if (!stored) {
+      dispatch({ type: 'restored', me: null });
+      return;
+    }
+    token.current = stored;
+    try {
+      dispatch({ type: 'restored', me: await api.me() });
+    } catch (e) {
+      if (e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout')) {
+        dispatch({ type: 'bootFailed' }); // keep the token: the person is probably just offline
+        return;
+      }
+      token.current = null;
+      await secureTokenStore.clear();
+      dispatch({ type: 'restored', me: null });
+    }
+  }, [api]);
+
+  useEffect(() => {
+    void boot();
+  }, [boot]);
+
+  const finish = useCallback(async (res: ActiveSessionResponse) => {
+    token.current = res.sessionToken;
+    await secureTokenStore.set(res.sessionToken);
+    if (res.deviceToken) await secureDeviceStore.set(res.deviceToken);
+    dispatch({ type: 'signedIn', me: res.me });
   }, []);
-  const signOut = useCallback(() => setState({ status: 'signedOut' }), []);
-  const value = useMemo(() => ({ state, previewAs, signOut }), [state, previewAs, signOut]);
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const device = await secureDeviceStore.get();
+      const res = await api.login({ email, password }, device ?? undefined);
+      token.current = res.sessionToken; // the pending token is the bearer for the code step
+      if (res.stage === 'pending_2fa') {
+        dispatch({ type: 'needCode', maskedEmail: res.maskedEmail, expiresAt: res.expiresAt });
+      } else {
+        await finish(res);
+      }
+    },
+    [api, finish],
+  );
+
+  const devSignIn = useCallback(
+    async (as: 'client' | 'staff') => {
+      if (!getEnv().devBypass) throw new Error('dev sign-in is off');
+      await finish(await api.devLogin(as));
+    },
+    [api, finish],
+  );
+
+  const verifyCode = useCallback(
+    async (code: string, trustDevice: boolean) => finish(await api.verifyCode(code, trustDevice)),
+    [api, finish],
+  );
+
+  const resendCode = useCallback(async () => {
+    const res = await api.resendCode();
+    dispatch({ type: 'codeSent', expiresAt: res.expiresAt });
+  }, [api]);
+
+  // Signing out is immediate on the phone: the person must never wait for the network to be signed out (the first
+  // phone test showed a button that looked dead while the logout call stalled on a hotspot). The server's copy of the
+  // session is revoked in the background; the client reads the token synchronously when the call starts, so clearing
+  // it on the next line does not affect that request. If it fails the session simply expires on the server.
+  const signOut = useCallback(async () => {
+    void api.logout().catch(() => undefined);
+    token.current = null;
+    dispatch({ type: 'signedOut' });
+    await secureTokenStore.clear().catch(() => undefined);
+  }, [api]);
+
+  const retryBoot = useCallback(() => {
+    dispatch({ type: 'signedOut' }); // back to the splash-like state is the booting screen; see _layout
+    void boot();
+  }, [boot]);
+
+  const value = useMemo(
+    () => ({ state, api, signIn, devSignIn, verifyCode, resendCode, signOut, retryBoot }),
+    [state, api, signIn, devSignIn, verifyCode, resendCode, signOut, retryBoot],
+  );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
@@ -45,8 +145,9 @@ export function useSession(): SessionApi {
   return ctx;
 }
 
-/** The tabs of the signed-in role; empty when signed out. */
-export function useTabs() {
+/** The signed-in person; throws when called outside a signed-in screen (RequireSession guards those). */
+export function useMe() {
   const { state } = useSession();
-  return state.status === 'signedIn' ? tabsFor(state.session.role) : [];
+  if (state.status !== 'signedIn') throw new Error('useMe needs a signed-in session');
+  return state.me;
 }

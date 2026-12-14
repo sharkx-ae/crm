@@ -1,0 +1,111 @@
+{
+  "search": "Search name, phone or email",
+  "moreFilters": "More filters",
+  "tabs": {
+    "all": "All",
+    "unreviewed": "New",
+    "mql": "MQL",
+    "sql": "SQL",
+    "not_qualified": "Not qualified"
+  },
+  "status": {
+    "new": "New",
+    "mql": "MQL",
+    "sql": "SQL",
+    "not_qualified": "Not qualified"
+  },
+  "waiting": "Waiting for you",
+  "unassigned": "Unassigned",
+  "count": "{shown} of {total}",
+  "loadMoreFailed": "We could not load more leads.",
+  "empty": {
+    "title": "No leads yet",
+    "body": "New leads appear here the moment they come in."
+  },
+  "noResults": {
+    "title": "No leads match",
+    "body": "Try a shorter search or clear the filters.",
+    "action": "Clear filters"
+  },
+  "time": {
+    "now": "Just now",
+    "minutes": "{n} min",
+    "hours": "{n} h",
+    "yesterday": "Yesterday",
+    "days": "{n} d"
+  },
+  "filters": {
+    "title": "Filters",
+    "clear": "Clear",
+    "source": "Source",
+    "owner": "Owner",
+    "anyone": "Anyone",
+    "unassigned": "Unassigned",
+    "received": "Received",
+    "allTime": "All time",
+    "last7": "Last 7 days",
+    "last30": "Last 30 days",
+    "show": "Show {n} leads"
+  },
+  "detail": {
+    "title": "Lead",
+    "unnamed": "No name",
+    "contact": "Contact",
+    "call": "Call {phone}",
+    "emailTo": "Email {email}",
+    "noContact": "No contact details",
+    "answers": "Form answers",
+    "campaign": "Campaign",
+    "meaning": "What the labels mean",
+    "mqlMeans": "MQL",
+    "sqlMeans": "SQL",
+    "owner": "Owner",
+    "notes": "Notes",
+    "noNotes": "No notes yet",
+    "addNote": "Add a note",
+    "activity": "Activity",
+    "mark": "Mark lead",
+    "changeStatus": "Change status",
+    "offlineReason": "Not available offline",
+    "received": "Received {time}"
+  },
+  "mark": {
+    "title": "Mark this lead",
+    "mql": "MQL",
+    "mqlHint": "Worth following up",
+    "sql": "SQL",
+    "sqlHint": "Ready for sales",
+    "notQualified": "Not qualified",
+    "notQualifiedHint": "You will pick a reason",
+    "reason": "Reason",
+    "save": "Save status",
+    "saving": "Saving",
+    "confirmNotQualified": "Confirm not qualified",
+    "saved": "Marked as {status}. Thank you.",
+    "failed": "We could not save this. Check your connection and try again."
+  },
+  "assign": {
+    "title": "Assign to",
+    "unassigned": "Unassigned",
+    "save": "Save",
+    "saving": "Saving",
+    "saved": "Owner updated.",
+    "failed": "We could not save this. Check your connection and try again."
+  },
+  "note": {
+    "title": "Add a note",
+    "placeholder": "Write a note for your team",
+    "save": "Save note",
+    "saving": "Saving",
+    "saved": "Note saved.",
+    "failed": "We could not save this note. Check your connection and try again."
+  },
+  "picker": {
+    "title": "Client project",
+    "search": "Find a client project",
+    "chip": "Client project",
+    "noneTitle": "No client projects yet",
+    "noneBody": "Client projects are created on the web.",
+    "noMatch": "No client project matches"
+  }
+}

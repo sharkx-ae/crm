@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { isOffline } from './offline.ts';
 
 describe('isOffline', () => {
-  it('is offline when the phone says it has no connection or no internet', () => {
+  it('is offline only when the phone has no connection at all', () => {
     expect(isOffline({ isConnected: false })).toBe(true);
-    expect(isOffline({ isConnected: true, isInternetReachable: false })).toBe(true);
+    expect(isOffline({ isConnected: false, isInternetReachable: false })).toBe(true);
   });
 
-  it('unknown is not offline: the banner never appears on a guess', () => {
+  it('never offline on a guess: unknown, or "internet not reachable" on a connected hotspot or VPN', () => {
     expect(isOffline({})).toBe(false);
     expect(isOffline({ isConnected: true })).toBe(false);
     expect(isOffline({ isConnected: true, isInternetReachable: true })).toBe(false);
+    expect(isOffline({ isConnected: true, isInternetReachable: false })).toBe(false);
   });
 });

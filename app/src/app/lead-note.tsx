@@ -1,0 +1,72 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { SheetContent } from '../components/layout/sheet.tsx';
+import { Notice } from '../components/states/notice.tsx';
+import { Button } from '../components/ui/button.tsx';
+import { TextField } from '../components/ui/text-field.tsx';
+import { useToast } from '../components/ui/toast.tsx';
+import { errorMessage } from '../lib/api/error-message.ts';
+import { notesStore } from '../lib/data/lead-store.ts';
+import { t } from '../lib/i18n/index.ts';
+import { RequireSession } from '../lib/session/require-session.tsx';
+import { useSession } from '../lib/session/session-context.tsx';
+
+// Staff only. The note's text goes to the api and nowhere else: never to a log, an audit row or the device.
+function NoteSheet() {
+  const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
+  const router = useRouter();
+  const { api } = useSession();
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.addNote(id, { projectId, text: text.trim() });
+      notesStore.bump();
+      toast(t('leads.note.saved'));
+      router.back();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SheetContent
+      title={t('leads.note.title')}
+      footer={
+        <Button
+          variant="primary"
+          label={busy ? t('leads.note.saving') : t('leads.note.save')}
+          loading={busy}
+          disabled={text.trim().length === 0}
+          onPress={save}
+        />
+      }
+    >
+      <TextField
+        label={t('leads.note.title')}
+        placeholder={t('leads.note.placeholder')}
+        value={text}
+        onChangeText={setText}
+        multiline
+        maxLength={4000}
+        autoFocus
+      />
+      {error ? <Notice icon="alert" text={error} /> : null}
+    </SheetContent>
+  );
+}
+
+export default function LeadNote() {
+  return (
+    <RequireSession>
+      <NoteSheet />
+    </RequireSession>
+  );
+}

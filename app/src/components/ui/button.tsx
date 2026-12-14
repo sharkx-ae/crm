@@ -27,6 +27,7 @@ export function Button({
   accessibilityHint?: string;
 }) {
   const [pressed, setPressed] = useState(false);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const inactive = disabled || loading;
   const primary = variant === 'primary';
   return (
@@ -39,15 +40,22 @@ export function Button({
       onPress={onPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        setSize((cur) =>
+          cur && cur.width === width && cur.height === height ? cur : { width, height },
+        );
+      }}
       style={[
         styles.base,
         fullWidth ? styles.full : styles.auto,
+        primary && styles.primary,
         variant === 'secondary' && styles.secondary,
         variant === 'danger' && styles.danger,
         { opacity: inactive ? 0.5 : pressed ? 0.85 : 1 },
       ]}
     >
-      {primary ? <SpectrumFill /> : null}
+      {primary && size ? <SpectrumFill width={size.width} height={size.height} /> : null}
       <View style={styles.row}>
         {loading ? <ActivityIndicator color={primary ? colors.onAccent : colors.ink} /> : null}
         <Text variant="bodyStrong" tone={primary ? 'onAccent' : 'ink'} numberOfLines={1}>
@@ -58,19 +66,28 @@ export function Button({
   );
 }
 
-// The Spectrum gradient of the guide, drawn with SVG so no extra dependency is needed.
-function SpectrumFill() {
+// The Spectrum gradient of the guide, drawn with SVG at the size the button measured (no extra dependency). It sits
+// on a solid first-stop Blue, so if the drawing ever fails the button is still a button with a Deep Void label.
+// (The first phone test showed an absolute-fill SVG inside a clipping container cut the label in half on Android.)
+function SpectrumFill({ width, height }: { width: number; height: number }) {
   const [from, via, to] = gradients.spectrum.stops;
   return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
+    <Svg width={width} height={height} style={styles.fill} pointerEvents="none">
       <Defs>
-        <LinearGradient id="spectrum" x1="0" y1="0" x2="1" y2="0">
+        <LinearGradient
+          id="spectrum"
+          x1="0"
+          y1="0"
+          x2={width}
+          y2="0"
+          gradientUnits="userSpaceOnUse"
+        >
           <Stop offset="0" stopColor={from} />
           <Stop offset="0.5" stopColor={via} />
           <Stop offset="1" stopColor={to} />
         </LinearGradient>
       </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" fill="url(#spectrum)" />
+      <Rect x="0" y="0" width={width} height={height} rx={radius.control} fill="url(#spectrum)" />
     </Svg>
   );
 }
@@ -79,12 +96,13 @@ const styles = StyleSheet.create({
   base: {
     minHeight: MIN_TARGET,
     borderRadius: radius.control,
-    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space[5],
     paddingVertical: space[3],
   },
+  primary: { backgroundColor: gradients.spectrum.stops[0] },
+  fill: { position: 'absolute', top: 0, start: 0 },
   full: { alignSelf: 'stretch' },
   auto: { alignSelf: 'flex-start' },
   secondary: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.panel },

@@ -27,11 +27,16 @@ export type SecureStorage = {
 };
 
 export const TOKEN_KEY = 'yan.session';
+/** The trusted-device token of this phone: it only replaces the emailed code, never the password. */
+export const DEVICE_KEY = 'yan.device';
 
-export function createSecureTokenStore(storage: SecureStorage): TokenStore {
+export function createSecureTokenStore(
+  storage: SecureStorage,
+  key: string = TOKEN_KEY,
+): TokenStore {
   return {
-    get: () => storage.getItemAsync(TOKEN_KEY),
-    set: (t) => storage.setItemAsync(TOKEN_KEY, t),
-    clear: () => storage.deleteItemAsync(TOKEN_KEY),
+    get: () => storage.getItemAsync(key),
+    set: (t) => storage.setItemAsync(key, t),
+    clear: () => storage.deleteItemAsync(key),
   };
 }

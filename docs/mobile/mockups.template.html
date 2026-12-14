@@ -146,7 +146,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 
 <section id="map" hidden>
   <h2>Navigation map</h2>
-  <p class="muted sub">Bottom tabs for the four places people live in; everything else is pushed on a stack (swipe back on iOS, system Back on Android) or opened as a bottom sheet. Staff see a fourth tab; clients never see it. The account (More) opens from the avatar button at the top of every tab.</p>
+  <p class="muted sub">Bottom tabs for the four places people live in; everything else is pushed on a stack (swipe back on iOS, system Back on Android) or opened as a bottom sheet. Staff see a fourth tab; client users never see it. The account (More) opens from the avatar button at the top of every tab.</p>
   <div class="flow" style="margin-top:16px">
     <div class="col"><h3 class="mono muted">Signed out</h3>
       <div class="node">Splash<small>lockup on Deep Void, until fonts are ready</small></div><div class="arrow">then</div>
@@ -156,8 +156,8 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
     </div>
     <div class="col"><h3 class="mono muted">Tab 1 · Overview</h3>
       <div class="node">Overview<small>up to 6 numbers, pull to refresh</small></div>
-      <div class="arrow">staff: client switcher chip → sheet</div>
-      <div class="node sheet">Choose client<small>staff only</small></div>
+      <div class="arrow">staff: client project chip → sheet</div>
+      <div class="node sheet">Choose client project<small>staff only; a client user has exactly one</small></div>
       <h3 class="mono muted" style="margin-top:12px">Tab 4 · Tasks (staff only)</h3>
       <div class="node">Tasks<small>overdue, today, later</small></div><div class="arrow">push</div>
       <div class="node push">Task detail<small>mark done</small></div>
@@ -207,7 +207,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
     <tr><td>Theme</td><td>Dark only in v1</td></tr>
     <tr><td>Mockup format</td><td>This page (HTML, real tokens)</td></tr>
     <tr><td>Sheets and lists</td><td>Native bottom sheets from the router; plain lists now, a virtual list decided at M3 with a 1,000-lead test</td></tr>
-    <tr><td>Staff on Overview</td><td>A client switcher chip (staff see every client); a client never sees it</td></tr>
+    <tr><td>Staff on Overview</td><td>A client project chip (staff see every client project); a client user never sees it, and staff with no client project see one sentence and no create button (created on the web)</td></tr>
     <tr><td>Selected tab</td><td>Filled icon in Rose over the outline icon. The brand's icon rule names Spectrum for the active state, but a gradient on a 24 pt glyph does not read; this is the one deviation to approve</td></tr>
   </table></div>
   <h2>Rules every screen here obeys</h2>
@@ -336,7 +336,7 @@ S.overview={name:'Overview',states:['default','loading','empty','error','offline
  else if(st==='error')c=err('We could not reach YAN CRM. Check your connection and try again.');
  else c=`<div class="kgrid">${kpiSet(role).map(([l,v])=>card(`<div class="f-lab m">${l}</div><div class="f-num trunc">${v}</div>`)).join('')}</div>
   ${card(`<div class="f-lab m">Leads, last 7 days</div><svg viewBox="0 0 300 80" width="100%" height="80" role="img" aria-label="Leads per day, last 7 days: 14, 19, 17, 26, 22, 31, 28"><polyline fill="none" stroke="var(--violet)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="10,60 60,48 110,52 160,30 210,38 260,14 290,22"/><circle cx="290" cy="22" r="4" fill="var(--violet)"/></svg><div class="f-lab m" style="display:flex;justify-content:space-between"><span>Mon</span><span>Sun</span></div>`)}`;
- return {tab:'overview',body:`${hdr()}${title('Overview')}${role==='staff'?`<div class="chips">${chip('All clients',true,'')}${chip('Choose client',false,ic('down',18))}</div>`:''}${c}`,top:st==='offline'?banner('offline','You are offline. You can read what is on screen; actions are paused until you reconnect.'):''}}};
+ return {tab:'overview',body:`${hdr()}${title('Overview')}${role==='staff'?`<div class="chips">${chip('All client projects',true,'')}${chip('Choose client project',false,ic('down',18))}</div>`:''}${c}`,top:st==='offline'?banner('offline','You are offline. You can read what is on screen; actions are paused until you reconnect.'):''}}};
 
 const filterChips=`<div class="chips">${chip('All',true)}${chip('New')}${chip('MQL')}${chip('SQL')}${chip('Not qualified')}</div>`;
 S.leads={name:'Leads list',states:['default','loading','empty','no results','error','offline','swipe action'],r:(st,role)=>{
@@ -349,7 +349,7 @@ S.leads={name:'Leads list',states:['default','loading','empty','no results','err
  else c=LEADS.map((l,i)=>leadCard(l,role,i)).join('');
  const showList=!['empty','error'].includes(st);
  return {tab:'leads',top:st==='offline'?banner('offline','You are offline. You can read what is on screen; actions are paused until you reconnect.'):'',
- body:`${hdr()}${title('Leads')}
+ body:`${hdr()}${title('Leads')}${role==='staff'?`<div class="chips">${chip('Skyline Residences',true,ic('down',18))}</div>`:''}
  <div class="row" style="gap:8px"><div class="field" style="flex:1;min-width:0">${ic('search',22,'var(--ink-muted)')}<span class="ph trunc">Search name, phone or email</span></div><div class="av" style="border-radius:14px" aria-label="More filters">${ic('filter',22)}</div></div>
  ${filterChips}${c}${showList&&st==='default'?`<div class="f-lab m" style="text-align:center;padding-block:8px">20 of 184 · pull to refresh</div>`:''}`}}};
 
