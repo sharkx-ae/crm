@@ -98,7 +98,9 @@ export const createProjectRequest = z.object({
   city: projectCity,
   industry: z.string().trim().min(1).max(120),
   // The Add-client modal asks only for the email (mockup, decision D3); the invite name is derived from it when absent.
-  firstUser: z.object({ email, name: name.optional() }),
+  // R6: optional. Absent means create the project and invite nobody. The inner shape is unchanged, so {} or a bad
+  // email is still VALIDATION; only a missing key means "no invite".
+  firstUser: z.object({ email, name: name.optional() }).optional(),
   website: website.optional(),
 });
 export const createProjectResponse = z.object({ projectId: z.uuid() });
