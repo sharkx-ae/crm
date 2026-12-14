@@ -8,6 +8,28 @@ import { AppError } from '../errors/index.ts';
 // next to the handler, and the plugin refuses any route registered without going through here (plan §4.1).
 export type RouteAccess = 'public' | 'anon' | 'pending' | 'session';
 
+/**
+ * Who calls the route. Absent = web (the BFF): needs `x-internal-token` and reads the session from `x-session-token`.
+ * `'mobile'` = the phone app (M2): public network, no internal token, the session from `Authorization: Bearer`, the
+ * client address from the socket only. Mobile routes live under `/m/v1/` and nothing else does.
+ */
+export type RouteChannel = 'mobile';
+export const MOBILE_PREFIX = '/m/v1/';
+
+/** The raw session token a request carries on its channel, or undefined. */
+export function sessionTokenOf(
+  headers: Record<string, string | string[] | undefined>,
+  channel: RouteChannel | undefined,
+): string | undefined {
+  if (channel === 'mobile') {
+    const auth = headers.authorization;
+    const m = typeof auth === 'string' ? /^Bearer (\S+)$/.exec(auth) : null;
+    return m?.[1];
+  }
+  const raw = headers['x-session-token'];
+  return typeof raw === 'string' ? raw : undefined;
+}
+
 /** What `resolveSession` returns: the contract session plus what the auth module needs to rotate and revoke. */
 export type ResolvedSession = Session & { sessionId: string; name: string; email: string };
 export type SessionResolver = (raw: string, now?: Date) => Promise<ResolvedSession | null>;
@@ -26,6 +48,8 @@ export type RouteSpec<
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   url: string;
   access: A;
+  /** Absent = web. See RouteChannel. */
+  channel?: RouteChannel;
   /**
    * `session` routes need one: a fixed action, `'self'` (any signed-in user, acting on itself), or a function of
    * the validated input. A client asking about a project that is not its own gets 404, never 403.
@@ -66,11 +90,17 @@ export type RouteContext<
   session: A extends 'pending' | 'session' ? ResolvedSession : null;
 };
 
-export type RouteConfig = { sharkx: true; access: RouteAccess; spec: AnySpec };
+export type RouteConfig = {
+  sharkx: true;
+  access: RouteAccess;
+  channel?: RouteChannel;
+  spec: AnySpec;
+};
 type AnySpec = {
   method: string;
   url: string;
   access: RouteAccess;
+  channel?: RouteChannel;
   action?: unknown;
   audit?: AuditDeclaration;
 };
@@ -114,6 +144,14 @@ export function defineRoute<
   handler: (c: RouteContext<A, B, Q, P>) => Promise<z.input<R>>,
 ): void {
   const label = `${spec.method} ${spec.url}`;
+  if (spec.channel === 'mobile' && spec.access === 'public') {
+    throw new Error(
+      `${label}: a mobile route is never public (it still needs a session or a rate-limited sign-in)`,
+    );
+  }
+  if ((spec.channel === 'mobile') !== spec.url.startsWith(MOBILE_PREFIX)) {
+    throw new Error(`${label}: exactly the mobile routes live under ${MOBILE_PREFIX}`);
+  }
   if (spec.access === 'session' && !spec.action) {
     throw new Error(`${label}: a session route must declare its can() action (or 'self')`);
   }
@@ -133,7 +171,7 @@ export function defineRoute<
   }
   routeSpecs.set(label, spec);
 
-  const config: RouteConfig = { sharkx: true, access: spec.access, spec };
+  const config: RouteConfig = { sharkx: true, access: spec.access, channel: spec.channel, spec };
 
   app.route({
     method: spec.method,
@@ -144,8 +182,8 @@ export function defineRoute<
       // 1. who is asking (before anything about the input is revealed)
       let session: ResolvedSession | null = null;
       if (spec.access === 'pending' || spec.access === 'session') {
-        const raw = req.headers['x-session-token'];
-        const resolved = typeof raw === 'string' ? await app.sessionResolver(raw) : null;
+        const raw = sessionTokenOf(req.headers, spec.channel);
+        const resolved = raw ? await app.sessionResolver(raw) : null;
         if (!resolved) throw new AppError('UNAUTHENTICATED');
         if (spec.access === 'session' && resolved.stage !== 'active') {
           throw new AppError('UNAUTHENTICATED', { details: { stage: resolved.stage } });

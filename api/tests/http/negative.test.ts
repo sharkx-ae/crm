@@ -28,7 +28,11 @@ afterAll(async () => {
 
 // `/users/:id/status` style paths get a syntactically valid id so the request reaches the guard.
 const concrete = (url: string) => url.replace(':id', '99999999-9999-4999-8999-999999999999');
-const nonPublic = () => [...routeSpecs.values()].filter((s) => s.access !== 'public');
+// The web routes (the BFF's): behind the internal token. The phone's /m/v1 routes are checked in their own tests below
+// and in src/modules/mobile: they need a bearer session instead, never the internal token.
+const nonPublic = () =>
+  [...routeSpecs.values()].filter((s) => s.access !== 'public' && s.channel !== 'mobile');
+const mobileRoutes = () => [...routeSpecs.values()].filter((s) => s.channel === 'mobile');
 
 describe('every non-public route', () => {
   it('answers 404 without the internal token (never 401, never a validation error)', async () => {
@@ -42,6 +46,22 @@ describe('every non-public route', () => {
           payload: s.method === 'GET' ? undefined : {},
         });
         expect(res.statusCode, `${s.method} ${s.url}`).toBe(404);
+      }
+    }
+  });
+
+  it('a mobile route is not hidden by the internal token, and the internal token opens nothing there', async () => {
+    expect(mobileRoutes().length).toBeGreaterThan(5);
+    for (const s of mobileRoutes().filter((r) => r.access !== 'anon')) {
+      for (const headers of [{}, internal(), { 'x-session-token': pending }]) {
+        const res = await app.inject({
+          method: s.method as 'GET',
+          url: concrete(s.url),
+          headers,
+          payload: s.method === 'GET' ? undefined : {},
+        });
+        // a session or pending route with no bearer: 401, never data and never a validation error
+        expect(res.statusCode, `${s.method} ${s.url}`).toBe(401);
       }
     }
   });
@@ -67,7 +87,8 @@ describe('a pending (code step) session', () => {
       const res = await app.inject({
         method: s.method as 'GET',
         url: concrete(s.url),
-        headers: asSession(pending),
+        headers:
+          s.channel === 'mobile' ? { authorization: `Bearer ${pending}` } : asSession(pending),
         payload: s.method === 'GET' ? undefined : {},
       });
       expect(res.statusCode, `${s.method} ${s.url}`).toBe(401);

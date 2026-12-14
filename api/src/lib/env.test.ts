@@ -268,3 +268,40 @@ describe('the other lead platforms keep their own groups apart (F9b)', () => {
     expect(() => parseEnv(apiSchema, { ...base, ...li, TOKEN_ENC_KEY: KEY }, 'api')).not.toThrow();
   });
 });
+
+describe('MOBILE_DEV_LOGIN (a sign-in without a password, development only)', () => {
+  const email = {
+    RESEND_API_KEY: 'k',
+    EMAIL_FROM: 'a@b.co',
+    ALERT_EMAIL: 'a@b.co',
+    TOKEN_ENC_KEY: `k1:${Buffer.alloc(32, 1).toString('base64')}`,
+  };
+  const withFlag = (extra: Record<string, string>) =>
+    parseEnv(apiSchema, { ...base, ...extra }, 'api');
+
+  it('is off by default and only the exact word true turns it on', () => {
+    expect(withFlag({}).MOBILE_DEV_LOGIN).toBe(false);
+    expect(withFlag({ MOBILE_DEV_LOGIN: 'false' }).MOBILE_DEV_LOGIN).toBe(false);
+    expect(withFlag({ MOBILE_DEV_LOGIN: 'true' }).MOBILE_DEV_LOGIN).toBe(true);
+    for (const loose of ['1', 'yes', 'TRUE', 'on']) {
+      expect(() => withFlag({ MOBILE_DEV_LOGIN: loose }), loose).toThrow(/MOBILE_DEV_LOGIN/);
+    }
+  });
+
+  it('refuses to start on staging or production, however it is set', () => {
+    for (const appEnv of ['staging', 'production']) {
+      expect(
+        () => withFlag({ APP_ENV: appEnv, MOBILE_DEV_LOGIN: 'true', ...email }),
+        appEnv,
+      ).toThrow(/MOBILE_DEV_LOGIN/);
+      // off is fine there
+      expect(withFlag({ APP_ENV: appEnv, ...email }).MOBILE_DEV_LOGIN).toBe(false);
+    }
+  });
+
+  it('refuses to start in a production process even with APP_ENV=local (a mistyped Railway variable)', () => {
+    expect(() => withFlag({ NODE_ENV: 'production', MOBILE_DEV_LOGIN: 'true' })).toThrow(
+      /MOBILE_DEV_LOGIN/,
+    );
+  });
+});

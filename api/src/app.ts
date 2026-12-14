@@ -1,6 +1,7 @@
 // Builds the Fastify app (backend API). server.ts listens; tests use app.inject() without a socket.
 // Public routes (later specs): /webhooks/*, /oauth/*/callback, /forms/:key, /health.
-// Every other route is called only by web (the BFF) with the internal token and the user's session (F1c).
+// Every other route is called only by web (the BFF) with the internal token and the user's session (F1c),
+// except the phone's /m/v1 group (M2): no internal token, a bearer session.
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { ApiEnv } from './lib/env.ts';
 import { reportError } from './lib/errors/index.ts';
@@ -16,6 +17,7 @@ import { csvRoutes } from './modules/integrations/csv/index.ts';
 import { hubRoutes } from './modules/integrations/hub/index.ts';
 import { websiteRoutes } from './modules/integrations/website/index.ts';
 import { leadRoutes } from './modules/leads/index.ts';
+import { mobileRoutes } from './modules/mobile/index.ts';
 import { notificationRoutes } from './modules/notifications/index.ts';
 import { pipelineRoutes } from './modules/pipeline/index.ts';
 import { projectRoutes } from './modules/projects/index.ts';
@@ -68,6 +70,7 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(notificationRoutes);
   await app.register(pipelineRoutes);
   await app.register(taskRoutes);
+  await app.register(mobileRoutes, { devLogin: env.MOBILE_DEV_LOGIN });
   return app;
 }
 

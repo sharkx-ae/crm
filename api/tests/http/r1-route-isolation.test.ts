@@ -1141,7 +1141,10 @@ describe('client of A, every route', () => {
   });
 
   it('every registered route was requested', () => {
-    const missing = [...routeSpecs.keys()].filter((key) => !touched.has(key));
+    // The phone's /m/v1 routes carry their own isolation cases and their own closing sentinel (mobile.test.ts).
+    const missing = [...routeSpecs.entries()]
+      .filter(([key, spec]) => spec.channel !== 'mobile' && !touched.has(key))
+      .map(([key]) => key);
     expect(missing, 'add a case for each new route').toEqual([]);
     expect(routeSpecs.size).toBeGreaterThan(20);
   });

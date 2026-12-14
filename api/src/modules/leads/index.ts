@@ -2,7 +2,8 @@
 // Website calls ingestLeadTx so the hub's last_data_at commits with the lead, then runs afterCommit.
 // The CSV job calls ingestLeadTx and skips afterCommit, so a file does not write one bell row per lead.
 export { assertCan } from './access.ts';
-export { assignLeadTx, peekNextManager } from './assign.ts';
+export { assignLead, assignLeadTx, peekNextManager } from './assign.ts';
+export { getLead } from './detail.ts';
 export { exportLeads } from './export.ts';
 export { likePattern, phoneDigits } from './filters.ts';
 export { saveFormMapping } from './forms.ts';
@@ -26,4 +27,4 @@ export {
   visibleTo,
 } from './projection.ts';
 export { leadRoutes } from './routes.ts';
-export { type By, changeStatus } from './status.ts';
+export { type By, changeStatus, markLead } from './status.ts';
