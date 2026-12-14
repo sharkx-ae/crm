@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   apiSchema,
+  automationEnabled,
   linkedinEnvOf,
   metaEnvOf,
   parseEnv,
@@ -252,6 +253,15 @@ describe.each([
     expect(envOf({})).toBeNull();
     expect(envOf({ [idKey]: creds[idKey] })).toBeNull();
     expect(envOf(creds)).toEqual({ clientId: creds[idKey], clientSecret: creds[secretKey] });
+  });
+});
+
+describe('automationEnabled', () => {
+  it('is off in the api and the worker, and on while Vitest is running', () => {
+    expect(automationEnabled('')).toBe(false);
+    expect(automationEnabled('false')).toBe(false);
+    expect(automationEnabled('true')).toBe(true);
+    expect(automationEnabled()).toBe(true);
   });
 });
 

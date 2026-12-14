@@ -1,7 +1,7 @@
 import { and, eq, gt, gte, ne } from 'drizzle-orm';
 import { automationRule } from '../../contracts/automation.ts';
 import { type JobPayload, jobs } from '../../contracts/jobs.ts';
-import { getWorkerEnv } from '../../lib/env.ts';
+import { automationEnabled, getWorkerEnv } from '../../lib/env.ts';
 import { reportError } from '../../lib/errors/index.ts';
 import { appLink } from '../../lib/links.ts';
 import { enqueue, getBoss } from '../../lib/queue/index.ts';
@@ -90,6 +90,7 @@ export async function scheduleNoReply(
   input: { projectId: string; leadId: string; since: Date },
   deps: TimerDeps = {},
 ): Promise<Date | null> {
+  if (!automationEnabled()) return null;
   const send = deps.send ?? enqueue;
   const since = input.since.toISOString();
   try {
@@ -141,6 +142,7 @@ export async function scheduleRuleTimers(
   input: { projectId: string; leadId: string; since: Date },
   deps: TimerDeps = {},
 ): Promise<void> {
+  if (!automationEnabled()) return;
   const send = deps.send ?? enqueue;
   const since = input.since.toISOString();
   try {
@@ -228,6 +230,7 @@ export async function scheduleUnreviewed(
   input: { projectId: string; leadId: string; since: Date },
   deps: TimerDeps = {},
 ): Promise<void> {
+  if (!automationEnabled()) return;
   const send = deps.send ?? enqueue;
   const since = input.since.toISOString();
   try {
@@ -333,6 +336,7 @@ export async function onLiveMessage(
   },
   deps: TimerDeps = {},
 ): Promise<void> {
+  if (!automationEnabled()) return;
   if (input.origin === 'history') return;
   if (input.direction === 'in') {
     await scheduleNoReply(
@@ -439,6 +443,7 @@ export async function processTimer(
   deps: TimerDeps = {},
 ): Promise<TimerOutcome> {
   const data = jobs['automation.timer'].parse(raw);
+  if (!automationEnabled()) return 'skipped';
   if (!data.since) return 'skipped';
   if (data.kind === 'unreviewed') {
     if (!data.ruleId) return 'skipped';

@@ -4,6 +4,7 @@ import {
   type IngestLeadResult,
   ingestLeadInput,
 } from '../../contracts/functions.ts';
+import { automationEnabled } from '../../lib/env.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import { emitChange, type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
@@ -187,14 +188,18 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
     };
   }
 
-  // 5. New lead: first pipeline stage. Round-robin unless it is a test lead or the client turned it off.
+  // 5. New lead: first pipeline stage. Round-robin unless it is a test lead, the client turned it off,
+  // or automation is off for the product (F12 hidden).
   const [stage] = await tx
     .select({ id: pipelineStages.id })
     .from(pipelineStages)
     .where(eq(pipelineStages.projectId, projectId))
     .orderBy(asc(pipelineStages.position))
     .limit(1);
-  const ownerId = input.isTest || !project.roundRobin ? null : await nextManager(tx, projectId);
+  const ownerId =
+    input.isTest || !project.roundRobin || !automationEnabled()
+      ? null
+      : await nextManager(tx, projectId);
   const receivedAt = new Date(input.receivedAt);
 
   const [lead] = await tx

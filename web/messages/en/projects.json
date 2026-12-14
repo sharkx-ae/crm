@@ -66,7 +66,7 @@
   },
   "hours": {
     "title": "Business hours",
-    "help": "Reply timers and the no-reply alert only count inside these hours. Changes apply to future timers.",
+    "help": "The hours this client is open.",
     "timezone": "Time zone (IANA)",
     "open": "Open",
     "closed": "Closed",
