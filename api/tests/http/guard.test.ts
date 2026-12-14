@@ -381,6 +381,15 @@ describe('audit assertion (test mode)', () => {
       getContext().auditCount += 1;
       return { ok: true as const };
     });
+    const either = (url: string, rows: number) =>
+      defineRoute(app, spec(url, { counts: [1, 2] }), async () => {
+        getContext().auditCount += rows;
+        return { ok: true as const };
+      });
+    either('/either-one', 1);
+    either('/either-two', 2);
+    either('/either-none', 0);
+    either('/either-three', 3);
   };
 
   it('fails a 2xx audited mutation that wrote zero or two rows, passes exactly one', async () => {
@@ -412,6 +421,31 @@ describe('audit assertion (test mode)', () => {
       ),
     ).rejects.toThrow(/at least 2/);
   });
+
+  it('a route that declares { counts: [1, 2] } passes on one or two rows and fails otherwise', async () => {
+    const app = await appWith(routes);
+    const post = (url: string) =>
+      app.inject({ method: 'POST', url, headers: withToken(), payload: {} });
+    expect((await post('/either-one')).statusCode).toBe(200);
+    expect((await post('/either-two')).statusCode).toBe(200);
+    expect((await post('/either-none')).statusCode).toBe(500);
+    expect((await post('/either-three')).statusCode).toBe(500);
+  });
+
+  it('refuses a counts list that is not two or more distinct totals of at least 1', async () => {
+    const bad = (counts: number[]) =>
+      appWith((app) =>
+        defineRoute(
+          app,
+          { method: 'POST', url: '/bad-counts', access: 'anon', response: ok, audit: { counts } },
+          async () => ({ ok: true as const }),
+        ),
+      );
+    await expect(bad([1])).rejects.toThrow(/distinct whole numbers/);
+    await expect(bad([1, 1])).rejects.toThrow(/distinct whole numbers/);
+    await expect(bad([0, 2])).rejects.toThrow(/distinct whole numbers/);
+    await expect(bad([1.5, 2])).rejects.toThrow(/distinct whole numbers/);
+  });
 });
 
 describe('every route of the real app (structure)', () => {
@@ -425,8 +459,17 @@ describe('every route of the real app (structure)', () => {
       if (spec.access === 'session') expect(spec.action, label).toBeTruthy();
       if (spec.method !== 'GET') {
         const a = spec.audit;
-        const ok = a === 'one' || a === 'none' || (typeof a === 'object' && a.count >= 2);
-        expect(ok, `${label}: audit declaration`).toBe(true);
+        const fixed = typeof a === 'object' && a !== null && 'count' in a && a.count >= 2;
+        const set =
+          typeof a === 'object' &&
+          a !== null &&
+          'counts' in a &&
+          a.counts.length >= 2 &&
+          new Set(a.counts).size === a.counts.length &&
+          a.counts.every((n) => Number.isInteger(n) && n >= 1);
+        expect(a === 'one' || a === 'none' || fixed || set, `${label}: audit declaration`).toBe(
+          true,
+        );
       }
     }
   });
