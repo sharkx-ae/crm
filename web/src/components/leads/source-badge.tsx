@@ -4,8 +4,8 @@ import { SOURCE_MARKS, type SourceMarkShape } from './source-marks.ts';
 
 const TILE = 22;
 
-/** Lead sources, plus Facebook and Instagram, which are named on the Meta card and are not sources. */
-export type MarkName = Source | 'facebook' | 'instagram';
+/** Lead sources, plus Facebook, Instagram and Google Ads, named on a connector card and not sources of their own. */
+export type MarkName = Source | 'facebook' | 'instagram' | 'googleAds';
 
 /** A platform's mark on an app-icon tile. Decorative: the platform's name always sits next to it. */
 export function SourceMark({ source, size = TILE }: { source: MarkName; size?: number }) {
@@ -26,7 +26,7 @@ export function SourceMark({ source, size = TILE }: { source: MarkName; size?: n
     >
       {mark ? (
         <svg
-          viewBox={`0 0 ${mark.vb ?? 24} ${mark.vb ?? 24}`}
+          viewBox={mark.box ?? `0 0 ${mark.vb ?? 24} ${mark.vb ?? 24}`}
           style={{ width: `${mark.size ?? 58}%`, height: `${mark.size ?? 58}%` }}
           aria-hidden="true"
         >
@@ -59,7 +59,7 @@ export function SourceMark({ source, size = TILE }: { source: MarkName; size?: n
 export function SourceBadge({ source, label }: { source: Source; label: string }) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">
-      <SourceMark source={source} />
+      <SourceMark source={source === 'google' ? 'googleAds' : source} />
       {label}
     </span>
   );
