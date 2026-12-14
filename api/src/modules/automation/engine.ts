@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { automationRule, type RuleAction } from '../../contracts/automation.ts';
 import type { LeadStatus, Source } from '../../contracts/common.ts';
+import { automationEnabled } from '../../lib/env.ts';
 import { reportError } from '../../lib/errors/index.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { leads } from '../leads/schema.ts';
@@ -123,6 +124,7 @@ export async function runRules(
   event: RuleEvent,
   deps: { perform?: RulePerformer } = {},
 ): Promise<string[]> {
+  if (!automationEnabled()) return [];
   if (passing.getStore()) return [];
   const { ran, reminders } = await passing.run(true, () =>
     pass(event, deps.perform ?? applyRuleAction),

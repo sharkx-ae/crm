@@ -49,7 +49,7 @@ describe('DeleteClient', () => {
     await waitFor(() => expect(document.activeElement).toBe(button));
 
     fireEvent.click(button);
-    const confirm = screen.getByRole('button', { name: 'Delete client' });
+    const confirm = screen.getByRole('button', { name: 'Delete project' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     expect(remove).toHaveBeenCalledTimes(1);
@@ -71,7 +71,7 @@ describe('DeleteClient', () => {
     remove.mockClear();
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Delete Lumière Aesthetics' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete client' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete project' }));
     await act(async () => release({ ok: false, error: { code: 'CONFLICT' } }));
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(

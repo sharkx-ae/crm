@@ -68,7 +68,7 @@ export const projectRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { 
     async ({ query, session }) => projectsHome(session, query.q),
   );
 
-  // Create client (super admin): project.created + the first user's user.invited, in one transaction.
+  // Create a project (super admin). project.created always; user.invited only when a first user is given.
   defineRoute(
     app,
     {
@@ -78,7 +78,7 @@ export const projectRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { 
       action: 'project.create',
       body: createProjectRequest,
       response: createProjectResponse,
-      audit: { count: 2 },
+      audit: { counts: [1, 2] },
     },
     async ({ body, session }) => createProject(session, body, { appUrl: env.APP_URL }),
   );

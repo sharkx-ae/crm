@@ -111,6 +111,8 @@ describe('integration hub', () => {
     expect(within(google).getByText(integrations.hub.covers.youtube)).toBeTruthy();
     expect(within(google).getByText(integrations.hub.covers.google)).toBeTruthy();
     expect(google.innerHTML).toContain('M23.498 6.186');
+    expect(google.innerHTML).toContain('M24 9.5c3.54');
+    expect(google.innerHTML).toContain('M11.8,158');
     expect(within(tiktok).queryByText(integrations.hub.covers.label)).toBeNull();
   });
 
@@ -214,14 +216,18 @@ describe('hub card buttons and unfinished connects', () => {
     expect(red(integrations.platform.website)).toBe(false);
   });
 
-  it('cards in a row share one height', () => {
+  it('cards in a row share one width and one height', () => {
     show();
     const item = screen.getByRole('heading', { name: integrations.platform.google }).closest('li');
     if (!item) throw new Error('missing card');
     const list = item.parentElement;
     expect(list?.className).toContain('items-stretch');
     expect(list?.className).toContain('desk:grid-cols-2');
-    expect(item.firstElementChild?.className.split(/\s+/)).toContain('w-full');
+    expect(item.className.split(/\s+/)).toEqual(expect.arrayContaining(['w-full', 'min-w-0']));
+    const card = item.firstElementChild;
+    expect(card?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['h-full', 'w-full', 'min-w-0']),
+    );
   });
 
   it('shows health chips, and no Fixture-verified chip or Test mode ribbon', () => {

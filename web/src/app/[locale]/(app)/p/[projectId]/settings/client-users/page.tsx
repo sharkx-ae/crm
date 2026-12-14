@@ -44,6 +44,11 @@ export default async function ClientUsersPage({
           />
         ) : null}
       </div>
+      {users.length === 0 ? (
+        <p className="ps-4 pe-4 pb-3 text-label text-role-ink-muted rail:ps-6 rail:pe-6">
+          {t('noneYet')}
+        </p>
+      ) : null}
       <UsersTable users={users} emptyText={t('empty')} tone="soft" />
     </Card>
   );

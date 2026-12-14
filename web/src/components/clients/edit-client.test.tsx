@@ -33,8 +33,12 @@ describe('EditClient', () => {
     save.mockClear();
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Pearl Derma' }));
-    expect((screen.getByLabelText('Client name') as HTMLInputElement).value).toBe('Pearl Derma');
-    fireEvent.change(screen.getByLabelText('Client name'), { target: { value: 'Pearl Clinic' } });
+    expect((screen.getByLabelText('Client project name') as HTMLInputElement).value).toBe(
+      'Pearl Derma',
+    );
+    fireEvent.change(screen.getByLabelText('Client project name'), {
+      target: { value: 'Pearl Clinic' },
+    });
     fireEvent.change(screen.getByLabelText('Industry'), { target: { value: 'Skin clinic' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
@@ -59,14 +63,14 @@ describe('EditClient', () => {
     save.mockResolvedValueOnce({ ok: false, error: { code: 'CONFLICT' } });
     fireEvent.click(screen.getByRole('button', { name: 'Edit Pearl Derma' }));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save changes' })));
-    expect(await screen.findByText('Another client already has this name.')).toBeTruthy();
+    expect(await screen.findByText('Another client project already has this name.')).toBeTruthy();
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('will not save with an empty name', () => {
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Pearl Derma' }));
-    fireEvent.change(screen.getByLabelText('Client name'), { target: { value: ' ' } });
+    fireEvent.change(screen.getByLabelText('Client project name'), { target: { value: ' ' } });
     expect(
       (screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled,
     ).toBe(true);

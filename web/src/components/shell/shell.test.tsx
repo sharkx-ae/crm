@@ -107,8 +107,10 @@ describe('AppShell', () => {
 
   it('super admin in the agency: the ready agency items, the current one marked', () => {
     renderShell(SUPER);
-    expect(railLinks()).toEqual(['Clients', 'Connections', 'Team', 'Audit log']);
-    expect(screen.getByRole('link', { name: 'Clients' }).getAttribute('aria-current')).toBe('page');
+    expect(railLinks()).toEqual(['Client projects', 'Connections', 'Team', 'Audit log']);
+    expect(screen.getByRole('link', { name: 'Client projects' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
     expect(screen.getByRole('main')?.textContent).toContain('page body');
   });
 
@@ -136,9 +138,9 @@ describe('AppShell', () => {
     renderShell(SUPER);
     await userEvent.click(screen.getByRole('button', { name: /Lumière Aesthetics/ }));
     const menu = await screen.findByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: 'All clients' }).getAttribute('href')).toBe(
-      '/clients',
-    );
+    expect(
+      within(menu).getByRole('menuitem', { name: 'All client projects' }).getAttribute('href'),
+    ).toBe('/clients');
     expect(
       within(menu)
         .getByRole('menuitem', { name: /Pearl Derma Clinic/ })
@@ -146,12 +148,12 @@ describe('AppShell', () => {
     ).toBe(`/p/${B}/overview`);
   });
 
-  it('with no clients the super admin is offered "Add client"', async () => {
+  it('with no client projects the super admin is offered "New client project"', async () => {
     renderShell(SUPER, []);
     await userEvent.click(screen.getByRole('button', { name: /Agency workspace/ }));
     const menu = await screen.findByRole('menu');
-    expect(within(menu).getByText('No clients yet')).toBeTruthy();
-    expect(within(menu).getByRole('menuitem', { name: 'Add client' })).toBeTruthy();
+    expect(within(menu).getByText('No client projects yet')).toBeTruthy();
+    expect(within(menu).getByRole('menuitem', { name: 'New client project' })).toBeTruthy();
   });
 
   it('a client user has no switcher: its own client block and its own nav', () => {
@@ -169,7 +171,7 @@ describe('AppShell', () => {
     await userEvent.click(button);
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(document.getElementById('sx-rail')?.getAttribute('data-open')).toBe('true');
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Clients' }));
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Client projects' }));
     await userEvent.keyboard('{Escape}');
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(button);

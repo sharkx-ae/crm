@@ -5,7 +5,7 @@
   },
   "nav": {
     "label": "Main",
-    "clients": "Clients",
+    "clients": "Client projects",
     "team": "Team",
     "audit": "Audit log",
     "overview": "Overview",
@@ -45,12 +45,12 @@
     "toDark": "Switch to dark theme"
   },
   "switcher": {
-    "label": "Client",
-    "allClients": "All clients",
+    "label": "Client project",
+    "allClients": "All client projects",
     "agencyWorkspace": "Agency workspace",
     "clientDashboard": "Client dashboard",
-    "noClients": "No clients yet",
-    "addClient": "Add client",
+    "noClients": "No client projects yet",
+    "addClient": "New client project",
     "seeMore": "See {n} more"
   },
   "language": {

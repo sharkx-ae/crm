@@ -190,7 +190,9 @@ describe.each(CASES)('$name choose step', ({ platform, name, permissionReason })
     vi.mocked(listChoices).mockResolvedValue(ok({ choices: [] }));
     wrap();
     expect(await screen.findByText(words.noAccounts)).toBeTruthy();
-    expect(screen.getByText(new RegExp(`access to the client's ${name} ad account`))).toBeTruthy();
+    expect(
+      screen.getByText(new RegExp(`access to the client project's ${name} ad account`)),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     await waitFor(() => expect(listChoices).toHaveBeenCalledTimes(2));
   });

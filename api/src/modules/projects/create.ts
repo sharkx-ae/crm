@@ -57,9 +57,10 @@ const CONFLICT_FIELD: Record<string, 'name' | 'email'> = {
 };
 
 /**
- * One transaction: the client (zone from the city, default hours, a token colour), the six default stages, the
- * qualification settings, the default conversion mappings, then the first client user's invite. Any failure leaves nothing behind; the invite email
- * goes out only after the commit. Audit: project.created + user.invited (the route declares { count: 2 }).
+ * One transaction: the project (zone from the city, default hours, a token colour), the six default stages, the
+ * qualification settings and the default conversion mappings. When `firstUser` is present, the same transaction
+ * invites that person. Any failure leaves nothing behind; the invite email goes out only after the commit.
+ * Audit: project.created, plus user.invited only when an invite is made (the route declares { counts: [1, 2] }).
  */
 export async function createProject(
   session: ResolvedSession,
@@ -69,14 +70,18 @@ export async function createProject(
   // F15e-08 / R1-07: defense-in-depth authorisation check inside the service.
   if (!can(session, 'project.create')) throw new AppError('FORBIDDEN');
   const projectId = randomUUID();
-  const inviteInput = {
-    kind: 'client' as const,
-    projectId,
-    email: input.firstUser.email,
-    name: input.firstUser.name?.trim() || nameFromEmail(input.firstUser.email),
-  };
+  const firstUser = input.firstUser;
+  const inviteInput = firstUser
+    ? {
+        kind: 'client' as const,
+        projectId,
+        email: firstUser.email,
+        name: firstUser.name?.trim() || nameFromEmail(firstUser.email),
+      }
+    : null;
   // Charge invite limits before opening the project transaction (no nested pool connections).
-  await chargeInviteLimits(session, inviteInput, o.now);
+  // No first user: nothing is charged and no invite email is sent.
+  if (inviteInput) await chargeInviteLimits(session, inviteInput, o.now);
   let deliver: () => Promise<void> = async () => {};
   try {
     await withSystem(projectId, async (tx) => {
@@ -112,8 +117,10 @@ export async function createProject(
         meta: { city: input.city },
       });
 
-      const invited = await inviteUserTx(tx, session, inviteInput, o);
-      deliver = invited.deliver;
+      if (inviteInput) {
+        const invited = await inviteUserTx(tx, session, inviteInput, o);
+        deliver = invited.deliver;
+      }
     });
   } catch (err) {
     // The unique indexes are the backstop for two creates racing on one name (or one email).
@@ -121,8 +128,8 @@ export async function createProject(
     if (field) throw new AppError('CONFLICT', { details: { field } });
     throw err;
   }
-  // The client and its invite are committed: a failed send must not answer an error, or a retry would hit "name
-  // taken" with the invite never sent. Report it instead; inviting the same email again reissues the link.
+  // When an invite was made, a failed send must not answer an error, or a retry would hit "name taken" with the
+  // invite never sent. Report it instead; inviting the same email again reissues the link. No first user: no-op.
   try {
     await deliver();
   } catch (err) {

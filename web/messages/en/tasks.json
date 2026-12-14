@@ -40,7 +40,7 @@
     "dueDate": "Due date",
     "dueTime": "Due time",
     "dueDateInvalid": "Choose a date from today up to five years ahead.",
-    "dueHint": "In the client's time zone ({zone}).",
+    "dueHint": "In the client project's time zone ({zone}).",
     "save": "Create task",
     "saveEdit": "Save changes",
     "saving": "Saving...",

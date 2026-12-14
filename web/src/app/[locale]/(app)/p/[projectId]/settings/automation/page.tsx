@@ -1,11 +1,10 @@
 import { setRequestLocale } from 'next-intl/server';
-import { AutomationForm } from '../../../../../../../components/settings/automation-form.tsx';
-import { RulesCard } from '../../../../../../../components/settings/rules-card.tsx';
-import { getAutomation, getAutomationRules } from '../../../../../../../lib/data/automation.ts';
-import { getStages } from '../../../../../../../lib/data/pipeline.ts';
+import { redirect } from '../../../../../../../lib/i18n/navigation.ts';
 import { guardRoute } from '../../../../../../../lib/nav/guard.ts';
+import { SETTINGS_TABS } from '../../../../../../../lib/settings/tabs.ts';
 
-// Client settings → Automation (F12, staff). A client never reaches it: guardRoute('settings').
+// Automation (F12) is hidden. A bookmark of this URL lands on the first settings tab.
+// A client still gets the in-shell not-found page from guardRoute.
 export default async function AutomationPage({
   params,
 }: {
@@ -14,15 +13,6 @@ export default async function AutomationPage({
   const { locale, projectId } = await params;
   setRequestLocale(locale);
   await guardRoute('settings', projectId);
-  const [settings, rules, stages] = await Promise.all([
-    getAutomation(projectId),
-    getAutomationRules(projectId),
-    getStages(projectId),
-  ]);
-  return (
-    <div className="flex flex-col gap-4">
-      <AutomationForm projectId={projectId} initial={settings} />
-      <RulesCard projectId={projectId} rules={rules.rules} stages={stages.stages} />
-    </div>
-  );
+  const tab = SETTINGS_TABS[0].slug;
+  redirect({ href: `/p/${projectId}/settings/${tab}`, locale });
 }

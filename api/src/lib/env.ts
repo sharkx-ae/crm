@@ -332,6 +332,15 @@ export const getSeedEnv = (): z.infer<typeof seedSchema> =>
 export const getTestDbUrl = (): string =>
   cached('test', () => parseEnv(testSchema, process.env, 'test').TEST_DATABASE_URL);
 
+/**
+ * F12 is off in the api and the worker: no round-robin, no rules, no no-reply or unreviewed timers.
+ * The settings page is hidden separately. Vitest sets VITEST, so the engine tests still run.
+ * Return true here to turn it back on.
+ */
+export function automationEnabled(vitest: string | undefined = process.env.VITEST): boolean {
+  return vitest === 'true';
+}
+
 /** Google OAuth client (F6), or null when the feature is off (Connect stays disabled, "Awaiting access"). */
 export type GoogleEnv = { clientId: string; clientSecret: string };
 export const googleEnvOf = (

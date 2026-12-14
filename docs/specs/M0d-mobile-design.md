@@ -29,6 +29,7 @@ The app is designed for a thumb, one hand, a moving person and a 6-inch screen. 
 - **Motion:** 150–250 ms, platform easing, no decorative animation; honour Reduce Motion.
 - **Platform conventions:** iOS large titles and swipe-back; Android Material back behaviour and system navigation bar colour. Same brand, native interaction. No custom replacement for the system back button or share sheet.
 - **Text:** supports Dynamic Type / font scale up to 200% without clipping; long names truncate with an ellipsis, never overflow; numbers use tabular figures.
+- **Wording (R6):** the tenant is a "client project" in every title, picker, empty state and error ("No client projects yet", "Find a client project"); "client" and "client user" only name the person. Staff with no client project see one sentence and no create button (creating one is web only). A project with no client user shows no placeholder on mobile; it simply has no client activity. Same strings as web; keep the keys parallel to `web/messages/en`.
 - **Data safety on screen:** the app hides its content in the app switcher snapshot, and nothing is written to disk (M0 decision 5). Copy to clipboard only for a phone or email the person taps.
 
 ## Brand on a phone (from `skills/yan-crm-brand-guidelines`, no new colours)

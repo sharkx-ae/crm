@@ -189,7 +189,7 @@ describe('TikTok choose step', () => {
     vi.mocked(listChoices).mockResolvedValue(ok({ choices: [] }));
     wrap();
     expect(await screen.findByText(integrations.source.tiktok.noAccounts)).toBeTruthy();
-    expect(screen.getByText(/access to the client's TikTok ad account/)).toBeTruthy();
+    expect(screen.getByText(/access to the client project's TikTok ad account/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     await waitFor(() => expect(listChoices).toHaveBeenCalledTimes(2));
   });

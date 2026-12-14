@@ -71,6 +71,41 @@ describe('message catalogs', () => {
     }
   });
 
+  it('names the tenant a client project and keeps client for a person (R6)', () => {
+    const shell = en('shell') as { nav: Catalog; switcher: Catalog };
+    const projects = en('projects') as {
+      home: Catalog;
+      create: Catalog;
+      delete: Catalog;
+      edit: Catalog;
+    };
+    const audit = en('audit') as { actions: { project: Catalog } };
+    expect(shell.nav?.clients).toBe('Client projects');
+    expect(shell.switcher?.allClients).toBe('All client projects');
+    expect(shell.switcher?.noClients).toBe('No client projects yet');
+    expect(shell.switcher?.addClient).toBe('New client project');
+    expect(shell.switcher?.clientDashboard).toBe('Client dashboard');
+    expect(projects.home?.search).toBe('Find a client project');
+    expect(projects.home?.tableLabel).toBe('Client projects');
+    expect((projects.home?.col as Catalog | undefined)?.client).toBe('Client project');
+    expect(projects.home?.emptyTitle).toBe('No client projects yet');
+    expect(projects.home?.emptyBody).toBe('Create your first client project to start.');
+    expect(projects.create?.button).toBe('New client project');
+    expect(projects.create?.title).toBe('New client project');
+    expect(projects.create?.submit).toBe('Create project');
+    expect(projects.create?.description).toBe(
+      'Creates an isolated workspace with the default pipeline. Optionally invites the first client user.',
+    );
+    expect(projects.delete?.title).toBe('Delete {name}?');
+    expect(projects.delete?.confirm).toBe('Delete project');
+    expect(projects.delete?.removes).toContain('This client project, its leads');
+    expect(projects.delete?.removes).toContain('its client users');
+    expect(projects.edit?.conflict).toBe('Another client project already has this name.');
+    expect(audit.actions?.project?.created).toBe('Created a client project');
+    expect(shell.nav?.clients).not.toBe('Clients');
+    expect(projects.create?.button).not.toBe('Add client');
+  });
+
   it('only translates keys that exist in English', () => {
     for (const locale of routing.locales.filter((l) => l !== 'en')) {
       for (const f of readdirSync(join('messages', locale))) {

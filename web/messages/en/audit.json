@@ -5,9 +5,9 @@
   "selectedUser": "Selected user",
   "action": "Action",
   "allActions": "All actions",
-  "client": "Client",
-  "allClients": "All clients",
-  "selectedClient": "Selected client",
+  "client": "Client project",
+  "allClients": "All client projects",
+  "selectedClient": "Selected client project",
   "from": "From",
   "to": "To",
   "dateZone": "Date filters use <z>{zone}</z>.",
@@ -17,7 +17,7 @@
     "when": "When",
     "who": "Who",
     "action": "Action",
-    "client": "Client"
+    "client": "Client project"
   },
   "empty": {
     "noneTitle": "No audit entries yet.",
@@ -44,9 +44,9 @@
       "locale_changed": "Changed the language"
     },
     "project": {
-      "created": "Created a client",
-      "updated": "Updated a client",
-      "deleted": "Deleted a client"
+      "created": "Created a client project",
+      "updated": "Updated a client project",
+      "deleted": "Deleted a client project"
     },
     "lead": {
       "created": "Created a lead",
