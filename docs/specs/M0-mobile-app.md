@@ -28,7 +28,7 @@ A client user and SHARKX staff can sign in on their phone, see leads, mark them 
 ## In / out of v1
 **In:** sign-in exactly as web (password + emailed code, trusted device, reset), leads list and filters, lead detail, client marking (MQL / SQL / Not qualified + reason), staff assign and notes, tasks (staff), read-only inbox, overview numbers, dark theme. English only in v1; Arabic/French with RTL is optional (M6).
 **Parked (decided 2026-12-13):** push notifications (M4), a notification list and biometric unlock. Unparking needs approval.
-**Out (stay on web):** connect wizard and OAuth, integrations hub, automation rules, pipeline editor, reports, audit log, team and client admin, settings, CSV import and export, conversion mapping. WhatsApp sending stays out (SOW).
+**Out (stay on web):** connect wizard and OAuth, integrations hub, automation rules, pipeline editor, reports, audit log, team and client project admin (creating a client project, inviting its client users), settings, CSV import and export, conversion mapping. WhatsApp sending stays out (SOW).
 
 ## Sub-features
 | # | Spec | What it delivers | Days | Est. |
@@ -50,6 +50,7 @@ A client user and SHARKX staff can sign in on their phone, see leads, mark them 
 - No physical-direction styles: use `start` / `end`, never left / right, so RTL works.
 - **Accessibility is in v1** (screen reader labels, Dynamic Type, touch targets, contrast, Reduce Motion), not in optional M6. Store review and real users need it.
 - UI follows the YAN brand skill: dark by default, one Spectrum primary button per view, Sora / Manrope / JetBrains Mono, radius 20 panels and 14 controls, no emoji icons.
+- **R6 alignment ([R6](R6-client-projects.md)):** the workspace is a **client project**; **client** and **client user** mean the signed-in person (the `client` role). Mobile strings use the same words as web: "client project" for the tenant (project picker, empty states, errors), "client" only for the person. Creating a client project stays on web (super admin). A client project can exist with **no client user**, so staff screens must handle it: Overview, Leads and Inbox work as normal, and "client marked" activity is simply absent. A client user always has exactly one project, so the client tab bar never shows a picker. No new mobile route, contract or permission comes from R6; mobile reads `firstUser`-free projects through the same `/m/v1` shapes. The store reviewer demo login must be a client user on a seeded client project.
 - Names stay: cookie and platform-facing names do not change; the app is called **YAN CRM** (store name needs a check: "powered by SHARKX" as plain text label).
 
 ## Risks
