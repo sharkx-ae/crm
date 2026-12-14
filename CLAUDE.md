@@ -14,15 +14,16 @@ Multi-client CRM for ad agency SHARKX, shown to its users as **YAN CRM, powered 
 
 ## Stack (details: ARCHITECTURE §1)
 
-Two independent projects, each with its own `package.json`, lockfile and `node_modules`: `web/` (frontend: Next.js 16.4 BFF, Cache Components OFF) and `api/` (backend: Fastify 5 + pg-boss worker). `docs/` holds all docs, specs and inputs. Node 26.13.1 · TypeScript 6 strict · Tailwind + Radix · Drizzle + Postgres 18 (RLS) · next-intl · Resend · Biome · Vitest · Playwright. Railway: web, api, worker, Postgres (Europe West).
+Three independent projects, each with its own `package.json`, lockfile and `node_modules`: `web/` (frontend: Next.js 16.4 BFF, Cache Components OFF), `api/` (backend: Fastify 5 + pg-boss worker) and `app/` (the phone app: Expo SDK 58, React Native, Expo Router; an Extra, specs `docs/specs/M0-mobile-app.md`, `M0d-mobile-design.md`, `M1-mobile-design-and-foundation.md`; mockups `docs/mobile/mockups.html`). `docs/` holds all docs, specs and inputs. Node 26.13.1 · TypeScript 6 strict · Tailwind + Radix · Drizzle + Postgres 18 (RLS) · next-intl · Resend · Biome · Vitest · Playwright. Railway: web, api, worker, Postgres (Europe West).
 
 ## Commands (no root package.json: run pnpm inside the app; Node 26.13.1 from .nvmrc)
 
 - Local DB: `cd api && docker compose up -d` (Postgres :5433 + `sharkx_test`)
 - **api** (`cd api`): `pnpm dev` (:4000) · `pnpm dev:worker` · `pnpm start` · `pnpm start:worker` · `pnpm db:generate` · `pnpm db:migrate` · `pnpm db:studio` (`db:seed` arrives in F4a)
 - **web** (`cd web`): `pnpm dev` (:3000) · `pnpm build` · `pnpm start` · e2e: `pnpm build && pnpm test:e2e` (starts api + web)
-- In either app: `pnpm test` (Vitest; api needs the Docker Postgres) · `pnpm typecheck` · `pnpm lint` (Biome; web adds the logical-CSS check) · `pnpm format` · `pnpm check`
-- Gate before every push (repo root): `node scripts/verify.mjs` (`--all` = both apps). It runs `pnpm verify` (typecheck + lint + test) in the apps you changed and the contracts sync check; CI repeats it on every push to `master`.
+- **app** (`cd app`): `pnpm start` (Expo dev server; copy `.env.example` to `.env.local` first) · `pnpm bundle` (Metro export for iOS and Android, run before a PR) · `pnpm sync:brand` (theme and logo files are generated from the brand skill) · `npx expo-doctor`. Its extra checks (logical styles, hard-coded strings, no colour literals outside `src/theme`) run inside `pnpm lint`.
+- In any app: `pnpm test` (Vitest; api needs the Docker Postgres) · `pnpm typecheck` · `pnpm lint` (Biome; web adds the logical-CSS check) · `pnpm format` · `pnpm check`
+- Gate before every push (repo root): `node scripts/verify.mjs` (`--all` = every app). It runs `pnpm verify` (typecheck + lint + test) in the apps you changed and the contracts sync check; CI repeats it on every push to `master`.
 
 ## Layers and ownership
 
@@ -33,7 +34,7 @@ Two independent projects, each with its own `package.json`, lockfile and `node_m
 - One owner per module. Use another dev's module only through its `index.ts`; change it only after telling them, in its own commit.
 - **Alex:** `api/src/{db,worker}`, `lib/*`, CI, Railway config, and the features Access (auth), audit/queue/email, WhatsApp, hub and wizard, Meta Lead Ads, conversion feedback, health and alerts, security suite.
 - **John:** the app shell and i18n, and the features workspace (clients, team, client users, settings), client dashboard, lead engine, leads/contacts/overview/reports, website/CSV, Google, pipeline/tasks, client marking, automation, audit viewer, TikTok/LinkedIn/Snapchat, Playwright.
-- **Shared:** `api/src/contracts` (Zod; owner proposes and tells the other dev before pushing). Never edit `web/src/contracts` (generated): after any change run `node scripts/sync-contracts.mjs`. Also the `api/src/db/schema/index.ts` barrel (append-only).
+- **Shared:** `api/src/contracts` (Zod; owner proposes and tells the other dev before pushing). Never edit `web/src/contracts` or `app/src/contracts` (generated): after any change run `node scripts/sync-contracts.mjs`. Also the `api/src/db/schema/index.ts` barrel (append-only).
 - Single migration lane: schema lives in `modules/<x>/schema.ts`, migrations only in `api/src/db/migrations`; run `db:generate` only after `git pull --rebase`; push migration commits the same day they are generated; never edit a pushed migration.
 - Git: **`master` is the working branch, `main` is the release branch** (production deploys from it). Nobody commits or pushes to `main` directly. Work on `master`: small commits pushed to `origin/master`, message prefix `<spec-id>: ...` (e.g. `F1a: add session contract`). Before every push: `git pull --rebase`, then `node scripts/verify.mjs` (runs verify in the apps you changed + contracts sync); push only when it passes. Contract changes go in their own `contracts:` commit and you tell the other dev. `master` must always be green: if CI goes red, fix it first. **Release:** when `master` is green and verified on staging, open a pull request `master` → `main` and merge it (fast-forward); production is then deployed from `main`. No other PRs.
 

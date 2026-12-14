@@ -5,6 +5,7 @@
 // 3) checks the generated contracts copy is in sync
 // Exit code 0 = safe to push. CI re-runs everything on every push to master as a backstop.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +43,12 @@ const touches = (prefix) => [...changed].some((f) => f.startsWith(prefix));
 const apps = [];
 if (all || changed.size === 0 || touches('api/')) apps.push('api');
 if (all || changed.size === 0 || touches('web/') || touches('api/src/contracts/')) apps.push('web');
+// The mobile app (app/) also depends on the contracts and on the brand skill it generates its theme from.
+const appChanged =
+  touches('app/') || touches('api/src/contracts/') || touches('skills/yan-crm-brand-guidelines/');
+if (existsSync(join(root, 'app', 'package.json')) && (all || changed.size === 0 || appChanged)) {
+  apps.push('app');
+}
 
 step('Contracts copy in sync');
 const sync = spawnSync('node', [join('scripts', 'sync-contracts.mjs'), '--check'], { cwd: root, stdio: 'inherit' });
