@@ -21,6 +21,7 @@ import { CLIENTS } from '../../db/seed/data.ts';
 import { seed } from '../../db/seed.ts';
 import { setEmailTransport } from '../../lib/email/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
+import { rateKey } from '../../lib/rate-limit/index.ts';
 import { DEFAULT_STAGES, nameFromEmail, updateProjectWebsite } from './create.ts';
 import { settleFavicons } from './favicon.ts';
 import { projectsHome } from './home.ts';
@@ -316,8 +317,127 @@ describe('create client (POST /projects)', () => {
         .statusCode,
     ).toBe(403);
     expect(
+      (
+        await call('POST', '/projects', managerToken, {
+          name: 'Manager Quiet',
+          city: 'Dubai',
+          industry: 'Clinic',
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
       (await call('POST', '/projects', superToken, { name: '', city: 'Paris' })).statusCode,
     ).toBe(422);
+    expect(
+      (
+        await call('POST', '/projects', superToken, {
+          name: 'Empty First',
+          city: 'Dubai',
+          industry: 'Clinic',
+          firstUser: {},
+        })
+      ).statusCode,
+    ).toBe(422);
+    expect(
+      (
+        await call('POST', '/projects', superToken, {
+          name: 'Bad Email',
+          city: 'Dubai',
+          industry: 'Clinic',
+          firstUser: { email: 'not-an-email' },
+        })
+      ).statusCode,
+    ).toBe(422);
+  });
+
+  it('creates a project with no first user, then accepts an invite afterwards', async () => {
+    const actorKey = rateKey('invite_actor', staff.userId);
+    const charged = async () =>
+      Number(
+        (
+          await db.query('select coalesce(sum(count), 0) n from rate_limits where key = $1', [
+            actorKey,
+          ])
+        ).rows[0].n,
+      );
+    const beforeCharge = await charged();
+    const beforeMail = mail.sent.length;
+    const res = await call('POST', '/projects', superToken, {
+      name: 'Quiet Clinic',
+      city: 'Dubai',
+      industry: 'Clinic',
+    });
+    expect(res.statusCode).toBe(200);
+    const { projectId } = res.json() as { projectId: string };
+
+    const stages = await db.query(
+      'select name from pipeline_stages where project_id = $1 order by position',
+      [projectId],
+    );
+    expect(stages.rows.map((r) => r.name)).toEqual(DEFAULT_STAGES);
+    expect(
+      Number(
+        (
+          await db.query('select count(*) n from qualification_settings where project_id = $1', [
+            projectId,
+          ])
+        ).rows[0].n,
+      ),
+    ).toBe(1);
+    expect(
+      Number(
+        (
+          await db.query('select count(*) n from conversion_mappings where project_id = $1', [
+            projectId,
+          ])
+        ).rows[0].n,
+      ),
+    ).toBeGreaterThan(0);
+    expect(
+      Number(
+        (
+          await db.query('select count(*) n from project_members where project_id = $1', [
+            projectId,
+          ])
+        ).rows[0].n,
+      ),
+    ).toBe(0);
+    expect(
+      Number(
+        (
+          await db.query(
+            'select count(*) n from users u join project_members m on m.user_id = u.id where m.project_id = $1',
+            [projectId],
+          )
+        ).rows[0].n,
+      ),
+    ).toBe(0);
+    const audits = await db.query(
+      'select action from audit_log where project_id = $1 order by action',
+      [projectId],
+    );
+    expect(audits.rows.map((r) => r.action)).toEqual(['project.created']);
+    expect(mail.sent.length).toBe(beforeMail);
+    expect(await charged()).toBe(beforeCharge);
+
+    const invite = await call('POST', '/users/invite', superToken, {
+      kind: 'client',
+      projectId,
+      email: 'later.user@quiet.test',
+      name: 'Later User',
+    });
+    expect(invite.statusCode).toBe(200);
+    expect(
+      (
+        await db.query(
+          'select u.email, u.status from users u join project_members m on m.user_id = u.id where m.project_id = $1',
+          [projectId],
+        )
+      ).rows,
+    ).toEqual([{ email: 'later.user@quiet.test', status: 'invited' }]);
+    expect(mail.sent.some((m) => m.template === 'invite' && m.to === 'later.user@quiet.test')).toBe(
+      true,
+    );
   });
 });
 
