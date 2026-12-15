@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" data-theme="yan-dark">
+<head>
+<meta charset="utf-8">
+<title>YAN CRM: send your website form to the CRM</title>
+<style>
+  @font-face { font-family: 'Sora'; src: url('../../web/public/fonts/sora-latin-wght.woff2') format('woff2'); font-weight: 100 800; }
+  @font-face { font-family: 'Manrope'; src: url('../../web/public/fonts/manrope-latin-wght.woff2') format('woff2'); font-weight: 200 800; }
+  @font-face { font-family: 'JetBrains Mono'; src: url('../../web/public/fonts/jetbrains-mono-latin-wght.woff2') format('woff2'); font-weight: 100 800; }
+
+  @page { size: A4; margin: 0; }
+  :root {
+    --void: #07081F; --indigo: #292B6F; --blue: #5B6CFF; --violet: #A07CF8; --rose: #F287B7;
+    --white: #FFFEFF; --muted: #A3A5CC; --panel: #16172C; --line: rgba(255, 254, 255, .10);
+    --spectrum: linear-gradient(90deg, #5B6CFF, #A07CF8, #F287B7);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--void); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { width: 210mm; height: 297mm; padding: 9mm 11mm 7mm; color: var(--white); font-family: 'Manrope', sans-serif; font-size: 8.2pt; line-height: 1.4; overflow: hidden; display: flex; flex-direction: column; }
+
+  .label { font-family: 'JetBrains Mono', monospace; font-size: 6.6pt; font-weight: 500; text-transform: uppercase; letter-spacing: .18em; color: var(--muted); }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  header img { width: 104px; height: auto; display: block; }
+  h1 { font-family: 'Sora', sans-serif; font-weight: 600; font-size: 19pt; line-height: 1.08; letter-spacing: -.03em; margin-top: 3.8mm; }
+  .rule { height: 2px; width: 46mm; background: var(--spectrum); margin: 2.6mm 0 2.4mm; border-radius: 2px; }
+  .lead { color: var(--muted); font-size: 8.4pt; max-width: 165mm; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 3.6mm; margin-top: 3.8mm; flex: 1; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 2.8mm; min-height: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 3.1mm 4.2mm 3.2mm; }
+  .panel h2 { display: flex; align-items: baseline; gap: 2.4mm; font-family: 'Sora', sans-serif; font-weight: 600; font-size: 9.8pt; letter-spacing: -.015em; margin-bottom: 1.3mm; }
+  .panel h2 .label { color: var(--rose); }
+  p + p, p + ul, ul + p { margin-top: 1.2mm; }
+  ul { padding-left: 4mm; }
+  li { margin-top: .6mm; }
+  li::marker { color: var(--violet); }
+  strong { font-weight: 700; }
+  code, .mono { font-family: 'JetBrains Mono', monospace; font-size: 6.9pt; font-weight: 400; }
+  code { background: rgba(255, 254, 255, .07); border-radius: 5px; padding: .2mm 1.1mm; color: var(--white); }
+
+  pre { margin: 1.5mm 0 1.6mm; background: var(--void); border: 1px solid var(--line); border-radius: 14px; padding: 2.2mm 3mm; white-space: pre-wrap; word-break: break-all; font-family: 'JetBrains Mono', monospace; font-size: 6.7pt; line-height: 1.5; color: var(--white); }
+  pre .k { color: var(--violet); } pre .v { color: var(--rose); }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 1.2mm; }
+  th { text-align: left; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-size: 5.8pt; letter-spacing: .14em; text-transform: uppercase; padding: 1.1mm 2.4mm; background: var(--indigo); color: var(--white); }
+  th:first-child { border-radius: 10px 0 0 10px; } th:last-child { border-radius: 0 10px 10px 0; }
+  td { padding: .8mm 2.4mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-family: 'JetBrains Mono', monospace; font-size: 6.6pt; color: var(--white); }
+  td:last-child { color: var(--white); font-weight: 500; }
+
+  ol { padding-left: 4.2mm; }
+  ol li::marker { color: var(--rose); font-family: 'JetBrains Mono', monospace; font-size: 7pt; }
+
+  footer { display: flex; justify-content: space-between; align-items: center; padding-top: 2.4mm; border-top: 1px solid var(--line); margin-top: 3mm; }
+</style>
+</head>
+<body>
+  <header>
+    <img src="../../web/public/brand/yan-logo-white.svg" alt="YAN CRM">
+    <span class="label">Developer guide</span>
+  </header>
+
+  <h1>Send your website form to YAN CRM</h1>
+  <div class="rule"></div>
+  <p class="lead">Add one script tag to the site and every form on it sends its leads to the client's CRM, together with the ad they came from. The form itself stays as it is.</p>
+
+  <div class="cols">
+    <div class="col">
+      <section class="panel">
+        <h2><span class="label">01</span>What you need</h2>
+        <ul>
+          <li><strong>The form key.</strong> A long code that belongs to one client. Your account manager sends it, or copy it in YAN CRM under Integrations, Website form.</li>
+          <li><strong>The site address, registered.</strong> The address must be added for that key, written exactly as visitors see it. <code>https://clinic.ae</code> and <code>https://www.clinic.ae</code> are two addresses. Add both if the site answers on both.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2><span class="label">02</span>Add the script</h2>
+        <p>Paste this once on every page that has a form, just before the closing <code>&lt;/body&gt;</code> tag. The head also works. On WordPress or a page builder, use the site-wide footer scripts.</p>
+<pre>&lt;<span class="k">script</span> <span class="k">src</span>=<span class="v">"https://tech.sharkx.ae/forms.js"</span>
+  <span class="k">data-key</span>=<span class="v">"YOUR_FORM_KEY"</span> <span class="k">async</span>&gt;&lt;/<span class="k">script</span>&gt;</pre>
+        <p>Each client has its own key. A key on the wrong site sends leads to the wrong account.</p>
+      </section>
+
+      <section class="panel">
+        <h2><span class="label">03</span>What the script does</h2>
+        <ul>
+          <li>Finds every <code>&lt;form&gt;</code> on the page, including forms your own JavaScript adds later.</li>
+          <li>Sends the answers on submit, then steps aside. Your submit, redirect, thank-you message and other integrations keep working.</li>
+          <li>Remembers the campaign values for the visit, so they arrive even when the visitor submits on another page.</li>
+          <li>Adds a hidden field named <code>sharkx_hp</code> to catch bots. Leave it in place.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2><span class="label">04</span>Name your fields</h2>
+        <p>Only fields with a <code>name</code> attribute are sent. Capitals, dashes and underscores do not matter.</p>
+        <table>
+          <tr><th>Lead field</th><th>Field names we read</th></tr>
+          <tr><td>Name</td><td><code>name</code> <code>full_name</code> or <code>first_name</code> with <code>last_name</code></td></tr>
+          <tr><td>Phone</td><td><code>phone</code> <code>mobile</code> <code>tel</code> <code>whatsapp</code></td></tr>
+          <tr><td>Email</td><td><code>email</code></td></tr>
+          <tr><td>Everything else</td><td>Kept on the lead as an answer</td></tr>
+        </table>
+        <p>Send a phone number or an email at least. Without one, nobody can call the lead and repeats cannot merge.</p>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <h2><span class="label">05</span>Tag the ad links</h2>
+        <p>The lead's source comes from the link the visitor clicked. Put <code>utm_source</code> on every ad link:</p>
+        <p class="mono" style="color: var(--violet); margin-top: 1.4mm;">https://clinic.ae/botox/?<wbr>utm_source=snapchat<wbr>&amp;utm_medium=cpc<wbr>&amp;utm_campaign=botox-dec</p>
+        <table>
+          <tr><th>The link carries</th><th>Source in the CRM</th></tr>
+          <tr><td>utm_source=snapchat</td><td>Snapchat</td></tr>
+          <tr><td>utm_source=linkedin</td><td>LinkedIn</td></tr>
+          <tr><td>utm_source=tiktok</td><td>TikTok</td></tr>
+          <tr><td>utm_source=youtube</td><td>YouTube</td></tr>
+          <tr><td>facebook, instagram, fb, ig, or fbclid</td><td>Meta</td></tr>
+          <tr><td>gclid, or google with utm_medium=cpc</td><td>Google Ads</td></tr>
+          <tr><td>Any other utm_source</td><td>Shown as typed</td></tr>
+          <tr><td>Nothing at all</td><td>Organic</td></tr>
+        </table>
+        <p>Keep the query string when the site redirects, for example from http to https. A redirect that drops it drops the source.</p>
+      </section>
+
+      <section class="panel">
+        <h2><span class="label">06</span>Test it</h2>
+        <ol>
+          <li>Open the page in a private window with <code>?utm_source=snapchat</code> added to the address.</li>
+          <li>Submit the form with a new name, phone and email. Use new details each time, because a repeated phone number joins the open lead.</li>
+          <li>Open the client in YAN CRM and go to Leads. It appears within seconds, with the source Snapchat.</li>
+        </ol>
+        <p>Name it Test Lead and tell your account manager, so it can be removed.</p>
+      </section>
+
+      <section class="panel">
+        <h2><span class="label">07</span>If no lead arrives</h2>
+        <p>The server answers 204 whether or not it accepts a lead, so check in the CRM, not the browser. Then look for:</p>
+        <ul>
+          <li>The site address is not registered, or differs: www, http instead of https, or a staging address.</li>
+          <li>The fields have no <code>name</code> attribute.</li>
+          <li>A Content Security Policy blocks <code>tech.sharkx.ae</code>. Allow it under <code>script-src</code> and <code>connect-src</code>.</li>
+          <li>A page cache still serves the old page. Purge it after adding the script.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <span class="label">YAN CRM</span>
+    <span class="label">Powered by SHARKX</span>
+  </footer>
+</body>
+</html>

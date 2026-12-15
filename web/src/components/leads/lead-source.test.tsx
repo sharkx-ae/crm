@@ -14,6 +14,7 @@ describe('LeadSource', () => {
     show('snapchat', { utm_source: 'snapchat' });
     expect(screen.getByText('Snapchat')).toBeTruthy();
     expect(screen.queryByText('Website form')).toBeNull();
+    expect(screen.queryByText('Organic')).toBeNull();
   });
 
   it('shows an unknown utm_source as typed over Website form', () => {
@@ -22,8 +23,8 @@ describe('LeadSource', () => {
     expect(screen.getByText('Website form')).toBeTruthy();
   });
 
-  it('shows only Website form when there is no tracking value', () => {
+  it('shows Organic when there is no tracking value', () => {
     show('website', { name: 'Ada' });
-    expect(screen.getByText('Website form')).toBeTruthy();
+    expect(screen.getByText('Organic')).toBeTruthy();
   });
 });
