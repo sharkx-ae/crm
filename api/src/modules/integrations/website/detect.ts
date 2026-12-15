@@ -36,7 +36,30 @@ const NAME_KEY =
 const FIRST_KEY = /^(firstname|fname|givenname|الاسمالاول)$/u;
 const LAST_KEY = /^(lastname|lname|surname|familyname|الاسمالاخير|اسمالعائلة)$/u;
 
+/** Keys whose numbers are not a phone: zip, a date or timestamp, date of birth, an id, a reference, an order, an amount. */
+const NOT_A_PHONE_KEY =
+  /(zip|postal|pin|date|time|stamp|submitted|created|dob|id|ref|order|budget|price|amount)/;
+
 const clean = (v: string): string => v.trim().replace(/\s+/g, ' ');
+
+/**
+ * True when a post carries anything a person could follow up: a name, phone or email, or any value shaped like a phone
+ * number or an email under whatever key. A site that validates in its own JavaScript still fires the browser's submit
+ * event on an empty form, so the page posts only its hidden fields (tags, source, utm values). Such a post is not a lead:
+ * it has nobody to call. The check is on values, not on key names, so an unusual field name never loses a real lead.
+ */
+export function hasContactDetail(answers: Record<string, string>): boolean {
+  const found = detectContact(answers);
+  if (found.name || found.phone || found.email) return true;
+  return Object.entries(answers).some(([key, value]) => {
+    if (SKIP.has(key)) return false;
+    const v = clean(value);
+    if (EMAIL_VALUE.test(v)) return true;
+    // A number under a key that names an id, a date or an amount (a hidden form_id, post_id, timestamp) is not a phone.
+    const k = squash(key);
+    return looksLikePhone(v) && !PHONE_NOT.test(k) && !NOT_A_PHONE_KEY.test(k);
+  });
+}
 
 export function detectContact(answers: Record<string, string>): DetectedContact {
   const entries = Object.entries(answers)
@@ -59,7 +82,7 @@ export function detectContact(answers: Record<string, string>): DetectedContact 
         looksLikePhone(e.value) &&
         e.value.startsWith('+') &&
         !PHONE_NOT.test(e.key) &&
-        !/(zip|postal|pin|date|dob|id|ref|order|budget|price|amount)/.test(e.key),
+        !NOT_A_PHONE_KEY.test(e.key),
     );
 
   // name: a name key; or first + last joined. Never guessed from the value.
