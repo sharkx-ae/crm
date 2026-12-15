@@ -15,6 +15,7 @@
     }
   },
   "table": "Leads",
+  "viaWebsite": "Website form",
   "unnamed": "Unnamed lead",
   "open": "Open {name}",
   "waitingLine": "{n} of {total} leads waiting for your review",
