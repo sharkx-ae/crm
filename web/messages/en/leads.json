@@ -15,14 +15,6 @@
     }
   },
   "table": "Leads",
-  "channel": {
-    "googleAds": "Google Ads",
-    "meta": "Meta",
-    "tiktok": "TikTok",
-    "linkedin": "LinkedIn",
-    "snapchat": "Snapchat",
-    "youtube": "YouTube"
-  },
   "unnamed": "Unnamed lead",
   "open": "Open {name}",
   "waitingLine": "{n} of {total} leads waiting for your review",

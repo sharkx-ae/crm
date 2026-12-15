@@ -4,6 +4,7 @@
 export { assertCan } from './access.ts';
 export { assignLeadTx, peekNextManager } from './assign.ts';
 export { deleteLead } from './delete.ts';
+export { effectiveSourceOf, leadEffectiveSource } from './effective-source.ts';
 export { exportLeads } from './export.ts';
 export { likePattern, phoneDigits } from './filters.ts';
 export { saveFormMapping } from './forms.ts';

@@ -12,7 +12,7 @@ import { emitChange, type Tx, withTenant } from '../../lib/tenant/index.ts';
 import { changeFeed } from '../../lib/tenant/schema.ts';
 import { type Actor, audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
-import { assertCan } from '../leads/index.ts';
+import { assertCan, leadEffectiveSource } from '../leads/index.ts';
 import { leadEvents, leads } from '../leads/schema.ts';
 import { pipelineStages } from './schema.ts';
 
@@ -367,7 +367,7 @@ export async function board(
   const narrow = [
     filter.from ? sql`${day} >= ${filter.from}::date` : undefined,
     filter.to ? sql`${day} <= ${filter.to}::date` : undefined,
-    filter.source ? eq(leads.source, filter.source) : undefined,
+    filter.source ? sql`${leadEffectiveSource()} = ${filter.source}` : undefined,
     filter.status ? eq(leads.status, filter.status) : undefined,
   ];
   return withTenant(session, async (tx) => {

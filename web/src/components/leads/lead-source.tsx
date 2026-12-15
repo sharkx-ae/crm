@@ -1,13 +1,13 @@
 import { useTranslations } from 'next-intl';
 import type { Source } from '../../contracts/common.ts';
-import { channelOf } from '../../lib/leads/channel.ts';
+import { otherChannelOf } from '../../lib/leads/channel.ts';
 import { UserText } from '../ui/bidi.tsx';
 import { SourceBadge, SourceMark } from './source-badge.tsx';
 
 /**
- * The Source cell. A website-form lead that arrived from an ad shows the ad platform ("Google Ads") with its mark and
- * keeps "Website form" under it, so the integration that received it is still visible. Every other lead shows its
- * source as before.
+ * The Source cell. The api sends a lead's effective source, so a website-form lead from a Snapchat ad already arrives as
+ * Snapchat and shows like any other. A website lead whose `utm_source` is not one of ours shows that name as typed,
+ * with "Website form" under it.
  */
 export function LeadSource({
   source,
@@ -17,17 +17,15 @@ export function LeadSource({
   answers: Record<string, string>;
 }) {
   const tSource = useTranslations('common.source');
-  const tChannel = useTranslations('leads.channel');
-  const channel = channelOf(source, answers);
-  if (!channel) return <SourceBadge source={source} label={tSource(source)} />;
+  const other = otherChannelOf(source, answers);
+  if (!other) return <SourceBadge source={source} label={tSource(source)} />;
 
-  const name = channel.kind === 'other' ? null : tChannel(channel.kind);
   return (
     <span className="inline-flex items-center gap-2">
-      <SourceMark source={channel.kind === 'other' ? source : channel.kind} />
+      <SourceMark source={source} />
       <span className="flex min-w-0 flex-col leading-snug">
         <span className="whitespace-nowrap">
-          {name ?? <UserText>{channel.kind === 'other' ? channel.name : ''}</UserText>}
+          <UserText>{other}</UserText>
         </span>
         <span className="whitespace-nowrap text-label text-role-ink-muted">{tSource(source)}</span>
       </span>

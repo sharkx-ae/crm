@@ -10,6 +10,7 @@ import {
 } from '../../contracts/leads.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
+import { leadEffectiveSource } from './effective-source.ts';
 import { leads } from './schema.ts';
 
 // Client-safe projections for leads (F10a S3, web plan §3.4). One rule: the service picks the shape from the
@@ -41,7 +42,7 @@ export type LeadRow = Pick<
 /** What a lead query selects into a `LeadRow` (F4b). Join with `leadContactJoin` and `leadOwnerJoin`. */
 export const leadRowColumns = {
   id: leads.id,
-  source: leads.source,
+  source: leadEffectiveSource(),
   campaign: leads.campaign,
   status: leads.status,
   reason: leads.reason,
@@ -59,7 +60,7 @@ export const leadRowColumns = {
 /** Export-only projection: omits unused `leads.answers` JSONB, `ownerId`, and `stageId`. */
 export const leadExportColumns = {
   id: leads.id,
-  source: leads.source,
+  source: leadEffectiveSource(),
   campaign: leads.campaign,
   status: leads.status,
   reason: leads.reason,

@@ -5,6 +5,7 @@ import { type Tx, withTenant } from '../../lib/tenant/index.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
 import { assertCan } from './access.ts';
+import { leadEffectiveSource } from './effective-source.ts';
 import { leadFilterSql, tabSql } from './filters.ts';
 import {
   leadContactJoin,
@@ -21,7 +22,7 @@ import { leads } from './schema.ts';
 
 const LEAD_SORT_COLUMNS = {
   lead: sql`lower(coalesce(${contacts.name}, ${contacts.phoneE164}, ''))`,
-  source: leads.source,
+  source: leadEffectiveSource(),
   campaign: sql`lower(coalesce(${leads.campaign}, ''))`,
   status: leads.status,
   owner: sql`lower(coalesce(${users.name}, ''))`,
@@ -69,10 +70,10 @@ export async function listLeads(session: ResolvedSession, q: LeadsQuery): Promis
 
     // Every source this client has, whatever is filtered: the select must not shrink as you use it.
     const sources = await tx
-      .selectDistinct({ source: leads.source })
+      .selectDistinct({ source: leadEffectiveSource() })
       .from(leads)
       .where(and(eq(leads.projectId, q.projectId), eq(leads.isTest, false)))
-      .orderBy(asc(leads.source));
+      .orderBy(asc(leadEffectiveSource()));
 
     const base = { counts, total: counts[q.tab], sources: sources.map((s) => s.source) };
     const owners = session.role === 'client' ? [] : await ownerChoices(tx, q.projectId);
