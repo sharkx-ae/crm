@@ -49,6 +49,8 @@ export const jobs = {
     uploadId: z.uuid(),
     mapping: z.record(z.string(), z.string()),
   }),
+  // Cron every minute (worker): sends the not-yet-pushed bell rows of the last ten minutes to the people's phones (M4).
+  'push.dispatch': z.object({}),
   maintenance: z.object({}),
 };
 
