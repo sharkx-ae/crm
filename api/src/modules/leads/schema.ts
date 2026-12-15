@@ -144,3 +144,23 @@ export const qualificationSettings = pgTable(
   },
   (t) => [unique('qualification_settings_project').on(t.projectId)],
 );
+
+// L7: what a deleted lead leaves behind so a source that reads it again (a poll's overlap, a provider
+// retry) does not bring it back (not a CSV uploaded again: its ids carry the upload's id). One row per (source, external
+// id) the lead held: its own and every merged submission; kept for good, a few bytes each.
+// No foreign keys: the lead and maybe the contact are gone. Clients read nothing (client_access none).
+export const deletedLeadKeys = pgTable(
+  'deleted_lead_keys',
+  {
+    id: pk(),
+    projectId: projectRef(),
+    source: sourceEnum('source').notNull(),
+    externalId: text('external_id').notNull(),
+    leadId: uuid('lead_id').notNull(),
+    contactId: uuid('contact_id').notNull(),
+    deletedAt: tstz('deleted_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('deleted_lead_keys_project_source_external').on(t.projectId, t.source, t.externalId),
+  ],
+);

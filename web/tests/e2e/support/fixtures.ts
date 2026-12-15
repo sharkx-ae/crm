@@ -129,6 +129,26 @@ const leads: FixtureLead[] = Array.from({ length: LEAD_COUNT }, (_, i) => {
   return lead;
 });
 
+// One lead of the second client, for the edit and delete e2e: it is the only lead the specs ever delete, and no other
+// spec counts Pearl's leads, so the shared fake api keeps the Lumière counts.
+export const DISPOSABLE_LEAD = 'a2000000-0000-4000-8000-000000000001';
+leads.push({
+  id: DISPOSABLE_LEAD,
+  projectId: PEARL,
+  name: 'Disposable Lead',
+  phone: '+971505550100',
+  phoneDisplay: '+971 50 555 0100',
+  email: 'disposable@example.test',
+  source: 'website',
+  campaign: 'Winter promo',
+  status: 'new',
+  reason: null,
+  createdAt: new Date(RECEIVED - 60_000).toISOString(),
+  answers: {},
+  ownerId: null,
+  ownerName: null,
+});
+
 const named = (id: string): FixtureLead => {
   const lead = leads.find((l) => l.id === id);
   if (!lead) throw new Error(`missing fixture lead ${id}`);

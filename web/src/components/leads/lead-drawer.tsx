@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import type { LeadDetail } from '../../contracts/leads.ts';
 import { ltrIsolate } from '../../lib/bidi.ts';
 import { cx } from '../../lib/cx.ts';
@@ -9,12 +9,18 @@ import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { useProject } from '../shell/project-context.tsx';
 import { LeadTasks } from '../tasks/lead-tasks.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
+import { Button } from '../ui/button.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { Drawer } from '../ui/drawer.tsx';
+import { Modal } from '../ui/modal.tsx';
+import type { DeleteTarget } from './delete-lead-modal.tsx';
+import { LeadActionsMenu } from './lead-actions-menu.tsx';
+import { LeadEditForm } from './lead-edit-form.tsx';
 import { LeadNotes } from './lead-notes.tsx';
 import { StatusChip } from './leads-table.tsx';
 import { MarkControl } from './mark-control.tsx';
 import { OwnerSelect } from './owner-select.tsx';
+import { usePauseRefresh } from './refresh-pause.tsx';
 import { SourceBadge } from './source-badge.tsx';
 import { Timeline } from './timeline.tsx';
 
@@ -23,15 +29,21 @@ const WHATSAPP_TONE = { none: 'off', replied: 'ok', unreplied: 'warn' } as const
 function Section({
   title,
   first = false,
+  action,
   children,
 }: {
   title: string;
   first?: boolean;
+  /** A control on the heading row, at the inline end (the Contact section's Edit). */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className={cx(!first && 'border-role-line border-t pt-6')}>
-      <h3 className="mb-2.5 font-label text-body">{title}</h3>
+      <div className="mb-2.5 flex items-center justify-between gap-3">
+        <h3 className="font-label text-body">{title}</h3>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -62,10 +74,18 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 export function LeadDrawer({
   detail,
   projectId,
+  editing = false,
+  onEditingChange,
+  onDelete,
   onClose,
 }: {
   detail: LeadDetail;
   projectId: string;
+  /** The edit form is open (staff only; the address says so). */
+  editing?: boolean;
+  onEditingChange?: (editing: boolean) => void;
+  /** Ask to delete this lead: the screen shows the confirmation. */
+  onDelete?: (target: DeleteTarget) => void;
   onClose: () => void;
 }) {
   const t = useTranslations('leads');
@@ -76,11 +96,51 @@ export function LeadDrawer({
   const { lead, qualification } = detail;
   const label = lead.name ?? lead.phoneDisplay ?? t('unnamed');
   const answers = Object.entries(lead.answers);
+  const staff = detail.view === 'staff';
+  const canEdit = staff && onEditingChange !== undefined;
+  const isEditing = canEdit && editing;
+  const tEdit = useTranslations('leads.edit');
+  // What was typed and not saved: closing or leaving the form asks first.
+  const [dirty, setDirty] = useState(false);
+  const [asking, setAsking] = useState<'cancel' | 'close' | null>(null);
+  usePauseRefresh(asking !== null);
+  const onDirtyChange = useCallback((next: boolean) => setDirty(next), []);
+
+  const leaveEdit = () => {
+    if (dirty) setAsking('cancel');
+    else onEditingChange?.(false);
+  };
+  const close = () => {
+    if (isEditing && dirty) setAsking('close');
+    else onClose();
+  };
+  const discard = () => {
+    const how = asking;
+    setAsking(null);
+    setDirty(false);
+    if (how === 'close') onClose();
+    else onEditingChange?.(false);
+  };
 
   return (
     <Drawer
       open
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && close()}
+      // Esc leaves the edit form first; a second Esc closes the drawer.
+      onEscapeKeyDown={(e) => {
+        if (!isEditing) return;
+        e.preventDefault();
+        leaveEdit();
+      }}
+      actions={
+        canEdit && onDelete ? (
+          <LeadActionsMenu
+            name={label}
+            onEdit={() => onEditingChange?.(true)}
+            onDelete={() => onDelete({ id: lead.id, label })}
+          />
+        ) : null
+      }
       title={lead.name || !lead.phoneDisplay ? label : ltrIsolate(label)}
       subtitle={
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -121,20 +181,46 @@ export function LeadDrawer({
         </div>
       </Section>
 
-      <Section title={t('drawer.contact')}>
+      <Section
+        title={t('drawer.contact')}
+        action={
+          canEdit && !isEditing ? (
+            <Button size="sm" variant="ghost" icon="edit" onClick={() => onEditingChange?.(true)}>
+              {tEdit('button')}
+            </Button>
+          ) : null
+        }
+      >
+        {isEditing && detail.view === 'staff' ? (
+          <div className="mb-4">
+            <LeadEditForm
+              lead={detail.lead}
+              projectId={projectId}
+              onDone={() => onEditingChange?.(false)}
+              onCancel={leaveEdit}
+              onDirtyChange={onDirtyChange}
+            />
+          </div>
+        ) : null}
         <Kv>
-          <Row label={t('drawer.field.phone')}>
-            {lead.phoneDisplay ? <Phone>{lead.phoneDisplay}</Phone> : '—'}
-          </Row>
-          <Row label={t('drawer.field.email')}>
-            {lead.email ? <bdi dir="ltr">{lead.email}</bdi> : '—'}
-          </Row>
+          {isEditing ? null : (
+            <>
+              <Row label={t('drawer.field.phone')}>
+                {lead.phoneDisplay ? <Phone>{lead.phoneDisplay}</Phone> : '—'}
+              </Row>
+              <Row label={t('drawer.field.email')}>
+                {lead.email ? <bdi dir="ltr">{lead.email}</bdi> : '—'}
+              </Row>
+            </>
+          )}
           <Row label={t('drawer.field.source')}>
             <SourceBadge source={lead.source} label={tSource(lead.source)} />
           </Row>
-          <Row label={t('drawer.field.campaign')}>
-            {lead.campaign ? <UserText>{lead.campaign}</UserText> : '—'}
-          </Row>
+          {isEditing ? null : (
+            <Row label={t('drawer.field.campaign')}>
+              {lead.campaign ? <UserText>{lead.campaign}</UserText> : '—'}
+            </Row>
+          )}
           {detail.view === 'staff' ? (
             <Row label={t('drawer.field.whatsapp')}>
               <Chip tone={WHATSAPP_TONE[detail.whatsappState]}>
@@ -186,6 +272,21 @@ export function LeadDrawer({
           </Section>
         </>
       ) : null}
+      <Modal
+        open={asking !== null}
+        onOpenChange={(open) => !open && setAsking(null)}
+        title={tEdit('discard.title')}
+        footer={
+          <>
+            <Button onClick={() => setAsking(null)}>{tEdit('discard.keep')}</Button>
+            <Button variant="danger" onClick={discard}>
+              {tEdit('discard.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <p>{tEdit('discard.body')}</p>
+      </Modal>
     </Drawer>
   );
 }

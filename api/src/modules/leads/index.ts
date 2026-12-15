@@ -3,6 +3,7 @@
 // The CSV job calls ingestLeadTx and skips afterCommit, so a file does not write one bell row per lead.
 export { assertCan } from './access.ts';
 export { assignLeadTx, peekNextManager } from './assign.ts';
+export { deleteLead } from './delete.ts';
 export { exportLeads } from './export.ts';
 export { likePattern, phoneDigits } from './filters.ts';
 export { saveFormMapping } from './forms.ts';
@@ -27,3 +28,4 @@ export {
 } from './projection.ts';
 export { leadRoutes } from './routes.ts';
 export { type By, changeStatus } from './status.ts';
+export { updateLead } from './update.ts';

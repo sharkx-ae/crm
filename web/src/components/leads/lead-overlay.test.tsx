@@ -62,4 +62,21 @@ describe('lead overlay', () => {
     rerender(view(page([row('a', 'sql'), row('b', 'new')], { ...counts, unreviewed: 1, sql: 1 })));
     expect(screen.getByTestId('out').textContent).toBe('1/0/sql:-,new:-');
   });
+
+  it('a deleted lead leaves the rows, its tab and All, and the total; a revert brings it back', () => {
+    render(view(page([row('a', 'new'), row('b', 'new')], counts)));
+    act(() => api.patch('a', undefined, { deleted: true }));
+    expect(screen.getByTestId('out').textContent).toBe('1/0/new:-');
+    act(() => api.revert('a'));
+    expect(screen.getByTestId('out').textContent).toBe('2/0/new:-,new:-');
+  });
+
+  it('a deleted lead stays gone until the server data no longer holds it', () => {
+    const { rerender } = render(view(page([row('a', 'new'), row('b', 'new')], counts)));
+    act(() => api.patch('a', undefined, { deleted: true }));
+    rerender(view(page([row('a', 'new'), row('b', 'new')], counts)));
+    expect(screen.getByTestId('out').textContent).toBe('1/0/new:-');
+    rerender(view(page([row('b', 'new')], { ...counts, all: 1, unreviewed: 1 })));
+    expect(screen.getByTestId('out').textContent).toBe('1/0/new:-');
+  });
 });

@@ -10,11 +10,12 @@ import { type LeadFilters, leadsSearch } from '../../lib/leads-url.ts';
 import { useEventsRefresh } from '../../lib/use-events-refresh.ts';
 import { useToast } from '../ui/toast.tsx';
 import { ClientMarkCell } from './client-mark-cell.tsx';
+import { DeleteLeadModal, type DeleteTarget } from './delete-lead-modal.tsx';
 import { ExportButton } from './export-button.tsx';
 
 const LeadDrawer = dynamic(() => import('./lead-drawer.tsx').then((m) => m.LeadDrawer));
 
-import { LeadOverlayProvider } from './lead-overlay.tsx';
+import { LeadOverlayProvider, useLeadPatch } from './lead-overlay.tsx';
 import { LeadsScreen } from './leads-screen.tsx';
 import { RefreshPauseProvider, useRefreshPaused } from './refresh-pause.tsx';
 
@@ -36,6 +37,8 @@ export function LeadsWorkspace(props: {
   /** The address asked for a page past the end: `filters` already holds the last page; fix the address. */
   pageClamped: boolean;
   leadId: string | null;
+  /** The drawer's edit form is open (the address says `edit=1`). */
+  editing: boolean;
 }) {
   return (
     <RefreshPauseProvider>
@@ -55,6 +58,7 @@ function Workspace({
   leadMissing,
   pageClamped,
   leadId,
+  editing,
 }: {
   me: Me;
   projectId: string;
@@ -64,6 +68,7 @@ function Workspace({
   leadMissing: boolean;
   pageClamped: boolean;
   leadId: string | null;
+  editing: boolean;
 }) {
   const t = useTranslations('leads');
   const router = useRouter();
@@ -78,10 +83,29 @@ function Workspace({
     if (!leadId) setDismissed(null);
   }, [leadId]);
 
-  const go = (change: Partial<LeadFilters> & { lead?: string | null }) =>
+  // Deleting (L7): one confirmation for the table's kebab and the drawer's.
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
+  const overlay = useLeadPatch();
+
+  const go = (change: Partial<LeadFilters> & { lead?: string | null; edit?: boolean }) =>
     start(() =>
-      router.replace(`${pathname}${leadsSearch(filters, change, leadId)}`, { scroll: false }),
+      router.replace(`${pathname}${leadsSearch(filters, change, leadId, editing)}`, {
+        scroll: false,
+      }),
     );
+
+  const deleted = (id: string) => {
+    overlay.patch(id, undefined, { deleted: true });
+    setDeleting(null);
+    if (id === leadId) {
+      // The address change re-renders the page by itself; a refresh on top of it could land while the address still
+      // names the lead and show "no longer available" right after "Lead deleted".
+      setDismissed(id);
+      go({ lead: null });
+    } else {
+      router.refresh();
+    }
+  };
 
   useEventsRefresh({
     intervalMs: REFRESH_MS,
@@ -94,7 +118,8 @@ function Workspace({
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a missing lead appears, not on every filter change
   useEffect(() => {
     if (!leadMissing) return;
-    toast(t('toast.gone'), { tone: 'error' });
+    // A lead this person just deleted from its own drawer is not news: only fix the address.
+    if (leadId !== dismissed) toast(t('toast.gone'), { tone: 'error' });
     router.replace(`${pathname}${leadsSearch(filters, { lead: null }, leadId)}`, { scroll: false });
   }, [leadMissing, leadId]);
 
@@ -118,12 +143,25 @@ function Workspace({
         data={data}
         filters={filters}
         onChange={go}
-        hrefFor={(id) => `${pathname}${leadsSearch(filters, { lead: id }, leadId)}`}
+        hrefFor={(id) => `${pathname}${leadsSearch(filters, { lead: id }, leadId, editing)}`}
         actions={<ExportButton me={me} projectId={projectId} filters={filters} />}
-        pageHref={(page) => `${pathname}${leadsSearch(filters, { page }, leadId)}`}
+        pageHref={(page) => `${pathname}${leadsSearch(filters, { page }, leadId, editing)}`}
         // A client marks from the table (mockup `markInline`): only a lead still waiting shows the buttons.
         renderMark={
           client ? (row) => <ClientMarkCell row={row} projectId={projectId} /> : undefined
+        }
+        // The staff kebab (L7). Edit opens the drawer on that lead with its form; Delete asks first.
+        rowActions={
+          client
+            ? undefined
+            : {
+                onEdit: (row) => go({ lead: row.id, edit: true }),
+                onDelete: (row) =>
+                  setDeleting({
+                    id: row.id,
+                    label: row.name ?? row.phoneDisplay ?? t('unnamed'),
+                  }),
+              }
         }
       />
       {detail && detail.lead.id !== dismissed ? (
@@ -131,12 +169,21 @@ function Workspace({
           key={detail.lead.id}
           detail={detail}
           projectId={projectId}
+          editing={editing}
+          onEditingChange={client ? undefined : (next) => go({ edit: next })}
+          onDelete={client ? undefined : setDeleting}
           onClose={() => {
             setDismissed(detail.lead.id);
             go({ lead: null });
           }}
         />
       ) : null}
+      <DeleteLeadModal
+        target={deleting}
+        projectId={projectId}
+        onClose={() => setDeleting(null)}
+        onDeleted={deleted}
+      />
     </>
   );
 }

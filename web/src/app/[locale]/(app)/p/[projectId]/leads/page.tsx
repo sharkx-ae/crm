@@ -9,6 +9,8 @@ import { lastPage } from '../../../../../../lib/paging.ts';
 
 // Leads (F4b): staff see every client's leads one client at a time, a client user its own with a reduced shape. The
 // address is the state (?tab&q&source&owner&page&size&lead); the api does the filtering, counting and paging.
+const oneOf = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
 export default async function LeadsPage({
   params,
   searchParams,
@@ -23,6 +25,9 @@ export default async function LeadsPage({
   const asked = parseLeadFilters(raw, { client: me.role === 'client' });
   const wanted = Array.isArray(raw.lead) ? raw.lead[0] : raw.lead;
   const leadId = z.uuid().safeParse(wanted).success ? (wanted as string) : null;
+
+  // ?edit=1 opens the drawer's edit form (staff only; a client's address never opens one).
+  const editing = Boolean(leadId) && me.role !== 'client' && oneOf(raw.edit) === '1';
 
   const [first, detail] = await Promise.all([
     getLeads(projectId, asked),
@@ -46,6 +51,7 @@ export default async function LeadsPage({
           filters={filters}
           detail={detail}
           leadId={leadId}
+          editing={editing}
           leadMissing={Boolean(leadId) && detail === null}
           pageClamped={pageClamped}
         />
