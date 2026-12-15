@@ -1,0 +1,109 @@
+import { memo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import type { Task } from '../../contracts/tasks.ts';
+import { dueLabel } from '../../lib/format/due.ts';
+import { t } from '../../lib/i18n/index.ts';
+import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { Icon } from '../ui/icon.tsx';
+import { Text } from '../ui/text.tsx';
+
+// A task: a round "done" control (a 48 point target of its own), the title, the lead it belongs to, and the due time
+// in the client project's zone. Overdue is a dot, the word, and the due text: never colour alone.
+export const TaskRow = memo(function TaskRow({
+  task,
+  timeZone,
+  busy,
+  onOpen,
+  onDone,
+}: {
+  task: Task;
+  timeZone: string;
+  busy: boolean;
+  onOpen: (task: Task) => void;
+  onDone: (task: Task) => void;
+}) {
+  const done = task.doneAt !== null;
+  return (
+    <View style={styles.row}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={t('tasks.markDoneRow', { title: task.title })}
+        accessibilityState={{ checked: done, disabled: done || busy, busy }}
+        disabled={done || busy}
+        onPress={() => onDone(task)}
+        style={styles.control}
+      >
+        <View style={[styles.circle, done && styles.circleDone]}>
+          {done ? <Icon name="check" size={18} color={colors.accent} /> : null}
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[
+          task.title,
+          task.leadName,
+          task.dueAt ? dueLabel(task.dueAt, timeZone) : null,
+          task.overdue ? t('tasks.overdue') : null,
+        ]
+          .filter(Boolean)
+          .join('. ')}
+        onPress={() => onOpen(task)}
+        style={({ pressed }) => [styles.main, pressed && styles.pressed]}
+      >
+        <Text variant="bodyStrong" numberOfLines={1}>
+          {task.title}
+        </Text>
+        <View style={styles.meta}>
+          {task.overdue && !done ? <View style={styles.dot} /> : null}
+          <Text tone="muted" numberOfLines={1} style={styles.metaText}>
+            {[
+              task.overdue && !done ? t('tasks.overdue') : null,
+              task.dueAt ? dueLabel(task.dueAt, timeZone) : null,
+              task.leadName,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[1],
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+    minHeight: 72,
+  },
+  control: {
+    width: MIN_TARGET,
+    height: MIN_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  circle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.lineStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  circleDone: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  main: {
+    flex: 1,
+    minHeight: MIN_TARGET,
+    justifyContent: 'center',
+    gap: 2,
+    paddingVertical: space[2],
+  },
+  pressed: { backgroundColor: colors.hover },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  metaText: { flexShrink: 1 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
+});

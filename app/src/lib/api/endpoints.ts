@@ -14,7 +14,16 @@ import {
   leadsPage,
   markLeadResponse,
 } from '../../contracts/leads.ts';
+import {
+  inboxChatsPage,
+  inboxSummary,
+  inboxThreadPage,
+  markChatReadResponse,
+} from '../../contracts/inbox.ts';
 import { projectOptionsResponse } from '../../contracts/projects.ts';
+import { type PushPrefs, pushPrefs } from '../../contracts/push.ts';
+import { overviewResponse } from '../../contracts/reports.ts';
+import { task, tasksResponse } from '../../contracts/tasks.ts';
 import type { ApiClient } from './client.ts';
 
 // Every call the app makes, typed with the shared contracts (the very schemas the api answers with). Paths are
@@ -60,7 +69,50 @@ export function createEndpoints(client: ApiClient) {
     logout: () => client.request(okResponse, '/auth/logout', { body: {} }),
     me: () => client.request(meResponse, '/me'),
 
+    // push (M4): this phone's token, and the person's own preferences
+    registerDevice: (token: string, platform: 'ios' | 'android') =>
+      client.request(okResponse, '/devices', { body: { token, platform } }),
+    removeDevice: (token: string) =>
+      client.request(okResponse, '/devices/remove', { body: { token } }),
+    notificationPrefs: () => client.request(pushPrefs, '/notification-prefs'),
+    saveNotificationPrefs: (prefs: PushPrefs) =>
+      client.request(pushPrefs, '/notification-prefs', { method: 'PUT', body: prefs }),
+
     projects: () => client.request(projectOptionsResponse, '/projects/options'),
+
+    overview: (projectId: string) =>
+      client.request(overviewResponse, `/reports/overview${scope(projectId)}`),
+
+    inboxSummary: (projectId: string) =>
+      client.request(inboxSummary, `/projects/${projectId}/inbox/summary`),
+    inboxChats: (
+      projectId: string,
+      query: { tab?: 'all' | 'unread'; q?: string; cursor?: string; limit?: number } = {},
+    ) =>
+      client.request(
+        inboxChatsPage,
+        `/projects/${projectId}/inbox/chats${queryString({ limit: 30, ...query })}`,
+      ),
+    inboxThread: (
+      projectId: string,
+      conversationId: string,
+      query: { before?: string; limit?: number } = {},
+    ) =>
+      client.request(
+        inboxThreadPage,
+        `/projects/${projectId}/inbox/chats/${conversationId}/messages${queryString({ limit: 40, ...query })}`,
+      ),
+    markChatRead: (projectId: string, conversationId: string, readUpTo: string) =>
+      client.request(
+        markChatReadResponse,
+        `/projects/${projectId}/inbox/chats/${conversationId}/read`,
+        { body: { readUpTo } },
+      ),
+
+    tasks: (projectId: string, status: 'open' | 'done' = 'open') =>
+      client.request(tasksResponse, `/projects/${projectId}/tasks${queryString({ status })}`),
+    completeTask: (projectId: string, id: string) =>
+      client.request(task, `/projects/${projectId}/tasks/${id}/done`, { body: { projectId } }),
 
     leads: (query: LeadsQuery) =>
       client.request(leadsPage, `/leads${queryString({ limit: 20, ...query })}`),

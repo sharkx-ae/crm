@@ -8,7 +8,9 @@ import {
   useState,
 } from 'react';
 import type { ProjectOption } from '../../contracts/projects.ts';
+import { inboxStore } from '../data/inbox-store.ts';
 import { leadStore } from '../data/lead-store.ts';
+import { taskStore } from '../data/task-store.ts';
 import { useSession } from './session-context.tsx';
 
 // Which client project the tabs show (R6 wording: the tenant is a "client project"). A client user has exactly one,
@@ -45,6 +47,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setLoaded(null);
       setChosen(null);
       leadStore.clear();
+      inboxStore.clear();
+      taskStore.clear();
       return;
     }
     let live = true;

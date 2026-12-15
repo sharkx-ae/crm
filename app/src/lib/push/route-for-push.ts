@@ -1,0 +1,35 @@
+// A tap on a notification opens the screen it is about. The payload carries a kind and ids only (the api never puts a
+// name, a number or a message in a push), so the content is read inside the app, behind the session check.
+export type PushData = { kind?: unknown; projectId?: unknown; refId?: unknown };
+export type PushTarget =
+  | { pathname: '/lead/[id]'; params: { id: string; projectId: string } }
+  | { pathname: '/task/[id]'; params: { id: string; projectId: string } }
+  | { pathname: '/inbox' | '/overview' };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
+
+/** Where a notification leads. Anything unexpected opens the Overview: a push can never crash or mislead the app. */
+export function routeForPush(data: PushData | null | undefined): PushTarget {
+  const kind = typeof data?.kind === 'string' ? data.kind : '';
+  const projectId = data?.projectId;
+  const refId = data?.refId;
+  switch (kind) {
+    case 'new_lead':
+    case 'no_reply':
+    case 'rule':
+    case 'client_marked':
+      // refId is the lead
+      return isId(refId) && isId(projectId)
+        ? { pathname: '/lead/[id]', params: { id: refId, projectId } }
+        : { pathname: '/overview' };
+    case 'task_due':
+      return isId(refId) && isId(projectId)
+        ? { pathname: '/task/[id]', params: { id: refId, projectId } }
+        : { pathname: '/overview' };
+    case 'new_message':
+      return { pathname: '/inbox' };
+    default:
+      return { pathname: '/overview' };
+  }
+}

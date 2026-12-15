@@ -1,0 +1,38 @@
+{
+  "tabs": { "all": "All", "unread": "Unread" },
+  "search": "Search chats",
+  "unreadBadge": "{n} unread",
+  "empty": {
+    "title": "No conversations yet",
+    "body": "Chats with your leads appear here."
+  },
+  "noUnread": {
+    "title": "Nothing unread",
+    "body": "You are all caught up."
+  },
+  "noResults": {
+    "title": "No chats match",
+    "body": "Try a different name or number."
+  },
+  "unnamed": "No name",
+  "loadMoreFailed": "We could not load more chats.",
+  "thread": {
+    "title": "Chat",
+    "readOnly": "Read only. Reply from WhatsApp.",
+    "earlier": "Load earlier messages",
+    "loadingEarlier": "Loading",
+    "empty": "No messages in this chat yet.",
+    "business": "Sent by your business",
+    "customer": "Sent by the customer"
+  },
+  "type": {
+    "text": "Message",
+    "image": "Photo",
+    "audio": "Voice message",
+    "video": "Video",
+    "document": "Document",
+    "sticker": "Sticker",
+    "location": "Location",
+    "other": "Message"
+  }
+}

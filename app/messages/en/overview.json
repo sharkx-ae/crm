@@ -1,0 +1,20 @@
+{
+  "kpi": {
+    "leads30": "Leads, 30 days",
+    "newToday": "New today",
+    "waiting": "Waiting for you",
+    "mqlRate": "MQL rate",
+    "sqlRate": "SQL rate",
+    "firstReply": "Median first reply"
+  },
+  "noValue": "None yet",
+  "minutes": "{n} min",
+  "hoursMinutes": "{h} h {m} min",
+  "chart": {
+    "title": "Leads, last 30 days",
+    "summary": "Leads per day over the last 30 days. Total {total}, busiest day {max}."
+  },
+  "waitingTitle": "Waiting for you",
+  "emptyTitle": "Your numbers will appear here",
+  "emptyBody": "Leads and results show up as soon as they arrive."
+}

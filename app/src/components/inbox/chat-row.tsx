@@ -1,0 +1,107 @@
+import { memo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import type { InboxChat } from '../../contracts/inbox.ts';
+import { timeAgo } from '../../lib/format/time-ago.ts';
+import { t } from '../../lib/i18n/index.ts';
+import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { Text } from '../ui/text.tsx';
+
+export const chatName = (c: InboxChat) => c.contactName?.trim() || c.contactPhoneDisplay;
+export const chatInitials = (c: InboxChat) => {
+  const words = (c.contactName?.trim() || '').split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '#';
+  return (words[0]?.[0] ?? '') + (words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : '');
+};
+export const chatPreview = (c: InboxChat) => c.lastPreview ?? t(`inbox.type.${c.lastType}`);
+
+// A conversation as a row: initials, name or number, the last message, the time, and an unread dot with its count.
+export const ChatRow = memo(function ChatRow({
+  chat,
+  onPress,
+}: {
+  chat: InboxChat;
+  onPress: (c: InboxChat) => void;
+}) {
+  const unread = chat.unreadCount > 0;
+  const when = chat.lastMessageAt ? timeAgo(chat.lastMessageAt) : '';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[
+        chatName(chat),
+        chatPreview(chat),
+        when,
+        unread ? t('inbox.unreadBadge', { n: chat.unreadCount }) : null,
+      ]
+        .filter(Boolean)
+        .join('. ')}
+      onPress={() => onPress(chat)}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <View style={styles.avatar} importantForAccessibility="no-hide-descendants">
+        <Text variant="bodyStrong">{chatInitials(chat).toUpperCase()}</Text>
+      </View>
+      <View style={styles.main}>
+        <View style={styles.top}>
+          <Text variant={unread ? 'bodyStrong' : 'body'} numberOfLines={1} style={styles.name}>
+            {chatName(chat)}
+          </Text>
+          <Text tone="muted" numberOfLines={1}>
+            {when}
+          </Text>
+        </View>
+        <View style={styles.top}>
+          <Text tone="muted" numberOfLines={1} style={styles.name}>
+            {chatPreview(chat)}
+          </Text>
+          {unread ? (
+            <View style={styles.badge}>
+              <Text variant="label" style={styles.badgeText}>
+                {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </Pressable>
+  );
+});
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    paddingVertical: space[3],
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  pressed: { backgroundColor: colors.hover },
+  avatar: {
+    width: MIN_TARGET,
+    height: MIN_TARGET,
+    borderRadius: MIN_TARGET / 2,
+    backgroundColor: colors.raised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  main: { flex: 1, gap: 2 },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[3],
+  },
+  name: { flex: 1 },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: space[1],
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: colors.onFill, lineHeight: 16, letterSpacing: 0 },
+});

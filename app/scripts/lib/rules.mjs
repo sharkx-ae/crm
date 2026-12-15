@@ -81,3 +81,10 @@ export function findHardcoded(source, fileName = 'file.tsx') {
   visit(sf);
   return hits;
 }
+
+/** `console.log(` and friends on one line (comments ignored). */
+export function findConsole(line) {
+  const code = line.replace(/\/\/.*$/, '');
+  const m = /\bconsole\.(log|info|warn|error|debug|trace|dir)\s*\(/.exec(code);
+  return m ? m[0] : null;
+}

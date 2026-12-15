@@ -1,0 +1,15 @@
+appId: ae.sharkx.yancrm
+---
+- launchApp
+- tapOn: "Leads"
+- assertVisible: "Search name, phone or email"
+# the first card in the list
+- tapOn:
+    text: ".*(META|GOOGLE|WEBSITE|WHATSAPP|TIKTOK|LINKEDIN|SNAPCHAT|CSV|YOUTUBE).*"
+    index: 0
+- assertVisible: "Contact"
+- tapOn: "Mark lead|Change status"
+- assertVisible: "Mark this lead"
+- tapOn: "MQL"
+- tapOn: "Save status"
+- assertVisible: "Marked as MQL. Thank you."

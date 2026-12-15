@@ -1,0 +1,16 @@
+# Smoke flows (Maestro)
+
+Three short flows for a beta build, written for [Maestro](https://maestro.mobile.dev). **They have not been run:** Maestro and a
+device were not available when they were written, so treat the first run as part of M7.2 and fix the selectors it finds.
+
+Run against a build installed on a phone or emulator that points at a **staging** api with a seeded **client user**:
+
+```
+maestro test -e EMAIL=reviewer@example.com -e PASSWORD=... -e CODE=123456 app/.maestro/sign-in.yaml
+maestro test app/.maestro/mark-lead.yaml
+maestro test app/.maestro/read-chat.yaml
+```
+
+- `CODE` is the 6-digit code from the emailed message; with "Trust this device" ticked once, later runs skip it.
+- A release build has no development sign-in buttons by design, so the flows use the real sign-in.
+- Flows read text from the English catalog (`messages/en`); change them if a string changes.

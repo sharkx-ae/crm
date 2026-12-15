@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import type { OverviewResponse } from '../../contracts/reports.ts';
+import { minutesLabel, overviewTiles } from './overview-tiles.ts';
+
+const series = {
+  perDay: Array.from({ length: 30 }, (_, i) => ({
+    date: `2026-11-${String((i % 28) + 1).padStart(2, '0')}`,
+    count: i,
+  })),
+  bySource: [],
+};
+const base = { leads30: 184, newToday: 6, medianFirstReplyMin: 95, mqlRate: 0.253, sqlRate: 0.1 };
+
+describe('overviewTiles', () => {
+  it('a client user gets six tiles including Waiting for you, never more', () => {
+    const client: OverviewResponse = {
+      view: 'client',
+      kpis: { ...base, waiting: 12 },
+      ...series,
+      waiting: [],
+    };
+    const tiles = overviewTiles(client);
+    expect(tiles.map((t) => t.key)).toEqual([
+      'leads30',
+      'newToday',
+      'waiting',
+      'mqlRate',
+      'sqlRate',
+      'firstReply',
+    ]);
+    expect(tiles).toHaveLength(6);
+    expect(tiles.find((t) => t.key === 'waiting')?.value).toBe('12');
+  });
+
+  it('staff get five: the same without Waiting for you', () => {
+    const staff: OverviewResponse = { view: 'staff', kpis: base, ...series };
+    expect(overviewTiles(staff).map((t) => t.key)).toEqual([
+      'leads30',
+      'newToday',
+      'mqlRate',
+      'sqlRate',
+      'firstReply',
+    ]);
+  });
+
+  it('rates are whole percents and a missing number says so instead of showing 0', () => {
+    const staff: OverviewResponse = {
+      view: 'staff',
+      kpis: { ...base, mqlRate: null, sqlRate: 0.1, medianFirstReplyMin: null },
+      ...series,
+    };
+    const byKey = Object.fromEntries(overviewTiles(staff).map((t) => [t.key, t.value]));
+    expect(byKey.mqlRate).toBe('None yet');
+    expect(byKey.sqlRate).toBe('10%');
+    expect(byKey.firstReply).toBe('None yet');
+  });
+});
+
+describe('minutesLabel', () => {
+  it('stays in minutes under an hour, then hours and minutes', () => {
+    expect(minutesLabel(42)).toBe('42 min');
+    expect(minutesLabel(95)).toBe('1 h 35 min');
+    expect(minutesLabel(null)).toBe('None yet');
+  });
+});

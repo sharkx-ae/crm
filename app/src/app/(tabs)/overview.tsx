@@ -1,18 +1,98 @@
-import { TabHeader } from '../../components/layout/tab-header.tsx';
+import { useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Sparkline } from '../../components/charts/sparkline.tsx';
+import { LeadCard } from '../../components/leads/lead-card.tsx';
+import { ProjectChip } from '../../components/layout/project-chip.tsx';
+import { ProjectGate } from '../../components/layout/project-screen.tsx';
 import { Screen } from '../../components/layout/screen.tsx';
+import { TabHeader } from '../../components/layout/tab-header.tsx';
 import { EmptyState } from '../../components/states/empty-state.tsx';
+import { ErrorState } from '../../components/states/error-state.tsx';
+import { LoadingState } from '../../components/states/loading-state.tsx';
+import { Card } from '../../components/ui/card.tsx';
+import { KpiTile } from '../../components/ui/kpi-tile.tsx';
+import { Text } from '../../components/ui/text.tsx';
+import { useResource } from '../../lib/data/use-resource.ts';
+import { overviewTiles } from '../../lib/format/overview-tiles.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { useSession } from '../../lib/session/session-context.tsx';
+import { space } from '../../theme/theme.ts';
 
-// M1 shell: the title and one empty state. The real content arrives with its own spec (M3 leads, M5 the rest).
 export default function OverviewTab() {
   return (
-    <Screen>
+    <ProjectGate title={t('shell.tabs.overview')}>
+      {({ projectId }) => <OverviewBody projectId={projectId} />}
+    </ProjectGate>
+  );
+}
+
+function OverviewBody({ projectId }: { projectId: string }) {
+  const router = useRouter();
+  const { api } = useSession();
+  const data = useResource(projectId, () => api.overview(projectId));
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await data.refresh();
+    setRefreshing(false);
+  }, [data.refresh]);
+
+  const ready = data.status === 'ready' ? data.data : null;
+  const values = ready?.perDay.map((d) => d.count) ?? [];
+  const total = values.reduce((a, b) => a + b, 0);
+
+  return (
+    <Screen onRefresh={refresh} refreshing={refreshing}>
       <TabHeader title={t('shell.tabs.overview')} />
-      <EmptyState
-        icon="overview"
-        title={t('shell.screens.overview.emptyTitle')}
-        body={t('shell.screens.overview.emptyBody')}
-      />
+      <ProjectChip />
+      {data.status === 'loading' ? <LoadingState rows={3} /> : null}
+      {data.status === 'error' ? <ErrorState error={data.error} onRetry={data.reload} /> : null}
+      {ready && ready.kpis.leads30 === 0 && values.every((v) => v === 0) ? (
+        <EmptyState
+          icon="overview"
+          title={t('overview.emptyTitle')}
+          body={t('overview.emptyBody')}
+        />
+      ) : null}
+      {ready && (ready.kpis.leads30 > 0 || values.some((v) => v > 0)) ? (
+        <>
+          <View style={styles.grid}>
+            {overviewTiles(ready).map((tile) => (
+              <KpiTile key={tile.key} label={tile.label} value={tile.value} />
+            ))}
+          </View>
+          <Card style={styles.chart}>
+            <Text variant="label" tone="muted">
+              {t('overview.chart.title')}
+            </Text>
+            <Sparkline
+              values={values}
+              label={t('overview.chart.summary', { total, max: Math.max(0, ...values) })}
+            />
+          </Card>
+          {ready.view === 'client' && ready.waiting.length > 0 ? (
+            <View style={styles.waiting}>
+              <Text variant="section">{t('overview.waitingTitle')}</Text>
+              {ready.waiting.slice(0, 5).map((row) => (
+                <LeadCard
+                  key={row.id}
+                  row={row}
+                  onPress={() =>
+                    router.push({ pathname: '/lead/[id]', params: { id: row.id, projectId } })
+                  }
+                />
+              ))}
+            </View>
+          ) : null}
+        </>
+      ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
+  chart: { gap: space[2] },
+  waiting: { gap: space[3] },
+});

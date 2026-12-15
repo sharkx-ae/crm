@@ -1,0 +1,18 @@
+appId: ae.sharkx.yancrm
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Powered by SHARKX"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Continue"
+- assertVisible: "Check your email"
+- tapOn: "6-digit code"
+- inputText: ${CODE}
+# the code is submitted as soon as the sixth digit is in
+- assertVisible: "Overview"
+- assertVisible: "Leads"
+- assertVisible: "Inbox"

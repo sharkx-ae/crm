@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findColorLiteral, findHardcoded, findPhysical } from './rules.mjs';
+import { findColorLiteral, findConsole, findHardcoded, findPhysical } from './rules.mjs';
 
 describe('findPhysical', () => {
   it.each([
@@ -55,5 +55,15 @@ export const A = () => (
 );`;
     const hits = findHardcoded(src);
     expect(hits.map((h) => h.text)).toEqual(['Hello there', 'Open', 'Literal']);
+  });
+});
+
+describe('findConsole', () => {
+  it('flags console calls, allows the word in a comment and similar names', () => {
+    expect(findConsole('  console.log(token);')).toBe('console.log(');
+    expect(findConsole('console.error(e)')).toBe('console.error(');
+    expect(findConsole('// console.log(x) was here')).toBeNull();
+    expect(findConsole('const consoleLike = 1;')).toBeNull();
+    expect(findConsole('logger.log(x)')).toBeNull();
   });
 });

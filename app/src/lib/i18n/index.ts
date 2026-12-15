@@ -1,10 +1,25 @@
 import account from '../../../messages/en/account.json';
 import auth from '../../../messages/en/auth.json';
 import common from '../../../messages/en/common.json';
+import inbox from '../../../messages/en/inbox.json';
 import leads from '../../../messages/en/leads.json';
+import notifications from '../../../messages/en/notifications.json';
+import overview from '../../../messages/en/overview.json';
 import shell from '../../../messages/en/shell.json';
 import states from '../../../messages/en/states.json';
+import tasks from '../../../messages/en/tasks.json';
 import { createTranslator } from './translator.ts';
 
-// English only in v1 (M1 spec D8). AR / FR arrive with M6: add messages/<locale>/ and a locale switch here.
-export const t = createTranslator({ common, shell, states, account, auth, leads });
+// English only (Arabic, French and right to left are M6, which is not being built).
+export const t = createTranslator({
+  common,
+  shell,
+  states,
+  account,
+  auth,
+  leads,
+  overview,
+  inbox,
+  tasks,
+  notifications,
+});

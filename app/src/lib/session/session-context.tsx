@@ -12,6 +12,7 @@ import type { ActiveSessionResponse } from '../../contracts/auth.ts';
 import { ApiError, createApiClient } from '../api/client.ts';
 import { createEndpoints, type Endpoints } from '../api/endpoints.ts';
 import { getEnv } from '../env.ts';
+import { pushState } from '../push/push-state.ts';
 import { secureDeviceStore, secureTokenStore } from './secure-token-store.ts';
 import { type SessionState, sessionReducer } from './session-machine.ts';
 
@@ -121,6 +122,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // session is revoked in the background; the client reads the token synchronously when the call starts, so clearing
   // it on the next line does not affect that request. If it fails the session simply expires on the server.
   const signOut = useCallback(async () => {
+    // Remove this phone's push registration first, while the session still works; the client reads the token
+    // synchronously when each call starts, so clearing it on the next lines does not affect them.
+    const push = pushState.get();
+    if (push) void api.removeDevice(push).catch(() => undefined);
+    pushState.set(null);
     void api.logout().catch(() => undefined);
     token.current = null;
     dispatch({ type: 'signedOut' });

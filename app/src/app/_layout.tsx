@@ -11,6 +11,7 @@ import { ToastProvider } from '../components/ui/toast.tsx';
 import { ApiError } from '../lib/api/error.ts';
 import { LeadsQueryProvider } from '../lib/data/leads-query.tsx';
 import { t } from '../lib/i18n/index.ts';
+import { useAppShield } from '../lib/privacy/use-app-shield.ts';
 import { ProjectProvider } from '../lib/session/project-context.tsx';
 import { SessionProvider, useSession } from '../lib/session/session-context.tsx';
 import { fontAssets } from '../theme/fonts.ts';
@@ -21,6 +22,7 @@ import { colors, fonts } from '../theme/theme.ts';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useAppShield();
   const [loaded, error] = useFonts(fontAssets);
   if (!loaded && !error) return null;
   return (
@@ -77,6 +79,14 @@ function RootStack() {
       <Stack.Screen
         name="lead/[id]"
         options={{ ...pushedHeader, title: t('leads.detail.title') }}
+      />
+      <Stack.Screen
+        name="chat/[id]"
+        options={{ ...pushedHeader, title: t('inbox.thread.title') }}
+      />
+      <Stack.Screen
+        name="task/[id]"
+        options={{ ...pushedHeader, title: t('tasks.detail.title') }}
       />
       <Stack.Screen name="lead-filters" options={sheetOptions} />
       <Stack.Screen name="lead-mark" options={sheetOptions} />

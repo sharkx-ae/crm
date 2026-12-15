@@ -1,0 +1,43 @@
+import { useSyncExternalStore } from 'react';
+import type { Task } from '../../contracts/tasks.ts';
+
+// The tasks the list just loaded, so the task detail (a separate route) can show one without asking again.
+type Listener = () => void;
+const listeners = new Set<Listener>();
+const tasks = new Map<string, Task>();
+let timezone = 'UTC';
+let version = 0;
+// `changed` = a change the list should hear about (a task was finished). Loading a list is not one: if it were, the
+// list would reload itself every time it loaded.
+const emit = (changed: boolean) => {
+  if (changed) version += 1;
+  for (const l of listeners) l();
+};
+
+export const taskStore = {
+  load(list: Task[], zone: string) {
+    for (const t of list) tasks.set(t.id, t);
+    timezone = zone;
+    emit(false);
+  },
+  get: (id: string) => tasks.get(id),
+  zone: () => timezone,
+  /** Replace one task (after it was completed). */
+  put(t: Task) {
+    tasks.set(t.id, t);
+    emit(true);
+  },
+  clear() {
+    tasks.clear();
+    emit(true);
+  },
+  subscribe(l: Listener) {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  },
+  version: () => version,
+};
+
+export const useStoredTask = (id: string) =>
+  useSyncExternalStore(taskStore.subscribe, () => tasks.get(id));
+export const useTaskVersion = () => useSyncExternalStore(taskStore.subscribe, taskStore.version);
