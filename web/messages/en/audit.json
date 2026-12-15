@@ -53,6 +53,8 @@
       "merged": "Merged a lead",
       "status_changed": "Marked a lead",
       "assigned": "Assigned a lead",
+      "updated": "Edited a lead",
+      "deleted": "Deleted a lead",
       "note_added": "Added a note",
       "exported": "Exported leads",
       "stage_changed": "Moved a lead to another stage"

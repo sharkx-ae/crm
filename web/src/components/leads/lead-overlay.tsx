@@ -22,6 +22,14 @@ export type LeadPatch = {
   reason?: string | null;
   ownerId?: string | null;
   ownerName?: string | null;
+  /** The lead was deleted (L7): its row leaves the page and the counts, and the open drawer goes with it. */
+  deleted?: true;
+  /** Edited details (L7), as the server's row now shows them. */
+  name?: string | null;
+  phone?: string | null;
+  phoneDisplay?: string | null;
+  email?: string | null;
+  campaign?: string | null;
 };
 type Change = Partial<Omit<LeadPatch, 'from'>>;
 
@@ -35,6 +43,8 @@ const OverlayContext = createContext<Overlay | null>(null);
 
 const TAB = { new: 'unreviewed', mql: 'mql', sql: 'sql', not_qualified: 'not_qualified' } as const;
 
+const EDITED = ['name', 'phone', 'phoneDisplay', 'email', 'campaign'] as const;
+
 function applyToRow<R extends { id: string; status: LeadStatus; reason: string | null }>(
   row: R,
   patch: LeadPatch | undefined,
@@ -47,6 +57,10 @@ function applyToRow<R extends { id: string; status: LeadStatus; reason: string |
   }
   if ('ownerId' in next && patch.ownerId !== undefined) next.ownerId = patch.ownerId;
   if ('ownerName' in next && patch.ownerName !== undefined) next.ownerName = patch.ownerName;
+  for (const key of EDITED) {
+    const value = patch[key];
+    if (value !== undefined && key in next) (next as Record<string, unknown>)[key] = value;
+  }
   return next;
 }
 
@@ -59,12 +73,26 @@ function applyToPage(data: LeadsPage, patches: Record<string, LeadPatch>): Leads
     counts[TAB[p.from]] -= 1;
     counts[TAB[p.status]] += 1;
   }
-  return { ...data, counts, rows: data.rows.map((r) => applyToRow(r, patches[r.id])) } as LeadsPage;
+  const total = { n: data.total };
+  const rows: LeadsPage['rows'] = [];
+  for (const row of data.rows) {
+    const p = patches[row.id];
+    if (!p?.deleted) {
+      rows.push(applyToRow(row, p) as never);
+      continue;
+    }
+    // A deleted row leaves its tab's count and "All", as the server's next answer will.
+    counts[TAB[p.status ?? row.status]] -= 1;
+    counts.all -= 1;
+    total.n -= 1;
+  }
+  return { ...data, counts, total: total.n, rows } as LeadsPage;
 }
 
 function applyToDetail(detail: LeadDetail | null, patches: Record<string, LeadPatch>) {
   if (!detail) return detail;
   const patch = patches[detail.lead.id];
+  if (patch?.deleted) return null;
   return patch ? ({ ...detail, lead: applyToRow(detail.lead, patch) } as LeadDetail) : detail;
 }
 
@@ -74,6 +102,16 @@ function settled(
   found: { status: LeadStatus; ownerId?: string | null } | undefined,
 ) {
   if (!found) return true;
+  if (patch.deleted) return false;
+  for (const key of EDITED) {
+    if (
+      patch[key] !== undefined &&
+      key in found &&
+      (found as Record<string, unknown>)[key] !== patch[key]
+    ) {
+      return false;
+    }
+  }
   if (patch.status !== undefined && found.status !== patch.status) return false;
   if (patch.ownerId !== undefined && 'ownerId' in found && found.ownerId !== patch.ownerId) {
     return false;

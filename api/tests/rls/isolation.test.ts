@@ -240,6 +240,17 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
         ts: new Date(),
       })
       .onConflictDoNothing(),
+  deleted_lead_keys: (tx, p) =>
+    tx
+      .insert(s.deletedLeadKeys)
+      .values({
+        projectId: p.projectId,
+        source: 'website',
+        externalId: `gone-${randomUUID()}`,
+        leadId: randomUUID(),
+        contactId: randomUUID(),
+      })
+      .onConflictDoNothing(),
   wa_pending_names: (tx, p) =>
     tx
       .insert(s.waPendingNames)
@@ -361,7 +372,7 @@ async function check(actor: Actor, t: Table, op: Op, tg: Target): Promise<void> 
   else expect(n, label).toBe(0);
 }
 
-describe('role × table × operation matrix (the 22 registered tables)', () => {
+describe('role × table × operation matrix (the 23 registered tables)', () => {
   const tables = Object.keys(CLIENT_ACCESS) as Table[];
   describe.each(actorNames)('%s', (name) => {
     it.each(tables)('%s', async (t) => {

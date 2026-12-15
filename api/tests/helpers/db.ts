@@ -124,6 +124,13 @@ export async function seedProject(clientId: string, staffId: string): Promise<Se
       userId: clientId,
       lastReadAt: new Date(),
     });
+    await tx.insert(s.deletedLeadKeys).values({
+      projectId,
+      source: 'website',
+      externalId: `gone-${randomUUID()}`,
+      leadId: randomUUID(),
+      contactId: randomUUID(),
+    });
     await tx.insert(s.qualificationSettings).values({ projectId });
     await tx.insert(s.automationRules).values({ projectId, trigger: 'lead.created' });
     await tx.insert(s.conversionMappings).values({ projectId, status: 'mql' });

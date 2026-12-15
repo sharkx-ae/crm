@@ -1,5 +1,6 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { email as emailSchema } from '../../contracts/common.ts';
+import { AppError } from '../../lib/errors/index.ts';
 import type { Tx } from '../../lib/tenant/index.ts';
 import { contacts } from './schema.ts';
 
@@ -79,4 +80,48 @@ export async function findOrCreateContact(
     .limit(1);
   if (!winner) throw new Error('contact insert returned no row');
   return { id: winner.id, created: false };
+}
+
+export type ContactDetailsPatch = {
+  name?: string | null;
+  phoneE164?: string | null;
+  email?: string | null;
+};
+
+/**
+ * Manual edit of a contact's own details (L7). The values are already normalised by the caller. A phone another contact
+ * of this client already holds is a CONFLICT (`phone_taken`): contacts are never merged here. Writes nothing for an
+ * empty patch.
+ */
+export async function updateContactDetails(
+  tx: Tx,
+  projectId: string,
+  contactId: string,
+  patch: ContactDetailsPatch,
+): Promise<void> {
+  if (Object.keys(patch).length === 0) return;
+  if (patch.phoneE164) {
+    // The same per-number lock ingestLead and recordMessage take, so a lead or message for this number being created
+    // right now cannot slip between the check below and the update (the unique key would answer 500 instead of 409).
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`contact:${projectId}:${patch.phoneE164}`}, 0))`,
+    );
+    const [taken] = await tx
+      .select({ id: contacts.id })
+      .from(contacts)
+      .where(
+        and(
+          eq(contacts.projectId, projectId),
+          eq(contacts.phoneE164, patch.phoneE164),
+          ne(contacts.id, contactId),
+        ),
+      )
+      .limit(1);
+    if (taken) {
+      throw new AppError('CONFLICT', {
+        details: { issues: [{ path: 'phone', code: 'phone_taken' }] },
+      });
+    }
+  }
+  await tx.update(contacts).set(patch).where(eq(contacts.id, contactId));
 }

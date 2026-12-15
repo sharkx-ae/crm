@@ -1,0 +1,288 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { AnchorHTMLAttributes } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import errors from '../../../messages/en/errors.json';
+import leads from '../../../messages/en/leads.json';
+import type { StaffLeadRow } from '../../contracts/leads.ts';
+import { renderIntl } from '../../test/render.tsx';
+import { ProjectProvider } from '../shell/project-context.tsx';
+import { ToastProvider } from '../ui/toast.tsx';
+import { DeleteLeadModal } from './delete-lead-modal.tsx';
+import { LeadActionsMenu } from './lead-actions-menu.tsx';
+import { LeadEditForm } from './lead-edit-form.tsx';
+import { LeadsTable } from './leads-table.tsx';
+
+const refresh = vi.fn();
+const push = vi.fn();
+vi.mock('../../lib/i18n/navigation.ts', () => ({
+  Link: ({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...rest} />
+  ),
+  useRouter: () => ({ push, replace: vi.fn(), refresh }),
+  usePathname: () => '/p/x/leads',
+}));
+const updateLead = vi.fn();
+const deleteLead = vi.fn();
+vi.mock('../../lib/actions/leads.ts', () => ({
+  updateLead: (...a: unknown[]) => updateLead(...a),
+  deleteLead: (...a: unknown[]) => deleteLead(...a),
+  markLead: vi.fn(),
+  leadReasons: vi.fn(),
+}));
+
+const P = '11111111-1111-4111-8111-111111111111';
+const AGO = new Date(Date.now() - 5 * 60_000).toISOString();
+const lead: StaffLeadRow = {
+  id: '00000000-0000-4000-8000-000000000001',
+  name: 'Omar Haddad',
+  phone: '+971504127781',
+  phoneDisplay: '+971 50 412 7781',
+  email: 'omar@example.com',
+  source: 'meta',
+  campaign: 'Spring offer',
+  status: 'new',
+  reason: null,
+  createdAt: AGO,
+  answers: {},
+  ownerId: null,
+  ownerName: null,
+};
+
+const project = {
+  id: P,
+  name: 'Lumière Aesthetics',
+  city: 'Dubai',
+  industry: 'Aesthetic clinic',
+  color: '#e70101',
+  timezone: 'Asia/Dubai',
+};
+const render = (ui: React.ReactElement) =>
+  renderIntl(
+    <ToastProvider>
+      <ProjectProvider value={project}>{ui}</ProjectProvider>
+    </ToastProvider>,
+    { extra: { leads, errors } },
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('the kebab in the table', () => {
+  const table = (rowActions?: Parameters<typeof LeadsTable>[0]['rowActions'], staff = true) =>
+    render(
+      <LeadsTable
+        rows={[lead]}
+        staff={staff}
+        hrefFor={(id) => `?lead=${id}`}
+        rowActions={rowActions}
+      />,
+    );
+
+  it('staff rows have Edit and Delete behind a named trigger; a client table has none', async () => {
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    table({ onEdit, onDelete });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Omar Haddad' }));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Edit', 'Delete']);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledWith(lead);
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('choosing Delete asks the screen, and neither click opens the lead', async () => {
+    const onDelete = vi.fn();
+    table({ onEdit: vi.fn(), onDelete });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Omar Haddad' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    expect(onDelete).toHaveBeenCalledWith(lead);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('without rowActions there is no kebab and no extra column', () => {
+    table(undefined);
+    expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
+    expect(screen.getAllByRole('columnheader')).toHaveLength(6);
+  });
+
+  it('the header names the column for screen readers', () => {
+    table({ onEdit: vi.fn(), onDelete: vi.fn() });
+    expect(screen.getAllByRole('columnheader').at(-1)?.textContent).toBe('Actions');
+  });
+});
+
+describe('LeadActionsMenu', () => {
+  it('Delete is the second item and carries the danger colour', async () => {
+    render(<LeadActionsMenu name="Omar" onEdit={vi.fn()} onDelete={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Omar' }));
+    expect(screen.getByRole('menuitem', { name: 'Delete' }).className).toContain(
+      'text-role-danger',
+    );
+  });
+});
+
+describe('DeleteLeadModal', () => {
+  const open = (extra: { onClose?: () => void; onDeleted?: (id: string) => void } = {}) =>
+    render(
+      <DeleteLeadModal
+        target={{ id: lead.id, label: 'Omar Haddad' }}
+        projectId={P}
+        onClose={extra.onClose ?? vi.fn()}
+        onDeleted={extra.onDeleted ?? vi.fn()}
+      />,
+    );
+
+  it('says what goes and what stays, and nothing is deleted until the person confirms', async () => {
+    open();
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Omar Haddad and its notes, tasks and history/)).toBeTruthy();
+    expect(within(dialog).getByText(/not recalled/)).toBeTruthy();
+    expect(within(dialog).getByText(/WhatsApp chat stay/)).toBeTruthy();
+    expect(deleteLead).not.toHaveBeenCalled();
+    expect(document.activeElement?.getAttribute('aria-label')).not.toBe('Delete lead');
+  });
+
+  it('Delete lead calls the action, then tells the screen', async () => {
+    deleteLead.mockResolvedValue({ ok: true, data: { ok: true } });
+    const onDeleted = vi.fn();
+    open({ onDeleted });
+    await userEvent.click(screen.getByRole('button', { name: 'Delete lead' }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(lead.id));
+    expect(deleteLead).toHaveBeenCalledWith({ projectId: P, leadId: lead.id });
+  });
+
+  it('a lead that is already gone counts as deleted', async () => {
+    deleteLead.mockResolvedValue({ ok: false, error: { code: 'NOT_FOUND' } });
+    const onDeleted = vi.fn();
+    open({ onDeleted });
+    await userEvent.click(screen.getByRole('button', { name: 'Delete lead' }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(lead.id));
+  });
+
+  it('another failure keeps the dialog open and the lead on screen', async () => {
+    deleteLead.mockResolvedValue({ ok: false, error: { code: 'INTERNAL' } });
+    const onDeleted = vi.fn();
+    open({ onDeleted });
+    await userEvent.click(screen.getByRole('button', { name: 'Delete lead' }));
+    await waitFor(() => expect(deleteLead).toHaveBeenCalled());
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('Cancel closes without deleting', async () => {
+    const onClose = vi.fn();
+    open({ onClose });
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalled();
+    expect(deleteLead).not.toHaveBeenCalled();
+  });
+});
+
+describe('LeadEditForm', () => {
+  const setup = () => {
+    const onDone = vi.fn();
+    const onCancel = vi.fn();
+    const onDirtyChange = vi.fn();
+    render(
+      <LeadEditForm
+        lead={lead}
+        projectId={P}
+        onDone={onDone}
+        onCancel={onCancel}
+        onDirtyChange={onDirtyChange}
+      />,
+    );
+    return { onDone, onCancel, onDirtyChange };
+  };
+
+  it('starts with the stored values and Save is off until something changes', () => {
+    setup();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Omar Haddad');
+    expect((screen.getByLabelText('Phone') as HTMLInputElement).value).toBe('+971504127781');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/also change on the contact's other leads/)).toBeTruthy();
+  });
+
+  it('sends only the changed fields; an emptied field is sent as null; reports dirty', async () => {
+    updateLead.mockResolvedValue({
+      ok: true,
+      data: { lead: { ...lead, name: 'Omar H.', campaign: null }, changed: true },
+    });
+    const { onDone, onDirtyChange } = setup();
+    const name = screen.getByLabelText('Name');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Omar H.');
+    await userEvent.clear(screen.getByLabelText('Campaign'));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(updateLead).toHaveBeenCalledWith({
+      projectId: P,
+      leadId: lead.id,
+      name: 'Omar H.',
+      campaign: null,
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("shows the api's field errors under the field and keeps the form open", async () => {
+    updateLead.mockResolvedValue({
+      ok: false,
+      error: { code: 'CONFLICT', details: { issues: [{ path: 'phone', code: 'phone_taken' }] } },
+    });
+    const { onDone } = setup();
+    const phone = screen.getByLabelText('Phone');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '+971501110001');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Another contact already has this number.')).toBeTruthy();
+    expect(phone.getAttribute('aria-invalid')).toBe('true');
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('says so when the api found nothing to change', async () => {
+    updateLead.mockResolvedValueOnce({ ok: true, data: { lead, changed: false } });
+    const { onDone } = setup();
+    await userEvent.type(screen.getByLabelText('Campaign'), '!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Nothing changed.')).toBeTruthy();
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('shows contact_needs_key under the phone field', async () => {
+    updateLead.mockResolvedValueOnce({
+      ok: false,
+      error: {
+        code: 'VALIDATION',
+        details: { issues: [{ path: 'phone', code: 'contact_needs_key' }] },
+      },
+    });
+    setup();
+    await userEvent.clear(screen.getByLabelText('Phone'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText('Keep a phone number or an email so this contact can be reached.'),
+    ).toBeTruthy();
+  });
+
+  it("typing again clears that field's error; Cancel asks the drawer to leave", async () => {
+    updateLead.mockResolvedValue({
+      ok: false,
+      error: {
+        code: 'VALIDATION',
+        details: { issues: [{ path: 'email', code: 'email_invalid' }] },
+      },
+    });
+    const { onCancel } = setup();
+    const email = screen.getByLabelText('Email');
+    await userEvent.type(email, 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter a valid email address.')).toBeTruthy();
+    await userEvent.type(email, 'y');
+    expect(screen.queryByText('Enter a valid email address.')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalled();
+  });
+});

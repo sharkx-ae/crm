@@ -10,7 +10,7 @@ import { Card } from '../ui/card.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
 import { Pagination } from '../ui/pagination.tsx';
 import { type TabKeyTone, Tabs, TabsList, TabsPanel, TabsTrigger } from '../ui/tabs.tsx';
-import { LeadsTable } from './leads-table.tsx';
+import { LeadsTable, type RowActions } from './leads-table.tsx';
 import { LeadsToolbar } from './leads-toolbar.tsx';
 
 type Tab = { value: LeadTab; label: string; count: number; tone?: TabKeyTone; hot?: boolean };
@@ -27,6 +27,7 @@ export function LeadsScreen({
   hrefFor,
   pageHref,
   renderMark,
+  rowActions,
   actions,
 }: {
   data: LeadsPage;
@@ -36,6 +37,8 @@ export function LeadsScreen({
   /** The address of another page of this same view. */
   pageHref: (page: number) => string;
   renderMark?: (row: ClientLeadRow) => ReactNode;
+  /** The staff kebab of each row (L7). */
+  rowActions?: RowActions;
   /** Export: sits in the filter row so the table gets the height. */
   actions?: ReactNode;
 }) {
@@ -115,6 +118,7 @@ export function LeadsScreen({
               staff={staff}
               hrefFor={hrefFor}
               renderMark={renderMark}
+              rowActions={rowActions}
               sort={{ sort: filters.sort, dir: filters.dir }}
               onSort={(s) => onChange({ sort: s.sort, dir: s.dir })}
             />

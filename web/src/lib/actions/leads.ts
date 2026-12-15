@@ -12,6 +12,8 @@ import {
   markLeadRequest,
   markLeadResponse,
   saveFormMappingRequest,
+  updateLeadRequest,
+  updateLeadResponse,
 } from '../../contracts/leads.ts';
 import { defineAction } from '../action.ts';
 import { apiCall } from '../api/client.ts';
@@ -55,6 +57,32 @@ export const assignLead = defineAction(
       method: 'POST',
       body: { projectId: input.projectId, ownerId: input.ownerId },
     }),
+);
+
+// L7: edit a lead's contact details and campaign (staff only, lead.update). null or an empty string clears a field.
+export const updateLead = defineAction(
+  {
+    input: updateLeadRequest.safeExtend({ leadId: z.uuid() }),
+    action: (i) => ({ action: 'lead.update', projectId: i.projectId }),
+  },
+  async ({ input }) => {
+    const { leadId, ...body } = input;
+    return apiCall(updateLeadResponse, `/leads/${leadId}`, { method: 'PATCH', body });
+  },
+);
+
+// L7: delete a lead for good (staff only, lead.delete). The api keeps it from coming back through a re-read source.
+export const deleteLead = defineAction(
+  {
+    input: z.object({ projectId: z.uuid(), leadId: z.uuid() }),
+    action: (i) => ({ action: 'lead.delete', projectId: i.projectId }),
+  },
+  async ({ input }) =>
+    apiCall(
+      okResponse,
+      `/leads/${input.leadId}?${new URLSearchParams({ projectId: input.projectId })}`,
+      { method: 'DELETE' },
+    ),
 );
 
 // The client's "Not qualified" reasons, for the inline "Mark as" buttons of the table (a list row carries none).

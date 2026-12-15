@@ -51,6 +51,24 @@ describe('parseLeadFilters', () => {
   });
 });
 
+describe('leadsSearch: the edit form of the open lead (L7)', () => {
+  const ID = '22222222-2222-4222-8222-222222222222';
+  const OTHER = '33333333-3333-4333-8333-333333333333';
+  it('edit=1 travels with the same lead and only with a lead', () => {
+    expect(leadsSearch(DEFAULT_FILTERS, { edit: true }, ID)).toBe(`?lead=${ID}&edit=1`);
+    expect(leadsSearch(at({ tab: 'sql' }), {}, ID, true)).toBe(`?tab=sql&lead=${ID}&edit=1`);
+    expect(leadsSearch(DEFAULT_FILTERS, { edit: true }, null)).toBe('');
+  });
+  it('another lead, or none, drops it; Edit from a row names its lead and turns it on', () => {
+    expect(leadsSearch(DEFAULT_FILTERS, { lead: OTHER }, ID, true)).toBe(`?lead=${OTHER}`);
+    expect(leadsSearch(DEFAULT_FILTERS, { lead: null }, ID, true)).toBe('');
+    expect(leadsSearch(DEFAULT_FILTERS, { lead: OTHER, edit: true }, ID)).toBe(
+      `?lead=${OTHER}&edit=1`,
+    );
+    expect(leadsSearch(DEFAULT_FILTERS, { edit: false }, ID, true)).toBe(`?lead=${ID}`);
+  });
+});
+
 describe('leadsSearch', () => {
   it('leaves the defaults out', () => {
     expect(leadsSearch(DEFAULT_FILTERS)).toBe('');

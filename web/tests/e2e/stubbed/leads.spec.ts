@@ -95,7 +95,7 @@ test('staff: filters, drawer, mark, assign, export and contacts', async ({ page 
 
   await page.getByRole('link', { name: 'Open Sara Al Noor' }).click();
   const drawer = page.getByRole('dialog', { name: 'Sara Al Noor' });
-  await expect(drawer.getByText('Lead received from Meta Lead Ads')).toBeVisible();
+  await expect(drawer.getByText('Lead received from Meta')).toBeVisible();
   await expect(drawer.getByText('Botox')).toBeVisible();
   await drawer.getByRole('button', { name: 'Mark Sara Al Noor as Not qualified' }).click();
   const reason = page.getByRole('dialog', { name: 'Why is this lead not qualified?' });

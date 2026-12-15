@@ -14,6 +14,7 @@ import { emitChange, withSystem, withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
 import { contacts } from '../contacts/schema.ts';
+import { leadEffectiveSource } from '../leads/index.ts';
 import { leads } from '../leads/schema.ts';
 import { projects } from '../projects/schema.ts';
 import { notifications } from './schema.ts';
@@ -79,7 +80,7 @@ export async function listNotifications(
       leadIds.length === 0
         ? []
         : await tx
-            .select({ id: leads.id, source: leads.source, name: contacts.name })
+            .select({ id: leads.id, source: leadEffectiveSource(), name: contacts.name })
             .from(leads)
             .innerJoin(contacts, eq(contacts.id, leads.contactId))
             .where(inArray(leads.id, leadIds));

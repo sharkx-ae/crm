@@ -4,6 +4,7 @@ import type { LeadTab } from '../../contracts/leads.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { contacts } from '../contacts/schema.ts';
+import { leadEffectiveSource } from './effective-source.ts';
 import { leads } from './schema.ts';
 
 // One filter, three uses (F4b §4.2): the list, its tab counts and the export. A query that uses it joins `contacts`.
@@ -57,7 +58,7 @@ export function leadFilterSql(session: ResolvedSession, f: LeadFilter): SQL {
   return and(
     eq(leads.projectId, f.projectId),
     eq(leads.isTest, false),
-    f.source ? eq(leads.source, f.source) : undefined,
+    f.source ? sql`${leadEffectiveSource()} = ${f.source}` : undefined,
     inDays(f),
     f.owner === undefined
       ? undefined

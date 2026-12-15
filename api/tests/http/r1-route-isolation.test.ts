@@ -317,6 +317,26 @@ describe('client of A, every route', () => {
       ownerId: null,
     });
 
+    // L7 edit and delete: staff only, so the client is 403 on its own lead and 404 on B's.
+    await expectForbidden('PATCH /leads/:id', 'PATCH', `/leads/${w.a.leadId}`, {
+      projectId: w.a.projectId,
+      name: 'Nope',
+    });
+    await expectHidden('PATCH /leads/:id', 'PATCH', `/leads/${w.b.leadId}`, {
+      projectId: w.b.projectId,
+      name: 'Nope',
+    });
+    await expectForbidden(
+      'DELETE /leads/:id',
+      'DELETE',
+      `/leads/${w.a.leadId}?projectId=${w.a.projectId}`,
+    );
+    await expectHidden(
+      'DELETE /leads/:id',
+      'DELETE',
+      `/leads/${w.b.leadId}?projectId=${w.b.projectId}`,
+    );
+
     // F3c T14 notes: client → 403; B's lead → 404.
     await expectForbidden(
       'GET /leads/:id/notes',

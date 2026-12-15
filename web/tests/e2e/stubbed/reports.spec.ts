@@ -34,7 +34,7 @@ test('staff: both tables, and 7 days changes the figures', async ({ page }) => {
 
   const source = main.getByRole('table', { name: 'Lead quality by source' });
   const campaign = main.getByRole('table', { name: 'Lead quality by campaign' });
-  await expect(source.getByText('Meta Lead Ads')).toBeVisible();
+  await expect(source.getByText('Meta')).toBeVisible();
   await expect(source.getByText('14', { exact: true })).toBeVisible();
   await expect(campaign.getByText('Lip Filler')).toBeVisible();
   await expect(campaign.getByText('(no campaign)')).toBeVisible();

@@ -1,6 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm';
 import type { LeadStatus, Source } from '../../contracts/common.ts';
 import { NO_CAMPAIGN } from '../../contracts/reports.ts';
+import { effectiveSourceOf } from '../leads/index.ts';
 
 export type ReportSpan = 7 | 15 | 30 | 90;
 
@@ -35,19 +36,21 @@ export function reportWindow(
   filter: ReportFilter = {},
 ): SQL {
   const { first, last } = windowDays(spanDays, filter);
+  // The effective source (see leads/effective-source.ts): a website lead from an ad counts under its ad platform.
+  const source = effectiveSourceOf(sql.raw('l.source'), sql.raw('l.attribution'));
   return sql`
     b as (
       select p.timezone as tz, (${now.toISOString()}::timestamptz at time zone p.timezone)::date as today
       from projects p where p.id = ${projectId}
     ),
     w as (
-      select l.id, l.contact_id, l.created_at, l.status, l.source, l.campaign,
+      select l.id, l.contact_id, l.created_at, l.status, ${source} as source, l.campaign,
         (l.created_at at time zone b.tz)::date as day
       from leads l, b
       where l.project_id = ${projectId} and not l.is_test
         and l.created_at >= ((${first})::timestamp at time zone b.tz)
         and l.created_at < (((${last}) + 1)::timestamp at time zone b.tz)
-        ${filter.source ? sql`and l.source = ${filter.source}` : sql``}
+        ${filter.source ? sql`and ${source} = ${filter.source}` : sql``}
         ${filter.status ? sql`and l.status = ${filter.status}` : sql``}
         ${
           filter.campaign === NO_CAMPAIGN

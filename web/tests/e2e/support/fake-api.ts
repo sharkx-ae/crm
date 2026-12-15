@@ -48,6 +48,7 @@ import {
 import {
   assignLeadRequest,
   assignLeadResponse,
+  deleteLeadRequest,
   leadDetail,
   leadExportRequest,
   leadExportRows,
@@ -56,6 +57,8 @@ import {
   markLeadRequest,
   markLeadResponse,
   projectScope,
+  updateLeadRequest,
+  updateLeadResponse,
 } from '../../../src/contracts/leads.ts';
 import { stagesResponse } from '../../../src/contracts/pipeline.ts';
 import {
@@ -187,8 +190,12 @@ function send(res: ServerResponse, status: number, body: unknown) {
 }
 const ok = <S extends z.ZodType>(res: ServerResponse, schema: S, body: unknown) =>
   send(res, 200, schema.parse(body));
-const fail = (res: ServerResponse, status: number, code: string) =>
-  send(res, status, { error: { code } });
+const fail = (
+  res: ServerResponse,
+  status: number,
+  code: string,
+  details?: Record<string, unknown>,
+) => send(res, status, { error: { code, ...(details ? { details } : {}) } });
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
   let raw = '';
@@ -837,6 +844,65 @@ const server = createServer(async (req, res) => {
     lead.ownerId = parsed.data.ownerId;
     lead.ownerName = parsed.data.ownerId ? 'Rami Haddad' : null;
     return ok(res, assignLeadResponse, { lead: staffRow(lead) });
+  }
+
+  // L7: edit and delete a lead (staff only). The fake keeps the same rules the api states: a phone is a valid number,
+  // a number another lead holds is a conflict, and a deleted lead is gone for good.
+  const edited = /^PATCH \/leads\/([^/]+)$/.exec(route);
+  if (edited) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    if (!UUID.test(edited[1] ?? '')) return fail(res, 422, 'VALIDATION');
+    const parsed = updateLeadRequest.safeParse(await readJson(req));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    const denied = seeProject(parsed.data.projectId);
+    if (denied) return denied;
+    const lead = FIXTURE.leads.find(
+      (l) => l.id === edited[1] && l.projectId === parsed.data.projectId,
+    );
+    if (!lead) return fail(res, 404, 'NOT_FOUND');
+    const { name, phone, email, campaign } = parsed.data;
+    const issue = (path: string, code: string) => ({ issues: [{ path, code }] });
+    let e164: string | null | undefined;
+    if (phone !== undefined) {
+      const digits = (phone ?? '').replace(/[^\d+]/g, '');
+      if (phone && !/^\+\d{8,15}$/.test(digits)) {
+        return fail(res, 422, 'VALIDATION', issue('phone', 'phone_invalid'));
+      }
+      e164 = phone ? digits : null;
+      const taken = FIXTURE.leads.some(
+        (l) => l.id !== lead.id && l.projectId === lead.projectId && l.phone === e164,
+      );
+      if (e164 && taken) return fail(res, 409, 'CONFLICT', issue('phone', 'phone_taken'));
+    }
+    if (email && !email.includes('@')) {
+      return fail(res, 422, 'VALIDATION', issue('email', 'email_invalid'));
+    }
+    if (name !== undefined) lead.name = name || null;
+    if (e164 !== undefined) {
+      lead.phone = e164;
+      lead.phoneDisplay = e164
+        ? `${e164.slice(0, 4)} ${e164.slice(4, 6)} ${e164.slice(6, 9)} ${e164.slice(9)}`
+        : null;
+    }
+    if (email !== undefined) lead.email = email ? email.toLowerCase() : null;
+    if (campaign !== undefined) lead.campaign = campaign || null;
+    return ok(res, updateLeadResponse, { lead: staffRow(lead), changed: true });
+  }
+
+  const removed = /^DELETE \/leads\/([^/]+)$/.exec(route);
+  if (removed) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    if (!UUID.test(removed[1] ?? '')) return fail(res, 422, 'VALIDATION');
+    const parsed = deleteLeadRequest.safeParse(Object.fromEntries(url.searchParams));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    const denied = seeProject(parsed.data.projectId);
+    if (denied) return denied;
+    const at = FIXTURE.leads.findIndex(
+      (l) => l.id === removed[1] && l.projectId === parsed.data.projectId,
+    );
+    if (at === -1) return fail(res, 404, 'NOT_FOUND');
+    FIXTURE.leads.splice(at, 1);
+    return ok(res, okResponse, { ok: true });
   }
 
   // Tasks (F8b, staff only): an in-memory list. A client user never gets one.

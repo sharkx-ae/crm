@@ -120,7 +120,7 @@ describe('LeadsScreen, staff', () => {
     ]);
     expect(await optionLabels(screen.getByLabelText('Source'))).toEqual([
       'All sources',
-      'Meta Lead Ads',
+      'Meta',
       'Google Ads',
     ]);
     expect(screen.queryByText('Mark as')).toBeNull();

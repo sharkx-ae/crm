@@ -27,6 +27,7 @@ export const actionRoles = {
   'contact.read': STAFF,
   'lead.update': STAFF,
   'lead.assign': STAFF,
+  'lead.delete': STAFF,
   'chat.note': STAFF,
   'task.manage': STAFF,
   'pipeline.manage': STAFF,

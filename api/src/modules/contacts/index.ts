@@ -3,4 +3,10 @@
 export { listContacts } from './list.ts';
 export { getContactProfile } from './profile.ts';
 export { contactRoutes } from './routes.ts';
-export { type ContactKeys, findOrCreateContact, normaliseEmail } from './service.ts';
+export {
+  type ContactDetailsPatch,
+  type ContactKeys,
+  findOrCreateContact,
+  normaliseEmail,
+  updateContactDetails,
+} from './service.ts';
