@@ -17,11 +17,11 @@ import type { DeleteTarget } from './delete-lead-modal.tsx';
 import { LeadActionsMenu } from './lead-actions-menu.tsx';
 import { LeadEditForm } from './lead-edit-form.tsx';
 import { LeadNotes } from './lead-notes.tsx';
+import { LeadSource } from './lead-source.tsx';
 import { StatusChip } from './leads-table.tsx';
 import { MarkControl } from './mark-control.tsx';
 import { OwnerSelect } from './owner-select.tsx';
 import { usePauseRefresh } from './refresh-pause.tsx';
-import { SourceBadge } from './source-badge.tsx';
 import { Timeline } from './timeline.tsx';
 
 const WHATSAPP_TONE = { none: 'off', replied: 'ok', unreplied: 'warn' } as const;
@@ -90,7 +90,6 @@ export function LeadDrawer({
 }) {
   const t = useTranslations('leads');
   const tTasks = useTranslations('tasks');
-  const tSource = useTranslations('common.source');
   const format = useProjectFormat();
   const project = useProject();
   const { lead, qualification } = detail;
@@ -214,7 +213,7 @@ export function LeadDrawer({
             </>
           )}
           <Row label={t('drawer.field.source')}>
-            <SourceBadge source={lead.source} label={tSource(lead.source)} />
+            <LeadSource source={lead.source} answers={lead.answers} />
           </Row>
           {isEditing ? null : (
             <Row label={t('drawer.field.campaign')}>

@@ -134,6 +134,33 @@ describe('website snippet', () => {
     expectLeadPost(posts);
   });
 
+  it('still sends the tracking values when the visitor moved to a page without them', async () => {
+    const { dom, posts } = await openPage(
+      `<!doctype html><html><body>${FORM}${SCRIPT}</body></html>`,
+    );
+    // The landing page carried ?gclid=...; the form is on the next page, whose URL has no query.
+    (dom.window as unknown as { eval(code: string): void }).eval(
+      "history.replaceState({}, '', '/contact-us/')",
+    );
+    const form = dom.window.document.querySelector('#contact');
+    if (!(form instanceof dom.window.HTMLFormElement)) throw new Error('missing form');
+    expect(await submit(form)).toBe(true);
+    expectLeadPost(posts);
+  });
+
+  it('prefers the values in the current URL over the kept ones', async () => {
+    const { dom, posts } = await openPage(
+      `<!doctype html><html><body>${FORM}${SCRIPT}</body></html>`,
+    );
+    (dom.window as unknown as { eval(code: string): void }).eval(
+      "history.replaceState({}, '', '/contact-us/?gclid=fresh')",
+    );
+    const form = dom.window.document.querySelector('#contact');
+    if (!(form instanceof dom.window.HTMLFormElement)) throw new Error('missing form');
+    await submit(form);
+    expect(JSON.parse(posts[0]?.body ?? '{}')).toMatchObject({ gclid: 'fresh', utm_source: 'ad' });
+  });
+
   it('keeps the answers when the page clears the form in its own submit handler first', async () => {
     // A page handler registered before the snippet reads the fields, then calls form.reset(). The snippet must read the
     // answers before that handler runs, or the lead arrives with every field empty.

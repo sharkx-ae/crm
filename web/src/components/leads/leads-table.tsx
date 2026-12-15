@@ -12,7 +12,7 @@ import { Chip, type ChipTone } from '../ui/chip.tsx';
 import { ClickRow } from '../ui/click-row.tsx';
 import { SortTh, Table, Td, Th } from '../ui/table.tsx';
 import { LeadActionsMenu } from './lead-actions-menu.tsx';
-import { SourceBadge } from './source-badge.tsx';
+import { LeadSource } from './lead-source.tsx';
 
 export const STATUS_TONE: Record<LeadStatus, ChipTone> = {
   new: 'new',
@@ -66,7 +66,6 @@ export function LeadsTable({
   rowActions?: RowActions;
 }) {
   const t = useTranslations('leads');
-  const tSource = useTranslations('common.source');
   const format = useProjectFormat();
   const tUi = useTranslations('ui');
 
@@ -135,7 +134,7 @@ export function LeadsTable({
                 </Link>
               </Td>
               <Td>
-                <SourceBadge source={r.source} label={tSource(r.source)} />
+                <LeadSource source={r.source} answers={r.answers} />
               </Td>
               <Td className="max-w-[28ch] truncate" title={r.campaign ?? undefined}>
                 {r.campaign ? <UserText>{r.campaign}</UserText> : null}
