@@ -11,7 +11,7 @@ import { actorOf } from '../../auth/actor.ts';
 import { assertCan, ingestLeadTx } from '../../leads/index.ts';
 import { leadForms } from '../../leads/schema.ts';
 import { integrations } from '../hub/schema.ts';
-import { detectContact } from './detect.ts';
+import { detectContact, hasContactDetail } from './detect.ts';
 
 // Website forms (F7). The snippet posts to the web app, which forwards here with the internal token.
 // Every rejection returns the same `{ ok: true }` the success path returns: no lead, no audit, no key in a log.
@@ -274,6 +274,8 @@ export async function acceptFormPost(input: AcceptInput): Promise<{ ok: true }> 
 
   const answers = fieldsOf(input.rawBody);
   if (!answers) return quiet;
+  // An empty form submit (the site's own validation rejected it, but the browser's submit event still fired) is not a lead.
+  if (!hasContactDetail(answers)) return quiet;
 
   const attribution = {
     ...(answers.utm_source ? { utm_source: answers.utm_source } : {}),

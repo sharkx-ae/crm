@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectContact } from './detect.ts';
+import { detectContact, hasContactDetail } from './detect.ts';
 
 describe('detectContact', () => {
   it('standard names', () => {
@@ -83,5 +83,42 @@ describe('detectContact', () => {
       name: 'Omar',
       phone: '0501112233',
     });
+  });
+});
+
+describe('hasContactDetail', () => {
+  it('is false for a post of hidden fields only: tags, source, utm values, consent, a default select', () => {
+    expect(
+      hasContactDetail({
+        tags: 'Korean LP',
+        source: 'Korean Laser Hero Form - EN',
+        concern: 'Pigmentation & melasma',
+        consent: 'on',
+        utm_source: 'google',
+        utm_content: '834310412839',
+        gclid: 'CjwKCAiA54PZBhAqEiwAqaOYd8eTkNAINfFNoVBFf2m28eQRvPJB',
+      }),
+    ).toBe(false);
+    expect(hasContactDetail({})).toBe(false);
+  });
+
+  it('is true with a name, a phone or an email under a known key', () => {
+    expect(hasContactDetail({ name: 'Sara' })).toBe(true);
+    expect(hasContactDetail({ phone: '050 111 2233' })).toBe(true);
+    expect(hasContactDetail({ email: 'a@b.com' })).toBe(true);
+  });
+
+  it('is false when the only number is a hidden id, a timestamp or a reference', () => {
+    expect(hasContactDetail({ form_id: '1734300021', post_id: '48215903', tags: 'LP' })).toBe(
+      false,
+    );
+    expect(hasContactDetail({ submitted_at: '1734300021123', order_ref: '2026121500' })).toBe(
+      false,
+    );
+  });
+
+  it('is true for a phone or email under an unusual key, so a real lead is never lost', () => {
+    expect(hasContactDetail({ contact_no: '0501112233' })).toBe(true);
+    expect(hasContactDetail({ 'how to reach you': 'sara@example.com' })).toBe(true);
   });
 });

@@ -123,6 +123,19 @@ describe('website form: post to CRM row', () => {
     expect(await crmRows(projectId)).toHaveLength(0);
   });
 
+  it('an empty form submit (hidden fields only) is not a lead', async () => {
+    const { projectId, key } = await newSite();
+    const res = await post(key, {
+      tags: 'Korean LP',
+      source: 'Korean Laser Hero Form - EN',
+      consent: 'on',
+      utm_source: 'tiktok',
+      utm_medium: 'paid',
+    });
+    expect(res).toEqual({ ok: true });
+    expect(await crmRows(projectId)).toHaveLength(0);
+  });
+
   it('unknown key: answers ok, stores nothing', async () => {
     const { projectId } = await newSite();
     expect(await post(randomToken(), { name: 'X', phone: '0501112233' })).toEqual({ ok: true });
