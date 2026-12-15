@@ -11,6 +11,7 @@ import { integrationHealth } from './jobs/health.ts';
 import { leadPoll, leadPollSweep, leadPollSweepTag, leadPollTag } from './jobs/lead-poll.ts';
 import { maintenance } from './jobs/maintenance.ts';
 import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
+import { pushDispatch, pushDispatchTag } from './jobs/push-dispatch.ts';
 import { waHistorySync, waHistorySyncTag } from './jobs/wa-history-sync.ts';
 import { webhookProcess, webhookTag } from './jobs/webhook-process.ts';
 import { type JobHandler, runJob } from './run-job.ts';
@@ -102,6 +103,12 @@ export const registry: Registry = {
     localConcurrency: 1,
     pollingIntervalSeconds: 5,
   },
+  'push.dispatch': {
+    handler: pushDispatch,
+    tag: pushDispatchTag,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 30,
+  }, // M4, cron every minute
   maintenance: { handler: maintenance, localConcurrency: 1, pollingIntervalSeconds: 60 },
 };
 

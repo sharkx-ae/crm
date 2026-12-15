@@ -10,6 +10,15 @@ import {
   verifyCodeRequest,
 } from '../../contracts/auth.ts';
 import {
+  inboxChatsPage,
+  inboxChatsQuery,
+  inboxMessagesQuery,
+  inboxSummary,
+  inboxThreadPage,
+  markChatReadRequest,
+  markChatReadResponse,
+} from '../../contracts/inbox.ts';
+import {
   addNoteRequest,
   addNoteResponse,
   assignLeadRequest,
@@ -23,6 +32,10 @@ import {
   projectScope,
 } from '../../contracts/leads.ts';
 import { projectOptionsResponse } from '../../contracts/projects.ts';
+import { pushPrefs, registerDeviceRequest, removeDeviceRequest } from '../../contracts/push.ts';
+import { overviewResponse } from '../../contracts/reports.ts';
+import { completeTaskRequest, task, tasksQuery, tasksResponse } from '../../contracts/tasks.ts';
+import { AppError } from '../../lib/errors/index.ts';
 import { defineRoute, sessionTokenOf } from '../../lib/http/route.ts';
 import { devLogin, getMe, login, logout, resendCode, verifyCode } from '../auth/index.ts';
 import {
@@ -34,6 +47,15 @@ import {
   markLead,
 } from '../leads/index.ts';
 import { listProjectOptions } from '../projects/index.ts';
+import { getPrefs, registerDevice, removeDevice, savePrefs } from '../push/index.ts';
+import { getOverview, limitReports } from '../reports/index.ts';
+import { completeTask, listTasks } from '../tasks/index.ts';
+import {
+  getInboxSummary,
+  getInboxThread,
+  listInboxChats,
+  markChatRead,
+} from '../whatsapp/index.ts';
 
 // M2 + M3 (docs/specs/M2-M3-mobile-api-signin-leads.md). The phone's route group: the same services, the same can()
 // rules, the same response schemas and the same audit rows as the web routes of the same name, reached without the
@@ -41,6 +63,10 @@ import { listProjectOptions } from '../projects/index.ts';
 // (mobile.parity.test.ts) fails if a declaration drifts from it. Reset and invite are not here: they open the web page.
 const emptyBody = z.object({}).default({});
 const idParams = z.object({ id: z.uuid() });
+const projectParams = z.object({ projectId: z.uuid() });
+const threadParams = z.object({ projectId: z.uuid(), conversationId: z.uuid() });
+const taskParams = z.object({ projectId: z.uuid(), id: z.uuid() });
+const chatRead = (projectId: string) => ({ action: 'chat.read' as const, projectId });
 
 export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (app, opts) => {
   // DEVELOPMENT ONLY and absent unless MOBILE_DEV_LOGIN=true (the api cannot start with it outside APP_ENV=local).
@@ -246,5 +272,190 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
       audit: 'one',
     },
     async ({ params, body, session }) => addLeadNote(session, params.id, body),
+  );
+
+  // ---- M5: inbox (read only: opening a chat stores the per-user read marker, as on the web)
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/m/v1/projects/:projectId/inbox/summary',
+      channel: 'mobile',
+      access: 'session',
+      params: projectParams,
+      action: ({ params: p }) => chatRead(p.projectId),
+      response: inboxSummary,
+    },
+    async ({ params: p, session }) => getInboxSummary(session, p.projectId),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/m/v1/projects/:projectId/inbox/chats',
+      channel: 'mobile',
+      access: 'session',
+      params: projectParams,
+      query: inboxChatsQuery,
+      action: ({ params: p }) => chatRead(p.projectId),
+      response: inboxChatsPage,
+    },
+    async ({ params: p, query, session }) => listInboxChats(session, p.projectId, query),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/m/v1/projects/:projectId/inbox/chats/:conversationId/messages',
+      channel: 'mobile',
+      access: 'session',
+      params: threadParams,
+      query: inboxMessagesQuery,
+      action: ({ params: p }) => chatRead(p.projectId),
+      response: inboxThreadPage,
+    },
+    async ({ params: p, query, session }) =>
+      getInboxThread(session, p.projectId, p.conversationId, query),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/projects/:projectId/inbox/chats/:conversationId/read',
+      channel: 'mobile',
+      access: 'session',
+      params: threadParams,
+      body: markChatReadRequest,
+      action: ({ params: p }) => chatRead(p.projectId),
+      response: markChatReadResponse,
+      audit: 'none',
+    },
+    async ({ params: p, body, session }) =>
+      markChatRead(session, p.projectId, p.conversationId, body),
+  );
+
+  // ---- M5: tasks (staff only: task.manage; a client user is refused and never sees the tab)
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/m/v1/projects/:projectId/tasks',
+      channel: 'mobile',
+      access: 'session',
+      params: projectParams,
+      query: tasksQuery.omit({ projectId: true }),
+      action: ({ params }) => ({ action: 'task.manage', projectId: params.projectId }),
+      response: tasksResponse,
+    },
+    async ({ params, query, session }) =>
+      listTasks(session, { ...query, projectId: params.projectId }),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/projects/:projectId/tasks/:id/done',
+      channel: 'mobile',
+      access: 'session',
+      params: taskParams,
+      body: completeTaskRequest,
+      action: ({ params }) => ({ action: 'task.manage', projectId: params.projectId }),
+      response: task,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => {
+      if (params.projectId !== body.projectId) {
+        throw new AppError('VALIDATION', { details: { path: 'projectId' } });
+      }
+      return completeTask(session, params.projectId, params.id);
+    },
+  );
+
+  // ---- M5: overview numbers (every role reads its own client project; the service picks the shape)
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/m/v1/reports/overview',
+      channel: 'mobile',
+      access: 'session',
+      query: projectScope,
+      action: ({ query }) => ({ action: 'report.read', projectId: query.projectId }),
+      response: overviewResponse,
+    },
+    async ({ query, session }) => {
+      await limitReports(session.userId);
+      return getOverview(session, query.projectId);
+    },
+  );
+
+  // ---- M4: push (phone only: the web has no push, so these four have no web twin; the parity test names them).
+  // Device and preference state is the person's own and writes no audit row, like opening a chat.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/devices',
+      channel: 'mobile',
+      access: 'session',
+      action: 'self',
+      body: registerDeviceRequest,
+      response: okResponse,
+      audit: 'none',
+    },
+    async ({ body, session }) => {
+      await registerDevice(session, body);
+      return { ok: true as const };
+    },
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/devices/remove',
+      channel: 'mobile',
+      access: 'session',
+      action: 'self',
+      body: removeDeviceRequest,
+      response: okResponse,
+      audit: 'none',
+    },
+    async ({ body, session }) => {
+      await removeDevice(session, body.token);
+      return { ok: true as const };
+    },
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/m/v1/notification-prefs',
+      channel: 'mobile',
+      access: 'session',
+      action: 'self',
+      response: pushPrefs,
+    },
+    async ({ session }) => getPrefs(session),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'PUT',
+      url: '/m/v1/notification-prefs',
+      channel: 'mobile',
+      access: 'session',
+      action: 'self',
+      body: pushPrefs,
+      response: pushPrefs,
+      audit: 'none',
+    },
+    async ({ body, session }) => savePrefs(session, body),
   );
 };

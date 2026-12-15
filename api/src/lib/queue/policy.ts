@@ -31,5 +31,7 @@ export const queuePolicies: Record<JobName, QueuePolicy> = {
   // Alerts and reminders only: invite, code and reset mails carry a secret and are sent directly, never queued.
   'email.send': { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 86_400 },
   'csv.import': { retryLimit: 3, retryDelay: 15, retryBackoff: true, expireInSeconds: 1800 },
+  // M4: a missed minute is caught by the next one (rows older than ten minutes are never sent late).
+  'push.dispatch': { retryLimit: 0, cron: '* * * * *' },
   maintenance: { retryLimit: 0, cron: '0 3 * * *' },
 };

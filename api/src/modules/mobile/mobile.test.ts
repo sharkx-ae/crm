@@ -42,11 +42,11 @@ const bearer = (token: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 const call = (
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
   url: string,
   o: { token?: string; body?: unknown; headers?: Record<string, string>; ip?: string } = {},
 ) => {
-  touched.add(`${method} ${url.split('?')[0]?.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')}`);
+  noteRoute(method, url);
   return app.inject({
     method,
     url,
@@ -55,6 +55,17 @@ const call = (
     remoteAddress: o.ip ?? freshIp(),
   });
 };
+
+// Which registered route a request hit: the pattern whose :params match the path (a route is `METHOD /m/v1/a/:x/b`).
+function noteRoute(method: string, url: string): void {
+  const path = url.split('?')[0] ?? '';
+  for (const key of routeSpecs.keys()) {
+    const [m, pattern] = key.split(' ') as [string, string];
+    if (m !== method) continue;
+    const re = new RegExp(`^${pattern.replace(/:[A-Za-z]+/g, '[^/]+')}$`);
+    if (re.test(path)) touched.add(key);
+  }
+}
 
 /** The whole sign-in through the phone's routes only: login → emailed code → active session. */
 async function mobileSignIn(email: string, password = PASSWORD, trust = false) {
@@ -407,6 +418,14 @@ describe('staff on the phone', () => {
 const shape = (schema: z.ZodType | undefined) =>
   schema ? z.toJSONSchema(schema, { unrepresentable: 'any', io: 'input' }) : null;
 
+// Mobile routes that have no web twin on purpose (M4: the web has no push). The dev-only route lives in dev-login.test.ts.
+const PHONE_ONLY = new Set([
+  'POST /m/v1/devices',
+  'POST /m/v1/devices/remove',
+  'GET /m/v1/notification-prefs',
+  'PUT /m/v1/notification-prefs',
+]);
+
 describe('parity with the web routes (D10)', () => {
   // read when the tests run: the routes are registered by buildApp in beforeAll
   const mobile = () => [...routeSpecs.entries()].filter(([, s]) => s.channel === 'mobile');
@@ -432,10 +451,21 @@ describe('parity with the web routes (D10)', () => {
         'GET /m/v1/leads/:id',
         'GET /m/v1/leads/:id/notes',
         'GET /m/v1/me',
+        'GET /m/v1/notification-prefs',
+        'GET /m/v1/projects/:projectId/inbox/chats',
+        'GET /m/v1/projects/:projectId/inbox/chats/:conversationId/messages',
+        'GET /m/v1/projects/:projectId/inbox/summary',
+        'GET /m/v1/projects/:projectId/tasks',
+        'GET /m/v1/reports/overview',
+        'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/read',
+        'POST /m/v1/projects/:projectId/tasks/:id/done',
         'GET /m/v1/projects/options',
         'POST /m/v1/auth/code/send',
         'POST /m/v1/auth/code/verify',
         'POST /m/v1/auth/login',
+        'POST /m/v1/devices',
+        'POST /m/v1/devices/remove',
+        'PUT /m/v1/notification-prefs',
         'POST /m/v1/auth/logout',
         'POST /m/v1/leads/:id/assign',
         'POST /m/v1/leads/:id/notes',
@@ -449,6 +479,7 @@ describe('parity with the web routes (D10)', () => {
 
   it('every mobile route has a web twin with the same access, action, audit and schemas', () => {
     for (const [label, spec] of mobile()) {
+      if (PHONE_ONLY.has(label)) continue; // the named exceptions: the web has no push
       const web = routeSpecs.get(twin(label));
       expect(web, `no web twin for ${label}`).toBeDefined();
       if (!web) continue;
@@ -461,6 +492,171 @@ describe('parity with the web routes (D10)', () => {
         expect(shape(m), `${label} ${part}`).toEqual(shape(w));
       }
     }
+  });
+});
+
+describe('M5: inbox, tasks and overview on the phone', () => {
+  const inbox = (p: string) => `/m/v1/projects/${p}/inbox`;
+
+  it('a client user reads its own chats, a thread and the unread summary, and marks a chat read', async () => {
+    const summary = await call('GET', `${inbox(project)}/summary`, { token: client });
+    expect(summary.statusCode).toBe(200);
+    const list = await call('GET', `${inbox(project)}/chats?limit=5`, { token: client });
+    expect(list.statusCode).toBe(200);
+    const chats = list.json().chats as { conversationId: string }[];
+    expect(chats.length).toBeGreaterThan(0);
+    const id = chats[0]?.conversationId as string;
+    const thread = await call('GET', `${inbox(project)}/chats/${id}/messages?limit=20`, {
+      token: client,
+    });
+    expect(thread.statusCode).toBe(200);
+    expect(thread.json().messages.length).toBeGreaterThan(0);
+    const read = await call('POST', `${inbox(project)}/chats/${id}/read`, {
+      token: client,
+      body: { readUpTo: new Date().toISOString() },
+    });
+    expect(read.statusCode).toBe(200);
+  });
+
+  it("a client user cannot read another client project's chats or thread (404)", async () => {
+    const staffList = await call('GET', `${inbox(other)}/chats?limit=1`, { token: staff });
+    const foreignChat = (staffList.json().chats as { conversationId: string }[])[0]
+      ?.conversationId as string;
+    const urls = [
+      `${inbox(other)}/summary`,
+      `${inbox(other)}/chats`,
+      `${inbox(other)}/chats/${foreignChat}/messages`,
+    ];
+    for (const url of urls) {
+      const res = await call('GET', url, { token: client });
+      expect(res.statusCode, url).toBe(404);
+      expect(res.json()).toEqual({ error: { code: 'NOT_FOUND' } });
+    }
+    const read = await call('POST', `${inbox(other)}/chats/${foreignChat}/read`, {
+      token: client,
+      body: { readUpTo: new Date().toISOString() },
+    });
+    expect(read.statusCode).toBe(404);
+  });
+
+  it('a client user is refused the tasks (403 on its own project, 404 on another) and cannot complete one', async () => {
+    const own = await call('GET', `/m/v1/projects/${project}/tasks`, { token: client });
+    expect(own.statusCode).toBe(403);
+    const foreign = await call('GET', `/m/v1/projects/${other}/tasks`, { token: client });
+    expect(foreign.statusCode).toBe(404);
+    const done = await call('POST', `/m/v1/projects/${project}/tasks/${leadId}/done`, {
+      token: client,
+      body: { projectId: project },
+    });
+    expect(done.statusCode).toBe(403);
+  });
+
+  it('staff list the tasks of a client project and finish one (audited once, done stays done)', async () => {
+    const list = await call('GET', `/m/v1/projects/${project}/tasks?status=open`, { token: staff });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().timezone).toContain('/'); // an IANA zone such as Asia/Dubai
+    const open = (list.json().tasks as { id: string; doneAt: string | null }[]).find(
+      (t) => !t.doneAt,
+    );
+    expect(open, 'the seed has an open task for this client project').toBeDefined();
+    const done = await call('POST', `/m/v1/projects/${project}/tasks/${open?.id}/done`, {
+      token: staff,
+      body: { projectId: project },
+    });
+    expect(done.statusCode).toBe(200);
+    expect(done.json().doneAt).not.toBeNull();
+    // the body's project must be the path's
+    const mismatch = await call('POST', `/m/v1/projects/${project}/tasks/${open?.id}/done`, {
+      token: staff,
+      body: { projectId: other },
+    });
+    expect(mismatch.statusCode).toBe(422);
+  });
+
+  it('the overview is the client shape for a client user, the staff shape for staff, and 404 for a foreign project', async () => {
+    const mine = await call('GET', `/m/v1/reports/overview?projectId=${project}`, {
+      token: client,
+    });
+    expect(mine.statusCode).toBe(200);
+    expect(mine.json().view).toBe('client');
+    expect(mine.json().kpis.waiting).toBeDefined();
+    expect(mine.json().perDay).toHaveLength(30);
+    const staffView = await call('GET', `/m/v1/reports/overview?projectId=${project}`, {
+      token: staff,
+    });
+    expect(staffView.json().view).toBe('staff');
+    const foreign = await call('GET', `/m/v1/reports/overview?projectId=${other}`, {
+      token: client,
+    });
+    expect(foreign.statusCode).toBe(404);
+  });
+});
+
+describe('M4: push registration through the phone', () => {
+  const token = () => `ExponentPushToken[${Math.random().toString(36).slice(2).padEnd(16, 'x')}]`;
+
+  it('registers a phone for the signed-in person, and removes it', async () => {
+    const t = token();
+    const reg = await call('POST', '/m/v1/devices', {
+      token: client,
+      body: { token: t, platform: 'android' },
+    });
+    expect(reg.statusCode).toBe(200);
+    const { rows } = await db.query('select user_id from device_tokens where token = $1', [t]);
+    expect(rows).toHaveLength(1);
+    const del = await call('POST', '/m/v1/devices/remove', { token: client, body: { token: t } });
+    expect(del.statusCode).toBe(200);
+    expect((await db.query('select 1 from device_tokens where token = $1', [t])).rowCount).toBe(0);
+  });
+
+  it("one person cannot remove another person's phone", async () => {
+    const t = token();
+    await call('POST', '/m/v1/devices', { token: client, body: { token: t, platform: 'ios' } });
+    await call('POST', '/m/v1/devices/remove', { token: staff, body: { token: t } });
+    expect((await db.query('select 1 from device_tokens where token = $1', [t])).rowCount).toBe(1);
+    await call('POST', '/m/v1/devices/remove', { token: client, body: { token: t } });
+  });
+
+  it('refuses a token that is not an Expo push token, a bad platform, and an anonymous caller', async () => {
+    for (const body of [
+      { token: 'not-a-token', platform: 'ios' },
+      { token: token(), platform: 'windows' },
+      {},
+    ]) {
+      expect((await call('POST', '/m/v1/devices', { token: client, body })).statusCode).toBe(422);
+    }
+    expect(
+      (await call('POST', '/m/v1/devices', { body: { token: token(), platform: 'ios' } }))
+        .statusCode,
+    ).toBe(401);
+  });
+
+  it('reads and saves the notification preferences; quiet hours need both ends', async () => {
+    const first = await call('GET', '/m/v1/notification-prefs', { token: client });
+    expect(first.json()).toMatchObject({ muted: false, quietStart: null, quietEnd: null });
+    const body = { muted: true, quietStart: '22:00', quietEnd: '07:00', timezone: 'Asia/Dubai' };
+    expect((await call('PUT', '/m/v1/notification-prefs', { token: client, body })).json()).toEqual(
+      body,
+    );
+    expect((await call('GET', '/m/v1/notification-prefs', { token: client })).json()).toEqual(body);
+    // staff keep their own
+    expect((await call('GET', '/m/v1/notification-prefs', { token: staff })).json().muted).toBe(
+      false,
+    );
+    const half = await call('PUT', '/m/v1/notification-prefs', {
+      token: client,
+      body: { ...body, quietEnd: null },
+    });
+    expect(half.statusCode).toBe(422);
+    const badTime = await call('PUT', '/m/v1/notification-prefs', {
+      token: client,
+      body: { ...body, quietStart: '25:00' },
+    });
+    expect(badTime.statusCode).toBe(422);
+    await call('PUT', '/m/v1/notification-prefs', {
+      token: client,
+      body: { muted: false, quietStart: null, quietEnd: null, timezone: 'UTC' },
+    });
   });
 });
 

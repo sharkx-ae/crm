@@ -127,6 +127,7 @@ describe('the queue registry', () => {
       'lead.poll.sweep',
       'maintenance',
       'meta.sweep',
+      'push.dispatch',
       'task.reminder',
       'wa.history.sync',
       'webhook.process',
@@ -139,6 +140,7 @@ describe('the queue registry', () => {
     expect(schedules).toContain('conversion.sweep'); // F11a, every minute
     expect(schedules).toContain('lead.poll.sweep'); // F9a, every 15 minutes
     expect(schedules).toContain('integration.health'); // F14a, every 5 minutes
+    expect(schedules).toContain('push.dispatch'); // M4, every minute
     await boss.stop({ graceful: true, close: true });
   });
 });

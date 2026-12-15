@@ -60,9 +60,15 @@ describe('inbox boundaries', () => {
   });
 
   it('registers exactly the four read routes, and none sends a message', () => {
-    const inbox = [...routeSpecs.keys()].filter((key) => key.includes('/inbox'));
+    const all = [...routeSpecs.keys()].filter((key) => key.includes('/inbox'));
+    const inbox = all.filter((key) => !key.includes(' /m/v1/'));
     expect(inbox.sort()).toEqual([...INBOX_ROUTES].sort());
-    expect(inbox.some((key) => key.includes('send'))).toBe(false);
+    // the phone's copies (M5) are the same four, each under /m/v1, and none sends either
+    const phone = all
+      .filter((key) => key.includes(' /m/v1/'))
+      .map((key) => key.replace(' /m/v1', ' '));
+    expect(phone.sort()).toEqual([...INBOX_ROUTES].sort());
+    expect(all.some((key) => key.includes('send'))).toBe(false);
     const read = routeSpecs.get('POST /projects/:projectId/inbox/chats/:conversationId/read');
     expect(read?.audit).toBe('none');
   });
