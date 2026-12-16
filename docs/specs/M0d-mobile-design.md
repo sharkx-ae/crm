@@ -51,7 +51,7 @@ Sign-in, emailed code, forgot password (opens the web page in v1, see decision),
 4. List scroll stays smooth with 1,000 leads (virtualised list); cold start under 3 s on a mid-range Android; no layout jump when data arrives.
 5. Accessibility is **in v1, not in M6**: VoiceOver and TalkBack labels, focus order, contrast per brand roles, Dynamic Type, Reduce Motion.
 6. No physical-direction styles (`start` / `end`, never left / right), so M6 RTL is a catalog and QA job, not a rewrite.
-7. Phone only. Tablets run the phone layout (letterboxed); no iPad layout in v1.
+7. Phone first. Tablets and foldables must work, not look designed: M9 checks them and sets the adaptive rules (see [M9](M9-device-compatibility.md)).
 
 ## Open design decisions (Vansh)
 1. **Invite acceptance and password reset in v1:** open the existing web page in the browser (recommended, cheap, same code as web) or build universal links back into the app (extra days, needs a domain association file).
