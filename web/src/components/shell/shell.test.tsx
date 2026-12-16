@@ -30,9 +30,16 @@ vi.mock('../../lib/i18n/navigation.ts', () => ({
     </a>
   ),
   usePathname: () => nav.pathname,
-  useRouter: () => ({ replace: nav.replace }),
+  useRouter: () => ({ replace: nav.replace, push: vi.fn() }),
 }));
 vi.mock('../../lib/actions/auth.ts', () => actions);
+vi.mock('../../lib/actions/tour.ts', () => ({
+  saveTourProgress: vi.fn(async () => ({
+    ok: true,
+    data: { tourId: 'welcome', version: 1, status: 'in_progress', stepIndex: 0 },
+  })),
+  resetUserTour: vi.fn(async () => ({ ok: true, data: { ok: true } })),
+}));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/image', () => ({
   // biome-ignore lint/performance/noImgElement: test double for next/image

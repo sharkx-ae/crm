@@ -3,11 +3,13 @@
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import type { UserSummary } from '../../contracts/auth.ts';
+import { resetUserTour } from '../../lib/actions/tour.ts';
 import { setUserStatus } from '../../lib/actions/users.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
 import { useLocalTable } from '../../lib/use-local-table.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
+import { Button } from '../ui/button.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
 import { Pagination } from '../ui/pagination.tsx';
 import { Switch } from '../ui/switch.tsx';
@@ -33,10 +35,13 @@ export function UsersTable({
   users,
   emptyText,
   tone = 'ink',
+  resetTour = false,
 }: {
   users: UserSummary[];
   emptyText: string;
   tone?: 'ink' | 'soft';
+  /** Super admin only: clear this person's tour so it offers itself again. */
+  resetTour?: boolean;
 }) {
   const t = useTranslations('team');
   const tUi = useTranslations('ui');
@@ -52,6 +57,12 @@ export function UsersTable({
   const pending = asked.list === users ? asked.want : {};
   const showError = useErrorToast();
   const [, start] = useTransition();
+  const reset = (u: UserSummary) =>
+    start(async () => {
+      const res = await resetUserTour({ userId: u.id, tourId: 'welcome' });
+      if (!res.ok) return showError(res.error);
+      toast(t('toast.tourReset', { name: u.name }));
+    });
   const table = useLocalTable(users, sortValue);
 
   const toggle = (u: UserSummary) => {
@@ -126,6 +137,16 @@ export function UsersTable({
                       <i aria-hidden="true" className={`block size-2 rounded-full ${DOT[shown]}`} />
                       {t(`status.${shown}`)}
                     </span>
+                    {resetTour ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => reset(u)}
+                        aria-label={t('table.resetTourName', { name: u.name })}
+                      >
+                        {t('table.resetTour')}
+                      </Button>
+                    ) : null}
                   </span>
                 </Td>
               </tr>

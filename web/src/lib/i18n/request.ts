@@ -25,6 +25,7 @@ export const MESSAGE_MODULES = [
   'automation',
   'conversion',
   'inbox',
+  'tour',
 ] as const;
 
 export type MessageModule = (typeof MESSAGE_MODULES)[number];
@@ -35,6 +36,7 @@ export const SHELL_MODULES = [
   'ui',
   'shell',
   'errors',
+  'tour',
 ] as const satisfies readonly MessageModule[];
 
 // The full set of modules that client components may request across all routes.
@@ -57,6 +59,7 @@ export const CLIENT_MODULES = [
   'automation',
   'inbox',
   'conversion',
+  'tour',
 ] as const;
 
 export default getRequestConfig(async ({ requestLocale }) => {

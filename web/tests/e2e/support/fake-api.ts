@@ -86,6 +86,12 @@ import {
   tasksResponse,
   updateTaskRequest,
 } from '../../../src/contracts/tasks.ts';
+import {
+  type TourState,
+  tourProgressInput,
+  tourState,
+  tourStatesResponse,
+} from '../../../src/contracts/tour.ts';
 import { FIXTURE, type FixtureLead } from './fixtures.ts';
 
 // Fail loudly at module load if inbox fixtures drift from the contract (invalid UUIDs, etc.).
@@ -111,6 +117,45 @@ const port = Number(process.argv[2] ?? 4200);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type User = (typeof FIXTURE.users)[number];
+// Signed in for the tour specs only. Kept off FIXTURE.users so Team and Client users stay the original lists.
+const TOUR_USERS: User[] = [
+  {
+    userId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+    email: 'tour-staff@example.test',
+    name: 'Tour Staff',
+    role: 'manager',
+    projectIds: [],
+    locale: 'en',
+  },
+  {
+    userId: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+    email: 'tour-client@example.test',
+    name: 'Tour Client',
+    role: 'client',
+    projectIds: [FIXTURE.ids.lumiere],
+    locale: 'en',
+  },
+  {
+    userId: 'c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f',
+    email: 'tour-phone@example.test',
+    name: 'Tour Phone',
+    role: 'manager',
+    projectIds: [],
+    locale: 'en',
+  },
+];
+const findUser = (email: unknown) =>
+  [...FIXTURE.users, ...TOUR_USERS].find((user) => user.email === email);
+/** Existing fixture people are not interrupted. A tour-* account has no row until it saves one. */
+const tourRows = new Map<string, TourState[]>();
+function toursOf(user: User): TourState[] {
+  const stored = tourRows.get(user.userId);
+  if (stored) return stored;
+  if (user.email.startsWith('tour-')) return [];
+  const skipped: TourState[] = [{ tourId: 'welcome', version: 1, status: 'skipped', stepIndex: 0 }];
+  tourRows.set(user.userId, skipped);
+  return skipped;
+}
 const fakeTasks: Task[] = [];
 /** Automation settings per client (F12). Defaults match the project columns. */
 const automations = new Map<string, AutomationSettings>();
@@ -214,7 +259,7 @@ const server = createServer(async (req, res) => {
 
   if (route === 'POST /auth/login') {
     const body = await readJson(req);
-    const user = FIXTURE.users.find((u) => u.email === body.email);
+    const user = findUser(body.email);
     if (!user || body.password !== FIXTURE.password) return fail(res, 401, 'UNAUTHENTICATED');
     const t = token();
     // A trusted device (ticked at an earlier code step) skips the code, like the real api.
@@ -1147,6 +1192,42 @@ const server = createServer(async (req, res) => {
     return ok(res, markChatReadResponse, {
       readUpTo: typeof body.readUpTo === 'string' ? body.readUpTo : new Date().toISOString(),
     });
+  }
+
+  if (route === 'GET /me/tours') {
+    return ok(res, tourStatesResponse, { tours: toursOf(session.user) });
+  }
+  const putTour = /^PUT \/me\/tours\/([^/]+)$/.exec(route);
+  if (putTour) {
+    const id = putTour[1] ?? '';
+    if (id !== 'welcome') return fail(res, 400, 'tour_unknown');
+    const parsed = tourProgressInput.safeParse(await readJson(req));
+    if (!parsed.success || parsed.data.version !== 1) return fail(res, 422, 'VALIDATION');
+    const max = session.user.role === 'client' ? 7 : session.user.role === 'manager' ? 8 : 9;
+    if (parsed.data.stepIndex >= max) return fail(res, 422, 'VALIDATION');
+    const existing = (tourRows.get(session.user.userId) ?? []).find(
+      (row) => row.tourId === 'welcome',
+    );
+    // A finished tour stays finished. Step 0 in progress is a replay and may overwrite it.
+    if (
+      existing &&
+      existing.version === parsed.data.version &&
+      existing.status !== 'in_progress' &&
+      parsed.data.status === 'in_progress' &&
+      parsed.data.stepIndex !== 0
+    ) {
+      return ok(res, tourState, existing);
+    }
+    const row: TourState = { tourId: 'welcome', ...parsed.data };
+    tourRows.set(session.user.userId, [row]);
+    return ok(res, tourState, row);
+  }
+  const resetTour = /^POST \/users\/([^/]+)\/tours\/([^/]+)\/reset$/.exec(route);
+  if (resetTour) {
+    if (session.user.role !== 'super_admin') return fail(res, 403, 'FORBIDDEN');
+    if ((resetTour[2] ?? '') !== 'welcome') return fail(res, 400, 'tour_unknown');
+    tourRows.set(resetTour[1] ?? '', []);
+    return ok(res, okResponse, { ok: true });
   }
 
   const detail = /^GET \/projects\/([^/]+)$/.exec(route);

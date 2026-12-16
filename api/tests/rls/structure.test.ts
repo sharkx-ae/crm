@@ -64,12 +64,18 @@ describe('row-level security structure', () => {
     }
   });
 
-  it('users, audit_log and project_members have RLS forced', async () => {
+  it('users, audit_log, project_members and user_tour_state have RLS forced', async () => {
     const { rows } = await client.query<{ relname: string; f: boolean; e: boolean }>(
       `select relname, relforcerowsecurity as f, relrowsecurity as e from pg_class
-       where relnamespace = 'public'::regnamespace and relname in ('users', 'audit_log', 'project_members')`,
+       where relnamespace = 'public'::regnamespace
+         and relname in ('users', 'audit_log', 'project_members', 'user_tour_state')`,
     );
-    expect(rows.map((r) => r.relname).sort()).toEqual(['audit_log', 'project_members', 'users']);
+    expect(rows.map((r) => r.relname).sort()).toEqual([
+      'audit_log',
+      'project_members',
+      'user_tour_state',
+      'users',
+    ]);
     for (const r of rows) {
       expect(r.e, `${r.relname} enabled`).toBe(true);
       expect(r.f, `${r.relname} forced`).toBe(true);

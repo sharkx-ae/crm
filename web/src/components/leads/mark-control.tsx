@@ -35,12 +35,15 @@ export function MarkControl({
   reasons,
   size = 'md',
   inline = false,
+  tourAnchor = false,
 }: {
   lead: MarkTarget;
   projectId: string;
   reasons?: readonly string[];
   size?: 'md' | 'lg';
   inline?: boolean;
+  /** The first waiting lead carries the tour's mark target. */
+  tourAnchor?: boolean;
 }) {
   const t = useTranslations('leads');
   const tStatus = useTranslations('common.status');
@@ -107,7 +110,10 @@ export function MarkControl({
 
   return (
     <>
-      <fieldset className="m-0 inline-flex min-w-0 max-w-full overflow-hidden rounded-field border border-role-line-strong bg-role-panel p-0">
+      <fieldset
+        data-tour={tourAnchor ? 'leads.mark' : undefined}
+        className="m-0 inline-flex min-w-0 max-w-full overflow-hidden rounded-field border border-role-line-strong bg-role-panel p-0"
+      >
         <legend className="sr-only">{t('mark.group')}</legend>
         {buttons.map((s) => {
           const on = !inline && lead.status === s;

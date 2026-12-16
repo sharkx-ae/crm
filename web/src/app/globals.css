@@ -271,6 +271,25 @@ body {
  * !important is deliberate: this rule must beat the animate-* and transition utilities (higher specificity than `*`),
  * otherwise reduced motion would not turn the drawer, toast and rail animations off.
  */
+/* The tour holds the desk rail open so its labels are readable. Unlayered, so it beats the hover utilities. */
+@media (min-width: 900px) and (hover: hover) {
+  aside#sx-rail[data-tour-hold] {
+    width: var(--side-w);
+  }
+  div:has(> aside#sx-rail[data-tour-hold]) {
+    padding-inline-start: var(--side-w);
+  }
+  #sx-rail[data-tour-hold] [data-tour-label] {
+    opacity: 1;
+  }
+  #sx-rail[data-tour-hold] [data-logo="monogram"] {
+    display: none;
+  }
+  #sx-rail[data-tour-hold] [data-logo="lockup"] {
+    display: block;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

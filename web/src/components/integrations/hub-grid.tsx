@@ -361,6 +361,7 @@ export function HubGrid({
                   ) : null}
                   <Button
                     data-hub-primary={card.platform}
+                    data-tour={label === t('hub.connect') ? 'integrations.connect' : undefined}
                     variant={red ? 'primary' : 'secondary'}
                     loading={starting === card.platform && !open}
                     disabled={!card.connectEnabled || Boolean(mask) || starting !== null}

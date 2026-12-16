@@ -105,6 +105,9 @@
       "dataset_saved": "Saved a conversion dataset",
       "retried": "Retried a conversion",
       "mapping_saved": "Saved a conversion mapping"
+    },
+    "tour": {
+      "reset": "Reset a tour"
     }
   }
 }
