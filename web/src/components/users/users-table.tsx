@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import type { UserSummary } from '../../contracts/auth.ts';
 import { resetUserTour } from '../../lib/actions/tour.ts';
 import { setUserStatus } from '../../lib/actions/users.ts';
@@ -57,12 +57,20 @@ export function UsersTable({
   const pending = asked.list === users ? asked.want : {};
   const showError = useErrorToast();
   const [, start] = useTransition();
-  const reset = (u: UserSummary) =>
+  const resetting = useRef(false);
+  const reset = (u: UserSummary) => {
+    if (resetting.current) return;
+    resetting.current = true;
     start(async () => {
-      const res = await resetUserTour({ userId: u.id, tourId: 'welcome' });
-      if (!res.ok) return showError(res.error);
-      toast(t('toast.tourReset', { name: u.name }));
+      try {
+        const res = await resetUserTour({ userId: u.id, tourId: 'welcome' });
+        if (!res.ok) return showError(res.error);
+        toast(t('toast.tourReset', { name: u.name }));
+      } finally {
+        resetting.current = false;
+      }
     });
+  };
   const table = useLocalTable(users, sortValue);
 
   const toggle = (u: UserSummary) => {
@@ -126,7 +134,7 @@ export function UsersTable({
                   <bdi dir="ltr">{u.email}</bdi>
                 </Td>
                 <Td>
-                  <span className="flex items-center gap-3">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Switch
                       size="sm"
                       checked={on}
