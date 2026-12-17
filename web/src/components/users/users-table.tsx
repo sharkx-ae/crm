@@ -9,8 +9,10 @@ import { useRouter } from '../../lib/i18n/navigation.ts';
 import { useLocalTable } from '../../lib/use-local-table.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
-import { Button } from '../ui/button.tsx';
+import { Button, IconButton } from '../ui/button.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { Menu, MenuItem, MenuSeparator } from '../ui/menu.tsx';
 import { Modal } from '../ui/modal.tsx';
 import { Pagination } from '../ui/pagination.tsx';
 import { Switch } from '../ui/switch.tsx';
@@ -165,25 +167,27 @@ export function UsersTable({
                       <i aria-hidden="true" className={`block size-2 rounded-full ${DOT[shown]}`} />
                       {t(`status.${shown}`)}
                     </span>
-                    {resetTour ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => reset(u)}
-                        aria-label={t('table.resetTourName', { name: u.name })}
+                    {resetTour || allowDelete ? (
+                      <Menu
+                        trigger={
+                          <IconButton label={t('table.editName', { name: u.name })} icon="edit" />
+                        }
+                        label={t('table.menu')}
                       >
-                        {t('table.resetTour')}
-                      </Button>
-                    ) : null}
-                    {allowDelete ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDoomed(u)}
-                        aria-label={t('table.deleteName', { name: u.name })}
-                      >
-                        {t('table.delete')}
-                      </Button>
+                        {resetTour ? (
+                          <MenuItem onSelect={() => reset(u)}>
+                            <Icon name="refresh" size="sm" />
+                            {t('table.resetTour')}
+                          </MenuItem>
+                        ) : null}
+                        {resetTour && allowDelete ? <MenuSeparator /> : null}
+                        {allowDelete ? (
+                          <MenuItem onSelect={() => setDoomed(u)} className="text-role-danger">
+                            <Icon name="trash" size="sm" />
+                            {t('table.delete')}
+                          </MenuItem>
+                        ) : null}
+                      </Menu>
                     ) : null}
                   </span>
                 </Td>

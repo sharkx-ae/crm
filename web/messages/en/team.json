@@ -24,9 +24,9 @@
     "disableName": "Disable {name}",
     "enableName": "Enable {name}",
     "resetTour": "Reset tour",
-    "resetTourName": "Reset tour for {name}",
     "delete": "Delete",
-    "deleteName": "Delete {name}"
+    "editName": "Edit {name}",
+    "menu": "Manager actions"
   },
   "status": {
     "active": "Active",
