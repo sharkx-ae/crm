@@ -41,6 +41,7 @@
       "invited": "Invited a user",
       "invite_accepted": "Accepted an invite",
       "status_changed": "Changed a user's status",
+      "deleted": "Deleted a manager",
       "locale_changed": "Changed the language"
     },
     "project": {
@@ -58,6 +59,9 @@
       "note_added": "Added a note",
       "exported": "Exported leads",
       "stage_changed": "Moved a lead to another stage"
+    },
+    "contact": {
+      "deleted": "Deleted a contact"
     },
     "form": {
       "mapping_saved": "Saved a form mapping",
