@@ -1,5 +1,6 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
 import * as c from '../../contracts/common.ts';
+import { tourStatus } from '../../contracts/tour.ts';
 
 // Values come from the contracts, so enums can't drift from the Zod schemas.
 const v = <const T extends readonly string[]>(o: T) =>
@@ -19,6 +20,7 @@ export const conversionStateEnum = pgEnum('conversion_state', v(c.conversionStat
 export const changeKindEnum = pgEnum('change_kind', v(c.changeKind.options));
 export const notificationKindEnum = pgEnum('notification_kind', v(c.notificationKind.options));
 
+export const tourStatusEnum = pgEnum('tour_status', v(tourStatus.options));
 export const userStatusEnum = pgEnum('user_status', v(c.userStatus.options));
 export const sessionStageEnum = pgEnum('session_stage', v(c.sessionStage.options));
 export const authTokenKindEnum = pgEnum('auth_token_kind', ['invite', 'reset', 'email_code']);

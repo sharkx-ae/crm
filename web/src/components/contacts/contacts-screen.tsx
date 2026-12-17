@@ -164,6 +164,7 @@ export function ContactsScreen({
           profile={profile}
           projectId={projectId}
           onClose={() => go({ contact: null })}
+          onDeleted={() => go({ contact: null })}
         />
       ) : null}
     </>

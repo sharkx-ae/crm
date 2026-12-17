@@ -124,3 +124,17 @@ export const addLeadNote = defineAction(
       body: { projectId: input.projectId, text: input.text },
     }),
 );
+
+// Delete a contact for good (staff only, contact.delete): their leads and chats go with them.
+export const deleteContact = defineAction(
+  {
+    input: z.object({ projectId: z.uuid(), contactId: z.uuid() }),
+    action: (i) => ({ action: 'contact.delete', projectId: i.projectId }),
+  },
+  async ({ input }) =>
+    apiCall(
+      okResponse,
+      `/contacts/${input.contactId}?${new URLSearchParams({ projectId: input.projectId })}`,
+      { method: 'DELETE' },
+    ),
+);

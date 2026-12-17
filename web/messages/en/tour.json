@@ -1,0 +1,79 @@
+{
+  "menu": "Account",
+  "replay": "Take the tour again",
+  "progress": "Step {current, number} of {total, number}",
+  "live": "Step {current, number} of {total, number}: {title}",
+  "back": "Back",
+  "next": "Next",
+  "done": "Done",
+  "skip": "Skip tour",
+  "close": "Close tour",
+  "staff": {
+    "welcome": {
+      "title": "Welcome to YAN CRM",
+      "body": "A 1-minute tour of where things are."
+    },
+    "clients": {
+      "title": "Clients",
+      "body": "Your clients and their projects. The project switcher in the top bar moves you between them."
+    },
+    "connections": {
+      "title": "Connections",
+      "body": "Every connected platform account and its health: Connected, Needs attention or Broken."
+    },
+    "integrations": {
+      "title": "Integrations",
+      "body": "Connect this client's sources so leads arrive on their own. Sign in with the platform, then watch for Connected, Broken and Reconnect."
+    },
+    "leads": {
+      "title": "Leads and Inbox",
+      "body": "Every lead lands here. The Inbox is a read-only view of the WhatsApp conversation. Assign, mark quality and follow up with tasks."
+    },
+    "pipeline": {
+      "title": "Pipeline and Tasks",
+      "body": "Move leads through stages. Reminders keep follow-ups from slipping."
+    },
+    "reports": {
+      "title": "Reports and Overview",
+      "body": "Lead quality by source and campaign: MQL and SQL."
+    },
+    "team": {
+      "title": "Team and Audit",
+      "body": "Invite managers and review who did what."
+    },
+    "finish": {
+      "title": "You're set",
+      "body": "Replay this tour anytime from your profile."
+    }
+  },
+  "client": {
+    "welcome": {
+      "title": "Welcome",
+      "body": "Here you see your leads and mark their quality."
+    },
+    "overview": {
+      "title": "Overview",
+      "body": "Your numbers at a glance."
+    },
+    "leads": {
+      "title": "Leads",
+      "body": "Open a lead and mark it MQL, SQL or Not qualified. This teaches Meta and Google which leads are good."
+    },
+    "inbox": {
+      "title": "Inbox",
+      "body": "The conversations with your leads."
+    },
+    "integrations": {
+      "title": "Integrations",
+      "body": "Which of your platforms are connected and healthy. If one shows Broken, contact your manager."
+    },
+    "reports": {
+      "title": "Reports",
+      "body": "How your campaigns perform."
+    },
+    "finish": {
+      "title": "You're set",
+      "body": "Replay this tour anytime from your profile."
+    }
+  }
+}

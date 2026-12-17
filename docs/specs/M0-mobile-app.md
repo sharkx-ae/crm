@@ -5,7 +5,7 @@ Owner: M (one mobile developer, full stack for the mobile parts) · Days 31–62
 A client user and SHARKX staff can sign in on their phone, see leads, mark them MQL / SQL / Not qualified, read chats and see their tasks. No push notifications in v1 (parked). Same backend, same rules, same data isolation as the web portal.
 
 ## Verdict: complexity
-**Medium. The backend is about 80% reusable; the work is the mobile edge, not the business logic.** Estimate for one developer with Claude Code: **about 3.5 weeks to a beta (D55), then store release D58–62, or D56–60 if M6 is skipped. Tight for one developer: it assumes the web services stay untouched and the scope above does not grow.**
+**Medium. The backend is about 80% reusable; the work is the mobile edge, not the business logic.** Estimate for one developer with Claude Code: **about 3.5 weeks to a beta (D55), then the device check (M9) and store release D58–62, or D58–64 with M6. Tight for one developer: it assumes the web services stay untouched and the scope above does not grow.**
 
 | Why it is easier than a fresh app | Why it is not trivial |
 |---|---|
@@ -39,8 +39,9 @@ A client user and SHARKX staff can sign in on their phone, see leads, mark them 
 | M3 | Leads and marking | Lead cards in a virtualised list, tabs, search, filter chips and sheet, lead detail as a pushed screen, client marking with reason, staff assign and notes, pull to refresh, pagination | D41–45 | 5 d |
 | M5 | Inbox, tasks, overview | Read-only chats, staff tasks with due and done, overview KPIs (max 6) | D46–50 | 5 d |
 | M7 | Hardening and beta | Security review (token storage, TLS, logs without PII), Maestro smoke flows, TestFlight and Play internal beta with SHARKX, store assets and privacy labels | D51–55 | 5 d |
-| M6 | AR / FR, RTL, accessibility (**optional**) | Arabic and French catalogs, RTL layout pass, native reviewer. Skip it and v1 is English only (accessibility is not here: it is in v1) | D56–57 | 2 d |
-| M8 | Store release | Submission, review fixes, demo account for the Apple reviewer, phased rollout. Outside the build. D56–60 if M6 is skipped | D58–62 | 5 d |
+| M9 | Device and screen compatibility | Check and fix the app on iPhone (SE to Pro Max), iPad, Android tablets and foldables (open, closed, split-screen, rotation). Spec: [M9](M9-device-compatibility.md) | D56–57 | 2 d |
+| M6 | AR / FR, RTL, accessibility (**optional**) | Arabic and French catalogs, RTL layout pass, native reviewer. Skip it and v1 is English only (accessibility is not here: it is in v1) | D58–59 | 2 d |
+| M8 | Store release | Submission, review fixes, demo account for the Apple reviewer, phased rollout. Outside the build. D60–64 if M6 is built | D58–62 | 5 d |
 | M4 | Push notifications (**parked**) | Not in v1. Device tokens, worker job, APNs/FCM. Placeholder dates only; needs approval to start | D63–67 | 5 d |
 
 ## Rules that carry over
@@ -59,4 +60,4 @@ A client user and SHARKX staff can sign in on their phone, see leads, mark them 
 - **Dilutes the plan's overall percentage** (new specs start at 0%). Release 5 is separate from the web build.
 
 ## Out of scope
-Push notifications, biometric unlock, white-label, WhatsApp sending, offline mode, biometric-only login, tablet-specific design, light theme, widgets, Apple Watch, in-app purchases, deep admin screens.
+Push notifications, biometric unlock, white-label, WhatsApp sending, offline mode, biometric-only login, a separate tablet design (M9 only checks and adapts the phone layout), light theme, widgets, Apple Watch, in-app purchases, deep admin screens.

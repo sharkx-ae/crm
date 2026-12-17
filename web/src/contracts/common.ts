@@ -76,6 +76,7 @@ export const errorStatus = {
   RATE_LIMITED: 429,
   INTEGRATION_ERROR: 502,
   INTERNAL: 500,
+  tour_unknown: 400,
 } as const;
 
 const errorCodes = Object.keys(errorStatus) as [

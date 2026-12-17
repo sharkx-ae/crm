@@ -15,6 +15,7 @@ export const knownAuditActions = [
   'user.invited',
   'user.invite_accepted',
   'user.status_changed',
+  'user.deleted',
   'user.locale_changed',
   'project.created',
   'project.updated',
@@ -25,6 +26,7 @@ export const knownAuditActions = [
   'lead.assigned',
   'lead.updated',
   'lead.deleted',
+  'contact.deleted',
   'lead.note_added',
   'lead.exported',
   'form.mapping_saved',
@@ -55,6 +57,7 @@ export const knownAuditActions = [
   'automation.settings_saved',
   'automation.rule_saved',
   'integration.health_changed',
+  'tour.reset',
 ] as const;
 
 export const auditQuery = z.object({

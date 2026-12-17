@@ -1,7 +1,7 @@
 // GENERATED from api/src/contracts by scripts/sync-contracts.mjs. Do not edit; change the source and re-run the script.
 import { z } from 'zod';
 import { e164, email, iso, leadStatus, pageNumber, pageSize, sortDir } from './common.ts';
-import { staffLeadRow } from './leads.ts';
+import { projectScope, staffLeadRow } from './leads.ts';
 
 // F4b S3 (web plan §4.4). Staff only: the client role gets 403 from every route here.
 
@@ -28,6 +28,7 @@ export const contactRow = z.object({
   latestStatus: leadStatus.nullable(),
   lastActivityAt: iso.nullable(),
 });
+export const deleteContactRequest = projectScope;
 export const contactsPage = z.object({
   rows: z.array(contactRow),
   total: z.number().int().nonnegative(),

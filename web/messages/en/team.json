@@ -22,7 +22,11 @@
     "email": "Email",
     "status": "Status",
     "disableName": "Disable {name}",
-    "enableName": "Enable {name}"
+    "enableName": "Enable {name}",
+    "resetTour": "Reset tour",
+    "resetTourName": "Reset tour for {name}",
+    "delete": "Delete",
+    "deleteName": "Delete {name}"
   },
   "status": {
     "active": "Active",
@@ -40,6 +44,15 @@
   },
   "toast": {
     "disabled": "{name} disabled. Sessions revoked.",
-    "enabled": "{name} enabled"
+    "enabled": "{name} enabled",
+    "tourReset": "Tour reset for {name}. It will show the next time they sign in.",
+    "deleted": "{name} deleted."
+  },
+  "delete": {
+    "title": "Delete this manager?",
+    "body": "{name} will be deleted and signed out everywhere. Leads and tasks assigned to them become unassigned. This cannot be undone.",
+    "cancel": "Cancel",
+    "confirm": "Delete manager",
+    "deleting": "Deleting"
   }
 }

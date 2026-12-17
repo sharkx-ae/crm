@@ -1110,6 +1110,43 @@ describe('client of A, every route', () => {
     }
   });
 
+  it('tour progress is the caller’s own row, and reset is refused', async () => {
+    const listed = await call('GET /me/tours', 'GET', '/me/tours');
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json()).toEqual({ tours: [] });
+    expect(listed.body).not.toContain(w.b.projectId);
+    expect(listed.body).not.toContain(w.b.leadId);
+
+    const saved = await call('PUT /me/tours/:tourId', 'PUT', '/me/tours/welcome', {
+      version: 1,
+      status: 'in_progress',
+      stepIndex: 0,
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({
+      tourId: 'welcome',
+      version: 1,
+      status: 'in_progress',
+      stepIndex: 0,
+    });
+    expect(saved.body).not.toContain(w.b.leadId);
+
+    const unknown = await call('PUT /me/tours/:tourId', 'PUT', '/me/tours/other', {
+      version: 1,
+      status: 'skipped',
+      stepIndex: 0,
+    });
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json()).toEqual({ error: { code: 'tour_unknown' } });
+    expect(unknown.body).not.toContain(w.b.leadId);
+
+    await expectForbidden(
+      'POST /users/:userId/tours/:tourId/reset',
+      'POST',
+      `/users/${UNKNOWN}/tours/welcome/reset`,
+    );
+  });
+
   it('anon and pending routes are registered and do not accept this active session as a code step', async () => {
     const badToken = 'A'.repeat(43);
     const anon: [string, Method, string, object][] = [

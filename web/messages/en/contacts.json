@@ -36,9 +36,19 @@
     "client": "Client project",
     "mark": "Marked {to} by {name}",
     "markReason": "Marked {to} ({reason}) by {name}",
-    "someone": "someone"
+    "someone": "someone",
+    "delete": "Delete contact",
+    "danger": "Danger zone"
   },
   "toast": {
-    "gone": "That contact is no longer available."
+    "gone": "That contact is no longer available.",
+    "deleted": "Contact deleted."
+  },
+  "delete": {
+    "title": "Delete this contact?",
+    "body": "{name} and all their leads, notes, tasks and WhatsApp chats will be deleted. Conversions already sent to Meta or Google are not recalled. This cannot be undone.",
+    "cancel": "Cancel",
+    "confirm": "Delete contact",
+    "deleting": "Deleting"
   }
 }

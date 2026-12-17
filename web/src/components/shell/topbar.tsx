@@ -8,6 +8,7 @@ import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { MULTI_LANGUAGE, routing } from '../../lib/i18n/routing.ts';
 import { clearSavedViews } from '../../lib/saved-views.ts';
 import { otherTheme } from '../../lib/theme.ts';
+import { useTour } from '../tour/tour-provider.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
 import { IconButton } from '../ui/button.tsx';
@@ -92,12 +93,28 @@ export function ThemeToggle() {
 /** Name, role and sign out. */
 export function MeBlock() {
   const t = useTranslations('shell.me');
+  const tTour = useTranslations('tour');
   const tRole = useTranslations('common.role');
   const { me } = useShell();
+  const { replay } = useTour();
   const [pending, start] = useTransition();
   return (
     <div className="flex flex-none items-center gap-1.5 rail:gap-2.5">
-      <Avatar name={me.name} />
+      <Menu
+        label={tTour('menu')}
+        trigger={
+          <button
+            type="button"
+            aria-label={tTour('menu')}
+            className="focus-ring cursor-pointer rounded-full"
+          >
+            <Avatar name={me.name} />
+          </button>
+        }
+      >
+        <MenuLabel>{tTour('menu')}</MenuLabel>
+        <MenuItem onSelect={() => replay()}>{tTour('replay')}</MenuItem>
+      </Menu>
       <div className="hidden min-w-0 leading-tight wide:block">
         <p className="truncate font-label text-role-ink">
           <UserText>{me.name}</UserText>
@@ -142,6 +159,7 @@ export function Topbar({
         aria-controls={railId}
         onClick={onToggleRail}
         className="desk:hidden"
+        data-tour="topbar.menu"
       />
       <div className="min-w-0 flex-1">
         {me.role === 'client' ? <ClientBlock /> : <ProjectSwitcher projectId={projectId} />}

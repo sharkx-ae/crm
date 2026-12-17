@@ -131,6 +131,7 @@ function Workspace({
   }, [pageClamped]);
 
   const client = data.view === 'client';
+  let anchored = false;
 
   return (
     <>
@@ -148,7 +149,13 @@ function Workspace({
         pageHref={(page) => `${pathname}${leadsSearch(filters, { page }, leadId, editing)}`}
         // A client marks from the table (mockup `markInline`): only a lead still waiting shows the buttons.
         renderMark={
-          client ? (row) => <ClientMarkCell row={row} projectId={projectId} /> : undefined
+          client
+            ? (row) => {
+                const tourAnchor = !anchored && row.status === 'new';
+                if (tourAnchor) anchored = true;
+                return <ClientMarkCell row={row} projectId={projectId} tourAnchor={tourAnchor} />;
+              }
+            : undefined
         }
         // The staff kebab (L7). Edit opens the drawer on that lead with its form; Delete asks first.
         rowActions={

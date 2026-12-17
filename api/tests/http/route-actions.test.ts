@@ -54,7 +54,7 @@ describe('route-level can() mapping', () => {
     const open: string[] = [];
     for (const [key, s] of routeSpecs) {
       if (s.access !== 'session' || s.method === 'GET') continue;
-      if (s.action === 'self') continue;
+      if (s.action === 'self' || s.action === 'tour.manage_own') continue;
       if (
         typeof s.action === 'string' &&
         (actionRoles[s.action as Action] as readonly string[]).includes('client')

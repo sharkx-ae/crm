@@ -88,6 +88,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'user.invited',
   'user.invite_accepted',
   'user.status_changed',
+  'user.deleted',
   'user.locale_changed',
   'project.created',
   'project.updated',
@@ -98,6 +99,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'lead.assigned',
   'lead.updated',
   'lead.deleted',
+  'contact.deleted',
   'lead.note_added',
   'lead.exported',
   'form.mapping_saved',
@@ -128,6 +130,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'automation.settings_saved',
   'automation.rule_saved',
   'integration.health_changed',
+  'tour.reset',
 ] as const;
 
 const ALL = ['super_admin', 'manager', 'client'] as const;
@@ -143,6 +146,7 @@ export const actionRoles = {
   'report.read': ALL,
   'integration.manage': ALL,
   'contact.read': STAFF,
+  'contact.delete': STAFF,
   'lead.update': STAFF,
   'lead.assign': STAFF,
   'lead.delete': STAFF,
@@ -159,7 +163,13 @@ export const actionRoles = {
   'project.delete': SUPER,
   'user.manage': SUPER,
   'audit.read': SUPER,
+  // Own tour progress is not a project. `tour.reset` is the super admin clearing someone else's row.
+  'tour.manage_own': ALL,
+  'tour.reset': SUPER,
 } as const satisfies Record<Action, readonly Role[]>;
+
+// A client's own tour is not inside a project. Passing another project's id still refuses.
+const UNPROJECTED = new Set<Action>(['tour.manage_own']);
 
 export function can(
   s: Pick<Session, 'role' | 'projectIds' | 'stage'>,
@@ -168,7 +178,10 @@ export function can(
 ): boolean {
   if (s.stage === 'pending_2fa') return false;
   if (!(actionRoles[a] as readonly Role[]).includes(s.role)) return false;
-  if (s.role === 'client') return projectId !== undefined && s.projectIds.includes(projectId);
+  if (s.role === 'client') {
+    if (UNPROJECTED.has(a)) return projectId === undefined || s.projectIds.includes(projectId);
+    return projectId !== undefined && s.projectIds.includes(projectId);
+  }
   return true;
 }
 
