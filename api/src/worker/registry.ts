@@ -43,6 +43,7 @@ export const registry: Registry = {
     localConcurrency: 1,
     pollingIntervalSeconds: 5,
   },
+  'wa.media.fetch': {}, // R7: the handler arrives with the photo worker
   'meta.sweep': {
     handler: metaSweep,
     tag: metaSweepTag,

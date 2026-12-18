@@ -118,6 +118,10 @@ export const waNumbersResponse = z.object({
 // Only the numbers this connect added or refreshed.
 export const waConnectResponse = z.object({ numbers: z.array(waNumber) });
 
+// R7: a stored photo, served by the BFF. Only these types are ever stored or served (no svg, no html).
+export const waMediaType = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+export const waMediaResponse = z.object({ mediaType: waMediaType, bytes: z.string().min(1) });
+
 // R7: what deleting a number removes (shown in the confirmation) and what it removed (the response).
 export const waNumberDeleteCounts = z.object({
   chats: z.number().int().min(0),
@@ -135,5 +139,6 @@ export type WaChatsPage = z.infer<typeof waChatsPage>;
 export type WaThreadPage = z.infer<typeof waThreadPage>;
 export type WaNumbersResponse = z.infer<typeof waNumbersResponse>;
 export type WaConnectResponse = z.infer<typeof waConnectResponse>;
+export type WaMediaResponse = z.infer<typeof waMediaResponse>;
 export type WaMediaState = z.infer<typeof waMediaState>;
 export type WaNumberDeleteCounts = z.infer<typeof waNumberDeleteCounts>;
