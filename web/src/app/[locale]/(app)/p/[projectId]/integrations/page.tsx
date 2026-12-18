@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { HubGrid } from '../../../../../../components/integrations/hub-grid.tsx';
+import { can } from '../../../../../../lib/constants.ts';
 import { getHub } from '../../../../../../lib/data/hub.ts';
 import { getProject } from '../../../../../../lib/data/projects.ts';
 import { getWaNumbers } from '../../../../../../lib/data/whatsapp.ts';
@@ -22,7 +23,7 @@ export default async function IntegrationsPage({
   const { locale, projectId } = await params;
   const { connected, error } = await searchParams;
   setRequestLocale(locale);
-  await guardRoute('integrations', projectId);
+  const me = await guardRoute('integrations', projectId);
   const [project, hub, wa, requestHeaders] = await Promise.all([
     getProject(projectId),
     getHub(projectId),
@@ -42,6 +43,7 @@ export default async function IntegrationsPage({
         scriptOrigin={getWebEnv().APP_URL.replace(/\/$/, '')}
         resume={connected ? oauthPlatform(connected) : null}
         error={error ?? null}
+        canDeleteNumbers={can(me, 'contact.delete', projectId)}
       />
     </ScopedMessages>
   );

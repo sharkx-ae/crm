@@ -127,6 +127,9 @@ describe('WhatsApp boundaries', () => {
     expect(routes).toEqual([
       'GET /projects/:projectId/whatsapp/numbers',
       'POST /projects/:projectId/whatsapp/connect',
+      // R7 S2: staff only (contact.delete); both write nothing for another client.
+      'GET /projects/:projectId/whatsapp/numbers/:numberId/delete-counts',
+      'DELETE /projects/:projectId/whatsapp/numbers/:numberId',
     ]);
     const meta = read('src/routes/webhooks/meta.ts');
     // The import lists both names. The calls are what count: signature, then the envelope JSON.parse, then store.

@@ -120,6 +120,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'notification.read',
   'wa_number.sync_changed',
   'wa_number.health_changed',
+  'wa_number.deleted',
   'task.created',
   'task.updated',
   'task.completed',

@@ -95,7 +95,8 @@
     },
     "wa_number": {
       "sync_changed": "WhatsApp sync changed",
-      "health_changed": "WhatsApp number health changed"
+      "health_changed": "WhatsApp number health changed",
+      "deleted": "Deleted a WhatsApp number"
     },
     "task": {
       "created": "Created a task",

@@ -43,6 +43,11 @@ const safeName = (s: string): string =>
     .replace(/[^a-z_]/g, '')
     .slice(0, 40) || 'field';
 
+const isForeignKeyViolation = (err: unknown): boolean => {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === '23503' || e?.cause?.code === '23503';
+};
+
 export async function processWhatsappPayload(
   payload: unknown,
   hooks: ProcessHooks,
@@ -99,6 +104,12 @@ export async function processWhatsappPayload(
       // The number or client vanished between routing and writing, or the item is not a valid message: skip it. Anything
       // else (the database) aborts the row so the queue retries it.
       if (err instanceof AppError && (err.code === 'NOT_FOUND' || err.code === 'VALIDATION')) {
+        skipped++;
+        return;
+      }
+      // R7: the number was deleted while this message was being written (the foreign key to wa_numbers refuses it).
+      // Nothing of it is kept, and a retry would only find the number gone.
+      if (isForeignKeyViolation(err)) {
         skipped++;
         return;
       }
