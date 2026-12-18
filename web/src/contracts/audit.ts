@@ -49,6 +49,8 @@ export const knownAuditActions = [
   'wa_number.health_changed',
   // R7: a manager deleted a WhatsApp number with its chats, photos and contacts. Ids and counts only.
   'wa_number.deleted',
+  // R9: staff deleted one WhatsApp chat (its messages and photos). Ids and counts only.
+  'wa_chat.deleted',
   'task.created',
   'task.updated',
   'task.completed',
