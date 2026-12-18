@@ -20,6 +20,7 @@ const KEYS = [
   'lead',
   'numberHealth',
   'unreadCount',
+  'starred',
 ] as const;
 
 const ALLOWED = new Set<string>(KEYS);
@@ -41,6 +42,7 @@ export type ChatDbRow = {
   lead_id: string | null;
   lead_status: string | null;
   unread_count: number | string;
+  starred: boolean;
 };
 
 function isoOf(value: Date | string | null): string | null {
@@ -77,6 +79,7 @@ export function toInboxChat(row: ChatDbRow): InboxChat {
       lead: row.lead_id ? { id: row.lead_id, status: leadStatus.parse(row.lead_status) } : null,
       numberHealth: healthState.parse(row.number_health),
       unreadCount: Number(row.unread_count),
+      starred: Boolean(row.starred),
     }),
   );
 }

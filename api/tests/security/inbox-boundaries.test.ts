@@ -25,6 +25,9 @@ const INBOX_ROUTES = [
   'GET /projects/:projectId/inbox/chats/:conversationId/messages',
   'GET /projects/:projectId/inbox/summary',
   'POST /projects/:projectId/inbox/chats/:conversationId/read',
+  // R9
+  'POST /projects/:projectId/inbox/chats/:conversationId/star',
+  'DELETE /projects/:projectId/inbox/chats/:conversationId',
 ];
 
 describe('inbox boundaries', () => {
@@ -59,7 +62,7 @@ describe('inbox boundaries', () => {
     expect(hits).toEqual([]);
   });
 
-  it('registers exactly the four read routes, and none sends a message', () => {
+  it('registers exactly the inbox routes (read, star, delete), and none sends a message', () => {
     const inbox = [...routeSpecs.keys()].filter((key) => key.includes('/inbox'));
     expect(inbox.sort()).toEqual([...INBOX_ROUTES].sort());
     expect(inbox.some((key) => key.includes('send'))).toBe(false);

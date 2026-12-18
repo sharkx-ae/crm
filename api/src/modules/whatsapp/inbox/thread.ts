@@ -9,7 +9,7 @@ import { withTenant } from '../../../lib/tenant/index.ts';
 import { type ChatDbRow, toInboxChat } from './chat-row.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
 import { charge, rules } from './limit.ts';
-import { baselineSql, markerJoin } from './unread.ts';
+import { baselineSql, markerJoin, starredSql } from './unread.ts';
 
 type MessageDbRow = {
   id: string;
@@ -65,7 +65,8 @@ export async function getInboxThread(
              to_char(c.last_message_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as last_at_us,
              n.health as number_health, ct.name, ct.phone_e164,
              lm.text as last_text, lm.type as last_type,
-             ol.id as lead_id, ol.status as lead_status, u.n as unread_count
+             ol.id as lead_id, ol.status as lead_status, u.n as unread_count,
+             ${starredSql(session.userId)} as starred
       from wa_conversations c
       join wa_numbers n on n.id = c.number_id
       join contacts ct on ct.id = c.contact_id
