@@ -483,6 +483,30 @@ describe('client of A, every route', () => {
     expect(mine.json().error.details.reason).toBe('not_configured');
     expect(mine.body).not.toContain(w.b.projectId);
 
+    // R7: deleting a number is staff only, so a client user gets 403 on its own project and 404 on another's.
+    for (const [key, method, suffix] of [
+      [
+        'GET /projects/:projectId/whatsapp/numbers/:numberId/delete-counts',
+        'GET',
+        '/delete-counts',
+      ],
+      ['DELETE /projects/:projectId/whatsapp/numbers/:numberId', 'DELETE', ''],
+    ] as const) {
+      const url = (p: string) => `/projects/${p}/whatsapp/numbers/${UNKNOWN}${suffix}`;
+      await expectForbidden(key, method, url(w.a.projectId));
+      await expectHidden(key, method, url(w.b.projectId));
+    }
+
+    // R7: a photo that is not there is the same 404 on A's project as on B's (and never a body).
+    const photoKey = 'GET /projects/:projectId/whatsapp/messages/:messageId/media';
+    for (const projectId of [w.a.projectId, w.b.projectId]) {
+      await expectHidden(
+        photoKey,
+        'GET',
+        `/projects/${projectId}/whatsapp/messages/${UNKNOWN}/media`,
+      );
+    }
+
     // The public Meta callback is 404 while Meta is not configured, whoever asks.
     touched.add('GET /webhooks/meta');
     touched.add('POST /webhooks/meta');

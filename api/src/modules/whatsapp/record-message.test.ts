@@ -501,3 +501,96 @@ describe('recordMessage: refusals', () => {
     ).toBeGreaterThan(before);
   });
 });
+
+describe('photos (R7)', () => {
+  const photo = (c: Client, over: Partial<RecordMessageInput> = {}) =>
+    msg(c, {
+      type: 'image',
+      text: 'Before',
+      media: { id: `media-${randomUUID()}`, mime: 'image/jpeg' },
+      ...over,
+    });
+  const rows = (messageId: string) =>
+    rowOf<{ status: string; media_id: string; mime: string | null; attempts: number }>(
+      'select status, media_id, mime, attempts from wa_media where message_id = $1',
+      [messageId],
+    );
+  const total = (projectId: string) =>
+    n('select count(*) as n from wa_media where project_id = $1', [projectId]);
+
+  it('a live photo stores a pending row with the media id and mime, in the message transaction', async () => {
+    const c = await newClient();
+    const input = photo(c);
+    const out = await rec(c, input);
+    expect(out.inserted).toBe(true);
+    expect(out.mediaMessageId).toBe(out.result.messageId);
+    expect(await rows(out.result.messageId)).toMatchObject({
+      status: 'pending',
+      media_id: input.media?.id,
+      mime: 'image/jpeg',
+      attempts: 0,
+    });
+  });
+
+  it('the same photo again is a duplicate: one row, and no second download is asked for', async () => {
+    const c = await newClient();
+    const input = photo(c);
+    const first = await rec(c, input);
+    const again = await rec(c, input);
+    expect(again.result.duplicate).toBe(true);
+    expect(again.mediaMessageId).toBeNull();
+    expect(await total(c.projectId)).toBe(1);
+    expect(first.mediaMessageId).not.toBeNull();
+  });
+
+  it('a history placeholder then its media follow-up gives one row, filled by the follow-up', async () => {
+    const c = await newClient();
+    const id = wamid();
+    const customerPhone = phone();
+    const placeholder = await rec(
+      c,
+      msg(c, { waMessageId: id, customerPhone, type: 'other', text: undefined, origin: 'history' }),
+    );
+    expect(placeholder.mediaMessageId).toBeNull();
+    expect(await total(c.projectId)).toBe(0);
+
+    const followUp = await rec(c, photo(c, { waMessageId: id, customerPhone, origin: 'history' }));
+    expect(followUp.result.duplicate).toBe(true);
+    expect(followUp.mediaMessageId).toBe(placeholder.result.messageId);
+    expect(await total(c.projectId)).toBe(1);
+    expect(
+      await rowOf('select type, text from wa_messages where id = $1', [
+        placeholder.result.messageId,
+      ]),
+    ).toMatchObject({ type: 'image', text: 'Before' });
+  });
+
+  it('out of order (follow-up first, placeholder later) still gives one row and keeps the photo', async () => {
+    const c = await newClient();
+    const id = wamid();
+    const customerPhone = phone();
+    const first = await rec(c, photo(c, { waMessageId: id, customerPhone, origin: 'history' }));
+    await rec(
+      c,
+      msg(c, { waMessageId: id, customerPhone, type: 'other', text: undefined, origin: 'history' }),
+    );
+    expect(await total(c.projectId)).toBe(1);
+    expect(
+      await rowOf('select type from wa_messages where id = $1', [first.result.messageId]),
+    ).toMatchObject({ type: 'image' });
+  });
+
+  it('a photo with no media id, or any other type, stores no row', async () => {
+    const c = await newClient();
+    await rec(c, msg(c, { type: 'image', text: 'no id' }));
+    await rec(c, msg(c, { type: 'audio', text: undefined }));
+    expect(await total(c.projectId)).toBe(0);
+  });
+
+  it('the message and its photo row go together when the chat is deleted (cascade)', async () => {
+    const c = await newClient();
+    const out = await rec(c, photo(c));
+    await db.query('delete from wa_conversations where project_id = $1', [c.projectId]);
+    expect(await rows(out.result.messageId)).toBeUndefined();
+  });
+});

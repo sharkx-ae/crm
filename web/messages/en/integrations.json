@@ -10,6 +10,18 @@
     "loadError": "The WhatsApp connection window could not load. Reload the page and try again.",
     "awaiting": "WhatsApp connections are waiting for Meta approval.",
     "limitNotice": "Until Meta finishes verifying SharkX, WhatsApp allows only a few new connections per week (about 10). If a connection is refused for this reason, you will see it here.",
+    "delete": {
+      "button": "Delete",
+      "title": "Delete {label} ({last4})?",
+      "body": "This removes {chats, plural, one {# chat} other {# chats}}, {messages, plural, one {# message} other {# messages}}, {photos, plural, one {# photo} other {# photos}} and {contacts, plural, one {# contact} other {# contacts}}. This cannot be undone.",
+      "counting": "Counting what will be removed…",
+      "countsError": "The counts could not load. Close this window and try again.",
+      "note": "People who also chat on another number of this client stay. Your audit log is kept.",
+      "cancel": "Cancel",
+      "confirm": "Delete",
+      "working": "Deleting…",
+      "done": "Number deleted."
+    },
     "table": {
       "caption": "WhatsApp numbers",
       "number": "Number",

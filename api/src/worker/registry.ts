@@ -12,6 +12,7 @@ import { leadPoll, leadPollSweep, leadPollSweepTag, leadPollTag } from './jobs/l
 import { maintenance } from './jobs/maintenance.ts';
 import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
 import { waHistorySync, waHistorySyncTag } from './jobs/wa-history-sync.ts';
+import { waMediaFetch, waMediaFetchTag } from './jobs/wa-media.ts';
 import { webhookProcess, webhookTag } from './jobs/webhook-process.ts';
 import { type JobHandler, runJob } from './run-job.ts';
 
@@ -43,6 +44,12 @@ export const registry: Registry = {
     localConcurrency: 1,
     pollingIntervalSeconds: 5,
   },
+  'wa.media.fetch': {
+    handler: waMediaFetch,
+    tag: waMediaFetchTag,
+    localConcurrency: 2,
+    pollingIntervalSeconds: 2,
+  }, // R7: one photo download
   'meta.sweep': {
     handler: metaSweep,
     tag: metaSweepTag,

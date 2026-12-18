@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import errors from '../../../messages/en/errors.json';
@@ -99,6 +99,52 @@ describe('MessageBubble', () => {
     expect(screen.getByText('Photo')).toBeTruthy();
     expect(screen.getByText('Before photo')).toBeTruthy();
     expect(screen.getByText(/Open it in the WhatsApp Business app/)).toBeTruthy();
+  });
+});
+
+describe('MessageBubble photo (R7)', () => {
+  const photo = (over: Partial<WaChatMessage> = {}) =>
+    message({ type: 'image', text: 'Before photo', media: 'ready', ...over });
+  const MEDIA = `/api/projects/${P}/messages/22222222-2222-4222-8222-222222222222/media`;
+
+  it('shows a ready photo from the private route, with the caption as alt text and under it', () => {
+    wrap(<MessageBubble message={photo()} />);
+    const img = screen.getByRole('img', { name: 'Before photo' });
+    expect(img.getAttribute('src')).toBe(MEDIA);
+    expect(screen.getAllByText('Before photo').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Open it in the WhatsApp Business app/)).toBeNull();
+  });
+
+  it('uses the translated label as alt text when there is no caption', () => {
+    wrap(<MessageBubble message={photo({ text: null })} />);
+    expect(screen.getByRole('img', { name: 'Photo' })).toBeTruthy();
+  });
+
+  it('opens the photo larger in a dialog, and closes it again', () => {
+    wrap(<MessageBubble message={photo()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open photo' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe(MEDIA);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each(['pending', 'failed', null] as const)(
+    'keeps the label while the photo is %s',
+    (media) => {
+      wrap(<MessageBubble message={photo({ media })} />);
+      expect(screen.queryByRole('img')).toBeNull();
+      expect(screen.getByText('Photo')).toBeTruthy();
+      expect(screen.getByText(/Open it in the WhatsApp Business app/)).toBeTruthy();
+    },
+  );
+
+  it('falls back to the label when the picture cannot load, with no error shown', () => {
+    wrap(<MessageBubble message={photo()} />);
+    fireEvent.error(screen.getByRole('img', { name: 'Before photo' }));
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('Photo')).toBeTruthy();
+    expect(screen.getByText('Before photo')).toBeTruthy();
   });
 });
 

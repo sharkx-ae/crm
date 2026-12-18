@@ -9,14 +9,18 @@ import {
   markChatReadRequest,
   markChatReadResponse,
 } from '../../../contracts/inbox.ts';
+import { waMediaResponse } from '../../../contracts/whatsapp.ts';
 import { defineRoute } from '../../../lib/http/route.ts';
 import { listInboxChats } from './list.ts';
+import { getMessagePhoto } from './photo.ts';
 import { markChatRead } from './read-state.ts';
 import { getInboxSummary } from './summary.ts';
 import { getInboxThread } from './thread.ts';
 
 const projectParams = z.object({ projectId: z.uuid() });
 const threadParams = z.object({ projectId: z.uuid(), conversationId: z.uuid() });
+
+const photoParams = z.object({ projectId: z.uuid(), messageId: z.uuid() });
 
 const chatRead = (projectId: string) => ({ action: 'chat.read' as const, projectId });
 
@@ -78,5 +82,23 @@ export function registerInboxRoutes(app: FastifyInstance): void {
     },
     async ({ params: p, body, session }) =>
       markChatRead(session, p.projectId, p.conversationId, body),
+  );
+
+  // R7: the photo of one message, as base64 for the BFF to decode. Media read follows inbox read (`chat.read`); a client
+  // user of another client gets 404 from the route guard, and row-level security hides the rest. Never cached: every non-public route carries `Cache-Control: no-store` from the http plugin, and the BFF adds `private`.
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/projects/:projectId/whatsapp/messages/:messageId/media',
+      access: 'session',
+      params: photoParams,
+      action: ({ params: p }) => chatRead(p.projectId),
+      response: waMediaResponse,
+    },
+    async ({ params: p, session, reply }) => {
+      reply.header('x-content-type-options', 'nosniff');
+      return getMessagePhoto(session, p.projectId, p.messageId);
+    },
   );
 }

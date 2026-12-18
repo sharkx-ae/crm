@@ -66,9 +66,14 @@ const clean = (s: string | undefined): string | null => {
   return t.trim() ? t : null;
 };
 
+/** R7: the Meta media id and mime of a photo. Kept for the worker; never logged, never in a response. */
+export type MediaRef = { id: string; mime?: string };
+
 export type TypeMapping = {
   type: MsgType;
   text: string | null;
+  /** Set for `image` only (R7): audio, video, documents and stickers stay a typed label. */
+  media?: MediaRef;
   /** Set for message kinds F3b does not store (Q6: customer edit/revoke; reactions): counted, not stored. */
   ignore?: 'reaction' | 'edit' | 'revoke';
 };
@@ -99,6 +104,15 @@ export function mapType(type: unknown, item: Record<string, unknown>): TypeMappi
       return { type: 'text', text: clean(str(reply.title)) };
     }
     default:
+      if (kind === 'image') {
+        const id = str(content.id)?.trim();
+        const mime = str(content.mime_type)?.trim().slice(0, 100);
+        return {
+          type: 'image',
+          text: clean(str(content.caption)),
+          ...(id && id.length <= 256 ? { media: { id, ...(mime ? { mime } : {}) } } : {}),
+        };
+      }
       if (MEDIA.has(kind)) {
         return { type: kind as MsgType, text: clean(str(content.caption)) };
       }
@@ -171,6 +185,8 @@ export type NormalizedMessage = {
   text: string | null;
   /** The customer's WhatsApp profile name, live messages only. */
   contactName: string | null;
+  /** R7: the photo to download, for `image` messages that carry a media id. */
+  media?: MediaRef;
 };
 
 export type ParsedMessages = {
@@ -240,6 +256,7 @@ export function parseMessagesChange(
       type: mapped.type,
       text: mapped.text,
       contactName: names.get(digitsOf(m.from)) ?? null,
+      ...(mapped.media ? { media: mapped.media } : {}),
     });
   }
   return out;
@@ -276,6 +293,7 @@ export function parseEchoesChange(
       type: mapped.type,
       text: mapped.text,
       contactName: null,
+      ...(mapped.media ? { media: mapped.media } : {}),
     });
   }
   return out;
@@ -298,6 +316,7 @@ export type HistoryUpgrade = {
   waMessageId: string;
   type: MsgType;
   text: string | null;
+  media?: MediaRef;
 };
 
 export type ParsedHistory = {
@@ -339,6 +358,7 @@ function historyMessage(
     type: mapped.type,
     text: mapped.text,
     contactName: null,
+    ...(mapped.media ? { media: mapped.media } : {}),
   };
 }
 
@@ -417,7 +437,14 @@ export function parseHistoryChange(
       if (!to) {
         const mapped = mapType(m.type, m);
         if (mapped.ignore) bump(out.ignored, mapped.ignore);
-        else out.upgrades.push({ waMessageId: m.id, type: mapped.type, text: mapped.text });
+        else {
+          out.upgrades.push({
+            waMessageId: m.id,
+            type: mapped.type,
+            text: mapped.text,
+            ...(mapped.media ? { media: mapped.media } : {}),
+          });
+        }
         continue;
       }
       const outbound = historyMessage(m, 'out', to, ctx);

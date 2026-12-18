@@ -28,6 +28,7 @@ export function WaNumberList({
   timeZone,
   onReconnect,
   onDisconnect,
+  onDelete,
 }: {
   numbers: WaNumber[];
   timeZone: string;
@@ -35,6 +36,8 @@ export function WaNumberList({
   onReconnect?: () => void;
   /** Opens the confirm dialog for this number. Hidden when the number is already not connected. */
   onDisconnect?: (number: WaNumber, opener: HTMLElement) => void;
+  /** R7: opens the Delete confirmation. Absent for a client user: deleting also removes people, which is staff only. */
+  onDelete?: (number: WaNumber, opener: HTMLElement) => void;
 }) {
   const t = useTranslations('integrations.whatsapp');
   const tHub = useTranslations('integrations');
@@ -81,6 +84,15 @@ export function WaNumberList({
                   {n.health !== 'not_connected' && onDisconnect ? (
                     <Button size="sm" onClick={(e) => onDisconnect(n, e.currentTarget)}>
                       {tHub('disconnect.button')}
+                    </Button>
+                  ) : null}
+                  {onDelete ? (
+                    <Button
+                      size="sm"
+                      className="border-role-danger text-role-danger"
+                      onClick={(e) => onDelete(n, e.currentTarget)}
+                    >
+                      {t('delete.button')}
                     </Button>
                   ) : null}
                   {n.needsReconnect ? (

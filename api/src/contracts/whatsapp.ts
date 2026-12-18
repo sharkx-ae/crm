@@ -81,6 +81,9 @@ export const waChatSummary = z
   })
   .strict();
 
+// R7: only `ready` shows the picture; `pending` and `failed` keep the typed label.
+export const waMediaState = z.enum(['pending', 'ready', 'failed']);
+
 export const waChatMessage = z
   .object({
     id: z.uuid(),
@@ -89,6 +92,8 @@ export const waChatMessage = z
     type: msgType,
     text: z.string().nullable(),
     ts: iso,
+    // R7: the photo state of an `image` message (null for every other type). The bytes come from the media route.
+    media: waMediaState.nullish(),
   })
   .strict();
 
@@ -112,6 +117,18 @@ export const waNumbersResponse = z.object({
 // Only the numbers this connect added or refreshed.
 export const waConnectResponse = z.object({ numbers: z.array(waNumber) });
 
+// R7: a stored photo, served by the BFF. Only these types are ever stored or served (no svg, no html).
+export const waMediaType = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+export const waMediaResponse = z.object({ mediaType: waMediaType, bytes: z.string().min(1) });
+
+// R7: what deleting a number removes (shown in the confirmation) and what it removed (the response).
+export const waNumberDeleteCounts = z.object({
+  chats: z.number().int().min(0),
+  messages: z.number().int().min(0),
+  photos: z.number().int().min(0),
+  contacts: z.number().int().min(0),
+});
+
 export type WaConnectRequest = z.infer<typeof waConnectRequest>;
 export type WaHealthReason = z.infer<typeof waHealthReason>;
 export type WaNumber = z.infer<typeof waNumber>;
@@ -121,3 +138,6 @@ export type WaChatsPage = z.infer<typeof waChatsPage>;
 export type WaThreadPage = z.infer<typeof waThreadPage>;
 export type WaNumbersResponse = z.infer<typeof waNumbersResponse>;
 export type WaConnectResponse = z.infer<typeof waConnectResponse>;
+export type WaMediaResponse = z.infer<typeof waMediaResponse>;
+export type WaMediaState = z.infer<typeof waMediaState>;
+export type WaNumberDeleteCounts = z.infer<typeof waNumberDeleteCounts>;

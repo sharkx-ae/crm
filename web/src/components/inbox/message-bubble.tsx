@@ -7,6 +7,7 @@ import { cx } from '../../lib/cx.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { UserText } from '../ui/bidi.tsx';
 import { MediaPlaceholder } from './media-placeholder.tsx';
+import { MessagePhoto } from './message-photo.tsx';
 
 export const MessageBubble = memo(function MessageBubble({ message }: { message: WaChatMessage }) {
   const t = useTranslations('inbox.thread');
@@ -28,6 +29,8 @@ export const MessageBubble = memo(function MessageBubble({ message }: { message:
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]" dir="auto">
           <UserText>{message.text ?? ''}</UserText>
         </p>
+      ) : message.type === 'image' && message.media === 'ready' ? (
+        <MessagePhoto message={message} />
       ) : (
         <MediaPlaceholder message={message} />
       )}
