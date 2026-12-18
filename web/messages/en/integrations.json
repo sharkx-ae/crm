@@ -101,6 +101,7 @@
     "setUp": "Set up",
     "reconnect": "Reconnect",
     "addNew": "Add new",
+    "addNumber": "Add another number",
     "importLeads": "Import leads",
     "mask": {
       "development": "Under development",

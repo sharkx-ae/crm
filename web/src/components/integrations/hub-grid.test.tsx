@@ -149,7 +149,7 @@ describe('integration hub', () => {
     expect(buttonFor(integrations.platform.meta).textContent).toBe(integrations.hub.connect);
     expect(buttonFor(integrations.platform.google).textContent).toBe(integrations.hub.reconnect);
     expect(buttonFor(integrations.platform.tiktok).textContent).toBe(integrations.hub.reconnect);
-    expect(buttonFor(integrations.platform.whatsapp).textContent).toBe(integrations.hub.reconnect);
+    expect(buttonFor(integrations.platform.whatsapp).textContent).toBe(integrations.hub.addNumber);
     // A website form is a repeatable setup, not one link to one account: "Set up", never "Connect".
     expect(buttonFor(integrations.platform.website).textContent).toBe(integrations.hub.setUp);
   });
