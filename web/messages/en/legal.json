@@ -46,7 +46,7 @@
         "p2": "A client's customers (leads and contacts):",
         "l5": "Name, phone number and email address, when they give them or when WhatsApp provides them.",
         "l6": "Answers to a lead form, the campaign, ad or form it came from, its source, status and qualification, and the platform's lead identifier and, for Google Ads, the click identifier (gclid) attached to the lead.",
-        "l7": "WhatsApp messages on a linked number: the text, the time, the direction (received or sent from the app) and, for images, audio and documents, only a label of the type. We do not download or store the media itself.",
+        "l7": "WhatsApp messages on a linked number: the text, the time, the direction (received or sent from the app) and, for photos, the photo itself, which we download from WhatsApp and store so the client's own team can see it in the chat. For audio, video, documents and stickers we keep only a label of the type; we do not download or store them. Deleting a WhatsApp number removes its chats, messages and photos.",
         "l8": "Internal notes, tasks and the stage a lead is in, written by the client's team.",
         "l8b": "A log of the lead results sent to Meta and Google (the lead, its status, when it was sent and whether the platform accepted it). It holds no message text.",
         "p3": "Connections and technical data:",

@@ -11,7 +11,8 @@ import { findOrCreateContact } from '../contacts/index.ts';
 import { ingestLeadTx, normalisePhone } from '../leads/index.ts';
 import { leads } from '../leads/schema.ts';
 import { projects } from '../projects/schema.ts';
-import { waConversations, waMessages, waNumbers, waPendingNames } from './schema.ts';
+import { queueMediaFetch } from './media.ts';
+import { waConversations, waMedia, waMessages, waNumbers, waPendingNames } from './schema.ts';
 
 // recordMessage (CONTRACTS §4, F3b plan §5.5): one WhatsApp message becomes a message row, its conversation, its contact
 // and, for a live customer message with no open lead, a lead: all in the caller's transaction. Idempotent on the
@@ -32,6 +33,11 @@ export type RecordOutcome = {
   collision: boolean;
   /** The conversation row was created by this call. */
   conversationCreated: boolean;
+  /**
+   * R7: set when this call stored a `pending` photo row for the message. Call `queueMediaFetch` with it AFTER the commit;
+   * a lost job is picked up by the sweep.
+   */
+  mediaMessageId: string | null;
 };
 
 const nothing = async () => {};
@@ -61,15 +67,35 @@ type MessageRow = typeof waMessages.$inferSelect;
 /**
  * The same WhatsApp id again (plan §5.5 merge rules). Direction, time and conversation: first writer wins. Origin: live
  * evidence (`customer`, `app`) beats `history`. Type: `other` is upgraded to a real type (history media placeholder, then
- * the media message). Text: only filled when empty.
+ * the media message). Text: only filled when empty. Photo (R7): a photo row is added once, whichever of the placeholder
+ * and the follow-up arrives first, and a message that already has one keeps it.
  */
 type MergeInput = {
   origin: RecordMessageInput['origin'];
   type: RecordMessageInput['type'];
   text?: string | null;
+  media?: RecordMessageInput['media'];
 };
 
-async function merge(tx: Tx, existing: MessageRow, input: MergeInput): Promise<void> {
+/** A `pending` photo row for the message, once. Returns the message id when this call created it. */
+async function ensurePhoto(
+  tx: Tx,
+  projectId: string,
+  messageId: string,
+  type: RecordMessageInput['type'],
+  media: RecordMessageInput['media'],
+): Promise<string | null> {
+  if (type !== 'image' || !media) return null;
+  const [row] = await tx
+    .insert(waMedia)
+    .values({ projectId, messageId, mediaId: media.id, mime: media.mime ?? null })
+    .onConflictDoNothing({ target: waMedia.messageId })
+    .returning({ id: waMedia.messageId });
+  return row?.id ?? null;
+}
+
+/** Returns the message id when this merge stored a new photo row (the caller queues the download after the commit). */
+async function merge(tx: Tx, existing: MessageRow, input: MergeInput): Promise<string | null> {
   const patch: Partial<typeof waMessages.$inferInsert> = {};
   if (existing.origin === 'history' && input.origin !== 'history') patch.origin = input.origin;
   if (existing.type === 'other' && input.type !== 'other') patch.type = input.type;
@@ -77,6 +103,7 @@ async function merge(tx: Tx, existing: MessageRow, input: MergeInput): Promise<v
   if (Object.keys(patch).length > 0) {
     await tx.update(waMessages).set(patch).where(eq(waMessages.id, existing.id));
   }
+  return ensurePhoto(tx, existing.projectId, existing.id, patch.type ?? existing.type, input.media);
 }
 
 /**
@@ -86,15 +113,14 @@ async function merge(tx: Tx, existing: MessageRow, input: MergeInput): Promise<v
 export async function mergeExistingMessageTx(
   tx: Tx,
   input: { waMessageId: string } & MergeInput,
-): Promise<boolean> {
+): Promise<{ merged: boolean; mediaMessageId: string | null }> {
   const [existing] = await tx
     .select()
     .from(waMessages)
     .where(eq(waMessages.waMessageId, input.waMessageId))
     .limit(1);
-  if (!existing) return false;
-  await merge(tx, existing, input);
-  return true;
+  if (!existing) return { merged: false, mediaMessageId: null };
+  return { merged: true, mediaMessageId: await merge(tx, existing, input) };
 }
 
 /** A Business-app name stored before this phone had a contact; deleted once consumed. */
@@ -128,6 +154,7 @@ export async function recordMessageTx(
     inserted: false,
     collision: false,
     conversationCreated: false,
+    mediaMessageId: null,
     ...flags,
   });
 
@@ -164,7 +191,7 @@ export async function recordMessageTx(
     .where(eq(waMessages.waMessageId, input.waMessageId))
     .limit(1);
   if (existing) {
-    await merge(tx, existing, input);
+    const mediaMessageId = await merge(tx, existing, input);
     const [conversation] = await tx
       .select({ contactId: waConversations.contactId })
       .from(waConversations)
@@ -174,7 +201,7 @@ export async function recordMessageTx(
       input.origin === 'history' || !conversation
         ? null
         : await findOpenLead(tx, projectId, conversation.contactId);
-    return done({ messageId: existing.id, duplicate: true, leadId });
+    return done({ messageId: existing.id, duplicate: true, leadId }, { mediaMessageId });
   }
 
   // 5. Contact. A customer's WhatsApp profile name fills a missing name, never overwrites one.
@@ -245,6 +272,9 @@ export async function recordMessageTx(
     );
   }
 
+  // R7: the photo of an image message, in the same transaction; the worker downloads it after the commit.
+  const mediaMessageId = await ensurePhoto(tx, projectId, row.id, input.type, input.media);
+
   // 8. Lead linking. Only a live customer message can create a lead; history and a business-first chat never do
   // (plan Q1, Q2). Same transaction: the message and its lead are both there or both absent.
   let leadId = openLeadId;
@@ -270,7 +300,7 @@ export async function recordMessageTx(
 
   return done(
     { messageId: row.id, duplicate: false, leadId },
-    { afterCommit, inserted: true, conversationCreated: conversation.created },
+    { afterCommit, inserted: true, conversationCreated: conversation.created, mediaMessageId },
   );
 }
 
@@ -283,9 +313,10 @@ export async function recordMessage(
   extra: RecordExtra = {},
 ): Promise<RecordMessageResult> {
   const input = recordMessageInput.parse(raw);
-  const { afterCommit, result } = await withSystem(input.projectId, (tx) =>
+  const { afterCommit, result, mediaMessageId } = await withSystem(input.projectId, (tx) =>
     recordMessageTx(tx, input, extra),
   );
+  if (mediaMessageId) await queueMediaFetch(input.projectId, mediaMessageId);
   await afterCommit().catch((err: unknown) =>
     reportError({
       source: 'api',

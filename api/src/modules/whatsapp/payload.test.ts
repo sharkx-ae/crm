@@ -106,6 +106,20 @@ describe('mapType', () => {
     ).toBe('Menu');
   });
 
+  it('keeps the media id and mime of a photo only (R7); audio, video, documents and stickers stay a label', () => {
+    expect(
+      mapType('image', item({ image: { id: ' 9001 ', mime_type: 'image/jpeg', caption: 'cap' } })),
+    ).toEqual({ type: 'image', text: 'cap', media: { id: '9001', mime: 'image/jpeg' } });
+    expect(mapType('image', item({ image: { id: 9002 } })).media).toEqual({ id: '9002' });
+    expect(mapType('image', item({ image: { id: 'x'.repeat(300) } })).media).toBeUndefined();
+    for (const t of ['audio', 'video', 'document', 'sticker']) {
+      expect(
+        mapType(t, item({ [t]: { id: '1', mime_type: 'audio/ogg' } })).media,
+        t,
+      ).toBeUndefined();
+    }
+  });
+
   it('maps placeholders, orders, contacts, system, unsupported and unknown kinds to other', () => {
     for (const t of ['media_placeholder', 'order', 'contacts', 'system', 'unsupported', 'x', '']) {
       expect(mapType(t, item({})), t).toEqual({ type: 'other', text: null });

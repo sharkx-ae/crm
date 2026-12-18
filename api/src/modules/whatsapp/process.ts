@@ -6,6 +6,7 @@ import { onLiveMessage } from '../automation/index.ts';
 import type { ObjectContext, ObjectResult } from '../webhooks/dispatch.ts';
 import { applyHealthTransitions, mapAccountEvent } from './health.ts';
 import { processHistoryChange } from './history.ts';
+import { queueMediaFetch } from './media.ts';
 import {
   type Counts,
   type NormalizedMessage,
@@ -96,6 +97,7 @@ export async function processWhatsappPayload(
             type: m.type,
             text: m.text ?? undefined,
             origin,
+            ...(m.media ? { media: m.media } : {}),
           },
           { contactName: m.contactName },
         ),
@@ -116,6 +118,9 @@ export async function processWhatsappPayload(
       throw err;
     }
     projectIds.add(number.projectId);
+    // R7: a photo row was stored with this message; its download is queued now that the transaction has committed.
+    if (out.mediaMessageId)
+      await queueMediaFetch(number.projectId, out.mediaMessageId, hooks.enqueue);
     if (out.collision) bump('collision');
     else if (out.inserted) bump('messages_new');
     else bump('messages_duplicate');

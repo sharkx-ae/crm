@@ -47,6 +47,10 @@
   "media": {
     "openInApp": "Open it in the WhatsApp Business app."
   },
+  "photo": {
+    "open": "Open photo",
+    "title": "Photo"
+  },
   "details": {
     "openLead": "Open lead"
   },

@@ -497,6 +497,16 @@ describe('client of A, every route', () => {
       await expectHidden(key, method, url(w.b.projectId));
     }
 
+    // R7: a photo that is not there is the same 404 on A's project as on B's (and never a body).
+    const photoKey = 'GET /projects/:projectId/whatsapp/messages/:messageId/media';
+    for (const projectId of [w.a.projectId, w.b.projectId]) {
+      await expectHidden(
+        photoKey,
+        'GET',
+        `/projects/${projectId}/whatsapp/messages/${UNKNOWN}/media`,
+      );
+    }
+
     // The public Meta callback is 404 while Meta is not configured, whoever asks.
     touched.add('GET /webhooks/meta');
     touched.add('POST /webhooks/meta');
