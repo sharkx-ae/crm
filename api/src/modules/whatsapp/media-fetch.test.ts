@@ -213,6 +213,40 @@ describe('wa.media.fetch', () => {
     expect((await row(seed))?.status).toBe('failed');
   });
 
+  it('Meta throttling (429, or a rate-limit code) is retried, not given up on', async () => {
+    for (const reply of [
+      () => json(429, {}),
+      () => json(400, { error: { code: 613, message: 'calls too fast' } }),
+    ]) {
+      const seed = await seedPhoto();
+      fakeGraph(seed, { info: reply });
+      await expect(fetchMedia(seed, deps)).rejects.toThrow(/retry/);
+      expect((await row(seed))?.status).toBe('pending');
+    }
+  });
+
+  it('a stored photo tells the open chat through the change feed', async () => {
+    const seed = await seedPhoto();
+    fakeGraph(seed, {});
+    await fetchMedia(seed, deps);
+    const conv = (
+      await db.query<{ conversation_id: string }>(
+        'select conversation_id from wa_messages where id = $1',
+        [seed.messageId],
+      )
+    ).rows[0]?.conversation_id;
+    expect(
+      Number(
+        (
+          await db.query<{ n: string }>(
+            `select count(*) as n from change_feed where project_id = $1 and kind = 'message' and ref_id = $2`,
+            [seed.projectId, conv],
+          )
+        ).rows[0]?.n,
+      ),
+    ).toBeGreaterThanOrEqual(1);
+  });
+
   it('over 5 MB is refused, by the announced size and by the real body', async () => {
     const announced = await seedPhoto();
     fakeGraph(announced, {

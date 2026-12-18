@@ -9,7 +9,7 @@ import { deleteContactTx } from '../contacts/index.ts';
 import type { AdapterLog } from '../integrations/_shared/adapter.ts';
 import type { ConnectConfig } from '../integrations/connect/config.ts';
 import { assertCan } from '../leads/access.ts';
-import { waConversations, waMessages, waNumbers } from './schema.ts';
+import { waConversations, waMedia, waMessages, waNumbers } from './schema.ts';
 import { disconnectNumberTx, unsubscribeAfterDisconnect } from './service.ts';
 
 // R7 S2: delete a WhatsApp number with its chats, messages, photos and the people who were only reachable through it.
@@ -40,6 +40,19 @@ export async function numberFootprint(
     .from(waMessages)
     .innerJoin(waConversations, eq(waConversations.id, waMessages.conversationId))
     .where(and(eq(waConversations.projectId, projectId), eq(waConversations.numberId, numberId)));
+  // Photos that are stored (ready); a pending or failed row holds no picture.
+  const [photos] = await tx
+    .select({ n: count() })
+    .from(waMedia)
+    .innerJoin(waMessages, eq(waMessages.id, waMedia.messageId))
+    .innerJoin(waConversations, eq(waConversations.id, waMessages.conversationId))
+    .where(
+      and(
+        eq(waConversations.projectId, projectId),
+        eq(waConversations.numberId, numberId),
+        eq(waMedia.status, 'ready'),
+      ),
+    );
   const only = await tx.execute<{ contact_id: string }>(sql`
     select c.contact_id from wa_conversations c
     where c.project_id = ${projectId} and c.number_id = ${numberId}
@@ -53,7 +66,7 @@ export async function numberFootprint(
     counts: {
       chats: chats?.n ?? 0,
       messages: messages?.n ?? 0,
-      photos: 0,
+      photos: photos?.n ?? 0,
       contacts: contactIds.length,
     },
     contactIds,

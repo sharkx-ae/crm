@@ -3,7 +3,7 @@ import { waMediaType } from '../../contracts/whatsapp.ts';
 import type { Keyring } from '../../lib/crypto/index.ts';
 import { getCryptoEnv, getMetaEnv, type MetaEnv } from '../../lib/env.ts';
 import { reportError } from '../../lib/errors/index.ts';
-import { withSystem } from '../../lib/tenant/index.ts';
+import { emitChange, withSystem } from '../../lib/tenant/index.ts';
 import { getToken } from '../integrations/connect/store.ts';
 import { integrations } from '../integrations/hub/schema.ts';
 import { downloadMedia, GraphError, getMediaInfo, MAX_MEDIA_BYTES } from './graph.ts';
@@ -46,6 +46,21 @@ export function sniffImage(b: Buffer): (typeof waMediaType.options)[number] | nu
     return 'image/webp';
   }
   return null;
+}
+
+/**
+ * Trouble that can pass: Meta down (5xx, timeout), throttled (HTTP 429 or Meta's rate-limit codes) or a token Meta
+ * refused for now (401, code 190). These are retried by the queue; anything else (expired id, wrong type) is final.
+ */
+const RATE_CODES = new Set([4, 17, 32, 613, 80007]);
+function retryable(err: GraphError): boolean {
+  return (
+    err.kind === 'unavailable' ||
+    err.status === 429 ||
+    err.status === 401 ||
+    err.code === 190 ||
+    (err.code !== null && RATE_CODES.has(err.code))
+  );
 }
 
 async function markFailed(projectId: string, messageId: string): Promise<'failed'> {
@@ -133,11 +148,7 @@ export async function fetchMedia(job: MediaJob, deps: MediaDeps = {}): Promise<M
     if (!allowed(info.mime ?? claimed.declaredMime)) return await markFailed(projectId, messageId);
     bytes = await downloadMedia(gc, claimed.token, info.url, MAX_MEDIA_BYTES);
   } catch (err) {
-    if (
-      err instanceof GraphError &&
-      err.kind === 'unavailable' &&
-      claimed.attempts < MAX_MEDIA_ATTEMPTS
-    ) {
+    if (err instanceof GraphError && retryable(err) && claimed.attempts < MAX_MEDIA_ATTEMPTS) {
       throw new Error('Meta is not answering for a photo download; the queue will retry');
     }
     return markFailed(projectId, messageId);
@@ -148,12 +159,21 @@ export async function fetchMedia(job: MediaJob, deps: MediaDeps = {}): Promise<M
   if (!mime || bytes.length === 0 || bytes.length > MAX_MEDIA_BYTES) {
     return markFailed(projectId, messageId);
   }
-  const stored = await withSystem(projectId, (tx) =>
-    tx
+  const stored = await withSystem(projectId, async (tx) => {
+    const done = await tx
       .update(waMedia)
       .set({ status: 'ready', bytes, size: bytes.length, mime })
       .where(and(eq(waMedia.messageId, messageId), eq(waMedia.status, 'pending')))
-      .returning({ id: waMedia.messageId }),
-  );
-  return stored.length > 0 ? 'ready' : 'skipped';
+      .returning({ id: waMedia.messageId });
+    if (done.length === 0) return false;
+    // The open thread learns of the picture the way it learns of a new message (the change feed names the chat).
+    const [msg] = await tx
+      .select({ conversationId: waMessages.conversationId })
+      .from(waMessages)
+      .where(eq(waMessages.id, messageId))
+      .limit(1);
+    if (msg) await emitChange(tx, 'message', projectId, msg.conversationId);
+    return true;
+  });
+  return stored ? 'ready' : 'skipped';
 }

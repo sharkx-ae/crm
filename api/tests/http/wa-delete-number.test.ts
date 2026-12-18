@@ -209,9 +209,22 @@ describe('delete a WhatsApp number', () => {
 
   it('removes the number, chats, messages and only-here people; keeps the shared person and the other number', async () => {
     const c = await seedChats(w.a.projectId);
+    // One stored photo and one pending one on this number: only the stored one is counted, and both go.
+    const msgs = (
+      await raw.query<{ id: string }>(
+        `select m.id from wa_messages m join wa_conversations c on c.id = m.conversation_id
+         where c.number_id = $1 order by m.id limit 2`,
+        [c.a],
+      )
+    ).rows;
+    await raw.query(
+      `insert into wa_media (message_id, project_id, media_id, status, mime, bytes, size)
+       values ($1, $3, 'm1', 'ready', 'image/png', '\\x89504e47'::bytea, 4), ($2, $3, 'm2', 'pending', null, null, null)`,
+      [msgs[0]?.id, msgs[1]?.id, w.a.projectId],
+    );
     const pre = await preview(w.a.projectId, c.a, manager);
     expect(pre.statusCode, pre.body).toBe(200);
-    expect(pre.json()).toEqual({ chats: 2, messages: 5, photos: 0, contacts: 1 });
+    expect(pre.json()).toEqual({ chats: 2, messages: 5, photos: 1, contacts: 1 });
 
     const onlyKey = (
       await raw.query<{ external_id: string }>(
@@ -234,6 +247,11 @@ describe('delete a WhatsApp number', () => {
          where m.conversation_id not in (select id from wa_conversations)`,
         [],
       ),
+    ).toBe(0);
+    expect(
+      await n(`select count(*) as n from wa_media where message_id = any($1)`, [
+        msgs.map((m) => m.id),
+      ]),
     ).toBe(0);
     // The person only on this number is gone with their lead and a tombstone; the others stay.
     expect(await n('select count(*) as n from contacts where id = $1', [c.only])).toBe(0);
@@ -267,7 +285,7 @@ describe('delete a WhatsApp number', () => {
     expect(JSON.parse(audits[0]?.meta ?? '{}')).toEqual({
       chats: 2,
       messages: 5,
-      photos: 0,
+      photos: 1,
       contacts: 1,
     });
     expect(await n(`select count(*) as n from audit_log where entity_id = $1`, [c.only])).toBe(0);
