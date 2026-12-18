@@ -1,8 +1,9 @@
+import type { InboxTab } from '../../contracts/inbox.ts';
 import { INBOX_TABS, isUuid } from '../constants.ts';
 
 // Address state for the inbox. `q` stays in client state only (plan D7) — never in the URL.
 export type InboxUrlState = {
-  tab: 'all' | 'unread';
+  tab: InboxTab;
   numberId: string | null;
   conversationId: string | null;
   details: boolean;
@@ -30,7 +31,7 @@ export function parseInboxUrl(raw: Raw): InboxUrlState {
   const c = first(raw.c);
   const d = first(raw.d);
   return {
-    tab: tabRaw && TAB_SET.has(tabRaw) ? (tabRaw as 'all' | 'unread') : DEFAULT_INBOX_URL.tab,
+    tab: tabRaw && TAB_SET.has(tabRaw) ? (tabRaw as InboxTab) : DEFAULT_INBOX_URL.tab,
     numberId: isUuid(n) ? n : null,
     conversationId: isUuid(c) ? c : null,
     details: d === '1',

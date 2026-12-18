@@ -7,6 +7,7 @@ import { cx } from '../../lib/cx.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
+import { Icon } from '../ui/icons.tsx';
 
 const RING =
   'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-role-accent';
@@ -32,10 +33,12 @@ export const ChatRow = memo(function ChatRow({
   chat,
   current,
   onOpen,
+  onToggleStar,
 }: {
   chat: InboxChat;
   current: boolean;
   onOpen: (conversationId: string) => void;
+  onToggleStar: (conversationId: string, starred: boolean) => void;
 }) {
   const t = useTranslations('inbox');
   const format = useProjectFormat();
@@ -49,14 +52,14 @@ export const ChatRow = memo(function ChatRow({
   );
 
   return (
-    <li>
+    <li className="group relative">
       <button
         type="button"
         aria-current={current ? 'true' : undefined}
         onClick={() => onOpen(chat.conversationId)}
         className={cx(
           RING,
-          'relative flex w-full cursor-pointer items-start gap-3 border-role-line border-b px-4 py-3 text-start transition-colors duration-150 hover:bg-role-page',
+          'relative flex w-full cursor-pointer items-start gap-3 border-role-line border-b py-3 ps-4 pe-12 text-start transition-colors duration-150 hover:bg-role-page',
           current &&
             'bg-role-hover before:absolute before:inset-y-0 before:start-0 before:w-[3px] before:bg-role-accent',
           unread && 'font-heading',
@@ -89,6 +92,21 @@ export const ChatRow = memo(function ChatRow({
             {pill}
           </span>
         ) : null}
+      </button>
+      <button
+        type="button"
+        aria-pressed={chat.starred}
+        aria-label={chat.starred ? t('list.unstar') : t('list.star')}
+        title={chat.starred ? t('list.unstar') : t('list.star')}
+        onClick={() => onToggleStar(chat.conversationId, !chat.starred)}
+        className={cx(
+          'focus-ring absolute end-3 bottom-3 grid size-7 cursor-pointer place-items-center rounded-field transition-[opacity,color] duration-150 hover:text-role-accent',
+          chat.starred
+            ? 'text-role-accent'
+            : 'text-role-ink-muted opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100',
+        )}
+      >
+        <Icon name="star" size="sm" className={chat.starred ? 'fill-current' : undefined} />
       </button>
     </li>
   );

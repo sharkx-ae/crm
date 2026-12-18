@@ -98,6 +98,9 @@
       "health_changed": "WhatsApp number health changed",
       "deleted": "Deleted a WhatsApp number"
     },
+    "wa_chat": {
+      "deleted": "Deleted a WhatsApp chat"
+    },
     "task": {
       "created": "Created a task",
       "updated": "Updated a task",
