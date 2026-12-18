@@ -74,6 +74,8 @@ export type TypeMapping = {
   text: string | null;
   /** Set for `image` only (R7): audio, video, documents and stickers stay a typed label. */
   media?: MediaRef;
+  /** Set when `type` is `other`: Meta's own kind name (letters and underscores only), for the counts in the logs. */
+  kind?: string;
   /** Set for message kinds F3b does not store (Q6: customer edit/revoke; reactions): counted, not stored. */
   ignore?: 'reaction' | 'edit' | 'revoke';
 };
@@ -117,7 +119,15 @@ export function mapType(type: unknown, item: Record<string, unknown>): TypeMappi
         return { type: kind as MsgType, text: clean(str(content.caption)) };
       }
       // media_placeholder, order, contacts, system, unsupported and anything new: a typed placeholder.
-      return { type: 'other', text: null };
+      return {
+        type: 'other',
+        text: null,
+        kind:
+          kind
+            .toLowerCase()
+            .replace(/[^a-z_]/g, '')
+            .slice(0, 40) || 'unknown',
+      };
   }
 }
 
@@ -187,6 +197,8 @@ export type NormalizedMessage = {
   contactName: string | null;
   /** R7: the photo to download, for `image` messages that carry a media id. */
   media?: MediaRef;
+  /** Meta's kind name when `type` is `other` (counted in the logs, never stored). */
+  otherKind?: string;
 };
 
 export type ParsedMessages = {
@@ -257,6 +269,7 @@ export function parseMessagesChange(
       text: mapped.text,
       contactName: names.get(digitsOf(m.from)) ?? null,
       ...(mapped.media ? { media: mapped.media } : {}),
+      ...(mapped.kind ? { otherKind: mapped.kind } : {}),
     });
   }
   return out;
@@ -294,6 +307,7 @@ export function parseEchoesChange(
       text: mapped.text,
       contactName: null,
       ...(mapped.media ? { media: mapped.media } : {}),
+      ...(mapped.kind ? { otherKind: mapped.kind } : {}),
     });
   }
   return out;
@@ -359,6 +373,7 @@ function historyMessage(
     text: mapped.text,
     contactName: null,
     ...(mapped.media ? { media: mapped.media } : {}),
+    ...(mapped.kind ? { otherKind: mapped.kind } : {}),
   };
 }
 
@@ -443,6 +458,7 @@ export function parseHistoryChange(
             type: mapped.type,
             text: mapped.text,
             ...(mapped.media ? { media: mapped.media } : {}),
+            ...(mapped.kind ? { otherKind: mapped.kind } : {}),
           });
         }
         continue;
