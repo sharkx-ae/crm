@@ -25,7 +25,17 @@ const QUIET_MS = 10 * 60_000; // progress 100 and no chunk for this long: finish
 // Chunks arrived but progress never reached 100 (an empty phase sends no webhook, ledger A4): quiet this long is finished.
 // A chunk that still arrives later is imported anyway; only the percentage moves.
 const PARTIAL_QUIET_MS = HOUR;
-const RETRY_GAP_MS = 10 * 60_000; // the watchdog does not re-queue a request more often than this
+const RETRY_GAP_MS = 10 * 60_000; // the watchdog does not re-queue a request more often than this (first hour)
+// R9: a number Meta keeps refusing is asked less and less often: every 10 minutes in the first hour after connecting,
+// hourly until 6 hours, then every 6 hours. The age of the number is the only state needed (no counter column).
+function retryGapMs(ageMs: number): number {
+  if (ageMs < HOUR) return RETRY_GAP_MS;
+  if (ageMs < 6 * HOUR) return HOUR;
+  return 6 * HOUR;
+}
+// A refusal is e-mailed only in the first minutes after connecting; later ones are only logged (the log line has the codes),
+// and a sync that never works ends as `missed` (the banner says "reconnect").
+const REPORT_REFUSAL_WITHIN_MS = 20 * 60_000;
 // Shorter than pg-boss's 60s retry and longer than two Graph calls (10s each). A second worker that sees an attempt
 // this fresh is still inside the request, so it must not send another. A retry after the job has returned is older.
 const IN_FLIGHT_MS = 45_000;
@@ -38,6 +48,7 @@ export type SyncOutcome =
   | 'requested' // both steps accepted
   | 'skipped' // nothing to do: already requested, or not in a state that needs it
   | 'missed' // the 24 h window passed before the request
+  | 'refused' // Meta answered "no" to the history request: not retried inside the job, the watchdog asks again later
   | 'not_configured' // Meta or the token key is not set on this worker
   | 'no_token' // no stored token for this number's WABA (seed data)
   | 'missing'; // the number no longer exists
@@ -133,10 +144,12 @@ export async function requestHistorySync(
   // two requests are independent). A dead token or a removed permission is not that case: history would fail the same
   // way, so it still ends the run. Anything else is reported once by code and not retried: a retry would be read as a
   // repeat of an accepted request and a refusal would be counted as accepted.
+  let contactsRefusal: Refusal | null = null;
   if (!row.syncContactsAt) {
     const repeat = row.syncAttemptAt !== null;
     try {
-      await step(row, routed, gc, token, 'smb_app_state_sync', repeat, null);
+      const out = await step(row, routed, gc, token, 'smb_app_state_sync', repeat, null);
+      if (out.refused) contactsRefusal = out.refused;
     } catch (err) {
       if (!(err instanceof GraphError) || hardRefusal(err)) throw err;
       await reportError({
@@ -158,9 +171,45 @@ export async function requestHistorySync(
     row.syncContactsAt !== null &&
     row.syncAttemptAt !== null &&
     row.syncAttemptAt.getTime() > row.syncContactsAt.getTime();
-  await step(fresh, routed, gc, token, 'history', repeatHistory, fresh.syncContactsAt);
+  const history = await step(
+    fresh,
+    routed,
+    gc,
+    token,
+    'history',
+    repeatHistory,
+    fresh.syncContactsAt,
+  );
+  if (history.refused) {
+    // Meta said no. Not thrown: pg-boss would retry it three more times and e-mail an alert for every round. The
+    // watchdog asks again, less and less often (see retryGapMs). Only the first minutes after connecting are e-mailed.
+    if (now.getTime() - row.onboardedAt.getTime() < REPORT_REFUSAL_WITHIN_MS) {
+      await reportError({
+        source: 'job',
+        fingerprint: 'wa.sync:history_refused',
+        message:
+          'Meta refused the history request; it is retried less and less often, and the number ends as missed if it never works',
+        context: {
+          graphCode: history.refused.code,
+          graphSubcode: history.refused.subcode,
+          contactsGraphCode: contactsRefusal?.code ?? null,
+        },
+      });
+    }
+    return 'refused';
+  }
+  if (contactsRefusal) {
+    await reportError({
+      source: 'job',
+      fingerprint: 'wa.sync:contacts_failed',
+      message: 'the contacts request failed; the history request went on',
+      context: { kind: 'rejected', graphCode: contactsRefusal.code },
+    });
+  }
   return 'requested';
 }
+
+type Refusal = { code: number | null; subcode: number | null };
 
 async function step(
   row: NumberRow,
@@ -171,7 +220,7 @@ async function step(
   repeat: boolean,
   /** The attempt marker to go back to when Meta definitely refuses a first attempt. */
   beforeAttempt: Date | null,
-): Promise<void> {
+): Promise<{ refused: Refusal | null }> {
   const { projectId, numberId } = routed;
   const attemptAt = new Date();
   // Record that the request is about to go out, and commit it before the network call.
@@ -208,7 +257,7 @@ async function step(
         graphSubcode: err.subcode,
         fbtraceId: err.fbtraceId,
       });
-      return;
+      return { refused: null };
     } else {
       if (err instanceof GraphError && err.kind === 'rejected' && (!repeat || hardRefusal(err))) {
         // Meta answered, so nothing was requested. Clear the marker only if it is still the one this call wrote:
@@ -227,6 +276,11 @@ async function step(
           fbtraceId: err.fbtraceId,
         });
       }
+      // R9: a plain refusal (4xx that is not a token, permission or rate-limit answer) is returned, not thrown: retrying it
+      // inside the job only repeats the same answer. A timeout or a 5xx is still thrown and retried by pg-boss.
+      if (err instanceof GraphError && err.kind === 'rejected' && !hardRefusal(err)) {
+        return { refused: { code: err.code, subcode: err.subcode } };
+      }
       throw err; // pg-boss retries (3 times, backoff); the last failure is reported by runJob
     }
   }
@@ -242,6 +296,7 @@ async function step(
     ),
   );
   log.info('wa sync request accepted', { numberId, syncType, requestId });
+  return { refused: null };
 }
 
 /** True when this number already has at least one chat stored (it was connected and synced before). */
@@ -398,13 +453,14 @@ export async function watchSyncs(
   }
 
   // After the transactions (the rule for every enqueue). A key per 10-minute bucket keeps one request per bucket.
-  const bucket = Math.floor(now.getTime() / RETRY_GAP_MS);
   for (const n of toQueue) {
+    const gap = retryGapMs(now.getTime() - n.onboardedAt.getTime());
+    const bucket = Math.floor(now.getTime() / gap);
     try {
       await enqueue(
         'wa.history.sync',
         { numberId: n.numberId },
-        { singletonKey: `${n.numberId}:${bucket}` },
+        { singletonKey: `${n.numberId}:${bucket}`, singletonSeconds: gap / 1000 },
       );
       out.enqueued++;
     } catch {
