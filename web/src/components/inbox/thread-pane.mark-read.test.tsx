@@ -85,6 +85,7 @@ afterEach(() => {
 });
 
 const chatOf = (id: string, unread: number): InboxChat => ({
+  starred: false,
   conversationId: id,
   numberId: A,
   numberLabel: 'Main',
@@ -123,6 +124,7 @@ function wrap(id: string, messageId: string, onMarkedRead: () => void = vi.fn())
           nextCursor={null}
           loadingEarlier={false}
           showBack={false}
+          onToggleStar={vi.fn()}
           onBack={vi.fn()}
           onLoadEarlier={vi.fn()}
           onMarkedRead={onMarkedRead}
@@ -146,6 +148,7 @@ function MarkReadHarness({ id }: { id: string }) {
           nextCursor={null}
           loadingEarlier={false}
           showBack={false}
+          onToggleStar={vi.fn()}
           onBack={vi.fn()}
           onLoadEarlier={vi.fn()}
           onMarkedRead={vi.fn()}

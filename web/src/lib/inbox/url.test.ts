@@ -15,7 +15,7 @@ describe('parseInboxUrl', () => {
   });
 
   it('drops bad values', () => {
-    expect(parseInboxUrl({ tab: 'starred', n: 'not-uuid', c: 'x', d: 'yes' })).toEqual(
+    expect(parseInboxUrl({ tab: 'bogus', n: 'not-uuid', c: 'x', d: 'yes' })).toEqual(
       DEFAULT_INBOX_URL,
     );
   });

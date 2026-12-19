@@ -20,6 +20,7 @@ export const CLIENT_ACCESS = {
   wa_pending_names: 'none',
   deleted_lead_keys: 'none',
   wa_conversation_reads: 'write',
+  wa_conversation_stars: 'write',
   conversion_mappings: 'none',
   conversion_events: 'none',
   change_feed: 'read',

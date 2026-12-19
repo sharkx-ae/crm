@@ -356,6 +356,7 @@ const inboxChats = [
     lead: { id: INBOX_MARK, status: 'new' as const },
     numberHealth: 'connected' as const,
     unreadCount: 2,
+    starred: false,
   },
   {
     conversationId: CONV_PHONE,
@@ -373,6 +374,7 @@ const inboxChats = [
     lead: null,
     numberHealth: 'connected' as const,
     unreadCount: 0,
+    starred: false,
   },
   {
     conversationId: CONV_MEDIA,
@@ -390,6 +392,7 @@ const inboxChats = [
     lead: { id: NOOR, status: 'sql' as const },
     numberHealth: 'needs_attention' as const,
     unreadCount: 1,
+    starred: false,
   },
 ];
 

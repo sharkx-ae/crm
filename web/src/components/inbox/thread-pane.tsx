@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import type { InboxChat, InboxNumber } from '../../contracts/inbox.ts';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
@@ -9,6 +10,7 @@ import { MessageList } from './message-list.tsx';
 import { NewMessageAnnouncer } from './new-message-announcer.tsx';
 import { ReadonlyBar } from './readonly-bar.tsx';
 import { ThreadHeader } from './thread-header.tsx';
+import { ThreadBubbleSkeleton } from './thread-skeleton.tsx';
 
 const MARK_DEBOUNCE_MS = 800;
 
@@ -24,6 +26,8 @@ export function ThreadPane({
   onLoadEarlier,
   onMarkedRead,
   headingRef,
+  onToggleStar,
+  onDelete,
 }: {
   projectId: string;
   chat: InboxChat;
@@ -36,7 +40,10 @@ export function ThreadPane({
   onLoadEarlier: () => void;
   onMarkedRead: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
+  onToggleStar: (conversationId: string, starred: boolean) => void;
+  onDelete?: ((trigger: HTMLElement) => void) | undefined;
 }) {
+  const tThread = useTranslations('inbox.thread');
   const [bottomVisible, setBottomVisible] = useState(false);
   const [announce, setAnnounce] = useState(0);
   const prevIds = useRef(new Set(messages.map((m) => m.id)));
@@ -96,18 +103,28 @@ export function ThreadPane({
         showBack={showBack}
         onBack={onBack}
         headingRef={headingRef}
+        onToggleStar={onToggleStar}
+        onDelete={onDelete}
       />
       <ThreadNumberBanner number={number} projectId={projectId} />
       <NewMessageAnnouncer count={announce} />
-      <MessageList
-        messages={messages}
-        contactName={name}
-        nextCursor={nextCursor}
-        loadingEarlier={loadingEarlier}
-        onLoadEarlier={onLoadEarlier}
-        onBottomVisible={onBottomVisible}
-        onNearBottomChange={onNearBottomChange}
-      />
+      {messages.length === 0 ? (
+        // The chat is chosen but its messages have not arrived yet: bubbles, never an empty pane.
+        <div role="status" aria-busy="true" className="flex min-h-0 flex-1 flex-col">
+          <span className="sr-only">{tThread('loading')}</span>
+          <ThreadBubbleSkeleton />
+        </div>
+      ) : (
+        <MessageList
+          messages={messages}
+          contactName={name}
+          nextCursor={nextCursor}
+          loadingEarlier={loadingEarlier}
+          onLoadEarlier={onLoadEarlier}
+          onBottomVisible={onBottomVisible}
+          onNearBottomChange={onNearBottomChange}
+        />
+      )}
       <ReadonlyBar />
     </div>
   );

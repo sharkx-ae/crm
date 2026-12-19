@@ -109,6 +109,7 @@ describe('inbox more route', () => {
         lead: null,
         numberHealth: 'connected',
         unreadCount: 1,
+        starred: false,
       },
       messages: [],
       nextCursor: null,

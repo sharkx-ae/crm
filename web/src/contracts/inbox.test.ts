@@ -21,6 +21,7 @@ const chat = {
   lead: null,
   numberHealth: 'connected',
   unreadCount: 2,
+  starred: false,
 };
 
 describe('inbox contracts', () => {

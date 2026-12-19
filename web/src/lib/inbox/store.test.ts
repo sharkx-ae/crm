@@ -29,6 +29,7 @@ function chat(id: string, at: string, unread = 1, numberId = NUM): InboxChat {
     lead: null,
     numberHealth: 'connected',
     unreadCount: unread,
+    starred: false,
   };
 }
 
@@ -275,5 +276,42 @@ describe('inbox store', () => {
     expect(read.chats[0]?.unreadCount).toBe(0);
     expect(read.summary?.unreadChats).toBe(1);
     expect(read.summary?.numbers[0]?.unreadChats).toBe(1);
+  });
+});
+
+describe('R9 star and removed', () => {
+  const base = (tab: 'all' | 'starred', openId: string | null = null) => ({
+    ...initialInboxState,
+    tab,
+    openId,
+    chats: [chat('c1', T1), chat('c2', T2)],
+  });
+
+  it('star flips the flag at once', () => {
+    const next = inboxReducer(base('all'), { type: 'star', conversationId: 'c1', starred: true });
+    expect(next.chats.find((c) => c.conversationId === 'c1')?.starred).toBe(true);
+    expect(next.chats.find((c) => c.conversationId === 'c2')?.starred).toBe(false);
+  });
+
+  it('unstarring on the Starred tab drops the row, unless that chat is open', () => {
+    const dropped = inboxReducer(base('starred'), {
+      type: 'star',
+      conversationId: 'c1',
+      starred: false,
+    });
+    expect(dropped.chats.map((c) => c.conversationId)).toEqual(['c2']);
+    const kept = inboxReducer(base('starred', 'c1'), {
+      type: 'star',
+      conversationId: 'c1',
+      starred: false,
+    });
+    expect(kept.chats.map((c) => c.conversationId)).toEqual(['c1', 'c2']);
+  });
+
+  it('removed takes the chat out of the list and closes the thread if it was open', () => {
+    const next = inboxReducer(base('all', 'c1'), { type: 'removed', conversationId: 'c1' });
+    expect(next.chats.map((c) => c.conversationId)).toEqual(['c2']);
+    expect(next.openId).toBeNull();
+    expect(next.messages).toEqual([]);
   });
 });

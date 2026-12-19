@@ -621,6 +621,31 @@ describe('client of A, every route', () => {
       `/projects/${w.a.projectId}/inbox/chats/${chatB.conversationId}/read`,
       { readUpTo: new Date().toISOString() },
     );
+
+    // R9: a star is the caller's own flag on a chat they can see; a delete is staff only.
+    const star = await call(
+      'POST /projects/:projectId/inbox/chats/:conversationId/star',
+      'POST',
+      `/projects/${w.a.projectId}/inbox/chats/${chatA.conversationId}/star`,
+      { starred: true },
+    );
+    expect(star.statusCode).toBe(200);
+    await expectHidden(
+      'POST /projects/:projectId/inbox/chats/:conversationId/star',
+      'POST',
+      `/projects/${w.a.projectId}/inbox/chats/${chatB.conversationId}/star`,
+      { starred: true },
+    );
+    await expectForbidden(
+      'DELETE /projects/:projectId/inbox/chats/:conversationId',
+      'DELETE',
+      `/projects/${w.a.projectId}/inbox/chats/${chatA.conversationId}`,
+    );
+    await expectHidden(
+      'DELETE /projects/:projectId/inbox/chats/:conversationId',
+      'DELETE',
+      `/projects/${w.b.projectId}/inbox/chats/${chatB.conversationId}`,
+    );
   });
 
   it('POST /forms/:key is outside the client matrix', async () => {

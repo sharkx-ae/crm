@@ -10,7 +10,7 @@ function numberLabel(n: InboxNumber): string {
   return n.label?.trim() || n.phoneE164;
 }
 
-/** Sync progress and reconnect callouts above the inbox grid. At most 3 numbers, then "and n more". */
+/** Reconnect callouts above the inbox grid (the import progress has its own strip in the list, `SyncBar`). At most 3 numbers, then "and n more". */
 export function InboxBanners({
   summary,
   projectId,
@@ -23,15 +23,11 @@ export function InboxBanners({
   const tReason = useTranslations('integrations.whatsapp.healthReason');
   if (!summary) return null;
 
-  const syncing = summary.numbers.filter((n) => n.syncState === 'syncing');
   const missed = summary.numbers.filter((n) => n.syncState === 'missed');
   const declined = summary.numbers.filter((n) => n.syncState === 'declined');
   const unhealthy = summary.numbers.filter((n) => n.health !== 'connected' || n.needsReconnect);
 
   const lines: string[] = [];
-  for (const n of syncing.slice(0, MAX_SHOWN)) {
-    lines.push(t('syncing', { number: numberLabel(n), pct: n.syncPct }));
-  }
   for (const n of missed.slice(0, MAX_SHOWN)) {
     lines.push(t('missed', { number: numberLabel(n) }));
   }
@@ -51,11 +47,10 @@ export function InboxBanners({
   }
 
   const overflow =
-    syncing.length + missed.length + declined.length + unhealthy.length > MAX_SHOWN
+    missed.length + declined.length + unhealthy.length > MAX_SHOWN
       ? Math.max(
           0,
-          syncing.length +
-            missed.length +
+          missed.length +
             declined.length +
             unhealthy.filter((n) => n.health !== 'connected').length -
             MAX_SHOWN,

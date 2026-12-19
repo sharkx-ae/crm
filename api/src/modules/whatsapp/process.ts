@@ -82,6 +82,8 @@ export async function processWhatsappPayload(
     m: NormalizedMessage,
     origin: RecordMessageInput['origin'],
   ): Promise<void> {
+    // Why a chat shows "Unsupported message": the counts say which Meta kinds land there (names only, no content).
+    if (m.otherKind) bump(`other_${safeName(m.otherKind)}`);
     let out: RecordOutcome;
     try {
       out = await withSystem(number.projectId, (tx) =>

@@ -10,9 +10,9 @@
     "tableLabel": "Client projects",
     "col": {
       "client": "Client project",
-      "newToday": "New today",
-      "unreplied": "Unreplied",
-      "overdue": "Overdue",
+      "leads7d": "Last 7 days",
+      "leads28d": "Last 28 days",
+      "leadsAll": "All-time leads",
       "connections": "Connections",
       "open": "Open"
     },

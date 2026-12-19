@@ -145,6 +145,26 @@ export const waConversationReads = pgTable(
   (t) => [unique('wa_conversation_reads_conversation_user').on(t.conversationId, t.userId)],
 );
 
+/** R9: per user, per conversation: this person starred the chat. A row exists only while it is starred. */
+export const waConversationStars = pgTable(
+  'wa_conversation_stars',
+  {
+    id: pk(),
+    projectId: projectRef(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => waConversations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('wa_conversation_stars_conversation_user').on(t.conversationId, t.userId),
+    index('wa_conversation_stars_user_idx').on(t.projectId, t.userId),
+  ],
+);
+
 /**
  * R7: the photo of an `image` message, stored in Postgres (no object storage). One row per message, inserted `pending`
  * with the Meta media id in the message's own transaction; the worker fills `bytes` and sets `ready`, or `failed` (the

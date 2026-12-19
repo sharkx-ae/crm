@@ -250,9 +250,13 @@ export function HubGrid({
                     t(card.platform === 'website' ? 'hub.setUp' : 'hub.connect')
                   : card.platform === 'website'
                     ? t('hub.addNew')
-                    : oauthPlatform(card.platform) && card.status === 'connected'
-                      ? t('hub.change')
-                      : t('hub.reconnect');
+                    : // WhatsApp holds many numbers: the button adds one and leaves the others as they are. Reconnecting a
+                      // single number is the button on its own row.
+                      card.platform === 'whatsapp'
+                      ? t('hub.addNumber')
+                      : oauthPlatform(card.platform) && card.status === 'connected'
+                        ? t('hub.change')
+                        : t('hub.reconnect');
           return (
             <li key={card.platform} className="flex min-w-0 w-full">
               <Card className="relative flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden">

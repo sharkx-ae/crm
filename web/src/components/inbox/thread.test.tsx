@@ -37,6 +37,7 @@ const project = {
 };
 
 const chat = (over: Partial<InboxChat> = {}): InboxChat => ({
+  starred: false,
   conversationId: '11111111-1111-4111-8111-111111111111',
   numberId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   numberLabel: 'Main',
@@ -157,7 +158,15 @@ describe('DaySeparator', () => {
 
 describe('ThreadHeader', () => {
   it('marks the lead and opens it from the header', () => {
-    wrap(<ThreadHeader chat={chat()} projectId={P} showBack={false} onBack={vi.fn()} />);
+    wrap(
+      <ThreadHeader
+        chat={chat()}
+        projectId={P}
+        showBack={false}
+        onBack={vi.fn()}
+        onToggleStar={vi.fn()}
+      />,
+    );
     expect(screen.getByRole('button', { name: /MQL/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Open lead/i }).getAttribute('href')).toContain(
       `lead=${chat().lead?.id}`,
@@ -166,7 +175,13 @@ describe('ThreadHeader', () => {
 
   it('has no marking when there is no lead, and no owner, assign or notes', () => {
     const { container } = wrap(
-      <ThreadHeader chat={chat({ lead: null })} projectId={P} showBack={false} onBack={vi.fn()} />,
+      <ThreadHeader
+        chat={chat({ lead: null })}
+        projectId={P}
+        showBack={false}
+        onBack={vi.fn()}
+        onToggleStar={vi.fn()}
+      />,
     );
     expect(screen.queryByRole('button', { name: /MQL/i })).toBeNull();
     expect(screen.queryByRole('link', { name: /Open lead/i })).toBeNull();

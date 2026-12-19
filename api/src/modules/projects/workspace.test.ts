@@ -97,6 +97,36 @@ describe('clients home (GET /projects)', () => {
     }
   });
 
+  it('last 7 days, last 28 days and all-time leads match a plain count of non-test leads', async () => {
+    const home = await projectsHome(staff, undefined, NOW);
+    const { rows } = await getPool().query<{
+      id: string;
+      d7: number;
+      d28: number;
+      total: number;
+    }>(
+      `select p.id,
+         count(*) filter (where l.created_at >= ((date_trunc('day', $1::timestamptz at time zone p.timezone) - interval '6 days') at time zone p.timezone))::int as d7,
+         count(*) filter (where l.created_at >= ((date_trunc('day', $1::timestamptz at time zone p.timezone) - interval '27 days') at time zone p.timezone))::int as d28,
+         count(l.id)::int as total
+       from projects p left join leads l on l.project_id = p.id and not l.is_test
+       group by p.id`,
+      [NOW.toISOString()],
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const w of rows) {
+      const r = home.rows.find((x) => x.id === w.id);
+      expect({ d7: r?.leads7d, d28: r?.leads28d, all: r?.leadsAll }, w.id).toEqual({
+        d7: w.d7,
+        d28: w.d28,
+        all: w.total,
+      });
+      expect(r?.newToday ?? 0).toBeLessThanOrEqual(r?.leads7d ?? 0);
+      expect(r?.leads7d ?? 0).toBeLessThanOrEqual(r?.leads28d ?? 0);
+      expect(r?.leads28d ?? 0).toBeLessThanOrEqual(r?.leadsAll ?? 0);
+    }
+  });
+
   it("new today follows each client's time zone", async () => {
     // 21:30 UTC is 01:30 the next day in Dubai, so the previous day's leads have rolled off.
     const late = new Date(NOW.getTime() + 11.5 * 3_600_000);

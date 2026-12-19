@@ -122,9 +122,15 @@ describe('mapType', () => {
 
   it('maps placeholders, orders, contacts, system, unsupported and unknown kinds to other', () => {
     for (const t of ['media_placeholder', 'order', 'contacts', 'system', 'unsupported', 'x', '']) {
-      expect(mapType(t, item({})), t).toEqual({ type: 'other', text: null });
+      expect(mapType(t, item({})), t).toEqual({
+        type: 'other',
+        text: null,
+        kind: t === '' ? 'unknown' : t,
+      });
     }
-    expect(mapType(undefined, {})).toEqual({ type: 'other', text: null });
+    expect(mapType(undefined, {})).toEqual({ type: 'other', text: null, kind: 'unknown' });
+    // The kind is a name for the logs: letters and underscores only.
+    expect(mapType('Pay-ment 9!', item({})).kind).toBe('payment');
   });
 
   it('flags reaction, edit and revoke as ignored', () => {

@@ -1,6 +1,7 @@
 import { setRequestLocale } from 'next-intl/server';
 import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { InboxWorkspace } from '../../../../../../components/inbox/inbox-workspace.tsx';
+import { can } from '../../../../../../contracts/session.ts';
 import {
   getInboxChats,
   getInboxSummary,
@@ -19,7 +20,7 @@ export default async function InboxPage({
 }) {
   const { locale, projectId } = await params;
   setRequestLocale(locale);
-  await guardRoute('inbox', projectId);
+  const me = await guardRoute('inbox', projectId);
   const url = parseInboxUrl(await searchParams);
 
   const [summary, chats, thread] = await Promise.all([
@@ -38,6 +39,7 @@ export default async function InboxPage({
     <ScopedMessages modules={['inbox', 'leads', 'integrations']}>
       <InboxWorkspace
         projectId={projectId}
+        canDeleteChat={can(me, 'contact.delete', projectId)}
         url={threadMissing ? { ...url, conversationId: null } : url}
         summary={summary}
         chats={chats}

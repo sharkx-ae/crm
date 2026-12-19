@@ -54,7 +54,7 @@ export const CONTACT_SORTS = [
   'activity',
 ] as const satisfies readonly ContactSort[];
 
-export const INBOX_TABS = ['all', 'unread'] as const;
+export const INBOX_TABS = ['unread', 'all', 'recent', 'starred'] as const;
 
 export const PROJECT_CITIES = ['Dubai', 'Abu Dhabi', 'Morocco'] as const;
 
@@ -121,6 +121,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'wa_number.sync_changed',
   'wa_number.health_changed',
   'wa_number.deleted',
+  'wa_chat.deleted',
   'task.created',
   'task.updated',
   'task.completed',

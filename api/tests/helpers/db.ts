@@ -131,6 +131,11 @@ export async function seedProject(clientId: string, staffId: string): Promise<Se
       userId: clientId,
       lastReadAt: new Date(),
     });
+    await tx.insert(s.waConversationStars).values({
+      projectId,
+      conversationId: conversation.id,
+      userId: clientId,
+    });
     await tx.insert(s.deletedLeadKeys).values({
       projectId,
       source: 'website',
