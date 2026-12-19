@@ -107,7 +107,11 @@ export async function processHistoryChange(
     for (const thread of entry.threads) {
       try {
         await withSystem(projectId, async (tx) => {
-          for (const m of thread.messages) tally(await deps.record(tx, toInput(number, m), {}));
+          for (const m of thread.messages) {
+            // Which Meta kinds are stored as "other" (names only): shows what the "Unsupported message" rows are.
+            if (m.otherKind) bump(`history_other_${m.otherKind}`);
+            tally(await deps.record(tx, toInput(number, m), {}));
+          }
           await setSyncState(tx, projectId, numberId, {
             to: startIfIdle,
             pct: entry.progress,
@@ -144,7 +148,10 @@ export async function processHistoryChange(
   for (const m of parsed.loose) {
     try {
       await withSystem(projectId, async (tx) => {
-        tally(await deps.record(tx, toInput(number, m), {}));
+        const out = await deps.record(tx, toInput(number, m), {});
+        tally(out);
+        // Did the media follow-up find its placeholder (same wamid) or arrive as a new message? Counts for the logs.
+        bump(out.inserted ? 'history_followup_unmatched' : 'history_followup_merged');
         await setSyncState(tx, projectId, numberId, { to: startIfIdle, chunk: true });
       });
     } catch (err) {

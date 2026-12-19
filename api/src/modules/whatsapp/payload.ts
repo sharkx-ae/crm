@@ -77,7 +77,7 @@ export type TypeMapping = {
   /** Set when `type` is `other`: Meta's own kind name (letters and underscores only), for the counts in the logs. */
   kind?: string;
   /** Set for message kinds F3b does not store (Q6: customer edit/revoke; reactions): counted, not stored. */
-  ignore?: 'reaction' | 'edit' | 'revoke';
+  ignore?: 'reaction' | 'edit' | 'revoke' | 'poll_update' | 'pin' | 'keep_in_chat';
 };
 
 const MEDIA = new Set(['image', 'audio', 'video', 'document', 'sticker']);
@@ -95,6 +95,32 @@ export function mapType(type: unknown, item: Record<string, unknown>): TypeMappi
       return { type: 'text', text: clean(str(content.body)) };
     case 'location':
       return { type: 'location', text: null };
+    // Meta's own readable text for these (a number change notice, the note of a catalog order).
+    case 'system':
+      if (clean(str(content.body))) return { type: 'text', text: clean(str(content.body)) };
+      return { type: 'other', text: null, kind: 'system' };
+    case 'order':
+      if (clean(str(content.text))) return { type: 'text', text: clean(str(content.text)) };
+      return { type: 'other', text: null, kind: 'order' };
+    // Meta names what it could not pass on (poll, gif, link_preview, pin ...): kept as the kind in the counts.
+    case 'unsupported': {
+      const sub = str(content.type)
+        ?.toLowerCase()
+        .replace(/[^a-z_]/g, '')
+        .slice(0, 30);
+      // A reaction, an edit, a poll vote, a pin and "keep in chat" are events, not messages: Meta may send them as
+      // `unsupported`. They get the same treatment as the real reaction and edit (counted, not stored).
+      if (
+        sub === 'reaction' ||
+        sub === 'edit' ||
+        sub === 'poll_update' ||
+        sub === 'pin' ||
+        sub === 'keep_in_chat'
+      ) {
+        return { type: 'other', text: null, ignore: sub };
+      }
+      return { type: 'other', text: null, kind: sub ? `unsupported_${sub}` : 'unsupported' };
+    }
     case 'button':
       return { type: 'text', text: clean(str(content.text)) };
     case 'interactive': {
