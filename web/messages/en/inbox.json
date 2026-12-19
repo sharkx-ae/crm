@@ -54,7 +54,7 @@
     "document": "Document",
     "sticker": "Sticker",
     "location": "Location",
-    "other": "Unsupported message"
+    "other": "Message not shown here"
   },
   "media": {
     "openInApp": "Open it in the WhatsApp Business app."

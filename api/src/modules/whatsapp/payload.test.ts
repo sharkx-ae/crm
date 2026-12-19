@@ -129,6 +129,19 @@ describe('mapType', () => {
       });
     }
     expect(mapType(undefined, {})).toEqual({ type: 'other', text: null, kind: 'unknown' });
+    // Meta's readable text is kept for a system notice and a catalog order; the sub-kind of `unsupported` is named.
+    expect(mapType('system', item({ system: { body: 'User changed number' } }))).toEqual({
+      type: 'text',
+      text: 'User changed number',
+    });
+    expect(mapType('order', item({ order: { text: 'Two boxes' } }))).toEqual({
+      type: 'text',
+      text: 'Two boxes',
+    });
+    expect(mapType('unsupported', item({ unsupported: { type: 'poll_creation' } })).kind).toBe(
+      'unsupported_poll_creation',
+    );
+    expect(mapType('unsupported', item({})).kind).toBe('unsupported');
     // The kind is a name for the logs: letters and underscores only.
     expect(mapType('Pay-ment 9!', item({})).kind).toBe('payment');
   });

@@ -95,6 +95,21 @@ export function mapType(type: unknown, item: Record<string, unknown>): TypeMappi
       return { type: 'text', text: clean(str(content.body)) };
     case 'location':
       return { type: 'location', text: null };
+    // Meta's own readable text for these (a number change notice, the note of a catalog order).
+    case 'system':
+      if (clean(str(content.body))) return { type: 'text', text: clean(str(content.body)) };
+      return { type: 'other', text: null, kind: 'system' };
+    case 'order':
+      if (clean(str(content.text))) return { type: 'text', text: clean(str(content.text)) };
+      return { type: 'other', text: null, kind: 'order' };
+    // Meta names what it could not pass on (poll, gif, link_preview, pin ...): kept as the kind in the counts.
+    case 'unsupported': {
+      const sub = str(content.type)
+        ?.toLowerCase()
+        .replace(/[^a-z_]/g, '')
+        .slice(0, 30);
+      return { type: 'other', text: null, kind: sub ? `unsupported_${sub}` : 'unsupported' };
+    }
     case 'button':
       return { type: 'text', text: clean(str(content.text)) };
     case 'interactive': {
