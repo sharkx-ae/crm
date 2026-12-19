@@ -9,7 +9,8 @@ const MAX_SHOWN = 2;
  */
 export function SyncBar({ numbers }: { numbers: readonly InboxNumber[] }) {
   const t = useTranslations('inbox.sync');
-  const syncing = numbers.filter((n) => n.syncState === 'syncing');
+  // At 100% the import is done even if the state has not flipped yet: the strip goes away.
+  const syncing = numbers.filter((n) => n.syncState === 'syncing' && n.syncPct < 100);
   if (syncing.length === 0) return null;
   return (
     <div className="flex flex-none flex-col gap-2 border-role-line border-b bg-role-accent-soft px-4 py-3">

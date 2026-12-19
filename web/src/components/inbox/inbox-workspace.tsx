@@ -444,7 +444,10 @@ function Workspace({
       : (numbers.find((n) => n.id === state.numberId)?.unreadChats ?? 0);
   const hasNumbers = numbers.length > 0;
   const importing = numbers.some(
-    (n) => n.syncState === 'syncing' && (state.numberId === null || n.id === state.numberId),
+    (n) =>
+      n.syncState === 'syncing' &&
+      n.syncPct < 100 &&
+      (state.numberId === null || n.id === state.numberId),
   );
   const filtered = Boolean(state.q || state.numberId);
   const openChat =

@@ -91,11 +91,19 @@ describe('SyncBar (R9)', () => {
     expect(screen.getByText('40%')).toBeTruthy();
     expect(screen.getByText(/Importing chats from Sales/)).toBeTruthy();
     unmount();
-    const { container } = wrap(
+    const { container, unmount: unmount2 } = wrap(
       <SyncBar numbers={summary.numbers.map((n) => ({ ...n, syncState: 'done', syncPct: 100 }))} />,
     );
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(container.textContent).not.toMatch(/Importing/);
+    unmount2();
+    // Still flagged syncing but already at 100%: gone too.
+    const again = wrap(
+      <SyncBar
+        numbers={summary.numbers.map((n) => ({ ...n, syncState: 'syncing', syncPct: 100 }))}
+      />,
+    );
+    expect(again.container.textContent).not.toMatch(/Importing/);
   });
 });
 
