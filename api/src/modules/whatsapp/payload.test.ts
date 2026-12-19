@@ -142,6 +142,10 @@ describe('mapType', () => {
       'unsupported_poll_creation',
     );
     expect(mapType('unsupported', item({})).kind).toBe('unsupported');
+    // Events that Meta may wrap as `unsupported` are ignored like the real ones.
+    for (const sub of ['reaction', 'edit', 'poll_update', 'pin', 'keep_in_chat']) {
+      expect(mapType('unsupported', item({ unsupported: { type: sub } })).ignore, sub).toBe(sub);
+    }
     // The kind is a name for the logs: letters and underscores only.
     expect(mapType('Pay-ment 9!', item({})).kind).toBe('payment');
   });

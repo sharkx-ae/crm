@@ -77,7 +77,7 @@ export type TypeMapping = {
   /** Set when `type` is `other`: Meta's own kind name (letters and underscores only), for the counts in the logs. */
   kind?: string;
   /** Set for message kinds F3b does not store (Q6: customer edit/revoke; reactions): counted, not stored. */
-  ignore?: 'reaction' | 'edit' | 'revoke';
+  ignore?: 'reaction' | 'edit' | 'revoke' | 'poll_update' | 'pin' | 'keep_in_chat';
 };
 
 const MEDIA = new Set(['image', 'audio', 'video', 'document', 'sticker']);
@@ -108,6 +108,17 @@ export function mapType(type: unknown, item: Record<string, unknown>): TypeMappi
         ?.toLowerCase()
         .replace(/[^a-z_]/g, '')
         .slice(0, 30);
+      // A reaction, an edit, a poll vote, a pin and "keep in chat" are events, not messages: Meta may send them as
+      // `unsupported`. They get the same treatment as the real reaction and edit (counted, not stored).
+      if (
+        sub === 'reaction' ||
+        sub === 'edit' ||
+        sub === 'poll_update' ||
+        sub === 'pin' ||
+        sub === 'keep_in_chat'
+      ) {
+        return { type: 'other', text: null, ignore: sub };
+      }
       return { type: 'other', text: null, kind: sub ? `unsupported_${sub}` : 'unsupported' };
     }
     case 'button':
