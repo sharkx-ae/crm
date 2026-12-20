@@ -1,183 +1,250 @@
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import type { ReportsBreakdown } from '../../contracts/reports.ts';
+import { NO_CAMPAIGN } from '../../contracts/reports.ts';
 import type { Formatter } from '../../lib/i18n/format.ts';
-import { Link } from '../../lib/i18n/navigation.ts';
-import { UserText } from '../ui/bidi.tsx';
+import { campaignText } from '../../lib/reports/campaign.ts';
+import { buildDimensions } from '../../lib/reports/dimension-rows.ts';
+import { type PeriodChange, periodChange } from '../../lib/reports/dimensions.ts';
 import { Card } from '../ui/card.tsx';
-import { ClickRow } from '../ui/click-row.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
 import { Kpi, KpiStrip } from '../ui/kpi.tsx';
-import { Table, Td, Th } from '../ui/table.tsx';
-import { DayChart, peakIndex } from './day-chart.tsx';
+import { ChangeText } from './change-text.tsx';
+import { type Dimension, DimensionTable } from './dimension-table.tsx';
+import { ExportMenu } from './export-menu.tsx';
+import { PrintHeader } from './print-header.tsx';
 import { foldSources, RankedBars } from './ranked-bars.tsx';
-import { HourBars, StatusMix } from './report-charts.tsx';
+import { HourBars, ResponseTime, StatusFunnel, WeekdayBars } from './report-charts.tsx';
+import { TrendChart } from './trend-chart.tsx';
 
-// Reports (F13b): a detailed report for the chosen window and filters. From the top: the KPI strip, "What stands
-// out" (plain sentences worked out from the numbers, with the change against the period before), leads per day,
-// how the leads qualified, where they came from, when they arrive, then the source and campaign tables.
-// Everything is aggregate: no owner, stage, notes or per-manager data, for any role.
+// Reports (F13b, revised in R14): a detailed report for the chosen window and filters. From the top: the KPI strip (each
+// tile with its change against the period before), leads per day with the period before as a dashed line, the status
+// funnel, when leads arrive (hour and weekday), response time, leads by platform, then one dimension table (Source,
+// Campaign, Owner for staff, Status). Everything is aggregate; the api decides what each role may see, and this screen
+// only draws what it is given. The same page prints: see reports-print.css.
 
-type Quality = ReportsBreakdown['bySource'][number] extends infer R ? Omit<R, 'source'> : never;
-
-/** A source needs this many leads before its SQL rate can be called the best (one lucky lead proves nothing). */
-const MIN_LEADS_FOR_RATE = 5;
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
 export async function ReportsScreen({
   data,
   projectId,
   format,
   filters,
+  client,
+  timeZone,
+  filter = {},
+  csvQuery,
+  fileName,
 }: {
   data: ReportsBreakdown;
   projectId: string;
   format: Formatter;
   /** The filter line (a client component). */
   filters: ReactNode;
+  /** The client's name, for the printed header. */
+  client: string;
+  timeZone: string;
+  /** The filters in force, for the printed header. */
+  filter?: { source?: string; status?: string; campaign?: string };
+  /** The address query of the CSV route for this view. */
+  csvQuery: string;
+  /** The saved PDF's name without the extension. */
+  fileName: string;
 }) {
   const t = await getTranslations('reports.breakdown');
+  const tFilters = await getTranslations('reports.filters');
   const tStatus = await getTranslations('common.status');
   const tSource = await getTranslations('common.source');
+  const tDuration = await getTranslations('common.duration');
+  const tOverview = await getTranslations('reports.overview');
   const { totals, previous } = data;
   const days = data.perDay.length;
   const none = format.number(null);
   const rate = (r: number | null) => (r === null ? none : format.percent(r));
   const hour = (h: number) => `${String(h).padStart(2, '0')}:00`;
+  const minutes = (m: number | null) =>
+    m === null
+      ? none
+      : m < 1
+        ? tOverview('underMinute')
+        : format.duration(m, (k, v) => tDuration(k as 'min' | 'h' | 'hMin', v));
 
-  // What stands out: only sentences the numbers support.
-  const notes: string[] = [];
-  if (totals.leads > 0) {
-    if (previous.leads === 0) {
-      notes.push(t('note.noPrevious', { n: totals.leads, days }));
-    } else {
-      const change = (totals.leads - previous.leads) / previous.leads;
-      const pct = format.percent(Math.abs(change));
-      notes.push(
-        change === 0
-          ? t('note.same', { n: totals.leads, days })
-          : t(change > 0 ? 'note.up' : 'note.down', {
-              pct,
-              days,
-              from: previous.leads,
-              to: totals.leads,
-            }),
-      );
-    }
-    const ranked = data.bySource.filter((s) => s.leads >= MIN_LEADS_FOR_RATE);
-    const best = [...ranked].sort((a, b) => b.sqlRate - a.sqlRate || b.leads - a.leads)[0];
-    if (best && best.sql > 0) {
-      notes.push(
-        t('note.bestSource', {
-          source: tSource(best.source),
-          rate: format.percent(best.sqlRate),
-          n: best.leads,
-        }),
-      );
-    }
-    const top = data.bySource[0];
-    if (top && data.bySource.length > 1) {
-      notes.push(
-        t('note.topSource', {
-          source: tSource(top.source),
-          share: format.percent(top.leads / totals.leads),
-        }),
-      );
-    }
-    const campaign = data.byCampaign.find((c) => c.campaign !== null);
-    if (campaign?.campaign) {
-      notes.push(t('note.topCampaign', { campaign: campaign.campaign, n: campaign.leads }));
-    }
-    const peak = data.byHour.indexOf(Math.max(...data.byHour));
-    if (data.byHour[peak]) {
-      notes.push(t('note.peakHour', { from: hour(peak), to: hour((peak + 1) % 24) }));
-    }
-    if (totals.new > 0) {
-      notes.push(
-        t('note.waiting', { n: totals.new, share: format.percent(totals.new / totals.leads) }),
-      );
-    }
-  }
-
-  const points = data.perDay.map((d) => {
-    const day = format.plainDay(d.date);
-    return { key: d.date, label: day, count: d.count, title: t('perDay.bar', { day, n: d.count }) };
-  });
-  const peakDay = peakIndex(points);
-  const heads = {
-    leads: t('col.leads'),
-    new: t('col.new'),
-    mql: t('col.mql'),
-    sql: t('col.sql'),
-    notQualified: t('col.notQualified'),
-    mqlRate: t('col.mqlRate'),
-    sqlRate: t('col.sqlRate'),
+  const sentence = (c: PeriodChange) =>
+    c.kind === 'none'
+      ? t('vsPrevious.none')
+      : c.kind === 'same'
+        ? t('vsPrevious.same', { days })
+        : t('vsPrevious.change', { pct: format.percent(c.ratio), days });
+  const caption = (current: number | null, before: number | null) => {
+    const c =
+      current === null || before === null ? periodChange(0, 0) : periodChange(current, before);
+    return (
+      <ChangeText
+        change={c}
+        text={sentence(c)}
+        upLabel={t('vsPrevious.up')}
+        downLabel={t('vsPrevious.down')}
+        className="text-label text-role-ink-muted"
+      />
+    );
   };
-  const rows = foldSources(data.bySource.map((s) => ({ source: s.source, count: s.leads })));
+  // A rate before: its own leads in the period before. No leads then means no rate, so no comparison.
+  const prevRate = (count: number) => (previous.leads > 0 ? count / previous.leads : null);
+
+  const campaignName = (value: string | null) =>
+    campaignText(value, {
+      none: t('noCampaign'),
+      unnamed: (tail) => t('campaign.unnamed', { tail }),
+      idTitle: (id) => t('campaign.idTitle', { id }),
+    }).label;
+
+  const dimensions: Dimension[] = buildDimensions(data, projectId, {
+    source: (s) => tSource(s as 'meta'),
+    status: (s) => tStatus(s as 'new'),
+    noCampaign: t('noCampaign'),
+    unnamedCampaign: (tail) => t('campaign.unnamed', { tail }),
+    campaignIdTitle: (id) => t('campaign.idTitle', { id }),
+    unassigned: t('dim.unassigned'),
+  }).map((d) => ({
+    key: d.key,
+    title: t(`dim.${d.key}`),
+    tableLabel: t(
+      d.key === 'source'
+        ? 'sourceTable'
+        : d.key === 'campaign'
+          ? 'campaignTable'
+          : d.key === 'owner'
+            ? 'ownerTable'
+            : 'statusTable',
+    ),
+    rows: d.rows,
+  }));
+
+  const hasPrevious = previous.leads > 0;
+  const points = data.perDay.map((d, i) => {
+    const day = format.plainDay(d.date);
+    return {
+      key: d.date,
+      label: day,
+      count: d.count,
+      title: t('perDay.bar', { day, n: d.count }),
+      previous: hasPrevious ? (data.previousPerDay[i] ?? 0) : null,
+    };
+  });
+  const peakDayIndex = points.reduce(
+    (best, p, i) => (p.count > (points[best]?.count ?? 0) ? i : best),
+    0,
+  );
+  const peakPoint = points[peakDayIndex];
+  const best = peakPoint && peakPoint.count > 0 ? peakPoint : null;
+
+  const sources = foldSources(data.bySource.map((s) => ({ source: s.source, count: s.leads })));
+  const numberFormat = {
+    number: (n: number) => format.number(n),
+    percent: (r: number) => format.percent(r),
+  };
+  const filterWords: string[] = [];
+  if (filter.source) filterWords.push(`${tFilters('source')}: ${tSource(filter.source as 'meta')}`);
+  if (filter.status) filterWords.push(`${tFilters('status')}: ${tStatus(filter.status as 'new')}`);
+  if (filter.campaign) {
+    filterWords.push(
+      `${tFilters('campaign')}: ${filter.campaign === NO_CAMPAIGN ? t('noCampaign') : campaignName(filter.campaign)}`,
+    );
+  }
+  const range = t('caption', { from: format.plainDay(data.from), to: format.plainDay(data.to) });
 
   return (
-    <div className="flex flex-col gap-4 rail:gap-6">
+    <div data-report className="flex flex-col gap-4 rail:gap-6">
+      <PrintHeader
+        client={client}
+        from={format.plainDay(data.from)}
+        to={format.plainDay(data.to)}
+        filters={filterWords}
+        created={format.date(new Date().toISOString())}
+      />
       {filters}
-      <p className="m-0 text-label text-role-ink-muted">
-        {t('caption', { from: format.plainDay(data.from), to: format.plainDay(data.to) })}
-      </p>
+      {/* On a phone and a tablet the range and Export stay in view while the page scrolls. */}
+      <section
+        data-report-bar
+        aria-label={t('stickyLabel')}
+        className="sticky top-0 z-20 -mx-3 flex items-center justify-between gap-3 border-role-line border-b bg-role-page px-3 py-2 rail:-mx-6 rail:px-6 wide:static wide:mx-0 wide:border-0 wide:p-0"
+      >
+        <p className="m-0 min-w-0 text-label text-role-ink-muted">{range}</p>
+        <ExportMenu csvQuery={csvQuery} fileName={fileName} />
+      </section>
       {totals.leads === 0 ? (
         <EmptyState title={data.custom ? t('emptyCustom') : t('empty', { n: data.range })} />
       ) : (
         <>
-          <KpiStrip>
-            <Kpi label={t('col.leads')} value={format.number(totals.leads)} />
-            <Kpi label={t('col.mql')} value={format.number(totals.mql)} />
-            <Kpi label={t('col.sql')} value={format.number(totals.sql)} />
-            <Kpi label={t('col.notQualified')} value={format.number(totals.notQualified)} />
-            <Kpi label={t('col.mqlRate')} value={rate(totals.mqlRate)} />
-            <Kpi label={t('col.sqlRate')} value={rate(totals.sqlRate)} />
+          <KpiStrip grid>
+            <Kpi
+              label={t('col.leads')}
+              value={format.number(totals.leads)}
+              trend={caption(totals.leads, previous.leads)}
+            />
+            <Kpi
+              label={t('col.mql')}
+              value={format.number(totals.mql)}
+              trend={caption(totals.mql, previous.mql)}
+            />
+            <Kpi
+              label={t('col.sql')}
+              value={format.number(totals.sql)}
+              trend={caption(totals.sql, previous.sql)}
+            />
+            <Kpi
+              label={t('col.notQualified')}
+              value={format.number(totals.notQualified)}
+              trend={caption(totals.notQualified, previous.notQualified)}
+            />
+            <Kpi
+              label={t('col.mqlRate')}
+              value={rate(totals.mqlRate)}
+              trend={caption(totals.mqlRate, prevRate(previous.mql))}
+            />
+            <Kpi
+              label={t('col.sqlRate')}
+              value={rate(totals.sqlRate)}
+              trend={caption(totals.sqlRate, prevRate(previous.sql))}
+            />
           </KpiStrip>
 
-          {notes.length > 0 ? (
-            <Card>
-              <h2 className="m-0 mb-3 font-heading text-section">{t('notes.title')}</h2>
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {notes.map((n) => (
-                  <li key={n} className="flex gap-2.5">
-                    <i
-                      aria-hidden="true"
-                      className="mt-2 size-1.5 flex-none rounded-full bg-role-accent"
-                    />
-                    <UserText>{n}</UserText>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
-
-          <div className="grid grid-cols-1 gap-6 wide:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div
+            data-report-grid
+            className="grid grid-cols-1 gap-4 rail:gap-6 wide:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+          >
             <Card className="min-w-0">
               <PanelHead
                 title={t('perDay.title')}
-                caption={
-                  peakDay >= 0
-                    ? t('perDay.peak', {
-                        n: points[peakDay]?.count ?? 0,
-                        day: points[peakDay]?.label ?? '',
-                      })
-                    : ''
-                }
+                caption={best ? t('perDay.peak', { n: best.count, day: best.label }) : ''}
               />
-              <DayChart
+              <TrendChart
                 points={points}
-                heightPx={220}
                 label={t('perDay.label', { zone: format.zoneLabel() })}
-                tableHeads={{ day: t('perDay.tableDay'), value: t('perDay.tableLeads') }}
-                bestLabel={t('perDay.best', { n: points[peakDay]?.count ?? 0 })}
+                bestLabel={t('perDay.best', { n: best?.count ?? 0 })}
                 hint={t('perDay.hint')}
+                legend={{
+                  current: t('perDay.current'),
+                  previous: hasPrevious ? t('perDay.previous', { days }) : null,
+                }}
+                tableHeads={{
+                  day: t('perDay.tableDay'),
+                  value: t('perDay.tableLeads'),
+                  previous: t('perDay.previous', { days }),
+                }}
               />
             </Card>
             <Card className="min-w-0">
-              <PanelHead title={t('mix.title')} caption={t('mix.caption')} />
-              <StatusMix
-                label={t('mix.label')}
+              <PanelHead title={t('funnel.title')} caption={t('funnel.caption')} />
+              <StatusFunnel
+                label={t('funnel.label')}
                 total={totals.leads}
-                format={{ number: (n) => format.number(n), percent: (r) => format.percent(r) }}
+                format={numberFormat}
+                tableHeads={{
+                  status: t('funnel.tableStatus'),
+                  count: t('col.leads'),
+                  share: t('funnel.tableShare'),
+                }}
                 parts={[
                   {
                     key: 'new',
@@ -198,20 +265,10 @@ export async function ReportsScreen({
             </Card>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 wide:grid-cols-2">
-            <Card className="min-w-0">
-              <PanelHead title={t('platformTitle')} caption={t('bySourceCaption')} />
-              <RankedBars
-                rows={rows}
-                format={(n) => format.number(n)}
-                hrefFor={(r) =>
-                  r.kind === 'source' ? `/p/${projectId}/leads?source=${r.source}` : null
-                }
-                labelOf={(r) =>
-                  r.kind === 'source' ? tSource(r.source) : t('otherSources', { n: r.sources })
-                }
-              />
-            </Card>
+          <div
+            data-report-grid
+            className="grid grid-cols-1 gap-4 rail:gap-6 wide:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+          >
             <Card className="min-w-0">
               <PanelHead
                 title={t('hours.title')}
@@ -225,41 +282,72 @@ export async function ReportsScreen({
                 caption={t('hours.hint')}
               />
             </Card>
+            <Card className="min-w-0">
+              <PanelHead
+                title={t('weekday.title')}
+                caption={t('weekday.caption', { zone: format.zoneLabel() })}
+              />
+              <WeekdayBars
+                counts={data.byWeekday}
+                label={t('weekday.label')}
+                dayLabel={(i) => t(`weekday.days.${WEEKDAYS[i] ?? 'mon'}`)}
+                tableHeads={{ day: t('weekday.tableDay'), value: t('perDay.tableLeads') }}
+                caption={t('weekday.hint')}
+              />
+            </Card>
           </div>
 
-          <section className="min-w-0">
-            <h2 className="m-0 mb-3 font-heading text-section">{t('sourceTitle')}</h2>
-            <QualityTable
-              label={t('sourceTable')}
-              nameHead={t('col.source')}
-              heads={heads}
-              format={format}
-              rows={data.bySource.map((row) => ({
-                key: row.source,
-                name: tSource(row.source),
-                href: `/p/${projectId}/leads?source=${row.source}`,
-                ...row,
-              }))}
-            />
-          </section>
-          <section className="min-w-0">
-            <h2 className="m-0 mb-3 font-heading text-section">{t('campaignTitle')}</h2>
-            <QualityTable
-              label={t('campaignTable')}
-              nameHead={t('col.campaign')}
-              heads={heads}
-              format={format}
-              rows={data.byCampaign.map((row) => ({
-                key: row.campaign ?? 'none',
-                name: row.campaign ? <UserText>{row.campaign}</UserText> : t('noCampaign'),
-                // A campaign opens the Leads search for its name; the "no campaign" bucket has nothing to search for.
-                href: row.campaign
-                  ? `/p/${projectId}/leads?q=${encodeURIComponent(row.campaign)}`
-                  : undefined,
-                ...row,
-              }))}
-            />
-          </section>
+          <div data-report-grid className="grid grid-cols-1 gap-4 rail:grid-cols-2 rail:gap-6">
+            <Card className="min-w-0">
+              <PanelHead
+                title={t('response.title')}
+                caption={t('caption', {
+                  from: format.plainDay(data.from),
+                  to: format.plainDay(data.to),
+                })}
+              />
+              <ResponseTime
+                figures={[
+                  {
+                    key: 'median',
+                    label: t('response.median'),
+                    value: minutes(data.response.medianMin),
+                  },
+                  { key: 'p90', label: t('response.p90'), value: minutes(data.response.p90Min) },
+                ]}
+                buckets={(['fast', 'quick', 'slow', 'late'] as const).map((k) => ({
+                  key: k,
+                  label: t(`response.bucket.${k}`),
+                  count: data.response.buckets[k],
+                }))}
+                format={numberFormat}
+                label={t('response.label')}
+                tableHead={t('response.tableBucket')}
+                valueHead={t('perDay.tableLeads')}
+                caption={t('response.caption', { n: data.response.replied })}
+              />
+            </Card>
+            <Card className="min-w-0">
+              <PanelHead title={t('platformTitle')} caption={t('bySourceCaption')} />
+              <RankedBars
+                rows={sources}
+                format={(n) => format.number(n)}
+                hrefFor={(r) =>
+                  r.kind === 'source' ? `/p/${projectId}/leads?source=${r.source}` : null
+                }
+                labelOf={(r) =>
+                  r.kind === 'source' ? tSource(r.source) : t('otherSources', { n: r.sources })
+                }
+              />
+            </Card>
+          </div>
+
+          <DimensionTable
+            dimensions={dimensions}
+            total={totals.leads}
+            days={days}
+            timeZone={timeZone}
+          />
         </>
       )}
     </div>
@@ -272,70 +360,5 @@ function PanelHead({ title, caption }: { title: string; caption: ReactNode }) {
       <h2 className="m-0 font-heading text-section">{title}</h2>
       <span className="text-label text-role-ink-muted">{caption}</span>
     </div>
-  );
-}
-
-function QualityTable({
-  label,
-  nameHead,
-  heads,
-  rows,
-  format,
-}: {
-  label: string;
-  nameHead: string;
-  heads: Record<'leads' | 'new' | 'mql' | 'sql' | 'notQualified' | 'mqlRate' | 'sqlRate', string>;
-  rows: ({ key: string; name: ReactNode; href?: string } & Quality)[];
-  format: Formatter;
-}) {
-  return (
-    <Card flush>
-      <Table aria-label={label}>
-        <thead>
-          <tr>
-            <Th>{nameHead}</Th>
-            <Th num>{heads.leads}</Th>
-            <Th num>{heads.new}</Th>
-            <Th num>{heads.mql}</Th>
-            <Th num>{heads.sql}</Th>
-            <Th num>{heads.notQualified}</Th>
-            <Th num>{heads.mqlRate}</Th>
-            <Th num>{heads.sqlRate}</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const cells = (
-              <>
-                <Td>
-                  {row.href ? (
-                    <Link href={row.href} className="text-role-ink no-underline">
-                      {row.name}
-                    </Link>
-                  ) : (
-                    row.name
-                  )}
-                </Td>
-                <Td num>{format.number(row.leads)}</Td>
-                <Td num>{format.number(row.new)}</Td>
-                <Td num>{format.number(row.mql)}</Td>
-                <Td num>{format.number(row.sql)}</Td>
-                <Td num>{format.number(row.notQualified)}</Td>
-                <Td num>{format.percent(row.mqlRate)}</Td>
-                <Td num>{format.percent(row.sqlRate)}</Td>
-              </>
-            );
-            // A row with a destination opens it on a click anywhere; its name is the real link for keyboards.
-            return row.href ? (
-              <ClickRow key={row.key} href={row.href}>
-                {cells}
-              </ClickRow>
-            ) : (
-              <tr key={row.key}>{cells}</tr>
-            );
-          })}
-        </tbody>
-      </Table>
-    </Card>
   );
 }

@@ -1,0 +1,112 @@
+/*
+ * The printed report (R14). "Download PDF" opens the browser's print dialog; this sheet decides what is printed.
+ * Everything is scoped to a page that holds [data-report], so no other screen changes when printed.
+ * Light, ink-friendly roles on white (the light values of tokens.json), no app chrome, charts and rows never cut, A4 and Letter.
+ */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html:has([data-report]) {
+    color-scheme: light;
+    --role-page: #fffeff;
+    --role-panel: #fffeff;
+    --role-raised: #e6e5ff;
+    --role-line: rgb(41 43 111 / 0.25);
+    --role-ink: #292b6f;
+    --role-ink-muted: #5a5b8e;
+    --role-accent: #292b6f;
+    --role-accent-mid: #c9bdf7;
+    --role-ink-faint: #6f70a0;
+    --role-line-strong: rgb(41 43 111 / 0.55);
+    height: auto !important;
+    overflow: visible !important;
+    background: #fffeff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html:has([data-report]) body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fffeff !important;
+  }
+
+  /* No app chrome: the rail, the top bar, the skip link, open menus and toasts. */
+  html:has([data-report]) #sx-rail,
+  html:has([data-report]) header:not([data-print-header]),
+  html:has([data-report]) a[href="#main"],
+  html:has([data-report]) [role="menu"],
+  html:has([data-report]) [role="status"],
+  html:has([data-report]) [data-report-bar],
+  html:has([data-report]) [data-radix-popper-content-wrapper] {
+    display: none !important;
+  }
+
+  /* The frame is one screen tall with its own scroll on screen. On paper it is as tall as the report. */
+  html:has([data-report]) div:has(> main#main),
+  html:has([data-report]) main#main,
+  html:has([data-report]) [data-tour-scroll],
+  html:has([data-report]) [data-tour-scroll] > div {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding-inline: 0 !important;
+    padding-block: 0 !important;
+  }
+
+  html:has([data-report]) * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-report] {
+    gap: 12px !important;
+  }
+
+  /* One column on paper. */
+  [data-report] [data-report-grid] {
+    display: block !important;
+  }
+
+  [data-report] [data-report-grid] > * {
+    margin-block-end: 12px;
+  }
+
+  /* A chart, a panel or a table row is never cut by a page break. */
+  [data-report] [data-print-block],
+  [data-report] figure,
+  [data-report] tr,
+  [data-report] li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  [data-report] thead {
+    display: table-header-group;
+  }
+
+  [data-report] [data-part="card"],
+  [data-report] .rounded-card {
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  /* Table heads: Mist with ink, not a block of Indigo. */
+  [data-report] th {
+    position: static !important;
+    background: var(--role-raised) !important;
+    color: var(--role-ink) !important;
+  }
+
+  [data-report] table {
+    font-size: 11px;
+  }
+
+  [data-report] a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

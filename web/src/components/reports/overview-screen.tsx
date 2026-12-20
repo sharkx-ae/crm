@@ -3,13 +3,17 @@ import type { ReactNode } from 'react';
 import type { OverviewResponse } from '../../contracts/reports.ts';
 import type { Formatter } from '../../lib/i18n/format.ts';
 import { Card } from '../ui/card.tsx';
+import { Chip } from '../ui/chip.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { Kpi, KpiStrip } from '../ui/kpi.tsx';
 import { DayChart, peakIndex } from './day-chart.tsx';
+import { NeedsAttention, RecentLeads } from './overview-panels.tsx';
 import { foldSources, RankedBars } from './ranked-bars.tsx';
 import { WaitingCard } from './waiting-card.tsx';
 
-// Overview (F13a, mockup `viewOverview` minus the PRD hide list: no page title or sub-line, no deltas, no funnel,
+// Overview (F13a, revised by R13: compact one-row tiles, a slim Needs attention strip in the header row, and Recent leads
+// at the bottom; the two main panels stay as they were). Mockup `viewOverview` minus the PRD hide list: no page title or sub-line, no deltas, no funnel,
 // no Won, no cost per SQL). Staff: KPI strip, a "Leads per day" card and a quiet "Leads by source" aside. A client:
 // one more tile, both panels quiet under a hairline, then the waiting-for-review card. No primary button.
 // The two panels sit side by side from 1100px (the `wide` breakpoint); below it they stack, so the chart is never
@@ -100,17 +104,58 @@ export async function OverviewScreen({
 
   return (
     <div className="flex flex-1 flex-col gap-3 rail:gap-4">
-      <KpiStrip>
-        <Kpi label={t('kpi.leads30')} value={format.number(kpis.leads30)} />
-        <Kpi label={t('kpi.newToday')} value={format.number(kpis.newToday)} />
-        <Kpi label={t('kpi.medianReply')} value={median} />
-        <Kpi label={t('kpi.mqlRate')} value={rate(kpis.mqlRate)} />
-        <Kpi label={t('kpi.sqlRate')} value={rate(kpis.sqlRate)} />
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-label text-role-ink-muted">
+        {data.view === 'staff' ? (
+          <NeedsAttention attention={data.attention} projectId={projectId} />
+        ) : (
+          <span />
+        )}
+        <div className="flex items-center gap-3">
+          <Chip tone="tag">{zone}</Chip>
+          <span data-part="updated">
+            {t('updated', { time: format.time(new Date().toISOString()) })}
+          </span>
+        </div>
+      </div>
+
+      <KpiStrip grid>
+        <Kpi
+          compact
+          label={t('kpi.leads30')}
+          value={format.number(kpis.leads30)}
+          icon={<Icon name="users" size="sm" />}
+        />
+        <Kpi
+          compact
+          label={t('kpi.newToday')}
+          value={format.number(kpis.newToday)}
+          icon={<Icon name="userplus" size="sm" />}
+        />
+        <Kpi
+          compact
+          label={t('kpi.medianReply')}
+          value={median}
+          icon={<Icon name="clock" size="sm" />}
+        />
+        <Kpi
+          compact
+          label={t('kpi.mqlRate')}
+          value={rate(kpis.mqlRate)}
+          icon={<Icon name="target" size="sm" />}
+        />
+        <Kpi
+          compact
+          label={t('kpi.sqlRate')}
+          value={rate(kpis.sqlRate)}
+          icon={<Icon name="chart" size="sm" />}
+        />
         {data.view === 'client' && (
           <Kpi
+            compact
             label={t('kpi.waiting')}
             value={format.number(data.kpis.waiting)}
             hot={data.kpis.waiting > 0}
+            icon={<Icon name="eye" size="sm" />}
           />
         )}
       </KpiStrip>
@@ -122,6 +167,9 @@ export async function OverviewScreen({
             <section className="min-w-0 border-t border-role-line pt-5">{bySource}</section>
           </div>
           <WaitingCard rows={data.waiting} projectId={projectId} />
+          <Card>
+            <RecentLeads rows={data.recent} projectId={projectId} format={format} />
+          </Card>
         </>
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 wide:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -129,6 +177,11 @@ export async function OverviewScreen({
           <section className="min-w-0 wide:pt-[25px]">{bySource}</section>
         </div>
       )}
+      {data.view === 'staff' ? (
+        <Card>
+          <RecentLeads rows={data.recent} projectId={projectId} format={format} />
+        </Card>
+      ) : null}
     </div>
   );
 }

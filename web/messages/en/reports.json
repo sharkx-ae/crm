@@ -6,7 +6,8 @@
       "medianReply": "Median first reply",
       "mqlRate": "MQL rate",
       "sqlRate": "SQL rate",
-      "waiting": "Waiting for review"
+      "waiting": "Waiting for review",
+      "trend": "Last 7 days, oldest first: {values}"
     },
     "noData": "No data yet",
     "underMinute": "<1 min",
@@ -26,13 +27,53 @@
       "title": "Leads by source",
       "caption": "Last 30 days",
       "other": "Other ({n} sources)",
-      "empty": "No leads in the last 30 days."
+      "empty": "No leads in the last 30 days.",
+      "table": "Lead quality by source"
     },
     "waiting": {
       "table": "Leads waiting for your review",
       "review": "Review leads",
       "emptyTitle": "All caught up",
       "emptyBody": "Nothing is waiting."
+    },
+    "updated": "Updated {time}",
+    "rangeLabel": "Chart range",
+    "range": {
+      "7": "7 days",
+      "30": "30 days"
+    },
+    "stage": {
+      "title": "Leads by stage",
+      "caption": "Where leads are now",
+      "share": "{share} of leads",
+      "empty": "No leads yet."
+    },
+    "recent": {
+      "title": "Recent leads",
+      "col": {
+        "name": "Name",
+        "source": "Source",
+        "campaign": "Campaign",
+        "status": "Status",
+        "received": "Received"
+      },
+      "viewAll": "View all leads",
+      "empty": "No leads yet.",
+      "unnamed": "Unnamed lead"
+    },
+    "quality": {
+      "leads": "Leads",
+      "mql": "MQL",
+      "sql": "SQL",
+      "sqlRate": "SQL rate"
+    },
+    "attention": {
+      "title": "Needs attention",
+      "slow": "{n, plural, one {# new lead is} other {# new leads are}} waiting for a first reply",
+      "overdue": "{n, plural, one {# task is} other {# tasks are}} overdue"
+    },
+    "empty": {
+      "client": "Your leads will appear here."
     }
   },
   "breakdown": {
@@ -57,7 +98,11 @@
       "sql": "SQL",
       "notQualified": "Not qualified",
       "mqlRate": "MQL rate",
-      "sqlRate": "SQL rate"
+      "sqlRate": "SQL rate",
+      "share": "Share",
+      "medianReply": "Median first reply",
+      "change": "Change",
+      "name": "Name"
     },
     "noCampaign": "(no campaign)",
     "empty": "No leads in the last {n} days.",
@@ -65,20 +110,6 @@
     "platformTitle": "Leads by platform",
     "bySourceCaption": "Leads in this period",
     "otherSources": "Other ({n})",
-    "notes": {
-      "title": "What stands out"
-    },
-    "note": {
-      "up": "Leads are up {pct} on the previous {days} days ({from} to {to}).",
-      "down": "Leads are down {pct} on the previous {days} days ({from} to {to}).",
-      "same": "{n} leads, the same as the previous {days} days.",
-      "noPrevious": "{n} leads in the last {days} days; there were none in the period before.",
-      "bestSource": "Best source for SQL: {source}, {rate} of its {n} leads.",
-      "topSource": "{source} brings the most leads, {share} of the total.",
-      "topCampaign": "Top campaign: {campaign}, with {n} leads.",
-      "peakHour": "Most leads arrive between {from} and {to}.",
-      "waiting": "{n} leads ({share}) are still New and waiting for a qualification."
-    },
     "perDay": {
       "title": "Leads per day",
       "bar": "{day}: {n, plural, one {# lead} other {# leads}}",
@@ -87,12 +118,9 @@
       "label": "Leads per day, days in {zone}",
       "tableDay": "Day",
       "tableLeads": "Leads",
-      "hint": "Each bar is one day. Hover a bar to see its count, click or tap it to open that day's leads."
-    },
-    "mix": {
-      "title": "How leads qualified",
-      "caption": "Current status",
-      "label": "Leads by qualification"
+      "hint": "Each bar is one day. Hover a bar to see its count, click or tap it to open that day's leads.",
+      "previous": "Previous {days, plural, one {day} other {# days}}",
+      "current": "This period"
     },
     "hours": {
       "title": "When leads arrive",
@@ -100,6 +128,88 @@
       "label": "Leads by hour of the day",
       "tableHour": "Hour",
       "hint": "Staff replies for the busiest hours first."
+    },
+    "ownerTable": "Lead quality by owner",
+    "statusTable": "Lead quality by status",
+    "dimTitle": "Breakdown",
+    "dim": {
+      "label": "Group the table by",
+      "source": "Source",
+      "campaign": "Campaign",
+      "owner": "Owner",
+      "status": "Status",
+      "unassigned": "Unassigned",
+      "sortBy": "Sort by {column}",
+      "sortCards": "Sort by"
+    },
+    "showAll": "Show all",
+    "showLess": "Show less",
+    "campaign": {
+      "unnamed": "Campaign ending in {tail}",
+      "idTitle": "Campaign ID: {id}"
+    },
+    "vsPrevious": {
+      "change": "{pct} vs previous {days, plural, one {day} other {# days}}",
+      "same": "Same as previous {days, plural, one {day} other {# days}}",
+      "none": "No previous period",
+      "up": "Up",
+      "down": "Down",
+      "sameShort": "Same"
+    },
+    "funnel": {
+      "title": "Status funnel",
+      "caption": "Current status of each lead",
+      "label": "Leads by status",
+      "tableStatus": "Status",
+      "tableShare": "Share"
+    },
+    "response": {
+      "title": "Response time",
+      "median": "Median",
+      "p90": "90th percentile",
+      "caption": "{n, plural, =0 {No lead has a reply yet.} one {# lead has a first reply on WhatsApp.} other {# leads have a first reply on WhatsApp.}}",
+      "label": "Leads by time to first reply",
+      "tableBucket": "Time to first reply",
+      "bucket": {
+        "fast": "Under 5 minutes",
+        "quick": "5 to 30 minutes",
+        "slow": "30 minutes to 2 hours",
+        "late": "Over 2 hours"
+      }
+    },
+    "weekday": {
+      "title": "Leads by weekday",
+      "caption": "Day of the week, {zone}",
+      "label": "Leads by day of the week",
+      "tableDay": "Weekday",
+      "hint": "The busiest day is highlighted.",
+      "days": {
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat",
+        "sun": "Sun"
+      }
+    },
+    "export": {
+      "title": "Export",
+      "pdf": "Download PDF",
+      "csv": "Download CSV",
+      "printTitle": "Report for {client}",
+      "printRange": "{from} to {to}",
+      "printFilters": "Filters: {list}",
+      "printNoFilters": "No filters",
+      "printCreated": "Created {date}",
+      "printDimension": "By {name}",
+      "failed": "The export did not work. Try again."
+    },
+    "stickyLabel": "Report range and export",
+    "filterNames": {
+      "source": "Platform",
+      "status": "Status",
+      "campaign": "Campaign"
     }
   },
   "filters": {
@@ -115,6 +225,11 @@
     "campaign": "Campaign",
     "allCampaigns": "All campaigns",
     "noCampaign": "(no campaign)",
-    "clear": "Clear filters"
+    "clear": "Clear filters",
+    "open": "Filters",
+    "title": "Filters",
+    "done": "Show results",
+    "customError": "Choose both dates.",
+    "count": "{n, plural, one {# filter} other {# filters}} on"
   }
 }

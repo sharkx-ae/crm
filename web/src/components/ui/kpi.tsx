@@ -21,27 +21,48 @@ const TILE = [
   'border-t-yan-blue nth-[3n+2]:border-t-yan-violet nth-[3n]:border-t-yan-rose',
 ].join(' ');
 
-/** One metric: its small caps label, then the figure. `hot` turns the figure to the accent (something needs attention). */
+/**
+ * One metric: its small caps label, then the figure. `hot` turns the figure to the accent (something needs attention).
+ * `icon` (decorative) sits before the label, which may then wrap; `trend` is a small decorative chart under the figure.
+ */
 export function Kpi({
   label,
   value,
   hot = false,
+  icon,
+  trend,
+  compact = false,
 }: {
   label: string;
   value: ReactNode;
   hot?: boolean;
+  icon?: ReactNode;
+  trend?: ReactNode;
+  /** A tighter tile: less padding, a smaller figure. The Overview uses it so all tiles fit one row. */
+  compact?: boolean;
 }) {
   return (
-    <div className={TILE}>
-      <span className="yan-label whitespace-nowrap text-[11px] text-role-ink-muted">{label}</span>
+    <div className={cx(TILE, compact && 'gap-1.5! p-3! rail:gap-2! rail:p-3.5!')}>
       <span
         className={cx(
-          'font-numeral text-[32px] leading-none tabular-nums rail:text-[40px]',
+          'yan-label text-[11px] text-role-ink-muted',
+          icon ? 'flex items-start gap-1.5' : 'whitespace-nowrap',
+        )}
+      >
+        {icon}
+        {icon ? <span className="min-w-0">{label}</span> : label}
+      </span>
+      <span
+        className={cx(
+          compact
+            ? 'font-numeral text-[26px] leading-none tabular-nums rail:text-[30px]'
+            : 'font-numeral text-[32px] leading-none tabular-nums rail:text-[40px]',
           hot && 'text-role-accent',
         )}
       >
         {value}
       </span>
+      {trend}
     </div>
   );
 }
@@ -67,12 +88,21 @@ function flatten(nodes: ReactNode, path = ''): ReactElement[] {
   });
 }
 
-/** A row of separate stat cards. */
-export function KpiStrip({ children }: { children: KpiTiles }) {
+/**
+ * A row of separate stat cards. `grid` swaps the sideways-scrolling phone row for a wrapping grid: two columns on a
+ * phone and one row from 640px (the Overview).
+ */
+export function KpiStrip({ children, grid = false }: { children: KpiTiles; grid?: boolean }) {
   // The type already forbids more than six; this is the backstop for what the type cannot see (a spread array).
   const tiles = flatten(children).slice(0, MAX_KPI_TILES);
   return (
-    <div className="flex gap-3 overflow-x-auto scrollbar-none rail:grid rail:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] rail:overflow-visible">
+    <div
+      className={
+        grid
+          ? 'grid grid-cols-2 gap-3 [&>*]:min-w-0! max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-[repeat(auto-fit,minmax(112px,1fr))]'
+          : 'flex gap-3 overflow-x-auto scrollbar-none rail:grid rail:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] rail:overflow-visible'
+      }
+    >
       {tiles}
     </div>
   );
