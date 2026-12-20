@@ -11,11 +11,13 @@ import {
 } from '../../lib/actions/pipeline.ts';
 import { cx } from '../../lib/cx.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
+import { SettingsHeader } from '../settings/settings-shell.tsx';
+import { UserText } from '../ui/bidi.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
-import { Card } from '../ui/card.tsx';
 import { Field } from '../ui/field.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Input } from '../ui/input.tsx';
+import { Menu, MenuItem, MenuSeparator } from '../ui/menu.tsx';
 import { Modal } from '../ui/modal.tsx';
 import { Select } from '../ui/select.tsx';
 import { useToast } from '../ui/toast.tsx';
@@ -38,6 +40,8 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<Stage | null>(null);
+  const [renaming, setRenaming] = useState<Stage | null>(null);
+  const [renameValue, setRenameValue] = useState('');
   const [moveTo, setMoveTo] = useState('');
   const [list, setList] = useState(stages);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -69,6 +73,7 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
       setName('');
       setAdding(false);
       setRemoving(null);
+      setRenaming(null);
       router.refresh();
     });
   };
@@ -148,13 +153,20 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
 
   const others = drag ? list.filter((s) => s.id !== drag.id) : list;
 
+  const renameOpen = renaming !== null;
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-role-ink-muted">
-        {t('help')} {t('dragHint')}
-      </p>
-      <Card flush>
-        <ol ref={rows} className="m-0 list-none p-0">
+      <SettingsHeader
+        title={t('title')}
+        help={`${t('help')} ${t('dragHint')}`}
+        action={
+          <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
+            {t('add')}
+          </Button>
+        }
+      />
+      <div className="min-w-0 overflow-hidden rounded-card border border-role-line bg-role-panel">
+        <ol ref={rows} aria-label={t('title')} className="m-0 list-none p-0">
           {list.map((stage, index) => {
             const dragging = drag?.armed && drag.id === stage.id;
             const otherIndex = others.findIndex((s) => s.id === stage.id);
@@ -166,7 +178,7 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
                 data-stage-row={stage.id}
                 style={dragging ? { translate: `0 ${drag.dy}px` } : undefined}
                 className={cx(
-                  'relative flex items-center gap-3 border-role-line border-b bg-role-panel px-4 py-3 transition-shadow duration-150',
+                  'relative flex items-center gap-2 border-role-line border-b bg-role-panel px-3 py-2 transition-shadow duration-150 last:border-b-0 rail:gap-3 rail:px-4',
                   dragging && 'z-10 rounded-card shadow-sx-md',
                 )}
               >
@@ -181,7 +193,7 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
                   aria-label={t('drag', { name: stage.name })}
                   disabled={busy}
                   className={cx(
-                    'focus-ring grid size-8 flex-none touch-none place-items-center rounded-md text-role-ink-muted transition-colors duration-150 hover:bg-role-hover hover:text-role-ink disabled:opacity-30',
+                    'focus-ring grid size-9 flex-none touch-none place-items-center rounded-md text-role-ink-muted transition-colors duration-150 hover:bg-role-hover hover:text-role-ink disabled:opacity-30 pointer-coarse:size-11',
                     dragging ? 'cursor-grabbing' : 'cursor-grab',
                   )}
                   onPointerDown={(e) => onDown(e, stage.id)}
@@ -206,72 +218,144 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
                 >
                   {index + 1}
                 </span>
-                <StageName
-                  stage={stage}
-                  disabled={busy}
-                  onRename={(next) =>
-                    run(renameStage({ projectId, id: stage.id, name: next }), t('renamed'))
-                  }
-                />
-                <span className="hidden whitespace-nowrap text-label text-role-ink-muted tabular-nums sm:inline">
+                <span className="min-w-0 flex-1 truncate font-heading">
+                  <UserText>{stage.name}</UserText>
+                </span>
+                <span className="whitespace-nowrap text-label text-role-ink-muted tabular-nums">
                   {t('leadCount', { n: stage.leadCount })}
                 </span>
-                <IconButton
-                  label={t('delete', { name: stage.name })}
-                  icon="trash"
-                  className="size-8 flex-none"
-                  disabled={busy}
-                  onClick={() => {
-                    const other = list.find((x) => x.id !== stage.id);
-                    setMoveTo(other?.id ?? '');
-                    setRemoving(stage);
-                  }}
-                />
+                <Menu
+                  label={t('menuLabel')}
+                  trigger={
+                    <IconButton
+                      label={t('menu', { name: stage.name })}
+                      icon="more"
+                      disabled={busy}
+                    />
+                  }
+                >
+                  <MenuItem
+                    onSelect={() => {
+                      setRenameValue(stage.name);
+                      setRenaming(stage);
+                    }}
+                  >
+                    <Icon name="edit" size="sm" />
+                    {t('renameAction')}
+                  </MenuItem>
+                  <MenuItem disabled={index === 0} onSelect={() => place(stage.id, index - 1)}>
+                    <Icon name="up" size="sm" />
+                    {t('moveUp')}
+                  </MenuItem>
+                  <MenuItem
+                    disabled={index === list.length - 1}
+                    onSelect={() => place(stage.id, index + 1)}
+                  >
+                    <Icon name="down" size="sm" />
+                    {t('moveDown')}
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem
+                    className="text-role-danger"
+                    onSelect={() => {
+                      const other = list.find((x) => x.id !== stage.id);
+                      setMoveTo(other?.id ?? '');
+                      setRemoving(stage);
+                    }}
+                  >
+                    <Icon name="trash" size="sm" />
+                    {t('deleteAction')}
+                  </MenuItem>
+                </Menu>
               </li>
             );
           })}
         </ol>
-        {/* After the last stage: the way to add one. */}
-        <div className="px-4 py-3">
-          {adding ? (
-            <form
-              className="flex flex-wrap items-end gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const next = name.trim();
-                if (!next) return;
-                run(createStage({ projectId, name: next }), t('added'));
+      </div>
+      <Modal
+        open={adding}
+        onOpenChange={(next) => {
+          if (!next) {
+            setAdding(false);
+            setName('');
+          }
+        }}
+        title={t('addNew')}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setAdding(false);
+                setName('');
               }}
             >
-              <div className="min-w-48 flex-1">
-                <Field label={t('name')}>
-                  <Input
-                    autoFocus
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    maxLength={40}
-                  />
-                </Field>
-              </div>
-              <Button type="submit" variant="primary" loading={busy} disabled={!name.trim()}>
-                {busy ? t('adding') : t('add')}
-              </Button>
-              <Button
-                onClick={() => {
-                  setAdding(false);
-                  setName('');
-                }}
-              >
-                {t('cancel')}
-              </Button>
-            </form>
-          ) : (
-            <Button icon="plus" onClick={() => setAdding(true)}>
-              {t('addNew')}
+              {t('cancel')}
             </Button>
-          )}
-        </div>
-      </Card>
+            <Button
+              variant="primary"
+              type="submit"
+              form="stage-add-form"
+              loading={busy}
+              disabled={!name.trim()}
+            >
+              {busy ? t('adding') : t('add')}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="stage-add-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const next = name.trim();
+            if (!next) return;
+            run(createStage({ projectId, name: next }), t('added'));
+          }}
+        >
+          <Field label={t('name')}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+          </Field>
+        </form>
+      </Modal>
+      <Modal
+        open={renameOpen}
+        onOpenChange={(next) => {
+          if (!next) setRenaming(null);
+        }}
+        title={t('renameTitle')}
+        footer={
+          <>
+            <Button onClick={() => setRenaming(null)}>{t('cancel')}</Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form="stage-rename-form"
+              loading={busy}
+              disabled={!renameValue.trim() || renameValue.trim() === renaming?.name}
+            >
+              {t('renameSave')}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="stage-rename-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const next = renameValue.trim();
+            if (!renaming || !next || next === renaming.name) return;
+            run(renameStage({ projectId, id: renaming.id, name: next }), t('renamed'), undefined);
+          }}
+        >
+          <Field label={t('name')}>
+            <Input
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              maxLength={40}
+            />
+          </Field>
+        </form>
+      </Modal>
       <Modal
         open={removing !== null}
         onOpenChange={(next) => {
@@ -279,79 +363,47 @@ export function StagesPanel({ projectId, stages }: { projectId: string; stages: 
         }}
         title={removing ? t('delete', { name: removing.name }) : t('confirmDelete')}
         footer={
-          <Button
-            variant="primary"
-            loading={busy}
-            onClick={() => {
-              if (!removing) return;
-              run(
-                deleteStage({
-                  projectId,
-                  id: removing.id,
-                  moveTo: removing.leadCount > 0 ? moveTo || undefined : undefined,
-                }),
-                t('deleted'),
-              );
-            }}
-          >
-            {t('confirmDelete')}
-          </Button>
+          <>
+            <Button onClick={() => setRemoving(null)}>{t('cancel')}</Button>
+            <Button
+              variant="danger"
+              loading={busy}
+              onClick={() => {
+                if (!removing) return;
+                run(
+                  deleteStage({
+                    projectId,
+                    id: removing.id,
+                    moveTo: removing.leadCount > 0 ? moveTo || undefined : undefined,
+                  }),
+                  t('deleted'),
+                );
+              }}
+            >
+              {t('confirmDelete')}
+            </Button>
+          </>
         }
       >
         {removing && removing.leadCount > 0 ? (
-          <Field label={t('moveLabel')}>
-            <Select
-              value={moveTo}
-              onValueChange={setMoveTo}
-              options={list
-                .filter((s) => s.id !== removing.id)
-                .map((s) => ({ value: s.id, label: s.name }))}
-            />
-          </Field>
+          <div className="flex flex-col gap-3">
+            <p className="m-0 text-role-ink-muted">
+              {t('deleteWithLeads', { n: removing.leadCount })}
+            </p>
+            <Field label={t('moveLabel')}>
+              <Select
+                value={moveTo}
+                onValueChange={setMoveTo}
+                options={list
+                  .filter((s) => s.id !== removing.id)
+                  .map((s) => ({ value: s.id, label: s.name }))}
+              />
+            </Field>
+          </div>
         ) : (
-          <p className="text-role-ink-muted">{t('help')}</p>
+          <p className="m-0 text-role-ink-muted">{t('deleteBody')}</p>
         )}
       </Modal>
     </div>
-  );
-}
-
-function StageName({
-  stage,
-  disabled,
-  onRename,
-}: {
-  stage: Stage;
-  disabled: boolean;
-  onRename: (name: string) => void;
-}) {
-  const t = useTranslations('pipeline.stages');
-  const [value, setValue] = useState(stage.name);
-  const changed = value.trim() !== '' && value.trim() !== stage.name;
-  return (
-    <form
-      className="flex min-w-0 flex-1 items-center gap-1"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const next = value.trim();
-        if (next && next !== stage.name) onRename(next);
-      }}
-    >
-      <Input
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        maxLength={40}
-        aria-label={t('rename')}
-      />
-      {changed ? (
-        <IconButton
-          type="submit"
-          label={t('rename')}
-          icon="check"
-          className="size-8 flex-none text-yan-blue"
-          disabled={disabled}
-        />
-      ) : null}
-    </form>
   );
 }

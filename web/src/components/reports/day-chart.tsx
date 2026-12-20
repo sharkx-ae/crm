@@ -35,10 +35,10 @@ export function niceMax(max: number): number {
 }
 
 /** The date labels under the plot: the last day, then every 7th day back, so each label is a week apart. */
-export function axisIndices(n: number): number[] {
+export function axisIndices(n: number, step = 7): number[] {
   if (n === 0) return [];
   const out: number[] = [];
-  for (let i = n - 1; i >= 0; i -= 7) out.unshift(i);
+  for (let i = n - 1; i >= 0; i -= step) out.unshift(i);
   return out;
 }
 
@@ -77,7 +77,9 @@ export function DayChart({
   const n = points.length;
   const top = niceMax(Math.max(0, ...points.map((p) => p.count)));
   const peak = peakIndex(points);
-  const axis = axisIndices(n);
+  // A short range (7 days) labels every other day; a month labels every week.
+  const labelStep = n <= 10 ? 2 : 7;
+  const axis = axisIndices(n, labelStep);
   const step = VIEW_W / Math.max(n, 1);
   const w = Math.max(step - GAP, 1);
   const pct = (c: number) => (Math.min(Math.max(c, 0), top) / top) * 100;
@@ -189,7 +191,7 @@ export function DayChart({
         </div>
       </div>
       {/* The dates: the last day, then a label every week back, each under its own day. */}
-      <div dir="ltr" aria-hidden="true" className="relative ms-7 h-7 flex-none">
+      <div dir="ltr" aria-hidden="true" className="relative ms-7 h-8 flex-none">
         {axis.map((i) => (
           <span
             key={i}
@@ -198,7 +200,7 @@ export function DayChart({
               // The last date is aligned to the end of the plot so it never leaves the card; the others sit under their day.
               i !== n - 1 && '-translate-x-1/2 rtl:-translate-x-1/2',
               // Narrow screens keep every other week, counted back from the last day.
-              ((n - 1 - i) / 7) % 2 === 1 && 'max-sm:hidden',
+              labelStep === 7 && ((n - 1 - i) / 7) % 2 === 1 && 'max-sm:hidden',
             )}
             style={i === n - 1 ? { insetInlineEnd: 0 } : { insetInlineStart: `${x(i)}%` }}
           >

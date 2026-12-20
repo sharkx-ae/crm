@@ -28,6 +28,7 @@
       "label": "Label",
       "sync": "Chat history",
       "connected": "Connected",
+      "connectedOn": "Connected on {date}",
       "status": "Status",
       "empty": "No WhatsApp number connected yet",
       "emptyBody": "Connect the number your team uses in the WhatsApp Business app."
@@ -67,6 +68,7 @@
       "development": "Under development",
       "soon": "Coming soon"
     },
+    "reconnectHelp": "How to reconnect",
     "reconnectHint": "Disconnect the number in the WhatsApp Business app first (Settings -> Account -> Business Platform), then connect again.",
     "signupErrors": {
       "appVersion": "Update the WhatsApp Business app to the latest version, then try again.",

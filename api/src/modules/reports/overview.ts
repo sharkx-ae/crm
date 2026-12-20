@@ -7,6 +7,7 @@ import { type Tx, withTenant } from '../../lib/tenant/index.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
 import { assertCan } from '../leads/access.ts';
+import { leadEffectiveSource } from '../leads/effective-source.ts';
 import { leadContactJoin, leadOwnerJoin, leadRowColumns } from '../leads/projection.ts';
 import { leads } from '../leads/schema.ts';
 import { projectOverview } from './projection.ts';
@@ -26,9 +27,13 @@ export const WAITING_LIST_SIZE = 5;
 
 type DayRow = { date: string; count: number; qualified: number; sql_count: number };
 type SourceRow = { source: Source; count: number };
+type QualityRow = { source: Source; leads: number; mql: number; sql_count: number };
+type StatusRow = { status: string; count: number };
 type OverviewAggRow = {
   days: DayRow[] | null;
   sources: SourceRow[] | null;
+  quality: QualityRow[] | null;
+  statuses: StatusRow[] | null;
   median_s: number | null;
 };
 
@@ -61,6 +66,17 @@ export async function getOverview(
           group by w.source
           order by count(*) desc, w.source::text asc
         ),
+        quality_rows as (
+          select w.source, count(*)::int as leads,
+            (count(*) filter (where w.status = 'mql'))::int as mql,
+            (count(*) filter (where w.status = 'sql'))::int as sql_count
+          from w
+          group by w.source
+          order by count(*) desc, w.source::text asc
+        ),
+        status_rows as (
+          select w.status::text as status, count(*)::int as count from w group by w.status
+        ),
         contact_leads as (
           select l.id, lead(l.created_at) over (partition by l.contact_id order by l.created_at, l.id) as next_at
           from leads l
@@ -86,6 +102,8 @@ export async function getOverview(
         select
           (select json_agg(day_rows order by day_rows.date) from day_rows) as days,
           (select json_agg(source_rows order by source_rows.count desc, source_rows.source::text asc) from source_rows) as sources,
+          (select json_agg(quality_rows order by quality_rows.leads desc, quality_rows.source::text asc) from quality_rows) as quality,
+          (select json_agg(status_rows) from status_rows) as statuses,
           (select percentile_cont(0.5) within group (
             order by extract(epoch from first_out - first_in)
           ) from replies where first_out is not null) as median_s`)
@@ -113,6 +131,20 @@ export async function getOverview(
       },
       perDay: days.map((d) => ({ date: d.date, count: d.count })),
       bySource: sources.map((s) => ({ source: s.source, count: s.count })),
+      byStatus: {
+        new: statusCount(agg?.statuses, 'new'),
+        mql: statusCount(agg?.statuses, 'mql'),
+        sql: statusCount(agg?.statuses, 'sql'),
+        notQualified: statusCount(agg?.statuses, 'not_qualified'),
+      },
+      sourceQuality: (agg?.quality ?? []).map((q) => ({
+        source: q.source,
+        leads: q.leads,
+        mql: q.mql,
+        sql: q.sql_count,
+      })),
+      recent: await recentLeads(tx, projectId),
+      attention: session.role === 'client' ? undefined : await attentionCounts(tx, projectId, now),
       waitingCount: waiting.count,
       waiting: waiting.rows,
     });
@@ -137,5 +169,51 @@ async function waitingLeads(tx: Tx, projectId: string) {
     .limit(WAITING_LIST_SIZE);
   return { count: total?.n ?? 0, rows };
 }
+
+/** The newest real leads for the Overview's "Recent leads" table (client-safe columns only). */
+export const RECENT_SIZE = 10;
+async function recentLeads(tx: Tx, projectId: string) {
+  return tx
+    .select({
+      id: leads.id,
+      name: contacts.name,
+      source: leadEffectiveSource(),
+      campaign: leads.campaign,
+      status: leads.status,
+      createdAt: leads.createdAt,
+    })
+    .from(leads)
+    .innerJoin(contacts, leadContactJoin)
+    .where(and(eq(leads.projectId, projectId), eq(leads.isTest, false)))
+    .orderBy(desc(leads.createdAt), desc(leads.id))
+    .limit(RECENT_SIZE);
+}
+
+/**
+ * Staff only. Slow: real leads still "new" for longer than the project's first-reply target whose contact has no
+ * outbound WhatsApp message after the lead arrived. Overdue: open tasks past their due time.
+ */
+async function attentionCounts(tx: Tx, projectId: string, now: Date) {
+  const nowIso = now.toISOString();
+  const [row] = (
+    await tx.execute<{ slow: number; overdue: number }>(sql`
+      select
+        (select count(*)::int from leads l
+          join projects p on p.id = l.project_id
+          where l.project_id = ${projectId} and not l.is_test and l.status = 'new'
+            and l.created_at < ${nowIso}::timestamptz - make_interval(mins => p.first_reply_minutes)
+            and not exists (
+              select 1 from wa_messages m join wa_conversations c on c.id = m.conversation_id
+              where c.project_id = ${projectId} and c.contact_id = l.contact_id
+                and m.direction = 'out' and m.ts > l.created_at
+            )) as slow,
+        (select count(*)::int from tasks t
+          where t.project_id = ${projectId} and t.done_at is null and t.due_at < ${nowIso}::timestamptz) as overdue`)
+  ).rows;
+  return { slowReplies: row?.slow ?? 0, overdueTasks: row?.overdue ?? 0 };
+}
+
+const statusCount = (rows: StatusRow[] | null | undefined, status: string) =>
+  rows?.find((r) => r.status === status)?.count ?? 0;
 
 const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0);

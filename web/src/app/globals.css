@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./fonts.css";
 @import "./yan-theme.css";
+@import "./reports-print.css";
 
 /*
  * Portal design tokens: YAN CRM (R3 P3). Source of truth: skills/yan-crm-brand-guidelines/assets/tokens.json (palette, roles,

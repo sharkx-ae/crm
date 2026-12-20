@@ -1,8 +1,11 @@
 import { cookies, headers } from 'next/headers';
 import { type NextRequest, NextResponse } from 'next/server';
+import common from '../../../../../messages/en/common.json';
 import errors from '../../../../../messages/en/errors.json';
 import leads from '../../../../../messages/en/leads.json';
+import reports from '../../../../../messages/en/reports.json';
 import { leadExportRequest, leadExportRows } from '../../../../contracts/leads.ts';
+import { reportsQuery } from '../../../../contracts/reports.ts';
 import { type ApiDeps, callApi } from '../../../../lib/api/client.ts';
 import { ApiError } from '../../../../lib/api/error.ts';
 import {
@@ -12,7 +15,10 @@ import {
   leadsCsvHeader,
 } from '../../../../lib/csv.ts';
 import { getProject } from '../../../../lib/data/projects.ts';
+import { getBreakdown } from '../../../../lib/data/reports.ts';
 import { getWebEnv } from '../../../../lib/env.ts';
+import { reportsCsv } from '../../../../lib/reports/csv.ts';
+import { buildDimensions } from '../../../../lib/reports/dimension-rows.ts';
 import { assertSameOrigin, clientIp, sessionCookieName } from '../../../../lib/security.ts';
 import { getSession } from '../../../../lib/session.ts';
 
@@ -40,6 +46,75 @@ function failure(err: unknown): NextResponse {
   return text(500, errors.INTERNAL);
 }
 
+/**
+ * The Reports CSV (R14): the dimension tables the person can see, as on screen. The api decides the role's shape, so a
+ * client never gets the Owner rows. Same session, same-origin and permission checks as the screen (the api route).
+ */
+async function reportsExport(request: NextRequest): Promise<NextResponse> {
+  try {
+    assertSameOrigin(request);
+    const me = await getSession();
+    if (me?.stage !== 'active') return text(401, errors.UNAUTHENTICATED);
+    const parsed = reportsQuery.safeParse(Object.fromEntries(request.nextUrl.searchParams));
+    if (!parsed.success) return text(422, errors.VALIDATION);
+    const q = parsed.data;
+    const [data, project] = await Promise.all([
+      getBreakdown(q.projectId, q.range, {
+        from: q.from,
+        to: q.to,
+        source: q.source,
+        status: q.status,
+        campaign: q.campaign,
+      }),
+      getProject(q.projectId),
+    ]);
+    const b = reports.breakdown;
+    const dimensions = buildDimensions(data, q.projectId, {
+      source: (s) => (common.source as Record<string, string>)[s] ?? s,
+      status: (s) => (common.status as Record<string, string>)[s] ?? s,
+      noCampaign: b.noCampaign,
+      unnamedCampaign: (tail) => b.campaign.unnamed.replace('{tail}', tail),
+      campaignIdTitle: (id) => b.campaign.idTitle.replace('{id}', id),
+      unassigned: b.dim.unassigned,
+    });
+    const body = reportsCsv(dimensions, data.totals.leads, {
+      dimension: b.dimTitle,
+      name: b.col.name,
+      leads: b.col.leads,
+      share: b.col.share,
+      new: b.col.new,
+      mql: b.col.mql,
+      sql: b.col.sql,
+      notQualified: b.col.notQualified,
+      mqlRate: b.col.mqlRate,
+      sqlRate: b.col.sqlRate,
+      medianReply: b.col.medianReply,
+      change: b.col.change,
+      up: b.vsPrevious.up,
+      down: b.vsPrevious.down,
+      same: b.vsPrevious.sameShort,
+      dimensions: {
+        source: b.dim.source,
+        campaign: b.dim.campaign,
+        owner: b.dim.owner,
+        status: b.dim.status,
+      },
+    });
+    const filename = `${clientSlug(project?.name ?? 'client')}-report-${data.from}-${data.to}.csv`;
+    // A byte-order mark so a spreadsheet reads the names as UTF-8.
+    return new NextResponse(`\uFEFF${body}`, {
+      status: 200,
+      headers: {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': `attachment; filename="${filename}"`,
+        'cache-control': 'no-store',
+      },
+    });
+  } catch (err) {
+    return failure(err);
+  }
+}
+
 const EXPORT_CHUNK_SIZE = 1_000;
 const EXPORT_MAX_ROWS = 10_000;
 
@@ -48,6 +123,7 @@ export async function GET(
   context: { params: Promise<{ kind: string }> },
 ): Promise<NextResponse> {
   const { kind } = await context.params;
+  if (kind === 'reports') return reportsExport(request);
   if (kind !== 'leads') return text(404, errors.NOT_FOUND);
 
   try {

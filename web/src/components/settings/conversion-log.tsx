@@ -90,43 +90,67 @@ export function ConversionLog({
           body={state === 'all' ? t('emptyBody') : t('emptyFiltered')}
         />
       ) : (
-        <Table aria-label={t('tableLabel')}>
-          <thead>
-            <tr>
-              <Th>{t('col.lead')}</Th>
-              <Th>{t('col.status')}</Th>
-              <Th>{t('col.platform')}</Th>
-              <Th>{t('col.state')}</Th>
-              <Th num>{t('col.attempts')}</Th>
-              <Th>{t('col.detail')}</Th>
-              <Th>{t('col.when')}</Th>
-              <Th>{t('col.sent')}</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {page.items.map((e) => (
-              <tr key={e.id}>
-                <Td strong>
+        <div className="hidden md:block">
+          <Table aria-label={t('tableLabel')}>
+            <thead>
+              <tr>
+                <Th>{t('col.lead')}</Th>
+                <Th>{t('col.status')}</Th>
+                <Th>{t('col.platform')}</Th>
+                <Th>{t('col.state')}</Th>
+                <Th num>{t('col.attempts')}</Th>
+                <Th>{t('col.detail')}</Th>
+                <Th>{t('col.when')}</Th>
+                <Th>{t('col.sent')}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.items.map((e) => (
+                <tr key={e.id}>
+                  <Td strong>
+                    {e.leadName ? (
+                      <UserText>{e.leadName}</UserText>
+                    ) : (
+                      t('unnamed', { id: e.leadId.slice(0, 8) })
+                    )}
+                  </Td>
+                  <Td>{t(`status.${e.status}`)}</Td>
+                  <Td>{t(`platform.${e.platform}`)}</Td>
+                  <Td>
+                    <Chip tone={TONE[e.state]}>{t(`state.${e.state}`)}</Chip>
+                  </Td>
+                  <Td num>{e.attempts}</Td>
+                  <Td>{detail(e)}</Td>
+                  <Td>{when(e.createdAt)}</Td>
+                  <Td>{e.sentAt ? when(e.sentAt) : ''}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </div>
+      )}
+      {page.items.length > 0 ? (
+        <ul aria-label={t('logCards')} className="m-0 flex list-none flex-col p-0 md:hidden">
+          {page.items.map((e) => (
+            <li key={e.id} className="flex flex-col gap-1.5 border-t border-role-line px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate font-heading">
                   {e.leadName ? (
                     <UserText>{e.leadName}</UserText>
                   ) : (
                     t('unnamed', { id: e.leadId.slice(0, 8) })
                   )}
-                </Td>
-                <Td>{t(`status.${e.status}`)}</Td>
-                <Td>{t(`platform.${e.platform}`)}</Td>
-                <Td>
-                  <Chip tone={TONE[e.state]}>{t(`state.${e.state}`)}</Chip>
-                </Td>
-                <Td num>{e.attempts}</Td>
-                <Td>{detail(e)}</Td>
-                <Td>{when(e.createdAt)}</Td>
-                <Td>{e.sentAt ? when(e.sentAt) : ''}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      )}
+                </span>
+                <Chip tone={TONE[e.state]}>{t(`state.${e.state}`)}</Chip>
+              </div>
+              <p className="m-0 text-label text-role-ink-muted">
+                {t(`status.${e.status}`)} · {t(`platform.${e.platform}`)} · {when(e.createdAt)}
+              </p>
+              {detail(e) ? <p className="m-0 text-label text-role-ink">{detail(e)}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {page.nextCursor || cursor ? (
         <div className="flex gap-4 border-t border-role-line px-4 py-3 rail:px-6">
           {cursor ? (

@@ -2,6 +2,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import conversion from '../../../messages/en/conversion.json';
+import projects from '../../../messages/en/projects.json';
 import type { ConversionMappingRow } from '../../contracts/conversion.ts';
 import { renderIntl } from '../../test/render.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
@@ -35,11 +36,11 @@ const view = () =>
     <ToastProvider>
       <ConversionMappings projectId={P} initial={initial} />
     </ToastProvider>,
-    { extra: { conversion } },
+    { extra: { conversion, projects } },
   );
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 const on = (name: string) => screen.getByRole('switch', { name }).getAttribute('aria-checked');
-const saveButton = () => screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+const saveButton = () => screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
 
 beforeEach(() => {
   save.mockClear();
@@ -49,13 +50,22 @@ beforeEach(() => {
 describe('ConversionMappings', () => {
   it('shows the four statuses with their events, the Google ids and the switches', () => {
     view();
-    const table = screen.getByRole('table', { name: 'Conversion mapping' });
-    expect(within(table).getAllByRole('row')).toHaveLength(5);
+    const list = screen.getByRole('region', { name: 'Conversion mapping' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4);
     expect(input('Meta event for MQL').value).toBe('Marketing qualified');
     expect(input('Google conversion action ID for SQL').value).toBe('111222333');
     expect(on('Send Not qualified')).toBe('false');
     expect(on('Send SQL')).toBe('true');
-    expect(saveButton().disabled).toBe(true);
+    expect(screen.queryByText('You have unsaved changes')).toBeNull();
+  });
+
+  it('shows the bar after an edit and Discard puts the saved value back', () => {
+    view();
+    fireEvent.change(input('Meta event for MQL'), { target: { value: 'Other' } });
+    expect(screen.getByText('You have unsaved changes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(input('Meta event for MQL').value).toBe('Marketing qualified');
+    expect(screen.queryByText('You have unsaved changes')).toBeNull();
   });
 
   it('sends only the rows that changed, with an empty field as null', async () => {
@@ -82,7 +92,7 @@ describe('ConversionMappings', () => {
       enabled: true,
     });
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(await screen.findByText('Mapping saved')).toBeTruthy();
+    expect(await screen.findByText('Changes saved')).toBeTruthy();
   });
 
   it('refuses a Google id that is not digits and a Meta event with markup, without calling the api', () => {

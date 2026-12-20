@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import projects from '../../../messages/en/projects.json';
 import qualification from '../../../messages/en/qualification.json';
 import type { QualificationSettings } from '../../contracts/qualification.ts';
 import { renderIntl } from '../../test/render.tsx';
@@ -38,7 +39,7 @@ const view = () =>
     <ToastProvider>
       <QualificationForm projectId={P} initial={initial} />
     </ToastProvider>,
-    { extra: { qualification } },
+    { extra: { qualification, projects } },
   );
 
 describe('QualificationForm', () => {
@@ -49,7 +50,7 @@ describe('QualificationForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove No budget' }));
     expect(screen.getByRole('list', { name: 'Reasons' }).textContent).toBe('DuplicateToo far');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save).toHaveBeenCalledWith({
       projectId: P,
@@ -57,7 +58,7 @@ describe('QualificationForm', () => {
       sqlDefinition: 'Booked a visit',
       reasons: ['Duplicate', 'Too far'],
     });
-    await screen.findByText('Qualification saved');
+    await screen.findByText('Changes saved');
   });
 
   it('refuses a duplicate reason (ignoring case) and removing the last one', async () => {
@@ -72,6 +73,28 @@ describe('QualificationForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Duplicate' }));
     await screen.findByText('Keep at least one reason.');
     expect(items()).toHaveLength(1);
+  });
+});
+
+describe('QualificationForm unsaved bar', () => {
+  it('shows the bar only after a change, and Discard puts the saved values back', () => {
+    view();
+    expect(screen.queryByText('You have unsaved changes')).toBeNull();
+    fireEvent.change(screen.getByLabelText('MQL means'), { target: { value: 'Other' } });
+    expect(screen.getByText('You have unsaved changes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect((screen.getByLabelText('MQL means') as HTMLTextAreaElement).value).toBe(
+      'Asked about price',
+    );
+    expect(screen.queryByText('You have unsaved changes')).toBeNull();
+  });
+
+  it('clears the bar after a successful save', async () => {
+    view();
+    fireEvent.change(screen.getByLabelText('SQL means'), { target: { value: 'Signed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Changes saved');
+    await waitFor(() => expect(screen.queryByText('You have unsaved changes')).toBeNull());
   });
 });
 
@@ -95,7 +118,7 @@ describe('QualificationForm review', () => {
           initial={{ ...initial, reasons: ['<img src=x onerror=alert(1)>'] }}
         />
       </ToastProvider>,
-      { extra: { qualification } },
+      { extra: { qualification, projects } },
     );
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
     expect(document.querySelector('img')).toBeNull();

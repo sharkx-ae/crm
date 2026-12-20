@@ -7,6 +7,7 @@ import type { HealthState } from '../../contracts/common.ts';
 import type { HubCard, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
 import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
 import { startConnect } from '../../lib/actions/hub.ts';
+import { cx } from '../../lib/cx.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { OAUTH_PLATFORMS, oauthPlatform } from '../../lib/oauth-cookie.ts';
@@ -258,7 +259,15 @@ export function HubGrid({
                         ? t('hub.change')
                         : t('hub.reconnect');
           return (
-            <li key={card.platform} className="flex min-w-0 w-full">
+            // WhatsApp grows with its numbers, so it takes the whole top row. The other connectors share the grid below it
+            // and stay the same height as each other.
+            <li
+              key={card.platform}
+              className={cx(
+                'flex min-w-0 w-full',
+                card.platform === 'whatsapp' && 'desk:col-span-2',
+              )}
+            >
               <Card className="relative flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden">
                 {mask ? (
                   <span className="absolute inset-0 z-20 grid place-items-center rounded-card bg-role-panel/60">

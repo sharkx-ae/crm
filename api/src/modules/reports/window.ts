@@ -44,7 +44,7 @@ export function reportWindow(
       from projects p where p.id = ${projectId}
     ),
     w as (
-      select l.id, l.contact_id, l.created_at, l.status, ${source} as source, l.campaign,
+      select l.id, l.contact_id, l.created_at, l.status, l.owner_id, ${source} as source, l.campaign,
         (l.created_at at time zone b.tz)::date as day
       from leads l, b
       where l.project_id = ${projectId} and not l.is_test

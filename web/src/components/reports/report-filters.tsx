@@ -2,10 +2,13 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { leadStatus, source as sourceEnum } from '../../contracts/common.ts';
 import { NO_CAMPAIGN } from '../../contracts/reports.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
+import { campaignText } from '../../lib/reports/campaign.ts';
 import { Button } from '../ui/button.tsx';
+import { Drawer } from '../ui/drawer.tsx';
 import { Input } from '../ui/input.tsx';
 import { Select } from '../ui/select.tsx';
 import { Tabs, TabsList, TabsPanel, TabsTrigger } from '../ui/tabs.tsx';
@@ -24,15 +27,21 @@ const shift = (day: string, days: number) =>
 export function ReportFilters({ tab, campaigns }: { tab: RangeTab; campaigns: string[] }) {
   const t = useTranslations('reports.filters');
   const tDays = useTranslations('reports.breakdown.days');
+  const tCampaign = useTranslations('reports.breakdown.campaign');
+  const tNoCampaign = useTranslations('reports.breakdown');
   const tSource = useTranslations('common.source');
   const tStatus = useTranslations('common.status');
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const [open, setOpen] = useState(false);
   const get = (key: string) => params.get(key) ?? '';
   const from = get('from');
   const to = get('to');
-  const active = FILTERS.some((k) => get(k) !== '') || (tab === 'custom' && (from || to));
+  const chosen = FILTERS.filter((k) => get(k) !== '').length;
+  const active = chosen > 0 || (tab === 'custom' && (from || to));
+  // A custom range needs both ends; until then the page shows the last 30 days.
+  const needsDates = tab === 'custom' && !(from && to);
 
   const go = (next: URLSearchParams) => {
     const query = next.toString();
@@ -49,47 +58,19 @@ export function ReportFilters({ tab, campaigns }: { tab: RangeTab; campaigns: st
   const pick = (value: string) =>
     edit(value === 'custom' ? { range: 'custom' } : { range: value, from: '', to: '' });
   const known = get('campaign');
+  // A campaign is named by its name; an id becomes "Campaign ending in 4821" (R14).
+  const campaignLabel = (value: string) =>
+    campaignText(value, {
+      none: tNoCampaign('noCampaign'),
+      unnamed: (tail) => tCampaign('unnamed', { tail }),
+      idTitle: (id) => tCampaign('idTitle', { id }),
+    }).label;
 
-  return (
-    <search aria-label={t('label')} className="flex flex-wrap items-center gap-x-5 gap-y-3">
-      <Tabs value={tab} onValueChange={pick}>
-        <TabsList label={t('rangeLabel')}>
-          {TABS.map((value) => (
-            <TabsTrigger key={value} value={value}>
-              {value === 'custom' ? t('custom') : tDays(value)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsPanel value={tab}>{null}</TabsPanel>
-      </Tabs>
-      {tab === 'custom' ? (
-        <div className="flex items-center gap-2">
-          <Input
-            size="sm"
-            type="date"
-            aria-label={t('from')}
-            value={from}
-            min={to ? shift(to, -365) : undefined}
-            max={to || undefined}
-            onChange={(e) => edit({ from: e.target.value, range: 'custom' })}
-          />
-          <span aria-hidden="true" className="text-role-ink-muted">
-            –
-          </span>
-          <Input
-            size="sm"
-            type="date"
-            aria-label={t('to')}
-            value={to}
-            min={from || undefined}
-            max={from ? shift(from, 365) : undefined}
-            onChange={(e) => edit({ to: e.target.value, range: 'custom' })}
-          />
-        </div>
-      ) : null}
+  const fields = (stacked: boolean) => (
+    <>
       <Select
-        size="sm"
-        fit
+        size={stacked ? 'md' : 'sm'}
+        fit={!stacked}
         aria-label={t('source')}
         value={get('source')}
         onValueChange={(source) => edit({ source })}
@@ -99,8 +80,8 @@ export function ReportFilters({ tab, campaigns }: { tab: RangeTab; campaigns: st
         ]}
       />
       <Select
-        size="sm"
-        fit
+        size={stacked ? 'md' : 'sm'}
+        fit={!stacked}
         aria-label={t('status')}
         value={get('status')}
         onValueChange={(status) => edit({ status })}
@@ -110,30 +91,105 @@ export function ReportFilters({ tab, campaigns }: { tab: RangeTab; campaigns: st
         ]}
       />
       <Select
-        size="sm"
-        fit
+        size={stacked ? 'md' : 'sm'}
+        fit={!stacked}
         aria-label={t('campaign')}
         value={known}
         onValueChange={(campaign) => edit({ campaign })}
         options={[
           { value: '', label: t('allCampaigns') },
           { value: NO_CAMPAIGN, label: t('noCampaign') },
-          ...campaigns.map((c) => ({ value: c, label: c })),
+          ...campaigns.map((c) => ({ value: c, label: campaignLabel(c) })),
           // A shared link can name a campaign that is not in this window: keep it visible.
           ...(known && known !== NO_CAMPAIGN && !campaigns.includes(known)
-            ? [{ value: known, label: known }]
+            ? [{ value: known, label: campaignLabel(known) }]
             : []),
         ]}
       />
-      {active ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => edit({ source: '', status: '', campaign: '', from: '', to: '' })}
-        >
-          {t('clear')}
-        </Button>
+    </>
+  );
+  const clear = (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="min-h-11 sm:min-h-8"
+      onClick={() => edit({ source: '', status: '', campaign: '', from: '', to: '' })}
+    >
+      {t('clear')}
+    </Button>
+  );
+
+  return (
+    <search aria-label={t('label')} className="flex flex-col gap-3 print:hidden">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Tabs value={tab} onValueChange={pick} className="max-w-full basis-full wide:basis-auto">
+          <TabsList label={t('rangeLabel')} className="gap-4 sm:gap-6">
+            {TABS.map((value) => (
+              <TabsTrigger key={value} value={value}>
+                <span className="inline-flex min-h-11 items-center sm:min-h-0">
+                  {value === 'custom' ? t('custom') : tDays(value)}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsPanel value={tab}>{null}</TabsPanel>
+        </Tabs>
+        {tab === 'custom' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              size="sm"
+              type="date"
+              aria-label={t('from')}
+              value={from}
+              min={to ? shift(to, -365) : undefined}
+              max={to || undefined}
+              onChange={(e) => edit({ from: e.target.value, range: 'custom' })}
+            />
+            <span aria-hidden="true" className="text-role-ink-muted">
+              –
+            </span>
+            <Input
+              size="sm"
+              type="date"
+              aria-label={t('to')}
+              value={to}
+              min={from || undefined}
+              max={from ? shift(from, 365) : undefined}
+              onChange={(e) => edit({ to: e.target.value, range: 'custom' })}
+            />
+          </div>
+        ) : null}
+        {/* Phone: the three filters sit behind one button. From 640px they are in the line. */}
+        <div className="flex items-center gap-2 sm:hidden">
+          <Button
+            variant="secondary"
+            icon="filter"
+            className="min-h-11"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+          >
+            {chosen > 0 ? `${t('open')} (${chosen})` : t('open')}
+          </Button>
+          {active ? clear : null}
+        </div>
+        {/* `contents`: the dropdowns are items of the main row itself, so the row wraps once, not twice. */}
+        <div className="contents max-sm:hidden">
+          {fields(false)}
+          {active ? clear : null}
+        </div>
+      </div>
+      {needsDates ? (
+        <p role="alert" className="m-0 flex items-center gap-2 text-label">
+          <i aria-hidden="true" className="size-2 flex-none rounded-full bg-role-danger" />
+          {t('customError')}
+        </p>
       ) : null}
+      <Drawer open={open} onOpenChange={setOpen} title={t('title')}>
+        <div className="flex flex-col gap-4">{fields(true)}</div>
+        <Button variant="secondary" className="min-h-11" onClick={() => setOpen(false)}>
+          {t('done')}
+        </Button>
+      </Drawer>
     </search>
   );
 }
