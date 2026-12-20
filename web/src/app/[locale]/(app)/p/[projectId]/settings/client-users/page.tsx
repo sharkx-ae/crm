@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Card } from '../../../../../../../components/ui/card.tsx';
+import { SettingsHeader } from '../../../../../../../components/settings/settings-shell.tsx';
+import { ClientUsersList } from '../../../../../../../components/users/client-users-list.tsx';
 import { InviteUser } from '../../../../../../../components/users/invite-user.tsx';
-import { UsersTable } from '../../../../../../../components/users/users-table.tsx';
 import { can } from '../../../../../../../contracts/session.ts';
 import { isUuid } from '../../../../../../../lib/constants.ts';
 import { getProject } from '../../../../../../../lib/data/projects.ts';
@@ -27,29 +27,30 @@ export default async function ClientUsersPage({
   ]);
   if (!project) notFound();
 
+  const invited = users.filter((u) => u.status === 'invited').length;
   return (
-    <Card flush fill>
-      <div className="flex flex-none flex-wrap items-start justify-between gap-3 ps-4 pe-4 pt-4 pb-3 rail:ps-6 rail:pe-6 rail:pt-5">
-        <div>
-          <h2 className="font-heading text-section text-role-ink">{t('title')}</h2>
-          <p className="text-label text-role-ink-muted">{t('help')}</p>
-        </div>
-        {can(me, 'clientuser.manage', projectId) ? (
-          <InviteUser
-            kind="client"
-            projectId={projectId}
-            label={t('invite')}
-            title={t('inviteTitle')}
-            description={t('inviteDescription', { name: project.name })}
-          />
-        ) : null}
-      </div>
-      {users.length === 0 ? (
-        <p className="ps-4 pe-4 pb-3 text-label text-role-ink-muted rail:ps-6 rail:pe-6">
-          {t('noneYet')}
+    <div className="flex flex-col gap-4">
+      <SettingsHeader
+        title={t('title')}
+        help={t('help')}
+        action={
+          can(me, 'clientuser.manage', projectId) ? (
+            <InviteUser
+              kind="client"
+              projectId={projectId}
+              label={t('invite')}
+              title={t('inviteTitle')}
+              description={t('inviteDescription', { name: project.name })}
+            />
+          ) : null
+        }
+      />
+      {users.length > 0 ? (
+        <p className="m-0 text-label text-role-ink-muted">
+          {t('countLine', { n: users.length, invited })}
         </p>
       ) : null}
-      <UsersTable users={users} emptyText={t('empty')} tone="soft" />
-    </Card>
+      <ClientUsersList users={users} />
+    </div>
   );
 }

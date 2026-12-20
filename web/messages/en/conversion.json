@@ -82,6 +82,12 @@
     "invalid": "Check the highlighted fields: a Meta event is up to 50 letters or numbers, a Google ID is digits only.",
     "save": "Save",
     "saving": "Saving…",
-    "saved": "Mapping saved"
-  }
+    "saved": "Changes saved",
+    "whenMarked": "When a lead is marked",
+    "sendAs": "Send as",
+    "sendToMeta": "Send to Meta as",
+    "sendToGoogle": "Send to Google as"
+  },
+  "logCards": "Conversion events",
+  "platformFilter": "Filter by platform"
 }

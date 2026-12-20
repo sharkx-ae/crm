@@ -14,7 +14,27 @@
     "inviteTitle": "Invite a client user",
     "inviteDescription": "Joins {name} with the client role.",
     "empty": "No client users yet. Invite the first one.",
-    "noneYet": "No client user yet. Invite one so this project's client can sign in."
+    "noneYet": "No client user yet. Invite one so this project's client can sign in.",
+    "countLine": "{n, plural, one {# user} other {# users}}, {invited} invited",
+    "role": {
+      "admin": "Admin",
+      "member": "Member"
+    },
+    "status": {
+      "active": "Active",
+      "invited": "Invited",
+      "disabled": "Disabled"
+    },
+    "invitedOn": "Invited {date}",
+    "list": "Client users",
+    "menu": "Actions for {name}",
+    "menuLabel": "User actions",
+    "disable": "Disable",
+    "enable": "Enable",
+    "disableTitle": "Disable {name}?",
+    "disableConfirm": "They will not be able to sign in. Their history stays.",
+    "disableAction": "Disable user",
+    "emailError": "Enter a valid email address, for example name@company.com."
   },
   "table": {
     "label": "Users",

@@ -15,5 +15,22 @@
   "taken": "That reason is already in the list.",
   "save": "Save",
   "saving": "Saving...",
-  "saved": "Qualification saved"
+  "saved": "Changes saved",
+  "outcomes": {
+    "mql": {
+      "name": "MQL",
+      "description": "A lead worth following up. The client marks it when the lead fits what they sell.",
+      "rule": "Set when the client marks the lead MQL"
+    },
+    "sql": {
+      "name": "SQL",
+      "description": "A lead ready to buy. The client marks it after a real conversation.",
+      "rule": "Set when the client marks the lead SQL"
+    },
+    "nq": {
+      "name": "Not qualified",
+      "description": "A lead that will not go ahead. The client picks one reason from the list below.",
+      "rule": "Set when the client marks the lead Not qualified"
+    }
+  }
 }

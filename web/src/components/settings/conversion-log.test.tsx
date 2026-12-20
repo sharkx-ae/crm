@@ -66,10 +66,18 @@ describe('ConversionLog', () => {
 
   it('shows an id when the lead has no name, and an empty state with no rows', () => {
     const { unmount } = view([row({ leadName: null })]);
-    expect(screen.getByText('Lead 22222222')).toBeTruthy();
+    expect(screen.getAllByText('Lead 22222222').length).toBeGreaterThan(0);
     unmount();
     view([]);
     expect(screen.getByText('No conversion events yet')).toBeTruthy();
+  });
+
+  it('also lists each event as a stacked row for a phone, with the state as text', () => {
+    view([row({ state: 'failed', error: 'network', sentAt: null })]);
+    const list = screen.getByRole('list', { name: 'Conversion events' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(list).getByText('Failed')).toBeTruthy();
+    expect(within(list).getByText('The platform did not answer')).toBeTruthy();
   });
 
   it('links the filter and Older events by URL', () => {

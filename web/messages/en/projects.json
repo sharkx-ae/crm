@@ -62,7 +62,12 @@
       "stages": "Pipeline stages",
       "qualification": "Lead qualification",
       "conversion": "Conversion feedback"
-    }
+    },
+    "unsaved": "You have unsaved changes",
+    "discard": "Discard",
+    "save": "Save changes",
+    "saved": "Changes saved",
+    "leavePrompt": "Leave without saving your changes?"
   },
   "hours": {
     "title": "Business hours",
@@ -77,7 +82,10 @@
     "save": "Save",
     "saving": "Saving...",
     "saved": "Business hours saved",
-    "invalid": "On each open day, closing time must be after opening time."
+    "invalid": "On each open day, closing time must be after opening time.",
+    "copyWeekdays": "Copy to all weekdays",
+    "timeError": "Closing time must be after opening time.",
+    "timezoneHint": "All times use this time zone."
   },
   "website": {
     "title": "Website",
