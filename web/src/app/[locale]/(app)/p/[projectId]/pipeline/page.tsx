@@ -1,7 +1,7 @@
 import { setRequestLocale } from 'next-intl/server';
-import { LeadFilters } from '../../../../../../components/filters/lead-filters.tsx';
 import { ScopedMessages } from '../../../../../../components/i18n/scoped-messages.tsx';
 import { Board } from '../../../../../../components/pipeline/board.tsx';
+import { PipelineFilters } from '../../../../../../components/pipeline/pipeline-filters.tsx';
 import { boardQuery } from '../../../../../../contracts/pipeline.ts';
 import { getBoard } from '../../../../../../lib/data/pipeline.ts';
 import { guardRoute } from '../../../../../../lib/nav/guard.ts';
@@ -28,12 +28,17 @@ export default async function PipelinePage({
     source: one('source'),
     status: one('status'),
   });
+  const [from, to, source, status] = [one('from'), one('to'), one('source'), one('status')];
   const board = await getBoard(projectId, parsed.success ? parsed.data : {});
   return (
     <ScopedMessages modules={['pipeline', 'leads']}>
       <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <LeadFilters withStatus />
-        <Board projectId={projectId} columns={board.columns} />
+        <PipelineFilters />
+        <Board
+          projectId={projectId}
+          columns={board.columns}
+          filtered={Boolean(from || to || source || status)}
+        />
       </div>
     </ScopedMessages>
   );

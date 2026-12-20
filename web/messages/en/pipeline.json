@@ -1,13 +1,24 @@
 {
   "board": {
     "label": "Pipeline",
-    "empty": "No leads in this stage",
+    "emptyColumn": "No leads in this stage",
     "more": "+{n} more",
     "unnamed": "Unnamed lead",
     "unassigned": "Unassigned",
     "hint": "Drag a card to another stage. Moving a lead does not change its qualification.",
     "moved": "Moved to {stage}. Status unchanged.",
-    "grab": "Drag {name}, or press the arrow toward the next stage"
+    "grab": "Drag {name}, or press the arrow toward the next stage",
+    "stageSwitcher": "Stages",
+    "emptyBoardTitle": "No leads yet",
+    "emptyBoardBody": "New leads appear here as soon as they arrive.",
+    "noMatch": "No leads match these filters",
+    "clearFilters": "Clear filters",
+    "moveTo": "Move to",
+    "moveToStage": "Move to {stage}",
+    "filters": "Filters",
+    "filtersActive": "Filters, {n} active",
+    "apply": "Apply",
+    "countInStage": "{stage}, {n, plural, one {# lead} other {# leads}}"
   },
   "stages": {
     "help": "Stages are the columns of the pipeline. A lead's qualification stays as it is when it moves.",
@@ -29,6 +40,18 @@
     "confirmDelete": "Delete stage",
     "last": "Keep at least one stage.",
     "cap": "This client project already has the maximum of 20 stages.",
-    "taken": "A stage with this name already exists."
+    "taken": "A stage with this name already exists.",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "menu": "Actions for {name}",
+    "menuLabel": "Stage actions",
+    "renameAction": "Rename",
+    "renameTitle": "Rename stage",
+    "renameSave": "Save name",
+    "deleteAction": "Delete",
+    "deleteBody": "This stage has no leads. It will be removed.",
+    "deleteWithLeads": "{n, plural, one {# lead is} other {# leads are}} in this stage. Choose where they go.",
+    "title": "Pipeline stages",
+    "pageHelp": "The columns of the pipeline, in order."
   }
 }

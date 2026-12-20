@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import common from '../../../messages/en/common.json';
 import leads from '../../../messages/en/leads.json';
 import pipeline from '../../../messages/en/pipeline.json';
 import type { BoardColumn } from '../../contracts/pipeline.ts';
-import { renderIntl } from '../../test/render.tsx';
+import { messages, renderIntl } from '../../test/render.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { Board } from './board.tsx';
 
@@ -27,7 +28,9 @@ vi.mock('../../lib/i18n/navigation.ts', () => ({
   Link: ({ children, href }: { children: ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
+vi.mock('../../lib/use-events-refresh.ts', () => ({ useEventsRefresh: vi.fn() }));
 
 const P = '11111111-1111-4111-8111-111111111111';
 const columns: BoardColumn[] = [
@@ -66,10 +69,10 @@ function columnId(name: RegExp): string | null {
   );
 }
 
-function renderBoard(locale: 'en' | 'ar' = 'en', cols: BoardColumn[] = columns) {
+function renderBoard(locale: 'en' | 'ar' = 'en', cols: BoardColumn[] = columns, filtered = false) {
   return renderIntl(
     <ToastProvider>
-      <Board projectId={P} columns={cols} />
+      <Board projectId={P} columns={cols} filtered={filtered} />
     </ToastProvider>,
     { locale, extra: { pipeline, common, leads } },
   );
@@ -199,5 +202,69 @@ describe('pipeline board', () => {
     });
     expect(screen.queryByText('Moved to Visit. Status unchanged.')).toBeNull();
     moveLeadStage.mockResolvedValue({ ok: true, data: { changed: true } });
+  });
+
+  it('moves a card with the Move to menu, and the current stage cannot be picked', async () => {
+    moveLeadStage.mockClear();
+    renderBoard('en');
+    const trigger = screen.getByRole('button', { name: 'Move to' });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' });
+    const here = await screen.findByRole('menuitem', { name: 'Move to New' });
+    expect(here.getAttribute('data-disabled')).not.toBeNull();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to Visit' }));
+    await waitFor(() => expect(columnId(/Drag Layla/)).toBe(columns[1]?.stage.id));
+    expect(moveLeadStage).toHaveBeenCalledWith({
+      projectId: P,
+      leadId: columns[0]?.cards[0]?.id,
+      stageId: columns[1]?.stage.id,
+    });
+  });
+
+  it('shows a quiet line in an empty column and a stage switcher with counts', () => {
+    renderBoard('en');
+    expect(screen.getAllByText('No leads in this stage')).toHaveLength(1);
+    const switcher = screen.getByRole('navigation', { name: 'Stages' });
+    expect(switcher.querySelector('[aria-current="true"]')?.textContent).toContain('New');
+    expect(screen.getByRole('button', { name: 'Visit, 0 leads' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New, 1 lead' })).toBeTruthy();
+  });
+
+  it('shows the empty board message when no stage has a lead', () => {
+    renderBoard(
+      'en',
+      columns.map((c) => ({ ...c, total: 0, cards: [] })),
+    );
+    expect(screen.getByText('No leads yet')).toBeTruthy();
+    expect(screen.getByText('New leads appear here as soon as they arrive.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it('offers Clear filters when the filters hide everything', () => {
+    renderBoard(
+      'en',
+      columns.map((c) => ({ ...c, total: 0, cards: [] })),
+      true,
+    );
+    expect(screen.getByText('No leads match these filters')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe(
+      `/p/${P}/pipeline`,
+    );
+  });
+
+  it('drops a card that disappeared after a refresh', () => {
+    const view = renderBoard('en');
+    expect(screen.getByRole('button', { name: /Drag Layla/ })).toBeTruthy();
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={{ ...messages, pipeline, common, leads }}>
+        <ToastProvider>
+          <Board
+            projectId={P}
+            columns={columns.map((c) => ({ ...c, total: 0, cards: [] }))}
+            filtered={false}
+          />
+        </ToastProvider>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByRole('button', { name: /Drag Layla/ })).toBeNull();
   });
 });
