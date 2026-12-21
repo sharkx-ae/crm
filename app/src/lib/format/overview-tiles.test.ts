@@ -8,7 +8,12 @@ const series = {
     count: i,
   })),
   bySource: [],
+  // R13 fields (defaults of the contract): the phone does not show them
+  byStatus: { new: 0, mql: 0, sql: 0, notQualified: 0 },
+  sourceQuality: [],
+  recent: [],
 };
+const attention = { slowReplies: 0, overdueTasks: 0 };
 const base = { leads30: 184, newToday: 6, medianFirstReplyMin: 95, mqlRate: 0.253, sqlRate: 0.1 };
 
 describe('overviewTiles', () => {
@@ -33,7 +38,7 @@ describe('overviewTiles', () => {
   });
 
   it('staff get five: the same without Waiting for you', () => {
-    const staff: OverviewResponse = { view: 'staff', kpis: base, ...series };
+    const staff: OverviewResponse = { view: 'staff', kpis: base, ...series, attention };
     expect(overviewTiles(staff).map((t) => t.key)).toEqual([
       'leads30',
       'newToday',
@@ -48,6 +53,7 @@ describe('overviewTiles', () => {
       view: 'staff',
       kpis: { ...base, mqlRate: null, sqlRate: 0.1, medianFirstReplyMin: null },
       ...series,
+      attention,
     };
     const byKey = Object.fromEntries(overviewTiles(staff).map((t) => [t.key, t.value]));
     expect(byKey.mqlRate).toBe('None yet');
