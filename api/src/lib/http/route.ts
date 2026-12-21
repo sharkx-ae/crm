@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { type Action, can, type Session } from '../../contracts/session.ts';
 import { getContext } from '../context/index.ts';
 import { AppError } from '../errors/index.ts';
+import { chargeMobileAddress } from './mobile-limit.ts';
 
 // The only way to register an api route. Access level, authorisation, validation and auditing are declared
 // next to the handler, and the plugin refuses any route registered without going through here (plan §4.1).
@@ -203,6 +204,8 @@ export function defineRoute<
       // 1. who is asking (before anything about the input is revealed)
       let session: ResolvedSession | null = null;
       if (spec.access === 'pending' || spec.access === 'session') {
+        // The phone's routes are on the open internet: cap them per address before the token is even looked up.
+        if (spec.channel === 'mobile') await chargeMobileAddress(req.sx.ip);
         const raw = sessionTokenOf(req.headers, spec.channel);
         const resolved = raw ? await app.sessionResolver(raw) : null;
         if (!resolved) throw new AppError('UNAUTHENTICATED');

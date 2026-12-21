@@ -45,6 +45,9 @@ export const rules = {
   reports: { limit: 60, windowSec: 60 },
   events: { limit: 120, windowSec: 60 },
   oauthComplete: { limit: 20, windowSec: 15 * 60 },
+  /** Every signed-in or half-signed-in phone request (M7.1 finding 1). Key: the socket address. Generous: a busy list
+   * screen makes a handful of calls a second at most; this stops a flood, not a person. */
+  mobileAddress: { limit: 600, windowSec: 60 },
 } as const satisfies Record<string, Rule>;
 
 export type RateResult = {

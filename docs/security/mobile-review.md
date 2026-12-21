@@ -25,7 +25,7 @@ It is the web's opaque session token (256 bit, only its hash stored), sent as `A
 ## Findings
 | # | Finding | Severity | Status |
 |---|---|---|---|
-| 1 | No overall per-address cap on authenticated `/m/v1` routes; only sign-in is limited | Low | Recommend a general per-address limit in `lib/http` (Alex). Web has the same property behind the BFF |
+| 1 | No overall per-address cap on authenticated `/m/v1` routes; only sign-in is limited | Low | **Fixed in code 2026-12-21** (`lib/http/mobile-limit.ts`, rule `mobileAddress`: 600 a minute per socket address, counted before the token is looked up, so bad tokens count; fails open and reports a code). Tested with a full bucket, another address, and a forged `x-client-ip`. It touches `lib/http` and `lib/rate-limit`: **Alex to confirm the number and the extra write per request**. The web has the same property behind the BFF |
 | 2 | No certificate pinning | Low | Accepted for v1: public CAs and HSTS; pinning breaks on certificate rotation and needs an app update path |
 | 3 | No root / jailbreak detection | Info | Out of scope. A rooted phone can read the app's memory; the token is the same one a stolen browser session would give, and revocation is the same |
 | 4 | Android hides the recents thumbnail with the secure-window flag, which also blocks screenshots (release builds only) | Info | Accepted; owner to confirm |
@@ -34,5 +34,8 @@ It is the web's opaque session token (256 bit, only its hash stored), sent as `A
 | 7 | The `yancrm://` link scheme is registered; the only handler is the push tap (M4), which opens a screen behind the session check | Info | Verified: no handler acts without a session |
 | 8 | The development bypass exists in development builds | Info | Cannot reach a release build: the env check throws, the api refuses its flag, the route is not registered |
 
+## Self-check for Alex's review (2026-12-21)
+Read again before handing over: `lib/http/route.ts` (a mobile route is never `public`, must live under `/m/v1/`, takes the session only from `Authorization: Bearer`, never reads `x-client-ip` or `x-session-token`), `lib/http/plugin.ts` (internal token skipped for mobile routes only; `no-store` on every non-public response), `dev-login` (registered only when `MOBILE_DEV_LOGIN` is on; the env check refuses it outside `APP_ENV=local` or under `NODE_ENV=production`), and no `console` or request body in the mobile module. Nothing new found beyond the table. This is the author reading their own work: it does not replace Alex.
+
 ## To do before the beta
-Alex reviews `lib/http/route.ts`, `plugin.ts`, `modules/auth/index.ts`, `dev-login.ts`; one pass with a proxy on a real phone to confirm no token or body in any log or URL; decide #1, #4 and #6.
+Alex reviews `lib/http/route.ts`, `plugin.ts`, `modules/auth/index.ts`, `dev-login.ts`; one pass with a proxy on a real phone to confirm no token or body in any log or URL; decide #4 and #6, and confirm the number in #1.

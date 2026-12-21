@@ -20,6 +20,8 @@ import { CLIENTS } from '../../db/seed/data.ts';
 import { seed } from '../../db/seed.ts';
 import { setEmailTransport } from '../../lib/email/index.ts';
 import { defineRoute, routeSpecs } from '../../lib/http/route.ts';
+import { hit, rateKey, rules } from '../../lib/rate-limit/index.ts';
+import { withSystem } from '../../lib/tenant/index.ts';
 
 // M2 + M3: the phone's /m/v1 group. Real Postgres and the real services; the app is the same one web talks to.
 const { now } = JSON.parse(readFileSync('tests/fixtures/seed/expected.json', 'utf8')) as {
@@ -203,6 +205,37 @@ describe('sign-in through /m/v1 (same service as web)', () => {
       last = res.statusCode;
     }
     expect(last).toBe(429);
+  }, 60_000);
+});
+
+describe('M7.1: a per-address cap on every signed-in phone route', () => {
+  it('counts bad tokens too, trips after 600 in a minute, and spares another address', async () => {
+    const ip = freshIp();
+    const limit = 600;
+    // Direct hits are quicker than 600 http calls: fill the bucket, then ask once through the route.
+    const key = rateKey('mobile-address', ip);
+    await withSystem(null, async (tx) => {
+      for (let i = 0; i < limit; i++) await hit(tx, key, rules.mobileAddress);
+    });
+    const blocked = await call('GET', '/m/v1/me', { token: 'not-a-real-token', ip });
+    expect(blocked.statusCode).toBe(429);
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    const other = await call('GET', '/m/v1/me', { token: 'not-a-real-token', ip: freshIp() });
+    expect(other.statusCode).toBe(401);
+  }, 60_000);
+
+  it('ignores a forged x-client-ip: only the socket address is counted', async () => {
+    const ip = freshIp();
+    await withSystem(null, async (tx) => {
+      for (let i = 0; i < 600; i++)
+        await hit(tx, rateKey('mobile-address', ip), rules.mobileAddress);
+    });
+    const res = await call('GET', '/m/v1/me', {
+      token: 'x',
+      ip,
+      headers: { 'x-client-ip': freshIp() },
+    });
+    expect(res.statusCode).toBe(429);
   }, 60_000);
 });
 

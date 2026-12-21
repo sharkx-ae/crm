@@ -101,6 +101,7 @@ describe('rate limits', () => {
       reports: { limit: 60, windowSec: 60 },
       events: { limit: 120, windowSec: 60 },
       oauthComplete: { limit: 20, windowSec: 900 },
+      mobileAddress: { limit: 600, windowSec: 60 },
     });
   });
 });
