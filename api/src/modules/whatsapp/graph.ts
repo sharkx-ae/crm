@@ -25,6 +25,8 @@ export class GraphError extends Error {
   readonly subcode: number | null;
   readonly fbtraceId: string | null;
   readonly retryAfterSec: number | null;
+  /** True when the request never left this server (circuit open), so Meta cannot have acted on it. */
+  readonly notSent: boolean;
 
   constructor(
     kind: 'unavailable' | 'rejected',
@@ -34,6 +36,7 @@ export class GraphError extends Error {
       subcode?: number | null;
       fbtraceId?: string | null;
       retryAfterSec?: number | null;
+      notSent?: boolean;
     } = {},
   ) {
     super(`graph request failed (${kind}${f.status ? ` ${f.status}` : ''})`);
@@ -44,6 +47,7 @@ export class GraphError extends Error {
     this.subcode = f.subcode ?? null;
     this.fbtraceId = f.fbtraceId ?? null;
     this.retryAfterSec = f.retryAfterSec ?? null;
+    this.notSent = f.notSent ?? false;
   }
 }
 
@@ -84,7 +88,7 @@ export async function call<T extends z.ZodType>(
 ): Promise<z.infer<T>> {
   const breaker = getCircuitBreaker('meta');
   if (!breaker.allow()) {
-    throw new GraphError('unavailable', { retryAfterSec: 30 });
+    throw new GraphError('unavailable', { retryAfterSec: 30, notSent: true });
   }
   let res: Response;
   try {
@@ -420,4 +424,37 @@ export async function downloadMedia(
   }
   breaker.recordSuccess();
   return Buffer.concat(chunks);
+}
+
+// ---- 7. Send a text message (R8) ---------------------------------------------------------------------------------------
+
+const sendResponse = z.object({ messages: z.array(z.object({ id: z.string().min(1) })).min(1) });
+
+/**
+ * `POST /<phone_number_id>/messages` with a text body: one message to one customer who wrote first (the caller checks the
+ * 24 h window). `to` is the customer's digits without a plus. Returns Meta's message id. The body goes only in the request;
+ * nothing here logs or echoes it.
+ */
+export async function sendTextMessage(
+  c: GraphConfig,
+  token: string,
+  phoneNumberId: string,
+  to: string,
+  body: string,
+): Promise<{ wamid: string }> {
+  const url = withToken(c, token, `${encodeURIComponent(phoneNumberId)}/messages`);
+  const out = await call(sendResponse, url, {
+    method: 'POST',
+    headers: { ...bearer(token), 'content-type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: 'text',
+      text: { preview_url: false, body },
+    }),
+  });
+  const first = out.messages[0];
+  if (!first) throw new GraphError('unavailable');
+  return { wamid: first.id };
 }

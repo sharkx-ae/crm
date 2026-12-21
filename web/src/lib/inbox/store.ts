@@ -87,7 +87,9 @@ function mergeThread(existing: WaChatMessage[], newestFirst: WaChatMessage[]): W
   const ids = new Set(existing.map((m) => m.id));
   if (!newestFirst.some((m) => ids.has(m.id))) return [...newestFirst].reverse();
   const fresh = newestFirst.filter((m) => !ids.has(m.id));
-  return [...existing, ...fresh.reverse()];
+  // A message already shown can change (R8 delivery ticks, R7 photo ready): the newest page wins for the ids it carries.
+  const latest = new Map(newestFirst.map((m) => [m.id, m]));
+  return [...existing.map((m) => latest.get(m.id) ?? m), ...fresh.reverse()];
 }
 
 function applyRead(summary: InboxSummary | null, chat: InboxChat | undefined): InboxSummary | null {

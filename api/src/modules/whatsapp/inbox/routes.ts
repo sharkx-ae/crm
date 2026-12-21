@@ -12,8 +12,9 @@ import {
   setChatStarRequest,
   setChatStarResponse,
 } from '../../../contracts/inbox.ts';
-import { waMediaResponse } from '../../../contracts/whatsapp.ts';
+import { waMediaResponse, waSendRequest, waSendResponse } from '../../../contracts/whatsapp.ts';
 import { defineRoute } from '../../../lib/http/route.ts';
+import { retryWhatsAppMessage, sendWhatsAppMessage } from '../send.ts';
 import { deleteChat } from './delete-chat.ts';
 import { listInboxChats } from './list.ts';
 import { getMessagePhoto } from './photo.ts';
@@ -119,6 +120,38 @@ export function registerInboxRoutes(app: FastifyInstance): void {
       audit: 'one',
     },
     async ({ params: p, session }) => deleteChat(session, p.projectId, p.conversationId),
+  );
+
+  // R8: staff reply to a customer (text, inside the 24 h window). The row is stored `pending`; the worker sends it.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/projects/:projectId/whatsapp/conversations/:conversationId/messages',
+      access: 'session',
+      params: threadParams,
+      body: waSendRequest,
+      action: ({ params: p }) => ({ action: 'whatsapp.send' as const, projectId: p.projectId }),
+      response: waSendResponse,
+      audit: 'one',
+    },
+    async ({ params: p, body, session }) =>
+      sendWhatsAppMessage(session, p.projectId, p.conversationId, body),
+  );
+
+  // R8: send a failed message again (only failures that can pass).
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/projects/:projectId/whatsapp/messages/:messageId/retry',
+      access: 'session',
+      params: photoParams,
+      action: ({ params: p }) => ({ action: 'whatsapp.send' as const, projectId: p.projectId }),
+      response: waSendResponse,
+      audit: 'one',
+    },
+    async ({ params: p, session }) => retryWhatsAppMessage(session, p.projectId, p.messageId),
   );
 
   // R7: the photo of one message, as base64 for the BFF to decode. Media read follows inbox read (`chat.read`); a client

@@ -125,6 +125,11 @@ export async function seedProject(clientId: string, staffId: string): Promise<Se
       phoneE164: `+9715${digits(8)}`,
       name: 'Remembered',
     });
+    await tx.insert(s.waOrphanStatuses).values({
+      projectId,
+      waMessageId: `wamid.SEED_${projectId}`,
+      status: 'read',
+    });
     await tx.insert(s.waConversationReads).values({
       projectId,
       conversationId: conversation.id,

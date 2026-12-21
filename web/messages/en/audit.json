@@ -101,6 +101,10 @@
     "wa_chat": {
       "deleted": "Deleted a WhatsApp chat"
     },
+    "whatsapp": {
+      "message_sent": "Sent a WhatsApp message",
+      "message_failed": "A WhatsApp message could not be sent"
+    },
     "task": {
       "created": "Created a task",
       "updated": "Updated a task",

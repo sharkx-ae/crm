@@ -85,6 +85,39 @@ export const waChatSummary = z
 // R7: only `ready` shows the picture; `pending` and `failed` keep the typed label.
 export const waMediaState = z.enum(['pending', 'ready', 'failed']);
 
+// R8: delivery state of a message staff sent from the CRM (null on every other message).
+export const waMessageStatus = z.enum(['pending', 'sent', 'delivered', 'read', 'failed']);
+// Why a send failed. Codes only: the UI translates them. `retryable` ones show Retry.
+export const waSendFailure = z.enum([
+  'window_closed',
+  'not_on_whatsapp',
+  'rate_limit',
+  'quality_limit',
+  'number_not_connected',
+  'payment',
+  'unavailable',
+  // The call to Meta timed out or dropped, so the message may or may not have been delivered. Never resent on its own.
+  'unconfirmed',
+  'unknown',
+]);
+export const WA_MAX_TEXT = 4096;
+// R8: free-form messages are allowed only this long after the customer's last message.
+export const WA_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export const waSendRequest = z.object({
+  text: z
+    .string()
+    .max(WA_MAX_TEXT)
+    .refine((t) => t.trim().length > 0),
+  // Makes a double click a no-op: the same id returns the message already queued.
+  clientRequestId: z.uuid(),
+});
+export const waSendResponse = z.object({
+  messageId: z.uuid(),
+  status: waMessageStatus,
+  duplicate: z.boolean(),
+});
+
 export const waChatMessage = z
   .object({
     id: z.uuid(),
@@ -95,6 +128,9 @@ export const waChatMessage = z
     ts: iso,
     // R7: the photo state of an `image` message (null for every other type). The bytes come from the media route.
     media: waMediaState.nullish(),
+    // R8: only on messages sent from the CRM.
+    status: waMessageStatus.nullish(),
+    failure: waSendFailure.nullish(),
   })
   .strict();
 
@@ -141,4 +177,8 @@ export type WaNumbersResponse = z.infer<typeof waNumbersResponse>;
 export type WaConnectResponse = z.infer<typeof waConnectResponse>;
 export type WaMediaResponse = z.infer<typeof waMediaResponse>;
 export type WaMediaState = z.infer<typeof waMediaState>;
+export type WaMessageStatus = z.infer<typeof waMessageStatus>;
+export type WaSendFailure = z.infer<typeof waSendFailure>;
+export type WaSendRequest = z.infer<typeof waSendRequest>;
+export type WaSendResponse = z.infer<typeof waSendResponse>;
 export type WaNumberDeleteCounts = z.infer<typeof waNumberDeleteCounts>;

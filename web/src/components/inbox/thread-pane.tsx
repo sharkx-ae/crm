@@ -4,8 +4,9 @@ import { useTranslations } from 'next-intl';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import type { InboxChat, InboxNumber } from '../../contracts/inbox.ts';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
-import { markChatRead } from '../../lib/actions/inbox.ts';
+import { markChatRead, retryWhatsAppMessage } from '../../lib/actions/inbox.ts';
 import { ThreadNumberBanner } from './inbox-banners.tsx';
+import { composerBlock, MessageComposer } from './message-composer.tsx';
 import { MessageList } from './message-list.tsx';
 import { NewMessageAnnouncer } from './new-message-announcer.tsx';
 import { ReadonlyBar } from './readonly-bar.tsx';
@@ -28,6 +29,8 @@ export function ThreadPane({
   headingRef,
   onToggleStar,
   onDelete,
+  canSend = false,
+  onSent,
 }: {
   projectId: string;
   chat: InboxChat;
@@ -42,6 +45,10 @@ export function ThreadPane({
   headingRef?: RefObject<HTMLHeadingElement | null>;
   onToggleStar: (conversationId: string, starred: boolean) => void;
   onDelete?: ((trigger: HTMLElement) => void) | undefined;
+  /** R8: `whatsapp.send` (staff, and a client user on their own project). Without it the read-only bar shows. */
+  canSend?: boolean;
+  /** Called after a send or a retry was accepted: the workspace fetches the thread now. */
+  onSent?: () => void;
 }) {
   const tThread = useTranslations('inbox.thread');
   const [bottomVisible, setBottomVisible] = useState(false);
@@ -92,6 +99,26 @@ export function ThreadPane({
     return () => window.clearTimeout(handle);
   }, [bottomVisible, chat.conversationId, chat.unreadCount, messages, onMarkedRead, projectId]);
 
+  // The window can close while the chat stays open: look again every 30 seconds (the api checks anyway).
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const [retryError, setRetryError] = useState(false);
+  const retry = useCallback(
+    (messageId: string) => {
+      setRetryError(false);
+      void retryWhatsAppMessage({ projectId, messageId })
+        .then((res) => {
+          if (res.ok) onSent?.();
+          else setRetryError(true);
+        })
+        .catch(() => setRetryError(true));
+    },
+    [projectId, onSent],
+  );
+
   const onBottomVisible = useCallback((v: boolean) => setBottomVisible(v), []);
   const onNearBottomChange = useCallback((_near: boolean) => {}, []);
 
@@ -123,9 +150,25 @@ export function ThreadPane({
           onLoadEarlier={onLoadEarlier}
           onBottomVisible={onBottomVisible}
           onNearBottomChange={onNearBottomChange}
+          onRetry={canSend ? retry : undefined}
         />
       )}
-      <ReadonlyBar />
+      {canSend && retryError ? (
+        <p className="flex-none px-4 pb-1 text-label text-role-danger" role="alert">
+          {tThread('retryFailed')}
+        </p>
+      ) : null}
+      {canSend ? (
+        <MessageComposer
+          projectId={projectId}
+          conversationId={chat.conversationId}
+          name={name}
+          block={composerBlock(chat, now)}
+          onSent={() => onSent?.()}
+        />
+      ) : (
+        <ReadonlyBar />
+      )}
     </div>
   );
 }

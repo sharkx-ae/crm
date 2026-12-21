@@ -13,8 +13,8 @@ const sessionOf = (role: Role, stage: 'active' | 'pending_2fa' = 'active') => ({
 });
 
 describe('can()', () => {
-  it('covers the 27 actions', () => {
-    expect(actions).toHaveLength(27);
+  it('covers the 28 actions', () => {
+    expect(actions).toHaveLength(28);
   });
 
   describe.each(actions)('%s', (a) => {
