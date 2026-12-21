@@ -16,7 +16,8 @@ export const leadStatus = z.enum(['new', 'mql', 'sql', 'not_qualified']);
 export const healthState = z.enum(['connected', 'needs_attention', 'broken', 'not_connected']);
 export const mode = z.enum(['live', 'fixture', 'awaiting']);
 export const direction = z.enum(['in', 'out']);
-export const origin = z.enum(['customer', 'app', 'history']);
+// R8: `crm` = a message staff sent from the CRM (outbound).
+export const origin = z.enum(['customer', 'app', 'history', 'crm']);
 export const msgType = z.enum([
   'text',
   'image',

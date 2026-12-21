@@ -19,6 +19,8 @@ export const jobs = {
   'wa.history.sync': z.object({ numberId: z.uuid(), cursor: z.string().optional() }),
   // R7: downloads one WhatsApp photo. `projectId` opens the rows under RLS (as conversion.send).
   'wa.media.fetch': z.object({ messageId: z.uuid(), projectId: z.uuid() }),
+  // R8: sends one queued staff reply (a `pending` crm message row) through Graph.
+  'wa.message.send': z.object({ messageId: z.uuid(), projectId: z.uuid() }),
   // Cron every 5 minutes (worker): re-queues stuck webhook rows and runs the history-sync watchdog (F3b D2).
   'meta.sweep': z.object({}),
   // `projectId` lets the worker open the row under RLS (a row is visible only inside withSystem(projectId)).
