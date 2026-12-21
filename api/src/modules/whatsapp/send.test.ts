@@ -14,14 +14,20 @@ import { putToken } from '../integrations/connect/store.ts';
 import { integrations } from '../integrations/hub/schema.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
 import { projects } from '../projects/schema.ts';
-import { setGraphFetch } from './graph.ts';
+import { GraphError, setGraphFetch } from './graph.ts';
 import { getInboxThread } from './inbox/thread.ts';
 import { processWhatsappPayload } from './process.ts';
 import { recordMessageTx } from './record-message.ts';
 import { waNumbers } from './schema.ts';
 import { retryWhatsAppMessage, sendWhatsAppMessage } from './send.ts';
 import { failureOf, isRetryable } from './send-errors.ts';
-import { deliverMessage } from './send-worker.ts';
+import {
+  closeStuckSend,
+  deliverMessage,
+  mayHaveSent,
+  STUCK_SEND_AFTER_MS,
+  sweepStuckSends,
+} from './send-worker.ts';
 import { applyStatusTx, parseStatuses } from './status.ts';
 
 // R8 S1 on a real database with a faked Graph: the window boundary, who may send, double submit, the worker (sent, permanent
@@ -591,6 +597,115 @@ describe('R8 send: risks closed', () => {
     expect((await rowOf(messageId))?.error_code).toBeNull();
     graphOk('wamid.OUT_AFTER_503');
     expect(await deliverMessage({ messageId, projectId: w.projectId }, 1, deps)).toBe('sent');
+  });
+
+  it('a success status with a body that cannot be read is never resent: failed as unconfirmed', async () => {
+    for (const body of ['{"unexpected":true}', 'not json', '']) {
+      const w = await world();
+      const { messageId } = await send(w);
+      let calls = 0;
+      setGraphFetch(async () => {
+        calls += 1;
+        return new Response(body, { status: 200 });
+      });
+      // first attempt of four: before the fix this was "transient" and the queue sent it again
+      expect(await deliverMessage({ messageId, projectId: w.projectId }, 0, deps)).toBe('failed');
+      expect(await deliverMessage({ messageId, projectId: w.projectId }, 1, deps)).toBe('skipped');
+      expect(calls).toBe(1);
+      expect(await rowOf(messageId)).toMatchObject({ status: 'failed', error_code: 'unconfirmed' });
+    }
+  });
+
+  it('mayHaveSent: only a reply that left and got no refusal counts as maybe sent', () => {
+    const e = (status: number | null, notSent = false) =>
+      new GraphError('unavailable', { status, notSent });
+    expect(mayHaveSent(e(null))).toBe(true); // timeout, network
+    expect(mayHaveSent(e(200))).toBe(true); // accepted, body unreadable
+    expect(mayHaveSent(e(null, true))).toBe(false); // circuit open: never left
+    expect(mayHaveSent(e(503))).toBe(false);
+    expect(mayHaveSent(new GraphError('rejected', { status: 400, code: 131026 }))).toBe(false);
+  });
+
+  it('a worker without Meta settings leaves the row failed with Retry, not pending', async () => {
+    const w = await world();
+    const { messageId } = await send(w);
+    let calls = 0;
+    setGraphFetch(async () => {
+      calls += 1;
+      return new Response('{}', { status: 200 });
+    });
+    expect(
+      await deliverMessage({ messageId, projectId: w.projectId }, 0, { meta: null, ring }),
+    ).toBe('not_configured');
+    expect(calls).toBe(0);
+    expect(await rowOf(messageId)).toMatchObject({ status: 'failed', error_code: 'unavailable' });
+  });
+
+  it('the last attempt breaking outside Meta closes the row (unconfirmed once the call may have gone out)', async () => {
+    const w = await world();
+    const { messageId } = await send(w);
+    // A crash after the call left the marker: the job handler on its last attempt closes the row.
+    await db.query(`update wa_messages set error_code = 'sending' where id = $1`, [messageId]);
+    expect(await closeStuckSend(w.projectId, messageId)).toBe(true);
+    expect(await rowOf(messageId)).toMatchObject({ status: 'failed', error_code: 'unconfirmed' });
+    // not pending any more: a second close does nothing and writes no second audit row
+    expect(await closeStuckSend(w.projectId, messageId)).toBe(false);
+    const audits = await db.query(
+      `select 1 from audit_log where entity_id = $1 and action = 'whatsapp.message_failed'`,
+      [messageId],
+    );
+    expect(audits.rowCount).toBe(1);
+  });
+
+  it('the sweep closes replies whose job was lost, and leaves fresh ones alone', async () => {
+    const w = await world();
+    // `send` stamps status_at = now (the fake clock): lost before the enqueue, never claimed.
+    const lost = (await send(w, 'lost')).messageId;
+    const claimed = (await send(w, 'claimed')).messageId;
+    await db.query(`update wa_messages set error_code = 'sending' where id = $1`, [claimed]);
+    const fresh = (await send(w, 'fresh', randomUUID(), new Date(now.getTime() + 10 * 60_000)))
+      .messageId;
+    const at = new Date(now.getTime() + STUCK_SEND_AFTER_MS + 60_000);
+    expect((await sweepStuckSends({ now: at })).closed).toBeGreaterThanOrEqual(2);
+    expect(await rowOf(lost)).toMatchObject({ status: 'failed', error_code: 'unavailable' });
+    expect(await rowOf(claimed)).toMatchObject({ status: 'failed', error_code: 'unconfirmed' });
+    expect(await rowOf(fresh)).toMatchObject({ status: 'pending' });
+    // Retry works on a swept row
+    await retryWhatsAppMessage(w.staff, w.projectId, lost, { ...noQueue, now: () => now });
+    expect(await rowOf(lost)).toMatchObject({ status: 'pending', error_code: null });
+  });
+
+  it('an echo insert still in flight when the id is stored waits, then merges: one row, sent', async () => {
+    const w = await world();
+    const { messageId } = await send(w, 'racing');
+    // The echo's transaction holds the contact lock and has inserted its row, but has not committed yet.
+    const echo = rawClient();
+    await echo.connect();
+    try {
+      await echo.query('begin');
+      await echo.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [
+        `contact:${w.projectId}:${w.customer}`,
+      ]);
+      await echo.query(
+        `insert into wa_messages (project_id, conversation_id, wa_message_id, direction, origin, type, text, ts)
+         values ($1, $2, 'wamid.OUT_RACE', 'out', 'app', 'text', 'racing', now())`,
+        [w.projectId, w.conversationId],
+      );
+      graphOk('wamid.OUT_RACE');
+      const delivering = deliverMessage({ messageId, projectId: w.projectId }, 0, deps);
+      // give the job time to reach the lock; it must wait, not fail on the unique id
+      await new Promise((r) => setTimeout(r, 300));
+      await echo.query('commit');
+      expect(await delivering).toBe('sent');
+    } finally {
+      await echo.end();
+    }
+    expect(await rowOf(messageId)).toMatchObject({ status: 'sent', wa: 'wamid.OUT_RACE' });
+    const rows = await db.query(
+      `select origin from wa_messages where conversation_id = $1 and direction = 'out'`,
+      [w.conversationId],
+    );
+    expect(rows.rows).toEqual([{ origin: 'crm' }]);
   });
 
   it('sends are rate limited per user (31st in a minute is refused)', async () => {

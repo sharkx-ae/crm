@@ -14,6 +14,15 @@ import { projects } from '../projects/schema.ts';
 import { queueMediaFetch } from './media.ts';
 import { waConversations, waMedia, waMessages, waNumbers, waPendingNames } from './schema.ts';
 
+/**
+ * The per-contact advisory lock every writer of a contact's messages takes (this file, and the R8 send job before it stores
+ * Meta's id, so an echo and the stored id never race on the unique message id). `e164` is the normalised phone.
+ */
+export const lockContact = (tx: Tx, projectId: string, e164: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`contact:${projectId}:${e164}`}, 0))`,
+  );
+
 // recordMessage (CONTRACTS §4, F3b plan §5.5): one WhatsApp message becomes a message row, its conversation, its contact
 // and, for a live customer message with no open lead, a lead: all in the caller's transaction. Idempotent on the
 // WhatsApp message id: the same message arriving again (history, echo, live, in any order) merges into one row.
@@ -180,9 +189,7 @@ export async function recordMessageTx(
   }
 
   // Contact-scoped advisory lock: serializes concurrent messages/ingests/state-sync for this phone without blocking other contacts.
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`contact:${projectId}:${phone.e164}`}, 0))`,
-  );
+  await lockContact(tx, projectId, phone.e164);
 
   // 4. Duplicate fast path: merge, never create a lead, a bell or a feed row.
   const [existing] = await tx
