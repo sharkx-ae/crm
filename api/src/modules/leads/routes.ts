@@ -6,6 +6,7 @@ import {
   addNoteResponse,
   assignLeadRequest,
   assignLeadResponse,
+  deleteLeadRequest,
   leadDetail,
   leadExportRequest,
   leadExportRows,
@@ -16,6 +17,8 @@ import {
   markLeadResponse,
   projectScope,
   saveFormMappingRequest,
+  updateLeadRequest,
+  updateLeadResponse,
 } from '../../contracts/leads.ts';
 import { qualificationResponse, saveQualificationRequest } from '../../contracts/qualification.ts';
 import { AppError } from '../../lib/errors/index.ts';
@@ -23,6 +26,7 @@ import { defineRoute } from '../../lib/http/route.ts';
 import { hit, rateKey, rules } from '../../lib/rate-limit/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { assignLead } from './assign.ts';
+import { deleteLead } from './delete.ts';
 import { getLead } from './detail.ts';
 import { exportLeads } from './export.ts';
 import { saveFormMapping } from './forms.ts';
@@ -30,6 +34,7 @@ import { listLeads } from './list.ts';
 import { addLeadNote, listLeadNotes } from './notes.ts';
 import { getQualification, saveQualification } from './qualification.ts';
 import { markLead } from './status.ts';
+import { updateLead } from './update.ts';
 
 // F4a S2 and F4b. Every route carries projectId (the tenant rule): can() checks the client before anything is read.
 // The service picks the client or staff projection from the session role; routes never choose.
@@ -117,6 +122,38 @@ export const leadRoutes: FastifyPluginAsync = async (app) => {
       audit: 'one',
     },
     async ({ params, body, session }) => assignLead(session, params.id, body),
+  );
+
+  // L7: edit a lead's contact details and campaign (lead.update, staff only). A no-op still writes one audit row.
+  defineRoute(
+    app,
+    {
+      method: 'PATCH',
+      url: '/leads/:id',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      body: updateLeadRequest,
+      action: ({ body }) => ({ action: 'lead.update', projectId: body.projectId }),
+      response: updateLeadResponse,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => updateLead(session, params.id, body),
+  );
+
+  // L7: delete a lead for good (lead.delete, staff only). One audit row; a tombstone keeps it from coming back.
+  defineRoute(
+    app,
+    {
+      method: 'DELETE',
+      url: '/leads/:id',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      query: deleteLeadRequest,
+      action: ({ query }) => ({ action: 'lead.delete', projectId: query.projectId }),
+      response: okResponse,
+      audit: 'one',
+    },
+    async ({ params, query, session }) => deleteLead(session, params.id, query.projectId),
   );
 
   defineRoute(

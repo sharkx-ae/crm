@@ -78,7 +78,7 @@
     "metaLabel": "Meta event for {status}",
     "googleLabel": "Google conversion action ID for {status}",
     "sendLabel": "Send {status}",
-    "hint": "The Google ID is the number of the conversion action in the client’s Google Ads account (type: Import from clicks). Changes apply to leads marked from now on, and to events still waiting.",
+    "hint": "The Google ID is the number of the conversion action in the client project's Google Ads account (type: Import from clicks). Changes apply to leads marked from now on, and to events still waiting.",
     "invalid": "Check the highlighted fields: a Meta event is up to 50 letters or numbers, a Google ID is digits only.",
     "save": "Save",
     "saving": "Saving…",

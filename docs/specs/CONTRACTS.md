@@ -16,6 +16,9 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 - Change 2026-12-03 (additive, F12 Tier 1; tell Alex before pushing): new `automation.ts` — `automationSettings` / `automationSettingsResponse` / `saveAutomationSettingsRequest` are `{ roundRobin: boolean, firstReplyMinutes: int 1-240 }`. Routes `GET|PATCH /projects/:projectId/automation` (`automation.manage`; PATCH audits `automation.settings_saved` with `{ roundRobin, firstReplyMinutes }`, no phone, message or lead name). `emailTemplate` += `no_reply` (client name and a link; no phone, no message body). `automation.timer` payload is `{ projectId, leadId, since: iso, kind: no_reply|unreviewed, ruleId? }`. The built-in alert sends no `ruleId`. Nothing produces this job yet.
 - Change 2026-12-05 (additive, F12 Tier 2; tell Alex before pushing): `notificationKind` += `rule` (staff bell only; not a client kind; migration 0015 `ALTER TYPE`). `knownAuditActions` += `automation.rule_saved` (meta `{ ruleId, enabled, trigger }`, no lead data). `automation.ts` adds `createAutomationRuleRequest`, `patchAutomationRuleRequest`, `automationRule`, `automationRulesResponse`. Triggers: `new_lead` (`conditions.sources`, non-empty unique list), `no_reply` (`conditions.minutes` 1–240), `status_changed` (`conditions.status`), `unreviewed` (`conditions.hours` 1–168). Exactly one action: `assign`, `notify` (bell only), `create_task` (`title`), or `move_stage` (`stageId`). A patch is either `{ enabled }` or the full create body. Routes `GET|POST /projects/:projectId/automation/rules`, `PATCH /projects/:projectId/automation/rules/:ruleId` (`automation.manage`).
 - Change 2026-12-13 (additive, R5): `projects.ts` adds `website` (https origin only, dotted host, no IP or credentials), `createProjectRequest.website?`, `projectDetail.website`, `projectOption.hasFavicon` and `faviconAt`, `updateProjectWebsiteRequest`, `projectFaviconResponse`, `deleteProjectRequest`, `deleteProjectResponse`; action `project.delete` (super admin only); `knownAuditActions` += `project.deleted` (meta `{ name }`). DB: `projects.website`, `favicon` (bytea), `favicon_type`, `favicon_at`. Routes: `PATCH /projects/:id/website` (`project.update`, audit one), `GET /projects/:id/favicon` (`project.read`), `DELETE /projects/:id` (`project.delete`, audit one). Web BFF: `GET /api/projects/[projectId]/favicon`.
+- Change 2026-12-14 (additive, R6): `createProjectRequest.firstUser` is optional. Absent means create the project and invite nobody. The inner shape `{ email, name? }` is unchanged, so every existing caller stays valid. `{}` or a bad email is still `VALIDATION`; only a missing key means no invite.
+- Change 2026-12-15 (additive, L7; tell Alex before pushing): action `lead.delete` (staff); `leads.ts` adds `updateLeadRequest`, `updateLeadResponse`, `deleteLeadRequest`; `knownAuditActions` += `lead.updated, lead.deleted`.
+- Change 2026-12-14 (additive, U1; tell Alex before pushing): new `tour.ts`. `TourState` is `{ tourId, version, status, stepIndex }` with status `in_progress|completed|skipped`. Actions: `tour.manage_own` (every role; the person's own row, so a client needs no project id; a foreign project id is still refused) and `tour.reset` (super admin). Error `tour_unknown` 400. `knownAuditActions` += `tour.reset` (meta `{ tourId }` only). Table `user_tour_state` is not a tenant table (no `project_id`): own-row RLS for `app_user`, full access for `app_system`. Routes: `GET /me/tours`, `PUT /me/tours/:tourId` (audit none), `POST /users/:userId/tours/:tourId/reset` (audit one). Migration 0020 inserts a `skipped` welcome row for every user that already exists, so only accounts created afterwards are offered the tour. Web BFF: `PUT /api/me/tours/[tourId]` (pagehide keepalive, same-origin).
 - Notation: `?` = optional, `uuid`, `iso` = ISO-8601 UTC string, `e164` = `+9715…`.
 
 ## 1 Session and permissions
@@ -29,7 +32,7 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 | Action | Super admin | Manager | Client (own client) |
 |---|---|---|---|
 | project.read, lead.read, lead.mark, lead.export, chat.read, report.read, integration.manage | ✓ | ✓ | ✓ |
-| contact.read, lead.update, lead.assign, chat.note, task.manage, pipeline.manage, automation.manage, conversion.manage, qualification.manage, project.update, clientuser.manage, agency.read | ✓ | ✓ | |
+| contact.read, lead.update, lead.assign, lead.delete, chat.note, task.manage, pipeline.manage, automation.manage, conversion.manage, qualification.manage, project.update, clientuser.manage, agency.read | ✓ | ✓ | |
 | project.create, project.delete, user.manage, audit.read | ✓ | | |
 
 - `lead.mark` = change status MQL/SQL/Not qualified (+ reason); `lead.update` = every other lead edit (stage, details). `chat.note` covers reading and writing internal notes. `integration.manage` = connect, reconnect. `clientuser.manage` = invite/disable client users; `user.manage` = invite/disable managers. `qualification.manage` = MQL/SQL definitions and reasons list (replaces `link.manage`).
@@ -75,6 +78,7 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | qualification_settings | project_id, mql_definition, sql_definition, reasons text[] | B |
 | automation_rules | project_id, trigger, conditions jsonb, actions jsonb, enabled, run_count | B |
 | notifications | user_id, project_id, kind, ref_id, read_at? | B |
+| user_tour_state | user_id + tour_id (unique), version, status, step_index, started_at, finished_at. Not tenant data: no project_id; own-row RLS | B |
 
 ## 4 Function contracts
 - **`ingestLead(input) → { leadId, contactId, created, merged }`** (owner B; called by A adapters inside `withSystem(projectId)`)
@@ -118,7 +122,7 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 - **web BFF** (owner B unless noted): `GET /api/events?since=<cursor>` → `{ cursor, refresh, changes: [{ kind: changeKind, projectId, id }] }` (proxies the api; `refresh` is true when the cursor is older than a pruned gap) · `GET /api/health` (web + api + db) · `GET /api/export/[kind]` (kind: leads; scoped to the caller's role and projects; excludes is_test) · `POST /api/forms/[key]` (always 204; no session) · `GET /api/notifications` (bell poll, 30 s) · `POST /api/projects/[projectId]/csv-imports` (raw CSV text, 5 MiB)
 
 ## 7 Errors
-`AppError(code, status)`: UNAUTHENTICATED 401, FORBIDDEN 403, NOT_FOUND 404, CONFLICT 409, VALIDATION 422, RATE_LIMITED 429, INTEGRATION_ERROR 502, INTERNAL 500. Message keys `errors.<code>` in every locale.
+`AppError(code, status)`: UNAUTHENTICATED 401, FORBIDDEN 403, NOT_FOUND 404, CONFLICT 409, VALIDATION 422, RATE_LIMITED 429, INTEGRATION_ERROR 502, INTERNAL 500, tour_unknown 400. Message keys `errors.<code>` in every locale.
 
 ## 8 Fixtures
 - `tests/fixtures/<platform>/*.json`: recorded webhook/API payloads (Alex). John's UI uses them before integrations land. Hub, website and CSV fixtures under `web/tests/fixtures/hub` and `api/tests/fixtures` that are not labeled as recordings are hand-built.

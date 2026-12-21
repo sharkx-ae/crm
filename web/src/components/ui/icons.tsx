@@ -168,6 +168,8 @@ const ICONS = {
   ),
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  // Three dots stacked: the row "more actions" (kebab) trigger.
+  more: <path d="M12 5h.01M12 12h.01M12 19h.01" />,
   out: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
   edit: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" />,
   trash: (

@@ -11,7 +11,8 @@ import { Phone, UserText } from '../ui/bidi.tsx';
 import { Chip, type ChipTone } from '../ui/chip.tsx';
 import { ClickRow } from '../ui/click-row.tsx';
 import { SortTh, Table, Td, Th } from '../ui/table.tsx';
-import { SourceBadge } from './source-badge.tsx';
+import { LeadActionsMenu } from './lead-actions-menu.tsx';
+import { LeadSource } from './lead-source.tsx';
 
 export const STATUS_TONE: Record<LeadStatus, ChipTone> = {
   new: 'new',
@@ -21,6 +22,12 @@ export const STATUS_TONE: Record<LeadStatus, ChipTone> = {
 };
 
 export type LeadTableRow = ClientLeadRow | StaffLeadRow;
+
+/** What the staff kebab of a row does (L7). The table only draws the menu; the screen owns the form and the dialog. */
+export type RowActions = {
+  onEdit: (row: StaffLeadRow) => void;
+  onDelete: (row: StaffLeadRow) => void;
+};
 
 /** The status as the chip shows it: colour dot and the word, never colour alone. */
 export function StatusChip({ status }: { status: LeadStatus }) {
@@ -42,6 +49,7 @@ export function LeadsTable({
   label,
   sort,
   onSort,
+  rowActions,
 }: {
   rows: readonly LeadTableRow[];
   staff: boolean;
@@ -54,9 +62,10 @@ export function LeadsTable({
   /** The sorted column, and what to do when a header is clicked. Without them the headers are plain text. */
   sort?: Sort<LeadSort>;
   onSort?: (next: Sort<LeadSort>) => void;
+  /** The kebab column (staff only): Edit and Delete. Without it the table has no such column. */
+  rowActions?: RowActions;
 }) {
   const t = useTranslations('leads');
-  const tSource = useTranslations('common.source');
   const format = useProjectFormat();
   const tUi = useTranslations('ui');
 
@@ -88,6 +97,11 @@ export function LeadsTable({
           {staff ? head('owner', t('columns.owner')) : null}
           {head('received', t('columns.received'), true)}
           {renderMark ? <Th>{t('columns.markAs')}</Th> : null}
+          {staff && rowActions ? (
+            <Th className="w-px">
+              <span className="sr-only">{t('columns.actions')}</span>
+            </Th>
+          ) : null}
         </tr>
       </thead>
       <tbody>
@@ -120,7 +134,7 @@ export function LeadsTable({
                 </Link>
               </Td>
               <Td>
-                <SourceBadge source={r.source} label={tSource(r.source)} />
+                <LeadSource source={r.source} answers={r.answers} />
               </Td>
               <Td className="max-w-[28ch] truncate" title={r.campaign ?? undefined}>
                 {r.campaign ? <UserText>{r.campaign}</UserText> : null}
@@ -141,6 +155,17 @@ export function LeadsTable({
               ) : null}
               <Td num>{format.ago(r.createdAt)}</Td>
               {renderMark ? <Td>{renderMark(r)}</Td> : null}
+              {staff && rowActions && 'ownerId' in r ? (
+                // Events from the menu and its dialogs bubble through the React tree: keep them off the row's
+                // "open the lead" click.
+                <Td className="w-px py-1" onClick={(e) => e.stopPropagation()}>
+                  <LeadActionsMenu
+                    name={name}
+                    onEdit={() => rowActions.onEdit(r)}
+                    onDelete={() => rowActions.onDelete(r)}
+                  />
+                </Td>
+              ) : null}
             </ClickRow>
           );
         })}

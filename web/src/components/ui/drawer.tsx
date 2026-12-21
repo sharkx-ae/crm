@@ -14,6 +14,8 @@ export function Drawer({
   title,
   subtitle,
   returnFocusTo,
+  actions,
+  onEscapeKeyDown,
   children,
 }: {
   open: boolean;
@@ -22,6 +24,10 @@ export function Drawer({
   subtitle?: ReactNode;
   /** Where focus goes on close when the opener is gone (a drawer opened from a menu item): the menu's trigger. */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Controls beside the close button (a kebab menu). */
+  actions?: ReactNode;
+  /** Esc closes by default; call `event.preventDefault()` to handle it instead (leave an edit form first). */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   children: ReactNode;
 }) {
   const t = useTranslations('ui');
@@ -34,6 +40,7 @@ export function Drawer({
           aria-describedby={undefined}
           onOpenAutoFocus={() => focusReturn.remember()}
           onCloseAutoFocus={focusReturn.restore}
+          onEscapeKeyDown={onEscapeKeyDown}
           className="fixed inset-y-0 end-0 z-95 flex w-[min(520px,100%)] animate-sx-slide flex-col border-s border-role-line bg-role-panel shadow-sx-md rtl:animate-sx-slide-rtl"
         >
           <header className="flex items-start justify-between gap-3 border-role-line border-b px-4 pt-4 pb-4 rail:px-6 rail:pt-5">
@@ -41,9 +48,12 @@ export function Drawer({
               <Dialog.Title className="mb-0.5 font-heading text-xl">{title}</Dialog.Title>
               {subtitle}
             </div>
-            <Dialog.Close asChild>
-              <IconButton label={t('close')} icon="x" />
-            </Dialog.Close>
+            <div className="flex flex-none items-center gap-1">
+              {actions}
+              <Dialog.Close asChild>
+                <IconButton label={t('close')} icon="x" />
+              </Dialog.Close>
+            </div>
           </header>
           <div className="flex flex-1 flex-col gap-6 overflow-auto p-4 rail:p-6">{children}</div>
         </Dialog.Content>

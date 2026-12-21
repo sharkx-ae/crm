@@ -86,6 +86,7 @@ export function Rail({
           <div key={g.labelKey ?? 'items'} className="mt-3">
             {g.labelKey ? (
               <p
+                data-tour-label
                 className={cx(
                   'mb-1 ps-3 font-label text-label whitespace-nowrap text-role-ink-muted',
                   REVEAL,
@@ -103,10 +104,13 @@ export function Rail({
                     <Link
                       href={`${href}${views[href] ?? ''}`}
                       aria-current={current ? 'page' : undefined}
+                      data-tour={`rail.${item.key}`}
                       className="focus-ring flex h-10 items-center gap-3 rounded-field ps-3 pe-3 font-label whitespace-nowrap text-role-ink no-underline transition-colors duration-150 hover:bg-role-hover aria-[current=page]:bg-role-accent-soft aria-[current=page]:*:[svg]:text-role-accent"
                     >
                       <Icon name={item.icon} className="flex-none" />
-                      <span className={REVEAL}>{t(item.labelKey)}</span>
+                      <span data-tour-label className={REVEAL}>
+                        {t(item.labelKey)}
+                      </span>
                     </Link>
                   </li>
                 );

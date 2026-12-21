@@ -13,16 +13,7 @@ export default async function SettingsLayout({
   const { projectId } = await params;
   return (
     <ScopedMessages
-      modules={[
-        'projects',
-        'team',
-        'auth',
-        'pipeline',
-        'qualification',
-        'automation',
-        'conversion',
-        'leads',
-      ]}
+      modules={['projects', 'team', 'auth', 'pipeline', 'qualification', 'conversion', 'leads']}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4">
         <SettingsTabs projectId={projectId} />

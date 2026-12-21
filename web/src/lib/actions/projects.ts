@@ -16,7 +16,10 @@ import { apiCall } from '../api/client.ts';
 
 // F2b. can() runs here for the UX; the api re-checks everything and writes the audit rows.
 
-/** Super admin: a new client, its default pipeline and the first client user's invite (one api transaction). */
+/**
+ * Super admin: a new project and its default pipeline. The first client user's invite is included only when
+ * one is given.
+ */
 export const createProject = defineAction(
   { input: createProjectRequest, action: 'project.create' },
   async ({ input }) => {

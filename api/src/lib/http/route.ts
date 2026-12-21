@@ -62,19 +62,33 @@ export type RouteSpec<
   /** Overrides Fastify's default body limit for this route only (the CSV upload). */
   bodyLimit?: number;
   /**
-   * Every mutating route declares how many audit rows its handler writes: exactly one ('one'), none ('none'), or a
-   * fixed number when one request is several audited mutations (e.g. create client = project.created + user.invited).
+   * Every mutating route declares how many audit rows its handler writes: exactly one ('one'), none ('none'), a
+   * fixed number when one request is several audited mutations, or `{ counts }` when the total depends on the
+   * input (create a project writes project.created, and user.invited only when a first user is given).
    */
   audit?: AuditDeclaration;
 };
 
-export type AuditDeclaration = 'one' | 'none' | { count: number };
+export type AuditDeclaration = 'one' | 'none' | { count: number } | { counts: number[] };
 
-/** Rows a route promises to write, or null when it promises none. */
-export function expectedAuditRows(audit: AuditDeclaration | undefined): number | null {
+/** One exact total, a set of allowed totals, or null when the route promises none. */
+export function expectedAuditRows(
+  audit: AuditDeclaration | undefined,
+): number | readonly number[] | null {
   if (audit === 'one') return 1;
-  if (audit && typeof audit === 'object') return audit.count;
+  if (audit && typeof audit === 'object') return 'counts' in audit ? audit.counts : audit.count;
   return null;
+}
+
+/** `{ counts }` is a set: at least two different whole numbers, each at least 1. */
+function validAuditCounts(counts: readonly number[]): boolean {
+  if (counts.length < 2) return false;
+  const seen = new Set<number>();
+  for (const n of counts) {
+    if (!Number.isInteger(n) || n < 1 || seen.has(n)) return false;
+    seen.add(n);
+  }
+  return true;
 }
 
 export type RouteContext<
@@ -111,7 +125,7 @@ export const routeSpecs = new Map<string, AnySpec>();
 declare module 'fastify' {
   interface FastifyInstance {
     sessionResolver: SessionResolver;
-    /** True in NODE_ENV=test: audited mutating routes must write exactly one audit row. */
+    /** True in NODE_ENV=test: an audited mutating route must write a total it declared. */
     sharkxAssertAudit: boolean;
   }
   interface FastifyRequest {
@@ -159,15 +173,22 @@ export function defineRoute<
     throw new Error(`${label}: only session routes take an action`);
   }
   if (spec.method !== 'GET' && !spec.audit) {
-    throw new Error(`${label}: a mutating route must declare audit: 'one' | 'none' | { count }`);
-  }
-  if (
-    typeof spec.audit === 'object' &&
-    !(Number.isInteger(spec.audit.count) && spec.audit.count >= 2)
-  ) {
     throw new Error(
-      `${label}: audit { count } must be a whole number of at least 2 (use 'one' or 'none' otherwise)`,
+      `${label}: a mutating route must declare audit: 'one' | 'none' | { count } | { counts }`,
     );
+  }
+  if (typeof spec.audit === 'object') {
+    if ('counts' in spec.audit) {
+      if ('count' in spec.audit || !validAuditCounts(spec.audit.counts)) {
+        throw new Error(
+          `${label}: audit { counts } must be at least two distinct whole numbers, each at least 1`,
+        );
+      }
+    } else if (!(Number.isInteger(spec.audit.count) && spec.audit.count >= 2)) {
+      throw new Error(
+        `${label}: audit { count } must be a whole number of at least 2 (use 'one' or 'none' otherwise)`,
+      );
+    }
   }
   routeSpecs.set(label, spec);
 
@@ -222,12 +243,13 @@ export function defineRoute<
         session: session as RouteContext<A, B, Q, P>['session'],
       });
 
-      // Test mode: a mutating route must have written exactly the audit rows it declared (plan §6.6).
+      // Test mode: a mutating route must have written a total its declaration allows (plan §6.6).
       const want = expectedAuditRows(spec.audit);
-      if (want !== null && req.server.sharkxAssertAudit && getContext().auditCount !== want) {
-        throw new Error(
-          `${label}: expected exactly ${want} audit row(s), got ${getContext().auditCount}`,
-        );
+      const got = getContext().auditCount;
+      const matches = typeof want === 'number' ? got === want : (want?.includes(got) ?? false);
+      if (want !== null && req.server.sharkxAssertAudit && !matches) {
+        const expected = typeof want === 'number' ? `exactly ${want}` : `one of ${want.join(', ')}`;
+        throw new Error(`${label}: expected ${expected} audit row(s), got ${got}`);
       }
       // Parsing the response strips fields the contract does not name.
       return spec.response.parse(out);

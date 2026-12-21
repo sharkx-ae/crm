@@ -6,5 +6,6 @@
   "VALIDATION": "Check the highlighted fields and try again.",
   "RATE_LIMITED": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
   "INTEGRATION_ERROR": "We could not send that email. Try again in a moment.",
-  "INTERNAL": "Something went wrong on our side. Try again."
+  "INTERNAL": "Something went wrong on our side. Try again.",
+  "tour_unknown": "That tour is not available."
 }

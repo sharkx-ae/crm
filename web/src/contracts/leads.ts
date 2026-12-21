@@ -138,6 +138,26 @@ export const markLeadResponse = z.discriminatedUnion('view', [
 export const assignLeadRequest = z.object({ projectId: z.uuid(), ownerId: z.uuid().nullable() });
 export const assignLeadResponse = z.object({ lead: staffLeadRow });
 
+// PATCH /leads/:id (staff only, L7). name, phone and email are the CONTACT's (they change on every lead of that
+// person); campaign is the lead's. null or an empty string clears name, email and campaign. At least one field.
+const editable = (max: number) => z.string().trim().max(max).nullable().optional();
+export const updateLeadRequest = z
+  .object({
+    projectId: z.uuid(),
+    name: editable(120),
+    phone: editable(40),
+    email: editable(254),
+    campaign: editable(200),
+  })
+  .refine((b) => [b.name, b.phone, b.email, b.campaign].some((v) => v !== undefined), {
+    path: ['name'],
+  });
+// `changed` is false when every value already matched what was stored (nothing was written but an audit row).
+export const updateLeadResponse = z.object({ lead: staffLeadRow, changed: z.boolean() });
+
+// DELETE /leads/:id?projectId (staff only, L7). A hard delete; the response is the shared { ok: true }.
+export const deleteLeadRequest = projectScope;
+
 // Per-form field mapping (the connect wizard's "Check the fields" step).
 export const mappingTarget = z.enum(['name', 'phone', 'email', 'custom', 'notes', 'ignore']);
 export const saveFormMappingRequest = z.object({
@@ -211,6 +231,8 @@ export type LeadDetail = z.infer<typeof leadDetail>;
 export type MarkLeadRequest = z.infer<typeof markLeadRequest>;
 export type MarkLeadResponse = z.infer<typeof markLeadResponse>;
 export type AssignLeadRequest = z.infer<typeof assignLeadRequest>;
+export type UpdateLeadRequest = z.infer<typeof updateLeadRequest>;
+export type UpdateLeadResponse = z.infer<typeof updateLeadResponse>;
 export type MappingTarget = z.infer<typeof mappingTarget>;
 export type SaveFormMappingRequest = z.infer<typeof saveFormMappingRequest>;
 export type LeadExportRequest = z.infer<typeof leadExportRequest>;

@@ -108,14 +108,17 @@ export function pairDays(
 /**
  * The query string for `current` with `change` applied, defaults left out. Changing the tab, the search, a filter or
  * the page size starts over at page 1 (unless the change names a page). `lead` (the open drawer) is carried unless
- * `change.lead` is null.
+ * `change.lead` is null. `edit` (the drawer's edit form, L7) is carried with the same lead and dropped when the
+ * change names another lead or none.
  */
 export function leadsSearch(
   current: LeadFilters,
-  change: Partial<LeadFilters> & { lead?: string | null } = {},
+  change: Partial<LeadFilters> & { lead?: string | null; edit?: boolean } = {},
   lead: string | null = null,
+  edit = false,
 ): string {
-  const { lead: nextLead = lead, ...patch } = change;
+  const { lead: nextLead = lead, edit: askedEdit, ...patch } = change;
+  const nextEdit = askedEdit ?? (nextLead === lead ? edit : false);
   const resets = (
     ['tab', 'q', 'source', 'owner', 'from', 'to', 'size', 'sort', 'dir'] as const
   ).some((k) => k in patch && patch[k] !== current[k]);
@@ -139,7 +142,10 @@ export function leadsSearch(
   }
   if (f.page !== DEFAULT_PAGE) p.set('page', String(f.page));
   if (f.size !== DEFAULT_PAGE_SIZE) p.set('size', String(f.size));
-  if (nextLead) p.set('lead', nextLead);
+  if (nextLead) {
+    p.set('lead', nextLead);
+    if (nextEdit) p.set('edit', '1');
+  }
   const s = p.toString();
   return s ? `?${s}` : '';
 }

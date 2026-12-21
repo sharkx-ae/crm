@@ -21,6 +21,7 @@ export * from '../../modules/pipeline/schema.ts';
 export * from '../../modules/projects/schema.ts';
 export * from '../../modules/push/schema.ts';
 export * from '../../modules/tasks/schema.ts';
+export * from '../../modules/tour/schema.ts';
 export * from '../../modules/webhooks/schema.ts';
 export * from '../../modules/whatsapp/schema.ts';
 export * from './enums.ts';

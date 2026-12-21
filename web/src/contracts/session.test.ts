@@ -14,8 +14,8 @@ const sessionOf = (role: Role, stage: 'active' | 'pending_2fa' = 'active') => ({
 });
 
 describe('can()', () => {
-  it('covers the 23 actions', () => {
-    expect(actions).toHaveLength(23);
+  it('covers the 26 actions', () => {
+    expect(actions).toHaveLength(26);
   });
 
   describe.each(actions)('%s', (a) => {
@@ -31,8 +31,9 @@ describe('can()', () => {
         expect(can(sessionOf(r), a, OTHER)).toBe(allowed && r !== 'client');
       });
 
-      it(`${r}: no project → ${allowed && r !== 'client'}`, () => {
-        expect(can(sessionOf(r), a)).toBe(allowed && r !== 'client');
+      it(`${r}: no project → ${allowed && (r !== 'client' || a === 'tour.manage_own')}`, () => {
+        // tour.manage_own is the person's own row, so a client needs no project id.
+        expect(can(sessionOf(r), a)).toBe(allowed && (r !== 'client' || a === 'tour.manage_own'));
       });
 
       it(`${r}: pending_2fa → false`, () => {

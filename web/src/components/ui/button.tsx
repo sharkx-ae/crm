@@ -6,7 +6,7 @@ import { Icon, type IconName } from './icons.tsx';
 // The YAN CRM button (guide p18): radius 14, sentence case. ONE primary per view: the Spectrum gradient with a Deep Void
 // label (white fails the contrast floor on the gradient, R3 D3). Everything else is secondary (1px outline) or ghost. The
 // default is secondary so a forgotten prop never adds a second Spectrum button. `arrow` adds the forward arrow.
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'md' | 'sm';
 
 const BASE =
@@ -15,6 +15,8 @@ const VARIANT: Record<ButtonVariant, string> = {
   primary: 'border-transparent bg-spectrum text-role-on-accent hover:brightness-110',
   secondary: 'border-role-ink/45 bg-transparent text-role-ink hover:bg-role-hover',
   ghost: 'border-transparent bg-transparent text-role-ink hover:bg-role-hover',
+  // Only the confirm button of a dialog that deletes something for good; never the screen's primary.
+  danger: 'border-transparent bg-role-danger text-role-on-accent hover:brightness-110',
 };
 const SIZE: Record<ButtonSize, string> = {
   md: 'h-10 rounded-button px-5 text-body',

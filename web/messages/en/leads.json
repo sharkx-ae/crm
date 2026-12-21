@@ -15,6 +15,7 @@
     }
   },
   "table": "Leads",
+  "viaWebsite": "Website form",
   "unnamed": "Unnamed lead",
   "open": "Open {name}",
   "waitingLine": "{n} of {total} leads waiting for your review",
@@ -46,7 +47,8 @@
     "status": "Status",
     "owner": "Owner",
     "received": "Received",
-    "markAs": "Mark as"
+    "markAs": "Mark as",
+    "actions": "Actions"
   },
   "empty": {
     "noneTitle": "No leads yet",
@@ -114,7 +116,14 @@
     "status_changedReason": "Marked {to} ({reason}) by {actor}",
     "other": "Updated",
     "byClient": "{name} (client)",
-    "bySystem": "the system"
+    "bySystem": "the system",
+    "edited": "Details edited ({fields}) by {actor}",
+    "field": {
+      "name": "name",
+      "phone": "phone",
+      "email": "email",
+      "campaign": "campaign"
+    }
   },
   "export": {
     "button": "Export",
@@ -137,6 +146,46 @@
     "sent": "Sent to the ad platform within 60 seconds.",
     "assigned": "Assigned to {name}.",
     "unassigned": "Unassigned.",
-    "gone": "That lead is no longer available."
+    "gone": "That lead is no longer available.",
+    "deleted": "Lead deleted.",
+    "edited": "Lead updated.",
+    "editedNone": "Nothing changed."
+  },
+  "row": {
+    "actions": "Actions for {name}",
+    "menu": "Lead actions",
+    "edit": "Edit",
+    "delete": "Delete"
+  },
+  "edit": {
+    "button": "Edit",
+    "name": "Name",
+    "phone": "Phone",
+    "email": "Email",
+    "campaign": "Campaign",
+    "save": "Save",
+    "saving": "Saving",
+    "cancel": "Cancel",
+    "sharedHint": "Name, phone and email belong to the contact: they also change on the contact's other leads and chats.",
+    "errors": {
+      "phone_invalid": "Enter a valid phone number. Add the country code if it is not a local number.",
+      "email_invalid": "Enter a valid email address.",
+      "phone_taken": "Another contact already has this number.",
+      "contact_needs_key": "Keep a phone number or an email so this contact can be reached."
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "body": "Your edits to this lead have not been saved.",
+      "keep": "Keep editing",
+      "confirm": "Discard"
+    }
+  },
+  "delete": {
+    "title": "Delete this lead?",
+    "body": "{name} and its notes, tasks and history will be deleted. Conversions already sent to Meta or Google are not recalled. This cannot be undone.",
+    "stays": "The contact and their WhatsApp chat stay.",
+    "cancel": "Cancel",
+    "confirm": "Delete lead",
+    "deleting": "Deleting"
   }
 }

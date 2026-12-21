@@ -48,6 +48,7 @@ import {
 import {
   assignLeadRequest,
   assignLeadResponse,
+  deleteLeadRequest,
   leadDetail,
   leadExportRequest,
   leadExportRows,
@@ -56,6 +57,8 @@ import {
   markLeadRequest,
   markLeadResponse,
   projectScope,
+  updateLeadRequest,
+  updateLeadResponse,
 } from '../../../src/contracts/leads.ts';
 import { stagesResponse } from '../../../src/contracts/pipeline.ts';
 import {
@@ -83,6 +86,12 @@ import {
   tasksResponse,
   updateTaskRequest,
 } from '../../../src/contracts/tasks.ts';
+import {
+  type TourState,
+  tourProgressInput,
+  tourState,
+  tourStatesResponse,
+} from '../../../src/contracts/tour.ts';
 import { FIXTURE, type FixtureLead } from './fixtures.ts';
 
 // Fail loudly at module load if inbox fixtures drift from the contract (invalid UUIDs, etc.).
@@ -108,6 +117,45 @@ const port = Number(process.argv[2] ?? 4200);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type User = (typeof FIXTURE.users)[number];
+// Signed in for the tour specs only. Kept off FIXTURE.users so Team and Client users stay the original lists.
+const TOUR_USERS: User[] = [
+  {
+    userId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+    email: 'tour-staff@example.test',
+    name: 'Tour Staff',
+    role: 'manager',
+    projectIds: [],
+    locale: 'en',
+  },
+  {
+    userId: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+    email: 'tour-client@example.test',
+    name: 'Tour Client',
+    role: 'client',
+    projectIds: [FIXTURE.ids.lumiere],
+    locale: 'en',
+  },
+  {
+    userId: 'c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f',
+    email: 'tour-phone@example.test',
+    name: 'Tour Phone',
+    role: 'manager',
+    projectIds: [],
+    locale: 'en',
+  },
+];
+const findUser = (email: unknown) =>
+  [...FIXTURE.users, ...TOUR_USERS].find((user) => user.email === email);
+/** Existing fixture people are not interrupted. A tour-* account has no row until it saves one. */
+const tourRows = new Map<string, TourState[]>();
+function toursOf(user: User): TourState[] {
+  const stored = tourRows.get(user.userId);
+  if (stored) return stored;
+  if (user.email.startsWith('tour-')) return [];
+  const skipped: TourState[] = [{ tourId: 'welcome', version: 1, status: 'skipped', stepIndex: 0 }];
+  tourRows.set(user.userId, skipped);
+  return skipped;
+}
 const fakeTasks: Task[] = [];
 /** Automation settings per client (F12). Defaults match the project columns. */
 const automations = new Map<string, AutomationSettings>();
@@ -187,8 +235,12 @@ function send(res: ServerResponse, status: number, body: unknown) {
 }
 const ok = <S extends z.ZodType>(res: ServerResponse, schema: S, body: unknown) =>
   send(res, 200, schema.parse(body));
-const fail = (res: ServerResponse, status: number, code: string) =>
-  send(res, status, { error: { code } });
+const fail = (
+  res: ServerResponse,
+  status: number,
+  code: string,
+  details?: Record<string, unknown>,
+) => send(res, status, { error: { code, ...(details ? { details } : {}) } });
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
   let raw = '';
@@ -207,7 +259,7 @@ const server = createServer(async (req, res) => {
 
   if (route === 'POST /auth/login') {
     const body = await readJson(req);
-    const user = FIXTURE.users.find((u) => u.email === body.email);
+    const user = findUser(body.email);
     if (!user || body.password !== FIXTURE.password) return fail(res, 401, 'UNAUTHENTICATED');
     const t = token();
     // A trusted device (ticked at an earlier code step) skips the code, like the real api.
@@ -839,6 +891,65 @@ const server = createServer(async (req, res) => {
     return ok(res, assignLeadResponse, { lead: staffRow(lead) });
   }
 
+  // L7: edit and delete a lead (staff only). The fake keeps the same rules the api states: a phone is a valid number,
+  // a number another lead holds is a conflict, and a deleted lead is gone for good.
+  const edited = /^PATCH \/leads\/([^/]+)$/.exec(route);
+  if (edited) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    if (!UUID.test(edited[1] ?? '')) return fail(res, 422, 'VALIDATION');
+    const parsed = updateLeadRequest.safeParse(await readJson(req));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    const denied = seeProject(parsed.data.projectId);
+    if (denied) return denied;
+    const lead = FIXTURE.leads.find(
+      (l) => l.id === edited[1] && l.projectId === parsed.data.projectId,
+    );
+    if (!lead) return fail(res, 404, 'NOT_FOUND');
+    const { name, phone, email, campaign } = parsed.data;
+    const issue = (path: string, code: string) => ({ issues: [{ path, code }] });
+    let e164: string | null | undefined;
+    if (phone !== undefined) {
+      const digits = (phone ?? '').replace(/[^\d+]/g, '');
+      if (phone && !/^\+\d{8,15}$/.test(digits)) {
+        return fail(res, 422, 'VALIDATION', issue('phone', 'phone_invalid'));
+      }
+      e164 = phone ? digits : null;
+      const taken = FIXTURE.leads.some(
+        (l) => l.id !== lead.id && l.projectId === lead.projectId && l.phone === e164,
+      );
+      if (e164 && taken) return fail(res, 409, 'CONFLICT', issue('phone', 'phone_taken'));
+    }
+    if (email && !email.includes('@')) {
+      return fail(res, 422, 'VALIDATION', issue('email', 'email_invalid'));
+    }
+    if (name !== undefined) lead.name = name || null;
+    if (e164 !== undefined) {
+      lead.phone = e164;
+      lead.phoneDisplay = e164
+        ? `${e164.slice(0, 4)} ${e164.slice(4, 6)} ${e164.slice(6, 9)} ${e164.slice(9)}`
+        : null;
+    }
+    if (email !== undefined) lead.email = email ? email.toLowerCase() : null;
+    if (campaign !== undefined) lead.campaign = campaign || null;
+    return ok(res, updateLeadResponse, { lead: staffRow(lead), changed: true });
+  }
+
+  const removed = /^DELETE \/leads\/([^/]+)$/.exec(route);
+  if (removed) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    if (!UUID.test(removed[1] ?? '')) return fail(res, 422, 'VALIDATION');
+    const parsed = deleteLeadRequest.safeParse(Object.fromEntries(url.searchParams));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    const denied = seeProject(parsed.data.projectId);
+    if (denied) return denied;
+    const at = FIXTURE.leads.findIndex(
+      (l) => l.id === removed[1] && l.projectId === parsed.data.projectId,
+    );
+    if (at === -1) return fail(res, 404, 'NOT_FOUND');
+    FIXTURE.leads.splice(at, 1);
+    return ok(res, okResponse, { ok: true });
+  }
+
   // Tasks (F8b, staff only): an in-memory list. A client user never gets one.
   const ASSIGNEES = [{ id: FIXTURE.ids.rami, name: 'Rami Haddad' }];
   const tasksOf = (projectId: string, leadId?: string) =>
@@ -1081,6 +1192,42 @@ const server = createServer(async (req, res) => {
     return ok(res, markChatReadResponse, {
       readUpTo: typeof body.readUpTo === 'string' ? body.readUpTo : new Date().toISOString(),
     });
+  }
+
+  if (route === 'GET /me/tours') {
+    return ok(res, tourStatesResponse, { tours: toursOf(session.user) });
+  }
+  const putTour = /^PUT \/me\/tours\/([^/]+)$/.exec(route);
+  if (putTour) {
+    const id = putTour[1] ?? '';
+    if (id !== 'welcome') return fail(res, 400, 'tour_unknown');
+    const parsed = tourProgressInput.safeParse(await readJson(req));
+    if (!parsed.success || parsed.data.version !== 1) return fail(res, 422, 'VALIDATION');
+    const max = session.user.role === 'client' ? 7 : session.user.role === 'manager' ? 8 : 9;
+    if (parsed.data.stepIndex >= max) return fail(res, 422, 'VALIDATION');
+    const existing = (tourRows.get(session.user.userId) ?? []).find(
+      (row) => row.tourId === 'welcome',
+    );
+    // A finished tour stays finished. Step 0 in progress is a replay and may overwrite it.
+    if (
+      existing &&
+      existing.version === parsed.data.version &&
+      existing.status !== 'in_progress' &&
+      parsed.data.status === 'in_progress' &&
+      parsed.data.stepIndex !== 0
+    ) {
+      return ok(res, tourState, existing);
+    }
+    const row: TourState = { tourId: 'welcome', ...parsed.data };
+    tourRows.set(session.user.userId, [row]);
+    return ok(res, tourState, row);
+  }
+  const resetTour = /^POST \/users\/([^/]+)\/tours\/([^/]+)\/reset$/.exec(route);
+  if (resetTour) {
+    if (session.user.role !== 'super_admin') return fail(res, 403, 'FORBIDDEN');
+    if ((resetTour[2] ?? '') !== 'welcome') return fail(res, 400, 'tour_unknown');
+    tourRows.set(resetTour[1] ?? '', []);
+    return ok(res, okResponse, { ok: true });
   }
 
   const detail = /^GET \/projects\/([^/]+)$/.exec(route);

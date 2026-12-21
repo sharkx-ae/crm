@@ -200,12 +200,12 @@ test('creating a client gives it the default pipeline', async () => {
   const page = shared;
   await page.getByRole('button', { name: 'Sign out' }).click();
   await signInReal(page, 'e2e-admin@sharkx.test', password as string);
-  await page.getByRole('button', { name: 'Add client' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a client' });
-  await dialog.getByLabel('Client name').fill(clinic);
+  await page.getByRole('button', { name: 'New client project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New client project' });
+  await dialog.getByLabel('Client project name').fill(clinic);
   await dialog.getByLabel('Industry').fill('Clinic');
-  await dialog.getByLabel('Email').fill(`owner-${tag}@example.test`);
-  await dialog.getByRole('button', { name: 'Create client' }).click();
+  await dialog.getByLabel("First client user's email (optional)").fill(`owner-${tag}@example.test`);
+  await dialog.getByRole('button', { name: 'Create project' }).click();
   await expect(page).toHaveURL(/\/overview$/);
   await page.getByRole('link', { name: 'Pipeline' }).click();
   for (const stage of ['New', 'Contacted', 'Qualified', 'Visit booked', 'Won', 'Lost']) {

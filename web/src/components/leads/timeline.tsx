@@ -42,6 +42,18 @@ export function Timeline({ events }: { events: readonly Event[] }) {
         const name = str(e.data.ownerName);
         return name ? t('assigned', { name }) : t('unassigned');
       }
+      case 'edited': {
+        const fields = Array.isArray(e.data.fields)
+          ? e.data.fields.filter(
+              (f): f is keyof typeof EDITED => typeof f === 'string' && f in EDITED,
+            )
+          : [];
+        if (fields.length === 0) return t('other');
+        return t('edited', {
+          fields: fields.map((f) => t(`field.${f}`)).join(', '),
+          actor: actor(e),
+        });
+      }
       case 'stage_changed': {
         const to = str(e.data.toName);
         if (!to) return t('other');
@@ -89,4 +101,5 @@ const SOURCES = {
   whatsapp: 1,
   csv: 1,
 } as const;
+const EDITED = { name: 1, phone: 1, email: 1, campaign: 1 } as const;
 const STATUSES = { new: 1, mql: 1, sql: 1, not_qualified: 1 } as const;

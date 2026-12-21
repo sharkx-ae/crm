@@ -15,7 +15,6 @@ const FEATURES: { key: string; icon: IconName }[] = [
   { key: 'pipeline', icon: 'board' },
   { key: 'client', icon: 'dashboard' },
   { key: 'chats', icon: 'chat' },
-  { key: 'automation', icon: 'flow' },
   { key: 'reports', icon: 'chart' },
   { key: 'feedback', icon: 'target' },
   { key: 'access', icon: 'shieldcheck' },

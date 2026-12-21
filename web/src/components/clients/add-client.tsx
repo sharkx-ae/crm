@@ -16,8 +16,9 @@ import { useErrorToast } from '../ui/use-error-toast.ts';
 
 const FORM_ID = 'add-client-form';
 
-// "Add client" (super admin, F2b S2): the mockup's four fields. The first client user's invite name is derived from
-// the email by the api (decision D3). On success the new client opens on its Overview.
+// New client project (super admin). The first client user's email is optional: empty creates the project only,
+// and a non-empty value must contain "@". The invite name is derived from the email by the api. On success the
+// project opens on its Overview.
 export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const t = useTranslations('projects.create');
   const tCity = useTranslations('projects.city');
@@ -39,17 +40,20 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
 
   const site = form.website.trim();
   const siteInvalid = site !== '' && !websiteShape.safeParse(site).success;
+  const email = form.email.trim();
+  // Whitespace-only counts as none. A non-empty value must contain "@" or the button stays disabled.
+  const emailInvalid = email !== '' && !email.includes('@');
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setTouched(true);
-    if (siteInvalid) return; // a bad website creates nothing
+    if (siteInvalid || emailInvalid) return; // a bad website or email creates nothing
     start(async () => {
       const res = await createProject({
         name: form.name,
         city: form.city,
         industry: form.industry,
-        firstUser: { email: form.email },
+        ...(email ? { firstUser: { email } } : {}),
         ...(site ? { website: site } : {}),
       });
       if (!res.ok) {
@@ -57,12 +61,16 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
         return;
       }
       setOpen(false);
-      toast(t('created', { name: form.name.trim(), email: form.email.trim() }));
+      toast(
+        email
+          ? t('created', { name: form.name.trim(), email })
+          : t('createdOnly', { name: form.name.trim() }),
+      );
       router.push(`/p/${res.data.projectId}/overview`);
     });
   };
 
-  const ready = form.name.trim() && form.industry.trim() && form.email.includes('@');
+  const ready = Boolean(form.name.trim() && form.industry.trim() && form.city) && !emailInvalid;
 
   return (
     <>
@@ -117,7 +125,11 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
               />
             </Field>
           </div>
-          <Field label={t('email')}>
+          <Field
+            label={t('email')}
+            hint={t('emailHint')}
+            {...(emailInvalid ? { error: t('emailInvalid') } : {})}
+          >
             <Input
               type="email"
               inputMode="email"
@@ -126,7 +138,6 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
               onChange={(e) => set('email')(e.target.value)}
               placeholder={t('emailPlaceholder')}
               dir="ltr"
-              required
             />
           </Field>
           <Field

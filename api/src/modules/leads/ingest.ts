@@ -4,6 +4,7 @@ import {
   type IngestLeadResult,
   ingestLeadInput,
 } from '../../contracts/functions.ts';
+import { automationEnabled } from '../../lib/env.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import { emitChange, type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
@@ -16,7 +17,7 @@ import { projects } from '../projects/schema.ts';
 import { nextManager } from './assign.ts';
 import { applyMapping } from './mapping.ts';
 import { normalisePhone } from './phone.ts';
-import { leadEvents, leadForms, leads, notes } from './schema.ts';
+import { deletedLeadKeys, leadEvents, leadForms, leads, notes } from './schema.ts';
 
 // ingestLead (CONTRACTS §4, F4a S1): every source's payload becomes one deduplicated, mapped, assigned lead.
 // One transaction writes the contact, the lead (or the merge event), lead_events, audit_log and change_feed.
@@ -96,6 +97,26 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
       return {
         leadId: existing.id,
         contactId: existing.contactId,
+        created: false,
+        merged: false,
+        afterCommit: nothing,
+      };
+    }
+    // A lead a person deleted (L7) stays deleted: the same submission read again is a replay, not a new lead.
+    const [deleted] = await tx
+      .select({ leadId: deletedLeadKeys.leadId, contactId: deletedLeadKeys.contactId })
+      .from(deletedLeadKeys)
+      .where(
+        and(
+          eq(deletedLeadKeys.projectId, projectId),
+          eq(deletedLeadKeys.source, input.source),
+          eq(deletedLeadKeys.externalId, input.externalId),
+        ),
+      );
+    if (deleted) {
+      return {
+        leadId: deleted.leadId,
+        contactId: deleted.contactId,
         created: false,
         merged: false,
         afterCommit: nothing,
@@ -187,14 +208,18 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
     };
   }
 
-  // 5. New lead: first pipeline stage. Round-robin unless it is a test lead or the client turned it off.
+  // 5. New lead: first pipeline stage. Round-robin unless it is a test lead, the client turned it off,
+  // or automation is off for the product (F12 hidden).
   const [stage] = await tx
     .select({ id: pipelineStages.id })
     .from(pipelineStages)
     .where(eq(pipelineStages.projectId, projectId))
     .orderBy(asc(pipelineStages.position))
     .limit(1);
-  const ownerId = input.isTest || !project.roundRobin ? null : await nextManager(tx, projectId);
+  const ownerId =
+    input.isTest || !project.roundRobin || !automationEnabled()
+      ? null
+      : await nextManager(tx, projectId);
   const receivedAt = new Date(input.receivedAt);
 
   const [lead] = await tx

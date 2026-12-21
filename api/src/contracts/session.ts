@@ -26,6 +26,7 @@ export const actionRoles = {
   'contact.read': STAFF,
   'lead.update': STAFF,
   'lead.assign': STAFF,
+  'lead.delete': STAFF,
   'chat.note': STAFF,
   'task.manage': STAFF,
   'pipeline.manage': STAFF,
@@ -39,6 +40,9 @@ export const actionRoles = {
   'project.delete': SUPER,
   'user.manage': SUPER,
   'audit.read': SUPER,
+  // Own tour progress is not a project. `tour.reset` is the super admin clearing someone else's row.
+  'tour.manage_own': ALL,
+  'tour.reset': SUPER,
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Session = z.infer<typeof session>;
@@ -46,6 +50,9 @@ export type Action = keyof typeof actionRoles;
 
 const actions = Object.keys(actionRoles) as [Action, ...Action[]];
 export const action = z.enum(actions);
+
+// A client's own tour is not inside a project. Passing another project's id still refuses.
+const UNPROJECTED = new Set<Action>(['tour.manage_own']);
 
 // Pure, so web (UX: hide, refuse early) and api (enforcement) run the same table.
 export function can(
@@ -55,6 +62,9 @@ export function can(
 ): boolean {
   if (s.stage === 'pending_2fa') return false;
   if (!(actionRoles[a] as readonly Role[]).includes(s.role)) return false;
-  if (s.role === 'client') return projectId !== undefined && s.projectIds.includes(projectId);
+  if (s.role === 'client') {
+    if (UNPROJECTED.has(a)) return projectId === undefined || s.projectIds.includes(projectId);
+    return projectId !== undefined && s.projectIds.includes(projectId);
+  }
   return true;
 }

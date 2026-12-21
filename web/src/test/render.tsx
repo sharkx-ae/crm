@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { afterEach } from 'vitest';
 import common from '../../messages/en/common.json';
 import shell from '../../messages/en/shell.json';
+import tour from '../../messages/en/tour.json';
 import ui from '../../messages/en/ui.json';
 import { dirOf, type Locale } from '../lib/i18n/routing.ts';
 
@@ -35,7 +36,7 @@ if (typeof window !== 'undefined') {
   })) as typeof window.matchMedia;
 }
 
-export const messages = { common, ui, shell };
+export const messages = { common, ui, shell, tour };
 
 /** Renders with the English catalogs and, for Arabic, `dir="rtl"` on <html> as the real layout sets it. */
 export function renderIntl(

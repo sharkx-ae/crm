@@ -20,6 +20,42 @@
     'fbclid',
   ];
   var started = false;
+  // The tracking values are kept for the visit (this tab only), so a visitor who lands on a page with ?gclid=...
+  // and submits a form on another page still sends them. A page that carries fresh values replaces the kept ones.
+  // Storage can be blocked (private mode, strict settings): then only the current URL counts, as before.
+  var storeKey = 'sharkx_attr';
+
+  function remember() {
+    var params = new URLSearchParams(location.search);
+    var kept = {};
+    var any = false;
+    fields.forEach((name) => {
+      var value = params.get(name);
+      if (value) {
+        kept[name] = value;
+        any = true;
+      }
+    });
+    if (!any) return;
+    try {
+      sessionStorage.setItem(storeKey, JSON.stringify(kept));
+    } catch (e) {}
+  }
+
+  function recall() {
+    var kept = {};
+    var raw;
+    try {
+      raw = JSON.parse(sessionStorage.getItem(storeKey) || '{}');
+    } catch (e) {
+      return kept;
+    }
+    if (!raw || typeof raw !== 'object') return kept;
+    fields.forEach((name) => {
+      if (typeof raw[name] === 'string' && raw[name]) kept[name] = raw[name];
+    });
+    return kept;
+  }
 
   function bind(form) {
     var hp;
@@ -56,9 +92,10 @@
       if (typeof el.value === 'string') data[el.name] = el.value;
     }
     if (hp && hp.value) data.sharkx_hp = hp.value;
+    var kept = recall();
     var params = new URLSearchParams(location.search);
     fields.forEach((name) => {
-      var value = params.get(name);
+      var value = params.get(name) || kept[name];
       if (value) data[name] = value;
     });
     var body = JSON.stringify(data);
@@ -114,6 +151,7 @@
   function start() {
     if (started) return;
     started = true;
+    remember();
     document.addEventListener(
       'submit',
       (event) => {

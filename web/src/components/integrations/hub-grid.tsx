@@ -57,7 +57,7 @@ const COVERS = {
     { mark: 'instagram' as const, label: 'hub.covers.instagram' as const },
   ],
   google: [
-    { mark: 'google' as const, label: 'hub.covers.googleAds' as const },
+    { mark: 'googleAds' as const, label: 'hub.covers.googleAds' as const },
     { mark: 'youtube' as const, label: 'hub.covers.youtube' as const },
   ],
 };
@@ -243,8 +243,8 @@ export function HubGrid({
                       ? t('hub.change')
                       : t('hub.reconnect');
           return (
-            <li key={card.platform} className="flex">
-              <Card className="relative flex w-full flex-col gap-4 overflow-hidden">
+            <li key={card.platform} className="flex min-w-0 w-full">
+              <Card className="relative flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden">
                 {mask ? (
                   <span className="absolute inset-0 z-20 grid place-items-center rounded-card bg-role-panel/60">
                     <span className="font-heading text-section text-role-ink">
@@ -252,43 +252,44 @@ export function HubGrid({
                     </span>
                   </span>
                 ) : null}
-                <div className="flex min-w-0 items-center gap-3" inert={mask ? true : undefined}>
-                  <SourceMark source={card.platform} size={44} />
-                  <div className="min-w-0">
-                    <h2 className="truncate font-heading text-section text-role-ink">
-                      {t(`platform.${card.platform}`)}
-                    </h2>
-                    <p className="text-label text-role-ink-muted">
-                      {card.platform === 'whatsapp' ? t('hub.kind.messaging') : t('hub.kind.leads')}
-                    </p>
+                <div className="flex min-w-0 items-start gap-x-4" inert={mask ? true : undefined}>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <SourceMark source={card.platform} size={44} />
+                    <div className="min-w-0">
+                      <h2 className="truncate font-heading text-section text-role-ink">
+                        {t(`platform.${card.platform}`)}
+                      </h2>
+                      <p className="text-label text-role-ink-muted">
+                        {card.platform === 'whatsapp'
+                          ? t('hub.kind.messaging')
+                          : t('hub.kind.leads')}
+                      </p>
+                    </div>
                   </div>
+                  {card.platform === 'meta' || card.platform === 'google' ? (
+                    <div className="ms-auto flex min-w-0 flex-1 flex-col items-end gap-1 text-end">
+                      <p className="yan-label m-0 text-[11px] text-role-ink-muted">
+                        {t('hub.covers.label')}
+                      </p>
+                      <p className="m-0 flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                        {COVERS[card.platform].map((item, i) => (
+                          <span key={item.mark} className="inline-flex items-center gap-2">
+                            {i > 0 ? (
+                              <span aria-hidden="true" className="text-role-ink-muted">
+                                +
+                              </span>
+                            ) : null}
+                            <SourceMark source={item.mark} />
+                            <span className="text-body text-role-ink">{t(item.label)}</span>
+                          </span>
+                        ))}
+                      </p>
+                      <p className="m-0 text-label text-role-ink-muted">
+                        {t(`hub.covers.${card.platform}`)}
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
-                {card.platform === 'meta' || card.platform === 'google' ? (
-                  <div
-                    className="rounded-btn bg-role-hover px-3 py-2"
-                    inert={mask ? true : undefined}
-                  >
-                    <p className="yan-label m-0 text-[11px] text-role-ink-muted">
-                      {t('hub.covers.label')}
-                    </p>
-                    <p className="m-0 mt-2 flex flex-wrap items-center gap-2">
-                      {COVERS[card.platform].map((item, i) => (
-                        <span key={item.mark} className="inline-flex items-center gap-2">
-                          {i > 0 ? (
-                            <span aria-hidden="true" className="text-role-ink-muted">
-                              +
-                            </span>
-                          ) : null}
-                          <SourceMark source={item.mark} />
-                          <span className="text-body text-role-ink">{t(item.label)}</span>
-                        </span>
-                      ))}
-                    </p>
-                    <p className="m-0 mt-2 text-label text-role-ink-muted">
-                      {t(`hub.covers.${card.platform}`)}
-                    </p>
-                  </div>
-                ) : null}
                 <span
                   className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
                   inert={mask ? true : undefined}
@@ -360,6 +361,7 @@ export function HubGrid({
                   ) : null}
                   <Button
                     data-hub-primary={card.platform}
+                    data-tour={label === t('hub.connect') ? 'integrations.connect' : undefined}
                     variant={red ? 'primary' : 'secondary'}
                     loading={starting === card.platform && !open}
                     disabled={!card.connectEnabled || Boolean(mask) || starting !== null}
