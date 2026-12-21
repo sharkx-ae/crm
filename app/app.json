@@ -4,7 +4,7 @@
     "slug": "yan-crm",
     "version": "0.1.0",
     "scheme": "yancrm",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#07081F",
     "icon": "./assets/icon.png",
@@ -24,9 +24,16 @@
     ],
     "ios": {
       "bundleIdentifier": "ae.sharkx.yancrm",
-      "supportsTablet": false,
+      "supportsTablet": true,
+      "requireFullScreen": false,
       "infoPlist": {
-        "UIRequiresFullScreen": true,
+        "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
         "ITSAppUsesNonExemptEncryption": false
       }
     },

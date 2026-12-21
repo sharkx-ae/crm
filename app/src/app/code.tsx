@@ -72,6 +72,7 @@ export default function Code() {
 
   return (
     <Screen
+      width="form"
       edges={['bottom']}
       footer={
         <>

@@ -1,9 +1,20 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  FlatList,
+  type FlatListProps,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LeadCard } from '../../components/leads/lead-card.tsx';
+import { contentColumn } from '../../components/layout/column.ts';
+import { GridRow } from '../../components/layout/grid-row.tsx';
+import { withSides } from '../../components/layout/screen.tsx';
 import { TabHeader } from '../../components/layout/tab-header.tsx';
+import { LeadCard } from '../../components/leads/lead-card.tsx';
 import { EmptyState } from '../../components/states/empty-state.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
@@ -18,6 +29,9 @@ import { activeFilterCount, hasAnyFilter, useLeadsQuery } from '../../lib/data/l
 import { usePagedList } from '../../lib/data/use-paged-list.ts';
 import { receivedRange } from '../../lib/format/day-range.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { anchorRow } from '../../lib/layout/dialog.ts';
+import { cardColumns, chunk, isWide } from '../../lib/layout/size-class.ts';
+import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
@@ -29,6 +43,8 @@ type Meta = {
   owners: { id: string; name: string }[];
 };
 const TABS = ['all', 'unreviewed', 'mql', 'sql', 'not_qualified'] as const;
+// Module level on purpose: a FlatList does not accept a new viewability config or callback while it is mounted.
+const VIEWABILITY = { itemVisiblePercentThreshold: 10 };
 
 export default function LeadsTab() {
   const project = useProject();
@@ -63,8 +79,8 @@ export default function LeadsTab() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <SafeAreaView edges={['top']} style={styles.page}>
-      <View style={styles.pad}>
+    <SafeAreaView edges={withSides(['top'])} style={styles.page}>
+      <View style={[styles.pad, contentColumn]}>
         <TabHeader title={t('shell.tabs.leads')} />
         {children}
       </View>
@@ -78,6 +94,10 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
   const project = useProject();
   const { filters, set, clear, reportPage } = useLeadsQuery();
   const [search, setSearch] = useState(filters.q);
+  // M9: one card per row on a phone, two from 600 pt; chips wrap instead of scrolling off a wide screen.
+  const { sizeClass } = useSizeClass();
+  const columns = cardColumns(sizeClass);
+  const wide = isWide(sizeClass);
 
   // The search box types freely; the list follows 400 ms after the last key.
   useEffect(() => {
@@ -141,8 +161,46 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
     (row: Row) => router.push({ pathname: '/lead/[id]', params: { id: row.id, projectId } }),
     [router, projectId],
   );
+  const rows = useMemo(() => chunk(state.rows, columns), [state.rows, columns]);
+
+  // The window changed width (rotation, a fold, split-screen) and the grid went from 1 to 2 columns or back: the same
+  // pixel offset would show other leads, so keep the first lead that was on screen at the top.
+  const listRef = useRef<FlatList<Row[]>>(null);
+  const anchorId = useRef<string | null>(null);
+  const onViewable = useRef<NonNullable<FlatListProps<Row[]>['onViewableItemsChanged']>>(
+    ({ viewableItems }) => {
+      const first = viewableItems[0]?.item?.[0]?.id;
+      if (first) anchorId.current = first;
+    },
+  ).current;
+  const lastColumns = useRef(columns);
+  useEffect(() => {
+    if (lastColumns.current === columns) return;
+    lastColumns.current = columns;
+    const index = anchorRow(
+      state.rows.map((r) => r.id),
+      anchorId.current,
+      columns,
+    );
+    if (index === null) return;
+    // Row 0 is the list's own top: show the header too, not just the first card.
+    if (index === 0) listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    else listRef.current?.scrollToIndex({ index, animated: false });
+  }, [columns, state.rows]);
   const filtered = hasAnyFilter(filters);
   const badge = activeFilterCount(filters);
+
+  const tabChips = TABS.map((tab) => {
+    const n = state.extra?.counts[tab];
+    return (
+      <Chip
+        key={tab}
+        label={n === undefined ? t(`leads.tabs.${tab}`) : `${t(`leads.tabs.${tab}`)} ${n}`}
+        selected={filters.tab === tab}
+        onPress={() => set({ tab })}
+      />
+    );
+  });
 
   const header = (
     <View style={styles.headerBox}>
@@ -175,23 +233,17 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
           ) : null}
         </Pressable>
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-      >
-        {TABS.map((tab) => {
-          const n = state.extra?.counts[tab];
-          return (
-            <Chip
-              key={tab}
-              label={n === undefined ? t(`leads.tabs.${tab}`) : `${t(`leads.tabs.${tab}`)} ${n}`}
-              selected={filters.tab === tab}
-              onPress={() => set({ tab })}
-            />
-          );
-        })}
-      </ScrollView>
+      {wide ? (
+        <View style={styles.chipsWrap}>{tabChips}</View>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+        >
+          {tabChips}
+        </ScrollView>
+      )}
     </View>
   );
 
@@ -217,11 +269,23 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
   }
 
   return (
-    <SafeAreaView edges={['top']} style={styles.page}>
+    <SafeAreaView edges={withSides(['top'])} style={styles.page}>
       <FlatList
-        data={state.rows}
-        keyExtractor={(row) => row.id}
-        renderItem={({ item }) => <LeadCard row={item} onPress={open} />}
+        ref={listRef}
+        onViewableItemsChanged={onViewable}
+        viewabilityConfig={VIEWABILITY}
+        onScrollToIndexFailed={({ index, averageItemLength }) =>
+          listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })
+        }
+        data={rows}
+        keyExtractor={(row) => row[0]?.id ?? 'empty'}
+        renderItem={({ item }) => (
+          <GridRow
+            items={item}
+            columns={columns}
+            render={(row) => <LeadCard row={row} onPress={open} />}
+          />
+        )}
         ItemSeparatorComponent={Gap}
         ListHeaderComponent={header}
         ListHeaderComponentStyle={styles.headerGap}
@@ -260,7 +324,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
         removeClippedSubviews
         initialNumToRender={8}
         windowSize={9}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, contentColumn]}
       />
     </SafeAreaView>
   );
@@ -277,6 +341,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   searchRow: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
   chips: { gap: space[2], paddingVertical: space[1] },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingVertical: space[1] },
   filterBtn: {
     width: MIN_TARGET,
     height: MIN_TARGET,

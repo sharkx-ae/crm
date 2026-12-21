@@ -4,13 +4,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import { sheetOptions } from '../components/layout/sheet.tsx';
 import { Screen } from '../components/layout/screen.tsx';
+import { sheetOptionsFor } from '../components/layout/sheet.tsx';
 import { ErrorState } from '../components/states/error-state.tsx';
 import { ToastProvider } from '../components/ui/toast.tsx';
 import { ApiError } from '../lib/api/error.ts';
 import { LeadsQueryProvider } from '../lib/data/leads-query.tsx';
 import { t } from '../lib/i18n/index.ts';
+import { useSizeClass } from '../lib/layout/use-size-class.ts';
 import { useAppShield } from '../lib/privacy/use-app-shield.ts';
 import { ProjectProvider } from '../lib/session/project-context.tsx';
 import { SessionProvider, useSession } from '../lib/session/session-context.tsx';
@@ -67,14 +68,17 @@ const pushedHeader = {
 } as const;
 
 function RootStack() {
+  // M9: a sheet is a bottom sheet on a phone and a centred dialog from 600 pt wide (read from the window, so it follows
+  // rotation, split-screen and a fold).
+  const sheet = sheetOptionsFor(useSizeClass().sizeClass);
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="sign-in" />
       <Stack.Screen name="code" options={{ ...pushedHeader, title: t('auth.code.title') }} />
-      <Stack.Screen name="forgot-password" options={sheetOptions} />
+      <Stack.Screen name="forgot-password" options={sheet} />
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="sign-out" options={sheetOptions} />
+      <Stack.Screen name="sign-out" options={sheet} />
       <Stack.Screen name="more" options={{ ...pushedHeader, title: t('account.title') }} />
       <Stack.Screen
         name="lead/[id]"
@@ -88,16 +92,16 @@ function RootStack() {
         name="task/[id]"
         options={{ ...pushedHeader, title: t('tasks.detail.title') }}
       />
-      <Stack.Screen name="lead-filters" options={sheetOptions} />
-      <Stack.Screen name="lead-mark" options={sheetOptions} />
-      <Stack.Screen name="lead-assign" options={sheetOptions} />
-      <Stack.Screen name="lead-note" options={sheetOptions} />
-      <Stack.Screen name="project-picker" options={sheetOptions} />
+      <Stack.Screen name="lead-filters" options={sheet} />
+      <Stack.Screen name="lead-mark" options={sheet} />
+      <Stack.Screen name="lead-assign" options={sheet} />
+      <Stack.Screen name="lead-note" options={sheet} />
+      <Stack.Screen name="project-picker" options={sheet} />
       <Stack.Screen
         name="states-demo"
         options={{ ...pushedHeader, title: t('account.statesDemo') }}
       />
-      <Stack.Screen name="sheet-demo" options={sheetOptions} />
+      <Stack.Screen name="sheet-demo" options={sheet} />
     </Stack>
   );
 }

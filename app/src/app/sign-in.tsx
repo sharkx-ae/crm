@@ -1,7 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Pressable, type TextInput, View } from 'react-native';
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type TextInput, View } from 'react-native';
 import { YanLogo } from '../components/brand/yan-logo.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { Notice } from '../components/states/notice.tsx';
@@ -65,6 +64,7 @@ export default function SignIn() {
 
   return (
     <Screen
+      width="form"
       edges={['top', 'bottom']}
       footer={
         <>

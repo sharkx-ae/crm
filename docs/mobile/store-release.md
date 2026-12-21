@@ -4,7 +4,7 @@ Status: drafts for SHARKX to review. Nothing has been submitted. The legal wordi
 
 ## Identity
 - Name: **YAN CRM** (store name needs a trademark check). Subtitle / short description: *Your leads and chats, on the go.* (the tagline "One is more." is never shown beside a benefit line)
-- Publisher: SHARKX L.L.C FZ. Bundle id `ae.sharkx.yancrm` (placeholder: confirm before the first store build). Category: Business. Age rating: 4+. Phone only (no tablet layout).
+- Publisher: SHARKX L.L.C FZ. Bundle id `ae.sharkx.yancrm` (placeholder: confirm before the first store build). Category: Business. Age rating: 4+. Phones and tablets (M9: `supportsTablet: true`, one adaptive layout, content at most 640 pt wide; iPhone portrait only, iPad all four orientations, Android rotates). The App Store therefore needs iPad screenshots, and Google Play tablet screenshots are advised.
 - Support and privacy policy: `https://<web>/privacy` (the portal's page, opened from More). Support address: SHARKX to supply.
 
 ## Description (draft)
@@ -12,6 +12,7 @@ YAN CRM is the app for SHARKX clients and SHARKX staff. See your new leads the m
 
 ## Screenshots (390 x 844, 6.7 and 6.1 inch; 360 x 800 for Android)
 Sign-in · Overview · Leads · Lead detail · Mark lead sheet · Inbox · Chat. Dark theme, sample data only.
+Also for the iPad listing (required now that the app runs on iPad): the same screens at 2048 x 2732 (13-inch iPad). Optional for Play: 7- and 10-inch tablet shots. Not made yet: they need an iPad simulator or device.
 
 ## Privacy answers
 | Question | Answer |

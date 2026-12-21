@@ -4,10 +4,12 @@ import { type Edge, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-ar
 import { keyboardPadding } from '../../lib/a11y/keyboard-padding.ts';
 import { useKeyboardHeight } from '../../lib/a11y/use-keyboard-height.ts';
 import { colors, space } from '../../theme/theme.ts';
+import { contentColumn, formColumn } from './column.ts';
 
 // The container of every screen: safe areas (notch, island, home indicator, Android edge-to-edge), the page colour,
 // keyboard avoidance for forms, pull to refresh, and a slot pinned to the bottom for the screen's one primary action
-// (thumb zone, above the keyboard).
+// (thumb zone, above the keyboard). M9: content sits in a centred column (640 pt, or 420 for a form) so a tablet never
+// shows a stretched phone layout, and the left and right edges are always safe (landscape notch, fold, cutout).
 export function Screen({
   children,
   footer,
@@ -16,6 +18,7 @@ export function Screen({
   onRefresh,
   refreshing = false,
   padded = true,
+  width = 'content',
 }: {
   children: ReactNode;
   /** The bottom-fixed action bar: full width, above the keyboard. */
@@ -25,13 +28,16 @@ export function Screen({
   onRefresh?: () => void;
   refreshing?: boolean;
   padded?: boolean;
+  /** 'form' is the narrow column of sign-in and the emailed code. */
+  width?: 'content' | 'form';
 }) {
+  const column = width === 'form' ? formColumn : contentColumn;
   // The keyboard lifts the footer (and shrinks the scrolling body) on both platforms, edge-to-edge or not.
   const insets = useSafeAreaInsets();
   const pad = keyboardPadding(useKeyboardHeight(), edges.includes('bottom') ? insets.bottom : 0);
   const body = scroll ? (
     <ScrollView
-      contentContainerStyle={[styles.content, padded && styles.padded]}
+      contentContainerStyle={[styles.content, column, padded && styles.padded]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       refreshControl={
@@ -49,22 +55,30 @@ export function Screen({
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.content, padded && styles.padded]}>{children}</View>
+    <View style={[styles.content, column, padded && styles.padded]}>{children}</View>
   );
   return (
-    <SafeAreaView edges={edges} style={styles.page}>
+    <SafeAreaView edges={withSides(edges)} style={styles.page}>
       <View style={[styles.flex, { paddingBottom: pad }]}>
         <View style={styles.flex}>{body}</View>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer ? (
+          <View style={styles.footerBar}>
+            <View style={[styles.footer, column]}>{footer}</View>
+          </View>
+        ) : null}
       </View>
     </SafeAreaView>
   );
 }
+
+/** The sides are always safe: a phone in landscape, a foldable, a display cutout. */
+export const withSides = (edges: Edge[]): Edge[] => [...new Set<Edge>([...edges, 'left', 'right'])];
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.page },
   flex: { flex: 1 },
   content: { flexGrow: 1, gap: space[4] },
   padded: { paddingHorizontal: space[4], paddingBottom: space[6] },
+  footerBar: { alignItems: 'center' },
   footer: { paddingHorizontal: space[4], paddingVertical: space[3], gap: space[2] },
 });

@@ -7,6 +7,8 @@ import { colors, space } from '../../theme/theme.ts';
 import { EmptyState } from '../states/empty-state.tsx';
 import { ErrorState } from '../states/error-state.tsx';
 import { LoadingState } from '../states/loading-state.tsx';
+import { contentColumn } from './column.ts';
+import { withSides } from './screen.tsx';
 import { TabHeader } from './tab-header.tsx';
 
 type Ready = { projectId: string; timeZone: string };
@@ -27,8 +29,8 @@ export function ProjectGate({
     return <>{children({ projectId: project.project.id, timeZone: project.project.timezone })}</>;
   }
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.page }}>
-      <View style={{ paddingHorizontal: space[4], gap: space[4] }}>
+    <SafeAreaView edges={withSides(['top'])} style={{ flex: 1, backgroundColor: colors.page }}>
+      <View style={[contentColumn, { paddingHorizontal: space[4], gap: space[4] }]}>
         <TabHeader title={title} />
         {project.status === 'error' ? (
           <ErrorState error={project.error} onRetry={project.reload} />

@@ -2,11 +2,12 @@ import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Sparkline } from '../../components/charts/sparkline.tsx';
-import { LeadCard } from '../../components/leads/lead-card.tsx';
+import { GridRow } from '../../components/layout/grid-row.tsx';
 import { ProjectChip } from '../../components/layout/project-chip.tsx';
 import { ProjectGate } from '../../components/layout/project-screen.tsx';
 import { Screen } from '../../components/layout/screen.tsx';
 import { TabHeader } from '../../components/layout/tab-header.tsx';
+import { LeadCard } from '../../components/leads/lead-card.tsx';
 import { EmptyState } from '../../components/states/empty-state.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
@@ -16,6 +17,8 @@ import { Text } from '../../components/ui/text.tsx';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { overviewTiles } from '../../lib/format/overview-tiles.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { cardColumns, chunk, kpiColumns } from '../../lib/layout/size-class.ts';
+import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { space } from '../../theme/theme.ts';
 
@@ -38,6 +41,10 @@ function OverviewBody({ projectId }: { projectId: string }) {
     setRefreshing(false);
   }, [data.refresh]);
 
+  const { sizeClass } = useSizeClass();
+  const tileColumns = kpiColumns(sizeClass);
+  const cardCols = cardColumns(sizeClass);
+
   const ready = data.status === 'ready' ? data.data : null;
   const values = ready?.perDay.map((d) => d.count) ?? [];
   const total = values.reduce((a, b) => a + b, 0);
@@ -59,7 +66,7 @@ function OverviewBody({ projectId }: { projectId: string }) {
         <>
           <View style={styles.grid}>
             {overviewTiles(ready).map((tile) => (
-              <KpiTile key={tile.key} label={tile.label} value={tile.value} />
+              <KpiTile key={tile.key} label={tile.label} value={tile.value} columns={tileColumns} />
             ))}
           </View>
           <Card style={styles.chart}>
@@ -74,13 +81,19 @@ function OverviewBody({ projectId }: { projectId: string }) {
           {ready.view === 'client' && ready.waiting.length > 0 ? (
             <View style={styles.waiting}>
               <Text variant="section">{t('overview.waitingTitle')}</Text>
-              {ready.waiting.slice(0, 5).map((row) => (
-                <LeadCard
-                  key={row.id}
-                  row={row}
-                  onPress={() =>
-                    router.push({ pathname: '/lead/[id]', params: { id: row.id, projectId } })
-                  }
+              {chunk(ready.waiting.slice(0, 5), cardCols).map((rowItems) => (
+                <GridRow
+                  key={rowItems[0]?.id}
+                  items={rowItems}
+                  columns={cardCols}
+                  render={(row) => (
+                    <LeadCard
+                      row={row}
+                      onPress={() =>
+                        router.push({ pathname: '/lead/[id]', params: { id: row.id, projectId } })
+                      }
+                    />
+                  )}
                 />
               ))}
             </View>

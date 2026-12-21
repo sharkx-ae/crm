@@ -3,8 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChatRow } from '../../components/inbox/chat-row.tsx';
+import { contentColumn } from '../../components/layout/column.ts';
 import { ProjectChip } from '../../components/layout/project-chip.tsx';
 import { ProjectGate } from '../../components/layout/project-screen.tsx';
+import { withSides } from '../../components/layout/screen.tsx';
 import { TabHeader } from '../../components/layout/tab-header.tsx';
 import { EmptyState } from '../../components/states/empty-state.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
@@ -105,7 +107,7 @@ function InboxList({ projectId }: { projectId: string }) {
   }
 
   return (
-    <SafeAreaView edges={['top']} style={styles.page}>
+    <SafeAreaView edges={withSides(['top'])} style={styles.page}>
       <FlatList
         data={state.rows}
         keyExtractor={(row) => row.id}
@@ -139,7 +141,7 @@ function InboxList({ projectId }: { projectId: string }) {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         removeClippedSubviews
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, contentColumn]}
       />
     </SafeAreaView>
   );

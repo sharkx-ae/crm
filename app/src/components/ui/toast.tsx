@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DIALOG_MAX_WIDTH } from '../../lib/layout/size-class.ts';
 import { colors, radius, space } from '../../theme/theme.ts';
 import { Icon } from './icon.tsx';
 import { Text } from './text.tsx';
@@ -31,7 +32,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       {children}
       {text ? (
-        <View pointerEvents="none" style={[styles.host, { top: insets.top + space[2] }]}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.host,
+            { top: insets.top + space[2], paddingStart: insets.left, paddingEnd: insets.right },
+          ]}
+        >
           <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.toast}>
             <Icon name="check" size={20} />
             <View style={styles.dot} />
@@ -46,8 +53,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export const useToast = () => useContext(Ctx);
 
 const styles = StyleSheet.create({
-  host: { position: 'absolute', start: space[4], end: space[4], zIndex: 100 },
+  // M9: centred and no wider than a dialog, so on a tablet it is a toast, not a banner across the screen.
+  host: { position: 'absolute', start: space[4], end: space[4], zIndex: 100, alignItems: 'center' },
   toast: {
+    width: '100%',
+    maxWidth: DIALOG_MAX_WIDTH,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[3],

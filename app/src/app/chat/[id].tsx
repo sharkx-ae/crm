@@ -4,6 +4,8 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chatName } from '../../components/inbox/chat-row.tsx';
 import { MessageBubble } from '../../components/inbox/message-bubble.tsx';
+import { contentColumn } from '../../components/layout/column.ts';
+import { withSides } from '../../components/layout/screen.tsx';
 import { EmptyState } from '../../components/states/empty-state.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
@@ -52,14 +54,14 @@ function ChatScreen() {
 
   const title = state.extra ? chatName(state.extra) : t('inbox.thread.title');
   return (
-    <SafeAreaView edges={['bottom']} style={styles.page}>
+    <SafeAreaView edges={withSides(['bottom'])} style={styles.page}>
       <Stack.Screen options={{ title }} />
       {state.status === 'loading' ? (
-        <View style={styles.pad}>
+        <View style={[styles.pad, contentColumn]}>
           <LoadingState rows={3} />
         </View>
       ) : state.status === 'error' ? (
-        <View style={styles.pad}>
+        <View style={[styles.pad, contentColumn]}>
           <ErrorState error={state.error} onRetry={list.retry} />
         </View>
       ) : (
@@ -91,14 +93,16 @@ function ChatScreen() {
           }
           onEndReached={list.loadMore}
           onEndReachedThreshold={0.4}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, contentColumn]}
         />
       )}
-      <View style={styles.note}>
-        <Icon name="info" size={20} color={colors.inkMuted} />
-        <Text tone="muted" style={styles.noteText}>
-          {t('inbox.thread.readOnly')}
-        </Text>
+      <View style={styles.noteBar}>
+        <View style={[styles.note, contentColumn]}>
+          <Icon name="info" size={20} color={colors.inkMuted} />
+          <Text tone="muted" style={styles.noteText}>
+            {t('inbox.thread.readOnly')}
+          </Text>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -120,14 +124,8 @@ const styles = StyleSheet.create({
   content: { padding: space[4] },
   flip: { transform: [{ scaleY: -1 }] },
   earlier: { paddingVertical: space[4] },
-  note: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    padding: space[4],
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-    backgroundColor: colors.panel,
-  },
+  // The bar spans the window; its content sits in the same column as the messages above.
+  noteBar: { borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.panel },
+  note: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] },
   noteText: { flex: 1 },
 });
