@@ -45,6 +45,41 @@
     "region": "Conversation with {name}",
     "readOnly": "Read only. Reply in the WhatsApp Business app.",
     "sentFromApp": "Sent from the WhatsApp Business app",
+    "sentFromCrm": "Sent from YAN CRM",
+    "composer": {
+      "label": "Reply to {name}",
+      "placeholder": "Write a reply",
+      "send": "Send",
+      "sending": "Sending",
+      "counter": "{n} of {max}",
+      "windowClosed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
+      "numberNotConnected": "This number is not connected, so replies cannot be sent. Reconnect it in Connections.",
+      "error": {
+        "window_closed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
+        "number_not_connected": "This number is not connected. Reconnect it in Connections.",
+        "generic": "The message was not sent. Try again."
+      }
+    },
+    "status": {
+      "pending": "Sending",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "failed": "Not sent"
+    },
+    "failure": {
+      "window_closed": "More than 24 hours since their last message.",
+      "not_on_whatsapp": "This number is not on WhatsApp or cannot receive messages.",
+      "rate_limit": "WhatsApp is limiting messages right now.",
+      "quality_limit": "WhatsApp stopped this message to protect the number's quality.",
+      "number_not_connected": "The number is not connected.",
+      "payment": "WhatsApp needs a payment method on this account.",
+      "unavailable": "WhatsApp did not answer.",
+      "unconfirmed": "Not confirmed. Check the chat on the phone before sending again.",
+      "unknown": "The message could not be sent."
+    },
+    "retry": "Retry",
+    "retryFailed": "Could not retry. Try again.",
     "newMessages": "{n} new messages"
   },
   "type": {

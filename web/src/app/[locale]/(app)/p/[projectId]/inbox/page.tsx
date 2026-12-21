@@ -40,6 +40,7 @@ export default async function InboxPage({
       <InboxWorkspace
         projectId={projectId}
         canDeleteChat={can(me, 'contact.delete', projectId)}
+        canSend={can(me, 'whatsapp.send', projectId)}
         url={threadMissing ? { ...url, conversationId: null } : url}
         summary={summary}
         chats={chats}

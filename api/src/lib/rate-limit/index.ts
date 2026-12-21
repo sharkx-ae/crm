@@ -34,6 +34,8 @@ export const rules = {
   inboxSearch: { limit: 30, windowSec: 60 },
   /** Mark a chat read. Key: the user. */
   inboxRead: { limit: 120, windowSec: 60 },
+  /** R8: WhatsApp replies and retries. Key: the user. A person types far slower than this; it stops a runaway loop. */
+  waSend: { limit: 30, windowSec: 60 },
   /** Internal lead notes (staff write). Key: the user. */
   leadNote: { limit: 30, windowSec: 60 },
   /** User invites (F15e-09 / R1-09): per actor and per target email. */

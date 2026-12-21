@@ -18,6 +18,7 @@ export const CLIENT_ACCESS = {
   wa_messages: 'read',
   wa_media: 'read',
   wa_pending_names: 'none',
+  wa_orphan_statuses: 'none',
   deleted_lead_keys: 'none',
   wa_conversation_reads: 'write',
   wa_conversation_stars: 'write',

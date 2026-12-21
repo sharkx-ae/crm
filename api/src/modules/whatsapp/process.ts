@@ -7,6 +7,7 @@ import type { ObjectContext, ObjectResult } from '../webhooks/dispatch.ts';
 import { applyHealthTransitions, mapAccountEvent } from './health.ts';
 import { processHistoryChange } from './history.ts';
 import { queueMediaFetch } from './media.ts';
+import { applyStatusTx, parseStatuses } from './status.ts';
 import {
   type Counts,
   type NormalizedMessage,
@@ -185,6 +186,16 @@ export async function processWhatsappPayload(
           break;
         }
         if (change.field === 'messages') {
+          // R8: delivery receipts of messages staff sent from the CRM (forward only, other rows untouched).
+          for (const st of parseStatuses(change.value)) {
+            const changed = await withSystem(number.projectId, (tx) =>
+              applyStatusTx(tx, number.projectId, st),
+            );
+            if (changed) {
+              projectIds.add(number.projectId);
+              bump('statuses_applied');
+            }
+          }
           await messages(number, parseMessagesChange(change.value, ctx), 'messages', 'customer');
         } else if (change.field === 'smb_message_echoes') {
           await messages(number, parseEchoesChange(change.value, ctx), 'echoes', 'app');

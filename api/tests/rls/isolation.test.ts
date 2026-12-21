@@ -280,6 +280,11 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
         name: 'Remembered',
       })
       .onConflictDoNothing(),
+  wa_orphan_statuses: (tx, p) =>
+    tx
+      .insert(s.waOrphanStatuses)
+      .values({ projectId: p.projectId, waMessageId: `wamid.ORPHAN_${randomUUID()}`, status: 'read' })
+      .onConflictDoNothing(),
   wa_conversation_reads: (tx, p) =>
     tx
       .insert(s.waConversationReads)
@@ -397,7 +402,7 @@ async function check(actor: Actor, t: Table, op: Op, tg: Target): Promise<void> 
   else expect(n, label).toBe(0);
 }
 
-describe('role × table × operation matrix (the 25 registered tables)', () => {
+describe('role × table × operation matrix (the 26 registered tables)', () => {
   const tables = Object.keys(CLIENT_ACCESS) as Table[];
   describe.each(actorNames)('%s', (name) => {
     it.each(tables)('%s', async (t) => {

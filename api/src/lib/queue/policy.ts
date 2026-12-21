@@ -3,6 +3,9 @@ import type { JobName } from '../../contracts/jobs.ts';
 // Retry policy of every queue in CONTRACTS §5 (plan §6.7). Shared by the producer (lib/queue, which makes sure the
 // queue exists before the first send) and the worker registry. Times are seconds. With `retryBackoff` the delay grows
 // roughly as retryDelay * 2^retryCount with jitter.
+/** Retries after the first attempt of `wa.message.send`; the handler knows it is on the last one. */
+export const MAX_SEND_RETRIES = 3;
+
 export type QueuePolicy = {
   retryLimit: number;
   retryDelay?: number;
@@ -20,6 +23,13 @@ export const queuePolicies: Record<JobName, QueuePolicy> = {
   // F3b sweep: re-queues stuck webhook rows and runs the history-sync watchdog. The worker schedules it once it has a handler.
   // R7: one photo download. A few spaced retries for 429/5xx and a slow Meta; then the row is `failed` and the label stays.
   'wa.media.fetch': { retryLimit: 3, retryDelay: 30, retryBackoff: true, expireInSeconds: 300 },
+  // R8: one staff reply. Retries only for Meta trouble; the row is `failed` (with Retry in the UI) after the last one.
+  'wa.message.send': {
+    retryLimit: MAX_SEND_RETRIES,
+    retryDelay: 15,
+    retryBackoff: true,
+    expireInSeconds: 120,
+  },
   'meta.sweep': { retryLimit: 0, cron: '*/5 * * * *' },
   'conversion.send': { retryLimit: 8, retryDelay: 10, retryBackoff: true },
   'conversion.sweep': { retryLimit: 0, cron: '* * * * *' },

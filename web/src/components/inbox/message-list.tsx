@@ -17,6 +17,7 @@ export function MessageList({
   onLoadEarlier,
   onBottomVisible,
   onNearBottomChange,
+  onRetry,
 }: {
   messages: readonly WaChatMessage[];
   contactName: string;
@@ -27,6 +28,8 @@ export function MessageList({
   onBottomVisible: (visible: boolean) => void;
   /** Whether the scroll position is stuck to the bottom (for live append). */
   onNearBottomChange: (near: boolean) => void;
+  /** R8: retry a failed staff reply; absent for client users. */
+  onRetry?: ((messageId: string) => void) | undefined;
 }) {
   const t = useTranslations('inbox.thread');
   const { timezone } = useProject();
@@ -130,7 +133,7 @@ export function MessageList({
           <div key={group.dayKey} className="flex flex-col gap-2">
             <DaySeparator sampleTs={group.sampleTs} />
             {group.messages.map((m) => (
-              <MessageBubble key={m.id} message={m} />
+              <MessageBubble key={m.id} message={m} onRetry={onRetry} />
             ))}
           </div>
         ))}

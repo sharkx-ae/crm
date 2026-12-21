@@ -646,6 +646,26 @@ describe('client of A, every route', () => {
       'DELETE',
       `/projects/${w.b.projectId}/inbox/chats/${chatB.conversationId}`,
     );
+
+    // R8: a client user may send on their own project (the service tests cover it), never on another's: the same hidden 404
+    // as an unknown id. Own-project cases use an unknown conversation so nothing is queued.
+    const sendBody = { text: 'hello', clientRequestId: '66666666-6666-4666-8666-666666666666' };
+    const sendKey = 'POST /projects/:projectId/whatsapp/conversations/:conversationId/messages';
+    const retryKey = 'POST /projects/:projectId/whatsapp/messages/:messageId/retry';
+    await expectHidden(
+      sendKey,
+      'POST',
+      `/projects/${w.a.projectId}/whatsapp/conversations/${UNKNOWN}/messages`,
+      sendBody,
+    );
+    await expectHidden(
+      sendKey,
+      'POST',
+      `/projects/${w.b.projectId}/whatsapp/conversations/${chatB.conversationId}/messages`,
+      sendBody,
+    );
+    await expectHidden(retryKey, 'POST', `/projects/${w.a.projectId}/whatsapp/messages/${UNKNOWN}/retry`);
+    await expectHidden(retryKey, 'POST', `/projects/${w.b.projectId}/whatsapp/messages/${UNKNOWN}/retry`);
   });
 
   it('POST /forms/:key is outside the client matrix', async () => {

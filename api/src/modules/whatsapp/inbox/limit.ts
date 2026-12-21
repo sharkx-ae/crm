@@ -7,7 +7,7 @@ import { withSystem } from '../../../lib/tenant/index.ts';
 export async function charge(
   userId: string,
   rule: Rule,
-  kind: 'inbox-poll' | 'inbox-page' | 'inbox-search' | 'inbox-read',
+  kind: 'inbox-poll' | 'inbox-page' | 'inbox-search' | 'inbox-read' | 'wa-send',
 ): Promise<void> {
   try {
     const result = await withSystem(null, (tx) => hit(tx, rateKey(kind, userId), rule));
