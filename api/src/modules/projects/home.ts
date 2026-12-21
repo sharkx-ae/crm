@@ -33,6 +33,9 @@ type Row = {
   favicon_at: Date | string | null;
   new_today: number;
   unreplied: number;
+  leads_7d: number;
+  leads_28d: number;
+  leads_all: number;
   integrations: { platform: string; status: HealthState }[] | null;
 };
 
@@ -50,6 +53,15 @@ export async function projectsHome(
             and l.created_at >= (date_trunc('day', ${now}::timestamptz at time zone p.timezone) at time zone p.timezone)
             and l.created_at < ((date_trunc('day', ${now}::timestamptz at time zone p.timezone) + interval '1 day') at time zone p.timezone)
         ) as new_today,
+        (select count(*)::int from leads l
+          where l.project_id = p.id and not l.is_test
+            and l.created_at >= ((date_trunc('day', ${now}::timestamptz at time zone p.timezone) - interval '6 days') at time zone p.timezone)
+        ) as leads_7d,
+        (select count(*)::int from leads l
+          where l.project_id = p.id and not l.is_test
+            and l.created_at >= ((date_trunc('day', ${now}::timestamptz at time zone p.timezone) - interval '27 days') at time zone p.timezone)
+        ) as leads_28d,
+        (select count(*)::int from leads l where l.project_id = p.id and not l.is_test) as leads_all,
         (select count(*)::int from wa_conversations c
           where c.project_id = p.id
             and c.last_inbound_at is not null
@@ -100,6 +112,9 @@ function toHomeRow(r: Row, overdue: number): ProjectHomeRow {
     newToday: Number(r.new_today),
     unreplied: Number(r.unreplied),
     overdue,
+    leads7d: Number(r.leads_7d),
+    leads28d: Number(r.leads_28d),
+    leadsAll: Number(r.leads_all),
     integrations: DOT_ORDER.map((platform) => ({
       platform,
       status: byPlatform.get(platform) ?? 'not_connected',

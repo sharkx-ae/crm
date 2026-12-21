@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { ContactProfile } from '../../contracts/contacts.ts';
 import { ltrIsolate } from '../../lib/bidi.ts';
 import { cx } from '../../lib/cx.ts';
@@ -10,7 +10,9 @@ import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { StatusChip } from '../leads/leads-table.tsx';
 import { useProject } from '../shell/project-context.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
+import { Button } from '../ui/button.tsx';
 import { Drawer } from '../ui/drawer.tsx';
+import { DeleteContactModal } from './delete-contact-modal.tsx';
 
 function Section({
   title,
@@ -54,10 +56,13 @@ export function ContactDrawer({
   profile,
   projectId,
   onClose,
+  onDeleted,
 }: {
   profile: ContactProfile;
   projectId: string;
   onClose: () => void;
+  /** The contact is gone: leave the profile and refresh the list. */
+  onDeleted: () => void;
 }) {
   const t = useTranslations('contacts');
   const tStatus = useTranslations('common.status');
@@ -66,6 +71,7 @@ export function ContactDrawer({
   const project = useProject();
   const { contact } = profile;
   const name = contact.name ?? contact.phoneDisplay ?? t('unnamed');
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <Drawer
@@ -170,6 +176,19 @@ export function ContactDrawer({
           </ul>
         )}
       </Section>
+      <Section title={t('drawer.danger')}>
+        <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
+          {t('drawer.delete')}
+        </Button>
+      </Section>
+      <DeleteContactModal
+        open={confirming}
+        name={name}
+        contactId={contact.id}
+        projectId={projectId}
+        onClose={() => setConfirming(false)}
+        onDeleted={onDeleted}
+      />
     </Drawer>
   );
 }

@@ -21,11 +21,14 @@ export function InviteUser(
 ) {
   const t = useTranslations('team.inviteForm');
   const tUi = useTranslations('ui');
+  const tClient = useTranslations('team.clientUsers');
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [touched, setTouched] = useState(false);
+  const emailBad = touched && email.trim() !== '' && !/^\S+@\S+\.\S+$/.test(email.trim());
   const showError = useErrorToast();
   const [pending, start] = useTransition();
   const formId = `invite-${props.kind}`;
@@ -45,6 +48,7 @@ export function InviteUser(
       setOpen(false);
       setName('');
       setEmail('');
+      setTouched(false);
       toast(t('sent', { email: email.trim() }));
       router.refresh();
     });
@@ -81,7 +85,11 @@ export function InviteUser(
           <Field label={t('name')}>
             <Input value={name} onChange={(e) => setName(e.target.value)} required />
           </Field>
-          <Field label={t('email')} hint={t('help')}>
+          <Field
+            label={t('email')}
+            hint={t('help')}
+            error={emailBad ? tClient('emailError') : undefined}
+          >
             <Input
               type="email"
               inputMode="email"
@@ -89,6 +97,7 @@ export function InviteUser(
               dir="ltr"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => setTouched(true)}
               required
             />
           </Field>

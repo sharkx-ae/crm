@@ -65,6 +65,10 @@ export const projectHomeRow = projectOption.extend({
   newToday: z.number().int().nonnegative(),
   unreplied: z.number().int().nonnegative(),
   overdue: z.number().int().nonnegative(),
+  /** Non-test leads in the client's last 7 / 28 calendar days (today included, the client's own time zone) and ever. */
+  leads7d: z.number().int().nonnegative(),
+  leads28d: z.number().int().nonnegative(),
+  leadsAll: z.number().int().nonnegative(),
   integrations: z.array(z.object({ platform: source, status: healthState })),
 });
 export const projectsHomeResponse = z.object({

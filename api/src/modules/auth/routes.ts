@@ -33,7 +33,14 @@ import {
   updateMe,
   verifyCode,
 } from './service.ts';
-import { acceptInvite, inspectInvite, inviteUser, listUsers, setUserStatus } from './users.ts';
+import {
+  acceptInvite,
+  deleteManager,
+  inspectInvite,
+  inviteUser,
+  listUsers,
+  setUserStatus,
+} from './users.ts';
 
 // POST bodies with nothing to say still send `{}`; accepting a missing body too keeps curl and tests simple.
 const emptyBody = z.object({}).default({});
@@ -241,5 +248,20 @@ export const authRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env
       audit: 'one',
     },
     async ({ params, body, session }) => setUserStatus(session, params.id, body.status),
+  );
+
+  // Delete a manager for good (user.manage, super admin only).
+  defineRoute(
+    app,
+    {
+      method: 'DELETE',
+      url: '/users/:id',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      action: () => ({ action: 'user.manage' }),
+      response: okResponse,
+      audit: 'one',
+    },
+    async ({ params, session }) => deleteManager(session, params.id),
   );
 };

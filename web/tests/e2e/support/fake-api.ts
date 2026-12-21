@@ -60,7 +60,11 @@ import {
   updateLeadRequest,
   updateLeadResponse,
 } from '../../../src/contracts/leads.ts';
-import { stagesResponse } from '../../../src/contracts/pipeline.ts';
+import {
+  boardResponse,
+  moveLeadStageResponse,
+  stagesResponse,
+} from '../../../src/contracts/pipeline.ts';
 import {
   createProjectRequest,
   createProjectResponse,
@@ -176,6 +180,29 @@ const stagesOf = (projectId: string) => {
   stageLists.set(projectId, created);
   return created;
 };
+
+/** The stubbed pipeline board (R11): two stages and one lead that a test can move. */
+const BOARD_STAGES = [
+  { id: '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a01', name: 'New', position: 1 },
+  { id: '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a02', name: 'Visit', position: 2 },
+] as const;
+const boardCards = new Map<
+  string,
+  { id: string; name: string; campaign: null; status: 'new'; ownerName: null }[]
+>([
+  [
+    BOARD_STAGES[0].id,
+    [
+      {
+        id: '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b01',
+        name: 'Layla',
+        campaign: null,
+        status: 'new',
+        ownerName: null,
+      },
+    ],
+  ],
+]);
 
 /** Lead qualification per client: saved by the settings screen, read by the lead drawer and the mark check. */
 const DEFAULT_QUALIFICATION: QualificationSettings = {
@@ -510,6 +537,42 @@ const server = createServer(async (req, res) => {
     if (!FIXTURE.projects.some((x) => x.id === projectId)) return fail(res, 404, 'NOT_FOUND');
     return ok(res, stagesResponse, { stages: stagesOf(projectId) });
   }
+  // Pipeline board (R11): two stages, one lead, and a stage move that always succeeds. Staff only.
+  const boardRoute = /^GET \/projects\/([^/]+)\/pipeline$/.exec(route);
+  if (boardRoute) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    if (!FIXTURE.projects.some((x) => x.id === boardRoute[1])) return fail(res, 404, 'NOT_FOUND');
+    const [first, second] = BOARD_STAGES;
+    const at = (stage: { id: string; name: string; position: number }) =>
+      boardCards.get(stage.id) ?? [];
+    return ok(res, boardResponse, {
+      columns: [first, second].map((stage) => ({
+        stage,
+        total: at(stage).length,
+        cards: at(stage),
+      })),
+    });
+  }
+  const boardMove = /^POST \/projects\/([^/]+)\/leads\/([^/]+)\/stage$/.exec(route);
+  if (boardMove) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    const body = (await readJson(req)) as { stageId?: string };
+    const stageId = body.stageId ?? '';
+    for (const [key, cards] of boardCards) {
+      const found = cards.find((c) => c.id === boardMove[2]);
+      if (!found) continue;
+      boardCards.set(
+        key,
+        cards.filter((c) => c !== found),
+      );
+      boardCards.set(stageId, [found, ...(boardCards.get(stageId) ?? [])]);
+    }
+    return ok(res, moveLeadStageResponse, {
+      leadId: boardMove[2] ?? '',
+      stageId,
+      changed: true,
+    });
+  }
   // Settings → Automation rules (F12, staff). A saved rule stays at run count 0 in the stub.
   const rulesListRoute = /^(GET|POST) \/projects\/([^/]+)\/automation\/rules$/.exec(route);
   const rulePatchRoute = /^PATCH \/projects\/([^/]+)\/automation\/rules\/([^/]+)$/.exec(route);
@@ -732,6 +795,8 @@ const server = createServer(async (req, res) => {
       new: Math.max(row.leads - row.mql - row.sql, 0),
       notQualified: 0,
       mqlRate: row.leads ? row.mql / row.leads : 0,
+      medianReplyMin: null,
+      previousLeads: Math.round(row.leads * 0.8),
     });
     const bySource = base.bySource.map(fill);
     const total = (key: 'leads' | 'mql' | 'sql' | 'new') =>
@@ -742,7 +807,30 @@ const server = createServer(async (req, res) => {
       range: parsed.data.range,
       custom: false,
       bySource,
-      byCampaign: base.byCampaign.map(fill),
+      byCampaign: base.byCampaign.map((c) =>
+        fill({
+          ...c,
+          campaignName: c.campaign && !/^\d+$/.test(c.campaign) ? c.campaign : null,
+          campaignId: c.campaign && /^\d+$/.test(c.campaign) ? c.campaign : null,
+        }),
+      ),
+      byStatus: [{ status: 'new' as const, ...fill({ leads: leadsTotal, mql: 0, sql: 0 }) }],
+      // Owner rows are per-manager data: staff only.
+      ...(session.user.role === 'client'
+        ? {}
+        : {
+            byOwner: [
+              { ownerId: null, ownerName: null, ...fill({ leads: leadsTotal, mql: 0, sql: 0 }) },
+            ],
+          }),
+      byWeekday: [0, 0, 0, leadsTotal, 0, 0, 0],
+      response: {
+        medianMin: null,
+        p90Min: null,
+        replied: 0,
+        buckets: { fast: 0, quick: 0, slow: 0, late: 0 },
+      },
+      previousPerDay: [Math.round(leadsTotal * 0.8)],
       totals: {
         leads: leadsTotal,
         new: total('new'),
@@ -752,7 +840,7 @@ const server = createServer(async (req, res) => {
         mqlRate: leadsTotal ? total('mql') / leadsTotal : null,
         sqlRate: leadsTotal ? total('sql') / leadsTotal : null,
       },
-      previous: { leads: Math.round(leadsTotal * 0.8), mql: 0, sql: 0 },
+      previous: { leads: Math.round(leadsTotal * 0.8), mql: 0, sql: 0, notQualified: 0 },
       perDay: [{ date: base.to, count: leadsTotal }],
       byHour: Array.from({ length: 24 }, (_, h) => (h === 10 ? leadsTotal : 0)),
       campaigns: base.byCampaign.flatMap((c) => (c.campaign ? [c.campaign] : [])),

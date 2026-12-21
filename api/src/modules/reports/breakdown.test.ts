@@ -22,6 +22,7 @@ import { setEmailTransport } from '../../lib/email/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { getBreakdown } from './breakdown.ts';
+import { getOverview } from './overview.ts';
 
 // F13b step 2. Counts are worked out here from buildSeed, not from the SQL and not from expected.json.
 // expected.json is only the Overview cross-check for the 30-day source totals and the two rates.
@@ -411,7 +412,9 @@ describe('reports breakdown edges', () => {
     const all = await getBreakdown(staff, id, 7, NOW);
     expect(all.totals).toMatchObject({ leads: 3, new: 1, mql: 1, sql: 1, notQualified: 0 });
     expect(all.totals.sqlRate).toBeCloseTo(1 / 3);
-    expect(all.previous).toEqual({ leads: 1, mql: 0, sql: 1 });
+    expect(all.previous).toEqual({ leads: 1, mql: 0, sql: 1, notQualified: 0 });
+    expect(all.previousPerDay).toHaveLength(7);
+    expect(all.previousPerDay.reduce((a, b) => a + b, 0)).toBe(1);
     expect(all.perDay).toHaveLength(7);
     expect(all.perDay.find((d) => d.date === '2026-11-20')?.count).toBe(2);
     expect(all.byHour[10]).toBe(2);
@@ -489,5 +492,99 @@ describe('reports breakdown edges', () => {
       expect(res.body, key).not.toContain(`"${key}"`);
     }
     expect(reportsBreakdown.parse(res.json()).byCampaign[0]?.campaign).toBe('Shown');
+  });
+});
+
+describe('reports breakdown (R14)', () => {
+  it('names campaigns, keeps an id out of the name, and counts weekdays and statuses', async () => {
+    const id = await newClient('Asia/Dubai');
+    const mon = new Date('2026-11-16T08:00:00.000Z'); // Monday
+    const wed = new Date('2026-11-18T08:00:00.000Z'); // Wednesday
+    await addLead(id, { at: mon, campaign: 'Spring', status: 'sql' });
+    await addLead(id, { at: wed, campaign: '23915047812', source: 'google', status: 'mql' });
+    await addLead(id, { at: wed, campaign: '23915047812', source: 'google' });
+
+    const got = await getBreakdown(staff, id, 15, NOW);
+    expect(got.byWeekday).toEqual([1, 0, 2, 0, 0, 0, 0]);
+    const named = got.byCampaign.find((c) => c.campaign === 'Spring');
+    expect(named).toMatchObject({ campaignName: 'Spring', campaignId: null });
+    const ided = got.byCampaign.find((c) => c.campaign === '23915047812');
+    expect(ided).toMatchObject({ campaignName: null, campaignId: '23915047812', leads: 2 });
+    expect(got.byStatus.map((r) => [r.status, r.leads])).toEqual([
+      ['new', 1],
+      ['mql', 1],
+      ['sql', 1],
+    ]);
+  });
+
+  it('an empty window has zero buckets, null medians and no division by zero', async () => {
+    const id = await newClient('Asia/Dubai');
+    const got = await getBreakdown(staff, id, 7, NOW);
+    expect(got.byWeekday).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(got.response).toEqual({
+      medianMin: null,
+      p90Min: null,
+      replied: 0,
+      buckets: { fast: 0, quick: 0, slow: 0, late: 0 },
+    });
+    expect(got.previous).toEqual({ leads: 0, mql: 0, sql: 0, notQualified: 0 });
+    expect(got.previousPerDay).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(got.byStatus).toEqual([]);
+    expect(got.byOwner).toEqual([]);
+  });
+
+  it('carries the previous period per row, so a zero previous period is a number, not a ratio', async () => {
+    const id = await newClient('Asia/Dubai');
+    await addLead(id, {
+      at: new Date('2026-11-24T08:00:00.000Z'),
+      campaign: 'Now',
+      source: 'meta',
+    });
+    await addLead(id, {
+      at: new Date('2026-11-24T09:00:00.000Z'),
+      campaign: 'Now',
+      source: 'meta',
+    });
+    await addLead(id, {
+      at: new Date('2026-11-16T09:00:00.000Z'),
+      campaign: 'Now',
+      source: 'meta',
+    });
+    const got = await getBreakdown(staff, id, 7, NOW);
+    expect(got.bySource).toMatchObject([{ source: 'meta', leads: 2, previousLeads: 1 }]);
+    expect(got.byCampaign).toMatchObject([{ campaign: 'Now', leads: 2, previousLeads: 1 }]);
+    const quiet = await getBreakdown(staff, id, 7, NOW, { source: 'tiktok' });
+    expect(quiet.previous.leads).toBe(0);
+  });
+
+  it('the median first reply matches the Overview, and the buckets add up to the replied leads', async () => {
+    for (const key of ['lum', 'fal']) {
+      const got = await getBreakdown(staff, project[key] as string, 30, NOW);
+      const overview = await getOverview(staff, project[key] as string, NOW);
+      expect(got.response.medianMin, key).toBe(overview.kpis.medianFirstReplyMin);
+      const { fast, quick, slow, late } = got.response.buckets;
+      expect(fast + quick + slow + late, key).toBe(got.response.replied);
+      expect(
+        got.byWeekday.reduce((a, b) => a + b, 0),
+        key,
+      ).toBe(got.totals.leads);
+      expect(
+        got.byStatus.reduce((n, r) => n + r.leads, 0),
+        key,
+      ).toBe(got.totals.leads);
+    }
+  });
+
+  it('only staff get the owner rows; the client body has none', async () => {
+    const id = await newClient('Asia/Dubai');
+    await addLead(id, { at: new Date('2026-11-24T08:00:00.000Z'), campaign: 'Owner test' });
+    const staffView = await getBreakdown(staff, id, 7, NOW);
+    expect(staffView.byOwner).toEqual([
+      expect.objectContaining({ ownerId: null, ownerName: null, leads: 1 }),
+    ]);
+    const user = await seedUser({ role: 'client', projectId: id });
+    const clientView = await getBreakdown(session(user.id, 'client', [id]), id, 7, NOW);
+    expect('byOwner' in clientView).toBe(false);
+    expect(JSON.stringify(clientView)).not.toContain('ownerName');
   });
 });

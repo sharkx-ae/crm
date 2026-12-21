@@ -2,13 +2,14 @@ import type {
   InboxChat,
   InboxChatsPage,
   InboxSummary,
+  InboxTab,
   InboxThreadPage,
 } from '../../contracts/inbox.ts';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import type { InboxPollResponse } from './poll-schema.ts';
 
 /** Stable key for the list filter (tab + number chip + search). Polls for another key are ignored. */
-export function inboxViewKey(tab: 'all' | 'unread', numberId: string | null, q: string): string {
+export function inboxViewKey(tab: InboxTab, numberId: string | null, q: string): string {
   return `${tab}|${numberId ?? ''}|${q}`;
 }
 
@@ -16,7 +17,7 @@ export type InboxState = {
   servedAt: string | null;
   summary: InboxSummary | null;
   chats: InboxChat[];
-  tab: 'all' | 'unread';
+  tab: InboxTab;
   numberId: string | null;
   q: string;
   openId: string | null;
@@ -46,9 +47,11 @@ export type InboxEvent =
   | { type: 'older-chats'; page: InboxChatsPage }
   | { type: 'older-messages'; page: InboxThreadPage }
   | { type: 'read'; conversationId: string }
+  | { type: 'star'; conversationId: string; starred: boolean }
+  | { type: 'removed'; conversationId: string }
   | {
       type: 'view';
-      tab?: 'all' | 'unread';
+      tab?: InboxTab;
       numberId?: string | null;
       q?: string;
       openId?: string | null;
@@ -134,6 +137,31 @@ export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
     };
   }
 
+  // R9: the star flips at once; the Starred tab drops an unstarred chat unless it is the one open.
+  if (event.type === 'star') {
+    const dropped =
+      state.tab === 'starred' && !event.starred && event.conversationId !== state.openId;
+    return {
+      ...state,
+      chats: state.chats
+        .map((c) =>
+          c.conversationId === event.conversationId ? { ...c, starred: event.starred } : c,
+        )
+        .filter((c) => !(dropped && c.conversationId === event.conversationId)),
+    };
+  }
+
+  // R9: a deleted chat leaves the list and, if it was open, the thread.
+  if (event.type === 'removed') {
+    const gone = state.chats.find((c) => c.conversationId === event.conversationId);
+    return {
+      ...state,
+      summary: applyRead(state.summary, gone),
+      chats: state.chats.filter((c) => c.conversationId !== event.conversationId),
+      ...(state.openId === event.conversationId ? { openId: null, messages: [] } : {}),
+    };
+  }
+
   if (event.type === 'older-chats') {
     const ids = new Set(state.chats.map((c) => c.conversationId));
     const extra = event.page.chats.filter((c) => !ids.has(c.conversationId));
@@ -150,7 +178,7 @@ export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
   // A poll/response for a previous tab/chip/search must not overwrite the current view.
   if (event.forView !== undefined && event.forView !== state.viewKey) return state;
   if (state.servedAt && payload.servedAt < state.servedAt) return state;
-  const sticky = state.tab === 'unread' ? state.openId : null;
+  const sticky = state.tab === 'unread' || state.tab === 'starred' ? state.openId : null;
   const chats = payload.chats
     ? mergeChats(state.listLoading ? [] : state.chats, payload.chats.chats, sticky)
     : state.chats;

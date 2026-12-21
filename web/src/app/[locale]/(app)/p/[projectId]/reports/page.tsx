@@ -7,6 +7,7 @@ import {
 } from '../../../../../../components/reports/report-filters.tsx';
 import { ReportsScreen } from '../../../../../../components/reports/reports-screen.tsx';
 import { reportsQuery } from '../../../../../../contracts/reports.ts';
+import { clientSlug } from '../../../../../../lib/csv.ts';
 import { getProject } from '../../../../../../lib/data/projects.ts';
 import { getBreakdown } from '../../../../../../lib/data/reports.ts';
 import { createFormat } from '../../../../../../lib/i18n/format.ts';
@@ -65,12 +66,23 @@ export default async function ReportsPage({
   ]);
   if (!project) notFound();
   const format = createFormat({ locale: locale as Locale, timeZone: project.timezone });
+  // The CSV route reads the same address filters; the saved PDF is named after the client and the dates shown.
+  const csv = new URLSearchParams({
+    projectId,
+    range: String(tab === 'custom' ? 30 : RANGE_DAYS[tab]),
+  });
+  for (const [key, value] of Object.entries(narrow)) if (value) csv.set(key, value);
   return (
     <ScopedMessages modules={['reports', 'leads']}>
       <ReportsScreen
         data={data}
         projectId={projectId}
         format={format}
+        client={project.name}
+        timeZone={project.timezone}
+        filter={{ source: narrow.source, status: narrow.status, campaign: narrow.campaign }}
+        csvQuery={csv.toString()}
+        fileName={`${clientSlug(project.name)}-report-${data.from}-${data.to}`}
         filters={<ReportFilters tab={tab} campaigns={data.campaigns} />}
       />
     </ScopedMessages>

@@ -1,6 +1,7 @@
 import type { RecordMessageInput } from '../../contracts/functions.ts';
 import { AppError, reportError } from '../../lib/errors/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
+import { queueMediaFetch } from './media.ts';
 import type { Counts, NormalizedMessage, ParsedHistory } from './payload.ts';
 import {
   mergeExistingMessageTx,
@@ -45,6 +46,7 @@ const toInput = (number: RoutedNumber, m: NormalizedMessage): RecordMessageInput
   type: m.type,
   text: m.text ?? undefined,
   origin: 'history',
+  ...(m.media ? { media: m.media } : {}),
 });
 
 /** A late chunk starts a sync that never began or was marked missed; every other state stays. */
@@ -60,12 +62,20 @@ export async function processHistoryChange(
   const bump = (key: string, n = 1): void => {
     if (n > 0) result.counts[key] = (result.counts[key] ?? 0) + n;
   };
+  // R7: photo rows stored by a history write; queued once its transaction has committed (the sweep covers a lost job).
+  let photos: string[] = [];
   const tally = (out: RecordOutcome): void => {
+    if (out.mediaMessageId) photos.push(out.mediaMessageId);
     if (out.collision) bump('collision');
     else if (out.inserted) bump('history_messages_new');
     else bump('history_messages_duplicate');
   };
   const { projectId, numberId } = number;
+  const queuePhotos = async (): Promise<void> => {
+    const ids = photos;
+    photos = [];
+    for (const id of ids) await queueMediaFetch(projectId, id);
+  };
 
   for (const entry of parsed.entries) {
     // An error entry: the business declined to share history, or something Meta did not explain.
@@ -97,7 +107,11 @@ export async function processHistoryChange(
     for (const thread of entry.threads) {
       try {
         await withSystem(projectId, async (tx) => {
-          for (const m of thread.messages) tally(await deps.record(tx, toInput(number, m), {}));
+          for (const m of thread.messages) {
+            // Which Meta kinds are stored as "other" (names only): shows what the "Unsupported message" rows are.
+            if (m.otherKind) bump(`history_other_${m.otherKind}`);
+            tally(await deps.record(tx, toInput(number, m), {}));
+          }
           await setSyncState(tx, projectId, numberId, {
             to: startIfIdle,
             pct: entry.progress,
@@ -112,6 +126,7 @@ export async function processHistoryChange(
         }
         throw err;
       }
+      await queuePhotos();
       bump('history_threads');
       result.projectId = projectId;
       await deps.heartbeat();
@@ -133,7 +148,10 @@ export async function processHistoryChange(
   for (const m of parsed.loose) {
     try {
       await withSystem(projectId, async (tx) => {
-        tally(await deps.record(tx, toInput(number, m), {}));
+        const out = await deps.record(tx, toInput(number, m), {});
+        tally(out);
+        // Did the media follow-up find its placeholder (same wamid) or arrive as a new message? Counts for the logs.
+        bump(out.inserted ? 'history_followup_unmatched' : 'history_followup_merged');
         await setSyncState(tx, projectId, numberId, { to: startIfIdle, chunk: true });
       });
     } catch (err) {
@@ -143,6 +161,7 @@ export async function processHistoryChange(
       }
       throw err;
     }
+    await queuePhotos();
     result.projectId = projectId;
     await deps.heartbeat();
   }
@@ -156,11 +175,15 @@ export async function processHistoryChange(
         origin: 'history',
         type: u.type,
         text: u.text,
+        ...(u.media ? { media: u.media } : {}),
       });
-      if (merged) await setSyncState(tx, projectId, numberId, { to: startIfIdle, chunk: true });
+      if (merged.merged) {
+        await setSyncState(tx, projectId, numberId, { to: startIfIdle, chunk: true });
+      }
       return merged;
     });
-    if (!hit) {
+    if (hit.mediaMessageId) await queueMediaFetch(projectId, hit.mediaMessageId);
+    if (!hit.merged) {
       result.skipped++;
       continue;
     }

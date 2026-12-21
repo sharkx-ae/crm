@@ -6,13 +6,13 @@ import type { ConversionMappingRow } from '../../contracts/conversion.ts';
 import { saveConversionMapping } from '../../lib/actions/conversion.ts';
 import { isGoogleConversionActionId, isMetaEventName } from '../../lib/constants.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
-import { Button } from '../ui/button.tsx';
-import { Card } from '../ui/card.tsx';
 import { Input } from '../ui/input.tsx';
 import { Switch } from '../ui/switch.tsx';
-import { Table, Td, Th } from '../ui/table.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
+import { SaveBar, SettingsHeader } from './settings-shell.tsx';
+
+const FORM_ID = 'conversion-mapping-form';
 
 type Draft = { metaEvent: string; googleEvent: string; enabled: boolean };
 type Errors = { meta?: true; google?: true };
@@ -90,30 +90,45 @@ export function ConversionMappings({
     });
   };
 
+  const discard = () => {
+    setRows(saved);
+    setErrors(initial.map(() => ({})));
+  };
+  const ROW = 'md:grid md:grid-cols-[1fr_1.5fr_1.5fr_auto] md:items-center md:gap-4';
+
   return (
-    <Card flush>
-      <form onSubmit={save} noValidate>
-        <div className="px-4 pt-4 pb-3 rail:px-6 rail:pt-6">
-          <h2 className="font-heading text-section text-role-ink">{t('title')}</h2>
-          <p className="mt-1 text-role-ink-muted">{t('help')}</p>
-        </div>
-        <Table aria-label={t('tableLabel')}>
-          <thead>
-            <tr>
-              <Th>{t('col.status')}</Th>
-              <Th>{t('col.meta')}</Th>
-              <Th>{t('col.google')}</Th>
-              <Th>{t('col.send')}</Th>
-            </tr>
-          </thead>
-          <tbody>
+    <div className="flex flex-col gap-4">
+      <SettingsHeader title={t('title')} help={t('help')} />
+      <form id={FORM_ID} onSubmit={save} noValidate className="flex flex-col gap-4">
+        <section
+          aria-label={t('tableLabel')}
+          className="min-w-0 rounded-card border border-role-line bg-role-panel p-4 rail:p-6"
+        >
+          <div
+            aria-hidden="true"
+            className={`${ROW} yan-label hidden rounded-field bg-role-raised px-3 py-2 text-role-ink`}
+          >
+            <span>{t('whenMarked')}</span>
+            <span>{t('sendToMeta')}</span>
+            <span>{t('sendToGoogle')}</span>
+            <span>{t('col.send')}</span>
+          </div>
+          <ul className="m-0 flex list-none flex-col p-0">
             {initial.map((m, i) => {
               const r = rows[i] as Draft;
               const status = ts(m.status);
               return (
-                <tr key={m.status}>
-                  <Td strong>{status}</Td>
-                  <Td>
+                <li
+                  key={m.status}
+                  className={`${ROW} relative flex flex-col gap-3 border-b border-role-line py-4 last:border-b-0 md:px-3`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-heading">{status}</span>
+                  </div>
+                  <div>
+                    <span className="mb-1 block text-label text-role-ink-muted md:hidden">
+                      {t('sendToMeta')}
+                    </span>
                     <Input
                       size="sm"
                       value={r.metaEvent}
@@ -123,8 +138,11 @@ export function ConversionMappings({
                       aria-invalid={errors[i]?.meta ? true : undefined}
                       onChange={(e) => edit(i, { metaEvent: e.target.value })}
                     />
-                  </Td>
-                  <Td>
+                  </div>
+                  <div>
+                    <span className="mb-1 block text-label text-role-ink-muted md:hidden">
+                      {t('sendToGoogle')}
+                    </span>
                     <Input
                       size="sm"
                       dir="ltr"
@@ -136,26 +154,22 @@ export function ConversionMappings({
                       aria-invalid={errors[i]?.google ? true : undefined}
                       onChange={(e) => edit(i, { googleEvent: e.target.value })}
                     />
-                  </Td>
-                  <Td>
+                  </div>
+                  <span className="absolute end-0 top-4 md:static">
                     <Switch
                       checked={r.enabled}
                       label={t('sendLabel', { status })}
                       onCheckedChange={(enabled) => edit(i, { enabled })}
                     />
-                  </Td>
-                </tr>
+                  </span>
+                </li>
               );
             })}
-          </tbody>
-        </Table>
-        <p className="px-4 pt-3 text-label text-role-ink-muted rail:px-6">{t('hint')}</p>
-        <div className="px-4 py-4 rail:px-6">
-          <Button variant="primary" type="submit" loading={pending} disabled={!dirty}>
-            {pending ? t('saving') : t('save')}
-          </Button>
-        </div>
+          </ul>
+          <p className="mt-3 text-label text-role-ink-muted">{t('hint')}</p>
+        </section>
       </form>
-    </Card>
+      <SaveBar dirty={dirty} pending={pending} formId={FORM_ID} onDiscard={discard} />
+    </div>
   );
 }

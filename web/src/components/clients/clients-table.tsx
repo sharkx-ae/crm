@@ -30,18 +30,18 @@ export type ClientRowItem = {
   place: string;
 };
 
-type SortKey = 'client' | 'newToday' | 'unreplied' | 'overdue' | 'connections';
+type SortKey = 'client' | 'leads7d' | 'leads28d' | 'leadsAll' | 'connections';
 
 const sortValue = ({ row }: ClientRowItem, key: SortKey): string | number => {
   switch (key) {
     case 'client':
       return row.name;
-    case 'newToday':
-      return row.newToday;
-    case 'unreplied':
-      return row.unreplied;
-    case 'overdue':
-      return row.overdue;
+    case 'leads7d':
+      return row.leads7d;
+    case 'leads28d':
+      return row.leads28d;
+    case 'leadsAll':
+      return row.leadsAll;
     case 'connections':
       return row.integrations.filter((i) => i.status === 'connected').length;
   }
@@ -85,9 +85,9 @@ export function ClientsTable({
         <thead>
           <tr>
             {head('client')}
-            {head('newToday', true)}
-            {head('unreplied', true)}
-            {head('overdue', true)}
+            {head('leads7d', true)}
+            {head('leads28d', true)}
+            {head('leadsAll', true)}
             {head('connections')}
             <Th>
               <span className="sr-only">{t('col.open')}</span>
@@ -118,9 +118,9 @@ export function ClientsTable({
                     </span>
                   </Link>
                 </Td>
-                <Td num>{r.newToday}</Td>
-                <Td num>{r.unreplied}</Td>
-                <Td num>{r.overdue}</Td>
+                <Td num>{r.leads7d}</Td>
+                <Td num>{r.leads28d}</Td>
+                <Td num>{r.leadsAll}</Td>
                 <Td>
                   <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
                     <Dots

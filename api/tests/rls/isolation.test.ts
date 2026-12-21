@@ -240,6 +240,26 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
         ts: new Date(),
       })
       .onConflictDoNothing(),
+  wa_media: async (tx, p) => {
+    const [m] = await tx
+      .insert(s.waMessages)
+      .values({
+        projectId: p.projectId,
+        conversationId: p.conversationId,
+        waMessageId: randomUUID(),
+        direction: 'in',
+        origin: 'customer',
+        type: 'image',
+        ts: new Date(),
+      })
+      .onConflictDoNothing()
+      .returning({ id: s.waMessages.id });
+    // A message this actor may not write has no id: the matrix still sees the refused statement.
+    return tx
+      .insert(s.waMedia)
+      .values({ projectId: p.projectId, messageId: m?.id ?? randomUUID(), mediaId: 'm-matrix' })
+      .onConflictDoNothing();
+  },
   deleted_lead_keys: (tx, p) =>
     tx
       .insert(s.deletedLeadKeys)
@@ -269,6 +289,11 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
         userId: p.clientId,
         lastReadAt: new Date(),
       })
+      .onConflictDoNothing(),
+  wa_conversation_stars: (tx, p) =>
+    tx
+      .insert(s.waConversationStars)
+      .values({ projectId: p.projectId, conversationId: p.conversationId, userId: p.clientId })
       .onConflictDoNothing(),
   conversion_mappings: (tx, p) =>
     tx
@@ -372,7 +397,7 @@ async function check(actor: Actor, t: Table, op: Op, tg: Target): Promise<void> 
   else expect(n, label).toBe(0);
 }
 
-describe('role × table × operation matrix (the 23 registered tables)', () => {
+describe('role × table × operation matrix (the 25 registered tables)', () => {
   const tables = Object.keys(CLIENT_ACCESS) as Table[];
   describe.each(actorNames)('%s', (name) => {
     it.each(tables)('%s', async (t) => {

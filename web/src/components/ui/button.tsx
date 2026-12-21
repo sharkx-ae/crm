@@ -19,8 +19,8 @@ const VARIANT: Record<ButtonVariant, string> = {
   danger: 'border-transparent bg-role-danger text-role-on-accent hover:brightness-110',
 };
 const SIZE: Record<ButtonSize, string> = {
-  md: 'h-10 rounded-button px-5 text-body',
-  sm: 'h-8 rounded-button px-3.5 text-label',
+  md: 'h-10 rounded-button px-5 text-body pointer-coarse:h-11',
+  sm: 'h-8 rounded-button px-3.5 text-label pointer-coarse:h-11',
 };
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -105,7 +105,7 @@ export function IconButton({
       type={type ?? 'button'}
       aria-label={label}
       className={cx(
-        'focus-ring relative grid size-10 cursor-pointer place-items-center rounded-field text-role-ink transition-colors duration-150 hover:bg-role-hover disabled:cursor-default disabled:opacity-30',
+        'focus-ring relative grid size-10 pointer-coarse:size-11 cursor-pointer place-items-center rounded-field text-role-ink transition-colors duration-150 hover:bg-role-hover disabled:cursor-default disabled:opacity-30',
         className,
       )}
       {...rest}

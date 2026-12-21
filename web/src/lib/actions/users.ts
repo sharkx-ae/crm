@@ -1,7 +1,12 @@
 'use server';
 
 import { z } from 'zod';
-import { inviteRequest, setUserStatusRequest, userSummary } from '../../contracts/auth.ts';
+import {
+  inviteRequest,
+  okResponse,
+  setUserStatusRequest,
+  userSummary,
+} from '../../contracts/auth.ts';
 import { defineAction } from '../action.ts';
 import { apiCall } from '../api/client.ts';
 
@@ -30,4 +35,13 @@ export const setUserStatus = defineAction(
       method: 'POST',
       body: { status: input.status },
     }),
+);
+
+// Super admin only: a manager is deleted for good (their leads become unassigned).
+export const deleteManager = defineAction(
+  {
+    input: z.object({ userId: z.uuid() }),
+    action: () => ({ action: 'user.manage' }),
+  },
+  async ({ input }) => apiCall(okResponse, `/users/${input.userId}`, { method: 'DELETE' }),
 );

@@ -1,4 +1,5 @@
 // GENERATED from api/src/contracts by scripts/sync-contracts.mjs. Do not edit; change the source and re-run the script.
+// GENERATED from api/src/contracts by scripts/sync-contracts.mjs. Do not edit; change the source and re-run the script.
 import { describe, expect, it } from 'vitest';
 import {
   automationRule,
@@ -166,22 +167,41 @@ describe('overviewResponse', () => {
   };
 
   it('parses a breakdown and rejects a bad range or rate', () => {
-    const row = { leads: 4, new: 1, mql: 2, sql: 1, notQualified: 0, mqlRate: 0.5, sqlRate: 0.25 };
+    const row = {
+      leads: 4,
+      new: 1,
+      mql: 2,
+      sql: 1,
+      notQualified: 0,
+      mqlRate: 0.5,
+      sqlRate: 0.25,
+      medianReplyMin: null,
+      previousLeads: 3,
+    };
     const body = {
       range: 30,
       custom: false,
       totals: { leads: 4, new: 1, mql: 2, sql: 1, notQualified: 0, mqlRate: 0.5, sqlRate: 0.25 },
-      previous: { leads: 3, mql: 1, sql: 1 },
+      previous: { leads: 3, mql: 1, sql: 1, notQualified: 0 },
+      previousPerDay: [3],
       perDay: [{ date: '2026-11-25', count: 4 }],
+      byWeekday: [0, 0, 0, 4, 0, 0, 0],
+      response: {
+        medianMin: null,
+        p90Min: null,
+        replied: 0,
+        buckets: { fast: 0, quick: 0, slow: 0, late: 0 },
+      },
       byHour: Array.from({ length: 24 }, () => 0),
       campaigns: ['Foo'],
       from: '2026-10-27',
       to: '2026-11-25',
       bySource: [{ source: 'meta' as const, ...row }],
       byCampaign: [
-        { campaign: 'Foo', ...row },
-        { campaign: null, ...row },
+        { campaign: 'Foo', campaignName: 'Foo', campaignId: null, ...row },
+        { campaign: null, campaignName: null, campaignId: null, ...row },
       ],
+      byStatus: [{ status: 'new' as const, ...row }],
     };
     expect(reportsBreakdown.safeParse(body).success).toBe(true);
     expect(reportsQuery.parse({ projectId: ID })).toMatchObject({ range: 30 });

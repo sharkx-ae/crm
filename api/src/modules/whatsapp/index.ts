@@ -4,6 +4,7 @@ export { listInboxChats } from './inbox/list.ts';
 export { markChatRead } from './inbox/read-state.ts';
 export { getInboxSummary } from './inbox/summary.ts';
 export { getInboxThread } from './inbox/thread.ts';
+export { logSweep, queueMediaFetch, sweepMedia } from './media.ts';
 export { type ProcessHooks, processWhatsappPayload } from './process.ts';
 export {
   type ChatListQuery,

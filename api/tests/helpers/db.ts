@@ -105,14 +105,21 @@ export async function seedProject(clientId: string, staffId: string): Promise<Se
         .values({ projectId, numberId: number.id, contactId: contact.id })
         .returning({ id: s.waConversations.id }),
     );
-    await tx.insert(s.waMessages).values({
-      projectId,
-      conversationId: conversation.id,
-      waMessageId: randomUUID(),
-      direction: 'in',
-      origin: 'customer',
-      ts: new Date(),
-    });
+    const message = first(
+      await tx
+        .insert(s.waMessages)
+        .values({
+          projectId,
+          conversationId: conversation.id,
+          waMessageId: randomUUID(),
+          direction: 'in',
+          origin: 'customer',
+          type: 'image',
+          ts: new Date(),
+        })
+        .returning({ id: s.waMessages.id }),
+    );
+    await tx.insert(s.waMedia).values({ projectId, messageId: message.id, mediaId: 'm-seed' });
     await tx.insert(s.waPendingNames).values({
       projectId,
       phoneE164: `+9715${digits(8)}`,
@@ -123,6 +130,11 @@ export async function seedProject(clientId: string, staffId: string): Promise<Se
       conversationId: conversation.id,
       userId: clientId,
       lastReadAt: new Date(),
+    });
+    await tx.insert(s.waConversationStars).values({
+      projectId,
+      conversationId: conversation.id,
+      userId: clientId,
     });
     await tx.insert(s.deletedLeadKeys).values({
       projectId,

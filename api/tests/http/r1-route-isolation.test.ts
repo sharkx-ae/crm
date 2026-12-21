@@ -483,6 +483,30 @@ describe('client of A, every route', () => {
     expect(mine.json().error.details.reason).toBe('not_configured');
     expect(mine.body).not.toContain(w.b.projectId);
 
+    // R7: deleting a number is staff only, so a client user gets 403 on its own project and 404 on another's.
+    for (const [key, method, suffix] of [
+      [
+        'GET /projects/:projectId/whatsapp/numbers/:numberId/delete-counts',
+        'GET',
+        '/delete-counts',
+      ],
+      ['DELETE /projects/:projectId/whatsapp/numbers/:numberId', 'DELETE', ''],
+    ] as const) {
+      const url = (p: string) => `/projects/${p}/whatsapp/numbers/${UNKNOWN}${suffix}`;
+      await expectForbidden(key, method, url(w.a.projectId));
+      await expectHidden(key, method, url(w.b.projectId));
+    }
+
+    // R7: a photo that is not there is the same 404 on A's project as on B's (and never a body).
+    const photoKey = 'GET /projects/:projectId/whatsapp/messages/:messageId/media';
+    for (const projectId of [w.a.projectId, w.b.projectId]) {
+      await expectHidden(
+        photoKey,
+        'GET',
+        `/projects/${projectId}/whatsapp/messages/${UNKNOWN}/media`,
+      );
+    }
+
     // The public Meta callback is 404 while Meta is not configured, whoever asks.
     touched.add('GET /webhooks/meta');
     touched.add('POST /webhooks/meta');
@@ -596,6 +620,31 @@ describe('client of A, every route', () => {
       'POST',
       `/projects/${w.a.projectId}/inbox/chats/${chatB.conversationId}/read`,
       { readUpTo: new Date().toISOString() },
+    );
+
+    // R9: a star is the caller's own flag on a chat they can see; a delete is staff only.
+    const star = await call(
+      'POST /projects/:projectId/inbox/chats/:conversationId/star',
+      'POST',
+      `/projects/${w.a.projectId}/inbox/chats/${chatA.conversationId}/star`,
+      { starred: true },
+    );
+    expect(star.statusCode).toBe(200);
+    await expectHidden(
+      'POST /projects/:projectId/inbox/chats/:conversationId/star',
+      'POST',
+      `/projects/${w.a.projectId}/inbox/chats/${chatB.conversationId}/star`,
+      { starred: true },
+    );
+    await expectForbidden(
+      'DELETE /projects/:projectId/inbox/chats/:conversationId',
+      'DELETE',
+      `/projects/${w.a.projectId}/inbox/chats/${chatA.conversationId}`,
+    );
+    await expectHidden(
+      'DELETE /projects/:projectId/inbox/chats/:conversationId',
+      'DELETE',
+      `/projects/${w.b.projectId}/inbox/chats/${chatB.conversationId}`,
     );
   });
 

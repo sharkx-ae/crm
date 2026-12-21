@@ -8,7 +8,7 @@ import { type ChatDbRow, toInboxChat } from './chat-row.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
 import { charge, rules } from './limit.ts';
 import { searchConditions } from './search.ts';
-import { baselineSql, markerJoin, unreadFilterSql } from './unread.ts';
+import { baselineSql, markerJoin, starredSql, unreadFilterSql } from './unread.ts';
 
 function isTimeout(err: unknown): boolean {
   const e = err as { code?: string; cause?: { code?: string } };
@@ -30,6 +30,9 @@ export async function listInboxChats(
   ];
   if (q.numberId) filters.push(sql`c.number_id = ${q.numberId}::uuid`);
   if (q.tab === 'unread') filters.push(unreadFilterSql());
+  // R9: Recent = a message in the last 7 days; Starred = the chats this user starred.
+  if (q.tab === 'recent') filters.push(sql`c.last_message_at >= now() - interval '7 days'`);
+  if (q.tab === 'starred') filters.push(starredSql(session.userId));
   if (cursor) {
     filters.push(sql`(c.last_message_at, c.id) < (${cursor.t}::timestamptz, ${cursor.id}::uuid)`);
   }
@@ -55,6 +58,7 @@ export async function listInboxChats(
           select c.id, c.number_id, c.contact_id, c.last_message_at, c.last_inbound_at, c.last_outbound_at,
                  n.label as number_label, n.health as number_health,
                  ${baselineSql()} as baseline,
+                 ${starredSql(session.userId)} as starred,
                  to_char(c.last_message_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as last_at_us
           from wa_conversations c
           join wa_numbers n on n.id = c.number_id
@@ -66,7 +70,7 @@ export async function listInboxChats(
         )
         select page.id, page.number_id, page.number_label, page.contact_id, page.last_message_at,
                page.last_inbound_at, page.last_outbound_at, page.last_at_us, page.number_health,
-               ct.name, ct.phone_e164, lm.text as last_text, lm.type as last_type,
+               page.starred, ct.name, ct.phone_e164, lm.text as last_text, lm.type as last_type,
                ol.id as lead_id, ol.status as lead_status, u.n as unread_count
         from page
         join contacts ct on ct.id = page.contact_id

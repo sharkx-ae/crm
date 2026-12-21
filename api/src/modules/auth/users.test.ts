@@ -503,3 +503,31 @@ describe('the demo password', () => {
     expect(PASSWORD.length).toBeGreaterThanOrEqual(12);
   });
 });
+
+describe('deleting a manager', () => {
+  const remove = (token: string, id: string) =>
+    app.inject({ method: 'DELETE', url: `/users/${id}`, headers: asSession(token) });
+
+  it('a super admin deletes a manager for good: the account is gone and one audit row is written', async () => {
+    const m = await seedUser({ role: 'manager' });
+    const res = await remove(superToken, m.id);
+    expect(res.statusCode).toBe(200);
+    expect(await userRow(m.id)).toBeUndefined();
+    expect((await auditActions(m.id)).filter((r) => r.action === 'user.deleted')).toHaveLength(1);
+  });
+
+  it('a manager cannot delete a manager (403) and a client user cannot either', async () => {
+    const m = await seedUser({ role: 'manager' });
+    expect((await remove(managerToken, m.id)).statusCode).toBe(403);
+    expect((await remove(clientAToken, m.id)).statusCode).toBe(403);
+    expect(await userRow(m.id)).toBeDefined();
+  });
+
+  it('refuses the super admin itself (409), a client user (404) and an unknown id (404)', async () => {
+    expect((await remove(superToken, superId)).statusCode).toBe(409);
+    const c = await seedUser({ role: 'client', projectId: w.a.projectId });
+    expect((await remove(superToken, c.id)).statusCode).toBe(404);
+    expect(await userRow(c.id)).toBeDefined();
+    expect((await remove(superToken, '00000000-0000-4000-8000-000000000000')).statusCode).toBe(404);
+  });
+});

@@ -54,7 +54,7 @@ export const CONTACT_SORTS = [
   'activity',
 ] as const satisfies readonly ContactSort[];
 
-export const INBOX_TABS = ['all', 'unread'] as const;
+export const INBOX_TABS = ['unread', 'all', 'recent', 'starred'] as const;
 
 export const PROJECT_CITIES = ['Dubai', 'Abu Dhabi', 'Morocco'] as const;
 
@@ -88,6 +88,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'user.invited',
   'user.invite_accepted',
   'user.status_changed',
+  'user.deleted',
   'user.locale_changed',
   'project.created',
   'project.updated',
@@ -98,6 +99,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'lead.assigned',
   'lead.updated',
   'lead.deleted',
+  'contact.deleted',
   'lead.note_added',
   'lead.exported',
   'form.mapping_saved',
@@ -118,6 +120,8 @@ export const KNOWN_AUDIT_ACTIONS = [
   'notification.read',
   'wa_number.sync_changed',
   'wa_number.health_changed',
+  'wa_number.deleted',
+  'wa_chat.deleted',
   'task.created',
   'task.updated',
   'task.completed',
@@ -144,6 +148,7 @@ export const actionRoles = {
   'report.read': ALL,
   'integration.manage': ALL,
   'contact.read': STAFF,
+  'contact.delete': STAFF,
   'lead.update': STAFF,
   'lead.assign': STAFF,
   'lead.delete': STAFF,

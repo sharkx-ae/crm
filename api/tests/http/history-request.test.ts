@@ -170,7 +170,7 @@ describe('requestHistorySync', () => {
     await requestHistorySync(n.numberId, new Date(), deps);
     stubGraph([REFUSED]);
     const failing = await newNumber();
-    await expect(requestHistorySync(failing.numberId, new Date(), deps)).rejects.toBeTruthy();
+    expect(await requestHistorySync(failing.numberId, new Date(), deps)).toBe('refused');
 
     expect(lines.length).toBeGreaterThan(0); // something was logged: request id, codes
     const everything = lines.join('\n');
@@ -186,12 +186,10 @@ describe('requestHistorySync', () => {
     }
   });
 
-  it('a 4xx on a first attempt fails the job and goes back to "not requested", so the retry is a first attempt again', async () => {
+  it('a 4xx on a first attempt is refused (not thrown, so the job is not retried) and goes back to "not requested", so the next pass is a first attempt again', async () => {
     const n = await newNumber();
     const calls = stubGraph([REFUSED]);
-    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
-      kind: 'rejected',
-    });
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('refused');
     const row = await rowOf(n);
     expect(row).toMatchObject({
       sync_state: 'none',
@@ -199,13 +197,38 @@ describe('requestHistorySync', () => {
       sync_history_at: null,
       sync_attempt_at: null,
     });
-    // the retry meets the same refusal and fails the same way: it is not mistaken for a repeat of an accepted request
+    // the next pass meets the same refusal and is refused the same way: it is not mistaken for a repeat of an accepted request
     // (each run asks for the contacts, then, because the two requests are independent, for the history)
-    await expect(requestHistorySync(n.numberId, new Date(), deps)).rejects.toMatchObject({
-      kind: 'rejected',
-    });
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('refused');
     expect(calls).toHaveLength(4);
     expect((await rowOf(n)).sync_history_at).toBeNull();
+  });
+
+  it('e-mails a refusal only in the first 20 minutes after connecting, once per pass, with the codes', async () => {
+    const reports = async () =>
+      Number(
+        (
+          await raw.query<{ n: string }>(
+            `select count(*) as n from error_log where fingerprint = 'wa.sync:history_refused'`,
+          )
+        ).rows[0]?.n ?? 0,
+      );
+    const young = await newNumber();
+    stubGraph([REFUSED]);
+    const before = await reports();
+    expect(await requestHistorySync(young.numberId, new Date(), deps)).toBe('refused');
+    expect(await reports()).toBeGreaterThan(before);
+
+    // an hour later the same refusal is only logged
+    const old = await newNumber();
+    await raw.query(
+      `update wa_numbers set onboarded_at = now() - interval '3 hours' where id = $1`,
+      [old.numberId],
+    );
+    stubGraph([REFUSED]);
+    const mid = await reports();
+    expect(await requestHistorySync(old.numberId, new Date(), deps)).toBe('refused');
+    expect(await reports()).toBe(mid);
   });
 
   it('a refused contacts request does not stop the history request, and is reported once by code', async () => {
@@ -462,6 +485,27 @@ describe('watchSyncs', () => {
     return { sent, fn: fn as never };
   };
   const bucket = (now: Date) => Math.floor(now.getTime() / 600_000);
+
+  it('asks less and less often: every 10 minutes in the first hour, hourly to 6 hours, then every 6 hours', async () => {
+    const n = await newNumber();
+    const now = new Date();
+    const gapOf = async (ageMinutes: number) => {
+      await raw.query(
+        `update wa_numbers set onboarded_at = $2::timestamptz - make_interval(mins => $3) where id = $1`,
+        [n.numberId, now.toISOString(), ageMinutes],
+      );
+      const sent: { opts: { singletonKey?: string; singletonSeconds?: number } | undefined }[] = [];
+      const fn = async (_name: string, data: { numberId: string }, opts?: object) => {
+        if (data.numberId === n.numberId) sent.push({ opts: opts as never });
+        return 'job';
+      };
+      await watchSyncs(now, fn as never);
+      return sent[0]?.opts?.singletonSeconds;
+    };
+    expect(await gapOf(5)).toBe(600);
+    expect(await gapOf(90)).toBe(3600);
+    expect(await gapOf(8 * 60)).toBe(21600);
+  });
 
   it('queues a sync that never started, once per 10-minute bucket, and leaves a recent attempt alone', async () => {
     const fresh = await newNumber();

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
+  deleteChatResponse,
   inboxChatsPage,
   inboxChatsQuery,
   inboxMessagesQuery,
@@ -8,15 +9,23 @@ import {
   inboxThreadPage,
   markChatReadRequest,
   markChatReadResponse,
+  setChatStarRequest,
+  setChatStarResponse,
 } from '../../../contracts/inbox.ts';
+import { waMediaResponse } from '../../../contracts/whatsapp.ts';
 import { defineRoute } from '../../../lib/http/route.ts';
+import { deleteChat } from './delete-chat.ts';
 import { listInboxChats } from './list.ts';
+import { getMessagePhoto } from './photo.ts';
 import { markChatRead } from './read-state.ts';
+import { setChatStar } from './star.ts';
 import { getInboxSummary } from './summary.ts';
 import { getInboxThread } from './thread.ts';
 
 const projectParams = z.object({ projectId: z.uuid() });
 const threadParams = z.object({ projectId: z.uuid(), conversationId: z.uuid() });
+
+const photoParams = z.object({ projectId: z.uuid(), messageId: z.uuid() });
 
 const chatRead = (projectId: string) => ({ action: 'chat.read' as const, projectId });
 
@@ -78,5 +87,55 @@ export function registerInboxRoutes(app: FastifyInstance): void {
     },
     async ({ params: p, body, session }) =>
       markChatRead(session, p.projectId, p.conversationId, body),
+  );
+
+  // R9: star or unstar a chat for the signed-in user. Per-user UI state, so no audit row (like the read marker).
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/projects/:projectId/inbox/chats/:conversationId/star',
+      access: 'session',
+      params: threadParams,
+      body: setChatStarRequest,
+      action: ({ params: p }) => chatRead(p.projectId),
+      response: setChatStarResponse,
+      audit: 'none',
+    },
+    async ({ params: p, body, session }) =>
+      setChatStar(session, p.projectId, p.conversationId, body),
+  );
+
+  // R9: delete one chat with its messages and photos. Staff only (`contact.delete`); one audit row with counts.
+  defineRoute(
+    app,
+    {
+      method: 'DELETE',
+      url: '/projects/:projectId/inbox/chats/:conversationId',
+      access: 'session',
+      params: threadParams,
+      action: ({ params: p }) => ({ action: 'contact.delete' as const, projectId: p.projectId }),
+      response: deleteChatResponse,
+      audit: 'one',
+    },
+    async ({ params: p, session }) => deleteChat(session, p.projectId, p.conversationId),
+  );
+
+  // R7: the photo of one message, as base64 for the BFF to decode. Media read follows inbox read (`chat.read`); a client
+  // user of another client gets 404 from the route guard, and row-level security hides the rest. Never cached: every non-public route carries `Cache-Control: no-store` from the http plugin, and the BFF adds `private`.
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/projects/:projectId/whatsapp/messages/:messageId/media',
+      access: 'session',
+      params: photoParams,
+      action: ({ params: p }) => chatRead(p.projectId),
+      response: waMediaResponse,
+    },
+    async ({ params: p, session, reply }) => {
+      reply.header('x-content-type-options', 'nosniff');
+      return getMessagePhoto(session, p.projectId, p.messageId);
+    },
   );
 }

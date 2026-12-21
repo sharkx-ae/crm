@@ -66,11 +66,18 @@ const clean = (s: string | undefined): string | null => {
   return t.trim() ? t : null;
 };
 
+/** R7: the Meta media id and mime of a photo. Kept for the worker; never logged, never in a response. */
+export type MediaRef = { id: string; mime?: string };
+
 export type TypeMapping = {
   type: MsgType;
   text: string | null;
+  /** Set for `image` only (R7): audio, video, documents and stickers stay a typed label. */
+  media?: MediaRef;
+  /** Set when `type` is `other`: Meta's own kind name (letters and underscores only), for the counts in the logs. */
+  kind?: string;
   /** Set for message kinds F3b does not store (Q6: customer edit/revoke; reactions): counted, not stored. */
-  ignore?: 'reaction' | 'edit' | 'revoke';
+  ignore?: 'reaction' | 'edit' | 'revoke' | 'poll_update' | 'pin' | 'keep_in_chat';
 };
 
 const MEDIA = new Set(['image', 'audio', 'video', 'document', 'sticker']);
@@ -88,6 +95,32 @@ export function mapType(type: unknown, item: Record<string, unknown>): TypeMappi
       return { type: 'text', text: clean(str(content.body)) };
     case 'location':
       return { type: 'location', text: null };
+    // Meta's own readable text for these (a number change notice, the note of a catalog order).
+    case 'system':
+      if (clean(str(content.body))) return { type: 'text', text: clean(str(content.body)) };
+      return { type: 'other', text: null, kind: 'system' };
+    case 'order':
+      if (clean(str(content.text))) return { type: 'text', text: clean(str(content.text)) };
+      return { type: 'other', text: null, kind: 'order' };
+    // Meta names what it could not pass on (poll, gif, link_preview, pin ...): kept as the kind in the counts.
+    case 'unsupported': {
+      const sub = str(content.type)
+        ?.toLowerCase()
+        .replace(/[^a-z_]/g, '')
+        .slice(0, 30);
+      // A reaction, an edit, a poll vote, a pin and "keep in chat" are events, not messages: Meta may send them as
+      // `unsupported`. They get the same treatment as the real reaction and edit (counted, not stored).
+      if (
+        sub === 'reaction' ||
+        sub === 'edit' ||
+        sub === 'poll_update' ||
+        sub === 'pin' ||
+        sub === 'keep_in_chat'
+      ) {
+        return { type: 'other', text: null, ignore: sub };
+      }
+      return { type: 'other', text: null, kind: sub ? `unsupported_${sub}` : 'unsupported' };
+    }
     case 'button':
       return { type: 'text', text: clean(str(content.text)) };
     case 'interactive': {
@@ -99,11 +132,28 @@ export function mapType(type: unknown, item: Record<string, unknown>): TypeMappi
       return { type: 'text', text: clean(str(reply.title)) };
     }
     default:
+      if (kind === 'image') {
+        const id = str(content.id)?.trim();
+        const mime = str(content.mime_type)?.trim().slice(0, 100);
+        return {
+          type: 'image',
+          text: clean(str(content.caption)),
+          ...(id && id.length <= 256 ? { media: { id, ...(mime ? { mime } : {}) } } : {}),
+        };
+      }
       if (MEDIA.has(kind)) {
         return { type: kind as MsgType, text: clean(str(content.caption)) };
       }
       // media_placeholder, order, contacts, system, unsupported and anything new: a typed placeholder.
-      return { type: 'other', text: null };
+      return {
+        type: 'other',
+        text: null,
+        kind:
+          kind
+            .toLowerCase()
+            .replace(/[^a-z_]/g, '')
+            .slice(0, 40) || 'unknown',
+      };
   }
 }
 
@@ -171,6 +221,10 @@ export type NormalizedMessage = {
   text: string | null;
   /** The customer's WhatsApp profile name, live messages only. */
   contactName: string | null;
+  /** R7: the photo to download, for `image` messages that carry a media id. */
+  media?: MediaRef;
+  /** Meta's kind name when `type` is `other` (counted in the logs, never stored). */
+  otherKind?: string;
 };
 
 export type ParsedMessages = {
@@ -240,6 +294,8 @@ export function parseMessagesChange(
       type: mapped.type,
       text: mapped.text,
       contactName: names.get(digitsOf(m.from)) ?? null,
+      ...(mapped.media ? { media: mapped.media } : {}),
+      ...(mapped.kind ? { otherKind: mapped.kind } : {}),
     });
   }
   return out;
@@ -276,6 +332,8 @@ export function parseEchoesChange(
       type: mapped.type,
       text: mapped.text,
       contactName: null,
+      ...(mapped.media ? { media: mapped.media } : {}),
+      ...(mapped.kind ? { otherKind: mapped.kind } : {}),
     });
   }
   return out;
@@ -298,6 +356,7 @@ export type HistoryUpgrade = {
   waMessageId: string;
   type: MsgType;
   text: string | null;
+  media?: MediaRef;
 };
 
 export type ParsedHistory = {
@@ -339,6 +398,8 @@ function historyMessage(
     type: mapped.type,
     text: mapped.text,
     contactName: null,
+    ...(mapped.media ? { media: mapped.media } : {}),
+    ...(mapped.kind ? { otherKind: mapped.kind } : {}),
   };
 }
 
@@ -417,7 +478,15 @@ export function parseHistoryChange(
       if (!to) {
         const mapped = mapType(m.type, m);
         if (mapped.ignore) bump(out.ignored, mapped.ignore);
-        else out.upgrades.push({ waMessageId: m.id, type: mapped.type, text: mapped.text });
+        else {
+          out.upgrades.push({
+            waMessageId: m.id,
+            type: mapped.type,
+            text: mapped.text,
+            ...(mapped.media ? { media: mapped.media } : {}),
+            ...(mapped.kind ? { otherKind: mapped.kind } : {}),
+          });
+        }
         continue;
       }
       const outbound = historyMessage(m, 'out', to, ctx);

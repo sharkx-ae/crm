@@ -2,6 +2,8 @@
   "tabs": {
     "unread": "Unread",
     "all": "All",
+    "recent": "Recent",
+    "starred": "Starred",
     "label": "Chat list"
   },
   "numbers": {
@@ -18,7 +20,13 @@
   },
   "list": {
     "empty": "No chats yet. Chats appear here as messages arrive.",
-    "emptyUnread": "You're all caught up.",
+    "emptyTab": {
+      "unread": "You're all caught up.",
+      "recent": "No chats in the last 7 days.",
+      "starred": "No starred chats yet. Star a chat to find it here."
+    },
+    "star": "Star chat",
+    "unstar": "Remove star",
     "noMatch": "No chats match. Clear the search or choose another number.",
     "loadMore": "Load more",
     "loading": "Loading chats",
@@ -27,6 +35,10 @@
   },
   "thread": {
     "select": "Select a chat",
+    "loading": "Opening chat",
+    "star": "Star chat",
+    "unstar": "Remove star",
+    "delete": "Delete chat",
     "back": "Back",
     "loadEarlier": "Load earlier messages",
     "start": "Start of conversation",
@@ -42,16 +54,35 @@
     "document": "Document",
     "sticker": "Sticker",
     "location": "Location",
-    "other": "Unsupported message"
+    "other": "Message not shown here"
   },
   "media": {
     "openInApp": "Open it in the WhatsApp Business app."
   },
+  "photo": {
+    "open": "Open photo",
+    "title": "Photo"
+  },
   "details": {
     "openLead": "Open lead"
   },
+  "sync": {
+    "title": "Importing chats from {number}",
+    "more": "and {n} more numbers importing",
+    "loadingChats": "Chats are being imported"
+  },
+  "deleteChat": {
+    "title": "Delete the chat with {name}?",
+    "removesTitle": "This removes",
+    "removes": "The chat and all its messages and photos in YAN CRM, for everyone on this client project.",
+    "staysTitle": "This keeps",
+    "stays": "The person and their leads, and the chat in the WhatsApp Business app. A new message from them starts the chat again.",
+    "cancel": "Cancel",
+    "confirm": "Delete chat",
+    "working": "Deleting",
+    "done": "Chat deleted"
+  },
   "banner": {
-    "syncing": "Importing chat history for {number}: {pct}%. Chats appear as they arrive.",
     "missed": "Reconnect needed for {number}. The history import window passed.",
     "declined": "History not shared for {number}. New messages still appear.",
     "more": "and {n} more",
@@ -69,6 +100,7 @@
   "error": {
     "refresh": "Can't refresh. Retrying…",
     "retrying": "Can't refresh. Waiting to retry…",
-    "gone": "That chat is no longer available."
+    "gone": "That chat is no longer available.",
+    "star": "Couldn't update the star. Try again."
   }
 }

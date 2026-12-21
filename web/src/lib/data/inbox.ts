@@ -1,6 +1,7 @@
 // Server-only reads for the inbox. The browser never calls the api.
 import {
   type InboxChatsPage,
+  type InboxTab,
   type InboxSummary,
   type InboxThreadPage,
   inboxChatsPage,
@@ -11,7 +12,7 @@ import { apiCall } from '../api/client.ts';
 import { ApiError } from '../api/error.ts';
 
 export type InboxListQuery = {
-  tab?: 'all' | 'unread';
+  tab?: InboxTab;
   numberId?: string;
   q?: string;
   cursor?: string;

@@ -25,7 +25,14 @@ const INBOX_ROUTES = [
   'GET /projects/:projectId/inbox/chats/:conversationId/messages',
   'GET /projects/:projectId/inbox/summary',
   'POST /projects/:projectId/inbox/chats/:conversationId/read',
+  // R9
+  'POST /projects/:projectId/inbox/chats/:conversationId/star',
+  'DELETE /projects/:projectId/inbox/chats/:conversationId',
 ];
+
+const PHONE_INBOX_ROUTES = INBOX_ROUTES.filter(
+  (key) => !key.endsWith('/star') && !key.startsWith('DELETE '),
+);
 
 describe('inbox boundaries', () => {
   let app: FastifyInstance;
@@ -59,15 +66,16 @@ describe('inbox boundaries', () => {
     expect(hits).toEqual([]);
   });
 
-  it('registers exactly the four read routes, and none sends a message', () => {
+  it('registers exactly the inbox routes (read, star, delete), and none sends a message', () => {
     const all = [...routeSpecs.keys()].filter((key) => key.includes('/inbox'));
     const inbox = all.filter((key) => !key.includes(' /m/v1/'));
     expect(inbox.sort()).toEqual([...INBOX_ROUTES].sort());
-    // the phone's copies (M5) are the same four, each under /m/v1, and none sends either
+    // the phone's copies (M5) are the four read routes only, each under /m/v1: the phone does not star or delete a
+    // chat (R9 is web only), and none of its routes sends either
     const phone = all
       .filter((key) => key.includes(' /m/v1/'))
       .map((key) => key.replace(' /m/v1', ' '));
-    expect(phone.sort()).toEqual([...INBOX_ROUTES].sort());
+    expect(phone.sort()).toEqual([...PHONE_INBOX_ROUTES].sort());
     expect(all.some((key) => key.includes('send'))).toBe(false);
     const read = routeSpecs.get('POST /projects/:projectId/inbox/chats/:conversationId/read');
     expect(read?.audit).toBe('none');

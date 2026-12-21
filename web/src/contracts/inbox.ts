@@ -6,13 +6,16 @@ import { waChatMessage, waChatSummary, waNumber } from './whatsapp.ts';
 // F3c inbox (plan §5). Additive only: F3b's chat shapes stay unchanged.
 // Same shape for staff and client. Nothing here is staff-only.
 
-export const inboxTab = z.enum(['all', 'unread']);
+// R9: `recent` = a message in the last 7 days; `starred` = the chats this user starred.
+export const inboxTab = z.enum(['unread', 'all', 'recent', 'starred']);
 const cursor = z.string().min(1).max(200);
 
 // .extend keeps .strict() from waChatSummary (an extra key must fail).
 export const inboxChat = waChatSummary.extend({
   contactPhoneDisplay: z.string(),
   unreadCount: z.number().int().min(0),
+  /** R9: this user starred the chat (a per-user flag, like the read marker). */
+  starred: z.boolean(),
 });
 
 export const inboxNumber = waNumber.extend({ unreadChats: z.number().int().min(0) });
@@ -48,6 +51,15 @@ export const inboxThreadPage = z.object({
   nextCursor: z.string().nullable(),
 });
 
+// R9: star or unstar a chat for the signed-in user; delete a chat (staff only).
+export const setChatStarRequest = z.object({ starred: z.boolean() });
+export const setChatStarResponse = z.object({ starred: z.boolean() });
+export const deleteChatResponse = z.object({
+  deleted: z.literal(true),
+  messages: z.number().int().min(0),
+  photos: z.number().int().min(0),
+});
+
 export const markChatReadRequest = z.object({ readUpTo: iso });
 export const markChatReadResponse = z.object({ readUpTo: iso });
 
@@ -59,5 +71,8 @@ export type InboxChatsQuery = z.infer<typeof inboxChatsQuery>;
 export type InboxChatsPage = z.infer<typeof inboxChatsPage>;
 export type InboxMessagesQuery = z.infer<typeof inboxMessagesQuery>;
 export type InboxThreadPage = z.infer<typeof inboxThreadPage>;
+export type SetChatStarRequest = z.infer<typeof setChatStarRequest>;
+export type SetChatStarResponse = z.infer<typeof setChatStarResponse>;
+export type DeleteChatResponse = z.infer<typeof deleteChatResponse>;
 export type MarkChatReadRequest = z.infer<typeof markChatReadRequest>;
 export type MarkChatReadResponse = z.infer<typeof markChatReadResponse>;

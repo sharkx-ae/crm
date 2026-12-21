@@ -31,7 +31,7 @@ export default async function TeamPage({ params }: { params: Promise<{ locale: s
             description={t('inviteDescription')}
           />
         </div>
-        <UsersTable users={managers} emptyText={t('empty')} resetTour />
+        <UsersTable users={managers} emptyText={t('empty')} resetTour allowDelete />
       </Card>
     </ScopedMessages>
   );

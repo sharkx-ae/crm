@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { customType, index, integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, pk, tstz, updatedAt } from '../../db/schema/columns.ts';
 import {
   directionEnum,
@@ -11,6 +11,11 @@ import {
 import { projectRef } from '../../db/schema/refs.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
+
+// Drizzle has no bytea helper in this repo (projects/schema.ts keeps its own for the icon); a photo is a Buffer.
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => 'bytea',
+});
 
 export const waNumbers = pgTable(
   'wa_numbers',
@@ -138,4 +143,54 @@ export const waConversationReads = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [unique('wa_conversation_reads_conversation_user').on(t.conversationId, t.userId)],
+);
+
+/** R9: per user, per conversation: this person starred the chat. A row exists only while it is starred. */
+export const waConversationStars = pgTable(
+  'wa_conversation_stars',
+  {
+    id: pk(),
+    projectId: projectRef(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => waConversations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('wa_conversation_stars_conversation_user').on(t.conversationId, t.userId),
+    index('wa_conversation_stars_user_idx').on(t.projectId, t.userId),
+  ],
+);
+
+/**
+ * R7: the photo of an `image` message, stored in Postgres (no object storage). One row per message, inserted `pending`
+ * with the Meta media id in the message's own transaction; the worker fills `bytes` and sets `ready`, or `failed` (the
+ * thread then keeps the typed label). Cascades with the message, so deleting a chat or a number removes its photos.
+ * `client_access: read` like wa_messages (migration). List queries never select `bytes`.
+ */
+export const waMedia = pgTable(
+  'wa_media',
+  {
+    messageId: uuid('message_id')
+      .primaryKey()
+      .references(() => waMessages.id, { onDelete: 'cascade' }),
+    projectId: projectRef(),
+    mediaId: text('media_id').notNull(),
+    mime: text('mime'),
+    bytes: bytea('bytes'),
+    size: integer('size'),
+    status: text('status', { enum: ['pending', 'ready', 'failed'] })
+      .notNull()
+      .default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // The sweep reads only the rows still waiting.
+    index('wa_media_pending_idx').on(t.createdAt).where(sql`${t.status} = 'pending'`),
+    index('wa_media_project_idx').on(t.projectId),
+  ],
 );

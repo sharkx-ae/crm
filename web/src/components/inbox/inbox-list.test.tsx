@@ -16,6 +16,7 @@ import { ChatSearch } from './chat-search.tsx';
 import { InboxBanners } from './inbox-banners.tsx';
 import { InboxTabs } from './inbox-tabs.tsx';
 import { NumberChips } from './number-chips.tsx';
+import { SyncBar } from './sync-bar.tsx';
 
 vi.mock('../../lib/i18n/navigation.ts', () => ({
   Link: ({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
@@ -64,6 +65,104 @@ describe('InboxTabs', () => {
     wrap(<InboxTabs tab="unread" unreadCount={3} onChange={onChange} />);
     await user.click(screen.getByRole('tab', { name: /All/i }));
     expect(onChange).toHaveBeenCalledWith('all');
+  });
+});
+
+describe('InboxTabs (R9)', () => {
+  it('has Unread, All, Recent and Starred, and reports the one activated', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    wrap(<InboxTabs tab="all" unreadCount={0} onChange={onChange} />);
+    expect(
+      screen.getAllByRole('tab').map((t) => t.textContent?.replace(/\d+/g, '').trim()),
+    ).toEqual(['Unread', 'All', 'Recent', 'Starred']);
+    await user.click(screen.getByRole('tab', { name: /Starred/i }));
+    expect(onChange).toHaveBeenCalledWith('starred');
+    await user.click(screen.getByRole('tab', { name: /Recent/i }));
+    expect(onChange).toHaveBeenCalledWith('recent');
+  });
+});
+
+describe('SyncBar (R9)', () => {
+  it('shows the import as a 0 to 100 bar and disappears when no number is syncing', () => {
+    const { unmount } = wrap(<SyncBar numbers={summary.numbers} />);
+    const bar = screen.getByRole('progressbar');
+    expect(bar.getAttribute('aria-valuenow')).toBe('40');
+    expect(screen.getByText('40%')).toBeTruthy();
+    expect(screen.getByText(/Importing chats from Sales/)).toBeTruthy();
+    unmount();
+    const { container, unmount: unmount2 } = wrap(
+      <SyncBar numbers={summary.numbers.map((n) => ({ ...n, syncState: 'done', syncPct: 100 }))} />,
+    );
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(container.textContent).not.toMatch(/Importing/);
+    unmount2();
+    // Still flagged syncing but already at 100%: gone too.
+    const again = wrap(
+      <SyncBar
+        numbers={summary.numbers.map((n) => ({ ...n, syncState: 'syncing', syncPct: 100 }))}
+      />,
+    );
+    expect(again.container.textContent).not.toMatch(/Importing/);
+  });
+});
+
+describe('ChatList (R9)', () => {
+  const base = {
+    openId: null,
+    filtered: false,
+    hasNumbers: true,
+    nextCursor: null,
+    loadingMore: false,
+    onOpen: vi.fn(),
+    onLoadMore: vi.fn(),
+    onClearFilters: vi.fn(),
+  };
+
+  it('stars a chat from its row without opening it', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    const onToggleStar = vi.fn();
+    wrap(
+      <ChatList
+        {...base}
+        chats={chatsPage.chats}
+        tab="all"
+        onOpen={onOpen}
+        onToggleStar={onToggleStar}
+      />,
+    );
+    const first = chatsPage.chats[0];
+    await user.click(screen.getAllByRole('button', { name: 'Star chat' })[0] as HTMLElement);
+    expect(onToggleStar).toHaveBeenCalledWith(first?.conversationId, true);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('shows a starred chat as pressed and offers to remove the star', async () => {
+    const user = userEvent.setup();
+    const onToggleStar = vi.fn();
+    const chats = chatsPage.chats.map((c, i) => ({ ...c, starred: i === 0 }));
+    wrap(<ChatList {...base} chats={chats} tab="starred" onToggleStar={onToggleStar} />);
+    const on = screen.getByRole('button', { name: 'Remove star' });
+    expect(on.getAttribute('aria-pressed')).toBe('true');
+    await user.click(on);
+    expect(onToggleStar).toHaveBeenCalledWith(chats[0]?.conversationId, false);
+  });
+
+  it('has its own empty message on Recent and Starred', () => {
+    const { unmount } = wrap(
+      <ChatList {...base} chats={[]} tab="starred" onToggleStar={vi.fn()} />,
+    );
+    expect(screen.getByText(/No starred chats yet/)).toBeTruthy();
+    unmount();
+    wrap(<ChatList {...base} chats={[]} tab="recent" onToggleStar={vi.fn()} />);
+    expect(screen.getByText(/last 7 days/)).toBeTruthy();
+  });
+
+  it('shows skeleton rows while a number is still importing, instead of "No chats yet"', () => {
+    wrap(<ChatList {...base} chats={[]} tab="all" syncing onToggleStar={vi.fn()} />);
+    expect(screen.getByRole('status').getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByText(/No chats yet/)).toBeNull();
   });
 });
 
@@ -133,6 +232,7 @@ describe('ChatList loading', () => {
         nextCursor={null}
         loadingMore={false}
         onOpen={vi.fn()}
+        onToggleStar={vi.fn()}
         onLoadMore={vi.fn()}
         onClearFilters={vi.fn()}
       />,
@@ -154,6 +254,7 @@ describe('ChatList', () => {
         nextCursor={null}
         loadingMore={false}
         onOpen={vi.fn()}
+        onToggleStar={vi.fn()}
         onLoadMore={vi.fn()}
         onClearFilters={vi.fn()}
       />,
@@ -177,6 +278,7 @@ describe('ChatList', () => {
         nextCursor={null}
         loadingMore={false}
         onOpen={onOpen}
+        onToggleStar={vi.fn()}
         onLoadMore={vi.fn()}
         onClearFilters={vi.fn()}
       />,
@@ -196,6 +298,7 @@ describe('ChatList', () => {
         nextCursor={null}
         loadingMore={false}
         onOpen={vi.fn()}
+        onToggleStar={vi.fn()}
         onLoadMore={vi.fn()}
         onClearFilters={vi.fn()}
       />,
@@ -206,9 +309,9 @@ describe('ChatList', () => {
 });
 
 describe('InboxBanners', () => {
-  it('shows syncing and fix connection for unhealthy numbers', () => {
+  it('shows fix connection for unhealthy numbers (the import progress is the SyncBar, not a banner)', () => {
     wrap(<InboxBanners summary={summary} projectId={P} />);
-    expect(screen.getByText(/Importing chat history for Sales: 40%/)).toBeTruthy();
+    expect(screen.queryByText(/Importing chat history/)).toBeNull();
     expect(screen.getByRole('link', { name: /Fix connection/i }).getAttribute('href')).toBe(
       `/p/${P}/integrations`,
     );

@@ -286,7 +286,7 @@ const wa = (over: Partial<WaNumber> = {}): WaNumber => ({
 describe('WhatsApp number disconnect', () => {
   it('shows one outlined Disconnect on a connected number, and none on the card', () => {
     show([card('whatsapp', 'connected')], [wa()]);
-    const row = screen.getByRole('row', { name: /4567/ });
+    const row = screen.getByRole('listitem', { name: /4567/ });
     const button = within(row).getByRole('button', { name: integrations.disconnect.button });
     expect(button.className).not.toContain('bg-spectrum');
     expect(
@@ -307,7 +307,7 @@ describe('WhatsApp number disconnect', () => {
         }),
       ],
     );
-    const row = screen.getByRole('row', { name: /4567/ });
+    const row = screen.getByRole('listitem', { name: /4567/ });
     expect(within(row).queryByRole('button', { name: integrations.disconnect.button })).toBeNull();
     expect(
       within(row).getByText(integrations.whatsapp.healthReason.disconnected_by_user),

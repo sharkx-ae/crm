@@ -11,6 +11,7 @@ import {
   useTransition,
 } from 'react';
 import type { InboxChatsPage, InboxSummary, InboxThreadPage } from '../../contracts/inbox.ts';
+import { setChatStar } from '../../lib/actions/inbox.ts';
 import { cx } from '../../lib/cx.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import type { InboxPollResponse } from '../../lib/inbox/poll-schema.ts';
@@ -22,14 +23,19 @@ import { RefreshPauseProvider, useRefreshPaused } from '../leads/refresh-pause.t
 import { useToast } from '../ui/toast.tsx';
 import { ChatList } from './chat-list.tsx';
 import { ChatSearch } from './chat-search.tsx';
+import { DeleteChatDialog } from './delete-chat-dialog.tsx';
 import { NoNumberEmpty, SelectChatEmpty } from './empty-states.tsx';
 import { InboxBanners } from './inbox-banners.tsx';
 import { InboxTabs } from './inbox-tabs.tsx';
 import { NumberChips } from './number-chips.tsx';
+import { SyncBar } from './sync-bar.tsx';
 import { ThreadPane } from './thread-pane.tsx';
+import { ThreadSkeleton } from './thread-skeleton.tsx';
 
 type Initial = {
   projectId: string;
+  /** Staff only (`contact.delete`): shows Delete chat in the chat header. */
+  canDeleteChat?: boolean;
   url: InboxUrlState;
   summary: InboxSummary;
   chats: InboxChatsPage;
@@ -56,7 +62,16 @@ function isSearchTooBroad(json: unknown): boolean {
   return Boolean(err?.details?.issues?.some((i) => i.code === 'search_too_broad'));
 }
 
-function Workspace({ projectId, url, summary, chats, thread, threadMissing, servedAt }: Initial) {
+function Workspace({
+  projectId,
+  canDeleteChat = false,
+  url,
+  summary,
+  chats,
+  thread,
+  threadMissing,
+  servedAt,
+}: Initial) {
   const t = useTranslations('inbox');
   const router = useRouter();
   const pathname = usePathname();
@@ -73,6 +88,8 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
   const [loadingMoreChats, setLoadingMoreChats] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [rail, setRail] = useState(true);
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const deleteTrigger = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const listReturnRef = useRef<HTMLElement | null>(null);
 
@@ -408,12 +425,30 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
     }
   }, [messagesCursor, state.openId, loadingEarlier, projectId]);
 
+  const toggleStar = useCallback(
+    (conversationId: string, starred: boolean) => {
+      dispatch({ type: 'star', conversationId, starred });
+      void setChatStar({ projectId, conversationId, starred }).then((res) => {
+        if (res.ok) return;
+        dispatch({ type: 'star', conversationId, starred: !starred });
+        toast(t('error.star'), { tone: 'error' });
+      });
+    },
+    [projectId, t, toast],
+  );
+
   const numbers = state.summary?.numbers ?? summary.numbers;
   const unreadForTab =
     state.numberId == null
       ? (state.summary?.unreadChats ?? summary.unreadChats)
       : (numbers.find((n) => n.id === state.numberId)?.unreadChats ?? 0);
   const hasNumbers = numbers.length > 0;
+  const importing = numbers.some(
+    (n) =>
+      n.syncState === 'syncing' &&
+      n.syncPct < 100 &&
+      (state.numberId === null || n.id === state.numberId),
+  );
   const filtered = Boolean(state.q || state.numberId);
   const openChat =
     state.chats.find((c) => c.conversationId === state.openId) ?? thread?.chat ?? null;
@@ -453,6 +488,7 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
                   unreadCount={unreadForTab}
                   onChange={(tab) => go({ tab, conversationId: null })}
                 />
+                <SyncBar numbers={numbers} />
                 <NumberChips
                   numbers={numbers}
                   selectedId={state.numberId}
@@ -476,6 +512,8 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
                   loading={state.listLoading}
                   nextCursor={chatsCursor}
                   loadingMore={loadingMoreChats}
+                  syncing={importing}
+                  onToggleStar={toggleStar}
                   onOpen={(conversationId) => {
                     listReturnRef.current =
                       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -510,7 +548,21 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
                       dispatch({ type: 'read', conversationId: openChat.conversationId })
                     }
                     headingRef={headingRef}
+                    onToggleStar={toggleStar}
+                    onDelete={
+                      canDeleteChat
+                        ? (trigger) => {
+                            deleteTrigger.current = trigger;
+                            setDeleting({
+                              id: openChat.conversationId,
+                              name: openChat.contactName?.trim() || openChat.contactPhoneDisplay,
+                            });
+                          }
+                        : undefined
+                    }
                   />
+                ) : state.openId || url.conversationId ? (
+                  <ThreadSkeleton label={t('thread.loading')} />
                 ) : (
                   <div className="flex flex-1 items-center justify-center p-6">
                     <SelectChatEmpty />
@@ -521,6 +573,20 @@ function Workspace({ projectId, url, summary, chats, thread, threadMissing, serv
           </div>
         </div>
       )}
+      {deleting ? (
+        <DeleteChatDialog
+          projectId={projectId}
+          conversationId={deleting.id}
+          name={deleting.name}
+          returnFocusTo={deleteTrigger}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            dispatch({ type: 'removed', conversationId: deleting.id });
+            setDeleting(null);
+            go({ conversationId: null });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

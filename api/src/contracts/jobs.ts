@@ -17,6 +17,8 @@ export const jobs = {
   'webhook.process': z.object({ webhookEventId: z.uuid() }),
   // `cursor` is reserved and unused: Meta pushes history as webhooks, there is no cursor to resume from (F3b Q8).
   'wa.history.sync': z.object({ numberId: z.uuid(), cursor: z.string().optional() }),
+  // R7: downloads one WhatsApp photo. `projectId` opens the rows under RLS (as conversion.send).
+  'wa.media.fetch': z.object({ messageId: z.uuid(), projectId: z.uuid() }),
   // Cron every 5 minutes (worker): re-queues stuck webhook rows and runs the history-sync watchdog (F3b D2).
   'meta.sweep': z.object({}),
   // `projectId` lets the worker open the row under RLS (a row is visible only inside withSystem(projectId)).

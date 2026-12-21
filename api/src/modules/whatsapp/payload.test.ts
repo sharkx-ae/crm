@@ -106,11 +106,48 @@ describe('mapType', () => {
     ).toBe('Menu');
   });
 
+  it('keeps the media id and mime of a photo only (R7); audio, video, documents and stickers stay a label', () => {
+    expect(
+      mapType('image', item({ image: { id: ' 9001 ', mime_type: 'image/jpeg', caption: 'cap' } })),
+    ).toEqual({ type: 'image', text: 'cap', media: { id: '9001', mime: 'image/jpeg' } });
+    expect(mapType('image', item({ image: { id: 9002 } })).media).toEqual({ id: '9002' });
+    expect(mapType('image', item({ image: { id: 'x'.repeat(300) } })).media).toBeUndefined();
+    for (const t of ['audio', 'video', 'document', 'sticker']) {
+      expect(
+        mapType(t, item({ [t]: { id: '1', mime_type: 'audio/ogg' } })).media,
+        t,
+      ).toBeUndefined();
+    }
+  });
+
   it('maps placeholders, orders, contacts, system, unsupported and unknown kinds to other', () => {
     for (const t of ['media_placeholder', 'order', 'contacts', 'system', 'unsupported', 'x', '']) {
-      expect(mapType(t, item({})), t).toEqual({ type: 'other', text: null });
+      expect(mapType(t, item({})), t).toEqual({
+        type: 'other',
+        text: null,
+        kind: t === '' ? 'unknown' : t,
+      });
     }
-    expect(mapType(undefined, {})).toEqual({ type: 'other', text: null });
+    expect(mapType(undefined, {})).toEqual({ type: 'other', text: null, kind: 'unknown' });
+    // Meta's readable text is kept for a system notice and a catalog order; the sub-kind of `unsupported` is named.
+    expect(mapType('system', item({ system: { body: 'User changed number' } }))).toEqual({
+      type: 'text',
+      text: 'User changed number',
+    });
+    expect(mapType('order', item({ order: { text: 'Two boxes' } }))).toEqual({
+      type: 'text',
+      text: 'Two boxes',
+    });
+    expect(mapType('unsupported', item({ unsupported: { type: 'poll_creation' } })).kind).toBe(
+      'unsupported_poll_creation',
+    );
+    expect(mapType('unsupported', item({})).kind).toBe('unsupported');
+    // Events that Meta may wrap as `unsupported` are ignored like the real ones.
+    for (const sub of ['reaction', 'edit', 'poll_update', 'pin', 'keep_in_chat']) {
+      expect(mapType('unsupported', item({ unsupported: { type: sub } })).ignore, sub).toBe(sub);
+    }
+    // The kind is a name for the logs: letters and underscores only.
+    expect(mapType('Pay-ment 9!', item({})).kind).toBe('payment');
   });
 
   it('flags reaction, edit and revoke as ignored', () => {

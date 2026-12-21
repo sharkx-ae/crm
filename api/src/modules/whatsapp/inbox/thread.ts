@@ -9,7 +9,7 @@ import { withTenant } from '../../../lib/tenant/index.ts';
 import { type ChatDbRow, toInboxChat } from './chat-row.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
 import { charge, rules } from './limit.ts';
-import { baselineSql, markerJoin } from './unread.ts';
+import { baselineSql, markerJoin, starredSql } from './unread.ts';
 
 type MessageDbRow = {
   id: string;
@@ -19,6 +19,7 @@ type MessageDbRow = {
   text: string | null;
   ts: Date | string;
   ts_us: string;
+  media_status: 'pending' | 'ready' | 'failed' | null;
 };
 
 function isoOf(value: Date | string): string {
@@ -34,6 +35,8 @@ function toMessage(row: MessageDbRow): WaChatMessage {
     type: row.type,
     text: row.text,
     ts: isoOf(row.ts),
+    // R7: only the state; the bytes are never part of a thread page.
+    media: row.type === 'image' ? row.media_status : null,
   });
 }
 
@@ -62,7 +65,8 @@ export async function getInboxThread(
              to_char(c.last_message_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as last_at_us,
              n.health as number_health, ct.name, ct.phone_e164,
              lm.text as last_text, lm.type as last_type,
-             ol.id as lead_id, ol.status as lead_status, u.n as unread_count
+             ol.id as lead_id, ol.status as lead_status, u.n as unread_count,
+             ${starredSql(session.userId)} as starred
       from wa_conversations c
       join wa_numbers n on n.id = c.number_id
       join contacts ct on ct.id = c.contact_id
@@ -91,8 +95,10 @@ export async function getInboxThread(
     if (!row) throw new AppError('NOT_FOUND');
     const msgs = await tx.execute<MessageDbRow>(sql`
       select m.id, m.direction, m.origin, m.type, m.text, m.ts,
-             to_char(m.ts at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as ts_us
+             to_char(m.ts at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as ts_us,
+             wm.status as media_status
       from wa_messages m
+      left join wa_media wm on wm.message_id = m.id
       where ${sql.join(messageFilters, sql` and `)}
       order by m.ts desc, m.id desc
       limit ${q.limit + 1}::int`);

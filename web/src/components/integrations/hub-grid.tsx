@@ -7,6 +7,7 @@ import type { HealthState } from '../../contracts/common.ts';
 import type { HubCard, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
 import type { WaNumbersResponse } from '../../contracts/whatsapp.ts';
 import { startConnect } from '../../lib/actions/hub.ts';
+import { cx } from '../../lib/cx.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { OAUTH_PLATFORMS, oauthPlatform } from '../../lib/oauth-cookie.ts';
@@ -20,6 +21,9 @@ import { LEAD_SOURCE_STEPS, type LeadSource } from './lead-source-steps.tsx';
 import { useIntegrationError } from './use-integration-error.ts';
 import { WaNumberList } from './wa-number-list.tsx';
 
+const DeleteNumberDialog = dynamic(() =>
+  import('./delete-number-dialog.tsx').then((m) => m.DeleteNumberDialog),
+);
 const DisconnectDialog = dynamic(() =>
   import('./disconnect-dialog.tsx').then((m) => m.DisconnectDialog),
 );
@@ -108,6 +112,7 @@ export function HubGrid({
   scriptOrigin,
   resume = null,
   error = null,
+  canDeleteNumbers = false,
 }: {
   projectId: string;
   cards: HubCard[];
@@ -119,6 +124,8 @@ export function HubGrid({
   resume?: LeadSource | null;
   /** Why the sign-in did not finish (`?error=` from the callback). */
   error?: string | null;
+  /** R7: staff only (the api refuses a client user); hides the Delete button on each number. */
+  canDeleteNumbers?: boolean;
 }) {
   const t = useTranslations('integrations');
   const format = useProjectFormat();
@@ -137,6 +144,11 @@ export function HubGrid({
   const [starting, setStarting] = useState<HubPlatform | null>(null);
   const [disconnecting, setDisconnecting] = useState<HubPlatform | null>(null);
   const [waNumber, setWaNumber] = useState<{
+    id: string;
+    label: string | null;
+    last4: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState<{
     id: string;
     label: string | null;
     last4: string;
@@ -239,11 +251,23 @@ export function HubGrid({
                     t(card.platform === 'website' ? 'hub.setUp' : 'hub.connect')
                   : card.platform === 'website'
                     ? t('hub.addNew')
-                    : oauthPlatform(card.platform) && card.status === 'connected'
-                      ? t('hub.change')
-                      : t('hub.reconnect');
+                    : // WhatsApp holds many numbers: the button adds one and leaves the others as they are. Reconnecting a
+                      // single number is the button on its own row.
+                      card.platform === 'whatsapp'
+                      ? t('hub.addNumber')
+                      : oauthPlatform(card.platform) && card.status === 'connected'
+                        ? t('hub.change')
+                        : t('hub.reconnect');
           return (
-            <li key={card.platform} className="flex min-w-0 w-full">
+            // WhatsApp grows with its numbers, so it takes the whole top row. The other connectors share the grid below it
+            // and stay the same height as each other.
+            <li
+              key={card.platform}
+              className={cx(
+                'flex min-w-0 w-full',
+                card.platform === 'whatsapp' && 'desk:col-span-2',
+              )}
+            >
               <Card className="relative flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden">
                 {mask ? (
                   <span className="absolute inset-0 z-20 grid place-items-center rounded-card bg-role-panel/60">
@@ -331,6 +355,18 @@ export function HubGrid({
                       numbers={numbers.numbers}
                       timeZone={timezone}
                       onReconnect={card.connectEnabled ? () => begin('whatsapp') : undefined}
+                      onDelete={
+                        canDeleteNumbers
+                          ? (n, opener) => {
+                              disconnectOpener.current = opener;
+                              setDeleting({
+                                id: n.id,
+                                label: n.label,
+                                last4: n.phoneE164.replace(/\D/g, '').slice(-4),
+                              });
+                            }
+                          : undefined
+                      }
                       onDisconnect={(n, opener) => {
                         disconnectOpener.current = opener;
                         const digits = n.phoneE164.replace(/\D/g, '');
@@ -400,6 +436,24 @@ export function HubGrid({
             setPending(readPending(projectId));
             setWaNumber(null);
             setDisconnecting(null);
+            router.refresh();
+          }}
+        />
+      ) : null}
+      {deleting ? (
+        <DeleteNumberDialog
+          projectId={projectId}
+          numberId={deleting.id}
+          label={deleting.label}
+          last4={deleting.last4}
+          returnFocusTo={disconnectOpener}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            // The row is gone, so focus goes to the card's main button.
+            disconnectOpener.current = document.querySelector<HTMLElement>(
+              '[data-hub-primary="whatsapp"]',
+            );
+            setDeleting(null);
             router.refresh();
           }}
         />

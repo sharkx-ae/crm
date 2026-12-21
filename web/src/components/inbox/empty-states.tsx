@@ -27,9 +27,9 @@ export function NoChatsEmpty() {
   return <EmptyState title={t('empty.noChats')} />;
 }
 
-export function EmptyUnread() {
+export function EmptyTab({ tab }: { tab: 'unread' | 'recent' | 'starred' }) {
   const t = useTranslations('inbox');
-  return <EmptyState title={t('list.emptyUnread')} />;
+  return <EmptyState title={t(`list.emptyTab.${tab}`)} />;
 }
 
 export function NoMatchEmpty({ onClear }: { onClear: () => void }) {

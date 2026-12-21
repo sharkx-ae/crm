@@ -4,13 +4,16 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, useTransition } from 'react';
 import type { UserSummary } from '../../contracts/auth.ts';
 import { resetUserTour } from '../../lib/actions/tour.ts';
-import { setUserStatus } from '../../lib/actions/users.ts';
+import { deleteManager, setUserStatus } from '../../lib/actions/users.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
 import { useLocalTable } from '../../lib/use-local-table.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { UserText } from '../ui/bidi.tsx';
-import { Button } from '../ui/button.tsx';
+import { Button, IconButton } from '../ui/button.tsx';
 import { EmptyState } from '../ui/empty-state.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { Menu, MenuItem, MenuSeparator } from '../ui/menu.tsx';
+import { Modal } from '../ui/modal.tsx';
 import { Pagination } from '../ui/pagination.tsx';
 import { Switch } from '../ui/switch.tsx';
 import { SortTh, Table, Td } from '../ui/table.tsx';
@@ -36,12 +39,15 @@ export function UsersTable({
   emptyText,
   tone = 'ink',
   resetTour = false,
+  allowDelete = false,
 }: {
   users: UserSummary[];
   emptyText: string;
   tone?: 'ink' | 'soft';
   /** Super admin only: clear this person's tour so it offers itself again. */
   resetTour?: boolean;
+  /** Super admin, managers only: offer Delete (with a confirmation). */
+  allowDelete?: boolean;
 }) {
   const t = useTranslations('team');
   const tUi = useTranslations('ui');
@@ -72,6 +78,22 @@ export function UsersTable({
     });
   };
   const table = useLocalTable(users, sortValue);
+
+  const [doomed, setDoomed] = useState<UserSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const confirmDelete = async () => {
+    if (!doomed) return;
+    setDeleting(true);
+    try {
+      const res = await deleteManager({ userId: doomed.id });
+      if (!res.ok && res.error.code !== 'NOT_FOUND') return showError(res.error);
+      toast(t('toast.deleted', { name: doomed.name }));
+      setDoomed(null);
+      router.refresh();
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const toggle = (u: UserSummary) => {
     if (pending[u.id]) return;
@@ -145,15 +167,27 @@ export function UsersTable({
                       <i aria-hidden="true" className={`block size-2 rounded-full ${DOT[shown]}`} />
                       {t(`status.${shown}`)}
                     </span>
-                    {resetTour ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => reset(u)}
-                        aria-label={t('table.resetTourName', { name: u.name })}
+                    {resetTour || allowDelete ? (
+                      <Menu
+                        trigger={
+                          <IconButton label={t('table.editName', { name: u.name })} icon="edit" />
+                        }
+                        label={t('table.menu')}
                       >
-                        {t('table.resetTour')}
-                      </Button>
+                        {resetTour ? (
+                          <MenuItem onSelect={() => reset(u)}>
+                            <Icon name="refresh" size="sm" />
+                            {t('table.resetTour')}
+                          </MenuItem>
+                        ) : null}
+                        {resetTour && allowDelete ? <MenuSeparator /> : null}
+                        {allowDelete ? (
+                          <MenuItem onSelect={() => setDoomed(u)} className="text-role-danger">
+                            <Icon name="trash" size="sm" />
+                            {t('table.delete')}
+                          </MenuItem>
+                        ) : null}
+                      </Menu>
                     ) : null}
                   </span>
                 </Td>
@@ -170,6 +204,27 @@ export function UsersTable({
         onPageChange={table.onPageChange}
         onSizeChange={table.onSizeChange}
       />
+      <Modal
+        open={doomed !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDoomed(null);
+        }}
+        title={t('delete.title')}
+        footer={
+          <>
+            <Button onClick={() => setDoomed(null)} disabled={deleting}>
+              {t('delete.cancel')}
+            </Button>
+            <Button variant="danger" loading={deleting} onClick={() => void confirmDelete()}>
+              {deleting ? t('delete.deleting') : t('delete.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          <UserText>{t('delete.body', { name: doomed?.name ?? '' })}</UserText>
+        </p>
+      </Modal>
     </>
   );
 }

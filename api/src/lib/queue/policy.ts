@@ -18,6 +18,8 @@ export const queuePolicies: Record<JobName, QueuePolicy> = {
   'webhook.process': { retryLimit: 5, retryDelay: 10, retryBackoff: true, expireInSeconds: 1800 },
   'wa.history.sync': { retryLimit: 3, retryDelay: 60, retryBackoff: true, expireInSeconds: 3600 },
   // F3b sweep: re-queues stuck webhook rows and runs the history-sync watchdog. The worker schedules it once it has a handler.
+  // R7: one photo download. A few spaced retries for 429/5xx and a slow Meta; then the row is `failed` and the label stays.
+  'wa.media.fetch': { retryLimit: 3, retryDelay: 30, retryBackoff: true, expireInSeconds: 300 },
   'meta.sweep': { retryLimit: 0, cron: '*/5 * * * *' },
   'conversion.send': { retryLimit: 8, retryDelay: 10, retryBackoff: true },
   'conversion.sweep': { retryLimit: 0, cron: '* * * * *' },

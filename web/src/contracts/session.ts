@@ -25,6 +25,7 @@ export const actionRoles = {
   'report.read': ALL,
   'integration.manage': ALL,
   'contact.read': STAFF,
+  'contact.delete': STAFF,
   'lead.update': STAFF,
   'lead.assign': STAFF,
   'lead.delete': STAFF,

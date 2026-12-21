@@ -14,6 +14,7 @@ export const knownAuditActions = [
   'user.invited',
   'user.invite_accepted',
   'user.status_changed',
+  'user.deleted',
   'user.locale_changed',
   'project.created',
   'project.updated',
@@ -24,6 +25,7 @@ export const knownAuditActions = [
   'lead.assigned',
   'lead.updated',
   'lead.deleted',
+  'contact.deleted',
   'lead.note_added',
   'lead.exported',
   'form.mapping_saved',
@@ -44,6 +46,10 @@ export const knownAuditActions = [
   'notification.read',
   'wa_number.sync_changed',
   'wa_number.health_changed',
+  // R7: a manager deleted a WhatsApp number with its chats, photos and contacts. Ids and counts only.
+  'wa_number.deleted',
+  // R9: staff deleted one WhatsApp chat (its messages and photos). Ids and counts only.
+  'wa_chat.deleted',
   'task.created',
   'task.updated',
   'task.completed',

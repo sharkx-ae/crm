@@ -8,6 +8,7 @@ import { MarkControl } from '../leads/mark-control.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
 import { IconButton } from '../ui/button.tsx';
+import { Icon } from '../ui/icons.tsx';
 
 // The chat header: who it is, then the lead's qualification (mark it right here) and the way to open the lead. There is
 // no side panel for these, so the conversation gets the whole width.
@@ -17,12 +18,17 @@ export function ThreadHeader({
   showBack,
   onBack,
   headingRef,
+  onToggleStar,
+  onDelete,
 }: {
   chat: InboxChat;
   projectId: string;
   showBack: boolean;
   onBack: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
+  onToggleStar: (conversationId: string, starred: boolean) => void;
+  /** Staff only: opens the delete confirmation. Absent for a client user. */
+  onDelete?: ((trigger: HTMLElement) => void) | undefined;
 }) {
   const t = useTranslations('inbox.thread');
   const tDetails = useTranslations('inbox.details');
@@ -50,6 +56,21 @@ export function ThreadHeader({
           <Phone>{chat.contactPhoneDisplay}</Phone>
           {chat.numberLabel ? ` · ${chat.numberLabel}` : null}
         </p>
+      </div>
+      <div className="flex flex-none items-center gap-1">
+        <button
+          type="button"
+          aria-pressed={chat.starred}
+          aria-label={chat.starred ? t('unstar') : t('star')}
+          title={chat.starred ? t('unstar') : t('star')}
+          onClick={() => onToggleStar(chat.conversationId, !chat.starred)}
+          className={`focus-ring grid size-10 cursor-pointer place-items-center rounded-field transition-colors duration-150 hover:bg-role-hover ${chat.starred ? 'text-role-accent' : 'text-role-ink'}`}
+        >
+          <Icon name="star" className={chat.starred ? 'fill-current' : undefined} />
+        </button>
+        {onDelete ? (
+          <IconButton label={t('delete')} icon="trash" onClick={(e) => onDelete(e.currentTarget)} />
+        ) : null}
       </div>
       {chat.lead ? (
         <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1">

@@ -317,3 +317,107 @@ export async function getPhoneNumber(
   const out = await call(phoneNumberResponse, url, { method: 'GET', headers: bearer(token) });
   return { isOnBizApp: out.is_on_biz_app ?? null, platformType: out.platform_type ?? null };
 }
+
+// ---- 6. Media (R7: photos in chats) ---------------------------------------------------------------------------------------
+
+export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+
+const mediaInfoResponse = z.object({
+  url: z.string().min(1),
+  mime_type: z.string().optional(),
+  file_size: z.union([z.number(), z.string()]).optional(),
+});
+
+/**
+ * `GET /<media id>`: the short-lived download URL, the mime type and the size of one media item. The id comes from a
+ * webhook (not trusted as a path: it is encoded). Throws `rejected` for a 4xx (an expired or unknown id).
+ */
+export async function getMediaInfo(
+  c: GraphConfig,
+  token: string,
+  mediaId: string,
+): Promise<{ url: string; mime: string | null; size: number | null }> {
+  const url = withToken(c, token, encodeURIComponent(mediaId));
+  const out = await call(mediaInfoResponse, url, { method: 'GET', headers: bearer(token) });
+  const size = out.file_size === undefined ? null : Number(out.file_size);
+  return { url: out.url, mime: out.mime_type ?? null, size: Number.isFinite(size) ? size : null };
+}
+
+// The download URL comes from Meta's answer; the business token is sent only to Meta's own hosts, over https.
+const MEDIA_HOSTS = ['fbsbx.com', 'facebook.com', 'fbcdn.net', 'whatsapp.net'];
+const isMediaHost = (u: URL): boolean =>
+  u.protocol === 'https:' &&
+  u.username === '' &&
+  u.password === '' &&
+  MEDIA_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
+
+/**
+ * Downloads the bytes behind a `getMediaInfo` URL, never more than `maxBytes` (a larger body is `rejected`, status 413).
+ * Redirects are refused. Nothing about the URL, the token or the bytes goes into an error.
+ */
+export async function downloadMedia(
+  c: GraphConfig,
+  token: string,
+  url: string,
+  maxBytes: number = MAX_MEDIA_BYTES,
+): Promise<Buffer> {
+  void c;
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    throw new GraphError('rejected');
+  }
+  if (!isMediaHost(target)) throw new GraphError('rejected');
+  const breaker = getCircuitBreaker('meta');
+  if (!breaker.allow()) throw new GraphError('unavailable', { retryAfterSec: 30 });
+  let res: Response;
+  try {
+    res = await doFetch(target.toString(), {
+      method: 'GET',
+      headers: bearer(token),
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    breaker.recordFailure();
+    throw new GraphError('unavailable');
+  }
+  if (!res.ok) {
+    const unavailable = res.status >= 500 || res.status === 429;
+    if (res.status >= 500) breaker.recordFailure();
+    else breaker.recordSuccess();
+    await res.body?.cancel().catch(() => undefined);
+    throw new GraphError(unavailable ? 'unavailable' : 'rejected', {
+      status: res.status,
+      retryAfterSec: parseRetryAfterSec(res.headers),
+    });
+  }
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await res.body?.cancel().catch(() => undefined);
+    throw new GraphError('rejected', { status: 413 });
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    const reader = res.body?.getReader();
+    if (!reader) throw new GraphError('unavailable', { status: res.status });
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new GraphError('rejected', { status: 413 });
+      }
+      chunks.push(value);
+    }
+  } catch (err) {
+    if (err instanceof GraphError) throw err;
+    breaker.recordFailure();
+    throw new GraphError('unavailable');
+  }
+  breaker.recordSuccess();
+  return Buffer.concat(chunks);
+}

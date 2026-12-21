@@ -6,6 +6,7 @@ import { onLiveMessage } from '../automation/index.ts';
 import type { ObjectContext, ObjectResult } from '../webhooks/dispatch.ts';
 import { applyHealthTransitions, mapAccountEvent } from './health.ts';
 import { processHistoryChange } from './history.ts';
+import { queueMediaFetch } from './media.ts';
 import {
   type Counts,
   type NormalizedMessage,
@@ -43,6 +44,11 @@ const safeName = (s: string): string =>
     .replace(/[^a-z_]/g, '')
     .slice(0, 40) || 'field';
 
+const isForeignKeyViolation = (err: unknown): boolean => {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === '23503' || e?.cause?.code === '23503';
+};
+
 export async function processWhatsappPayload(
   payload: unknown,
   hooks: ProcessHooks,
@@ -76,6 +82,8 @@ export async function processWhatsappPayload(
     m: NormalizedMessage,
     origin: RecordMessageInput['origin'],
   ): Promise<void> {
+    // Why a chat shows "Unsupported message": the counts say which Meta kinds land there (names only, no content).
+    if (m.otherKind) bump(`other_${safeName(m.otherKind)}`);
     let out: RecordOutcome;
     try {
       out = await withSystem(number.projectId, (tx) =>
@@ -91,6 +99,7 @@ export async function processWhatsappPayload(
             type: m.type,
             text: m.text ?? undefined,
             origin,
+            ...(m.media ? { media: m.media } : {}),
           },
           { contactName: m.contactName },
         ),
@@ -102,9 +111,18 @@ export async function processWhatsappPayload(
         skipped++;
         return;
       }
+      // R7: the number was deleted while this message was being written (the foreign key to wa_numbers refuses it).
+      // Nothing of it is kept, and a retry would only find the number gone.
+      if (isForeignKeyViolation(err)) {
+        skipped++;
+        return;
+      }
       throw err;
     }
     projectIds.add(number.projectId);
+    // R7: a photo row was stored with this message; its download is queued now that the transaction has committed.
+    if (out.mediaMessageId)
+      await queueMediaFetch(number.projectId, out.mediaMessageId, hooks.enqueue);
     if (out.collision) bump('collision');
     else if (out.inserted) bump('messages_new');
     else bump('messages_duplicate');

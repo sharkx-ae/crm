@@ -283,6 +283,37 @@ export async function setUserStatus(
   });
 }
 
+/**
+ * Deletes a manager for good (super admin only). Sessions, devices, tokens and tour progress cascade; the leads and
+ * tasks they owned become unassigned and their notes keep no author (foreign keys set null). Another staff account,
+ * the super admin, yourself or a client user is refused. One audit row with no personal data.
+ */
+export async function deleteManager(
+  session: ResolvedSession,
+  userId: string,
+): Promise<{ ok: true }> {
+  assertCan(session, { action: 'user.manage' });
+  if (userId === session.userId) throw new AppError('CONFLICT');
+  return withSystem(null, async (tx) => {
+    const [u] = await tx
+      .select({ id: users.id, role: users.role, status: users.status })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    if (!u || u.role !== 'manager') throw new AppError('NOT_FOUND');
+    await audit(tx, {
+      actor: actorOf(session),
+      action: 'user.deleted',
+      projectId: null,
+      entity: 'user',
+      entityId: u.id,
+      meta: { role: u.role, status: u.status },
+    });
+    await tx.delete(users).where(and(eq(users.id, u.id), eq(users.role, 'manager')));
+    return { ok: true as const };
+  });
+}
+
 /** Who invited this person and for which client, for the accept screen. Nothing is consumed. */
 export async function inspectInvite(
   rawToken: string,
