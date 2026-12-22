@@ -231,6 +231,41 @@ describe('MessageComposer attach (R15)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('Remove gives the next message its own request id, so a lost upload answer cannot swallow it (M3)', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 502 }));
+    send.mockResolvedValue({
+      ok: true,
+      data: { messageId: C, status: 'pending', duplicate: false },
+    });
+    mount();
+    pick(pdf());
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByRole('alert');
+    const uploadId = new URL(fetchMock.mock.calls[0]?.[0] as string, 'http://x').searchParams.get(
+      'clientRequestId',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reply to Ada' }), {
+      target: { value: 'see attached' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0]?.[0].clientRequestId).not.toBe(uploadId);
+  });
+
+  it('a caption over 1024 characters turns the counter into an error and disables Send (M4)', () => {
+    mount();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'x'.repeat(2000) } });
+    pick(pdf());
+    const send = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toMatch(/2000 characters.*allows 1024/);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'x'.repeat(1024) } });
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
   it('a closed window shows no attach button at all', () => {
     wrap(
       <MessageComposer

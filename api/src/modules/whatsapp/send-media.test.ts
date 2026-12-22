@@ -322,6 +322,16 @@ describe('R15 send a file: rules', () => {
     expect((await rowOf(empty.messageId))?.text).toBeNull();
   });
 
+  it('a name never decides the type: run.js holding text is stored and sent as run.txt, a pdf named .exe as .pdf', async () => {
+    const w = await world();
+    const js = await send(w, f.TXT, { fileName: 'run.js' });
+    expect((await mediaOf(js.messageId))?.file_name).toBe('run.txt');
+    const exe = await send(w, f.PDF, { fileName: 'setup.exe' });
+    expect((await mediaOf(exe.messageId))?.file_name).toBe('setup.pdf');
+    const ok = await send(w, f.PDF, { fileName: 'Brochure.pdf' });
+    expect((await mediaOf(ok.messageId))?.file_name).toBe('Brochure.pdf');
+  });
+
   it('a double submit with the same request id is one message and one file', async () => {
     const w = await world();
     const id = randomUUID();
@@ -513,6 +523,41 @@ describe('R15 send a file: worker', () => {
     expect(await deliver(w, messageId, 0)).toBe('sent');
     expect(uploads(next)).toHaveLength(0);
     expect(sends(next)[0]?.json).toMatchObject({ image: { id: 'META_MEDIA_1' } });
+  });
+
+  it('a row closed as unconfirmed while the send call was in flight takes the wamid when Meta says yes (M6)', async () => {
+    const w = await world();
+    const { messageId } = await send(w, f.PDF);
+    const wamid = `wamid.LATE_${randomUUID()}`;
+    setGraphFetch(async (url) => {
+      if (new URL(url).pathname.endsWith('/media')) return ok({ id: 'M6' });
+      // The sweep (or a second attempt) closes the row while the first attempt's call is still out.
+      await db.query(
+        `update wa_messages set status = 'failed', error_code = 'unconfirmed' where id = $1`,
+        [messageId],
+      );
+      return ok({ messages: [{ id: wamid }] });
+    });
+    expect(await deliver(w, messageId, 0)).toBe('sent');
+    expect(await rowOf(messageId)).toMatchObject({ status: 'sent', error_code: null, wa: wamid });
+  });
+
+  it('a row that failed for another reason is not revived by a late success', async () => {
+    const w = await world();
+    const { messageId } = await send(w, f.PDF);
+    setGraphFetch(async (url) => {
+      if (new URL(url).pathname.endsWith('/media')) return ok({ id: 'M6b' });
+      await db.query(
+        `update wa_messages set status = 'failed', error_code = 'not_on_whatsapp' where id = $1`,
+        [messageId],
+      );
+      return ok({ messages: [{ id: `wamid.NO_${randomUUID()}` }] });
+    });
+    await deliver(w, messageId, 0);
+    expect(await rowOf(messageId)).toMatchObject({
+      status: 'failed',
+      error_code: 'not_on_whatsapp',
+    });
   });
 
   it('a timeout on the send is unconfirmed (never resent on its own)', async () => {

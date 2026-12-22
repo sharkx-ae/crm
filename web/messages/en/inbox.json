@@ -55,6 +55,7 @@
       "removeFile": "Remove",
       "captionLabel": "Caption (optional)",
       "captionPlaceholder": "Add a caption",
+      "captionTooLong": "The caption is {n} characters. WhatsApp allows {max}. Shorten it to send the file.",
       "counter": "{n} of {max}",
       "windowClosed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
       "numberNotConnected": "This number is not connected, so replies cannot be sent. Reconnect it in Connections.",

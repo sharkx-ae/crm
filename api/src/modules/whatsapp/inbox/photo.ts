@@ -3,7 +3,7 @@ import { type WaMediaResponse, waMediaType } from '../../../contracts/whatsapp.t
 import { AppError } from '../../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../../lib/http/route.ts';
 import { withTenant } from '../../../lib/tenant/index.ts';
-import { isInline } from '../file-type.ts';
+import { canonicalFileName, isInline } from '../file-type.ts';
 import { waMedia, waMessages } from '../schema.ts';
 
 // R7 S1, R15 S1: the bytes of one stored file (photo, video, voice note, document), for the BFF to serve. Read as the
@@ -40,6 +40,7 @@ export async function getMessagePhoto(
     mediaType: mediaType.data,
     bytes: row.bytes.toString('base64'),
     disposition: isInline(row.messageType, mediaType.data) ? 'inline' : 'attachment',
-    fileName: row.fileName,
+    // Stored names are already canonical; checked again so an older row cannot download under another type's name.
+    fileName: canonicalFileName(row.fileName, mediaType.data),
   };
 }

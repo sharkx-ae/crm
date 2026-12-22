@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as f from '../../../tests/helpers/files.ts';
 import {
+  canonicalFileName,
   cleanFileName,
   fitsMessageType,
   headerFileName,
@@ -76,6 +77,97 @@ describe('sniffFile', () => {
   it('text with control bytes or invalid UTF-8 is not text', () => {
     expect(sniffFile(Buffer.from([0x68, 0x69, 0x00, 0x21]))).toBeNull();
     expect(sniffFile(Buffer.from([0xc3, 0x28, 0x41, 0x42]))).toBeNull();
+  });
+});
+
+describe('harder sniffs (review C1, M5)', () => {
+  it('a UTF-16 text file is refused, never audio: its byte-order mark looks like an MPEG sync', () => {
+    expect(
+      sniffFile(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('hi there', 'utf16le')])),
+    ).toBeNull();
+    expect(
+      sniffFile(Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from('hi there', 'utf16le')])),
+    ).toBeNull();
+  });
+
+  it('junk that only starts with an MPEG sync is not audio; a valid frame header is', () => {
+    // 0xFF 0xFB then "<html>": bitrate index 3, sampling index 3 (invalid)
+    expect(
+      sniffFile(
+        Buffer.concat([Buffer.from([0xff, 0xfb]), Buffer.from('<html><script>x</script>')]),
+      ),
+    ).toBeNull();
+    expect(sniffFile(Buffer.from([0xff, 0xfb, 0xf0, 0x00, 1, 2, 3, 4]))).toBeNull(); // bitrate index 15
+    expect(sniffFile(Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]))?.mime).toBe('audio/mpeg');
+    expect(sniffFile(Buffer.from([0xff, 0xf1, 0x50, 0x80, 1, 2, 3, 4]))?.mime).toBe('audio/aac');
+    expect(sniffFile(Buffer.from([0xff, 0xf1, 0x3c, 0x80, 1, 2, 3, 4]))).toBeNull(); // sampling index 15
+    expect(sniffFile(Buffer.from('ID3\u0004\u0000\u0000\u0000\u0000\u0000\u0000x'))?.mime).toBe(
+      'audio/mpeg',
+    );
+    expect(sniffFile(Buffer.from([0x49, 0x44, 0x33, 0xff, 0xff, 0, 0, 0, 0, 0, 0x78]))).toBeNull();
+  });
+
+  it('markup hidden after the first 2048 bytes is still markup', () => {
+    const late = Buffer.concat([
+      Buffer.from('a'.repeat(5000)),
+      Buffer.from('\n<script>alert(1)</script>'),
+    ]);
+    expect(sniffFile(late)).toBeNull();
+    expect(sniffFile(Buffer.from(`${'a'.repeat(5000)} <svg onload=x>`))).toBeNull();
+    expect(sniffFile(Buffer.from(`${'plain line\n'.repeat(500)}1 < 2 and 3 > 2`))?.mime).toBe(
+      'text/plain',
+    );
+  });
+
+  it('an OLE file counts only when a directory entry carries the stream name; the name elsewhere is not enough', () => {
+    const head = f.ole('SomethingElse').subarray(0, 512);
+    const stray = Buffer.concat([
+      head,
+      Buffer.alloc(61, 0),
+      Buffer.from('Workbook', 'utf16le'),
+      Buffer.alloc(64, 0),
+    ]);
+    expect(stray.indexOf(Buffer.from('Workbook', 'utf16le')) % 128).not.toBe(0);
+    expect(sniffFile(stray)).toBeNull();
+    expect(sniffFile(f.XLS)?.mime).toBe('application/vnd.ms-excel');
+    // The name must end where the entry's name ends.
+    const prefix = Buffer.concat([
+      head,
+      Buffer.from('Workbook', 'utf16le'),
+      Buffer.from('X', 'utf16le'),
+      Buffer.alloc(64, 0),
+    ]);
+    expect(sniffFile(prefix)).toBeNull();
+  });
+});
+
+describe('canonicalFileName (review C1)', () => {
+  it('keeps an extension the type may have, in any case', () => {
+    expect(canonicalFileName('Brochure.PDF', 'application/pdf')).toBe('Brochure.PDF');
+    expect(canonicalFileName('p.jpeg', 'image/jpeg')).toBe('p.jpeg');
+    expect(canonicalFileName('notes.txt', 'text/plain')).toBe('notes.txt');
+  });
+  it('replaces any other extension with the type’s own: a script, hta or jar never keeps its name', () => {
+    expect(canonicalFileName('invoice.js', 'text/plain')).toBe('invoice.txt');
+    expect(canonicalFileName('pay.hta', 'audio/mpeg')).toBe('pay.mp3');
+    expect(
+      canonicalFileName(
+        'x.jar',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      ),
+    ).toBe('x.docx');
+    expect(canonicalFileName('setup.bat', 'application/pdf')).toBe('setup.pdf');
+    expect(canonicalFileName('a.pdf.exe', 'application/pdf')).toBe('a.pdf.pdf');
+    expect(canonicalFileName('noext', 'application/pdf')).toBe('noext.pdf');
+    expect(canonicalFileName('.bashrc', 'text/plain')).toBe('bashrc.txt');
+    expect(canonicalFileName('..\\..\\evil.cmd', 'text/plain')).toBe('evil.txt');
+  });
+  it('stays within 120 characters and keeps null as null', () => {
+    expect(canonicalFileName(`${'y'.repeat(300)}.js`, 'text/plain')?.length).toBeLessThanOrEqual(
+      120,
+    );
+    expect(canonicalFileName(null, 'text/plain')).toBeNull();
+    expect(canonicalFileName('  ', 'text/plain')).toBeNull();
   });
 });
 

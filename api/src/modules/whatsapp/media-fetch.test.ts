@@ -463,7 +463,10 @@ describe('wa.media.fetch: videos, voice notes and documents (R15)', () => {
         [seed.messageId],
       )
     ).rows[0]?.file_name;
-    expect(name).toBe('Brochure.pdf');
+    // The name follows the bytes: a video named .pdf is .mp4, a voice note .ogg, text .txt (review C1).
+    expect(name).toBe(
+      `Brochure.${{ 'video/mp4': 'mp4', 'audio/ogg': 'ogg', 'application/pdf': 'pdf', 'text/plain': 'txt' }[stored]}`,
+    );
   });
 
   it('stores a docx and a photo sent as a document, both as downloads of their sniffed type', async () => {
@@ -475,6 +478,29 @@ describe('wa.media.fetch: videos, voice notes and documents (R15)', () => {
     fakeGraph(photo, { bytes: bytesOf(JPEG) });
     expect(await fetchMedia(photo, deps)).toBe('ready');
     expect((await row(photo))?.mime).toBe('image/jpeg');
+  });
+
+  it('a document keeps no extension its bytes do not have: invoice.js with text is invoice.txt (review C1)', async () => {
+    for (const [name, bytes, want] of [
+      ['invoice.js', TXT, 'invoice.txt'],
+      ['pay.hta', PDF, 'pay.pdf'],
+      ['Brochure.PDF', PDF, 'Brochure.PDF'],
+    ] as const) {
+      const seed = await seedPhoto({
+        type: 'document',
+        mime: 'application/octet-stream',
+        fileName: name,
+      });
+      fakeGraph(seed, { bytes: bytesOf(bytes) });
+      expect(await fetchMedia(seed, deps)).toBe('ready');
+      const stored = (
+        await db.query<{ file_name: string }>(
+          'select file_name from wa_media where message_id = $1',
+          [seed.messageId],
+        )
+      ).rows[0]?.file_name;
+      expect(stored, name).toBe(want);
+    }
   });
 
   it('a 20 MB document is not downloaded: failed, with its size kept for the "too large" bubble', async () => {

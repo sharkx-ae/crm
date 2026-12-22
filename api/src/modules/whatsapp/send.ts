@@ -16,7 +16,7 @@ import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
 import { contacts } from '../contacts/schema.ts';
 import { assertCan } from '../leads/access.ts';
-import { cleanFileName, sendTypeOf, sniffFile } from './file-type.ts';
+import { canonicalFileName, sendTypeOf, sniffFile } from './file-type.ts';
 import { MAX_PHOTO_BYTES } from './graph.ts';
 import { charge, rules } from './inbox/limit.ts';
 import { waConversations, waMedia, waMessages, waNumbers } from './schema.ts';
@@ -199,7 +199,7 @@ export async function sendWhatsAppMedia(
   if (!sniffed || !type) throw fileError('type_not_allowed');
   if (type === 'image' && bytes.length > MAX_PHOTO_BYTES) throw fileError('too_large');
   const caption = (q.caption ?? '').replaceAll('\u0000', '').trim();
-  const fileName = cleanFileName(q.fileName);
+  const fileName = canonicalFileName(q.fileName, sniffed.mime);
 
   await charge(session.userId, rules.waSend, 'wa-send');
   const now = deps.now?.() ?? new Date();

@@ -1,4 +1,4 @@
-import { and, asc, eq, lt, ne } from 'drizzle-orm';
+import { and, asc, eq, lt, ne, or } from 'drizzle-orm';
 import type { WaSendFailure } from '../../contracts/whatsapp.ts';
 import type { Keyring } from '../../lib/crypto/index.ts';
 import { getCryptoEnv, getMetaEnv, type MetaEnv } from '../../lib/env.ts';
@@ -382,7 +382,17 @@ export async function deliverMessage(
     await tx
       .update(waMessages)
       .set({ waMessageId: wamid, status: 'sent', statusAt: new Date(), errorCode: null })
-      .where(and(eq(waMessages.id, messageId), eq(waMessages.status, 'pending')));
+      .where(
+        and(
+          eq(waMessages.id, messageId),
+          // Meta took it. A row the sweep (or a second attempt) closed as `unconfirmed` while this call was in flight is
+          // now known to be sent: it takes the wamid instead of staying "not sent" (a Retry would send it twice).
+          or(
+            eq(waMessages.status, 'pending'),
+            and(eq(waMessages.status, 'failed'), eq(waMessages.errorCode, 'unconfirmed')),
+          ),
+        ),
+      );
     await applyOrphansTx(tx, projectId, wamid);
     await emitChange(tx, 'message', projectId, claimed.conversationId);
   });
@@ -392,7 +402,7 @@ export async function deliverMessage(
 // ---- Sweep (meta.sweep, every 5 minutes) --------------------------------------------------------------------------------
 
 /**
- * A `pending` row older than this has no live job: every attempt is bounded (Graph 10 s, job expiry 120 s, four attempts
+ * A `pending` row older than this has no live job: every attempt is bounded (Graph 10 s, job expiry 180 s, four attempts
  * with 15/30/60 s backoff, under 10 minutes in all). Its job was lost (the api died before the enqueue, the worker died, the
  * job expired on its last attempt).
  */

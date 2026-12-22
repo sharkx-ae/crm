@@ -155,6 +155,8 @@ export function MessageComposer({
   }
 
   const limit = file ? WA_MAX_CAPTION : WA_MAX_TEXT;
+  // A long text typed before attaching: the box keeps it, but a caption this long cannot be sent.
+  const captionTooLong = file !== null && text.length > WA_MAX_CAPTION;
   return (
     <form
       onSubmit={submit}
@@ -205,6 +207,9 @@ export function MessageComposer({
               onClick={() => {
                 setFile(null);
                 setError(null);
+                // The file may have reached the api before the answer got lost. The next message needs its own id, or
+                // the api would treat it as that same message and drop it.
+                requestId.current = crypto.randomUUID();
               }}
             >
               {t('removeFile')}
@@ -223,8 +228,13 @@ export function MessageComposer({
           disabled={busy}
         />
         {text.length >= (file ? WA_MAX_CAPTION - 100 : NEAR_LIMIT) ? (
-          <small className="mt-1 block text-[12px] text-role-ink-muted">
-            {t('counter', { n: text.length, max: limit })}
+          <small
+            className={`mt-1 block text-[12px] ${captionTooLong ? 'text-role-danger' : 'text-role-ink-muted'}`}
+            role={captionTooLong ? 'alert' : undefined}
+          >
+            {captionTooLong
+              ? t('captionTooLong', { n: text.length, max: limit })
+              : t('counter', { n: text.length, max: limit })}
           </small>
         ) : null}
         {error ? (
@@ -233,7 +243,12 @@ export function MessageComposer({
           </p>
         ) : null}
       </div>
-      <Button type="submit" variant="primary" loading={busy} disabled={!file && !text.trim()}>
+      <Button
+        type="submit"
+        variant="primary"
+        loading={busy}
+        disabled={captionTooLong || (!file && !text.trim())}
+      >
         {busy ? t('sending') : t('send')}
       </Button>
     </form>

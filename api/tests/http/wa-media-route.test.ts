@@ -162,6 +162,17 @@ describe('GET /projects/:projectId/whatsapp/messages/:messageId/media', () => {
     expect((await get(w.b.projectId, doc.messageId, clientB)).statusCode).toBe(404);
   });
 
+  it('a stored name that does not fit its type downloads under the type’s own extension (review C1)', async () => {
+    const old = await photo(w.a, 'ready', {
+      type: 'document',
+      mime: 'text/plain',
+      bytes: Buffer.from('plain text'),
+      fileName: 'invoice.js',
+    });
+    const out = waMediaResponse.parse((await get(w.a.projectId, old.messageId, clientA)).json());
+    expect(out).toMatchObject({ disposition: 'attachment', fileName: 'invoice.txt' });
+  });
+
   it('the thread tells the name, size and type of a file, and the "too large" size of a failed one', async () => {
     const doc = await photo(w.a, 'ready', {
       type: 'document',

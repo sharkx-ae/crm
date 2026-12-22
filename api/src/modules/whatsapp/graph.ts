@@ -60,6 +60,8 @@ export function setGraphFetch(f: Fetch | undefined): void {
 }
 
 export const GRAPH_TIMEOUT_MS = 10_000;
+/** R15: a download of up to 16 MB may take longer than a JSON call (the queue allows 300 s). */
+export const DOWNLOAD_TIMEOUT_MS = 60_000;
 export const MAX_GRAPH_RESPONSE_BYTES = 5 * 1024 * 1024;
 let timeoutMs = GRAPH_TIMEOUT_MS;
 /** Tests shorten the timeout; `undefined` restores the default. */
@@ -391,7 +393,7 @@ export async function downloadMedia(
       method: 'GET',
       headers: bearer(token),
       redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs === GRAPH_TIMEOUT_MS ? DOWNLOAD_TIMEOUT_MS : timeoutMs),
     });
   } catch {
     breaker.recordFailure();

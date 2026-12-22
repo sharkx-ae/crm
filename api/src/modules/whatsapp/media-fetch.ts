@@ -6,7 +6,7 @@ import { reportError } from '../../lib/errors/index.ts';
 import { emitChange, withSystem } from '../../lib/tenant/index.ts';
 import { getToken } from '../integrations/connect/store.ts';
 import { integrations } from '../integrations/hub/schema.ts';
-import { fitsMessageType, sniffFile } from './file-type.ts';
+import { canonicalFileName, fitsMessageType, sniffFile } from './file-type.ts';
 import { downloadMedia, GraphError, getMediaInfo, MAX_MEDIA_BYTES } from './graph.ts';
 import { MAX_MEDIA_ATTEMPTS } from './media.ts';
 import { waConversations, waMedia, waMessages, waNumbers } from './schema.ts';
@@ -166,10 +166,19 @@ export async function fetchMedia(job: MediaJob, deps: MediaDeps = {}): Promise<M
     return markFailed(projectId, messageId);
   }
   const mime = sniffed.mime;
+  const existingName = await withSystem(projectId, async (tx) => {
+    const [r] = await tx
+      .select({ name: waMedia.fileName })
+      .from(waMedia)
+      .where(eq(waMedia.messageId, messageId))
+      .limit(1);
+    return r?.name ?? null;
+  });
+  const fileName = canonicalFileName(existingName, mime);
   const stored = await withSystem(projectId, async (tx) => {
     const done = await tx
       .update(waMedia)
-      .set({ status: 'ready', bytes, size: bytes.length, mime })
+      .set({ status: 'ready', bytes, size: bytes.length, mime, fileName })
       .where(and(eq(waMedia.messageId, messageId), eq(waMedia.status, 'pending')))
       .returning({ id: waMedia.messageId });
     if (done.length === 0) return false;

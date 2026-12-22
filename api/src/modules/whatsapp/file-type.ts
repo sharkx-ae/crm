@@ -73,12 +73,26 @@ function sniffOoxml(b: Buffer): FileMime | null {
   return null;
 }
 
+/**
+ * True when the container has a directory entry with exactly this name. An entry starts a 128-byte slot (sectors are 512
+ * bytes after a 512-byte header) and its UTF-16 name ends with a zero character: a name that merely appears somewhere in
+ * the file does not count.
+ */
+function hasStream(b: Buffer, name: string): boolean {
+  const needle = utf16(name);
+  for (let at = b.indexOf(needle); at !== -1; at = b.indexOf(needle, at + 1)) {
+    if (at % 128 === 0 && b[at + needle.length] === 0 && b[at + needle.length + 1] === 0)
+      return true;
+  }
+  return false;
+}
+
 /** An old Office file (OLE2): told apart by the name of its main stream, stored as UTF-16 in the directory. */
 function sniffOle(b: Buffer): FileMime | null {
   if (b.length < 512 || !b.subarray(0, 8).equals(OLE_MAGIC)) return null;
-  if (b.includes(utf16('WordDocument'))) return 'application/msword';
-  if (b.includes(utf16('PowerPoint Document'))) return 'application/vnd.ms-powerpoint';
-  if (b.includes(utf16('Workbook')) || b.includes(utf16('Book'))) return 'application/vnd.ms-excel';
+  if (hasStream(b, 'WordDocument')) return 'application/msword';
+  if (hasStream(b, 'PowerPoint Document')) return 'application/vnd.ms-powerpoint';
+  if (hasStream(b, 'Workbook') || hasStream(b, 'Book')) return 'application/vnd.ms-excel';
   return null;
 }
 
@@ -90,18 +104,18 @@ function sniffText(b: Buffer): boolean {
   } catch {
     return false;
   }
-  const head = b.subarray(0, Math.min(b.length, 2048));
-  for (const c of head) {
+  // Every byte, not only the start: markup hidden deep in a long file is still markup.
+  for (const c of b) {
     if (c < 0x20 && c !== 0x09 && c !== 0x0a && c !== 0x0d && c !== 0x0c) return false;
     if (c === 0x7f) return false;
   }
-  const text = head
-    .toString('utf8')
-    .replace(/^\uFEFF/, '')
-    .trimStart()
-    .toLowerCase();
-  if (text.startsWith('<') || text.startsWith('#!')) return false;
-  return !/<\s*(svg|html|script|iframe|\?xml|!doctype)/.test(text);
+  const all = b.toString('latin1');
+  const start = all
+    .slice(0, 64)
+    .replace(/^\u00ef\u00bb\u00bf/, '')
+    .trimStart();
+  if (start.startsWith('<') || start.startsWith('#!')) return false;
+  return !/<\s*(svg|html|script|iframe|\?xml|!doctype)/i.test(all);
 }
 
 const MP4_BRANDS = new Set([
@@ -139,13 +153,24 @@ export function sniffFile(b: Buffer): Sniffed | null {
   }
   if (at(b, 0, 'OggS')) return made('audio/ogg');
   if (at(b, 0, '#!AMR')) return made('audio/amr');
-  if (at(b, 0, 'ID3')) return made('audio/mpeg');
-  if (b.length >= 4 && b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0) {
-    const layer = ((b[1] ?? 0) >> 1) & 0x3;
-    const version = ((b[1] ?? 0) >> 3) & 0x3;
-    if (version !== 1 && layer === 0) return made('audio/aac');
-    if (version !== 1 && layer !== 0) return made('audio/mpeg');
+  // A UTF-16 text file starts with a byte-order mark that looks like an MPEG frame sync: refused, never audio.
+  if (b.length >= 2 && ((b[0] === 0xff && b[1] === 0xfe) || (b[0] === 0xfe && b[1] === 0xff)))
     return null;
+  if (at(b, 0, 'ID3') && b.length >= 10 && (b[3] ?? 0xff) < 0xff && (b[4] ?? 0xff) < 0xff) {
+    return made('audio/mpeg');
+  }
+  if (b.length >= 4 && b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0) {
+    const b1 = b[1] ?? 0;
+    const b2 = b[2] ?? 0;
+    const layer = (b1 >> 1) & 0x3;
+    const version = (b1 >> 3) & 0x3;
+    if (version === 1) return null;
+    if (layer === 0) {
+      // ADTS (AAC): the sync is 12 bits with layer 00, and the sampling index has 13 valid values.
+      return ((b2 >> 2) & 0xf) < 13 ? made('audio/aac') : null;
+    }
+    // MPEG audio: a bitrate index of 15 and a sampling index of 3 are invalid.
+    return b2 >> 4 !== 0xf && ((b2 >> 2) & 0x3) !== 3 ? made('audio/mpeg') : null;
   }
   if (at(b, 0, '%PDF-')) return made('application/pdf');
   const zipped = sniffOoxml(b);
@@ -240,4 +265,41 @@ export function headerFileName(name: string | null, mime: FileMime): string {
     .replace(/["\\;%]/g, '_')
     .trim();
   return safe || `file.${ext[mime] ?? 'bin'}`;
+}
+
+/** The extensions each stored type may keep. Anything else is replaced: the name never decides what a file is. */
+const EXTENSIONS: Record<FileMime, string[]> = {
+  'image/jpeg': ['jpg', 'jpeg'],
+  'image/png': ['png'],
+  'image/webp': ['webp'],
+  'video/mp4': ['mp4', 'm4v'],
+  'video/3gpp': ['3gp', '3gpp'],
+  'audio/ogg': ['ogg', 'oga', 'opus'],
+  'audio/mpeg': ['mp3'],
+  'audio/mp4': ['m4a'],
+  'audio/aac': ['aac'],
+  'audio/amr': ['amr'],
+  'application/pdf': ['pdf'],
+  'text/plain': ['txt'],
+  'application/msword': ['doc'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx'],
+  'application/vnd.ms-excel': ['xls'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['xlsx'],
+  'application/vnd.ms-powerpoint': ['ppt'],
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['pptx'],
+};
+
+/**
+ * R15 D5/D7: the stored name of a file. The extension must be one the sniffed type may have; otherwise it is replaced by
+ * the type's own (`invoice.js` holding text is `invoice.txt`, never a script that runs when opened). Null stays null.
+ */
+export function canonicalFileName(name: string | null, mime: FileMime): string | null {
+  const clean = cleanFileName(name);
+  if (!clean) return null;
+  const allowed = EXTENSIONS[mime];
+  const dot = clean.lastIndexOf('.');
+  const ext = dot > 0 ? clean.slice(dot + 1).toLowerCase() : '';
+  if (ext && allowed.includes(ext)) return clean;
+  const base = dot > 0 ? clean.slice(0, dot) : clean;
+  return `${(base || 'file').slice(0, 110)}.${allowed[0]}`;
 }
