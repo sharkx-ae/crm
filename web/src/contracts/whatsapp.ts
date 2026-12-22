@@ -95,6 +95,8 @@ export const waSendFailure = z.enum([
   'quality_limit',
   'number_not_connected',
   'payment',
+  // R15: Meta refused the file itself (type, size or content). Retrying the same file cannot pass.
+  'file_rejected',
   'unavailable',
   // The call to Meta timed out or dropped, so the message may or may not have been delivered. Never resent on its own.
   'unconfirmed',
