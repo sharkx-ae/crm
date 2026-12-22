@@ -74,6 +74,7 @@
       "quality_limit": "WhatsApp stopped this message to protect the number's quality.",
       "number_not_connected": "The number is not connected.",
       "payment": "WhatsApp needs a payment method on this account.",
+      "file_rejected": "WhatsApp did not accept this file.",
       "unavailable": "WhatsApp did not answer.",
       "unconfirmed": "Not confirmed. Check the chat on the phone before sending again.",
       "unknown": "The message could not be sent."

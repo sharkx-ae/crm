@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import {
+  WA_MAX_FILE_BYTES,
   WA_WINDOW_MS,
   type WaSendResponse,
+  waSendMediaRequest,
   waSendRequest,
   waSendResponse,
 } from '../../contracts/whatsapp.ts';
@@ -14,8 +16,10 @@ import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
 import { contacts } from '../contacts/schema.ts';
 import { assertCan } from '../leads/access.ts';
+import { cleanFileName, sendTypeOf, sniffFile } from './file-type.ts';
+import { MAX_PHOTO_BYTES } from './graph.ts';
 import { charge, rules } from './inbox/limit.ts';
-import { waConversations, waMessages, waNumbers } from './schema.ts';
+import { waConversations, waMedia, waMessages, waNumbers } from './schema.ts';
 import { isRetryable } from './send-errors.ts';
 
 // R8 S1: a staff member replies to a customer. The route stores a `pending` outbound row and queues `wa.message.send`; the
@@ -169,6 +173,122 @@ export async function sendWhatsAppMessage(
   return waSendResponse.parse({ messageId: out.id, status: out.status, duplicate: out.duplicate });
 }
 
+/**
+ * R15 S2/S3: staff send one photo, video or document. The bytes arrive raw (the BFF streams them through). The type is
+ * decided from the bytes only (D5); a name or a browser type is never trusted. In one transaction the route stores the
+ * `pending` outbound row (the caption is its text) and the `ready` file row, writes one audit row and queues the same
+ * `wa.message.send` job a text uses: the worker uploads, then sends. The audit row holds ids and the type, never the
+ * file name, the caption or a byte.
+ */
+export async function sendWhatsAppMedia(
+  session: ResolvedSession,
+  projectId: string,
+  conversationId: string,
+  rawQuery: unknown,
+  bytes: Buffer,
+  deps: SendDeps = {},
+): Promise<WaSendResponse> {
+  assertCan(session, 'whatsapp.send', projectId);
+  const q = waSendMediaRequest.parse(rawQuery);
+  const fileError = (reason: 'too_large' | 'type_not_allowed' | 'empty') =>
+    new AppError('VALIDATION', { details: { field: 'file', reason } });
+  if (bytes.length === 0) throw fileError('empty');
+  if (bytes.length > WA_MAX_FILE_BYTES) throw fileError('too_large');
+  const sniffed = sniffFile(bytes);
+  const type = sniffed ? sendTypeOf(sniffed.mime) : null;
+  if (!sniffed || !type) throw fileError('type_not_allowed');
+  if (type === 'image' && bytes.length > MAX_PHOTO_BYTES) throw fileError('too_large');
+  const caption = (q.caption ?? '').replaceAll('\u0000', '').trim();
+  const fileName = cleanFileName(q.fileName);
+
+  await charge(session.userId, rules.waSend, 'wa-send');
+  const now = deps.now?.() ?? new Date();
+  const actor = actorOf(session);
+  const messageId = randomUUID();
+
+  const out = await withSystem(projectId, async (tx) => {
+    const [target] = await tx
+      .select({
+        conversationId: waConversations.id,
+        lastInboundAt: waConversations.lastInboundAt,
+        health: waNumbers.health,
+        healthReason: waNumbers.healthReason,
+        phone: contacts.phoneE164,
+      })
+      .from(waConversations)
+      .innerJoin(waNumbers, eq(waNumbers.id, waConversations.numberId))
+      .innerJoin(contacts, eq(contacts.id, waConversations.contactId))
+      .where(and(eq(waConversations.id, conversationId), eq(waConversations.projectId, projectId)))
+      .for('update', { of: waConversations })
+      .limit(1);
+    if (!target || !target.phone) throw new AppError('NOT_FOUND');
+
+    // A double click or a retried request returns the message already queued.
+    const [dup] = await tx
+      .select({ id: waMessages.id, status: waMessages.status })
+      .from(waMessages)
+      .where(
+        and(
+          eq(waMessages.conversationId, conversationId),
+          eq(waMessages.clientRequestId, q.clientRequestId),
+        ),
+      )
+      .limit(1);
+    if (dup) return { id: dup.id, status: dup.status ?? 'pending', duplicate: true };
+
+    assertMaySend(target, now);
+
+    await tx.insert(waMessages).values({
+      id: messageId,
+      projectId,
+      conversationId,
+      waMessageId: `crm:${messageId}`,
+      direction: 'out',
+      origin: 'crm',
+      type,
+      text: caption === '' ? null : caption,
+      ts: now,
+      status: 'pending',
+      statusAt: now,
+      sentBy: session.userId,
+      clientRequestId: q.clientRequestId,
+    });
+    // Stored now, so the thread shows the file at once. `crm:` marks "Meta does not have it yet".
+    await tx.insert(waMedia).values({
+      messageId,
+      projectId,
+      mediaId: `crm:${messageId}`,
+      mime: sniffed.mime,
+      bytes,
+      size: bytes.length,
+      fileName,
+      status: 'ready',
+    });
+    await tx
+      .update(waConversations)
+      .set({
+        lastMessageAt: sql`greatest(${waConversations.lastMessageAt}, ${now.toISOString()}::timestamptz)`,
+        lastOutboundAt: sql`greatest(${waConversations.lastOutboundAt}, ${now.toISOString()}::timestamptz)`,
+      })
+      .where(eq(waConversations.id, conversationId));
+    await audit(tx, {
+      actor,
+      projectId,
+      entity: 'wa_message',
+      entityId: messageId,
+      action: 'whatsapp.message_sent',
+      meta: { conversationId, type },
+    });
+    await emitChange(tx, 'message', projectId, conversationId);
+    return { id: messageId, status: 'pending' as const, duplicate: false };
+  });
+
+  if (!out.duplicate) {
+    await queueSend(projectId, out.id, now.getTime(), deps.enqueue ?? defaultEnqueue);
+  }
+  return waSendResponse.parse({ messageId: out.id, status: out.status, duplicate: out.duplicate });
+}
+
 /** Retry a failed message whose failure can pass. The window and the number are checked again. */
 export async function retryWhatsAppMessage(
   session: ResolvedSession,
@@ -186,6 +306,7 @@ export async function retryWhatsAppMessage(
       .select({
         status: waMessages.status,
         origin: waMessages.origin,
+        type: waMessages.type,
         errorCode: waMessages.errorCode,
         conversationId: waConversations.id,
         lastInboundAt: waConversations.lastInboundAt,
@@ -213,7 +334,11 @@ export async function retryWhatsAppMessage(
       entity: 'wa_message',
       entityId: messageId,
       action: 'whatsapp.message_sent',
-      meta: { conversationId: row.conversationId, type: 'text', retry: true },
+      meta: {
+        conversationId: row.conversationId,
+        type: row.type,
+        retry: true,
+      },
     });
     await emitChange(tx, 'message', projectId, row.conversationId);
   });

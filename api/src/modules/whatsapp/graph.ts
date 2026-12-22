@@ -84,7 +84,13 @@ export const appSecretProof = (c: GraphConfig, token: string): string =>
 export async function call<T extends z.ZodType>(
   schema: T,
   url: string,
-  init: { method: 'GET' | 'POST' | 'DELETE'; headers?: Record<string, string>; body?: string },
+  init: {
+    method: 'GET' | 'POST' | 'DELETE';
+    headers?: Record<string, string>;
+    body?: string | FormData;
+    /** A longer bound for one call (a file upload). Default: `GRAPH_TIMEOUT_MS`. */
+    timeoutMs?: number;
+  },
 ): Promise<z.infer<T>> {
   const breaker = getCircuitBreaker('meta');
   if (!breaker.allow()) {
@@ -92,10 +98,11 @@ export async function call<T extends z.ZodType>(
   }
   let res: Response;
   try {
+    const { timeoutMs: bound, ...rest } = init;
     res = await doFetch(url, {
-      ...init,
+      ...rest,
       redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(bound ?? timeoutMs),
     });
   } catch {
     breaker.recordFailure();
@@ -455,6 +462,76 @@ export async function sendTextMessage(
       to,
       type: 'text',
       text: { preview_url: false, body },
+    }),
+  });
+  const first = out.messages[0];
+  if (!first) throw new GraphError('unavailable');
+  return { wamid: first.id };
+}
+
+// ---- 8. Send a photo, a video or a document (R15) ------------------------------------------------------------------------
+
+/** A file upload may take longer than a JSON call; still bounded. */
+export const UPLOAD_TIMEOUT_MS = 60_000;
+
+const uploadResponse = z.object({ id: z.string().min(1) });
+
+/**
+ * `POST /<phone_number_id>/media` (multipart): uploads one file and returns Meta's media id. The upload is not a message:
+ * repeating it never reaches the customer. The bytes and the type go only in the request; nothing here logs or echoes them.
+ */
+export async function uploadMedia(
+  c: GraphConfig,
+  token: string,
+  phoneNumberId: string,
+  bytes: Buffer,
+  mime: string,
+): Promise<{ mediaId: string }> {
+  const url = withToken(c, token, `${encodeURIComponent(phoneNumberId)}/media`);
+  const form = new FormData();
+  form.append('messaging_product', 'whatsapp');
+  form.append('type', mime);
+  form.append('file', new Blob([new Uint8Array(bytes)], { type: mime }), 'file');
+  const out = await call(uploadResponse, url, {
+    method: 'POST',
+    headers: bearer(token),
+    body: form,
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  });
+  return { mediaId: out.id };
+}
+
+export type MediaSend = {
+  type: 'image' | 'video' | 'document';
+  mediaId: string;
+  caption?: string | null;
+  fileName?: string | null;
+};
+
+/**
+ * `POST /<phone_number_id>/messages` with an uploaded file: one message to one customer who wrote first (the caller checks
+ * the 24 h window). Returns Meta's message id. Caption and file name go only in the request.
+ */
+export async function sendMediaMessage(
+  c: GraphConfig,
+  token: string,
+  phoneNumberId: string,
+  to: string,
+  m: MediaSend,
+): Promise<{ wamid: string }> {
+  const url = withToken(c, token, `${encodeURIComponent(phoneNumberId)}/messages`);
+  const content: Record<string, string> = { id: m.mediaId };
+  if (m.caption) content.caption = m.caption;
+  if (m.type === 'document' && m.fileName) content.filename = m.fileName;
+  const out = await call(sendResponse, url, {
+    method: 'POST',
+    headers: { ...bearer(token), 'content-type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: m.type,
+      [m.type]: content,
     }),
   });
   const first = out.messages[0];

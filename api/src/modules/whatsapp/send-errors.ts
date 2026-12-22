@@ -22,6 +22,8 @@ const BY_CODE: Record<number, WaSendFailure> = {
   133010: 'number_not_connected',
   131031: 'number_not_connected', // account locked
   131042: 'payment',
+  131053: 'file_rejected', // media upload error: Meta refused the file
+  131052: 'file_rejected', // media could not be processed
   131030: 'not_on_whatsapp', // recipient not in the allowed list (sandbox numbers)
 };
 

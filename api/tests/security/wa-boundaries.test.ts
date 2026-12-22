@@ -104,12 +104,15 @@ describe('WhatsApp boundaries', () => {
           /\/messages\b/.test(read(f)),
       );
     expect(hits).toEqual([]);
-    // And the one caller of the send helper is the worker's deliver step.
-    const callers = files('src/modules/whatsapp')
-      .map(rel)
-      .filter((f) => !f.endsWith('.test.ts') && /\bsendTextMessage\(/.test(read(f)))
-      .filter((f) => f !== 'src/modules/whatsapp/graph.ts');
-    expect(callers).toEqual(['src/modules/whatsapp/send-worker.ts']);
+    // And the one caller of each send helper is the worker's deliver step. R15 (change order 2026-12-22): a file goes
+    // out through exactly two more helpers, `uploadMedia` and `sendMediaMessage`, called from the same file and nowhere else.
+    for (const helper of ['sendTextMessage', 'sendMediaMessage', 'uploadMedia']) {
+      const callers = files('src/modules/whatsapp')
+        .map(rel)
+        .filter((f) => !f.endsWith('.test.ts') && new RegExp(`\\b${helper}\\(`).test(read(f)))
+        .filter((f) => f !== 'src/modules/whatsapp/graph.ts');
+      expect(callers, helper).toEqual(['src/modules/whatsapp/send-worker.ts']);
+    }
   });
 
   it('does not interpolate a message, a phone or a name into a log on the import path', () => {
