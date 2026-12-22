@@ -130,15 +130,19 @@ describe('MessageBubble photo (R7)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it.each(['pending', 'failed', null] as const)(
-    'keeps the label while the photo is %s',
-    (media) => {
-      wrap(<MessageBubble message={photo({ media })} />);
-      expect(screen.queryByRole('img')).toBeNull();
-      expect(screen.getByText('Photo')).toBeTruthy();
-      expect(screen.getByText(/Open it in the WhatsApp Business app/)).toBeTruthy();
-    },
-  );
+  it.each(['failed', null] as const)('keeps the label while the photo is %s', (media) => {
+    wrap(<MessageBubble message={photo({ media })} />);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('Photo')).toBeTruthy();
+    expect(screen.getByText(/Open it in the WhatsApp Business app/)).toBeTruthy();
+  });
+
+  it('keeps the label with "Loading" while the photo is pending', () => {
+    wrap(<MessageBubble message={photo({ media: 'pending' })} />);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('Photo')).toBeTruthy();
+    expect(screen.getByText('Loading')).toBeTruthy();
+  });
 
   it('falls back to the label when the picture cannot load, with no error shown', () => {
     wrap(<MessageBubble message={photo()} />);
@@ -146,6 +150,78 @@ describe('MessageBubble photo (R7)', () => {
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.getByText('Photo')).toBeTruthy();
     expect(screen.getByText('Before photo')).toBeTruthy();
+  });
+});
+
+describe('MessageBubble files (R15)', () => {
+  const MEDIA = `/api/projects/${P}/messages/22222222-2222-4222-8222-222222222222/media`;
+  const file = (type: WaChatMessage['type'], over: Partial<WaChatMessage> = {}) =>
+    message({
+      type,
+      text: null,
+      media: 'ready',
+      file: { name: 'Brochure 2026.pdf', size: 2.5 * 1024 * 1024, mime: 'application/pdf' },
+      ...over,
+    });
+
+  it('shows a document as a card with its name, size and a Download link to the private route', () => {
+    wrap(<MessageBubble message={file('document', { text: 'Our offer' })} />);
+    expect(screen.getByText('Brochure 2026.pdf')).toBeTruthy();
+    expect(screen.getByText(/2\.5/)).toBeTruthy();
+    expect(screen.getByText('Our offer')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Download' });
+    expect(link.getAttribute('href')).toBe(MEDIA);
+    expect(link.hasAttribute('download')).toBe(true);
+    expect(document.querySelector('iframe, embed, object')).toBeNull();
+  });
+
+  it('shows a video with controls and no preload, and a voice note as audio', () => {
+    const { container, unmount } = wrap(
+      <MessageBubble
+        message={file('video', { text: 'Tour', file: { name: null, size: 5, mime: 'video/mp4' } })}
+      />,
+    );
+    const video = container.querySelector('video');
+    expect(video?.getAttribute('src')).toBe(MEDIA);
+    expect(video?.hasAttribute('controls')).toBe(true);
+    expect(video?.getAttribute('preload')).toBe('none');
+    expect(screen.getByText('Tour')).toBeTruthy();
+    unmount();
+    const audio = wrap(
+      <MessageBubble
+        message={file('audio', { file: { name: null, size: 5, mime: 'audio/ogg' } })}
+      />,
+    ).container.querySelector('audio');
+    expect(audio?.getAttribute('src')).toBe(MEDIA);
+    expect(audio?.getAttribute('preload')).toBe('none');
+  });
+
+  it('says "too large" with the name and no Download when the file was over the cap', () => {
+    wrap(
+      <MessageBubble
+        message={file('document', {
+          media: 'failed',
+          file: { name: 'Huge.pdf', size: 20 * 1024 * 1024, mime: 'application/pdf' },
+        })}
+      />,
+    );
+    expect(screen.getByText('Huge.pdf')).toBeTruthy();
+    expect(screen.getByText('Too large to show here. Open it on the phone.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Download' })).toBeNull();
+  });
+
+  it.each([
+    ['pending', 'Loading'],
+    ['failed', 'Open it in the WhatsApp Business app.'],
+  ] as const)('keeps the typed label while a document is %s', (media, note) => {
+    wrap(
+      <MessageBubble
+        message={file('document', { media, file: { name: 'a.pdf', size: 0, mime: '' } })}
+      />,
+    );
+    expect(screen.getByText('Document')).toBeTruthy();
+    expect(screen.getByText(note)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Download' })).toBeNull();
   });
 });
 

@@ -666,6 +666,26 @@ describe('client of A, every route', () => {
     );
     await expectHidden(retryKey, 'POST', `/projects/${w.a.projectId}/whatsapp/messages/${UNKNOWN}/retry`);
     await expectHidden(retryKey, 'POST', `/projects/${w.b.projectId}/whatsapp/messages/${UNKNOWN}/retry`);
+
+    // R15: sending a file takes raw bytes. Another client's project is the same hidden 404 as an unknown chat, and nothing
+    // is stored either way.
+    const mediaKey = 'POST /projects/:projectId/whatsapp/conversations/:conversationId/media';
+    touched.add(mediaKey);
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(32, 1)]);
+    const sendFile = (projectId: string, conversationId: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/whatsapp/conversations/${conversationId}/media?clientRequestId=77777777-7777-4777-8777-777777777777&fileName=a.pdf`,
+        headers: { ...asSession(token), 'content-type': 'application/octet-stream' },
+        payload: pdf,
+      });
+    for (const res of [
+      await sendFile(w.a.projectId, UNKNOWN),
+      await sendFile(w.b.projectId, chatB.conversationId),
+    ]) {
+      expect(res.statusCode, mediaKey).toBe(404);
+      expect(res.json(), mediaKey).toEqual(NOT_FOUND);
+    }
   });
 
   it('POST /forms/:key is outside the client matrix', async () => {

@@ -28,7 +28,8 @@ export const queuePolicies: Record<JobName, QueuePolicy> = {
     retryLimit: MAX_SEND_RETRIES,
     retryDelay: 15,
     retryBackoff: true,
-    expireInSeconds: 120,
+    // R15: an attempt may upload a file (60 s) and then send (10 s). Four of them still end before the 15 min sweep.
+    expireInSeconds: 180,
   },
   'meta.sweep': { retryLimit: 0, cron: '*/5 * * * *' },
   'conversion.send': { retryLimit: 8, retryDelay: 10, retryBackoff: true },

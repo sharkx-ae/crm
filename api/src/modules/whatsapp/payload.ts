@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { direction, msgType } from '../../contracts/common.ts';
 import { normalisePhone } from '../leads/index.ts';
+import { cleanFileName } from './file-type.ts';
 
 type Direction = z.infer<typeof direction>;
 type MsgType = z.infer<typeof msgType>;
@@ -66,13 +67,16 @@ const clean = (s: string | undefined): string | null => {
   return t.trim() ? t : null;
 };
 
-/** R7: the Meta media id and mime of a photo. Kept for the worker; never logged, never in a response. */
-export type MediaRef = { id: string; mime?: string };
+/**
+ * R7/R15: the Meta media id, mime and (documents) file name of a photo, video, voice note or document. Kept for the
+ * worker; never logged, never in a response except the cleaned name the thread shows.
+ */
+export type MediaRef = { id: string; mime?: string; fileName?: string };
 
 export type TypeMapping = {
   type: MsgType;
   text: string | null;
-  /** Set for `image` only (R7): audio, video, documents and stickers stay a typed label. */
+  /** Set for `image`, `video`, `audio` and `document` (R7, R15): stickers and locations stay a typed label. */
   media?: MediaRef;
   /** Set when `type` is `other`: Meta's own kind name (letters and underscores only), for the counts in the logs. */
   kind?: string;
@@ -80,7 +84,7 @@ export type TypeMapping = {
   ignore?: 'reaction' | 'edit' | 'revoke' | 'poll_update' | 'pin' | 'keep_in_chat';
 };
 
-const MEDIA = new Set(['image', 'audio', 'video', 'document', 'sticker']);
+const MEDIA = new Set(['sticker']);
 
 /** The message kind and its text, from a message item (`type` plus the content under the type's own name). */
 export function mapType(type: unknown, item: Record<string, unknown>): TypeMapping {
@@ -132,13 +136,23 @@ export function mapType(type: unknown, item: Record<string, unknown>): TypeMappi
       return { type: 'text', text: clean(str(reply.title)) };
     }
     default:
-      if (kind === 'image') {
+      if (kind === 'image' || kind === 'video' || kind === 'audio' || kind === 'document') {
         const id = str(content.id)?.trim();
         const mime = str(content.mime_type)?.trim().slice(0, 100);
+        const fileName = kind === 'document' ? cleanFileName(str(content.filename)) : null;
         return {
-          type: 'image',
-          text: clean(str(content.caption)),
-          ...(id && id.length <= 256 ? { media: { id, ...(mime ? { mime } : {}) } } : {}),
+          type: kind,
+          // Audio has no caption in WhatsApp.
+          text: kind === 'audio' ? null : clean(str(content.caption)),
+          ...(id && id.length <= 256
+            ? {
+                media: {
+                  id,
+                  ...(mime ? { mime } : {}),
+                  ...(fileName ? { fileName } : {}),
+                },
+              }
+            : {}),
         };
       }
       if (MEDIA.has(kind)) {

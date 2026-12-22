@@ -1,4 +1,4 @@
-import { and, asc, eq, lt, ne } from 'drizzle-orm';
+import { and, asc, eq, lt, ne, or } from 'drizzle-orm';
 import type { WaSendFailure } from '../../contracts/whatsapp.ts';
 import type { Keyring } from '../../lib/crypto/index.ts';
 import { getCryptoEnv, getMetaEnv, type MetaEnv } from '../../lib/env.ts';
@@ -10,23 +10,36 @@ import { contacts } from '../contacts/schema.ts';
 import { getToken } from '../integrations/connect/store.ts';
 import { integrations } from '../integrations/hub/schema.ts';
 import { projects } from '../projects/schema.ts';
-import { GraphError, sendTextMessage } from './graph.ts';
+import { GraphError, sendMediaMessage, sendTextMessage, uploadMedia } from './graph.ts';
 import { lockContact } from './record-message.ts';
-import { waConversations, waMessages, waNumbers } from './schema.ts';
+import { waConversations, waMedia, waMessages, waNumbers } from './schema.ts';
 import { failureOfGraph, isStandingProblem, isTransient } from './send-errors.ts';
 import { applyOrphansTx, lockWamid } from './status.ts';
 
-// R8 S1: `wa.message.send` delivers one queued staff reply. The token is opened here for the one call that needs it. The
+// R8 S1, R15 S2/S3: `wa.message.send` delivers one queued staff reply (a text, or one photo, video or document). The token is opened here for the one call that needs it. The
 // outcome is one code: no text, phone, wamid or token in a log, an alert or an error. Idempotent on the row: only a
 // `pending` row with the placeholder id is sent, and the wamid Meta returns replaces the placeholder at once.
 //
 // Never a double send: the claim writes the marker `error_code = 'sending'` before the call. A later attempt that finds the
 // marker knows an earlier one may have reached Meta (a crash, a timeout), so it does not send again: the row becomes
 // `failed / unconfirmed` and staff decide with Retry. The marker is cleared only when Meta answered with a refusal.
+//
+// A file (R15) is uploaded first. The upload is not a message: repeating it never reaches the customer, so a failed or
+// unreadable upload is simply retried and the marker is NOT set before it. The marker is written right before the send
+// call, as for a text. The media id Meta returns is kept on the row, so a retry after the upload does not upload again.
 
 export type SendOutcome = 'sent' | 'skipped' | 'failed' | 'not_configured';
 export type SendDeps = { meta?: MetaEnv | null; ring?: Keyring | null };
 export type SendJob = { messageId: string; projectId: string };
+
+type ClaimedFile = {
+  type: 'image' | 'video' | 'document';
+  mime: string;
+  bytes: Buffer;
+  /** `crm:<message id>` until Meta has the file; then Meta's media id. */
+  mediaId: string;
+  fileName: string | null;
+};
 
 type Claimed = {
   conversationId: string;
@@ -35,7 +48,10 @@ type Claimed = {
   /** The contact's E.164 (for the contact lock `record-message` takes). */
   phone: string;
   to: string;
-  text: string;
+  /** The text, or the caption of a file (null when the file has none). */
+  text: string | null;
+  /** Set for a photo, video or document: what to upload and send. */
+  file: ClaimedFile | null;
   token: string | null;
   /** An earlier attempt may have reached Meta: do not send again. */
   unconfirmed: boolean;
@@ -118,6 +134,32 @@ export function mayHaveSent(err: GraphError): boolean {
   return err.status === null || (err.status >= 200 && err.status < 400);
 }
 
+/**
+ * Writes the `sending` marker for a file, under the row lock, right before the send call. `unconfirmed`: an earlier
+ * attempt already wrote it, so it may have reached Meta. `skip`: the row is no longer a pending placeholder.
+ */
+async function markSending(
+  projectId: string,
+  messageId: string,
+): Promise<'ok' | 'unconfirmed' | 'skip'> {
+  return withSystem(projectId, async (tx) => {
+    const [row] = await tx
+      .select({
+        status: waMessages.status,
+        wamid: waMessages.waMessageId,
+        errorCode: waMessages.errorCode,
+      })
+      .from(waMessages)
+      .where(and(eq(waMessages.id, messageId), eq(waMessages.origin, 'crm')))
+      .for('update')
+      .limit(1);
+    if (!row || row.status !== 'pending' || !row.wamid.startsWith('crm:')) return 'skip';
+    if (row.errorCode === 'sending') return 'unconfirmed';
+    await tx.update(waMessages).set({ errorCode: 'sending' }).where(eq(waMessages.id, messageId));
+    return 'ok';
+  });
+}
+
 async function clearMarker(projectId: string, messageId: string): Promise<void> {
   await withSystem(projectId, (tx) =>
     tx
@@ -155,7 +197,13 @@ export async function deliverMessage(
           origin: waMessages.origin,
           wamid: waMessages.waMessageId,
           text: waMessages.text,
+          type: waMessages.type,
           errorCode: waMessages.errorCode,
+          fileMime: waMedia.mime,
+          fileBytes: waMedia.bytes,
+          fileMediaId: waMedia.mediaId,
+          fileName: waMedia.fileName,
+          fileStatus: waMedia.status,
           conversationId: waConversations.id,
           numberId: waNumbers.id,
           phoneNumberId: waNumbers.phoneNumberId,
@@ -166,6 +214,7 @@ export async function deliverMessage(
         .innerJoin(waConversations, eq(waConversations.id, waMessages.conversationId))
         .innerJoin(waNumbers, eq(waNumbers.id, waConversations.numberId))
         .innerJoin(contacts, eq(contacts.id, waConversations.contactId))
+        .leftJoin(waMedia, eq(waMedia.messageId, waMessages.id))
         .where(and(eq(waMessages.id, messageId), eq(waMessages.projectId, projectId)))
         .for('update', { of: waMessages })
         .limit(1);
@@ -179,9 +228,29 @@ export async function deliverMessage(
         return 'skip';
       }
       // Cannot happen for a row the route stored (text required, contact with a phone); closed rather than left pending.
-      if (!row.text || !row.phone) return 'no_phone';
+      const fileType =
+        row.type === 'image' || row.type === 'video' || row.type === 'document' ? row.type : null;
+      if (!row.phone) return 'no_phone';
+      if (fileType === null && !row.text) return 'no_phone';
+      if (
+        fileType !== null &&
+        !(row.fileStatus === 'ready' && row.fileBytes && row.fileMime && row.fileMediaId)
+      ) {
+        return 'no_phone';
+      }
+      const file: ClaimedFile | null =
+        fileType !== null && row.fileBytes && row.fileMime && row.fileMediaId
+          ? {
+              type: fileType,
+              mime: row.fileMime,
+              bytes: row.fileBytes,
+              mediaId: row.fileMediaId,
+              fileName: row.fileName,
+            }
+          : null;
       const unconfirmed = row.errorCode === 'sending';
-      if (!unconfirmed) {
+      // A text is marked here, in the claim. A file is marked later, right before the send call (after its upload).
+      if (!unconfirmed && file === null) {
         await tx
           .update(waMessages)
           .set({ errorCode: 'sending' })
@@ -214,6 +283,7 @@ export async function deliverMessage(
         phone: row.phone,
         to: row.phone.replace(/\D/g, ''),
         text: row.text,
+        file,
         token,
         unconfirmed,
       };
@@ -234,13 +304,52 @@ export async function deliverMessage(
   const gc = { appId: meta.appId, appSecret: meta.appSecret, graphVersion: meta.graphVersion };
   let wamid: string;
   try {
-    ({ wamid } = await sendTextMessage(
-      gc,
-      claimed.token,
-      claimed.phoneNumberId,
-      claimed.to,
-      claimed.text,
-    ));
+    if (claimed.file) {
+      // 1. The upload. Not a message: any failure here is safe to repeat.
+      let mediaId = claimed.file.mediaId;
+      if (mediaId.startsWith('crm:')) {
+        try {
+          ({ mediaId } = await uploadMedia(
+            gc,
+            claimed.token,
+            claimed.phoneNumberId,
+            claimed.file.bytes,
+            claimed.file.mime,
+          ));
+        } catch (err) {
+          if (!(err instanceof GraphError)) throw err;
+          if ((isTransient(err) || err.kind === 'unavailable') && retryCount < MAX_SEND_RETRIES) {
+            throw new Error(
+              'Meta is not accepting a WhatsApp upload right now; the queue will retry',
+            );
+          }
+          return markFailed(projectId, messageId, claimed.numberId, failureOfGraph(err));
+        }
+        await withSystem(projectId, (tx) =>
+          tx.update(waMedia).set({ mediaId }).where(eq(waMedia.messageId, messageId)),
+        );
+      }
+      // 2. The marker, right before the send call (never before the upload).
+      const marked = await markSending(projectId, messageId);
+      if (marked === 'skip') return 'skipped';
+      if (marked === 'unconfirmed') {
+        return markFailed(projectId, messageId, claimed.numberId, 'unconfirmed');
+      }
+      ({ wamid } = await sendMediaMessage(gc, claimed.token, claimed.phoneNumberId, claimed.to, {
+        type: claimed.file.type,
+        mediaId,
+        caption: claimed.text,
+        fileName: claimed.file.fileName,
+      }));
+    } else {
+      ({ wamid } = await sendTextMessage(
+        gc,
+        claimed.token,
+        claimed.phoneNumberId,
+        claimed.to,
+        claimed.text ?? '',
+      ));
+    }
   } catch (err) {
     if (err instanceof GraphError) {
       // Meta may have taken the message: no answer at all (timeout, network), or a success status whose body we could not
@@ -273,7 +382,17 @@ export async function deliverMessage(
     await tx
       .update(waMessages)
       .set({ waMessageId: wamid, status: 'sent', statusAt: new Date(), errorCode: null })
-      .where(and(eq(waMessages.id, messageId), eq(waMessages.status, 'pending')));
+      .where(
+        and(
+          eq(waMessages.id, messageId),
+          // Meta took it. A row the sweep (or a second attempt) closed as `unconfirmed` while this call was in flight is
+          // now known to be sent: it takes the wamid instead of staying "not sent" (a Retry would send it twice).
+          or(
+            eq(waMessages.status, 'pending'),
+            and(eq(waMessages.status, 'failed'), eq(waMessages.errorCode, 'unconfirmed')),
+          ),
+        ),
+      );
     await applyOrphansTx(tx, projectId, wamid);
     await emitChange(tx, 'message', projectId, claimed.conversationId);
   });
@@ -283,7 +402,7 @@ export async function deliverMessage(
 // ---- Sweep (meta.sweep, every 5 minutes) --------------------------------------------------------------------------------
 
 /**
- * A `pending` row older than this has no live job: every attempt is bounded (Graph 10 s, job expiry 120 s, four attempts
+ * A `pending` row older than this has no live job: every attempt is bounded (Graph 10 s, job expiry 180 s, four attempts
  * with 15/30/60 s backoff, under 10 minutes in all). Its job was lost (the api died before the enqueue, the worker died, the
  * job expired on its last attempt).
  */

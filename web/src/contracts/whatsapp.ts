@@ -95,6 +95,8 @@ export const waSendFailure = z.enum([
   'quality_limit',
   'number_not_connected',
   'payment',
+  // R15: Meta refused the file itself (type, size or content). Retrying the same file cannot pass.
+  'file_rejected',
   'unavailable',
   // The call to Meta timed out or dropped, so the message may or may not have been delivered. Never resent on its own.
   'unconfirmed',
@@ -112,11 +114,29 @@ export const waSendRequest = z.object({
   // Makes a double click a no-op: the same id returns the message already queued.
   clientRequestId: z.uuid(),
 });
+// R15: one file per message. The body of the request is the raw bytes (octet-stream); these are the query parameters.
+export const WA_MAX_CAPTION = 1024;
+export const WA_MAX_FILE_BYTES = 16 * 1024 * 1024;
+export const waSendMediaRequest = z.object({
+  clientRequestId: z.uuid(),
+  // The browser's name for the file: cleaned by the api, never trusted for the type.
+  fileName: z.string().min(1).max(255),
+  caption: z.string().max(WA_MAX_CAPTION).optional(),
+});
 export const waSendResponse = z.object({
   messageId: z.uuid(),
   status: waMessageStatus,
   duplicate: z.boolean(),
 });
+
+// R15: the file of a media message (null on every other message). Customer content: shown, never logged.
+export const waFileInfo = z
+  .object({
+    name: z.string().max(120).nullable(),
+    size: z.number().int().min(0),
+    mime: z.string(),
+  })
+  .strict();
 
 export const waChatMessage = z
   .object({
@@ -128,6 +148,8 @@ export const waChatMessage = z
     ts: iso,
     // R7: the photo state of an `image` message (null for every other type). The bytes come from the media route.
     media: waMediaState.nullish(),
+    // R15: name, size and type of the stored file (photo, video, voice note, document); null for other types.
+    file: waFileInfo.nullish(),
     // R8: only on messages sent from the CRM.
     status: waMessageStatus.nullish(),
     failure: waSendFailure.nullish(),
@@ -155,14 +177,41 @@ export const waNumbersResponse = z.object({
 export const waConnectResponse = z.object({ numbers: z.array(waNumber) });
 
 // R7: a stored photo, served by the BFF. Only these types are ever stored or served (no svg, no html).
-export const waMediaType = z.enum(['image/jpeg', 'image/png', 'image/webp']);
-export const waMediaResponse = z.object({ mediaType: waMediaType, bytes: z.string().min(1) });
+// R15: video, audio and documents join the photos. Never svg, html, scripts or archives.
+export const waMediaType = z.enum([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'video/mp4',
+  'video/3gpp',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/aac',
+  'audio/amr',
+  'application/pdf',
+  'text/plain',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+]);
+export const waMediaResponse = z.object({
+  mediaType: waMediaType,
+  bytes: z.string().min(1),
+  // R15: a document is always a download. Missing means attachment (the safe default).
+  disposition: z.enum(['inline', 'attachment']).optional(),
+  fileName: z.string().max(120).nullish(),
+});
 
 // R7: what deleting a number removes (shown in the confirmation) and what it removed (the response).
 export const waNumberDeleteCounts = z.object({
   chats: z.number().int().min(0),
   messages: z.number().int().min(0),
-  photos: z.number().int().min(0),
+  // R15: every stored file (photos, video, voice notes, documents).
+  files: z.number().int().min(0),
   contacts: z.number().int().min(0),
 });
 
@@ -180,5 +229,7 @@ export type WaMediaState = z.infer<typeof waMediaState>;
 export type WaMessageStatus = z.infer<typeof waMessageStatus>;
 export type WaSendFailure = z.infer<typeof waSendFailure>;
 export type WaSendRequest = z.infer<typeof waSendRequest>;
+export type WaFileInfo = z.infer<typeof waFileInfo>;
+export type WaSendMediaRequest = z.infer<typeof waSendMediaRequest>;
 export type WaSendResponse = z.infer<typeof waSendResponse>;
 export type WaNumberDeleteCounts = z.infer<typeof waNumberDeleteCounts>;

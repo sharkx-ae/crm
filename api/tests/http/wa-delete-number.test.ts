@@ -13,7 +13,7 @@ import { asSession, internal, seedUser, signIn, signInSuperAdmin } from '../help
 import '../../src/worker/jobs/webhook-process.ts';
 import { graphFixture, metaTestEnv, TEST_APP_ID } from '../helpers/whatsapp.ts';
 
-// R7 S2: delete a WhatsApp number. Its chats, messages, photos and the people who were only reachable through it go; a
+// R7 S2: delete a WhatsApp number. Its chats, messages, files and the people who were only reachable through it go; a
 // person who also chats on another number stays. Staff only. Graph unsubscribe after the commit; its failure keeps the delete.
 const mail = memoryTransport();
 const raw = rawClient();
@@ -224,7 +224,7 @@ describe('delete a WhatsApp number', () => {
     );
     const pre = await preview(w.a.projectId, c.a, manager);
     expect(pre.statusCode, pre.body).toBe(200);
-    expect(pre.json()).toEqual({ chats: 2, messages: 5, photos: 1, contacts: 1 });
+    expect(pre.json()).toEqual({ chats: 2, messages: 5, files: 1, contacts: 1 });
 
     const onlyKey = (
       await raw.query<{ external_id: string }>(
@@ -285,7 +285,7 @@ describe('delete a WhatsApp number', () => {
     expect(JSON.parse(audits[0]?.meta ?? '{}')).toEqual({
       chats: 2,
       messages: 5,
-      photos: 1,
+      files: 1,
       contacts: 1,
     });
     expect(await n(`select count(*) as n from audit_log where entity_id = $1`, [c.only])).toBe(0);

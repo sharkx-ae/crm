@@ -18,7 +18,9 @@ export function MediaPlaceholder({ message }: { message: WaChatMessage }) {
           <UserText>{message.text}</UserText>
         </p>
       ) : null}
-      <p className="text-label text-role-ink-muted">{t('media.openInApp')}</p>
+      <p className="text-label text-role-ink-muted">
+        {message.media === 'pending' ? t('media.loading') : t('media.openInApp')}
+      </p>
     </div>
   );
 }

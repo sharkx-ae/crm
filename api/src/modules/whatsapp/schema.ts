@@ -197,7 +197,7 @@ export const waConversationStars = pgTable(
 );
 
 /**
- * R7: the photo of an `image` message, stored in Postgres (no object storage). One row per message, inserted `pending`
+ * R7/R15: the file (photo, video, voice note, document) of a media message, stored in Postgres (no object storage). One row per message, inserted `pending`
  * with the Meta media id in the message's own transaction; the worker fills `bytes` and sets `ready`, or `failed` (the
  * thread then keeps the typed label). Cascades with the message, so deleting a chat or a number removes its photos.
  * `client_access: read` like wa_messages (migration). List queries never select `bytes`.
@@ -213,6 +213,8 @@ export const waMedia = pgTable(
     mime: text('mime'),
     bytes: bytea('bytes'),
     size: integer('size'),
+    // R15: the cleaned file name of a document (customer content: shown in the thread, never logged).
+    fileName: text('file_name'),
     status: text('status', { enum: ['pending', 'ready', 'failed'] })
       .notNull()
       .default('pending'),
