@@ -322,9 +322,12 @@ export async function getPhoneNumber(
   return { isOnBizApp: out.is_on_biz_app ?? null, platformType: out.platform_type ?? null };
 }
 
-// ---- 6. Media (R7: photos in chats) ---------------------------------------------------------------------------------------
+// ---- 6. Media (R7: photos in chats, R15: video, voice notes, documents) ---------------------------------------------------------------------------------------
 
-export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+// R15 D2: one cap for every stored file (a photo, a video, a voice note, a document).
+export const MAX_MEDIA_BYTES = 16 * 1024 * 1024;
+// Meta's own cap for a sent photo; a larger one is refused before it is stored.
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 const mediaInfoResponse = z.object({
   url: z.string().min(1),

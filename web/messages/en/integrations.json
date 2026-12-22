@@ -13,7 +13,7 @@
     "delete": {
       "button": "Delete",
       "title": "Delete {label} ({last4})?",
-      "body": "This removes {chats, plural, one {# chat} other {# chats}}, {messages, plural, one {# message} other {# messages}}, {photos, plural, one {# photo} other {# photos}} and {contacts, plural, one {# contact} other {# contacts}}. This cannot be undone.",
+      "body": "This removes {chats, plural, one {# chat} other {# chats}}, {messages, plural, one {# message} other {# messages}}, {files, plural, one {# file} other {# files}} and {contacts, plural, one {# contact} other {# contacts}}. This cannot be undone.",
       "counting": "Counting what will be removed…",
       "countsError": "The counts could not load. Close this window and try again.",
       "note": "People who also chat on another number of this client stay. Your audit log is kept.",

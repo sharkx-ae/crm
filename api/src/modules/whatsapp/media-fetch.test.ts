@@ -1,6 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { rawClient } from '../../../tests/helpers/db.ts';
+import {
+  DOCX,
+  EXE,
+  FAKE_OFFICE,
+  HEIC,
+  HTML,
+  MP4,
+  OGG_OPUS,
+  PDF,
+  PLAIN_ZIP,
+  SVG,
+  TXT,
+} from '../../../tests/helpers/files.ts';
 import { TEST_APP_ID, TEST_APP_SECRET, TEST_ENC_KEY } from '../../../tests/helpers/whatsapp.ts';
 import { getPool } from '../../db/index.ts';
 import { parseKeyring } from '../../lib/crypto/index.ts';
@@ -58,7 +71,14 @@ type Seed = { projectId: string; messageId: string; mediaId: string };
 const digits = (n: number) => String(Math.floor(10 ** (n - 1) + Math.random() * 9 * 10 ** (n - 1)));
 
 /** A client with a connected number (token stored for its WABA) and one customer photo, `pending`. */
-async function seedPhoto(o: { token?: boolean; mime?: string } = {}): Promise<Seed> {
+async function seedPhoto(
+  o: {
+    token?: boolean;
+    mime?: string;
+    type?: 'image' | 'video' | 'audio' | 'document';
+    fileName?: string;
+  } = {},
+): Promise<Seed> {
   const projectId = randomUUID();
   const wabaId = `1${digits(14)}`;
   const mediaId = `m${digits(12)}`;
@@ -98,10 +118,14 @@ async function seedPhoto(o: { token?: boolean; mime?: string } = {}): Promise<Se
       direction: 'in',
       customerPhone: `+97150${digits(7)}`,
       ts: '2026-11-20T10:00:00.000Z',
-      type: 'image',
+      type: o.type ?? 'image',
       text: 'caption',
       origin: 'history',
-      media: { id: mediaId, mime: o.mime ?? 'image/jpeg' },
+      media: {
+        id: mediaId,
+        mime: o.mime ?? 'image/jpeg',
+        ...(o.fileName ? { fileName: o.fileName } : {}),
+      },
     }),
   );
   return { projectId, messageId: out.result.messageId, mediaId };
@@ -247,27 +271,33 @@ describe('wa.media.fetch', () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it('over 5 MB is refused, by the announced size and by the real body', async () => {
-    const announced = await seedPhoto();
+  it('over 16 MB is refused, by the announced size and by the real body, and the thread can say so', async () => {
+    const announced = await seedPhoto({
+      type: 'document',
+      mime: 'application/pdf',
+      fileName: 'big.pdf',
+    });
     fakeGraph(announced, {
       info: () =>
         json(200, {
           url: 'https://lookaside.fbsbx.com/x',
           mime_type: 'image/jpeg',
-          file_size: 5 * 1024 * 1024 + 1,
+          file_size: 16 * 1024 * 1024 + 1,
         }),
     });
     expect(await fetchMedia(announced, deps)).toBe('failed');
+    expect(await row(announced)).toMatchObject({ status: 'failed', size: 16 * 1024 * 1024 + 1 });
     expect(seen.some((s) => s.startsWith('lookaside'))).toBe(false);
 
     const lying = await seedPhoto();
-    const big = Buffer.concat([JPEG, Buffer.alloc(5 * 1024 * 1024, 1)]);
+    const big = Buffer.concat([JPEG, Buffer.alloc(16 * 1024 * 1024, 1)]);
     fakeGraph(lying, { bytes: () => new Response(new Uint8Array(big), { status: 200 }) });
     expect(await fetchMedia(lying, deps)).toBe('failed');
     expect(await row(lying)).toMatchObject({ status: 'failed', has_bytes: false });
+    expect((await row(lying))?.size).toBeGreaterThan(16 * 1024 * 1024);
   });
 
-  it('a non-image type is refused: by Meta’s mime, and by the signature of the bytes', async () => {
+  it('the bytes decide, not Meta’s mime: a pdf claim on a jpeg is a jpeg; pdf bytes on a photo message are refused', async () => {
     const pdf = await seedPhoto();
     fakeGraph(pdf, {
       info: () =>
@@ -277,7 +307,13 @@ describe('wa.media.fetch', () => {
           file_size: 10,
         }),
     });
-    expect(await fetchMedia(pdf, deps)).toBe('failed');
+    expect(await fetchMedia(pdf, deps)).toBe('ready');
+    expect(await row(pdf)).toMatchObject({ status: 'ready', mime: 'image/jpeg' });
+
+    const wrong = await seedPhoto();
+    fakeGraph(wrong, { bytes: () => new Response(new Uint8Array(PDF), { status: 200 }) });
+    expect(await fetchMedia(wrong, deps)).toBe('failed');
+    expect(await row(wrong)).toMatchObject({ status: 'failed', has_bytes: false, size: null });
 
     const svg = await seedPhoto();
     fakeGraph(svg, {
@@ -397,5 +433,83 @@ describe('GraphError', () => {
   it('exposes no token or url through its message', () => {
     const e = new GraphError('rejected', { status: 404 });
     expect(JSON.stringify(e)).not.toContain('http');
+  });
+});
+
+// R15 S1: videos, voice notes and documents go through the same worker. The bytes decide the stored type.
+describe('wa.media.fetch: videos, voice notes and documents (R15)', () => {
+  const bytesOf = (b: Buffer) => () => new Response(new Uint8Array(b), { status: 200 });
+  const infoOf = (mime: string, size: number) => () =>
+    json(200, { url: 'https://lookaside.fbsbx.com/x', mime_type: mime, file_size: size });
+
+  it.each([
+    ['video', MP4, 'video/mp4', 'video/mp4'],
+    ['audio', OGG_OPUS, 'audio/ogg; codecs=opus', 'audio/ogg'],
+    ['document', PDF, 'application/pdf', 'application/pdf'],
+    ['document', TXT, 'text/plain', 'text/plain'],
+  ] as const)('stores a %s (%s)', async (type, bytes, claimed, stored) => {
+    const seed = await seedPhoto({ type, mime: claimed, fileName: 'Brochure.pdf' });
+    fakeGraph(seed, { info: infoOf(claimed, bytes.length), bytes: bytesOf(bytes) });
+    expect(await fetchMedia(seed, deps)).toBe('ready');
+    expect(await row(seed)).toMatchObject({
+      status: 'ready',
+      mime: stored,
+      size: bytes.length,
+      has_bytes: true,
+    });
+    const name = (
+      await db.query<{ file_name: string | null }>(
+        'select file_name from wa_media where message_id = $1',
+        [seed.messageId],
+      )
+    ).rows[0]?.file_name;
+    expect(name).toBe('Brochure.pdf');
+  });
+
+  it('stores a docx and a photo sent as a document, both as downloads of their sniffed type', async () => {
+    const docx = await seedPhoto({ type: 'document', mime: 'application/zip' });
+    fakeGraph(docx, { bytes: bytesOf(DOCX) });
+    expect(await fetchMedia(docx, deps)).toBe('ready');
+    expect((await row(docx))?.mime).toContain('wordprocessingml');
+    const photo = await seedPhoto({ type: 'document', mime: 'image/jpeg' });
+    fakeGraph(photo, { bytes: bytesOf(JPEG) });
+    expect(await fetchMedia(photo, deps)).toBe('ready');
+    expect((await row(photo))?.mime).toBe('image/jpeg');
+  });
+
+  it('a 20 MB document is not downloaded: failed, with its size kept for the "too large" bubble', async () => {
+    const seed = await seedPhoto({ type: 'document', mime: 'application/pdf' });
+    fakeGraph(seed, { info: infoOf('application/pdf', 20 * 1024 * 1024) });
+    expect(await fetchMedia(seed, deps)).toBe('failed');
+    expect(seen.some((s) => s.startsWith('lookaside'))).toBe(false);
+    expect(await row(seed)).toMatchObject({
+      status: 'failed',
+      size: 20 * 1024 * 1024,
+      has_bytes: false,
+    });
+  });
+
+  it('a file whose bytes do not match an allowed type, or its message type, is not stored', async () => {
+    for (const [type, bytes] of [
+      ['document', SVG],
+      ['document', HTML],
+      ['document', EXE],
+      ['document', PLAIN_ZIP],
+      ['document', FAKE_OFFICE],
+      ['video', PDF],
+      ['audio', JPEG],
+      ['video', HEIC],
+    ] as const) {
+      const seed = await seedPhoto({ type, mime: 'application/pdf' });
+      fakeGraph(seed, { bytes: bytesOf(bytes) });
+      expect(await fetchMedia(seed, deps), `${type}`).toBe('failed');
+      expect(await row(seed)).toMatchObject({ status: 'failed', has_bytes: false, size: null });
+    }
+  });
+
+  it('an expired media URL is refused for good', async () => {
+    const seed = await seedPhoto({ type: 'video', mime: 'video/mp4' });
+    fakeGraph(seed, { bytes: () => json(404, {}) });
+    expect(await fetchMedia(seed, deps)).toBe('failed');
   });
 });

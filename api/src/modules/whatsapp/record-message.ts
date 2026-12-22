@@ -94,10 +94,21 @@ async function ensurePhoto(
   type: RecordMessageInput['type'],
   media: RecordMessageInput['media'],
 ): Promise<string | null> {
-  if (type !== 'image' || !media) return null;
+  if (
+    !media ||
+    !(type === 'image' || type === 'video' || type === 'audio' || type === 'document')
+  ) {
+    return null;
+  }
   const [row] = await tx
     .insert(waMedia)
-    .values({ projectId, messageId, mediaId: media.id, mime: media.mime ?? null })
+    .values({
+      projectId,
+      messageId,
+      mediaId: media.id,
+      mime: media.mime ?? null,
+      fileName: media.fileName ?? null,
+    })
     .onConflictDoNothing({ target: waMedia.messageId })
     .returning({ id: waMedia.messageId });
   return row?.id ?? null;

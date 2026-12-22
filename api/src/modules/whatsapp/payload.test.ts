@@ -106,18 +106,46 @@ describe('mapType', () => {
     ).toBe('Menu');
   });
 
-  it('keeps the media id and mime of a photo only (R7); audio, video, documents and stickers stay a label', () => {
+  it('keeps the media id, mime and document name of a photo, video, voice note or document (R7, R15); stickers stay a label', () => {
     expect(
       mapType('image', item({ image: { id: ' 9001 ', mime_type: 'image/jpeg', caption: 'cap' } })),
     ).toEqual({ type: 'image', text: 'cap', media: { id: '9001', mime: 'image/jpeg' } });
     expect(mapType('image', item({ image: { id: 9002 } })).media).toEqual({ id: '9002' });
     expect(mapType('image', item({ image: { id: 'x'.repeat(300) } })).media).toBeUndefined();
-    for (const t of ['audio', 'video', 'document', 'sticker']) {
-      expect(
-        mapType(t, item({ [t]: { id: '1', mime_type: 'audio/ogg' } })).media,
-        t,
-      ).toBeUndefined();
-    }
+    expect(
+      mapType(
+        'document',
+        item({
+          document: {
+            id: '77',
+            mime_type: 'application/pdf',
+            filename: '..\\x/Brochure\u0000 2026.pdf',
+            caption: 'see',
+          },
+        }),
+      ),
+    ).toEqual({
+      type: 'document',
+      text: 'see',
+      media: { id: '77', mime: 'application/pdf', fileName: 'Brochure 2026.pdf' },
+    });
+    expect(
+      mapType('video', item({ video: { id: '5', mime_type: 'video/mp4', caption: 'c' } })),
+    ).toEqual({
+      type: 'video',
+      text: 'c',
+      media: { id: '5', mime: 'video/mp4' },
+    });
+    // A voice note carries no caption, whatever the payload says.
+    expect(
+      mapType(
+        'audio',
+        item({ audio: { id: '6', mime_type: 'audio/ogg; codecs=opus', caption: 'x' } }),
+      ),
+    ).toEqual({ type: 'audio', text: null, media: { id: '6', mime: 'audio/ogg; codecs=opus' } });
+    expect(
+      mapType('sticker', item({ sticker: { id: '1', mime_type: 'image/webp' } })).media,
+    ).toBeUndefined();
   });
 
   it('maps placeholders, orders, contacts, system, unsupported and unknown kinds to other', () => {

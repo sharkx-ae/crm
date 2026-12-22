@@ -8,6 +8,7 @@ import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
 import { MediaPlaceholder } from './media-placeholder.tsx';
+import { isTooLarge, MessageFile } from './message-file.tsx';
 import { MessagePhoto } from './message-photo.tsx';
 import { MessageStatus } from './message-status.tsx';
 
@@ -42,6 +43,9 @@ export const MessageBubble = memo(function MessageBubble({
         </p>
       ) : message.type === 'image' && message.media === 'ready' ? (
         <MessagePhoto message={message} />
+      ) : (message.type === 'video' || message.type === 'audio' || message.type === 'document') &&
+        (message.media === 'ready' || isTooLarge(message)) ? (
+        <MessageFile message={message} />
       ) : (
         <MediaPlaceholder message={message} />
       )}

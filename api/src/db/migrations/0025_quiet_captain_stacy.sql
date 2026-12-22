@@ -1,0 +1,4 @@
+ALTER TABLE "wa_media" ADD COLUMN "file_name" text;--> statement-breakpoint
+-- R15: the stored-file rule widens from "a photo of at most 5 MB" to "an allowed file of at most 16 MB" (no svg, html or archives).
+ALTER TABLE "wa_media" DROP CONSTRAINT "wa_media_ready_check";--> statement-breakpoint
+ALTER TABLE "wa_media" ADD CONSTRAINT "wa_media_ready_check" CHECK ("status" <> 'ready' OR ("bytes" IS NOT NULL AND "size" <= 16777216 AND "mime" IN ('image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/3gpp', 'audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr', 'application/pdf', 'text/plain', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation')));
