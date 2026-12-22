@@ -57,9 +57,14 @@ export const recordMessageInput = z.object({
   type: msgType,
   text: text.optional(),
   origin,
-  // R7: the Meta media id and mime of a photo (`type: image`). The worker downloads it later; never logged.
+  // R7/R15: the Meta media id, mime and (documents) cleaned file name of a photo, video, voice note or document. The
+  // worker downloads it later; never logged.
   media: z
-    .object({ id: z.string().min(1).max(256), mime: z.string().max(100).optional() })
+    .object({
+      id: z.string().min(1).max(256),
+      mime: z.string().max(100).optional(),
+      fileName: z.string().max(120).optional(),
+    })
     .optional(),
 });
 export const recordMessageResult = z.object({

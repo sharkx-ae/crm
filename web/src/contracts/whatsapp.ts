@@ -196,15 +196,20 @@ export const waMediaType = z.enum([
   'application/vnd.ms-powerpoint',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ]);
-export const waMediaResponse = z.object({ mediaType: waMediaType, bytes: z.string().min(1) });
+export const waMediaResponse = z.object({
+  mediaType: waMediaType,
+  bytes: z.string().min(1),
+  // R15: a document is always a download. Missing means attachment (the safe default).
+  disposition: z.enum(['inline', 'attachment']).optional(),
+  fileName: z.string().max(120).nullish(),
+});
 
 // R7: what deleting a number removes (shown in the confirmation) and what it removed (the response).
 export const waNumberDeleteCounts = z.object({
   chats: z.number().int().min(0),
   messages: z.number().int().min(0),
-  // R15: every stored file (photos, video, voice notes, documents). `photos` stays until web moves over, then goes.
-  files: z.number().int().min(0).optional(),
-  photos: z.number().int().min(0),
+  // R15: every stored file (photos, video, voice notes, documents).
+  files: z.number().int().min(0),
   contacts: z.number().int().min(0),
 });
 
