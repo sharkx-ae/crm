@@ -1,14 +1,17 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
-import { WA_MAX_TEXT, WA_WINDOW_MS } from '../../contracts/whatsapp.ts';
+import { type ChangeEvent, type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
+import { WA_MAX_CAPTION, WA_MAX_TEXT, WA_WINDOW_MS } from '../../contracts/whatsapp.ts';
 import { sendWhatsAppMessage } from '../../lib/actions/inbox.ts';
+import { checkFile, FILE_ACCEPT, uploadWhatsAppFile } from '../../lib/whatsapp-upload.ts';
+import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Textarea } from '../ui/input.tsx';
+import { useFileSize } from './message-file.tsx';
 
-// R8 S1: the reply box under a thread, for staff only. On while the customer's last message is under 24 hours old and the
+// R8 S1, R15: the reply box under a thread. One file (photo, video or document) can be attached; the text box then becomes its caption. Staff and the client's own users. On while the customer's last message is under 24 hours old and the
 // number is connected; otherwise the reason is shown and nothing can be typed. The api enforces the same rules.
 const NEAR_LIMIT = 3500;
 
@@ -48,6 +51,9 @@ export function MessageComposer({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const fileSize = useFileSize();
   // One id per message being written: a double click sends the same id, which the api treats as one message.
   const requestId = useRef<string>(crypto.randomUUID());
 
@@ -60,10 +66,62 @@ export function MessageComposer({
     );
   }
 
+  function pick(e: ChangeEvent<HTMLInputElement>): void {
+    const chosen = e.target.files?.[0] ?? null;
+    e.target.value = '';
+    if (!chosen) return;
+    const problem = checkFile(chosen);
+    if (problem) {
+      setFile(null);
+      setError(t(`error.${problem}`));
+      return;
+    }
+    setError(null);
+    setFile(chosen);
+    // A new file is a new message: a double click on the old one must not swallow it.
+    requestId.current = crypto.randomUUID();
+  }
+
+  async function submitFile(chosen: File): Promise<void> {
+    setBusy(true);
+    setError(null);
+    const res = await uploadWhatsAppFile({
+      projectId,
+      conversationId,
+      file: chosen,
+      caption: text,
+      clientRequestId: requestId.current,
+    });
+    setBusy(false);
+    if (res.ok) {
+      setFile(null);
+      setText('');
+      requestId.current = crypto.randomUUID();
+      onSent();
+      return;
+    }
+    // The file stays in the box so the person can try again.
+    const known = [
+      'window_closed',
+      'number_not_connected',
+      'too_large',
+      'type_not_allowed',
+      'empty',
+    ];
+    setError(
+      res.reason && known.includes(res.reason) ? t(`error.${res.reason}`) : t('error.generic'),
+    );
+  }
+
   async function submit(e?: FormEvent): Promise<void> {
     e?.preventDefault();
+    if (busy) return;
+    if (file) {
+      await submitFile(file);
+      return;
+    }
     const body = text.trim();
-    if (!body || busy) return;
+    if (!body) return;
     setBusy(true);
     setError(null);
     const res = await sendWhatsAppMessage({
@@ -96,26 +154,77 @@ export function MessageComposer({
     }
   }
 
+  const limit = file ? WA_MAX_CAPTION : WA_MAX_TEXT;
   return (
     <form
       onSubmit={submit}
       className="flex flex-none items-end gap-2 border-role-line border-t bg-role-page px-4 py-3"
     >
+      <input
+        ref={picker}
+        type="file"
+        accept={FILE_ACCEPT}
+        className="hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-testid="file-input"
+        onChange={pick}
+      />
+      <Button
+        variant="secondary"
+        aria-label={t('attach')}
+        title={t('attach')}
+        disabled={busy}
+        onClick={() => picker.current?.click()}
+        className="size-10 flex-none px-0"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="size-5"
+        >
+          <path d="m21 11.5-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" />
+        </svg>
+      </Button>
       <div className="min-w-0 flex-1">
+        {file ? (
+          <div className="mb-2 flex items-center gap-2 rounded-field border border-role-line bg-role-panel px-3 py-1.5 text-label">
+            <span className="min-w-0 flex-1 truncate font-heading text-role-ink">
+              <UserText>{file.name}</UserText>
+            </span>
+            <span className="flex-none text-role-ink-muted">{fileSize(file.size)}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                setFile(null);
+                setError(null);
+              }}
+            >
+              {t('removeFile')}
+            </Button>
+          </div>
+        ) : null}
         <Textarea
-          aria-label={t('label', { name })}
-          placeholder={t('placeholder')}
+          aria-label={file ? t('captionLabel') : t('label', { name })}
+          placeholder={file ? t('captionPlaceholder') : t('placeholder')}
           value={text}
-          maxLength={WA_MAX_TEXT}
+          maxLength={limit}
           rows={1}
           className="max-h-40 min-h-10"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           disabled={busy}
         />
-        {text.length >= NEAR_LIMIT ? (
+        {text.length >= (file ? WA_MAX_CAPTION - 100 : NEAR_LIMIT) ? (
           <small className="mt-1 block text-[12px] text-role-ink-muted">
-            {t('counter', { n: text.length, max: WA_MAX_TEXT })}
+            {t('counter', { n: text.length, max: limit })}
           </small>
         ) : null}
         {error ? (
@@ -124,7 +233,7 @@ export function MessageComposer({
           </p>
         ) : null}
       </div>
-      <Button type="submit" variant="primary" loading={busy} disabled={!text.trim()}>
+      <Button type="submit" variant="primary" loading={busy} disabled={!file && !text.trim()}>
         {busy ? t('sending') : t('send')}
       </Button>
     </form>

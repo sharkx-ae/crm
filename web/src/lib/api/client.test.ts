@@ -40,6 +40,18 @@ describe('callApi', () => {
     expect(init.body).toBe('{}');
   });
 
+  it('sends raw bytes as an octet-stream (R15): the same bytes, a POST, no JSON', async () => {
+    const fetchMock = vi.fn(async () => json({ ok: true }));
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    await callApi(deps(asFetch(fetchMock)), ok, '/projects/x/media?a=1', { bytes });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(init.method).toBe('POST');
+    expect((init.headers as Record<string, string>)['content-type']).toBe(
+      'application/octet-stream',
+    );
+    expect(Array.from(init.body as Uint8Array)).toEqual([0x25, 0x50, 0x44, 0x46]);
+  });
+
   it('forwards the trusted-device cookie as x-device-token, and nothing when there is none', async () => {
     const fetchMock = vi.fn(async () => json({ ok: true }));
     await callApi(deps(asFetch(fetchMock), { deviceToken: 'D'.repeat(43) }), ok, '/auth/login', {

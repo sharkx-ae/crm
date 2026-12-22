@@ -51,12 +51,19 @@
       "placeholder": "Write a reply",
       "send": "Send",
       "sending": "Sending",
+      "attach": "Attach a file",
+      "removeFile": "Remove",
+      "captionLabel": "Caption (optional)",
+      "captionPlaceholder": "Add a caption",
       "counter": "{n} of {max}",
       "windowClosed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
       "numberNotConnected": "This number is not connected, so replies cannot be sent. Reconnect it in Connections.",
       "error": {
         "window_closed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
         "number_not_connected": "This number is not connected. Reconnect it in Connections.",
+        "too_large": "That file is too large. Photos can be up to 5 MB, videos and documents up to 16 MB.",
+        "type_not_allowed": "WhatsApp cannot send that type of file. Use a photo (JPG, PNG), a video (MP4, 3GP) or a document (PDF, TXT, Word, Excel, PowerPoint).",
+        "empty": "That file is empty.",
         "generic": "The message was not sent. Try again."
       }
     },

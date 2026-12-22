@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import inbox from '../../../messages/en/inbox.json';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import { renderIntl } from '../../test/render.tsx';
@@ -110,6 +110,138 @@ describe('MessageComposer', () => {
       <MessageComposer projectId={P} conversationId={C} name="Ada" block={null} onSent={vi.fn()} />,
     );
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('MessageComposer attach (R15)', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const pick = (file: File) =>
+    fireEvent.change(screen.getByTestId('file-input'), { target: { files: [file] } });
+  const pdf = (name = 'Brochure.pdf', size = 3 * 1024 * 1024) => {
+    const f = new File(['%PDF-1.7'], name, { type: 'application/pdf' });
+    Object.defineProperty(f, 'size', { value: size });
+    return f;
+  };
+  const mount = (onSent = vi.fn()) => {
+    wrap(
+      <MessageComposer projectId={P} conversationId={C} name="Ada" block={null} onSent={onSent} />,
+    );
+    return onSent;
+  };
+  const okResponse = () =>
+    new Response(JSON.stringify({ messageId: C, status: 'pending', duplicate: false }), {
+      status: 200,
+    });
+
+  it('has an attach button that is an icon button, secondary, and Send stays the one primary', () => {
+    mount();
+    const attach = screen.getByRole('button', { name: 'Attach a file' });
+    expect(attach.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.5');
+    expect(attach.className).not.toContain('bg-spectrum');
+    expect(screen.getByRole('button', { name: 'Send' }).className).toContain('bg-spectrum');
+    const input = screen.getByTestId('file-input') as HTMLInputElement;
+    expect(input.accept).toContain('.pdf');
+    expect(input.accept).not.toMatch(/svg|html|exe|zip/);
+  });
+
+  it('shows a chip with the name and size, turns the box into a caption, and Remove undoes it', () => {
+    mount();
+    pick(pdf('Brochure 2026.pdf', 3 * 1024 * 1024));
+    expect(screen.getByText('Brochure 2026.pdf')).toBeTruthy();
+    expect(screen.getByText(/3/)).toBeTruthy();
+    const caption = screen.getByRole('textbox', {
+      name: 'Caption (optional)',
+    }) as HTMLTextAreaElement;
+    expect(caption.maxLength).toBe(1024);
+    // A file alone is enough to send: no text needed.
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByText('Brochure 2026.pdf')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Reply to Ada' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('uploads the raw file with its caption, clears the box and tells the thread', async () => {
+    fetchMock.mockResolvedValue(okResponse());
+    const onSent = mount();
+    const file = pdf();
+    pick(file);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '  Our offer ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onSent).toHaveBeenCalled());
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain(`/api/projects/${P}/conversations/${C}/media?`);
+    const q = new URL(url, 'http://x').searchParams;
+    expect(q.get('fileName')).toBe('Brochure.pdf');
+    expect(q.get('caption')).toBe('Our offer');
+    expect(q.get('clientRequestId')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(file);
+    expect(new Headers(init.headers).get('content-type')).toBe('application/octet-stream');
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.queryByText('Brochure.pdf')).toBeNull();
+  });
+
+  it.each([
+    ['window_closed', /More than 24 hours/],
+    ['type_not_allowed', /cannot send that type/],
+    ['too_large', /too large/],
+  ])('keeps the file and says why when the api answers %s', async (reason, text) => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: 'CONFLICT', details: { reason } } }), {
+        status: 409,
+      }),
+    );
+    mount();
+    pick(pdf());
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(text);
+    expect(screen.getByText('Brochure.pdf')).toBeTruthy();
+  });
+
+  it('says "not sent" when the network fails, and keeps the file', async () => {
+    fetchMock.mockRejectedValue(new Error('offline'));
+    mount();
+    pick(pdf());
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/not sent/);
+    expect(screen.getByText('Brochure.pdf')).toBeTruthy();
+  });
+
+  it('refuses a wrong type or a too-large file before any upload, and shows no chip', () => {
+    mount();
+    pick(new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/cannot send that type/);
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    const big = pdf('movie.mp4', 17 * 1024 * 1024);
+    pick(big);
+    expect(screen.getByRole('alert').textContent).toMatch(/too large/);
+    const photo = new File(['x'], 'p.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(photo, 'size', { value: 6 * 1024 * 1024 });
+    pick(photo);
+    expect(screen.getByRole('alert').textContent).toMatch(/too large/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a closed window shows no attach button at all', () => {
+    wrap(
+      <MessageComposer
+        projectId={P}
+        conversationId={C}
+        name="Ada"
+        block="window"
+        onSent={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Attach a file' })).toBeNull();
   });
 });
 

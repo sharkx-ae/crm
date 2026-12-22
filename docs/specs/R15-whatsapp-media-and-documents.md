@@ -90,7 +90,7 @@ In a WhatsApp chat, staff and the client's own users see the documents, videos a
 
 **Rules:** client users see the files of their own client only (RLS, same 404 as unknown). Nothing about the file is logged.
 **Errors:** a missing or another client's file → 404, empty body.
-**Done when:** a received PDF, MP4 and voice note show for staff and for the client user; a 20 MB document shows "Too large"; a file whose bytes don't match its type is not stored.
+**Done when (built and tested 2026-12-22):** a received PDF, MP4 and voice note show for staff and for the client user; a 20 MB document shows "Too large"; a file whose bytes don't match its type is not stored.
 **Tests:**
 - Fixture replay of each type (live, history placeholder then follow-up, duplicate).
 - Worker with a faked Graph: ok, too large by metadata, too large by bytes, wrong bytes for the type, expired URL.
@@ -120,7 +120,7 @@ The same `clientRequestId` returns the existing message (double click = one send
 4. All R8 rules apply: unreadable 2xx = `unconfirmed`, stuck rows swept, receipts forward only, echo merge under the contact lock.
 
 **Errors (AppError):** `CONFLICT` reason `window_closed` | `number_not_connected` (as R8); `VALIDATION` field `file` reason `too_large` | `type_not_allowed`; `FORBIDDEN`; `NOT_FOUND`.
-**Done when:** a staff photo inside the window reaches the phone once and shows ticks; a client user can send on their own project only; a 6 MB or a non-image file is refused with a reason; every send has one audit row with no file name.
+**Done when (built and tested 2026-12-22):** a staff photo inside the window reaches the phone once and shows ticks; a client user can send on their own project only; a 6 MB or a non-image file is refused with a reason; every send has one audit row with no file name.
 **Tests:**
 - Bytes sniffing (a png renamed .pdf, a pdf renamed .jpg, an svg).
 - Size boundaries.
@@ -138,7 +138,7 @@ The same `clientRequestId` returns the existing message (double click = one send
 - **Document:** pdf, txt and the Office types ≤ 16 MB; the caption and the cleaned file name are sent (`document: { id, caption, filename }`).
 
 The sent file shows in the thread as a received one does (S1 bubbles), with the R8 ticks.
-**Done when:** a PDF and an MP4 sent from the CRM reach the phone once, with the file name kept for the PDF; a 17 MB file and a `.exe` renamed `.pdf` are refused.
+**Done when (built and tested 2026-12-22):** a PDF and an MP4 sent from the CRM reach the phone once, with the file name kept for the PDF; a 17 MB file and a `.exe` renamed `.pdf` are refused.
 **Tests:** sniffing per type (docx and xlsx are zip containers: check the Office marker, not just "zip"), size boundaries, file-name cleaning (path, control characters, length), worker payload per type.
 
 ## Dependencies
