@@ -3,7 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { bubbleKind } from '../../lib/inbox/bubble.ts';
+import { canRetry } from '../../lib/inbox/composer.ts';
 import { colors, radius, space } from '../../theme/theme.ts';
+import { Button } from '../ui/button.tsx';
 import { Text } from '../ui/text.tsx';
 import { MessageFile } from './message-file.tsx';
 import { MessagePhoto } from './message-photo.tsx';
@@ -25,7 +27,7 @@ const sendNote = (m: WaChatMessage) => {
   if (m.status === 'failed') {
     return `${t('inbox.thread.status.failed')}. ${t(`inbox.thread.failure.${m.failure ?? 'unknown'}`)}`;
   }
-  return m.status === 'pending' ? t('inbox.thread.status.pending') : null;
+  return m.status ? t(`inbox.thread.status.${m.status}`) : null;
 };
 
 // The customer's messages sit at the start, the business's at the end. Direction is also in the spoken label, so it
@@ -34,19 +36,23 @@ const sendNote = (m: WaChatMessage) => {
 export const MessageBubble = memo(function MessageBubble({
   message,
   projectId,
+  onRetry,
 }: {
   message: WaChatMessage;
   projectId: string;
+  onRetry?: (messageId: string) => void;
 }) {
   const mine = message.direction === 'out';
   const kind = bubbleKind(message);
   const note = sendNote(message);
+  const retryable = message.status === 'failed' && canRetry(message.failure) && onRetry;
   const label = <Text tone={kind === 'text' ? 'ink' : 'muted'}>{messageText(message)}</Text>;
   const spoken = `${mine ? t('inbox.thread.business') : t('inbox.thread.customer')}. ${messageText(message)}. ${clock(message.ts)}${note ? `. ${note}` : ''}`;
   return (
     <View
-      accessible={kind !== 'photo'}
-      accessibilityLabel={kind === 'photo' ? undefined : spoken}
+      // A bubble with a Retry button is not one spoken group: the button must stay reachable.
+      accessible={kind !== 'photo' && !retryable}
+      accessibilityLabel={kind === 'photo' || retryable ? undefined : spoken}
       style={[styles.bubble, mine ? styles.out : styles.in]}
     >
       {kind === 'photo' ? (
@@ -76,6 +82,13 @@ export const MessageBubble = memo(function MessageBubble({
         >
           {note}
         </Text>
+      ) : null}
+      {retryable ? (
+        <Button
+          label={t('inbox.thread.retry')}
+          fullWidth={false}
+          onPress={() => onRetry(message.id)}
+        />
       ) : null}
     </View>
   );

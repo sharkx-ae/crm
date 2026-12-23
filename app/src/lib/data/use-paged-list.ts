@@ -39,6 +39,11 @@ export function usePagedList<Row extends { id: string }, Extra>(
     await load(1);
   }, [load]);
 
+  /** Fold fresh newest rows into the list without dropping the older pages that were loaded. */
+  const merge = useCallback((rows: Row[], extra: Extra) => {
+    dispatch({ type: 'merged', key: keyRef.current, rows, extra });
+  }, []);
+
   const loadMore = useCallback(() => {
     if (state.more === 'loading' || state.status !== 'ready' || !hasMore(state)) return;
     dispatch({ type: 'nextStarted' });
@@ -55,5 +60,5 @@ export function usePagedList<Row extends { id: string }, Extra>(
     }
   }, [state.status, state.page, key, load]);
 
-  return { state: state as PagedState<Row, Extra>, refresh, loadMore, retry };
+  return { state: state as PagedState<Row, Extra>, refresh, merge, loadMore, retry };
 }

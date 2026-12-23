@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chatName } from '../../components/inbox/chat-row.tsx';
+import { Composer } from '../../components/inbox/composer.tsx';
 import { MessageBubble } from '../../components/inbox/message-bubble.tsx';
 import { contentColumn } from '../../components/layout/column.ts';
 import { withSides } from '../../components/layout/screen.tsx';
@@ -11,19 +12,19 @@ import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
-import { Text } from '../../components/ui/text.tsx';
 import type { InboxChat } from '../../contracts/inbox.ts';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import { inboxStore } from '../../lib/data/inbox-store.ts';
 import { useCursorList } from '../../lib/data/use-cursor-list.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { composerBlock } from '../../lib/inbox/composer.ts';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
 
 type Row = WaChatMessage & { id: string };
 
-// A chat, read only (SOW: the app never sends WhatsApp). Newest at the bottom: the list is inverted, so older messages
+// A chat: read, star, and reply with text (R8, decision 7b). Newest at the bottom: the list is inverted, so older messages
 // load when the person scrolls up. Opening it stores the per-user "read up to" marker, as the web does.
 function ChatScreen() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
@@ -37,6 +38,54 @@ function ChatScreen() {
     };
   });
   const { state } = list;
+
+  // The newest page again, folded in: the ticks move on and a new message appears, and the older pages stay loaded.
+  const { merge } = list;
+  const catchUp = useCallback(async () => {
+    try {
+      const res = await api.inboxThread(projectId, id, {});
+      merge(
+        res.messages.map((m) => ({ ...m, id: m.id })),
+        res.chat,
+      );
+    } catch {
+      // the next look tries again; a failed look never disturbs what is on screen
+    }
+  }, [api, projectId, id, merge]);
+
+  // The 24 h window closes by itself: look again every 30 s.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // A reply the worker has not sent yet, or that is not delivered yet, changes by itself: ask again every 5 s while
+  // one is waiting (at most 5 minutes), so the ticks follow without a manual refresh.
+  const waiting = state.rows.some(
+    (m) => m.origin === 'crm' && (m.status === 'pending' || m.status === 'sent'),
+  );
+  useEffect(() => {
+    if (!waiting) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > 300_000) clearInterval(timer);
+      else void catchUp();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [waiting, catchUp]);
+
+  const retry = useCallback(
+    async (messageId: string) => {
+      try {
+        await api.retryMessage(projectId, messageId);
+      } catch {
+        Alert.alert(t('inbox.thread.retryFailed'));
+      }
+      await catchUp();
+    },
+    [api, projectId, catchUp],
+  );
 
   // R9: the star is per person. The server's answer is the truth: it is shown at once and put back if saving fails.
   const [starredNow, setStarredNow] = useState<boolean | null>(null);
@@ -107,7 +156,9 @@ function ChatScreen() {
           inverted
           data={state.rows}
           keyExtractor={(m) => m.id}
-          renderItem={({ item }) => <MessageBubble message={item} projectId={projectId} />}
+          renderItem={({ item }) => (
+            <MessageBubble message={item} projectId={projectId} onRetry={retry} />
+          )}
           ItemSeparatorComponent={Gap}
           ListEmptyComponent={
             <View style={styles.flip}>
@@ -134,14 +185,15 @@ function ChatScreen() {
           contentContainerStyle={[styles.content, contentColumn]}
         />
       )}
-      <View style={styles.noteBar}>
-        <View style={[styles.note, contentColumn]}>
-          <Icon name="info" size={20} color={colors.inkMuted} />
-          <Text tone="muted" style={styles.noteText}>
-            {t('inbox.thread.readOnly')}
-          </Text>
-        </View>
-      </View>
+      {state.extra ? (
+        <Composer
+          projectId={projectId}
+          chat={state.extra}
+          name={title}
+          block={composerBlock(state.extra, now)}
+          onSent={catchUp}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -163,8 +215,4 @@ const styles = StyleSheet.create({
   content: { padding: space[4] },
   flip: { transform: [{ scaleY: -1 }] },
   earlier: { paddingVertical: space[4] },
-  // The bar spans the window; its content sits in the same column as the messages above.
-  noteBar: { borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.panel },
-  note: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] },
-  noteText: { flex: 1 },
 });

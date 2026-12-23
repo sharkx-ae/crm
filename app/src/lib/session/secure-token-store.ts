@@ -1,9 +1,14 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
-import { createSecureTokenStore, DEVICE_KEY, type SecureStorage } from './token-store.ts';
+import {
+  createSecureTokenStore,
+  DEVICE_KEY,
+  PUSH_OFF_KEY,
+  type SecureStorage,
+} from './token-store.ts';
 
 // Keychain (iOS) / Keystore (Android). Readable only while the phone is unlocked, never backed up or moved to
-// another device. These two entries are all the app writes to disk.
+// another device. The session token, the trusted-device token and the push-off flag are all the app writes to disk.
 const native: SecureStorage = {
   getItemAsync: (key) => SecureStore.getItemAsync(key),
   setItemAsync: (key, value) =>
@@ -33,3 +38,4 @@ const storage = guarded(Platform.OS === 'web' ? web : native);
 
 export const secureTokenStore = createSecureTokenStore(storage);
 export const secureDeviceStore = createSecureTokenStore(storage, DEVICE_KEY);
+export const securePushOffStore = createSecureTokenStore(storage, PUSH_OFF_KEY);

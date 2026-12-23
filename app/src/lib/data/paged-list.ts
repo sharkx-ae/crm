@@ -17,7 +17,8 @@ export type PagedEvent<Row, Extra> =
   | { type: 'refresh' }
   | { type: 'loaded'; key: string; page: number; rows: Row[]; total: number; extra: Extra }
   | { type: 'failed'; key: string; page: number; error: unknown }
-  | { type: 'nextStarted' };
+  | { type: 'nextStarted' }
+  | { type: 'merged'; key: string; rows: Row[]; extra: Extra };
 
 export function initialPaged<Row, Extra>(key: string): PagedState<Row, Extra> {
   return {
@@ -56,6 +57,20 @@ export function pagedReducer<Row extends { id: string }, Extra>(
         status: 'ready',
         more: 'idle',
         error: null,
+      };
+    }
+    case 'merged': {
+      // The newest page again, folded into what is shown: a row already here is replaced by its fresh copy (a tick
+      // moved on), a row not here yet goes first (newest first), and the older pages the person loaded stay.
+      if (e.key !== s.key || s.status === 'loading' || s.status === 'error') return s;
+      const fresh = new Map(e.rows.map((r) => [r.id, r]));
+      const have = new Set(s.rows.map((r) => r.id));
+      const added = e.rows.filter((r) => !have.has(r.id));
+      return {
+        ...s,
+        rows: [...added, ...s.rows.map((r) => fresh.get(r.id) ?? r)],
+        total: s.total + added.length,
+        extra: e.extra,
       };
     }
     case 'failed':

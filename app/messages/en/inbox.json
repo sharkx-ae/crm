@@ -23,7 +23,6 @@
   "loadMoreFailed": "We could not load more chats.",
   "thread": {
     "title": "Chat",
-    "readOnly": "Read only. Reply from WhatsApp.",
     "earlier": "Load earlier messages",
     "loadingEarlier": "Loading",
     "empty": "No messages in this chat yet.",
@@ -33,6 +32,9 @@
     "sentFromApp": "Sent from the WhatsApp Business app",
     "status": {
       "pending": "Sending",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
       "failed": "Not sent"
     },
     "failure": {
@@ -46,7 +48,9 @@
       "unavailable": "WhatsApp did not answer.",
       "unconfirmed": "Not confirmed. Check the chat on the phone before sending again.",
       "unknown": "The message could not be sent."
-    }
+    },
+    "retry": "Retry",
+    "retryFailed": "We could not send it again. Try again."
   },
   "type": {
     "text": "Message",
@@ -79,5 +83,20 @@
   "file": {
     "unnamed": "File",
     "tooLarge": "Too large to show here. Open it on the phone."
+  },
+  "composer": {
+    "placeholder": "Write a reply",
+    "label": "Reply to {name}",
+    "send": "Send",
+    "sending": "Sending",
+    "counter": "{n} of {max}",
+    "tooLong": "The message is {n} characters. WhatsApp allows {max}. Shorten it to send.",
+    "windowClosed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
+    "numberNotConnected": "This number is not connected, so replies cannot be sent. Reconnect it on the web portal.",
+    "error": {
+      "window_closed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
+      "number_not_connected": "This number is not connected. Reconnect it on the web portal.",
+      "generic": "The message was not sent. Try again."
+    }
   }
 }

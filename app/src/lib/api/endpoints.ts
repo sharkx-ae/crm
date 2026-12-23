@@ -26,7 +26,7 @@ import { projectOptionsResponse } from '../../contracts/projects.ts';
 import { type PushPrefs, pushPrefs } from '../../contracts/push.ts';
 import { overviewResponse } from '../../contracts/reports.ts';
 import { task, tasksResponse } from '../../contracts/tasks.ts';
-import { waMediaResponse } from '../../contracts/whatsapp.ts';
+import { waMediaResponse, waSendResponse } from '../../contracts/whatsapp.ts';
 import type { ApiClient } from './client.ts';
 
 // Every call the app makes, typed with the shared contracts (the very schemas the api answers with). Paths are
@@ -124,6 +124,28 @@ export function createEndpoints(client: ApiClient) {
       client.request(
         waMediaResponse,
         `/projects/${projectId}/whatsapp/messages/${messageId}/media`,
+      ),
+
+    /** R8, decision 7b: a text reply. The same request id returns the message already queued (a double tap). */
+    sendMessage: (
+      projectId: string,
+      conversationId: string,
+      text: string,
+      clientRequestId: string,
+    ) =>
+      client.request(
+        waSendResponse,
+        `/projects/${projectId}/whatsapp/conversations/${conversationId}/messages`,
+        { body: { text, clientRequestId } },
+      ),
+    /** R8: send a failed reply again (the api refuses the failures that cannot pass). */
+    retryMessage: (projectId: string, messageId: string) =>
+      client.request(
+        waSendResponse,
+        `/projects/${projectId}/whatsapp/messages/${messageId}/retry`,
+        {
+          body: {},
+        },
       ),
 
     tasks: (projectId: string, status: 'open' | 'done' = 'open') =>

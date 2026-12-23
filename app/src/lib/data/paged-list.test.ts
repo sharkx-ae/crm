@@ -80,4 +80,55 @@ describe('pagedReducer', () => {
     expect(hasMore(s)).toBe(false);
     expect(hasMore(start())).toBe(false);
   });
+
+  it('merged: a fresh copy replaces a row, a new row goes first, and the older pages stay', () => {
+    type R = { id: string; v: number };
+    const at = (id: string, v: number): R => ({ id, v });
+    const s0 = run(start() as unknown as PagedState<R, { n: number }>) as PagedState<
+      R,
+      { n: number }
+    >;
+    const loaded = pagedReducer<R, { n: number }>(s0, {
+      type: 'loaded',
+      key: 'a',
+      page: 1,
+      rows: [at('3', 1), at('2', 1)],
+      total: 3,
+      extra: { n: 1 },
+    });
+    const more = pagedReducer<R, { n: number }>(loaded, {
+      type: 'loaded',
+      key: 'a',
+      page: 2,
+      rows: [at('1', 1)],
+      total: 3,
+      extra: { n: 1 },
+    });
+    const merged = pagedReducer<R, { n: number }>(more, {
+      type: 'merged',
+      key: 'a',
+      rows: [at('4', 1), at('3', 2)],
+      extra: { n: 9 },
+    });
+    expect(merged.rows).toEqual([at('4', 1), at('3', 2), at('2', 1), at('1', 1)]);
+    expect(merged).toMatchObject({ page: 2, total: 4, status: 'ready', extra: { n: 9 } });
+  });
+
+  it('merged is ignored for another key and while nothing has loaded', () => {
+    const loading = start();
+    expect(
+      pagedReducer(loading, { type: 'merged', key: 'a', rows: rows('1'), extra: { n: 1 } }),
+    ).toBe(loading);
+    const ready = run(start(), {
+      type: 'loaded',
+      key: 'a',
+      page: 1,
+      rows: rows('1'),
+      total: 1,
+      extra: { n: 1 },
+    });
+    expect(
+      pagedReducer(ready, { type: 'merged', key: 'b', rows: rows('2'), extra: { n: 2 } }),
+    ).toBe(ready);
+  });
 });

@@ -38,6 +38,7 @@ function MoreScreen() {
         </Text>
         <Text>{t(`account.role.${me.role}`)}</Text>
       </Card>
+      <Button label={t('notifications.title')} onPress={() => router.push('/notifications')} />
       {webUrl ? (
         <Button label={t('account.privacy')} onPress={() => Linking.openURL(`${webUrl}/privacy`)} />
       ) : null}

@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Screen } from '../components/layout/screen.tsx';
 import { sheetOptionsFor } from '../components/layout/sheet.tsx';
+import { PushBridge } from '../components/push/push-bridge.tsx';
 import { ErrorState } from '../components/states/error-state.tsx';
 import { ToastProvider } from '../components/ui/toast.tsx';
 import { ApiError } from '../lib/api/error.ts';
@@ -54,7 +55,12 @@ function Gate() {
       </Screen>
     );
   }
-  return <RootStack />;
+  return (
+    <>
+      <PushBridge />
+      <RootStack />
+    </>
+  );
 }
 
 // Pushed screens use the system header (swipe-back on iOS, system Back on Android), only coloured by the brand.
@@ -80,6 +86,10 @@ function RootStack() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="sign-out" options={sheet} />
       <Stack.Screen name="more" options={{ ...pushedHeader, title: t('account.title') }} />
+      <Stack.Screen
+        name="notifications"
+        options={{ ...pushedHeader, title: t('notifications.title') }}
+      />
       <Stack.Screen
         name="lead/[id]"
         options={{ ...pushedHeader, title: t('leads.detail.title') }}
