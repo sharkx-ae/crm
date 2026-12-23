@@ -90,18 +90,29 @@ describe('WhatsApp boundaries', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('never posts to the WhatsApp messages endpoint', () => {
+  it('posts to the WhatsApp messages endpoint from one place only', () => {
     // The inbox GET url ends in `/messages`. That is a CRM read, not Graph's send call.
-    // inbox-boundaries.test.ts asserts the inbox registers no send route.
+    // R8 (change order 2026-12-21): the single Graph send call is `sendTextMessage` in graph.ts, called only by the
+    // worker (send-worker.ts) for a row staff queued. No other file in the module may name the endpoint.
     const hits = files('src/modules/whatsapp')
       .map(rel)
       .filter(
         (f) =>
           !f.endsWith('.test.ts') &&
           !f.startsWith('src/modules/whatsapp/inbox/') &&
+          f !== 'src/modules/whatsapp/graph.ts' &&
           /\/messages\b/.test(read(f)),
       );
     expect(hits).toEqual([]);
+    // And the one caller of each send helper is the worker's deliver step. R15 (change order 2026-12-22): a file goes
+    // out through exactly two more helpers, `uploadMedia` and `sendMediaMessage`, called from the same file and nowhere else.
+    for (const helper of ['sendTextMessage', 'sendMediaMessage', 'uploadMedia']) {
+      const callers = files('src/modules/whatsapp')
+        .map(rel)
+        .filter((f) => !f.endsWith('.test.ts') && new RegExp(`\\b${helper}\\(`).test(read(f)))
+        .filter((f) => f !== 'src/modules/whatsapp/graph.ts');
+      expect(callers, helper).toEqual(['src/modules/whatsapp/send-worker.ts']);
+    }
   });
 
   it('does not interpolate a message, a phone or a name into a log on the import path', () => {

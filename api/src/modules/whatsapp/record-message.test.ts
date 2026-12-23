@@ -580,11 +580,66 @@ describe('photos (R7)', () => {
     ).toMatchObject({ type: 'image' });
   });
 
-  it('a photo with no media id, or any other type, stores no row', async () => {
+  it('a photo with no media id, or a type that has no file (sticker, location), stores no row', async () => {
     const c = await newClient();
     await rec(c, msg(c, { type: 'image', text: 'no id' }));
     await rec(c, msg(c, { type: 'audio', text: undefined }));
+    await rec(c, msg(c, { type: 'sticker', text: undefined, media: { id: 'st-1' } }));
+    await rec(c, msg(c, { type: 'location', text: undefined, media: { id: 'loc-1' } }));
     expect(await total(c.projectId)).toBe(0);
+  });
+
+  it('R15: a live video, voice note and document each store a pending row; the document keeps its cleaned name', async () => {
+    const c = await newClient();
+    for (const [type, mime, fileName] of [
+      ['video', 'video/mp4', undefined],
+      ['audio', 'audio/ogg; codecs=opus', undefined],
+      ['document', 'application/pdf', 'Brochure.pdf'],
+    ] as const) {
+      const out = await rec(
+        c,
+        msg(c, {
+          type,
+          text: type === 'audio' ? undefined : 'cap',
+          media: { id: `media-${randomUUID()}`, mime, ...(fileName ? { fileName } : {}) },
+        }),
+      );
+      expect(out.mediaMessageId, type).toBe(out.result.messageId);
+      expect(
+        await rowOf<{ status: string; mime: string | null; file_name: string | null }>(
+          'select status, mime, file_name from wa_media where message_id = $1',
+          [out.result.messageId],
+        ),
+      ).toMatchObject({ status: 'pending', mime, file_name: fileName ?? null });
+    }
+    expect(await total(c.projectId)).toBe(3);
+  });
+
+  it('R15: a document placeholder then its follow-up gives one row with the name; a repeat is a duplicate', async () => {
+    const c = await newClient();
+    const id = wamid();
+    const customerPhone = phone();
+    await rec(
+      c,
+      msg(c, { waMessageId: id, customerPhone, type: 'other', text: undefined, origin: 'history' }),
+    );
+    const input = msg(c, {
+      waMessageId: id,
+      customerPhone,
+      type: 'document',
+      text: undefined,
+      origin: 'history',
+      media: { id: `media-${randomUUID()}`, mime: 'application/pdf', fileName: 'Terms.pdf' },
+    });
+    const followUp = await rec(c, input);
+    expect(followUp.mediaMessageId).not.toBeNull();
+    expect((await rec(c, input)).mediaMessageId).toBeNull();
+    expect(await total(c.projectId)).toBe(1);
+    expect(
+      await rowOf('select file_name from wa_media where message_id = $1', [
+        followUp.result.messageId,
+      ]),
+    ).toMatchObject({ file_name: 'Terms.pdf' });
   });
 
   it('the message and its photo row go together when the chat is deleted (cascade)', async () => {

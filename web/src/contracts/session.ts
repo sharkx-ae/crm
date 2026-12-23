@@ -30,6 +30,9 @@ export const actionRoles = {
   'lead.assign': STAFF,
   'lead.delete': STAFF,
   'chat.note': STAFF,
+  // R8: reply to a customer on WhatsApp (one message, inside the 24 h window). Staff and the client's own users, for
+  // their own project only (`can()` checks the project for the client role).
+  'whatsapp.send': ALL,
   'task.manage': STAFF,
   'pipeline.manage': STAFF,
   'automation.manage': STAFF,

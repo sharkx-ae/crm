@@ -209,8 +209,8 @@ describe('connect wizard', () => {
           new Response(
             JSON.stringify({
               uploadId: '44444444-4444-4444-8444-444444444444',
-              headers: ['Name', 'Phone', 'Campaign'],
-              sample: ['Ada', '+971501234567', 'x'],
+              headers: ['First Name', 'Title', 'Campaign'],
+              sample: ['Ada', 'Owner', 'x'],
               suggested: {},
               rowCount: 1,
             }),
@@ -239,13 +239,15 @@ describe('connect wizard', () => {
     expect(screen.getByRole('button', { name: 'Download CSV template' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(integrations.csv.file), {
       target: {
-        files: [new File(['Name,Phone,Campaign\nAda'], 'leads.csv', { type: 'text/csv' })],
+        files: [new File(['First Name,Title,Campaign\nAda'], 'leads.csv', { type: 'text/csv' })],
       },
     });
     fireEvent.click(screen.getByRole('button', { name: integrations.csv.upload }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('does not match the template');
-    expect(alert.textContent).toContain('Missing columns: Email, Notes.');
+    expect(alert.textContent).toContain(
+      'Keep at least one of these columns: Email, Mobile, Phone, Corporate Phone.',
+    );
     expect(alert.textContent).toContain('not in the template: Campaign.');
     expect(screen.queryByRole('button', { name: integrations.csv.start })).toBeNull();
     vi.unstubAllGlobals();

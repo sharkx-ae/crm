@@ -106,7 +106,7 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | automation.timer | { projectId, leadId, since: iso, kind: no_reply\|unreviewed, ruleId? } | leads/automation (B) | B |
 | task.reminder | { taskId, projectId } | tasks (B) | B |
 | email.send | { to, template, locale, data } | any | A |
-| csv.import | { projectId, uploadId, mapping } | CSV modal (B UI → A action) | A |
+| csv.import | { projectId, uploadId, mapping } (each value a `csvTarget`: the form mapping targets plus firstName, lastName, title, mobile, corporatePhone, company; added 2026-12-23) | CSV modal (B UI → A action) | A |
 | maintenance | {} (cron daily) | worker (A) | A |
 
 ## 6 HTTP routes

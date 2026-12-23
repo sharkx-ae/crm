@@ -12,8 +12,15 @@ import {
   setChatStarRequest,
   setChatStarResponse,
 } from '../../../contracts/inbox.ts';
-import { waMediaResponse } from '../../../contracts/whatsapp.ts';
+import {
+  WA_MAX_FILE_BYTES,
+  waMediaResponse,
+  waSendMediaRequest,
+  waSendRequest,
+  waSendResponse,
+} from '../../../contracts/whatsapp.ts';
 import { defineRoute } from '../../../lib/http/route.ts';
+import { retryWhatsAppMessage, sendWhatsAppMedia, sendWhatsAppMessage } from '../send.ts';
 import { deleteChat } from './delete-chat.ts';
 import { listInboxChats } from './list.ts';
 import { getMessagePhoto } from './photo.ts';
@@ -119,6 +126,66 @@ export function registerInboxRoutes(app: FastifyInstance): void {
       audit: 'one',
     },
     async ({ params: p, session }) => deleteChat(session, p.projectId, p.conversationId),
+  );
+
+  // R8: staff reply to a customer (text, inside the 24 h window). The row is stored `pending`; the worker sends it.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/projects/:projectId/whatsapp/conversations/:conversationId/messages',
+      access: 'session',
+      params: threadParams,
+      body: waSendRequest,
+      action: ({ params: p }) => ({ action: 'whatsapp.send' as const, projectId: p.projectId }),
+      response: waSendResponse,
+      audit: 'one',
+    },
+    async ({ params: p, body, session }) =>
+      sendWhatsAppMessage(session, p.projectId, p.conversationId, body),
+  );
+
+  // R15: staff send one photo, video or document. The body is the raw bytes (octet-stream, a Fastify built-in parser: no
+  // multipart dependency); this scope alone takes a 16 MB body, every other route keeps the 256 KiB default. The
+  // headroom covers nothing else: the file is checked against the cap again, from the bytes, in `sendWhatsAppMedia`.
+  void app.register(async (scope) => {
+    scope.addContentTypeParser(
+      'application/octet-stream',
+      { parseAs: 'buffer', bodyLimit: WA_MAX_FILE_BYTES + 1024 },
+      (_req, body, done) => done(null, body),
+    );
+    defineRoute(
+      scope,
+      {
+        method: 'POST',
+        url: '/projects/:projectId/whatsapp/conversations/:conversationId/media',
+        access: 'session',
+        params: threadParams,
+        query: waSendMediaRequest,
+        body: z.instanceof(Buffer),
+        bodyLimit: WA_MAX_FILE_BYTES + 1024,
+        action: ({ params: p }) => ({ action: 'whatsapp.send' as const, projectId: p.projectId }),
+        response: waSendResponse,
+        audit: 'one',
+      },
+      async ({ params: p, query, body, session }) =>
+        sendWhatsAppMedia(session, p.projectId, p.conversationId, query, body),
+    );
+  });
+
+  // R8: send a failed message again (only failures that can pass).
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/projects/:projectId/whatsapp/messages/:messageId/retry',
+      access: 'session',
+      params: photoParams,
+      action: ({ params: p }) => ({ action: 'whatsapp.send' as const, projectId: p.projectId }),
+      response: waSendResponse,
+      audit: 'one',
+    },
+    async ({ params: p, session }) => retryWhatsAppMessage(session, p.projectId, p.messageId),
   );
 
   // R7: the photo of one message, as base64 for the BFF to decode. Media read follows inbox read (`chat.read`); a client

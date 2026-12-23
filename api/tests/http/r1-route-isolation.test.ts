@@ -261,6 +261,10 @@ describe('client of A, every route', () => {
     expect(status.body).not.toContain(w.b.projectId);
     const still = await db.query('select status from users where id = $1', [w.clientB]);
     expect(still.rows[0].status).toBe('active');
+    // R5 delete a manager: user.manage (super admin only) with no project id, so a client is 403 before the id is read.
+    await expectForbidden('DELETE /users/:id', 'DELETE', `/users/${w.clientB}`);
+    const kept = await db.query('select id from users where id = $1', [w.clientB]);
+    expect(kept.rows).toHaveLength(1);
   });
 
   it('R5: a client cannot delete a manager or a contact, and nothing is removed', async () => {
@@ -419,6 +423,22 @@ describe('client of A, every route', () => {
     expect(mixed.statusCode).toBe(403);
     expect(mixed.json()).toEqual(randomId.json());
     expect(mixed.body).not.toContain(w.b.contactId);
+
+    // R5 delete a contact: staff only, so the client is 403 on its own contact and 404 on B's; both stay.
+    await expectForbidden(
+      'DELETE /contacts/:id',
+      'DELETE',
+      `/contacts/${w.a.contactId}?projectId=${w.a.projectId}`,
+    );
+    await expectHidden(
+      'DELETE /contacts/:id',
+      'DELETE',
+      `/contacts/${w.b.contactId}?projectId=${w.b.projectId}`,
+    );
+    const contactsKept = await db.query('select id from contacts where id = any($1)', [
+      [w.a.contactId, w.b.contactId],
+    ]);
+    expect(contactsKept.rows).toHaveLength(2);
   });
 
   it('overview is client-safe for A and 404 for B; audit is 403', async () => {
@@ -667,6 +687,46 @@ describe('client of A, every route', () => {
       'DELETE',
       `/projects/${w.b.projectId}/inbox/chats/${chatB.conversationId}`,
     );
+
+    // R8: a client user may send on their own project (the service tests cover it), never on another's: the same hidden 404
+    // as an unknown id. Own-project cases use an unknown conversation so nothing is queued.
+    const sendBody = { text: 'hello', clientRequestId: '66666666-6666-4666-8666-666666666666' };
+    const sendKey = 'POST /projects/:projectId/whatsapp/conversations/:conversationId/messages';
+    const retryKey = 'POST /projects/:projectId/whatsapp/messages/:messageId/retry';
+    await expectHidden(
+      sendKey,
+      'POST',
+      `/projects/${w.a.projectId}/whatsapp/conversations/${UNKNOWN}/messages`,
+      sendBody,
+    );
+    await expectHidden(
+      sendKey,
+      'POST',
+      `/projects/${w.b.projectId}/whatsapp/conversations/${chatB.conversationId}/messages`,
+      sendBody,
+    );
+    await expectHidden(retryKey, 'POST', `/projects/${w.a.projectId}/whatsapp/messages/${UNKNOWN}/retry`);
+    await expectHidden(retryKey, 'POST', `/projects/${w.b.projectId}/whatsapp/messages/${UNKNOWN}/retry`);
+
+    // R15: sending a file takes raw bytes. Another client's project is the same hidden 404 as an unknown chat, and nothing
+    // is stored either way.
+    const mediaKey = 'POST /projects/:projectId/whatsapp/conversations/:conversationId/media';
+    touched.add(mediaKey);
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(32, 1)]);
+    const sendFile = (projectId: string, conversationId: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/whatsapp/conversations/${conversationId}/media?clientRequestId=77777777-7777-4777-8777-777777777777&fileName=a.pdf`,
+        headers: { ...asSession(token), 'content-type': 'application/octet-stream' },
+        payload: pdf,
+      });
+    for (const res of [
+      await sendFile(w.a.projectId, UNKNOWN),
+      await sendFile(w.b.projectId, chatB.conversationId),
+    ]) {
+      expect(res.statusCode, mediaKey).toBe(404);
+      expect(res.json(), mediaKey).toEqual(NOT_FOUND);
+    }
   });
 
   it('POST /forms/:key is outside the client matrix', async () => {

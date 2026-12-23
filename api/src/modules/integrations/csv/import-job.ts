@@ -5,10 +5,11 @@ import { withSystem } from '../../../lib/tenant/index.ts';
 import type { JobHandler } from '../../../worker/run-job.ts';
 import { scheduleUnreviewed } from '../../automation/timer.ts';
 import { normaliseEmail } from '../../contacts/index.ts';
-import { applyMapping, ingestLeadTx, normalisePhone } from '../../leads/index.ts';
+import { ingestLeadTx, normalisePhone } from '../../leads/index.ts';
 import { notes } from '../../leads/schema.ts';
 import { projects } from '../../projects/schema.ts';
 import { integrations } from '../hub/schema.ts';
+import { applyCsvMapping } from './mapping.ts';
 import { type CsvSummary, csvImports } from './schema.ts';
 
 // Chunked resumable CSV import: reads headers + rows once, then processes BATCH_SIZE rows per
@@ -91,7 +92,7 @@ export const csvImport: JobHandler<'csv.import'> = async (data, ctx) => {
           payload.headers.forEach((header, i) => {
             answers[header] = cells[i] ?? '';
           });
-          const mapped = applyMapping(answers, mapping.data);
+          const mapped = applyCsvMapping(answers, mapping.data, project?.city);
           const phone = normalisePhone(mapped.phone, project?.city);
           const email = normaliseEmail(mapped.email);
           if (!(phone?.valid || email)) {
@@ -153,10 +154,7 @@ export const csvImport: JobHandler<'csv.import'> = async (data, ctx) => {
           return true;
         }
 
-        await tx
-          .update(csvImports)
-          .set({ cursor: end, summary })
-          .where(eq(csvImports.id, row.id));
+        await tx.update(csvImports).set({ cursor: end, summary }).where(eq(csvImports.id, row.id));
         return false;
       });
 

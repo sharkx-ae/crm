@@ -93,6 +93,7 @@ describe('rate limits', () => {
       inboxPage: { limit: 120, windowSec: 60 },
       inboxSearch: { limit: 30, windowSec: 60 },
       inboxRead: { limit: 120, windowSec: 60 },
+      waSend: { limit: 30, windowSec: 60 },
       leadNote: { limit: 30, windowSec: 60 },
       inviteActor: { limit: 20, windowSec: 3600 },
       inviteTarget: { limit: 5, windowSec: 3600 },

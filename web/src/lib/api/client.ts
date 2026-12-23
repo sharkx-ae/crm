@@ -32,7 +32,14 @@ export type ApiDeps = {
   ip?: string;
 };
 
-export type ApiInit = { method?: string; body?: unknown; text?: string; timeoutMs?: number };
+export type ApiInit = {
+  method?: string;
+  body?: unknown;
+  text?: string;
+  /** R15: a raw file (octet-stream). Never logged. */
+  bytes?: Uint8Array;
+  timeoutMs?: number;
+};
 
 /** The transport, free of Next so it can be tested: headers, JSON, typed errors. */
 export async function callApi<S extends z.ZodType>(
@@ -48,22 +55,28 @@ export async function callApi<S extends z.ZodType>(
   if (deps.sessionToken) headers['x-session-token'] = deps.sessionToken;
   if (deps.deviceToken) headers['x-device-token'] = deps.deviceToken;
   if (deps.ip) headers['x-client-ip'] = deps.ip;
-  if (init.text !== undefined) headers['content-type'] = 'text/plain; charset=utf-8';
+  if (init.bytes !== undefined) headers['content-type'] = 'application/octet-stream';
+  else if (init.text !== undefined) headers['content-type'] = 'text/plain; charset=utf-8';
   else if (init.body !== undefined) headers['content-type'] = 'application/json';
 
   const method =
-    init.method ?? (init.text !== undefined || init.body !== undefined ? 'POST' : 'GET');
+    init.method ??
+    (init.text !== undefined || init.body !== undefined || init.bytes !== undefined
+      ? 'POST'
+      : 'GET');
   let res: Response;
   try {
     res = await deps.fetch(new URL(path, deps.apiUrl), {
       method,
       headers,
       body:
-        init.text !== undefined
-          ? init.text
-          : init.body === undefined
-            ? undefined
-            : JSON.stringify(init.body),
+        init.bytes !== undefined
+          ? new Uint8Array(init.bytes)
+          : init.text !== undefined
+            ? init.text
+            : init.body === undefined
+              ? undefined
+              : JSON.stringify(init.body),
       cache: 'no-store',
       signal: AbortSignal.timeout(init.timeoutMs ?? 15_000),
     });

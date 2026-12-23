@@ -331,7 +331,7 @@ export async function onLiveMessage(
     projectId: string;
     leadId: string;
     direction: 'in' | 'out';
-    origin: 'customer' | 'app' | 'history';
+    origin: 'customer' | 'app' | 'history' | 'crm';
     ts: Date;
   },
   deps: TimerDeps = {},

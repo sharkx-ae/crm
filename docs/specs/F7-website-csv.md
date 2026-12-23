@@ -8,12 +8,17 @@ Any website form and any CSV of old leads land in the CRM through the same lead 
 
 ## Acceptance criteria
 - [ ] One copy-paste snippet; any form posts to `/api/forms/:key`; captures UTM, gclid, fbclid; honeypot, rate limit, origin allowlist.
-- [ ] CSV: column auto-match + confirm, dedupe on import, summary (created/merged/skipped), ≤10k rows.
+- [x] CSV: a downloadable template with the columns First Name, Last Name, Title, Email, Mobile, Phone, Corporate Phone, Company Name (and optional Notes); any order and case, unused columns left out, at least one email or phone column, other columns refused; dedupe on import, summary (created/merged/skipped), ≤10k rows. (template since R3; 8 columns since 2026-12-23, `3a13a51`)
 
 ## Data model / API / job changes
 - Per-project form key; `POST /api/forms/[key]` (public, CORS for allowlisted origins) → `ingestLead` (source website).
 - Snippet: static script served by the app; reads form fields + UTM/click ids.
-- `csv.import` job: parse in memory, auto-match columns, run `ingestLead` (source csv) per row, store summary.
+- `csv.import` job: parse in memory, map each column to a CSV target (`csvTarget` in `contracts/csv.ts`), run `ingestLead` (source csv) per row, store summary.
+- Column → lead (2026-12-23, `applyCsvMapping` in `csv/mapping.ts`):
+  - First Name + Last Name are joined into the name; an old-template `Name` column wins when filled.
+  - The lead's one phone is Mobile, then Phone (first valid). Corporate Phone is used only when the row has no email and no valid Mobile or Phone, because contacts are matched on phone first and a company number is shared by everyone there.
+  - The other numbers, Title and Company Name stay on the lead as custom answers under their column header. Notes become one internal note.
+- The web checks the header row against the template before anything is staged as a lead (`web/src/lib/csv-template.ts`); the old 4-column template (Name, Phone, Email, Notes) still imports.
 - Descriptors: website = `snippet` step, csv = `upload` + `mapping` steps (rendered by F14b wizard).
 
 ## Files touched

@@ -7,6 +7,7 @@ import {
   markChatReadResponse,
   setChatStarResponse,
 } from '../../contracts/inbox.ts';
+import { waSendResponse } from '../../contracts/whatsapp.ts';
 import { defineAction } from '../action.ts';
 import { apiCall } from '../api/client.ts';
 
@@ -53,5 +54,41 @@ export const deleteChat = defineAction(
       deleteChatResponse,
       `/projects/${input.projectId}/inbox/chats/${input.conversationId}`,
       { method: 'DELETE' },
+    ),
+);
+
+// R8: a staff reply (text, inside the 24 h window). `whatsapp.send` covers staff and the client's own users; the api checks it again, writes the audit
+// row and refuses a closed window or a number that is not connected (CONFLICT with details.reason).
+export const sendWhatsAppMessage = defineAction(
+  {
+    input: z.object({
+      projectId: z.uuid(),
+      conversationId: z.uuid(),
+      text: z.string().max(4096),
+      clientRequestId: z.uuid(),
+    }),
+    action: (input) => ({ action: 'whatsapp.send', projectId: input.projectId }),
+  },
+  async ({ input }) =>
+    apiCall(
+      waSendResponse,
+      `/projects/${input.projectId}/whatsapp/conversations/${input.conversationId}/messages`,
+      { method: 'POST', body: { text: input.text, clientRequestId: input.clientRequestId } },
+    ),
+);
+
+// R8: send a failed message again (only failures that can pass).
+export const retryWhatsAppMessage = defineAction(
+  {
+    input: z.object({ projectId: z.uuid(), messageId: z.uuid() }),
+    action: (input) => ({ action: 'whatsapp.send', projectId: input.projectId }),
+  },
+  async ({ input }) =>
+    apiCall(
+      waSendResponse,
+      `/projects/${input.projectId}/whatsapp/messages/${input.messageId}/retry`,
+      {
+        method: 'POST',
+      },
     ),
 );

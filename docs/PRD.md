@@ -15,7 +15,7 @@
 |---|---|---|
 | Super admin | SHARKX owner | Seeded in the database, never created in the UI. Can do everything: creates clients, invites managers (the SHARKX team) and client users, agency settings, audit log. Sees all clients |
 | Manager (UI: "Account manager") | SHARKX team member, invited by the super admin | Works on all clients: leads, chats, notes, tasks, assignment, pipeline, automation, qualification settings, connectors, conversion mapping, reports. Invites and disables client users. Cannot create clients, invite managers, change agency settings or read the audit log |
-| Client | Clinic / SME user (one client per user), invited by the super admin or a manager | Signs in to a dashboard for its own client only: analytics, leads (view, mark MQL/SQL/Not qualified + reason, export CSV), WhatsApp chats (read-only), connectors (connect, reconnect). Never sees notes, tasks, pipeline, owners, contacts, automation, audit, team, conversion settings or other clients |
+| Client | Clinic / SME user (one client per user), invited by the super admin or a manager | Signs in to a dashboard for its own client only: analytics, leads (view, mark MQL/SQL/Not qualified + reason, export CSV), WhatsApp chats (reply with text, or one photo, video or document, inside the 24-hour window; no deleting sent messages), connectors (connect, reconnect). Never sees notes, tasks, pipeline, owners, contacts, automation, audit, team, conversion settings or other clients |
 
 - One role per user; no agent role and no client-side sub-roles. Roles do not nest: matrix in CONTRACTS §1.
 - Sign-in (all roles): email + password + emailed code.
@@ -47,7 +47,7 @@
 - History: last 6 months imported once (Meta allows one sync within 24 h of onboarding); groups excluded; interrupted sync resumes; missed window shows "Reconnect needed".
 - Both sides tracked live (customer messages and messages sent from the app); duplicate deliveries never duplicate messages.
 - Chat from an unknown number creates contact + lead (source WhatsApp); a known number attaches to the contact's open lead.
-- Inbox is read-only: tabs Unread/All, number chips, search, thread, MQL/SQL/Not qualified buttons; no send box; media shown as typed placeholder. Client users get the same inbox for their own client, read-only, without assignment or notes.
+- Inbox: tabs Unread/All, number chips, search, thread, MQL/SQL/Not qualified buttons; staff (super admin, manager) and the client's own users can reply with text, or with one photo, video or document, inside the 24-hour WhatsApp window (R8 S1, change order accepted 2026-12-21; files R15, approved 2026-12-22); no bulk send, no auto-reply. Photos, videos, voice notes and documents customers send are stored (up to 16 MB) and shown; documents are always a download. Client users get the same inbox for their own client, read-only, without assignment or notes.
 - Assign lead and internal notes are done in the lead drawer (Leads), SHARKX only: never visible to client users.
 - Disconnect, lost permission or ~14-day app inactivity shows Needs attention + alert email (also to that client's users), with a reconnect path.
 
@@ -78,7 +78,7 @@
 ### F7
 **Website forms and CSV import** · B · SOW: Lead capture (4h) · Mockup: website snippet modal, CSV import modal
 - One copy-paste snippet; any form posts to `/api/forms/:key`; captures UTM, gclid, fbclid; honeypot, rate limit, origin allowlist.
-- CSV: column auto-match + confirm, dedupe on import, summary (created/merged/skipped), ≤10k rows.
+- CSV: a downloadable template with the columns First Name, Last Name, Title, Email, Mobile, Phone, Corporate Phone, Company Name (and optional Notes); any order and case, unused columns left out, at least one email or phone column, other columns refused; dedupe on import, summary (created/merged/skipped), ≤10k rows.
 
 ### F8
 **Pipeline and tasks** · B · SOW: Pipeline and tasks (12h) · Mockup: none (kanban CSS only), design in mockup style
@@ -164,7 +164,7 @@
 11. Offsite database dump
 
 ## Cut
-- SOW out of scope: calling/IVR; white-label; sending WhatsApp from the CRM (incl. auto-reply add-on); ad spend and campaign management. Client logins were out of scope and are now included by change order (ARCHITECTURE §10).
+- SOW out of scope: calling/IVR; white-label; auto-reply/bulk WhatsApp sending (staff and client-user one-to-one replies, each with at most one file, are in scope since change orders R8, 2026-12-21, and R15, 2026-12-22); ad spend and campaign management. Client logins were out of scope and are now included by change order (ARCHITECTURE §10).
 - Not planned: SSO, multi-currency, data-retention tooling, UAE-resident database (deferred), agent role, client-side sub-roles, the no-login client link.
 - Account managers limited to their own clients (per-manager client assignment) — every manager sees every client.
 - SOW §5 stack changes: ARCHITECTURE §10.

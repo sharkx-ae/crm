@@ -14,7 +14,7 @@ vi.mock('../../lib/actions/whatsapp.ts', () => actions);
 
 const P = '11111111-1111-4111-8111-111111111111';
 const N = '22222222-2222-4222-8222-222222222222';
-const counts = { chats: 12, messages: 340, photos: 1, contacts: 9 };
+const counts = { chats: 12, messages: 340, files: 1, contacts: 9 };
 
 function show(extra: { onClose?: () => void; onDeleted?: () => void } = {}) {
   renderIntl(
@@ -47,7 +47,7 @@ describe('Delete a WhatsApp number dialog', () => {
     );
     expect(
       await screen.findByText(
-        'This removes 12 chats, 340 messages, 1 photo and 9 contacts. This cannot be undone.',
+        'This removes 12 chats, 340 messages, 1 file and 9 contacts. This cannot be undone.',
       ),
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Delete Front desk (4567)?' })).toBeTruthy();

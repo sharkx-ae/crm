@@ -57,10 +57,11 @@ const stub = (over: Partial<Record<string, () => Response>> = {}) => {
   });
 };
 const set = (sql: string, params: unknown[] = []) => raw.query(sql, [integrationId, ...params]);
-const base = async () => {
+// `clock` is the "now" the code under test reads: tiktokHealth takes `now`; tiktokRefresh reads the real clock.
+const base = async (clock: Date = now) => {
   await set(
     `update integrations set status = 'connected', note = null, mode = 'fixture', last_data_at = $2, created_at = $3 where id = $1`,
-    [new Date(now.getTime() - 1 * DAY), new Date(now.getTime() - 30 * DAY)],
+    [new Date(clock.getTime() - 1 * DAY), new Date(clock.getTime() - 30 * DAY)],
   );
   await set(`update integration_tokens set expires_at = null where integration_id = $1`);
 };
@@ -212,7 +213,7 @@ describe('F9a TikTok health (database read)', () => {
 
 describe('F9a TikTok refresh (probes TikTok)', () => {
   it('skips, without a call, when the connection is not in live mode (fixtures never reach a real account)', async () => {
-    await base();
+    await base(new Date());
     stub();
     expect(await tiktokRefresh(ref(), cfg)).toMatchObject({ status: 'connected' });
     expect(calls).toBe(0);
@@ -229,7 +230,7 @@ describe('F9a TikTok refresh (probes TikTok)', () => {
   });
 
   it('in live mode a working token is connected; a refused one is broken (tiktok_access)', async () => {
-    await base();
+    await base(new Date());
     await set(`update integrations set mode = 'live' where id = $1`);
     stub();
     expect(await tiktokRefresh(ref(), cfg)).toMatchObject({ status: 'connected' });
@@ -242,7 +243,7 @@ describe('F9a TikTok refresh (probes TikTok)', () => {
   });
 
   it('TikTok being down, throttling, or refusing a permission is not proof the token is bad', async () => {
-    await base();
+    await base(new Date());
     await set(`update integrations set mode = 'live' where id = $1`);
     for (const answer of [
       () => json(503, {}),

@@ -38,4 +38,28 @@ describe('parseCsv', () => {
       City: 'custom',
     });
   });
+
+  it('suggests the template columns', () => {
+    expect(
+      suggestMapping([
+        'First Name',
+        'Last Name',
+        'Title',
+        'Email',
+        'Mobile',
+        'Phone',
+        'Corporate Phone',
+        'Company Name',
+      ]),
+    ).toEqual({
+      'First Name': 'firstName',
+      'Last Name': 'lastName',
+      Title: 'title',
+      Email: 'email',
+      Mobile: 'mobile',
+      Phone: 'phone',
+      'Corporate Phone': 'corporatePhone',
+      'Company Name': 'company',
+    });
+  });
 });

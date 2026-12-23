@@ -14,6 +14,7 @@ import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
 import { pushDispatch, pushDispatchTag } from './jobs/push-dispatch.ts';
 import { waHistorySync, waHistorySyncTag } from './jobs/wa-history-sync.ts';
 import { waMediaFetch, waMediaFetchTag } from './jobs/wa-media.ts';
+import { waMessageSend, waMessageSendTag } from './jobs/wa-send.ts';
 import { webhookProcess, webhookTag } from './jobs/webhook-process.ts';
 import { type JobHandler, runJob } from './run-job.ts';
 
@@ -51,6 +52,12 @@ export const registry: Registry = {
     localConcurrency: 2,
     pollingIntervalSeconds: 2,
   }, // R7: one photo download
+  'wa.message.send': {
+    handler: waMessageSend,
+    tag: waMessageSendTag,
+    localConcurrency: 2,
+    pollingIntervalSeconds: 2,
+  }, // R8: one staff reply
   'meta.sweep': {
     handler: metaSweep,
     tag: metaSweepTag,

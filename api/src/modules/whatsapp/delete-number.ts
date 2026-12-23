@@ -12,7 +12,7 @@ import { assertCan } from '../leads/access.ts';
 import { waConversations, waMedia, waMessages, waNumbers } from './schema.ts';
 import { disconnectNumberTx, unsubscribeAfterDisconnect } from './service.ts';
 
-// R7 S2: delete a WhatsApp number with its chats, messages, photos and the people who were only reachable through it.
+// R7 S2: delete a WhatsApp number with its chats, messages, files and the people who were only reachable through it.
 // One transaction as the system role for this client; the audit row has ids and counts, never a phone number or text.
 // Staff only (super admin, manager): the people go through the same logic as `deleteContact`, which is staff only.
 
@@ -40,8 +40,8 @@ export async function numberFootprint(
     .from(waMessages)
     .innerJoin(waConversations, eq(waConversations.id, waMessages.conversationId))
     .where(and(eq(waConversations.projectId, projectId), eq(waConversations.numberId, numberId)));
-  // Photos that are stored (ready); a pending or failed row holds no picture.
-  const [photos] = await tx
+  // Files that are stored (ready); a pending or failed row holds no file.
+  const [files] = await tx
     .select({ n: count() })
     .from(waMedia)
     .innerJoin(waMessages, eq(waMessages.id, waMedia.messageId))
@@ -66,7 +66,7 @@ export async function numberFootprint(
     counts: {
       chats: chats?.n ?? 0,
       messages: messages?.n ?? 0,
-      photos: photos?.n ?? 0,
+      files: files?.n ?? 0,
       contacts: contactIds.length,
     },
     contactIds,
@@ -116,7 +116,7 @@ export async function deleteWhatsAppNumber(
     //    writes one row for the whole action (D8).
     for (const id of contactIds) await deleteContactTx(tx, actor, id, projectId, { quiet: true });
 
-    // 4. The number. Chats, messages and photos go with it through the foreign keys.
+    // 4. The number. Chats, messages and files go with it through the foreign keys.
     await tx
       .delete(waNumbers)
       .where(and(eq(waNumbers.id, numberId), eq(waNumbers.projectId, projectId)));

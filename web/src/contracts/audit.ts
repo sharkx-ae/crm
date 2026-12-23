@@ -51,6 +51,9 @@ export const knownAuditActions = [
   'wa_number.deleted',
   // R9: staff deleted one WhatsApp chat (its messages and photos). Ids and counts only.
   'wa_chat.deleted',
+  // R8: staff queued a WhatsApp message / the send failed for good. Ids and the type only, never the text.
+  'whatsapp.message_sent',
+  'whatsapp.message_failed',
   'task.created',
   'task.updated',
   'task.completed',

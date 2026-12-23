@@ -36,6 +36,8 @@ type Initial = {
   projectId: string;
   /** Staff only (`contact.delete`): shows Delete chat in the chat header. */
   canDeleteChat?: boolean;
+  /** R8: may reply (`whatsapp.send`). */
+  canSend?: boolean;
   url: InboxUrlState;
   summary: InboxSummary;
   chats: InboxChatsPage;
@@ -65,6 +67,7 @@ function isSearchTooBroad(json: unknown): boolean {
 function Workspace({
   projectId,
   canDeleteChat = false,
+  canSend = false,
   url,
   summary,
   chats,
@@ -281,6 +284,24 @@ function Workspace({
 
   const source = useMemo(() => eventsSource(), []);
   useInboxPoll({ projectId, body, paused, post, onData, source });
+
+  // R8: after a reply is accepted, fetch the thread now instead of waiting for the next poll.
+  const refreshThread = useCallback(() => {
+    if (!state.openId) return;
+    const forView = state.viewKey;
+    void post(
+      {
+        parts: ['summary', 'chats', 'thread'],
+        tab: state.tab,
+        ...(state.numberId ? { numberId: state.numberId } : {}),
+        ...(state.q ? { q: state.q } : {}),
+        conversationId: state.openId,
+      },
+      new AbortController().signal,
+    ).then(async (res) => {
+      applyPoll(await res.json(), forView, res.status);
+    });
+  }, [state.openId, state.viewKey, state.tab, state.numberId, state.q, post, applyPoll]);
 
   // Open-chat: fetch the thread immediately (RSC can lag under load; search skips the full list snapshot).
   const openFetchRef = useRef<string | null>(null);
@@ -549,6 +570,8 @@ function Workspace({
                     }
                     headingRef={headingRef}
                     onToggleStar={toggleStar}
+                    canSend={canSend}
+                    onSent={refreshThread}
                     onDelete={
                       canDeleteChat
                         ? (trigger) => {

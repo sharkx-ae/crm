@@ -18,6 +18,11 @@ The app is designed for a thumb, one hand, a moving person and a 6-inch screen. 
 | Hover, tooltips, Ctrl+K | None. Long-press only where there is also a visible control |
 | Page reload / manual refresh | **Pull to refresh**, skeleton placeholders on first load |
 | Kanban, pipeline editor, reports, wizard | Not on mobile (stay on web) |
+| Inbox tabs Unread / All / Recent / Starred (R9) | **Segmented chips** under the search field; the unread count on the Inbox tab icon |
+| Star a chat (R9) | Star button in the thread header, plus an optional swipe action on the chat row (a visible control always exists) |
+| Photo, video, voice note, document bubbles (R7, R15) | Photo: thumbnail, tap opens a full-screen viewer with pinch-zoom. Video and voice note: the native player inline. Document: a file row (name, size, type icon) that opens the system preview or share sheet (M0 decision 8). Over 16 MB: the web wording "Too large to show here. Open it on the phone." |
+| Composer bar with paperclip and Send (R8, R15; only if M0 decision 7 is b or c) | Bar fixed above the keyboard: a one-line field that grows to 5 lines, Send as the screen's one Spectrum primary (R15 D10), paperclip only for 7c, opening a native action sheet (Photo library, Camera, Document). Window closed or number not connected: the bar is replaced by one sentence saying why, same strings as web |
+| Delete a chat, delete a number, CSV import (R9, R7, F7) | Not on mobile (stay on web) |
 
 ## Native behaviour every screen must have
 - **Safe areas** (notch, dynamic island, home indicator, Android edge-to-edge and the system back gesture) respected on every screen.
@@ -42,7 +47,7 @@ The app is designed for a thumb, one hand, a moving person and a 6-inch screen. 
 - Voice: clear, warm, confident, no exclamation marks. Error text says what happened and what to do.
 
 ## Screen inventory (M1d writes each one, with every state)
-Sign-in, emailed code, forgot password (opens the web page in v1, see decision), sign-in error and locked states · Overview (staff and client) · Leads list · Lead filters sheet · Lead detail · Mark lead sheet (MQL / SQL / Not qualified + reason) · Assign sheet and notes (staff) · Inbox list · Chat thread (read-only) · Tasks list and task detail (staff) · More (account, language when M6, sign out, version, privacy policy, Powered by SHARKX) · splash and app icon.
+Sign-in, emailed code, forgot password (opens the web page in v1, see decision), sign-in error and locked states · Overview (staff and client, R13 order: tiles, Needs attention or Waiting for review, Leads per day, Stage snapshot, Leads by source, Recent leads) · Leads list · Lead filters sheet · Lead detail · Mark lead sheet (MQL / SQL / Not qualified + reason) · Assign sheet and notes (staff) · Inbox list with the four tabs and starred state · Chat thread with every message kind (text, photo, video, voice note, document, too large, not shown) and, per M0 decision 7, the composer states (typing, sending, sent / delivered / read ticks, failed with retry, window closed, number not connected, file chip with caption for 7c) · Photo viewer · Tasks list and task detail (staff) · More (account, language when M6, sign out, version, privacy policy, Powered by SHARKX) · splash and app icon.
 
 ## Quality bar (acceptance for M1d and for every screen after)
 1. Each screen exists as a mockup at **390 × 844** (iPhone), **360 × 800** (small Android) and **375 × 667** (smallest supported iPhone), with loading, empty, error, offline states, and at 200% text.
@@ -57,7 +62,8 @@ Sign-in, emailed code, forgot password (opens the web page in v1, see decision),
 1. **Invite acceptance and password reset in v1:** open the existing web page in the browser (recommended, cheap, same code as web) or build universal links back into the app (extra days, needs a domain association file).
 2. **Light theme:** dark only in v1 (recommended) or follow the system setting.
 3. **Mockups as:** HTML mock screens in an artifact for review (recommended, fast) or a design file made by SHARKX's brand team.
-4. **Navigation library and UI libraries:** new dependencies need approval (candidates: Expo Router or React Navigation, a virtualised list, gesture and animation libraries, secure storage, haptics, font loading, an i18n library, a bottom sheet).
+4. **Navigation library and UI libraries:** new dependencies need approval (candidates: Expo Router or React Navigation, a virtualised list, gesture and animation libraries, secure storage, haptics, font loading, an i18n library, a bottom sheet). The inbox adds a media player for video and voice notes and, only for M0 decision 7c, image and document pickers.
+5. **Reply and documents** follow M0 decisions 7 and 8; the mockups show the states for the option chosen.
 
 ## Out of scope
 Tablet layouts, widgets, watch, light theme, haptic patterns beyond two, custom transitions, illustrations, onboarding carousels, in-app tutorials.

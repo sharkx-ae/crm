@@ -6,10 +6,22 @@ import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import { cx } from '../../lib/cx.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { UserText } from '../ui/bidi.tsx';
+import { Button } from '../ui/button.tsx';
 import { MediaPlaceholder } from './media-placeholder.tsx';
+import { isTooLarge, MessageFile } from './message-file.tsx';
 import { MessagePhoto } from './message-photo.tsx';
+import { MessageStatus } from './message-status.tsx';
 
-export const MessageBubble = memo(function MessageBubble({ message }: { message: WaChatMessage }) {
+// Failures a second try can fix (the api refuses Retry for the others).
+const RETRYABLE = new Set(['rate_limit', 'unavailable', 'unknown', 'unconfirmed']);
+
+export const MessageBubble = memo(function MessageBubble({
+  message,
+  onRetry,
+}: {
+  message: WaChatMessage;
+  onRetry?: ((messageId: string) => void) | undefined;
+}) {
   const t = useTranslations('inbox.thread');
   const format = useProjectFormat();
   const outgoing = message.direction === 'out';
@@ -31,13 +43,38 @@ export const MessageBubble = memo(function MessageBubble({ message }: { message:
         </p>
       ) : message.type === 'image' && message.media === 'ready' ? (
         <MessagePhoto message={message} />
+      ) : (message.type === 'video' || message.type === 'audio' || message.type === 'document') &&
+        (message.media === 'ready' || isTooLarge(message)) ? (
+        <MessageFile message={message} />
       ) : (
         <MediaPlaceholder message={message} />
       )}
       <small className="mt-1 block text-[12px] text-role-ink-muted">
         {format.time(message.ts)}
-        {outgoing ? ` · ${t('sentFromApp')}` : null}
+        {message.origin === 'crm'
+          ? ` · ${t('sentFromCrm')}`
+          : outgoing
+            ? ` · ${t('sentFromApp')}`
+            : null}
+        {message.origin === 'crm' && message.status ? (
+          <span className="ms-1.5 align-middle">
+            <MessageStatus status={message.status} />
+          </span>
+        ) : null}
       </small>
+      {message.status === 'failed' ? (
+        <p
+          className="mt-1 flex flex-wrap items-center gap-2 text-label text-role-danger"
+          role="status"
+        >
+          <span>{t(`failure.${message.failure ?? 'unknown'}`)}</span>
+          {onRetry && RETRYABLE.has(message.failure ?? 'unknown') ? (
+            <Button variant="secondary" size="sm" onClick={() => onRetry(message.id)}>
+              {t('retry')}
+            </Button>
+          ) : null}
+        </p>
+      ) : null}
     </div>
   );
 });

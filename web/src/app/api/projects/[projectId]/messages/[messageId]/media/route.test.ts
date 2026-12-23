@@ -37,6 +37,45 @@ describe('GET /api/projects/[projectId]/messages/[messageId]/media', () => {
     expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true);
   });
 
+  it('serves a document as an attachment with a safe name, and video and voice notes inline (R15)', async () => {
+    vi.mocked(apiCall).mockResolvedValueOnce({
+      mediaType: 'application/pdf',
+      bytes: Buffer.from('%PDF-1.7').toString('base64'),
+      disposition: 'attachment',
+      fileName: 'Brochure "2026"; عقد.pdf',
+    });
+    const doc = await GET(req(), ctx());
+    const disposition = doc.headers.get('content-disposition') ?? '';
+    expect(disposition.startsWith('attachment; filename="')).toBe(true);
+    expect(disposition).not.toMatch(/[^\x20-\x7e]/);
+    expect(disposition).toContain(
+      "filename*=UTF-8''Brochure%20%222026%22%3B%20%D8%B9%D9%82%D8%AF.pdf",
+    );
+    expect(doc.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(doc.headers.get('cache-control')).toBe('private, no-store');
+    expect(doc.headers.get('content-type')).toBe('application/pdf');
+
+    // No name, or no disposition from the api: still a download, never inline.
+    vi.mocked(apiCall).mockResolvedValueOnce({
+      mediaType: 'application/pdf',
+      bytes: Buffer.from('x').toString('base64'),
+    });
+    expect((await GET(req(), ctx())).headers.get('content-disposition')).toBe(
+      'attachment; filename="file.pdf"',
+    );
+
+    for (const mediaType of ['video/mp4', 'audio/ogg']) {
+      vi.mocked(apiCall).mockResolvedValueOnce({
+        mediaType,
+        bytes: Buffer.from('x').toString('base64'),
+        disposition: 'inline',
+      });
+      const res = await GET(req(), ctx());
+      expect(res.headers.get('content-disposition')).toBe('inline');
+      expect(res.headers.get('content-type')).toBe(mediaType);
+    }
+  });
+
   it('answers 404 with an empty body, still no-store, when the api has no photo for this person', async () => {
     vi.mocked(apiCall).mockRejectedValueOnce(new ApiError('NOT_FOUND', 404));
     const none = await GET(req(), ctx());

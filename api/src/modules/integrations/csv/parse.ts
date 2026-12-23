@@ -1,4 +1,4 @@
-import type { MappingTarget } from '../../../contracts/leads.ts';
+import type { CsvTarget } from '../../../contracts/csv.ts';
 import { AppError } from '../../../lib/errors/index.ts';
 
 // Hand-written RFC 4180 parser (no CSV library). Cells that start with = + - @ or a tab stay text:
@@ -142,21 +142,26 @@ export function parseCsv(raw: string): ParsedCsv {
   return { headers, rows };
 }
 
-const NAME = new Set(['name', 'full name', 'full_name', 'الاسم']);
-const PHONE = new Set(['phone', 'mobile', 'tel', 'whatsapp', 'هاتف', 'جوال']);
-const EMAIL = new Set(['email', 'e-mail', 'mail']);
-const NOTES = new Set(['note', 'notes', 'message', 'comment']);
+const KNOWN: readonly [CsvTarget, readonly string[]][] = [
+  ['name', ['name', 'full name', 'full_name', 'الاسم']],
+  ['firstName', ['first name', 'first_name', 'firstname', 'given name']],
+  ['lastName', ['last name', 'last_name', 'lastname', 'surname', 'family name']],
+  ['title', ['title', 'job title', 'job_title', 'position']],
+  ['email', ['email', 'e-mail', 'mail']],
+  ['mobile', ['mobile', 'mobile phone', 'cell', 'whatsapp', 'جوال']],
+  ['phone', ['phone', 'phone number', 'tel', 'telephone', 'هاتف']],
+  ['corporatePhone', ['corporate phone', 'company phone', 'work phone', 'office phone']],
+  ['company', ['company', 'company name', 'organisation', 'organization']],
+  ['notes', ['note', 'notes', 'message', 'comment']],
+];
+const BY_HEADER = new Map(
+  KNOWN.flatMap(([target, names]) => names.map((n) => [n, target] as const)),
+);
 
 /** Trim and case-fold. Anything that is not a known header becomes `custom` for the user to confirm. */
-export function suggestMapping(headers: string[]): Record<string, MappingTarget> {
-  const out: Record<string, MappingTarget> = {};
-  for (const header of headers) {
-    const key = header.trim().toLowerCase();
-    if (NAME.has(key)) out[header] = 'name';
-    else if (PHONE.has(key)) out[header] = 'phone';
-    else if (EMAIL.has(key)) out[header] = 'email';
-    else if (NOTES.has(key)) out[header] = 'notes';
-    else out[header] = 'custom';
-  }
+export function suggestMapping(headers: string[]): Record<string, CsvTarget> {
+  const out: Record<string, CsvTarget> = {};
+  for (const header of headers)
+    out[header] = BY_HEADER.get(header.trim().toLowerCase()) ?? 'custom';
   return out;
 }

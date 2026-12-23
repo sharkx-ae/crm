@@ -45,6 +45,50 @@
     "region": "Conversation with {name}",
     "readOnly": "Read only. Reply in the WhatsApp Business app.",
     "sentFromApp": "Sent from the WhatsApp Business app",
+    "sentFromCrm": "Sent from YAN CRM",
+    "composer": {
+      "label": "Reply to {name}",
+      "placeholder": "Write a reply",
+      "send": "Send",
+      "sending": "Sending",
+      "attach": "Attach a file",
+      "removeFile": "Remove",
+      "captionLabel": "Caption (optional)",
+      "captionPlaceholder": "Add a caption",
+      "captionTooLong": "The caption is {n} characters. WhatsApp allows {max}. Shorten it to send the file.",
+      "counter": "{n} of {max}",
+      "windowClosed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
+      "numberNotConnected": "This number is not connected, so replies cannot be sent. Reconnect it in Connections.",
+      "error": {
+        "window_closed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
+        "number_not_connected": "This number is not connected. Reconnect it in Connections.",
+        "too_large": "That file is too large. Photos can be up to 5 MB, videos and documents up to 16 MB.",
+        "type_not_allowed": "WhatsApp cannot send that type of file. Use a photo (JPG, PNG), a video (MP4, 3GP) or a document (PDF, TXT, Word, Excel, PowerPoint).",
+        "empty": "That file is empty.",
+        "generic": "The message was not sent. Try again."
+      }
+    },
+    "status": {
+      "pending": "Sending",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "failed": "Not sent"
+    },
+    "failure": {
+      "window_closed": "More than 24 hours since their last message.",
+      "not_on_whatsapp": "This number is not on WhatsApp or cannot receive messages.",
+      "rate_limit": "WhatsApp is limiting messages right now.",
+      "quality_limit": "WhatsApp stopped this message to protect the number's quality.",
+      "number_not_connected": "The number is not connected.",
+      "payment": "WhatsApp needs a payment method on this account.",
+      "file_rejected": "WhatsApp did not accept this file.",
+      "unavailable": "WhatsApp did not answer.",
+      "unconfirmed": "Not confirmed. Check the chat on the phone before sending again.",
+      "unknown": "The message could not be sent."
+    },
+    "retry": "Retry",
+    "retryFailed": "Could not retry. Try again.",
     "newMessages": "{n} new messages"
   },
   "type": {
@@ -57,7 +101,13 @@
     "other": "Message not shown here"
   },
   "media": {
-    "openInApp": "Open it in the WhatsApp Business app."
+    "openInApp": "Open it in the WhatsApp Business app.",
+    "loading": "Loading"
+  },
+  "file": {
+    "download": "Download",
+    "unnamed": "File",
+    "tooLarge": "Too large to show here. Open it on the phone."
   },
   "photo": {
     "open": "Open photo",
@@ -74,7 +124,7 @@
   "deleteChat": {
     "title": "Delete the chat with {name}?",
     "removesTitle": "This removes",
-    "removes": "The chat and all its messages and photos in YAN CRM, for everyone on this client project.",
+    "removes": "The chat and all its messages and files in YAN CRM, for everyone on this client project.",
     "staysTitle": "This keeps",
     "stays": "The person and their leads, and the chat in the WhatsApp Business app. A new message from them starts the chat again.",
     "cancel": "Cancel",

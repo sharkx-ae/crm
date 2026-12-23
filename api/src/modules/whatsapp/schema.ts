@@ -99,9 +99,18 @@ export const waMessages = pgTable(
     type: msgTypeEnum('type').notNull().default('text'),
     text: text('text'),
     ts: tstz('ts').notNull(),
+    // R8: delivery state of a message staff sent from the CRM (origin `crm`); null on every other row. The row is stored
+    // `pending` with the placeholder wamid `crm:<id>`, which the send job replaces with Meta's id.
+    status: text('status', { enum: ['pending', 'sent', 'delivered', 'read', 'failed'] }),
+    statusAt: tstz('status_at'),
+    // A waSendFailure code, never a Meta payload.
+    errorCode: text('error_code'),
+    sentBy: uuid('sent_by').references(() => users.id, { onDelete: 'set null' }),
+    clientRequestId: uuid('client_request_id'),
     createdAt: createdAt(),
   },
   (t) => [
+    unique('wa_messages_conversation_request_unique').on(t.conversationId, t.clientRequestId),
     index('wa_messages_conversation_ts_idx').on(t.conversationId, t.ts),
     index('wa_messages_conversation_ts_desc_idx').on(t.conversationId, t.ts.desc(), t.id.desc()),
     index('wa_messages_conversation_dir_ts_idx').on(t.conversationId, t.direction, t.ts),
@@ -125,6 +134,28 @@ export const waPendingNames = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique('wa_pending_names_project_phone').on(t.projectId, t.phoneE164)],
+);
+
+/**
+ * R8: a delivery receipt that arrived before the send job stored Meta's id for the message, so it matched no row. The job
+ * applies and removes it right after storing the id (under the same advisory lock), so a "delivered" or "read" is never
+ * lost. Written only while a staff reply is still `pending`; swept after an hour. Clients never read it (client_access none).
+ */
+export const waOrphanStatuses = pgTable(
+  'wa_orphan_statuses',
+  {
+    id: pk(),
+    projectId: projectRef(),
+    waMessageId: text('wa_message_id').notNull(),
+    status: text('status', { enum: ['sent', 'delivered', 'read', 'failed'] }).notNull(),
+    // Meta's first error code of a `failed` receipt (a number, never text).
+    code: integer('code'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('wa_orphan_statuses_wamid_status').on(t.waMessageId, t.status),
+    index('wa_orphan_statuses_project_created_idx').on(t.projectId, t.createdAt),
+  ],
 );
 
 /** Per user, per conversation: this person has read everything up to last_read_at. */
@@ -166,7 +197,7 @@ export const waConversationStars = pgTable(
 );
 
 /**
- * R7: the photo of an `image` message, stored in Postgres (no object storage). One row per message, inserted `pending`
+ * R7/R15: the file (photo, video, voice note, document) of a media message, stored in Postgres (no object storage). One row per message, inserted `pending`
  * with the Meta media id in the message's own transaction; the worker fills `bytes` and sets `ready`, or `failed` (the
  * thread then keeps the typed label). Cascades with the message, so deleting a chat or a number removes its photos.
  * `client_access: read` like wa_messages (migration). List queries never select `bytes`.
@@ -182,6 +213,8 @@ export const waMedia = pgTable(
     mime: text('mime'),
     bytes: bytea('bytes'),
     size: integer('size'),
+    // R15: the cleaned file name of a document (customer content: shown in the thread, never logged).
+    fileName: text('file_name'),
     status: text('status', { enum: ['pending', 'ready', 'failed'] })
       .notNull()
       .default('pending'),

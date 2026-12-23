@@ -57,7 +57,7 @@ Three independent projects, each with its own `package.json`, lockfile and `node
 - No features beyond the spec. Anything not in the PRD is an Extra: ask first, and only after F1–F15 are done.
 - No new dependencies without asking.
 - No tenant query outside the helpers; no BYPASSRLS; no caching of tenant data (`use cache`, fetch cache, `unstable_cache`).
-- No sending WhatsApp messages, ad spend, campaign management, calling or white-label (SOW out of scope).
+- No bulk, broadcast, scheduled or automated WhatsApp sending (R8 allows only a one-to-one reply inside the 24 h window, by staff or by the client's own users, with text or one photo, video or document (R15); specs `docs/specs/R8-whatsapp-send-message.md`, `docs/specs/R15-whatsapp-media-and-documents.md`), no ad spend, campaign management, calling or white-label (SOW out of scope).
 - No PII, tokens or message bodies in logs, alerts or error text. Tokens only AES-256-GCM encrypted. No secrets in git.
 - No skipping webhook signature checks; no processing before the raw event is stored.
 - No "SHARKX CRM" or "SharkX CRM" as the product name in the portal, emails or public pages, and no change to what the platforms see: cookie names, the `forms.js` snippet and its attributes, `CRM_NAME` in `conversion/meta-capi.ts`, the platform consoles and every redirect and webhook URL stay as they are (R3 §2).
