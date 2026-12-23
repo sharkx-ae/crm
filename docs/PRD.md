@@ -78,7 +78,7 @@
 ### F7
 **Website forms and CSV import** · B · SOW: Lead capture (4h) · Mockup: website snippet modal, CSV import modal
 - One copy-paste snippet; any form posts to `/api/forms/:key`; captures UTM, gclid, fbclid; honeypot, rate limit, origin allowlist.
-- CSV: column auto-match + confirm, dedupe on import, summary (created/merged/skipped), ≤10k rows.
+- CSV: a downloadable template with the columns First Name, Last Name, Title, Email, Mobile, Phone, Corporate Phone, Company Name (and optional Notes); any order and case, unused columns left out, at least one email or phone column, other columns refused; dedupe on import, summary (created/merged/skipped), ≤10k rows.
 
 ### F8
 **Pipeline and tasks** · B · SOW: Pipeline and tasks (12h) · Mockup: none (kanban CSS only), design in mockup style
