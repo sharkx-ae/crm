@@ -78,7 +78,7 @@
 ### F7
 **Website forms and CSV import** · B · SOW: Lead capture (4h) · Mockup: website snippet modal, CSV import modal
 - One copy-paste snippet; any form posts to `/api/forms/:key`; captures UTM, gclid, fbclid; honeypot, rate limit, origin allowlist.
-- CSV: column auto-match + confirm, dedupe on import, summary (created/merged/skipped), ≤10k rows.
+- CSV and Excel import: any .csv, .xlsx, .xls or .ods file (first sheet), not only the template. The CRM finds the name, first and last name, title, email, mobile, phone, corporate phone, company and notes columns from their headers (English and Arabic) and their values; every other column stays on the lead as an extra field. A file needs an email or phone column; no review step. The 8-column template stays as an optional download. Dedupe on import, summary (created/merged/skipped), ≤10k rows, 5 MB, 50 columns.
 
 ### F8
 **Pipeline and tasks** · B · SOW: Pipeline and tasks (12h) · Mockup: none (kanban CSS only), design in mockup style

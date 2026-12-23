@@ -23,8 +23,14 @@ export const csvRoutes: FastifyPluginAsync<{ enqueue?: typeof defaultEnqueue }> 
     // Leave the JSON parser in place. A JSON body is rejected as a CSV only after the
     // session check; removing it turned that request into a 422 before authentication.
     scope.addContentTypeParser(
-      ['text/plain', 'text/csv', 'application/octet-stream'],
+      ['text/plain', 'text/csv'],
       { parseAs: 'string', bodyLimit: MAX_CSV },
+      (_req, body, done) => done(null, body),
+    );
+    // Any lead file as raw bytes (CSV or Excel): the service tells them apart from the bytes.
+    scope.addContentTypeParser(
+      'application/octet-stream',
+      { parseAs: 'buffer', bodyLimit: MAX_CSV },
       (_req, body, done) => done(null, body),
     );
 
@@ -35,7 +41,7 @@ export const csvRoutes: FastifyPluginAsync<{ enqueue?: typeof defaultEnqueue }> 
         url: '/projects/:projectId/csv-imports',
         access: 'session',
         params: projectParams,
-        body: z.string().max(MAX_CSV),
+        body: z.union([z.string().max(MAX_CSV), z.instanceof(Buffer)]),
         bodyLimit: MAX_CSV,
         action: ({ params }) => ({ action: 'integration.manage', projectId: params.projectId }),
         response: csvStageResponse,

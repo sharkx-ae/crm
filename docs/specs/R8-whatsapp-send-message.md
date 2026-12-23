@@ -47,7 +47,7 @@ Staff can reply to a customer from the inbox on the same WhatsApp number the cus
 |---|---|---|
 | S1 | Reply with text, delivery ticks | 4 d |
 | S2 | Templates outside the 24 h window | 2–3 d |
-| S3 | Send a photo | 1–2 d |
+| S3 | Send a photo (replaced by [R15](R15-whatsapp-media-and-documents.md) S2: not built here) | 1–2 d |
 
 ## Shared by all sub-features
 
@@ -80,6 +80,8 @@ Staff can reply to a customer from the inbox on the same WhatsApp number the cus
 **Tests:** variable validation, cache refresh, status change between pick and send.
 
 ## S3 · Send a photo
+
+**Replaced by R15 (proposed 2026-12-22): media and documents, receive and send. Build R15 S2 instead of this section.**
 
 **Depends on R7.** Staff attach one image (jpeg or png, up to 5 MB). The route uploads it to Meta (`POST /{phone_number_id}/media`), then sends it with an optional caption, inside the window only. The sent photo is stored in `wa_media` like a received one. Done when it shows in the thread for staff and for the client user. Tests: size and type limits, upload failure.
 

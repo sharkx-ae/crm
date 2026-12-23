@@ -196,28 +196,26 @@ describe('connect wizard', () => {
       vi.useRealTimers();
       vi.unstubAllGlobals();
     }
+    // The mapping the api found is used as it is (no template check, no mapping screen).
+    expect(vi.mocked(startCsvImport).mock.calls[0]?.[0]).toMatchObject({
+      projectId: P,
+      uploadId,
+      mapping: { Name: 'name' },
+    });
     // A clean import says what it did in a message and closes the dialog.
     expect(screen.getAllByText('Created 2, joined 1, and skipped 3.').length).toBeGreaterThan(0);
     expect(close).toHaveBeenCalledWith(false);
   });
 
-  it('refuses a CSV whose columns are not the template and says what to fix', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify({
-              uploadId: '44444444-4444-4444-8444-444444444444',
-              headers: ['First Name', 'Title', 'Campaign'],
-              sample: ['Ada', 'Owner', 'x'],
-              suggested: {},
-              rowCount: 1,
-            }),
-            { status: 200 },
-          ),
-      ),
+  it('sends any file as raw bytes, and says why the api refused it', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ error: { code: 'VALIDATION', details: { reason: 'no_contact_column' } } }),
+          { status: 422 },
+        ),
     );
+    vi.stubGlobal('fetch', fetchMock);
     renderIntl(
       <ToastProvider>
         <ConnectWizard
@@ -239,17 +237,22 @@ describe('connect wizard', () => {
     expect(screen.getByRole('button', { name: 'Download CSV template' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(integrations.csv.file), {
       target: {
-        files: [new File(['First Name,Title,Campaign\nAda'], 'leads.csv', { type: 'text/csv' })],
+        files: [
+          new File(['First Name,Title,Campaign\nAda'], 'leads.xlsx', {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          }),
+        ],
       },
     });
     fireEvent.click(screen.getByRole('button', { name: integrations.csv.upload }));
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('does not match the template');
-    expect(alert.textContent).toContain(
-      'Keep at least one of these columns: Email, Mobile, Phone, Corporate Phone.',
-    );
-    expect(alert.textContent).toContain('not in the template: Campaign.');
+    expect(alert.textContent).toContain(integrations.csv.problem.title);
+    expect(alert.textContent).toContain(integrations.csv.problem.no_contact_column);
     expect(screen.queryByRole('button', { name: integrations.csv.start })).toBeNull();
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect((init.headers as Record<string, string>)['content-type']).toBe(
+      'application/octet-stream',
+    );
     vi.unstubAllGlobals();
   });
 
