@@ -4,14 +4,22 @@ import { AppError } from '../../../lib/errors/index.ts';
 import { type ParsedCsv, parseCsv, toTable } from './parse.ts';
 
 // Any uploaded lead file → a table. Excel (.xlsx, .xlsm, .ods: a zip; .xls: an OLE container) is read with SheetJS,
-// first sheet only, values only (no formulas run, no styles, no macros). Anything else is read as UTF-8 CSV text.
-// The kind comes from the bytes, never from the file name.
+// first sheet only, values only (no formulas run, no styles, no macros). So is a ".xls" that is really an HTML table or
+// SpreadsheetML 2003 XML, as many tools export. Anything else is CSV text (UTF-8, or UTF-16 with a byte-order mark;
+// comma, semicolon or tab). The kind comes from the bytes, never from the file name.
 
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
 const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
-/** What a 5 MB workbook may unpack to. A real one with 10_000 rows is far below; a zip bomb is far above. This also
- * bounds the whole sheet SheetJS reads (no row cut-off, which would drop rows silently after blank ones). */
+/** What a 5 MB workbook may unpack to. A real one with 10_000 rows is far below; a zip bomb is far above. */
 const MAX_UNZIPPED = 64 * 1024 * 1024;
+/**
+ * Sheet rows SheetJS reads at most, so a huge sheet cannot hold the event loop: 10_000 leads plus room for blank and
+ * title rows. A sheet that goes on past this with data near the cut is refused as too long; one whose extra rows are
+ * only an empty formatted range (Excel's used range) is read up to the cut.
+ */
+const SHEET_ROWS = 25_000;
+/** An HTML table or SpreadsheetML XML file, whatever its name says. */
+const MARKUP = /^\s*<(!doctype|html|table|head|body|meta|\?xml)\b/i;
 const MAX_ENTRIES = 5_000;
 const MAX_CELL = 2_000;
 
@@ -93,11 +101,15 @@ export function cellText(value: unknown): string {
   return text;
 }
 
-function readWorkbook(bytes: Uint8Array): ParsedCsv {
+function readWorkbook(input: Uint8Array | string): ParsedCsv {
+  const markup = typeof input === 'string';
   let book: XLSX.WorkBook;
   try {
-    book = XLSX.read(bytes, {
-      type: 'buffer',
+    book = XLSX.read(input, {
+      type: markup ? 'string' : 'buffer',
+      // Text from an HTML table stays text: "0501234567" keeps its leading zero instead of becoming a number.
+      raw: markup,
+      sheetRows: SHEET_ROWS,
       dense: true,
       cellDates: true,
       cellFormula: false,
@@ -120,9 +132,16 @@ function readWorkbook(bytes: Uint8Array): ParsedCsv {
     header: 1,
     raw: true,
     defval: '',
-    blankrows: false,
+    blankrows: true,
   });
   const records = grid.map((row) => (Array.isArray(row) ? row.map(cellText) : []));
+  const fullRef = sheet['!fullref'];
+  if (typeof fullRef === 'string' && XLSX.utils.decode_range(fullRef).e.r + 1 > SHEET_ROWS) {
+    // Cut at SHEET_ROWS (records start at row 1). Data in the last 1_000 rows before the cut means the sheet goes on:
+    // too long rather than silently cut. A sheet whose data ends well before the cut only had an empty tail.
+    const filled = (row: readonly string[]) => row.some((cell) => cell.trim() !== '');
+    if (records.slice(SHEET_ROWS - 1_000).some(filled)) return fail('too_many_rows');
+  }
   return toTable(records);
 }
 
@@ -135,6 +154,18 @@ export function parseLeadFile(input: string | Uint8Array): ParsedCsv {
     return readWorkbook(input);
   }
   if (startsWith(input, OLE)) return readWorkbook(input);
-  const text = new TextDecoder('utf-8', { fatal: false }).decode(input);
+  const text = decodeText(input);
+  if (MARKUP.test(text)) return readWorkbook(text);
   return parseCsv(text);
+}
+
+/** UTF-16 when the bytes start with its byte-order mark (Excel's "Unicode text"), UTF-8 otherwise. BOM removed. */
+function decodeText(bytes: Uint8Array): string {
+  const encoding =
+    bytes[0] === 0xff && bytes[1] === 0xfe
+      ? 'utf-16le'
+      : bytes[0] === 0xfe && bytes[1] === 0xff
+        ? 'utf-16be'
+        : 'utf-8';
+  return new TextDecoder(encoding, { fatal: false }).decode(bytes);
 }

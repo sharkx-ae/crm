@@ -123,6 +123,52 @@ describe('parseLeadFile', () => {
   });
 });
 
+describe('parseLeadFile on other exports (review fixes)', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+
+  it('reads an .xls that is really an HTML table, keeping leading zeros', () => {
+    const html =
+      '<html><body><table><tr><th>Name</th><th>Email</th><th>Mobile</th></tr>' +
+      '<tr><td>Ada</td><td>ada@x.com</td><td>0501234567</td></tr></table></body></html>';
+    const parsed = parseLeadFile(bytes(html));
+    expect(parsed.headers).toEqual(['Name', 'Email', 'Mobile']);
+    expect(parsed.rows).toEqual([['Ada', 'ada@x.com', '0501234567']]);
+  });
+
+  it('reads SpreadsheetML 2003 XML', () => {
+    const parsed = parseLeadFile(workbook([['Name', 'Email'], ['Ada', 'ada@x.com']], 'xlml'));
+    expect(parsed.rows).toEqual([['Ada', 'ada@x.com']]);
+  });
+
+  it('reads UTF-16 tab-separated text (Excel "Unicode text")', () => {
+    const text = '\uFEFFName\tEmail\r\nليلى\tlayla@x.com\r\n';
+    const le = new Uint8Array(text.length * 2);
+    for (let i = 0; i < text.length; i++) {
+      le[i * 2] = text.charCodeAt(i) & 0xff;
+      le[i * 2 + 1] = text.charCodeAt(i) >> 8;
+    }
+    const parsed = parseLeadFile(le);
+    expect(parsed.headers).toEqual(['Name', 'Email']);
+    expect(parsed.rows).toEqual([['ليلى', 'layla@x.com']]);
+  });
+
+  it('stops reading a huge sheet: data near the cut is refused, an empty tail is not', () => {
+    const many = Array.from({ length: 26_000 }, (_, i) => [`Lead ${i}`, `l${i}@x.com`]);
+    expect(reason(() => parseLeadFile(workbook([['Name', 'Email'], ...many])))).toBe(
+      'too_many_rows',
+    );
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['Name', 'Email'],
+      ['Ada', 'ada@x.com'],
+    ]);
+    sheet['!ref'] = 'A1:B40000';
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, 'Leads');
+    const file = new Uint8Array(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer);
+    expect(parseLeadFile(file).rows).toEqual([['Ada', 'ada@x.com']]);
+  });
+});
+
 describe('assertZipSafe', () => {
   it('lets a normal workbook through', () => {
     expect(() => assertZipSafe(workbook([['Name'], ['Ada']]))).not.toThrow();

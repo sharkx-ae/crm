@@ -67,3 +67,52 @@ describe('parseCsv', () => {
     expect(reason(() => parseCsv('  \n'))).toBe('empty');
   });
 });
+
+describe('parseCsv on messy exports (review fixes)', () => {
+  it('does not count rows of empty cells towards the row limit', () => {
+    const leads = Array.from({ length: 300 }, (_, i) => `Lead ${i},l${i}@x.com,`).join('\n');
+    const parsed = parseCsv(`Name,Email,Phone\n${leads}\n${',,\n'.repeat(14_700)}`);
+    expect(parsed.rows).toHaveLength(300);
+  });
+
+  it('picks the semicolon even when a title row or blank line comes first', () => {
+    const parsed = parseCsv('Leads export\n\nName;Email;Phone\nAda;ada@x.com;+971501112233\n');
+    expect(parsed.headers).toEqual(['Name', 'Email', 'Phone']);
+    expect(parsed.rows).toEqual([['Ada', 'ada@x.com', '+971501112233']]);
+    expect(parseCsv('Export, December\nName;Email;Phone\nAda;ada@x.com;1\n').headers).toEqual([
+      'Name',
+      'Email',
+      'Phone',
+    ]);
+  });
+
+  it('reads tab-separated text', () => {
+    const parsed = parseCsv('Name\tEmail\nAda\tada@x.com\n');
+    expect(parsed.rows).toEqual([['Ada', 'ada@x.com']]);
+  });
+
+  it('skips a two-cell title row and keeps a header that names one column', () => {
+    const titled = parseCsv(
+      'Leads export,December 2026\nName,Email,Phone,City\nAda,ada@x.com,+971501112233,Dubai\n',
+    );
+    expect(titled.headers).toEqual(['Name', 'Email', 'Phone', 'City']);
+    expect(titled.rows).toHaveLength(1);
+    const oneNamed = parseCsv('Email\nada@x.com,Ada,+971501112233\nomar@x.com,Omar,\n');
+    expect(oneNamed.headers).toEqual(['Email', 'Column 2', 'Column 3']);
+    expect(oneNamed.rows).toHaveLength(2);
+    // A one-cell title that only loosely names a field is still a title.
+    expect(parseCsv('WhatsApp leads\nName,Phone,City\nAda,+971501112233,Dubai\n').headers).toEqual([
+      'Name',
+      'Phone',
+      'City',
+    ]);
+  });
+
+  it('keeps a repeated long header within 200 characters', () => {
+    const long = 'x'.repeat(250);
+    const parsed = parseCsv(`${long},${long},Email\n1,2,a@x.com\n`);
+    expect(parsed.headers[1]).toHaveLength(200);
+    expect(parsed.headers[1]?.endsWith(' (2)')).toBe(true);
+    expect(parsed.headers[0]).not.toBe(parsed.headers[1]);
+  });
+});

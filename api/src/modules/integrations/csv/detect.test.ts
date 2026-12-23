@@ -119,3 +119,33 @@ describe('suggestMapping', () => {
     expect(hasContactColumn({ Who: 'name', Tel: 'phone' })).toBe(true);
   });
 });
+
+describe('suggestMapping on values that only look like phones (review fixes)', () => {
+  it('does not take a date column as the phone', () => {
+    const rows = [
+      ['ada@x.com', '2026-12-23', '23/12/2026'],
+      ['omar@x.com', '2026-12-24', '24/12/2026'],
+    ];
+    expect(suggestMapping(['Email', 'Created', 'Joined'], rows)).toEqual({
+      Email: 'email',
+      Created: 'custom',
+      Joined: 'custom',
+    });
+    expect(hasContactColumn(suggestMapping(['Name', 'Submitted'], [['Ada', '2026-12-23']]))).toBe(
+      false,
+    );
+  });
+
+  it('checks the values of a vague exact header such as Number', () => {
+    const rows = [
+      ['1', 'Ada', '+971501112233'],
+      ['2', 'Omar', '+971521234567'],
+    ];
+    expect(suggestMapping(['Number', 'Name', ''], rows)).toEqual({
+      Number: 'custom',
+      Name: 'name',
+      '': 'phone',
+    });
+    expect(suggestMapping(['رقم'], [['+971501112233']])).toEqual({ رقم: 'phone' });
+  });
+});

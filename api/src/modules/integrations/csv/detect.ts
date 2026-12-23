@@ -158,7 +158,9 @@ const CONTACT = new Set<CsvTarget>(['email', 'mobile', 'phone', 'corporatePhone'
 const ONE_EACH = new Set<CsvTarget>(['name', 'firstName', 'lastName', 'email']);
 /** Header words that mean a number column is not a phone (an id, a price, a postcode ...). */
 const NOT_PHONE =
-  /\b(id|zip|postal|post code|postcode|code|amount|price|budget|cost|count|qty|quantity|ref|reference|order|invoice|age|year|date|score|rating|size)\b/;
+  /\b(id|zip|postal|post code|postcode|code|amount|price|budget|cost|count|qty|quantity|ref|reference|order|invoice|age|year|date|time|timestamp|created|updated|modified|submitted|received|dob|birth|birthday|score|rating|size)\b/;
+/** Exact aliases too vague to trust on their own ("Number" may be a row index): the values must back them up. */
+const VAGUE = new Set(['number', 'رقم', 'mail', 'tel']);
 
 /** Lower case, separators to spaces, one space, no trailing `*` or `:`. */
 export function normaliseHeader(header: string): string {
@@ -193,8 +195,10 @@ function byWords(h: string): { target: CsvTarget; check: boolean } | null {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Dates as Excel or a CSV writes them (2026-12-23, 23/12/2026, 12.23.26): digits and separators, but not a phone. */
+const DATE = /^(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](\d{2}|\d{4}))$/;
 function looksLikePhone(value: string): boolean {
-  if (!/^[+\d\s\-().]+$/.test(value)) return false;
+  if (!/^[+\d\s\-().]+$/.test(value) || DATE.test(value)) return false;
   const digits = value.replace(/\D/g, '').length;
   return digits >= 7 && digits <= 15;
 }
@@ -244,9 +248,10 @@ export function suggestMapping(
   for (const header of headers) out[header] = 'custom';
 
   // Exact names win over loose ones, wherever the columns sit.
-  headers.forEach((header) => {
-    const target = EXACT.get(normaliseHeader(header));
-    if (target) give(header, target);
+  headers.forEach((header, col) => {
+    const name = normaliseHeader(header);
+    const target = EXACT.get(name);
+    if (target && (!VAGUE.has(name) || fits(target, rows, col, 0.5))) give(header, target);
   });
   headers.forEach((header, col) => {
     if (out[header] !== 'custom') return;
@@ -264,6 +269,15 @@ export function suggestMapping(
     else if (!hasPhone() && (share(rows, col, looksLikePhone) ?? 0) >= 0.8) give(header, 'phone');
   });
   return out;
+}
+
+/**
+ * Does this cell read as a known column header? Used to find the header row. `exactOnly` skips the word rules, for a
+ * one-cell row where a title like "WhatsApp leads" would otherwise pass.
+ */
+export function isKnownHeader(cell: string, exactOnly = false): boolean {
+  const name = normaliseHeader(cell);
+  return name !== '' && (EXACT.has(name) || (!exactOnly && byWords(name) !== null));
 }
 
 /** Does the mapping reach anyone? A file without an email or phone column imports nothing. */
