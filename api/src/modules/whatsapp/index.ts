@@ -1,7 +1,9 @@
 // Public API of the whatsapp module (F3a). F3b adds sync and message recording here.
 export { type WaHealth, whatsappHealth, whatsappRefresh } from './health.ts';
 export { listInboxChats } from './inbox/list.ts';
+export { getMessagePhoto } from './inbox/photo.ts';
 export { markChatRead } from './inbox/read-state.ts';
+export { setChatStar } from './inbox/star.ts';
 export { getInboxSummary } from './inbox/summary.ts';
 export { getInboxThread } from './inbox/thread.ts';
 export { logSweep, queueMediaFetch, sweepMedia } from './media.ts';

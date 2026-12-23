@@ -30,9 +30,7 @@ const INBOX_ROUTES = [
   'DELETE /projects/:projectId/inbox/chats/:conversationId',
 ];
 
-const PHONE_INBOX_ROUTES = INBOX_ROUTES.filter(
-  (key) => !key.endsWith('/star') && !key.startsWith('DELETE '),
-);
+const PHONE_INBOX_ROUTES = INBOX_ROUTES.filter((key) => !key.startsWith('DELETE '));
 
 describe('inbox boundaries', () => {
   let app: FastifyInstance;
@@ -70,8 +68,8 @@ describe('inbox boundaries', () => {
     const all = [...routeSpecs.keys()].filter((key) => key.includes('/inbox'));
     const inbox = all.filter((key) => !key.includes(' /m/v1/'));
     expect(inbox.sort()).toEqual([...INBOX_ROUTES].sort());
-    // the phone's copies (M5) are the four read routes only, each under /m/v1: the phone does not star or delete a
-    // chat (R9 is web only), and none of its routes sends either
+    // the phone's copies (M5) are the four read routes and the star, each under /m/v1: the phone does not delete a
+    // chat (R9, staff, web only), and none of its routes sends either
     const phone = all
       .filter((key) => key.includes(' /m/v1/'))
       .map((key) => key.replace(' /m/v1', ' '));

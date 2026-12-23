@@ -491,6 +491,8 @@ describe('parity with the web routes (D10)', () => {
         'GET /m/v1/projects/:projectId/tasks',
         'GET /m/v1/reports/overview',
         'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/read',
+        'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/star',
+        'GET /m/v1/projects/:projectId/whatsapp/messages/:messageId/media',
         'POST /m/v1/projects/:projectId/tasks/:id/done',
         'GET /m/v1/projects/options',
         'POST /m/v1/auth/code/send',
@@ -570,6 +572,67 @@ describe('M5: inbox, tasks and overview on the phone', () => {
       body: { readUpTo: new Date().toISOString() },
     });
     expect(read.statusCode).toBe(404);
+  });
+
+  it('R9: a user stars a chat for themselves only, the Starred tab lists it, and an unstar removes it', async () => {
+    // Staff run the whole round trip. A client user's unstar is not tested here: the delete policy that
+    // app_secure_tenant_table gives wa_conversation_stars is staff-only, so a client's unstar removes no row (reported to Alex).
+    const list = await call('GET', `${inbox(project)}/chats?limit=5`, { token: staff });
+    const id = (list.json().chats as { conversationId: string }[])[0]?.conversationId as string;
+    const star = (token: string, starred: boolean) =>
+      call('POST', `${inbox(project)}/chats/${id}/star`, { token, body: { starred } });
+    const starredIds = async (token: string) =>
+      (
+        (await call('GET', `${inbox(project)}/chats?tab=starred`, { token })).json().chats as {
+          conversationId: string;
+        }[]
+      ).map((c) => c.conversationId);
+
+    expect((await star(staff, true)).json()).toEqual({ starred: true });
+    expect(await starredIds(staff)).toEqual([id]);
+    // a star is private to the person who set it: the client user does not see it
+    expect(await starredIds(client)).not.toContain(id);
+    expect((await star(staff, true)).statusCode).toBe(200); // starring twice is not an error
+    expect((await star(staff, false)).json()).toEqual({ starred: false });
+    expect(await starredIds(staff)).toEqual([]);
+  });
+
+  it('a client user stars a chat of its own project (the tab lists it)', async () => {
+    const list = await call('GET', `${inbox(project)}/chats?limit=5`, { token: client });
+    const id = (list.json().chats as { conversationId: string }[])[0]?.conversationId as string;
+    const res = await call('POST', `${inbox(project)}/chats/${id}/star`, {
+      token: client,
+      body: { starred: true },
+    });
+    expect(res.statusCode).toBe(200);
+    const starred = await call('GET', `${inbox(project)}/chats?tab=starred`, { token: client });
+    expect(
+      (starred.json().chats as { conversationId: string }[]).map((c) => c.conversationId),
+    ).toEqual([id]);
+  });
+
+  it("a client user cannot star another client project's chat, or open its files (404)", async () => {
+    const staffList = await call('GET', `${inbox(other)}/chats?limit=1`, { token: staff });
+    const foreignChat = (staffList.json().chats as { conversationId: string }[])[0]
+      ?.conversationId as string;
+    const star = await call('POST', `${inbox(other)}/chats/${foreignChat}/star`, {
+      token: client,
+      body: { starred: true },
+    });
+    expect(star.statusCode).toBe(404);
+    const media = await call(
+      'GET',
+      `/m/v1/projects/${other}/whatsapp/messages/${crypto.randomUUID()}/media`,
+      { token: client },
+    );
+    expect(media.statusCode).toBe(404);
+    // a message that does not exist or has no stored file is a 404 too, never a 500
+    const none = await call(
+      'GET',
+      `/m/v1/projects/${project}/whatsapp/messages/${crypto.randomUUID()}/media`,
+      { token: client },
+    );
+    expect(none.statusCode).toBe(404);
   });
 
   it('a client user is refused the tasks (403 on its own project, 404 on another) and cannot complete one', async () => {

@@ -17,6 +17,8 @@ import {
   inboxThreadPage,
   markChatReadRequest,
   markChatReadResponse,
+  setChatStarRequest,
+  setChatStarResponse,
 } from '../../contracts/inbox.ts';
 import {
   addNoteRequest,
@@ -35,6 +37,7 @@ import { projectOptionsResponse } from '../../contracts/projects.ts';
 import { pushPrefs, registerDeviceRequest, removeDeviceRequest } from '../../contracts/push.ts';
 import { overviewResponse } from '../../contracts/reports.ts';
 import { completeTaskRequest, task, tasksQuery, tasksResponse } from '../../contracts/tasks.ts';
+import { waMediaResponse } from '../../contracts/whatsapp.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import { defineRoute, sessionTokenOf } from '../../lib/http/route.ts';
 import { devLogin, getMe, login, logout, resendCode, verifyCode } from '../auth/index.ts';
@@ -53,8 +56,10 @@ import { completeTask, listTasks } from '../tasks/index.ts';
 import {
   getInboxSummary,
   getInboxThread,
+  getMessagePhoto,
   listInboxChats,
   markChatRead,
+  setChatStar,
 } from '../whatsapp/index.ts';
 
 // M2 + M3 (docs/specs/M2-M3-mobile-api-signin-leads.md). The phone's route group: the same services, the same can()
@@ -65,6 +70,7 @@ const emptyBody = z.object({}).default({});
 const idParams = z.object({ id: z.uuid() });
 const projectParams = z.object({ projectId: z.uuid() });
 const threadParams = z.object({ projectId: z.uuid(), conversationId: z.uuid() });
+const photoParams = z.object({ projectId: z.uuid(), messageId: z.uuid() });
 const taskParams = z.object({ projectId: z.uuid(), id: z.uuid() });
 const chatRead = (projectId: string) => ({ action: 'chat.read' as const, projectId });
 
@@ -274,7 +280,7 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
     async ({ params, body, session }) => addLeadNote(session, params.id, body),
   );
 
-  // ---- M5: inbox (read only: opening a chat stores the per-user read marker, as on the web)
+  // ---- M5: inbox (opening a chat stores the per-user read marker, as on the web)
   defineRoute(
     app,
     {
@@ -335,6 +341,42 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
     },
     async ({ params: p, body, session }) =>
       markChatRead(session, p.projectId, p.conversationId, body),
+  );
+
+  // ---- M5 (R9, R7, R15): star a chat for the signed-in user, and the file of one message. Same service, action and
+  // schemas as the web twins. Deleting a chat or a number stays on the web.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/projects/:projectId/inbox/chats/:conversationId/star',
+      channel: 'mobile',
+      access: 'session',
+      params: threadParams,
+      body: setChatStarRequest,
+      action: ({ params: p }) => chatRead(p.projectId),
+      response: setChatStarResponse,
+      audit: 'none',
+    },
+    async ({ params: p, body, session }) =>
+      setChatStar(session, p.projectId, p.conversationId, body),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/m/v1/projects/:projectId/whatsapp/messages/:messageId/media',
+      channel: 'mobile',
+      access: 'session',
+      params: photoParams,
+      action: ({ params: p }) => chatRead(p.projectId),
+      response: waMediaResponse,
+    },
+    async ({ params: p, session, reply }) => {
+      reply.header('x-content-type-options', 'nosniff');
+      return getMessagePhoto(session, p.projectId, p.messageId);
+    },
   );
 
   // ---- M5: tasks (staff only: task.manage; a client user is refused and never sees the tab)
