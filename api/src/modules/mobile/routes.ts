@@ -37,7 +37,7 @@ import { projectOptionsResponse } from '../../contracts/projects.ts';
 import { pushPrefs, registerDeviceRequest, removeDeviceRequest } from '../../contracts/push.ts';
 import { overviewResponse } from '../../contracts/reports.ts';
 import { completeTaskRequest, task, tasksQuery, tasksResponse } from '../../contracts/tasks.ts';
-import { waMediaResponse } from '../../contracts/whatsapp.ts';
+import { waMediaResponse, waSendRequest, waSendResponse } from '../../contracts/whatsapp.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import { defineRoute, sessionTokenOf } from '../../lib/http/route.ts';
 import { devLogin, getMe, login, logout, resendCode, verifyCode } from '../auth/index.ts';
@@ -59,6 +59,8 @@ import {
   getMessagePhoto,
   listInboxChats,
   markChatRead,
+  retryWhatsAppMessage,
+  sendWhatsAppMessage,
   setChatStar,
 } from '../whatsapp/index.ts';
 
@@ -377,6 +379,41 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
       reply.header('x-content-type-options', 'nosniff');
       return getMessagePhoto(session, p.projectId, p.messageId);
     },
+  );
+
+  // ---- M5 (R8, M0 decision 7b): reply with text inside the 24 h window, and send a failed reply again. The same
+  // services as the web (whatsapp.send covers staff and a client user on its own project), the same audit row and
+  // the same limits. One file per message (R15, decision 7c) is not on the phone.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/projects/:projectId/whatsapp/conversations/:conversationId/messages',
+      channel: 'mobile',
+      access: 'session',
+      params: threadParams,
+      body: waSendRequest,
+      action: ({ params: p }) => ({ action: 'whatsapp.send' as const, projectId: p.projectId }),
+      response: waSendResponse,
+      audit: 'one',
+    },
+    async ({ params: p, body, session }) =>
+      sendWhatsAppMessage(session, p.projectId, p.conversationId, body),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/projects/:projectId/whatsapp/messages/:messageId/retry',
+      channel: 'mobile',
+      access: 'session',
+      params: photoParams,
+      action: ({ params: p }) => ({ action: 'whatsapp.send' as const, projectId: p.projectId }),
+      response: waSendResponse,
+      audit: 'one',
+    },
+    async ({ params: p, session }) => retryWhatsAppMessage(session, p.projectId, p.messageId),
   );
 
   // ---- M5: tasks (staff only: task.manage; a client user is refused and never sees the tab)

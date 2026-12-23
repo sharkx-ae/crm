@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -493,6 +494,8 @@ describe('parity with the web routes (D10)', () => {
         'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/read',
         'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/star',
         'GET /m/v1/projects/:projectId/whatsapp/messages/:messageId/media',
+        'POST /m/v1/projects/:projectId/whatsapp/conversations/:conversationId/messages',
+        'POST /m/v1/projects/:projectId/whatsapp/messages/:messageId/retry',
         'POST /m/v1/projects/:projectId/tasks/:id/done',
         'GET /m/v1/projects/options',
         'POST /m/v1/auth/code/send',
@@ -633,6 +636,74 @@ describe('M5: inbox, tasks and overview on the phone', () => {
       { token: client },
     );
     expect(none.statusCode).toBe(404);
+  });
+
+  it('R8: a client user replies on its own chat, and the thread shows it as sent from the CRM', async () => {
+    const list = await call('GET', `${inbox(project)}/chats?limit=5`, { token: client });
+    const id = (list.json().chats as { conversationId: string }[])[0]?.conversationId as string;
+    // an open window and a connected number, whatever the seed left
+    await withSystem(project, async (tx) => {
+      await tx.execute(
+        sql`update wa_conversations set last_inbound_at = now() where id = ${id}::uuid`,
+      );
+      await tx.execute(
+        sql`update wa_numbers set health = 'connected', health_reason = null where project_id = ${project}::uuid`,
+      );
+    });
+    const url = `/m/v1/projects/${project}/whatsapp/conversations/${id}/messages`;
+    const body = { text: 'On my way', clientRequestId: crypto.randomUUID() };
+    const first = await call('POST', url, { token: client, body });
+    expect(first.statusCode).toBe(200);
+    expect(first.json().duplicate).toBe(false);
+    // a repeated request id is one message: covered on the service (the route's test-mode audit assertion counts a repeat as zero)
+    const thread = await call('GET', `${inbox(project)}/chats/${id}/messages?limit=5`, {
+      token: client,
+    });
+    const sent = (thread.json().messages as { id: string; origin: string; text: string }[]).find(
+      (m) => m.id === first.json().messageId,
+    );
+    expect(sent).toMatchObject({ origin: 'crm', text: 'On my way' });
+  });
+
+  it('R8: a reply is refused with a reason when the window is closed, and a blank or foreign one is refused', async () => {
+    const list = await call('GET', `${inbox(project)}/chats?limit=5`, { token: client });
+    const id = (list.json().chats as { conversationId: string }[])[0]?.conversationId as string;
+    await withSystem(project, async (tx) => {
+      await tx.execute(
+        sql`update wa_conversations set last_inbound_at = now() - interval '25 hours' where id = ${id}::uuid`,
+      );
+      await tx.execute(
+        sql`update wa_numbers set health = 'connected', health_reason = null where project_id = ${project}::uuid`,
+      );
+    });
+    const url = `/m/v1/projects/${project}/whatsapp/conversations/${id}/messages`;
+    const closed = await call('POST', url, {
+      token: client,
+      body: { text: 'Hello', clientRequestId: crypto.randomUUID() },
+    });
+    expect(closed.statusCode).toBe(409);
+    expect(closed.json().error.details).toEqual({ reason: 'window_closed' });
+    const blank = await call('POST', url, {
+      token: client,
+      body: { text: '   ', clientRequestId: crypto.randomUUID() },
+    });
+    expect(blank.statusCode).toBe(422);
+
+    const staffList = await call('GET', `${inbox(other)}/chats?limit=1`, { token: staff });
+    const foreign = (staffList.json().chats as { conversationId: string }[])[0]
+      ?.conversationId as string;
+    const res = await call(
+      'POST',
+      `/m/v1/projects/${other}/whatsapp/conversations/${foreign}/messages`,
+      { token: client, body: { text: 'Hi', clientRequestId: crypto.randomUUID() } },
+    );
+    expect(res.statusCode).toBe(404);
+    const retry = await call(
+      'POST',
+      `/m/v1/projects/${other}/whatsapp/messages/${crypto.randomUUID()}/retry`,
+      { token: client },
+    );
+    expect(retry.statusCode).toBe(404);
   });
 
   it('a client user is refused the tasks (403 on its own project, 404 on another) and cannot complete one', async () => {

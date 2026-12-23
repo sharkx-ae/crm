@@ -17,6 +17,7 @@ export {
 } from './read.ts';
 export { type RecordExtra, type RecordOutcome, recordMessage } from './record-message.ts';
 export { whatsappRoutes } from './routes.ts';
+export { retryWhatsAppMessage, sendWhatsAppMessage } from './send.ts';
 export { sweepStuckSends } from './send-worker.ts';
 export { listWaNumbers, type WaConfig, waConfigOf } from './service.ts';
 export { requestHistorySync, type SyncOutcome, type WatchResult, watchSyncs } from './sync.ts';
