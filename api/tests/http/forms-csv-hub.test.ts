@@ -362,6 +362,52 @@ describe('csv import', () => {
     });
     expect(foreign.statusCode).toBe(404);
   });
+
+  it('imports the template columns: first + last name, mobile first, title and company kept', async () => {
+    const file = [
+      'First Name,Last Name,Title,Email,Mobile,Phone,Corporate Phone,Company Name',
+      'Chloé,Martin,Head of marketing,chloe.csv8@example.com,+971501239901,+97142345678,,Acme Clinics',
+    ].join('\n');
+    const staged = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.a.projectId}/csv-imports`,
+      payload: file,
+      headers: { ...asSession(manager), 'content-type': 'text/csv' },
+    });
+    expect(staged.statusCode).toBe(200);
+    const stage = staged.json();
+    expect(stage.suggested).toMatchObject({ 'First Name': 'firstName', Mobile: 'mobile' });
+
+    const mapping = stage.suggested;
+    const started = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.a.projectId}/csv-imports/${stage.uploadId}/start`,
+      payload: { projectId: w.a.projectId, mapping },
+      headers: asSession(manager),
+    });
+    expect(started.statusCode).toBe(200);
+    await csvImport(
+      { projectId: w.a.projectId, uploadId: stage.uploadId, mapping },
+      { id: 'job-8', retryCount: 0 },
+    );
+
+    const [row] = await withSystem(w.a.projectId, (tx) =>
+      tx
+        .select({ name: s.contacts.name, phone: s.contacts.phoneE164, answers: s.leads.answers })
+        .from(s.leads)
+        .innerJoin(s.contacts, eq(s.contacts.id, s.leads.contactId))
+        .where(eq(s.leads.externalId, `csv:${stage.uploadId}:1`)),
+    );
+    expect(row).toEqual({
+      name: 'Chloé Martin',
+      phone: '+971501239901',
+      answers: {
+        Title: 'Head of marketing',
+        'Company Name': 'Acme Clinics',
+        Phone: '+97142345678',
+      },
+    });
+  });
 });
 
 describe('hub and bell', () => {

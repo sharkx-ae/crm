@@ -261,6 +261,10 @@ describe('client of A, every route', () => {
     expect(status.body).not.toContain(w.b.projectId);
     const still = await db.query('select status from users where id = $1', [w.clientB]);
     expect(still.rows[0].status).toBe('active');
+    // R5 delete a manager: user.manage (super admin only) with no project id, so a client is 403 before the id is read.
+    await expectForbidden('DELETE /users/:id', 'DELETE', `/users/${w.clientB}`);
+    const kept = await db.query('select id from users where id = $1', [w.clientB]);
+    expect(kept.rows).toHaveLength(1);
   });
 
   it('leads, export, assign and mark: A is client-safe, B is 404 either way the ids are combined', async () => {
@@ -398,6 +402,22 @@ describe('client of A, every route', () => {
     expect(mixed.statusCode).toBe(403);
     expect(mixed.json()).toEqual(randomId.json());
     expect(mixed.body).not.toContain(w.b.contactId);
+
+    // R5 delete a contact: staff only, so the client is 403 on its own contact and 404 on B's; both stay.
+    await expectForbidden(
+      'DELETE /contacts/:id',
+      'DELETE',
+      `/contacts/${w.a.contactId}?projectId=${w.a.projectId}`,
+    );
+    await expectHidden(
+      'DELETE /contacts/:id',
+      'DELETE',
+      `/contacts/${w.b.contactId}?projectId=${w.b.projectId}`,
+    );
+    const contactsKept = await db.query('select id from contacts where id = any($1)', [
+      [w.a.contactId, w.b.contactId],
+    ]);
+    expect(contactsKept.rows).toHaveLength(2);
   });
 
   it('overview is client-safe for A and 404 for B; audit is 403', async () => {
