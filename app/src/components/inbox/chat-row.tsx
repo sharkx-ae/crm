@@ -4,6 +4,7 @@ import type { InboxChat } from '../../contracts/inbox.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
 export const chatName = (c: InboxChat) => c.contactName?.trim() || c.contactPhoneDisplay;
@@ -32,6 +33,7 @@ export const ChatRow = memo(function ChatRow({
         chatPreview(chat),
         when,
         unread ? t('inbox.unreadBadge', { n: chat.unreadCount }) : null,
+        chat.starred ? t('inbox.starred') : null,
       ]
         .filter(Boolean)
         .join('. ')}
@@ -46,9 +48,12 @@ export const ChatRow = memo(function ChatRow({
           <Text variant={unread ? 'bodyStrong' : 'body'} numberOfLines={1} style={styles.name}>
             {chatName(chat)}
           </Text>
-          <Text tone="muted" numberOfLines={1}>
-            {when}
-          </Text>
+          <View style={styles.meta}>
+            {chat.starred ? <Icon name="star" size={16} color={colors.accent} filled /> : null}
+            <Text tone="muted" numberOfLines={1}>
+              {when}
+            </Text>
+          </View>
         </View>
         <View style={styles.top}>
           <Text tone="muted" numberOfLines={1} style={styles.name}>
@@ -94,6 +99,7 @@ const styles = StyleSheet.create({
     gap: space[3],
   },
   name: { flex: 1 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
   badge: {
     minWidth: 22,
     height: 22,

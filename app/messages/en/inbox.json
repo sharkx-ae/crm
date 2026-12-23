@@ -1,5 +1,10 @@
 {
-  "tabs": { "all": "All", "unread": "Unread" },
+  "tabs": {
+    "all": "All",
+    "unread": "Unread",
+    "recent": "Recent",
+    "starred": "Starred"
+  },
   "search": "Search chats",
   "unreadBadge": "{n} unread",
   "empty": {
@@ -23,7 +28,25 @@
     "loadingEarlier": "Loading",
     "empty": "No messages in this chat yet.",
     "business": "Sent by your business",
-    "customer": "Sent by the customer"
+    "customer": "Sent by the customer",
+    "sentFromCrm": "Sent from YAN CRM",
+    "sentFromApp": "Sent from the WhatsApp Business app",
+    "status": {
+      "pending": "Sending",
+      "failed": "Not sent"
+    },
+    "failure": {
+      "window_closed": "More than 24 hours since their last message.",
+      "not_on_whatsapp": "This number is not on WhatsApp or cannot receive messages.",
+      "rate_limit": "WhatsApp is limiting messages right now.",
+      "quality_limit": "WhatsApp stopped this message to protect the number's quality.",
+      "number_not_connected": "The number is not connected.",
+      "payment": "WhatsApp needs a payment method on this account.",
+      "file_rejected": "WhatsApp did not accept this file.",
+      "unavailable": "WhatsApp did not answer.",
+      "unconfirmed": "Not confirmed. Check the chat on the phone before sending again.",
+      "unknown": "The message could not be sent."
+    }
   },
   "type": {
     "text": "Message",
@@ -33,6 +56,28 @@
     "document": "Document",
     "sticker": "Sticker",
     "location": "Location",
-    "other": "Message"
+    "other": "Message not shown here"
+  },
+  "noRecent": {
+    "title": "Nothing recent",
+    "body": "No chats in the last 7 days."
+  },
+  "noStarred": {
+    "title": "No starred chats",
+    "body": "Star a chat to find it here."
+  },
+  "star": "Star chat",
+  "unstar": "Remove star",
+  "starred": "Starred",
+  "starFailed": "We could not save the star. Try again.",
+  "media": {
+    "loading": "Loading the photo",
+    "openOnWeb": "Open it on the web portal.",
+    "openPhoto": "Open photo",
+    "closePhoto": "Close"
+  },
+  "file": {
+    "unnamed": "File",
+    "tooLarge": "Too large to show here. Open it on the phone."
   }
 }

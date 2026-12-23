@@ -15,7 +15,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { Chip } from '../../components/ui/chip.tsx';
 import { SearchField } from '../../components/ui/search-field.tsx';
 import { Text } from '../../components/ui/text.tsx';
-import type { InboxChat } from '../../contracts/inbox.ts';
+import type { InboxChat, InboxTab as Tab } from '../../contracts/inbox.ts';
 import { inboxStore, useInboxVersion } from '../../lib/data/inbox-store.ts';
 import { useCursorList } from '../../lib/data/use-cursor-list.ts';
 import { t } from '../../lib/i18n/index.ts';
@@ -23,6 +23,15 @@ import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, space } from '../../theme/theme.ts';
 
 type Row = InboxChat & { id: string };
+
+// R9: the same four tabs as the web, in the web's order.
+const TABS: Tab[] = ['unread', 'all', 'recent', 'starred'];
+const EMPTY = {
+  all: 'empty',
+  unread: 'noUnread',
+  recent: 'noRecent',
+  starred: 'noStarred',
+} as const satisfies Record<Tab, string>;
 
 export default function InboxTab() {
   return (
@@ -35,7 +44,7 @@ export default function InboxTab() {
 function InboxList({ projectId }: { projectId: string }) {
   const router = useRouter();
   const { api } = useSession();
-  const [tab, setTab] = useState<'all' | 'unread'>('all');
+  const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
 
@@ -79,16 +88,14 @@ function InboxList({ projectId }: { projectId: string }) {
         <ProjectChip />
         <SearchField value={search} onChangeText={setSearch} placeholder={t('inbox.search')} />
         <View style={styles.chips}>
-          <Chip
-            label={t('inbox.tabs.all')}
-            selected={tab === 'all'}
-            onPress={() => setTab('all')}
-          />
-          <Chip
-            label={t('inbox.tabs.unread')}
-            selected={tab === 'unread'}
-            onPress={() => setTab('unread')}
-          />
+          {TABS.map((id) => (
+            <Chip
+              key={id}
+              label={t(`inbox.tabs.${id}`)}
+              selected={tab === id}
+              onPress={() => setTab(id)}
+            />
+          ))}
         </View>
       </View>
     ),
@@ -100,7 +107,7 @@ function InboxList({ projectId }: { projectId: string }) {
   else if (state.status === 'error')
     empty = <ErrorState error={state.error} onRetry={list.retry} />;
   else if (state.rows.length === 0) {
-    const key = q ? 'noResults' : tab === 'unread' ? 'noUnread' : 'empty';
+    const key = q ? 'noResults' : EMPTY[tab];
     empty = (
       <EmptyState icon="inbox" title={t(`inbox.${key}.title`)} body={t(`inbox.${key}.body`)} />
     );
@@ -151,6 +158,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.page },
   content: { paddingHorizontal: space[4], paddingBottom: space[8] },
   header: { gap: space[3], paddingBottom: space[2] },
-  chips: { flexDirection: 'row', gap: space[2] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   footer: { gap: space[3], paddingVertical: space[4] },
 });

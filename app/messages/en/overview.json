@@ -16,5 +16,25 @@
   },
   "waitingTitle": "Waiting for you",
   "emptyTitle": "Your numbers will appear here",
-  "emptyBody": "Leads and results show up as soon as they arrive."
+  "emptyBody": "Leads and results show up as soon as they arrive.",
+  "attention": {
+    "title": "Needs attention",
+    "slowReplies": "New leads waiting for a first reply",
+    "overdueTasks": "Overdue tasks"
+  },
+  "stage": {
+    "title": "Stage snapshot",
+    "empty": "No leads yet."
+  },
+  "sources": {
+    "title": "Leads by source",
+    "empty": "No leads from any source yet.",
+    "detail": "{mql} MQL · {sql} SQL · {rate}% SQL rate",
+    "row": "{source}. {leads} leads, {mql} MQL, {sql} SQL, {rate} percent SQL rate."
+  },
+  "recent": {
+    "title": "Recent leads",
+    "empty": "No leads yet.",
+    "all": "View all leads"
+  }
 }

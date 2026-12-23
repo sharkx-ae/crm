@@ -6,6 +6,14 @@ import {
   okResponse,
 } from '../../contracts/auth.ts';
 import {
+  type InboxTab,
+  inboxChatsPage,
+  inboxSummary,
+  inboxThreadPage,
+  markChatReadResponse,
+  setChatStarResponse,
+} from '../../contracts/inbox.ts';
+import {
   addNoteResponse,
   assignLeadResponse,
   type LeadTab,
@@ -14,16 +22,11 @@ import {
   leadsPage,
   markLeadResponse,
 } from '../../contracts/leads.ts';
-import {
-  inboxChatsPage,
-  inboxSummary,
-  inboxThreadPage,
-  markChatReadResponse,
-} from '../../contracts/inbox.ts';
 import { projectOptionsResponse } from '../../contracts/projects.ts';
 import { type PushPrefs, pushPrefs } from '../../contracts/push.ts';
 import { overviewResponse } from '../../contracts/reports.ts';
 import { task, tasksResponse } from '../../contracts/tasks.ts';
+import { waMediaResponse } from '../../contracts/whatsapp.ts';
 import type { ApiClient } from './client.ts';
 
 // Every call the app makes, typed with the shared contracts (the very schemas the api answers with). Paths are
@@ -87,7 +90,7 @@ export function createEndpoints(client: ApiClient) {
       client.request(inboxSummary, `/projects/${projectId}/inbox/summary`),
     inboxChats: (
       projectId: string,
-      query: { tab?: 'all' | 'unread'; q?: string; cursor?: string; limit?: number } = {},
+      query: { tab?: InboxTab; q?: string; cursor?: string; limit?: number } = {},
     ) =>
       client.request(
         inboxChatsPage,
@@ -107,6 +110,20 @@ export function createEndpoints(client: ApiClient) {
         markChatReadResponse,
         `/projects/${projectId}/inbox/chats/${conversationId}/read`,
         { body: { readUpTo } },
+      ),
+
+    /** R9: star or unstar a chat for the signed-in person. */
+    starChat: (projectId: string, conversationId: string, starred: boolean) =>
+      client.request(
+        setChatStarResponse,
+        `/projects/${projectId}/inbox/chats/${conversationId}/star`,
+        { body: { starred } },
+      ),
+    /** R7, R15: the stored file of one message, as base64. Held in memory only. */
+    messageMedia: (projectId: string, messageId: string) =>
+      client.request(
+        waMediaResponse,
+        `/projects/${projectId}/whatsapp/messages/${messageId}/media`,
       ),
 
     tasks: (projectId: string, status: 'open' | 'done' = 'open') =>

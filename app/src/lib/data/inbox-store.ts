@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { mediaCache } from './media-cache.ts';
 
 // The unread-chat count behind the Inbox tab's badge, and a counter other screens bump when a chat was read, so the
 // badge refreshes. In memory only; emptied with everything else at sign-out.
@@ -23,6 +24,7 @@ export const inboxStore = {
     emit();
   },
   clear() {
+    mediaCache.clear();
     unread = 0;
     version += 1;
     emit();

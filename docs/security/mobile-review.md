@@ -39,3 +39,10 @@ Read again before handing over: `lib/http/route.ts` (a mobile route is never `pu
 
 ## To do before the beta
 Alex reviews `lib/http/route.ts`, `plugin.ts`, `modules/auth/index.ts`, `dev-login.ts`; one pass with a proxy on a real phone to confirm no token or body in any log or URL; decide #4 and #6, and confirm the number in #1.
+
+## Added 2026-12-23: star and stored files on the phone
+
+- `POST /m/v1/projects/:projectId/inbox/chats/:conversationId/star` and `GET /m/v1/projects/:projectId/whatsapp/messages/:messageId/media` are the twins of the web routes (same `chat.read` action, schemas and services; the parity test covers them). Deleting a chat or a number stays on the web.
+- Both go through `defineRoute` with `channel: 'mobile'`, so the per-address cap and the per-user inbox limit apply. A client user of another client project gets 404 on both (tested).
+- The file comes back as base64 in JSON, held in memory by the app (at most 12 pictures, emptied at sign-out); nothing is written to the phone's storage. No file name or byte count is logged.
+- Found while testing: a **client user cannot remove a star**. `app_secure_tenant_table(..., 'write', ...)` creates a staff-only DELETE policy, so the unstar returns `{ starred: false }` and deletes no row. This is on the web too (R9). Needs a fix in the migration lane (Alex): a delete policy for `wa_conversation_stars` that allows `user_id = app_user_id()`.

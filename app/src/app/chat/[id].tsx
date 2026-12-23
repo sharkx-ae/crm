@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chatName } from '../../components/inbox/chat-row.tsx';
 import { MessageBubble } from '../../components/inbox/message-bubble.tsx';
@@ -19,7 +19,7 @@ import { useCursorList } from '../../lib/data/use-cursor-list.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, space } from '../../theme/theme.ts';
+import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
 
 type Row = WaChatMessage & { id: string };
 
@@ -38,6 +38,22 @@ function ChatScreen() {
   });
   const { state } = list;
 
+  // R9: the star is per person. The server's answer is the truth: it is shown at once and put back if saving fails.
+  const [starredNow, setStarredNow] = useState<boolean | null>(null);
+  const starred = starredNow ?? state.extra?.starred ?? false;
+  const toggleStar = useCallback(async () => {
+    const next = !starred;
+    setStarredNow(next);
+    try {
+      const res = await api.starChat(projectId, id, next);
+      setStarredNow(res.starred);
+      inboxStore.bump();
+    } catch {
+      setStarredNow(!next);
+      Alert.alert(t('inbox.starFailed'));
+    }
+  }, [api, projectId, id, starred]);
+
   // Mark as read once the thread has loaded, then let the Inbox tab and its badge ask again.
   const loaded = state.status === 'ready';
   useEffect(() => {
@@ -55,7 +71,29 @@ function ChatScreen() {
   const title = state.extra ? chatName(state.extra) : t('inbox.thread.title');
   return (
     <SafeAreaView edges={withSides(['bottom'])} style={styles.page}>
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen
+        options={{
+          title,
+          headerRight: () =>
+            state.extra ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={starred ? t('inbox.unstar') : t('inbox.star')}
+                accessibilityState={{ selected: starred }}
+                hitSlop={6}
+                onPress={toggleStar}
+                style={styles.star}
+              >
+                <Icon
+                  name="star"
+                  size={24}
+                  color={starred ? colors.accent : colors.ink}
+                  filled={starred}
+                />
+              </Pressable>
+            ) : null,
+        }}
+      />
       {state.status === 'loading' ? (
         <View style={[styles.pad, contentColumn]}>
           <LoadingState rows={3} />
@@ -69,7 +107,7 @@ function ChatScreen() {
           inverted
           data={state.rows}
           keyExtractor={(m) => m.id}
-          renderItem={({ item }) => <MessageBubble message={item} />}
+          renderItem={({ item }) => <MessageBubble message={item} projectId={projectId} />}
           ItemSeparatorComponent={Gap}
           ListEmptyComponent={
             <View style={styles.flip}>
@@ -121,6 +159,7 @@ export default function Chat() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.page },
   pad: { padding: space[4] },
+  star: { width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
   content: { padding: space[4] },
   flip: { transform: [{ scaleY: -1 }] },
   earlier: { paddingVertical: space[4] },

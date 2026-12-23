@@ -122,3 +122,24 @@ describe('lead calls', () => {
     );
   });
 });
+
+describe('inbox calls (R9, R7, R15)', () => {
+  it('asks for a tab, stars a chat with the flag in the body, and reads a stored file', async () => {
+    const { api, calls } = setup(() => json({ chats: [], nextCursor: null }));
+    await api.inboxChats(PROJECT, { tab: 'starred' });
+    expect(calls[0]?.url).toContain('/m/v1/projects/');
+    expect(calls[0]?.url).toContain('tab=starred');
+
+    const star = setup(() => json({ starred: true }));
+    await expect(star.api.starChat(PROJECT, ID, true)).resolves.toEqual({ starred: true });
+    expect(star.calls[0]?.url).toContain(`/inbox/chats/${ID}/star`);
+    expect(star.calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(String(star.calls[0]?.init.body))).toEqual({ starred: true });
+
+    const media = setup(() => json({ mediaType: 'image/png', bytes: 'AAA=' }));
+    await expect(media.api.messageMedia(PROJECT, ID)).resolves.toMatchObject({
+      mediaType: 'image/png',
+    });
+    expect(media.calls[0]?.url).toContain(`/whatsapp/messages/${ID}/media`);
+  });
+});

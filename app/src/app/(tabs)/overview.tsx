@@ -8,13 +8,22 @@ import { ProjectGate } from '../../components/layout/project-screen.tsx';
 import { Screen } from '../../components/layout/screen.tsx';
 import { TabHeader } from '../../components/layout/tab-header.tsx';
 import { LeadCard } from '../../components/leads/lead-card.tsx';
+import {
+  NeedsAttention,
+  RecentLeads,
+  SourcesPanel,
+  StageSnapshot,
+} from '../../components/overview/panels.tsx';
 import { EmptyState } from '../../components/states/empty-state.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
 import { Card } from '../../components/ui/card.tsx';
 import { KpiTile } from '../../components/ui/kpi-tile.tsx';
 import { Text } from '../../components/ui/text.tsx';
+import type { LeadTab } from '../../contracts/leads.ts';
+import { useLeadsQuery } from '../../lib/data/leads-query.tsx';
 import { useResource } from '../../lib/data/use-resource.ts';
+import { TAB_OF_STATUS } from '../../lib/format/overview-panels.ts';
 import { overviewTiles } from '../../lib/format/overview-tiles.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { cardColumns, chunk, kpiColumns } from '../../lib/layout/size-class.ts';
@@ -33,6 +42,7 @@ export default function OverviewTab() {
 function OverviewBody({ projectId }: { projectId: string }) {
   const router = useRouter();
   const { api } = useSession();
+  const { set } = useLeadsQuery();
   const data = useResource(projectId, () => api.overview(projectId));
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
@@ -44,6 +54,12 @@ function OverviewBody({ projectId }: { projectId: string }) {
   const { sizeClass } = useSizeClass();
   const tileColumns = kpiColumns(sizeClass);
   const cardCols = cardColumns(sizeClass);
+
+  // A panel that points at leads sets the Leads tab, then shows it: the list opens already filtered.
+  const openLeads = (tab: LeadTab) => {
+    set({ tab });
+    router.navigate('/leads');
+  };
 
   const ready = data.status === 'ready' ? data.data : null;
   const values = ready?.perDay.map((d) => d.count) ?? [];
@@ -69,6 +85,13 @@ function OverviewBody({ projectId }: { projectId: string }) {
               <KpiTile key={tile.key} label={tile.label} value={tile.value} columns={tileColumns} />
             ))}
           </View>
+          {ready.view === 'staff' ? (
+            <NeedsAttention
+              data={ready}
+              onSlowReplies={() => openLeads('unreviewed')}
+              onOverdueTasks={() => router.navigate('/tasks')}
+            />
+          ) : null}
           <Card style={styles.chart}>
             <Text variant="label" tone="muted">
               {t('overview.chart.title')}
@@ -98,6 +121,16 @@ function OverviewBody({ projectId }: { projectId: string }) {
               ))}
             </View>
           ) : null}
+          <StageSnapshot
+            by={ready.byStatus}
+            onOpen={(status) => openLeads(TAB_OF_STATUS[status])}
+          />
+          <SourcesPanel quality={ready.sourceQuality} />
+          <RecentLeads
+            rows={ready.recent}
+            onOpen={(id) => router.push({ pathname: '/lead/[id]', params: { id, projectId } })}
+            onAll={() => openLeads('all')}
+          />
         </>
       ) : null}
     </Screen>
