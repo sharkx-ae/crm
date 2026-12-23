@@ -2,10 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
-import type { CsvImportResponse, CsvStageResponse } from '../../contracts/csv.ts';
+import type { CsvImportResponse, CsvStageResponse, CsvTarget } from '../../contracts/csv.ts';
 import type { FormSnippetResponse } from '../../contracts/forms.ts';
 import type { ConnectStep, HubPlatform, StartConnectResponse } from '../../contracts/hub.ts';
-import type { MappingTarget } from '../../contracts/leads.ts';
 import type { WaNumber } from '../../contracts/whatsapp.ts';
 import {
   readCsvImport,
@@ -14,6 +13,7 @@ import {
   startCsvImport,
 } from '../../lib/actions/hub.ts';
 import {
+  CSV_CONTACT_HEADERS,
   CSV_TEMPLATE,
   CSV_TEMPLATE_FILE,
   csvTemplateText,
@@ -106,7 +106,7 @@ export function ConnectWizard({
     started?.snippet ? { ...started.snippet, scriptPath: '/forms.js' } : null,
   );
   const [stage, setStage] = useState<CsvStageResponse | null>(null);
-  const [mapping, setMapping] = useState<Record<string, MappingTarget>>({});
+  const [mapping, setMapping] = useState<Record<string, CsvTarget>>({});
   const [summary, setSummary] = useState<CsvImportResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [linked, setLinked] = useState(numbers);
@@ -602,7 +602,7 @@ function UploadStep({
   projectId: string;
   busy: boolean;
   onBusy: (busy: boolean) => void;
-  onStaged: (stage: CsvStageResponse, mapping: Record<string, MappingTarget>) => void;
+  onStaged: (stage: CsvStageResponse, mapping: Record<string, CsvTarget>) => void;
 }) {
   const t = useTranslations('integrations');
   const toast = useErrorToast();
@@ -610,7 +610,7 @@ function UploadStep({
   const [over, setOver] = useState(false);
   const inputId = useId();
   const [mismatch, setMismatch] = useState<{
-    missing: string[];
+    noContact: boolean;
     extra: string[];
     duplicate: string[];
   } | null>(null);
@@ -711,9 +711,9 @@ function UploadStep({
           className="flex w-full flex-col gap-1 rounded-btn border border-role-danger/30 bg-role-accent-soft px-4 py-3 text-role-ink"
         >
           <p className="font-label">{t('csv.mismatch')}</p>
-          {mismatch.missing.length > 0 ? (
+          {mismatch.noContact ? (
             <p className="text-label">
-              {t('csv.missing', { columns: mismatch.missing.join(', ') })}
+              {t('csv.noContact', { columns: CSV_CONTACT_HEADERS.join(', ') })}
             </p>
           ) : null}
           {mismatch.extra.length > 0 ? (
@@ -752,7 +752,7 @@ function UploadStep({
                 toast({ code: 'INTERNAL' });
                 return;
               }
-              // The file must be the template: the same columns, so nothing is guessed. A different one is told what to fix.
+              // The file must use the template's columns, so nothing is guessed. A different one is told what to fix.
               const check = matchTemplate(parsed.headers);
               if (!check.ok) {
                 setMismatch(check);
