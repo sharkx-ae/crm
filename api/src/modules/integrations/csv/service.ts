@@ -13,7 +13,8 @@ import { audit } from '../../audit/index.ts';
 import { actorOf } from '../../auth/actor.ts';
 import { assertCan } from '../../leads/index.ts';
 import { integrations } from '../hub/schema.ts';
-import { parseCsv, suggestMapping } from './parse.ts';
+import { hasContactColumn, suggestMapping } from './detect.ts';
+import { parseLeadFile } from './spreadsheet.ts';
 import { type CsvSummary, csvImports } from './schema.ts';
 
 export const csvDescriptor = {
@@ -68,11 +69,15 @@ export async function startCsv(
 export async function stageCsv(
   session: ResolvedSession,
   projectId: string,
-  raw: string,
+  raw: string | Uint8Array,
 ): Promise<CsvStageResponse> {
   assertCan(session, 'integration.manage', projectId);
-  const parsed = parseCsv(raw);
-  const suggested = suggestMapping(parsed.headers);
+  // Any CSV or Excel file: the columns are found from their names and values, the rest stay as extra fields.
+  const parsed = parseLeadFile(raw);
+  const suggested = suggestMapping(parsed.headers, parsed.rows);
+  if (!hasContactColumn(suggested)) {
+    throw new AppError('VALIDATION', { details: { reason: 'no_contact_column' } });
+  }
   // csv_imports is client_access none. A client may import (integration.manage) but withTenant
   // cannot write this table. withSystem after the check; the response never includes the rows.
   return withSystem(projectId, async (tx) => {

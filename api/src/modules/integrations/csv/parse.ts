@@ -1,4 +1,3 @@
-import type { CsvTarget } from '../../../contracts/csv.ts';
 import { AppError } from '../../../lib/errors/index.ts';
 
 // Hand-written RFC 4180 parser (no CSV library). Cells that start with = + - @ or a tab stay text:
@@ -6,6 +5,7 @@ import { AppError } from '../../../lib/errors/index.ts';
 
 const MAX_ROWS = 10_000;
 const MAX_COLS = 50;
+const MAX_RAW_CELLS = 1_000;
 const MAX_CELL = 2_000;
 
 export type ParsedCsv = { headers: string[]; rows: string[][] };
@@ -70,7 +70,10 @@ function parseRecords(text: string, delimiter: ',' | ';'): string[][] {
     field = '';
   };
   const pushRow = () => {
-    if (row.length > MAX_COLS) fail('too_many_columns');
+    // Trailing empty cells are fine here; `toTable` checks the real width. This only bounds a pathological row.
+    if (row.length > MAX_RAW_CELLS) fail('too_many_columns');
+    // Header, up to 10_000 data rows and some slack for rows of empty cells; past that the file is too long anyway.
+    if (records.length > MAX_ROWS + 1_000) fail('too_many_rows');
     records.push(row);
     row = [];
     sawChar = false;
@@ -116,52 +119,50 @@ function parseRecords(text: string, delimiter: ',' | ';'): string[][] {
   return records;
 }
 
+/**
+ * Records (header first) → a table. Built for files that do not follow the template: leading blank rows are skipped,
+ * a blank header becomes "Column N", a repeated one "Phone (2)", and the width is the last column that holds anything.
+ * Throws past 10_000 data rows or 50 columns.
+ */
+export function toTable(records: readonly (readonly string[])[]): ParsedCsv {
+  const filled = (record: readonly string[]) => record.some((cell) => cell.trim() !== '');
+  const count = (record: readonly string[]) => record.filter((cell) => cell.trim() !== '').length;
+  if (!records.some(filled)) fail('empty');
+  // The header is the first filled row, except that single-cell rows (a title like "Leads export") are skipped when one
+  // of the first 10 filled rows has 3 cells or more. A header that names only some columns is still the header.
+  const top = records
+    .map((record, index) => ({ index, n: count(record) }))
+    .filter((r) => r.n > 0)
+    .slice(0, 10);
+  const most = Math.max(...top.map((r) => r.n));
+  const start = (most >= 3 ? top.find((r) => r.n >= 2) : top[0])?.index ?? top[0]?.index ?? 0;
+  const header = records[start] ?? [];
+  const body = records.slice(start + 1).filter(filled);
+  if (body.length === 0) fail('empty');
+  if (body.length > MAX_ROWS) fail('too_many_rows');
+
+  const lastFilled = (record: readonly string[]) => {
+    for (let i = record.length - 1; i >= 0; i--) if ((record[i] ?? '').trim() !== '') return i + 1;
+    return 0;
+  };
+  const width = Math.max(lastFilled(header), ...body.map(lastFilled));
+  if (width > MAX_COLS) fail('too_many_columns');
+
+  const seen = new Map<string, number>();
+  const headers = Array.from({ length: width }, (_, i) => {
+    const base = (header[i] ?? '').trim().slice(0, 200) || `Column ${i + 1}`;
+    const n = (seen.get(base.toLowerCase()) ?? 0) + 1;
+    seen.set(base.toLowerCase(), n);
+    return n === 1 ? base : `${base} (${n})`;
+  });
+  const rows = body.map((record) => headers.map((_, i) => record[i] ?? ''));
+  return { headers, rows };
+}
+
 /** UTF-8 text in, rows out. Throws before returning when the file is over 10_000 data rows. */
 export function parseCsv(raw: string): ParsedCsv {
   const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
   if (text.trim() === '') fail('empty');
   const delimiter = delimiterOf(headerLineOf(text));
-  const records = parseRecords(text, delimiter);
-  const header = records[0] ?? [];
-  if (header.length === 0) fail('empty');
-  const headers = header.map((cell) => cell.trim());
-  if (headers.some((h) => h.length === 0)) fail('empty_header');
-  if (new Set(headers).size !== headers.length) fail('duplicate_headers');
-  if (headers.length > MAX_COLS) fail('too_many_columns');
-
-  const rows: string[][] = [];
-  for (const record of records.slice(1)) {
-    if (record.length === 1 && record[0] === '') continue;
-    if (record.every((cell) => cell.trim() === '')) continue;
-    if (rows.length === MAX_ROWS) fail('too_many_rows');
-    const cells = headers.map((_, i) => record[i] ?? '');
-    if (record.length > headers.length) fail('too_many_columns');
-    rows.push(cells);
-  }
-  if (rows.length === 0) fail('empty');
-  return { headers, rows };
-}
-
-const KNOWN: readonly [CsvTarget, readonly string[]][] = [
-  ['name', ['name', 'full name', 'full_name', 'الاسم']],
-  ['firstName', ['first name', 'first_name', 'firstname', 'given name']],
-  ['lastName', ['last name', 'last_name', 'lastname', 'surname', 'family name']],
-  ['title', ['title', 'job title', 'job_title', 'position']],
-  ['email', ['email', 'e-mail', 'mail']],
-  ['mobile', ['mobile', 'mobile phone', 'cell', 'whatsapp', 'جوال']],
-  ['phone', ['phone', 'phone number', 'tel', 'telephone', 'هاتف']],
-  ['corporatePhone', ['corporate phone', 'company phone', 'work phone', 'office phone']],
-  ['company', ['company', 'company name', 'organisation', 'organization']],
-  ['notes', ['note', 'notes', 'message', 'comment']],
-];
-const BY_HEADER = new Map(
-  KNOWN.flatMap(([target, names]) => names.map((n) => [n, target] as const)),
-);
-
-/** Trim and case-fold. Anything that is not a known header becomes `custom` for the user to confirm. */
-export function suggestMapping(headers: string[]): Record<string, CsvTarget> {
-  const out: Record<string, CsvTarget> = {};
-  for (const header of headers)
-    out[header] = BY_HEADER.get(header.trim().toLowerCase()) ?? 'custom';
-  return out;
+  return toTable(parseRecords(text, delimiter));
 }

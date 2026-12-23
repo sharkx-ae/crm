@@ -13,11 +13,9 @@ import {
   startCsvImport,
 } from '../../lib/actions/hub.ts';
 import {
-  CSV_CONTACT_HEADERS,
   CSV_TEMPLATE,
   CSV_TEMPLATE_FILE,
   csvTemplateText,
-  matchTemplate,
 } from '../../lib/csv-template.ts';
 import { cx } from '../../lib/cx.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
@@ -609,11 +607,8 @@ function UploadStep({
   const [file, setFile] = useState<File | null>(null);
   const [over, setOver] = useState(false);
   const inputId = useId();
-  const [mismatch, setMismatch] = useState<{
-    noContact: boolean;
-    extra: string[];
-    duplicate: string[];
-  } | null>(null);
+  // Why the api refused the file (a reason code from the parser), shown as one sentence.
+  const [problem, setProblem] = useState<CsvProblem | null>(null);
 
   const download = () => {
     const blob = new Blob([`﻿${csvTemplateText()}`], { type: 'text/csv;charset=utf-8' });
@@ -627,7 +622,7 @@ function UploadStep({
 
   const pick = (next: File | null) => {
     setFile(next);
-    setMismatch(null);
+    setProblem(null);
   };
 
   return (
@@ -655,7 +650,7 @@ function UploadStep({
         <input
           id={inputId}
           type="file"
-          accept=".csv,text/csv,text/plain"
+          accept=".csv,.xlsx,.xls,.ods,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.oasis.opendocument.spreadsheet"
           aria-label={t('csv.file')}
           className="peer sr-only"
           onChange={(e) => pick(e.target.files?.[0] ?? null)}
@@ -705,26 +700,13 @@ function UploadStep({
           </label>
         )}
       </section>
-      {mismatch ? (
+      {problem ? (
         <div
           role="alert"
           className="flex w-full flex-col gap-1 rounded-btn border border-role-danger/30 bg-role-accent-soft px-4 py-3 text-role-ink"
         >
-          <p className="font-label">{t('csv.mismatch')}</p>
-          {mismatch.noContact ? (
-            <p className="text-label">
-              {t('csv.noContact', { columns: CSV_CONTACT_HEADERS.join(', ') })}
-            </p>
-          ) : null}
-          {mismatch.extra.length > 0 ? (
-            <p className="text-label">{t('csv.extra', { columns: mismatch.extra.join(', ') })}</p>
-          ) : null}
-          {mismatch.duplicate.length > 0 ? (
-            <p className="text-label">
-              {t('csv.twice', { columns: mismatch.duplicate.join(', ') })}
-            </p>
-          ) : null}
-          <p className="text-label text-role-ink-muted">{t('csv.useTemplate')}</p>
+          <p className="font-label">{t('csv.problem.title')}</p>
+          <p className="text-label">{t(`csv.problem.${problem}`)}</p>
         </div>
       ) : null}
       <div className="flex justify-end">
@@ -735,15 +717,23 @@ function UploadStep({
           onClick={() => {
             if (!file) return;
             onBusy(true);
-            void file.text().then(async (text) => {
+            // Any CSV or Excel file, sent as it is: the api reads it, finds the columns and keeps the rest as extra
+            // fields. Nothing to confirm here: the mapping it found is used as is.
+            void file.arrayBuffer().then(async (bytes) => {
               const res = await fetch(`/api/projects/${projectId}/csv-imports`, {
                 method: 'POST',
-                headers: { 'content-type': 'text/plain' },
-                body: text,
+                headers: { 'content-type': 'application/octet-stream' },
+                body: bytes,
               });
               onBusy(false);
               if (!res.ok) {
-                toast({ code: 'VALIDATION' });
+                const failed = await res.json().catch(() => null);
+                const known = csvProblem(failed);
+                if (res.status === 422 && known) {
+                  setProblem(known);
+                  return;
+                }
+                toast({ code: res.status === 429 ? 'RATE_LIMITED' : 'VALIDATION' });
                 return;
               }
               const json: unknown = await res.json();
@@ -752,14 +742,8 @@ function UploadStep({
                 toast({ code: 'INTERNAL' });
                 return;
               }
-              // The file must use the template's columns, so nothing is guessed. A different one is told what to fix.
-              const check = matchTemplate(parsed.headers);
-              if (!check.ok) {
-                setMismatch(check);
-                return;
-              }
-              setMismatch(null);
-              onStaged(parsed, check.mapping);
+              setProblem(null);
+              onStaged(parsed, parsed.suggested);
             });
           }}
         >
@@ -785,6 +769,26 @@ function fileSize(bytes: number): string {
   return bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+// Reasons the api gives for a file it cannot import (parse.ts, spreadsheet.ts, service.ts), each with its own sentence.
+const CSV_PROBLEMS = [
+  'no_contact_column',
+  'encrypted',
+  'unreadable',
+  'too_many_rows',
+  'too_many_columns',
+  'file_too_large',
+  'cell_too_long',
+  'unclosed_quote',
+  'empty',
+] as const;
+type CsvProblem = (typeof CSV_PROBLEMS)[number];
+
+function csvProblem(json: unknown): CsvProblem | null {
+  const reason = (json as { error?: { details?: { reason?: unknown } } } | null)?.error?.details
+    ?.reason;
+  return CSV_PROBLEMS.find((p) => p === reason) ?? null;
 }
 
 function csvSafe(json: unknown): CsvStageResponse | null {

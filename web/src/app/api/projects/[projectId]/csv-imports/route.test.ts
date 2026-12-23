@@ -49,6 +49,10 @@ describe('csv upload route', () => {
     });
     expect(exact.status).toBe(200);
     expect(apiCall).toHaveBeenCalledOnce();
+    // Forwarded as raw bytes (CSV or Excel), never decoded to text here.
+    const init = vi.mocked(apiCall).mock.calls[0]?.[2] as { bytes?: Uint8Array; text?: string };
+    expect(init.bytes?.byteLength).toBe(MAX);
+    expect(init.text).toBeUndefined();
     vi.mocked(apiCall).mockClear();
     const over = new ReadableStream({
       start(controller) {
@@ -58,6 +62,21 @@ describe('csv upload route', () => {
     });
     const res = await POST(upload(over), { params: Promise.resolve({ projectId: PROJECT }) });
     expect(res.status).toBe(422);
+    expect(apiCall).not.toHaveBeenCalled();
+  });
+
+  it('passes an Excel file through byte for byte and refuses an empty body', async () => {
+    vi.mocked(apiCall).mockClear();
+    const xlsx = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0xff, 0x00, 0x80]);
+    await POST(upload(xlsx, { 'content-type': 'application/octet-stream' }), {
+      params: Promise.resolve({ projectId: PROJECT }),
+    });
+    const init = vi.mocked(apiCall).mock.calls[0]?.[2] as { bytes?: Uint8Array };
+    expect([...(init.bytes ?? [])]).toEqual([...xlsx]);
+    vi.mocked(apiCall).mockClear();
+    const empty = await POST(upload(''), { params: Promise.resolve({ projectId: PROJECT }) });
+    expect(empty.status).toBe(422);
+    expect(await empty.json()).toMatchObject({ error: { details: { reason: 'empty' } } });
     expect(apiCall).not.toHaveBeenCalled();
   });
 

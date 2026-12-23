@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as XLSX from 'xlsx';
 import { buildApp } from '../../src/app.ts';
 import { getPool } from '../../src/db/index.ts';
 import * as s from '../../src/db/schema/index.ts';
@@ -407,6 +408,109 @@ describe('csv import', () => {
         Phone: '+97142345678',
       },
     });
+  });
+});
+
+describe('csv import of any file', () => {
+  it('imports an Excel file that does not follow the template, keeping unknown columns on the lead', async () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ['Leads export'],
+        [],
+        ['CUSTOMER_NAME', 'Reach me', 'WhatsApp Number', 'Organization Name', 'Budget', ''],
+        ['Rania Saleh', 'rania.xlsx@example.com', 971501239977, 'Saleh Group', 'AED 5k', 'note'],
+      ]),
+      'Sheet1',
+    );
+    const bytes = XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    const staged = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.a.projectId}/csv-imports`,
+      payload: bytes,
+      headers: { ...asSession(manager), 'content-type': 'application/octet-stream' },
+    });
+    expect(staged.statusCode).toBe(200);
+    const stage = staged.json();
+    // The title row above the header is skipped; the blank header gets a name.
+    expect(stage.headers).toEqual([
+      'CUSTOMER_NAME',
+      'Reach me',
+      'WhatsApp Number',
+      'Organization Name',
+      'Budget',
+      'Column 6',
+    ]);
+    expect(stage.rowCount).toBe(1);
+  });
+
+  it('finds the columns of a messy sheet and creates the lead', async () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ['CUSTOMER_NAME', 'Reach me', 'WhatsApp Number', 'Organization Name', 'Budget', ''],
+        ['Rania Saleh', 'rania.xlsx@example.com', 971501239977, 'Saleh Group', 'AED 5k', 'note'],
+      ]),
+      'Sheet1',
+    );
+    const bytes = XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    const staged = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.a.projectId}/csv-imports`,
+      payload: bytes,
+      headers: { ...asSession(manager), 'content-type': 'application/octet-stream' },
+    });
+    expect(staged.statusCode).toBe(200);
+    const stage = staged.json();
+    expect(stage.suggested).toEqual({
+      CUSTOMER_NAME: 'name',
+      'Reach me': 'email',
+      'WhatsApp Number': 'mobile',
+      'Organization Name': 'company',
+      Budget: 'custom',
+      'Column 6': 'custom',
+    });
+    const mapping = stage.suggested;
+    await csvImport(
+      { projectId: w.a.projectId, uploadId: stage.uploadId, mapping },
+      { id: 'job-xlsx', retryCount: 0 },
+    );
+    const [row] = await withSystem(w.a.projectId, (tx) =>
+      tx
+        .select({
+          name: s.contacts.name,
+          phone: s.contacts.phoneE164,
+          email: s.contacts.email,
+          answers: s.leads.answers,
+        })
+        .from(s.leads)
+        .innerJoin(s.contacts, eq(s.contacts.id, s.leads.contactId))
+        .where(eq(s.leads.externalId, `csv:${stage.uploadId}:1`)),
+    );
+    expect(row).toEqual({
+      name: 'Rania Saleh',
+      phone: '+971501239977',
+      email: 'rania.xlsx@example.com',
+      answers: { 'Organization Name': 'Saleh Group', Budget: 'AED 5k', 'Column 6': 'note' },
+    });
+  });
+
+  it('refuses a file with no email or phone column before storing anything', async () => {
+    const count = async () =>
+      (await withSystem(w.a.projectId, (tx) => tx.select({ id: csvImports.id }).from(csvImports)))
+        .length;
+    const before = await count();
+    const refused = await app.inject({
+      method: 'POST',
+      url: `/projects/${w.a.projectId}/csv-imports`,
+      payload: 'Name,City\nAda,Dubai\n',
+      headers: { ...asSession(manager), 'content-type': 'text/csv' },
+    });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json().error.details.reason).toBe('no_contact_column');
+    expect(await count()).toBe(before);
   });
 });
 
