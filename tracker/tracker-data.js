@@ -1,6 +1,6 @@
 window.TRACKER = {
 "now":"F9b built (LinkedIn + Snapchat, fixture-verified), awaiting review; live checks at go-live",
-"lastActivity":{"time":"2026-12-15T14:23:42.486Z","file":"(turn finished)"},
+"lastActivity":{"time":"2026-12-23T03:53:26.213Z","file":"(turn finished)"},
 "features":[
 {"id":"F1","name":"Foundation and access","spec":"docs/PRD.md#f1","owner":"A","subs":[
 {"id":"F1.1","name":"Repo, CI, Railway staging and prod, env validation, health endpoint","status":"done","pct":100,"note":"Railway live; CI paused for billing","updated":"2026-11-28T17:51:03.679Z"},
@@ -54,7 +54,7 @@ window.TRACKER = {
 {"id":"F7","name":"Website forms and CSV import","spec":"docs/PRD.md#f7","owner":"A","subs":[
 {"id":"F7.1","name":"Snippet and public form endpoint","status":"done","pct":100,"note":"Snippet and public form endpoint","updated":"2026-11-28T06:22:56.843Z"},
 {"id":"F7.2","name":"Spam guard, origin allowlist, attribution capture","status":"done","pct":100,"note":"Contact auto-detect added; browser test passed","updated":"2026-12-08T16:59:12.833Z"},
-{"id":"F7.3","name":"CSV import with mapping and dedupe","status":"done","pct":100,"note":"CSV mapping import and dedupe","updated":"2026-11-28T06:22:57.125Z"}
+{"id":"F7.3","name":"CSV import with mapping and dedupe","status":"done","pct":100,"note":"8-column template: names, title, mobile, phones, company","updated":"2026-12-23T03:57:08.264Z"}
 ]},
 {"id":"F8","name":"Pipeline and tasks","spec":"docs/PRD.md#f8","owner":"B","subs":[
 {"id":"F8.1","name":"Custom stage editor","status":"done","pct":100,"note":"Stage editor in client settings","updated":"2026-11-28T06:22:57.266Z"},
@@ -129,7 +129,6 @@ window.TRACKER = {
 ]}
 ],
 "log":[
-{"t":"2026-12-09T13:24:27.517Z","m":"F15.11 todo 0% spec F15g written, not started"},
 {"t":"2026-12-09T13:24:27.738Z","m":"F15f coverage and F15g optimization specs added"},
 {"t":"2026-12-09T13:26:51.302Z","m":"added F16 Platform go-live (outside the code)"},
 {"t":"2026-12-09T13:26:52.003Z","m":"added F16.1 Meta app, verification and production wiring"},
@@ -158,6 +157,7 @@ window.TRACKER = {
 {"t":"2026-12-11T14:18:37.996Z","m":"F16.4 doing 30% name fixed, verification submitted, in Google review"},
 {"t":"2026-12-11T14:50:39.553Z","m":"F16.6 doing 30% R-L review done, fixes made"},
 {"t":"2026-12-12T16:32:58.268Z","m":"F16.6 doing 50% Lead Sync granted; Railway keys and release next"},
-{"t":"2026-12-12T16:38:09.549Z","m":"F16.6 doing 60% Railway keys set; deploy and card check next"}
+{"t":"2026-12-12T16:38:09.549Z","m":"F16.6 doing 60% Railway keys set; deploy and card check next"},
+{"t":"2026-12-23T03:57:08.264Z","m":"F7.3 done 100% 8-column template: names, title, mobile, phones, company"}
 ]
 };
