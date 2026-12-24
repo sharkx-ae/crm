@@ -12,7 +12,7 @@ On 2026-12-19 one number made 736 failed Meta calls in 15 hours. `watchSyncs` re
 2. **Flag once.** On the first history refusal after connecting, set the number's health to `needs_attention` with a new reason `history_not_accepted`. Retries never flag again.
 3. **Silent transition.** The flag must not raise the bell notification or the alert email that `applyHealthTransitions` sends when a number gets worse. The dashboard is the only place it shows. Keep the audit row and the `health` feed row.
 4. **Auto-clear.** The flag clears when history starts arriving for the number (first history webhook processed) or when the number is reconnected.
-5. **Real outages still email.** Worker down, Meta down, token and permission errors keep their current alerts. Only plain `rejected` 4xx answers to `smb_app_data` (already returned as `refused` by `step()`) are silenced.
+5. **Real outages still email.** Worker down, Meta down, token and permission errors keep their current alerts (since 2026-12-24 code 10 on `smb_app_data` counts as a plain refusal: Meta sent it for a number whose permissions were in place). Only plain `rejected` 4xx answers to `smb_app_data` (already returned as `refused` by `step()`) are silenced.
 6. Retry spacing from R9 (`retryGapMs`: 10 min, 1 h, 6 h) stays.
 
 ## Work

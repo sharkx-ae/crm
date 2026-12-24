@@ -9,6 +9,7 @@ export {
   registerObjectHandler,
 } from './dispatch.ts';
 export { processWebhookRow, type RowOutcome } from './process.ts';
+export { queueOfPayload } from './queue-of.ts';
 export { externalIdOf, type StoredWebhook, storeWebhook } from './service.ts';
 export { verifyMetaSignature } from './signature.ts';
 export { MAX_SWEEPS, type SweepResult, sweepUnprocessed } from './sweep.ts';

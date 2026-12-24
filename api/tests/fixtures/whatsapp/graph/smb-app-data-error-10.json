@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "FIXTURE: permission not granted or account not eligible",
+    "type": "OAuthException",
+    "code": 10,
+    "fbtrace_id": "AFIXTURETRACE10"
+  }
+}

@@ -198,6 +198,8 @@ export type TokenInfo = {
   expiresAt: Date | null;
   /** The WABA ids the token was granted `whatsapp_business_management` on. The browser's ids are checked against this. */
   wabaIds: string[];
+  /** The same for `whatsapp_business_messaging`, without which no message webhook arrives. */
+  messagingWabaIds: string[];
 };
 
 /** `GET /debug_token` with the app token (`<app id>|<app secret>`) in the Authorization header, not in the URL. */
@@ -207,17 +209,18 @@ export async function debugToken(c: GraphConfig, token: string): Promise<TokenIn
     method: 'GET',
     headers: bearer(`${c.appId}|${c.appSecret}`),
   });
-  const mgmt = (out.data.granular_scopes ?? []).filter(
-    (s) => s.scope === 'whatsapp_business_management',
-  );
-  const wabaIds = [...new Set(mgmt.flatMap((s) => s.target_ids ?? []))].filter(
-    (id) => metaId.safeParse(id).success,
-  );
+  const wabasOf = (scope: string): string[] => {
+    const granted = (out.data.granular_scopes ?? []).filter((s) => s.scope === scope);
+    return [...new Set(granted.flatMap((s) => s.target_ids ?? []))].filter(
+      (id) => metaId.safeParse(id).success,
+    );
+  };
   return {
     isValid: out.data.is_valid,
     appId: out.data.app_id,
     expiresAt: out.data.expires_at ? new Date(out.data.expires_at * 1000) : null,
-    wabaIds,
+    wabaIds: wabasOf('whatsapp_business_management'),
+    messagingWabaIds: wabasOf('whatsapp_business_messaging'),
   };
 }
 

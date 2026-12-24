@@ -82,6 +82,7 @@ describe('debugToken', () => {
       appId: '1234567890',
       expiresAt: null, // expires_at 0 = no expiry
       wabaIds: ['100000000000001'],
+      messagingWabaIds: ['100000000000001'],
     });
     const [s] = seen;
     expect(headerOf(s as Seen, 'authorization')).toBe(`Bearer ${cfg.appId}|${cfg.appSecret}`);

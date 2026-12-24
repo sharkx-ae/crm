@@ -15,6 +15,8 @@ export const emailTemplate = z.enum([
 // CONTRACTS §5: pg-boss job name → payload.
 export const jobs = {
   'webhook.process': z.object({ webhookEventId: z.uuid() }),
+  // Same work for a stored WhatsApp `history` delivery, on its own queue: an import never delays live messages or leads.
+  'wa.history.process': z.object({ webhookEventId: z.uuid() }),
   // `cursor` is reserved and unused: Meta pushes history as webhooks, there is no cursor to resume from (F3b Q8).
   'wa.history.sync': z.object({ numberId: z.uuid(), cursor: z.string().optional() }),
   // R7: downloads one WhatsApp photo. `projectId` opens the rows under RLS (as conversion.send).

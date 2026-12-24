@@ -19,6 +19,7 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 - Change 2026-12-14 (additive, R6): `createProjectRequest.firstUser` is optional. Absent means create the project and invite nobody. The inner shape `{ email, name? }` is unchanged, so every existing caller stays valid. `{}` or a bad email is still `VALIDATION`; only a missing key means no invite.
 - Change 2026-12-15 (additive, L7; tell Alex before pushing): action `lead.delete` (staff); `leads.ts` adds `updateLeadRequest`, `updateLeadResponse`, `deleteLeadRequest`; `knownAuditActions` += `lead.updated, lead.deleted`.
 - Change 2026-12-14 (additive, U1; tell Alex before pushing): new `tour.ts`. `TourState` is `{ tourId, version, status, stepIndex }` with status `in_progress|completed|skipped`. Actions: `tour.manage_own` (every role; the person's own row, so a client needs no project id; a foreign project id is still refused) and `tour.reset` (super admin). Error `tour_unknown` 400. `knownAuditActions` += `tour.reset` (meta `{ tourId }` only). Table `user_tour_state` is not a tenant table (no `project_id`): own-row RLS for `app_user`, full access for `app_system`. Routes: `GET /me/tours`, `PUT /me/tours/:tourId` (audit none), `POST /users/:userId/tours/:tourId/reset` (audit one). Migration 0020 inserts a `skipped` welcome row for every user that already exists, so only accounts created afterwards are offered the tour. Web BFF: `PUT /api/me/tours/[tourId]` (pagehide keepalive, same-origin).
+- Change 2026-12-24 (additive; tell John before pushing): `jobs.ts` adds `wa.history.process` (`{ webhookEventId }`): stored WhatsApp `history` deliveries on their own queue, so an import never delays live messages.
 - Notation: `?` = optional, `uuid`, `iso` = ISO-8601 UTC string, `e164` = `+9715…`.
 
 ## 1 Session and permissions
@@ -96,6 +97,7 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | Job | Payload | Producer | Consumer |
 |---|---|---|---|
 | webhook.process | { webhookEventId } | webhook routes (A) | A. Skips a row already processed. A retry that pg-boss drops is recovered by `meta.sweep`. |
+| wa.history.process | { webhookEventId } | Meta webhook route, `meta.sweep` (A) | A. Same handler as `webhook.process`, only for WhatsApp `history` deliveries. |
 | wa.history.sync | { numberId, cursor? } | WhatsApp connect, after commit (A) | A. `cursor` is reserved and unused: Meta pushes the chunks after one request. The 24 h limit is on sending that request, not on the chunks finishing. |
 | meta.sweep | {} (cron every 5 min) | worker (A) | A. Re-queues unprocessed Meta, Google and TikTok webhook rows (F9a) and watches stalled history syncs. |
 | conversion.send | { conversionEventId, projectId } | markLead after commit, and `conversion.sweep` (F11a) | A |
