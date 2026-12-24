@@ -14,7 +14,7 @@ import { metaSweep, metaSweepTag } from './jobs/meta-sweep.ts';
 import { waHistorySync, waHistorySyncTag } from './jobs/wa-history-sync.ts';
 import { waMediaFetch, waMediaFetchTag } from './jobs/wa-media.ts';
 import { waMessageSend, waMessageSendTag } from './jobs/wa-send.ts';
-import { webhookProcess, webhookTag } from './jobs/webhook-process.ts';
+import { historyProcess, webhookProcess, webhookTag } from './jobs/webhook-process.ts';
 import { type JobHandler, runJob } from './run-job.ts';
 
 // Every queue in CONTRACTS §5 with its retry policy (lib/queue/policy.ts). A queue without a `handler` still exists, so
@@ -39,6 +39,12 @@ export const registry: Registry = {
     localConcurrency: 2,
     pollingIntervalSeconds: 2,
   }, // one dispatcher: Lead Ads and Google (F5/F6), WhatsApp (F3b)
+  'wa.history.process': {
+    handler: historyProcess,
+    tag: webhookTag,
+    localConcurrency: 1,
+    pollingIntervalSeconds: 2,
+  }, // WhatsApp history deliveries: long rows, kept away from live traffic
   'wa.history.sync': {
     handler: waHistorySync,
     tag: waHistorySyncTag,

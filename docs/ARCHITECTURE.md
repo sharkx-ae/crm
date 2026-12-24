@@ -104,6 +104,7 @@ Jobs (pg-boss; a `singletonKey` dedupes only inside a time window, so `enqueue()
 | Queue | Trigger | Retry |
 |---|---|---|
 | webhook.process | webhook stored | 5×, backoff. The handler skips a finished row; `meta.sweep` re-queues one that never finished |
+| wa.history.process | a stored WhatsApp `history` delivery | as `webhook.process` (same handler), one at a time on its own queue, so an import never delays live messages or leads |
 | wa.history.sync | connect, after commit | one request per step, sent within 24 h of onboarding. Meta pushes the chunks. `cursor` is reserved and unused |
 | meta.sweep | cron every 5 min | re-queue unprocessed Meta rows and watch a stalled sync. No retry |
 | conversion.send | statusChanged | 8×, exponential from 10 s (first send ≤60 s) |

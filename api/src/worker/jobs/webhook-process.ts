@@ -8,6 +8,7 @@ import {
   getTiktokEnv,
 } from '../../lib/env.ts';
 import { createLogger } from '../../lib/log/index.ts';
+import { enqueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import type { WebhookEvent } from '../../modules/integrations/_shared/adapter.ts';
 import type { ConnectConfig } from '../../modules/integrations/connect/config.ts';
@@ -16,6 +17,7 @@ import { isLeadgenPayload } from '../../modules/integrations/meta/service.ts';
 import {
   objectHandlers,
   processWebhookRow,
+  queueOfPayload,
   type RowOutcome,
   registerObjectHandler,
 } from '../../modules/webhooks/index.ts';
@@ -97,7 +99,9 @@ export const makeWebhookProcess =
   (
     handlers: Handlers | LegacyHandlers = realHandlers(),
     whatsapp: (id: string) => Promise<RowOutcome> = realWhatsapp,
-  ): JobHandler<'webhook.process'> =>
+    /** Set on `webhook.process` only: hands a history row to its own queue instead of processing it here. */
+    toHistoryQueue?: (id: string) => Promise<unknown>,
+  ): JobHandler<'webhook.process' | 'wa.history.process'> =>
   async ({ webhookEventId }) => {
     const byProvider = handlers instanceof Map ? handlers : fromLegacy(handlers);
     const event = await withSystem(null, async (tx) => {
@@ -108,6 +112,16 @@ export const makeWebhookProcess =
       return row;
     });
     if (!event || event.processedAt) return; // pruned, or already done (a retried or duplicated job)
+
+    // A job queued before the history queue existed (or by an older api) must not hold a slot live messages need.
+    if (
+      toHistoryQueue &&
+      event.provider === 'meta' &&
+      queueOfPayload(event.payload) === 'wa.history.process'
+    ) {
+      await toHistoryQueue(webhookEventId);
+      return;
+    }
 
     if (event.provider === 'meta' && isWhatsappPayload(event.payload)) {
       const out = await whatsapp(webhookEventId);
@@ -133,5 +147,8 @@ export const makeWebhookProcess =
     );
   };
 
-export const webhookProcess = makeWebhookProcess();
+export const webhookProcess = makeWebhookProcess(undefined, undefined, (webhookEventId) =>
+  enqueue('wa.history.process', { webhookEventId }, { singletonKey: `${webhookEventId}:fwd` }),
+);
+export const historyProcess = makeWebhookProcess();
 export const webhookTag = (): string => 'webhook';

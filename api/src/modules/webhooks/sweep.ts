@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { reportError } from '../../lib/errors/index.ts';
 import { enqueue as defaultEnqueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
+import { HISTORY_PROBE } from './queue-of.ts';
 
 // F3b (plan D2, §6.1, §6.3): recovery for webhook rows that were stored but never processed. pg-boss alone is not enough:
 // `singletonKey` dedupes only inside a fixed time bucket, so a lost or failed job can leave a row unprocessed for good.
@@ -19,7 +20,7 @@ const BATCH = 100;
 
 export type SweepResult = { requeued: number; failed: number; stuck: number };
 
-type Picked = { id: string; sweep_count: number };
+type Picked = { id: string; sweep_count: number; history: boolean };
 
 /**
  * Picks the oldest unprocessed rows (Meta, Google, TikTok, Snapchat) that are old enough, not leased and not swept recently, marks
@@ -33,9 +34,16 @@ export async function sweepUnprocessed(
   enqueue: typeof defaultEnqueue = defaultEnqueue,
 ): Promise<SweepResult> {
   const at = now.toISOString();
+  // History rows are processed one at a time, so the others of an import wait for hours. While one is being processed they
+  // are queued, not lost: sweeping them would use up MAX_SWEEPS and report a healthy import as stuck.
+  const importRunning = sql`EXISTS (
+    SELECT 1 FROM webhook_events running
+    WHERE running.provider = 'meta' AND running.processed_at IS NULL
+      AND running.claimed_at >= ${at}::timestamptz - ${LEASE}::interval
+      AND running.payload @> ${HISTORY_PROBE}::jsonb)`;
   const { picked, stuck, byProvider } = await withSystem(null, async (tx) => {
     const rows = await tx.execute<Picked>(sql`
-      SELECT id, sweep_count FROM webhook_events
+      SELECT id, sweep_count, payload @> ${HISTORY_PROBE}::jsonb AS history FROM webhook_events
       WHERE provider IN (${sql.join(
         PROVIDERS.map((p) => sql`${p}`),
         sql`, `,
@@ -45,6 +53,7 @@ export async function sweepUnprocessed(
         AND (claimed_at IS NULL OR claimed_at < ${at}::timestamptz - ${LEASE}::interval)
         AND (swept_at IS NULL OR swept_at < ${at}::timestamptz - ${RESWEEP}::interval)
         AND sweep_count < ${MAX_SWEEPS}
+        AND NOT (payload @> ${HISTORY_PROBE}::jsonb AND ${importRunning})
       ORDER BY received_at
       LIMIT ${BATCH}
       FOR UPDATE SKIP LOCKED`);
@@ -79,7 +88,7 @@ export async function sweepUnprocessed(
   for (const row of picked) {
     try {
       await enqueue(
-        'webhook.process',
+        row.history ? 'wa.history.process' : 'webhook.process',
         { webhookEventId: row.id },
         { singletonKey: `${row.id}:s${row.sweep_count + 1}` },
       );

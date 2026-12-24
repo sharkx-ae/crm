@@ -289,6 +289,37 @@ describe('requestHistorySync', () => {
     expect((await rowOf(n)).sync_state).toBe('none');
   });
 
+  it('code 10 refuses the import only: history is still asked for, the number stays connected, and chats do not make it done', async () => {
+    const n = await newNumber();
+    const contactId = randomUUID();
+    await raw.query(`insert into contacts (id, project_id, phone_e164) values ($1, $2, $3)`, [
+      contactId,
+      n.projectId,
+      `+9715${digits(8)}`,
+    ]);
+    await raw.query(
+      `insert into wa_conversations (project_id, number_id, contact_id, last_message_at) values ($1, $2, $3, now())`,
+      [n.projectId, n.numberId, contactId],
+    );
+    const calls = stubGraph([{ fixture: 'smb-app-data-error-10', status: 400 }]);
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('refused');
+    expect(calls.map((c) => (c.body as { sync_type: string }).sync_type)).toEqual([
+      'smb_app_state_sync',
+      'history',
+    ]);
+    expect(await rowOf(n)).toMatchObject({
+      sync_state: 'none',
+      sync_attempt_at: null,
+      sync_history_at: null,
+      health: 'connected',
+      health_reason: null,
+    });
+    // contacts refused, history accepted: the import runs
+    stubGraph([{ fixture: 'smb-app-data-error-10', status: 400 }, OK]);
+    expect(await requestHistorySync(n.numberId, new Date(), deps)).toBe('requested');
+    expect((await rowOf(n)).sync_state).toBe('syncing');
+  });
+
   it('a dead token on the contacts request still ends the run before the history request', async () => {
     const n = await newNumber();
     const calls = stubGraph([{ fixture: 'error-token-190', status: 400 }, OK]);
