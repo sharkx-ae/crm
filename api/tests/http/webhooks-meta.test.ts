@@ -167,7 +167,7 @@ describe('POST /webhooks/meta (receiver)', () => {
     expect(enqueue).toHaveBeenCalledWith(
       'webhook.process',
       { webhookEventId: row?.id },
-      { singletonKey: row?.id },
+      { singletonKey: row?.id, priority: 1 },
     );
   });
 
@@ -202,7 +202,8 @@ describe('POST /webhooks/meta (receiver)', () => {
     expect(rows).toHaveLength(1);
     // not processed yet: the second delivery asks again; pg-boss's singletonKey makes that one job
     expect(enqueue).toHaveBeenCalledTimes(2);
-    for (const call of enqueue.mock.calls) expect(call[2]).toEqual({ singletonKey: rows[0]?.id });
+    for (const call of enqueue.mock.calls)
+      expect(call[2]).toEqual({ singletonKey: rows[0]?.id, priority: 1 });
   });
 
   it('a duplicate that is already processed is acknowledged but not queued again', async () => {
