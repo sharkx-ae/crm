@@ -70,7 +70,10 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
       setOpen(false);
       toast(
         email
-          ? t('created', { name: form.name.trim(), email })
+          ? t(res.data.firstUserStatus === 'active' ? 'createdAdded' : 'created', {
+              name: form.name.trim(),
+              email,
+            })
           : t('createdOnly', { name: form.name.trim() }),
       );
       router.push(`/p/${res.data.projectId}/overview`);

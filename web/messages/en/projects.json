@@ -48,6 +48,7 @@
     "submitting": "Creating...",
     "conflict": "A client project with this name, or an account with this email, already exists.",
     "created": "{name} created. Invite sent to {email}.",
+    "createdAdded": "{name} created. {email} now has access.",
     "createdOnly": "{name} created"
   },
   "city": {

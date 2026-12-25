@@ -13,13 +13,18 @@ import type { ResolvedSession } from '../../lib/http/route.ts';
 import { appLink } from '../../lib/links.ts';
 import { hit, rateKey, release, rules } from '../../lib/rate-limit/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
-import { projectMembers } from '../../lib/tenant/schema.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf, maskEmail } from './actor.ts';
 import { createDevice, revokeAllDevices, useDevice } from './devices.ts';
 import { hashNewPassword } from './password.ts';
 import { users } from './schema.ts';
-import { createSession, revokeAllSessions, revokeByToken, revokeSession } from './sessions.ts';
+import {
+  clientProjectIds,
+  createSession,
+  revokeAllSessions,
+  revokeByToken,
+  revokeSession,
+} from './sessions.ts';
 import {
   CODE_TTL_MS,
   checkCode,
@@ -139,15 +144,12 @@ export async function login(
         entityId: user.id,
         meta: { stage: 'active', via: 'trusted_device' },
       });
-      const members = await tx
-        .select({ projectId: projectMembers.projectId })
-        .from(projectMembers)
-        .where(eq(projectMembers.userId, user.id));
+      const projectIds = await clientProjectIds(tx, user.id);
       return {
         trusted: {
           active,
           deviceExpiresAt: trusted.expiresAt,
-          projectIds: members.map((m) => m.projectId),
+          projectIds,
         },
       } as const;
     }

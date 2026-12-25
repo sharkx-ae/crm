@@ -33,7 +33,7 @@ export const setUserStatus = defineAction(
   async ({ input }) =>
     apiCall(userSummary, `/users/${input.userId}/status`, {
       method: 'POST',
-      body: { status: input.status },
+      body: { status: input.status, projectId: input.projectId },
     }),
 );
 

@@ -15,7 +15,7 @@
 |---|---|---|
 | Super admin | SHARKX owner | Seeded in the database, never created in the UI. Can do everything: creates clients, invites managers (the SHARKX team) and client users, agency settings, audit log. Sees all clients |
 | Manager (UI: "Account manager") | SHARKX team member, invited by the super admin | Works on all clients: leads, chats, notes, tasks, assignment, pipeline, automation, qualification settings, connectors, conversion mapping, reports. Invites and disables client users. Cannot create clients, invite managers, change agency settings or read the audit log |
-| Client | Clinic / SME user (one client per user), invited by the super admin or a manager | Signs in to a dashboard for its own client only: analytics, leads (view, mark MQL/SQL/Not qualified + reason, export CSV), WhatsApp chats (reply with text, or one photo, video or document, inside the 24-hour window; no deleting sent messages), connectors (connect, reconnect). Owns its client's leads and tasks (R16): assigns leads, creates, edits and finishes tasks. Never sees notes, pipeline, contacts, automation, audit, team, conversion settings or other clients |
+| Client | Clinic / SME user (in one or more client projects, R17), invited by the super admin or a manager | Signs in to a dashboard for its own client only: analytics, leads (view, mark MQL/SQL/Not qualified + reason, export CSV), WhatsApp chats (reply with text, or one photo, video or document, inside the 24-hour window; no deleting sent messages), connectors (connect, reconnect). Owns its client's leads and tasks (R16): assigns leads, creates, edits and finishes tasks. Never sees notes, pipeline, contacts, automation, audit, team, conversion settings or other clients |
 
 - One role per user; no agent role and no client-side sub-roles. Roles do not nest: matrix in CONTRACTS §1.
 - Sign-in (all roles): email + password + emailed code.
@@ -25,7 +25,7 @@
 
 ### F1
 **Foundation and access** · A · SOW: Users and access (12h) · Mockup: Settings → Team and roles (login, code, audit screens new, mockup style)
-- The super admin is seeded in the database (one per environment); there is no sign-up. The super admin invites managers; the super admin and managers invite a client's users (one client per user). No other roles.
+- The super admin is seeded in the database (one per environment); there is no sign-up. The super admin invites managers; the super admin and managers invite a client's users (the same email can be in several client projects, R17). No other roles.
 - Invite by email → single-use set-password link (72 h) → sign in with password + 6-digit emailed code (10 min, 5 tries). Reset by link (1 h).
 - Roles per matrix. A client user reads zero rows from other clients, and none of its own client's staff-only data (notes, events, automation, conversion settings), via UI, actions, API and polling (isolation suite proves it). Managers and the super admin see all clients.
 - Every mutation, sign-in event, integration connect and client mark writes an audit row. Super admin filters by user, action, client, date.
@@ -96,7 +96,7 @@
 ### F10
 **Client dashboard** · B · SOW: Client lead link (10h), replaced by client login (change order pending, ARCHITECTURE §10) · Mockup: Settings → Client lead link and the client portal, restyled as the client's own dashboard
 - Client users sign in at the app address (invite → set password → emailed code) and land on their own client: analytics, leads, WhatsApp chats, connectors. The nav shows only those.
-- Invites: the super admin and managers invite, list and disable a client's users (Settings → Client users). One client per user, one role.
+- Invites: the super admin and managers invite, list and disable a client's users (Settings → Client users). One role per user, one or more client projects (R17).
 - Leads: KPIs (leads 30 d, MQL rate, SQL rate, waiting for review); tabs Waiting for review/All/MQL/SQL/Not qualified; source filter; expandable row (form answers, campaign, email); owner and tasks (R16). No stage, notes or timeline.
 - Client marks MQL/SQL/Not qualified; Not qualified requires a reason (list editable by SHARKX in Settings → Lead qualification); a mark can be changed later; MQL/SQL definitions shown.
 - Client exports CSV of its own leads.

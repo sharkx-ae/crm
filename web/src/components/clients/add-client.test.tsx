@@ -9,9 +9,10 @@ import { AddClient } from './add-client.tsx';
 
 const P = '11111111-1111-4111-8111-111111111111';
 const push = vi.fn();
+type Created = { projectId: string; firstUserStatus?: 'invited' | 'active' };
 const create = vi.fn(async (_input: Record<string, unknown>) => ({
   ok: true as const,
-  data: { projectId: P },
+  data: { projectId: P } as Created,
 }));
 vi.mock('../../lib/actions/projects.ts', () => ({
   createProject: (input: Record<string, unknown>) => create(input),
@@ -89,5 +90,22 @@ describe('AddClient', () => {
     expect(
       await screen.findByText('Quiet Clinic created. Invite sent to owner@quiet.test.'),
     ).toBeTruthy();
+  });
+
+  it('says someone who already has an account now has access, not that an invite was sent (R17)', async () => {
+    create.mockResolvedValueOnce({
+      ok: true,
+      data: { projectId: P, firstUserStatus: 'active' },
+    });
+    view();
+    fillRequired();
+    fireEvent.change(screen.getByLabelText(projects.create.email), {
+      target: { value: 'owner@quiet.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: projects.create.submit }));
+    expect(
+      await screen.findByText('Quiet Clinic created. owner@quiet.test now has access.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Invite sent/)).toBeNull();
   });
 });

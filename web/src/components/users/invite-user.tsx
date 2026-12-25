@@ -49,7 +49,12 @@ export function InviteUser(
       setName('');
       setEmail('');
       setTouched(false);
-      toast(t('sent', { email: email.trim() }));
+      // Someone who already uses YAN CRM joins at once (R17); there is no invite to accept.
+      toast(
+        res.data.status === 'active'
+          ? t('added', { name: res.data.name })
+          : t('sent', { email: email.trim() }),
+      );
       router.refresh();
     });
   };

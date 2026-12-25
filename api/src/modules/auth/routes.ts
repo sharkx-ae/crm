@@ -249,7 +249,8 @@ export const authRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env
       response: userSummary,
       audit: 'one',
     },
-    async ({ params, body, session }) => setUserStatus(session, params.id, body.status),
+    async ({ params, body, session }) =>
+      setUserStatus(session, params.id, body.status, { projectId: body.projectId }),
   );
 
   // A fresh invite link for someone who has not accepted yet. Same split as the status route: staff at the gate, then the

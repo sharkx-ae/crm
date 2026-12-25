@@ -48,6 +48,29 @@ test('client user: lands on its overview, sees only its own areas, gets not-foun
   }
 });
 
+// R17: one client user in two projects. The header menu holds those two and no way to the agency.
+test('client user in two projects: switches both ways from the header', async ({ page }) => {
+  await signIn(page, 'client-two@example.test');
+  await expect(page).toHaveURL(new RegExp(`/p/${lumiere}/overview$`));
+  await page.getByRole('button', { name: /Lumière Aesthetics/ }).click();
+  await expect(page.getByRole('menuitem')).toHaveCount(2);
+  await page.getByRole('menuitem', { name: /Pearl Derma Clinic/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/p/${pearl}/overview$`));
+  await expect(page.getByRole('link', { name: 'Leads', exact: true })).toHaveAttribute(
+    'href',
+    `/p/${pearl}/leads`,
+  );
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await noSideScroll(page)).toBe(true);
+  await page.getByRole('button', { name: /Pearl Derma Clinic/ }).click();
+  await page.getByRole('menuitem', { name: /Lumière Aesthetics/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/p/${lumiere}/overview$`));
+
+  await page.goto('/clients');
+  await expect(page.getByRole('heading', { name: 'We could not find that page' })).toBeVisible();
+});
+
 (localeEnabled('ar') ? test : test.skip)(
   'language switch saves the choice and turns the page right-to-left',
   async ({ page }) => {

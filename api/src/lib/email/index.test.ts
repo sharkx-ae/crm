@@ -42,6 +42,12 @@ const samples = {
     reasonKey: 'inactivity',
     reconnectUrlPath: '/p/11111111-1111-4111-8111-111111111111/integrations',
   },
+  project_access: {
+    name: 'Omar',
+    inviterName: 'Alex',
+    projectName: 'Acme Real Estate',
+    link: 'http://localhost:3000/login',
+  },
   no_reply: {
     clientName: 'Acme Real Estate',
     link: 'https://app.test/en/p/11111111-1111-4111-8111-111111111111/leads',

@@ -24,6 +24,7 @@
     "enable": "Enable",
     "disableTitle": "Disable {name}?",
     "disableConfirm": "They will not be able to sign in. Their history stays.",
+    "disableConfirmAll": "They will not be able to sign in to any of their projects. Their history stays.",
     "disableAction": "Disable user",
     "deleteName": "Delete {name}",
     "deleteTitle": "Delete this user?",
@@ -31,6 +32,11 @@
     "deleteKeeps": "The client project, its leads and its chats stay. To block access for a while, use Disable.",
     "deleteAction": "Delete user",
     "deleted": "User deleted",
+    "removeTitle": "Remove from this project?",
+    "removeBody": "{name} loses access to this project at once. They keep their other projects.",
+    "removeKeeps": "Their leads and tasks here become unassigned. The client project, its leads and its chats stay.",
+    "removeAction": "Remove user",
+    "removed": "User removed from this project",
     "emailError": "Enter a valid email address, for example name@company.com."
   },
   "table": {
@@ -74,6 +80,7 @@
     "submit": "Send invite",
     "submitting": "Sending...",
     "sent": "Invite sent to {email}",
+    "added": "{name} now has access",
     "conflict": "That email already has an account."
   },
   "toast": {

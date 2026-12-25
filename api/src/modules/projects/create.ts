@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import type {
   CreateProjectRequest,
+  CreateProjectResponse,
   ProjectDetail,
   UpdateProjectBusinessTypeRequest,
   UpdateProjectDetailsRequest,
@@ -67,7 +68,7 @@ export async function createProject(
   session: ResolvedSession,
   input: CreateProjectRequest,
   o: { appUrl: string; now?: Date; faviconDeps?: Partial<FaviconDeps> },
-): Promise<{ projectId: string }> {
+): Promise<CreateProjectResponse> {
   // F15e-08 / R1-07: defense-in-depth authorisation check inside the service.
   if (!can(session, 'project.create')) throw new AppError('FORBIDDEN');
   const projectId = randomUUID();
@@ -84,6 +85,7 @@ export async function createProject(
   // No first user: nothing is charged and no invite email is sent.
   if (inviteInput) await chargeInviteLimits(session, inviteInput, o.now);
   let deliver: () => Promise<void> = async () => {};
+  let firstUserStatus: CreateProjectResponse['firstUserStatus'];
   try {
     await withSystem(projectId, async (tx) => {
       const [taken] = await tx
@@ -122,6 +124,7 @@ export async function createProject(
       if (inviteInput) {
         const invited = await inviteUserTx(tx, session, inviteInput, o);
         deliver = invited.deliver;
+        firstUserStatus = invited.user.status;
       }
     });
   } catch (err) {
@@ -144,7 +147,7 @@ export async function createProject(
   }
   // R5: the icon is read after the commit and not awaited; a failure leaves the initials and never undoes the client.
   if (input.website) storeFaviconInBackground(projectId, input.website, o.faviconDeps);
-  return { projectId };
+  return { projectId, ...(firstUserStatus && { firstUserStatus }) };
 }
 
 /** Time zone and seven per-day windows (F2b S4). Applies to future timers only (F12 reads it). */

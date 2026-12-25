@@ -122,7 +122,7 @@ const port = Number(process.argv[2] ?? 4200);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type User = (typeof FIXTURE.users)[number];
-// Signed in for the tour specs only. Kept off FIXTURE.users so Team and Client users stay the original lists.
+// Signed in for the tour specs and the two-project client (R17) only. Kept off FIXTURE.users so Team and Client users stay the original lists.
 const TOUR_USERS: User[] = [
   {
     userId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
@@ -138,6 +138,14 @@ const TOUR_USERS: User[] = [
     name: 'Tour Client',
     role: 'client',
     projectIds: [FIXTURE.ids.lumiere],
+    locale: 'en',
+  },
+  {
+    userId: 'd4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a',
+    email: 'client-two@example.test',
+    name: 'Two Projects',
+    role: 'client',
+    projectIds: [FIXTURE.ids.lumiere, FIXTURE.ids.pearl],
     locale: 'en',
   },
   {
@@ -249,6 +257,7 @@ const people: UserSummary[] = FIXTURE.users
     projectId: u.role === 'client' ? (u.projectIds[0] ?? null) : null,
     createdAt: '2026-11-20T08:00:00.000Z',
     inviteExpiresAt: null,
+    otherProjects: 0,
   }));
 /** Invited during the run: no password yet (the fake has no accept flow). */
 const noPassword = new Set<string>();
@@ -488,6 +497,7 @@ const server = createServer(async (req, res) => {
       projectId: body.kind === 'client' ? body.projectId : null,
       createdAt: new Date().toISOString(),
       inviteExpiresAt: inMinutes(72 * 60),
+      otherProjects: 0,
     };
     people.push(user);
     noPassword.add(user.id);

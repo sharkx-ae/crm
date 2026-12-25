@@ -91,6 +91,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'user.invite_accepted',
   'user.status_changed',
   'user.deleted',
+  'user.removed_from_project',
   'user.locale_changed',
   'project.created',
   'project.updated',

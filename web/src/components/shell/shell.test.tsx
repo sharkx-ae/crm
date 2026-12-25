@@ -178,6 +178,21 @@ describe('AppShell', () => {
     ]);
   });
 
+  it('a client user in several projects switches between those only, with no way to the agency (R17)', async () => {
+    nav.pathname = `/p/${B}/overview`;
+    renderShell({ ...CLIENT, projectIds: [A, B] });
+    await userEvent.click(screen.getByRole('button', { name: /Pearl Derma Clinic/ }));
+    const items = within(await screen.findByRole('menu')).getAllByRole('menuitem');
+    expect(items.map((i) => i.getAttribute('href'))).toEqual([
+      `/p/${A}/overview`,
+      `/p/${B}/overview`,
+    ]);
+    expect(items.map((i) => i.getAttribute('aria-current'))).toEqual([null, 'true']);
+    // The one that is open carries a visible check: one more icon than the other row.
+    const icons = items.map((i) => i.querySelectorAll('svg').length);
+    expect((icons[1] ?? 0) - (icons[0] ?? 0)).toBe(1);
+  });
+
   it('the menu button opens and closes the rail; Escape closes it and returns focus', async () => {
     renderShell(SUPER);
     const button = screen.getByRole('button', { name: 'Open menu' });

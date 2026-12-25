@@ -197,6 +197,13 @@
       "when": 1798207120803,
       "tag": "0027_client_owners_and_business_type",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798210214074,
+      "tag": "0028_client_in_many_projects",
+      "breakpoints": true
     }
   ]
 }
