@@ -70,7 +70,7 @@ export const recordMessageInput = z.object({
 export const recordMessageResult = z.object({
   messageId: z.uuid(),
   duplicate: z.boolean(),
-  // Null for history imports and for a business-first chat: neither creates a lead (F3b plan Q1, Q2).
+  // The contact's open lead, or null. A message never creates a lead: a person marks a chat as one.
   leadId: z.uuid().nullable(),
 });
 
