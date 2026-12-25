@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { iso } from './common.ts';
 
-// F8b. Tasks are SHARKX-only: there is no client variant, and a client never receives a task (RLS client_access none).
+// F8b, R16. Staff and the client's own users work on the same tasks (`task.manage`); one shape for both.
 // `due` is a wall-clock time in the CLIENT's time zone ("2026-12-01T09:30"); the api turns it into the UTC instant.
 export const taskTitle = z.string().trim().min(1).max(200);
 export const localDue = z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/);
@@ -17,7 +17,7 @@ export const task = z.object({
   /** The due time as wall-clock in the client's zone (prefills the edit form). */
   due: localDue.nullable(),
   doneAt: iso.nullable(),
-  /** Null when nobody is assigned or the assignee no longer has access (disabled, or not staff). */
+  /** Null when nobody is assigned or the assignee no longer has access (disabled). */
   assigneeId: z.uuid().nullable(),
   assigneeName: z.string().nullable(),
   overdue: z.boolean(),
@@ -40,14 +40,16 @@ export const createTaskRequest = z.object({
   projectId: z.uuid(),
   leadId: z.uuid().optional(),
   title: taskTitle,
-  assigneeId: z.uuid(),
+  /** Absent: the client's only active user, or nobody when it has several (R16). null: nobody. */
+  assigneeId: z.uuid().nullable().optional(),
   due: localDue,
 });
 export const updateTaskRequest = z
   .object({
     projectId: z.uuid(),
     title: taskTitle.optional(),
-    assigneeId: z.uuid().optional(),
+    /** null unassigns. */
+    assigneeId: z.uuid().nullable().optional(),
     due: localDue.optional(),
   })
   .refine((v) => v.title !== undefined || v.assigneeId !== undefined || v.due !== undefined);

@@ -4,6 +4,9 @@ import { email, healthState, source } from './common.ts';
 // F2a/F2b shapes (web plan §2.5, §4.2). A project is one client.
 export const projectCity = z.enum(['Dubai', 'Abu Dhabi', 'Morocco']);
 
+// R16. b2b: Contacts shows the people of one company (same email domain) as one contact. b2c: one person each.
+export const businessType = z.enum(['b2b', 'b2c']);
+
 // Token colours only (brand skill): the service always returns one.
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 // Canonical IANA names only. `new Intl.DateTimeFormat(…, { timeZone })` also takes "+04:00" and "asia/dubai",
@@ -43,6 +46,7 @@ export const projectOptionsResponse = z.object({ options: z.array(projectOption)
 export const projectDetail = projectOption.extend({
   businessHours,
   website: z.string().nullable(),
+  businessType,
 });
 
 // Clients home (GET /projects): `totals` ignore the search so the KPI strip stays put.
@@ -106,6 +110,8 @@ export const createProjectRequest = z.object({
   // email is still VALIDATION; only a missing key means "no invite".
   firstUser: z.object({ email, name: name.optional() }).optional(),
   website: website.optional(),
+  /** Absent means b2c. */
+  businessType: businessType.optional(),
 });
 export const createProjectResponse = z.object({ projectId: z.uuid() });
 
@@ -120,6 +126,12 @@ export const updateProjectSettingsRequest = z.object({
 export const updateProjectWebsiteRequest = z.object({
   projectId: z.uuid(),
   website: z.preprocess((v) => (v === '' ? null : v), website.nullable()),
+});
+
+// R16: change a client between B2B and B2C. Only how Contacts groups people changes; no record is touched.
+export const updateProjectBusinessTypeRequest = z.object({
+  projectId: z.uuid(),
+  businessType,
 });
 
 // Edit a client's details (name, city, industry). Time zone and hours stay on Business hours, the website on its own form.
@@ -147,6 +159,8 @@ export const projectFaviconResponse = z.object({
 export const deleteProjectRequest = z.object({ projectId: z.uuid() });
 export const deleteProjectResponse = z.object({ ok: z.literal(true) });
 
+export type BusinessType = z.infer<typeof businessType>;
+export type UpdateProjectBusinessTypeRequest = z.infer<typeof updateProjectBusinessTypeRequest>;
 export type ProjectCity = z.infer<typeof projectCity>;
 export type BusinessHoursDay = z.infer<typeof businessHoursDay>;
 export type ProjectOption = z.infer<typeof projectOption>;
