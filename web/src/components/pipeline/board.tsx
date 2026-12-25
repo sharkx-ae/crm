@@ -499,14 +499,25 @@ function LeadCard({
         lifted && 'opacity-40',
       )}
     >
-      <div className="flex items-center gap-2.5">
-        <SourceMark source={card.source === 'google' ? 'googleAds' : card.source} size={30} />
-        <div className="min-w-0 flex-1 text-label leading-tight">
-          <p className="truncate font-heading text-role-ink">{tSource(card.source)}</p>
-          <p className="truncate text-role-ink-muted">
-            <time dateTime={card.createdAt}>{format.ago(card.createdAt)}</time>
-          </p>
-        </div>
+      <div className="flex items-start gap-2">
+        <button
+          type="button"
+          data-grab=""
+          aria-label={t('grab', { name })}
+          className="focus-ring min-w-0 flex-1 cursor-grab py-2.5 rail:py-1.5 rounded-md text-start font-heading text-section text-role-ink"
+          onKeyDown={(e) => {
+            const rtl = document.documentElement.dir === 'rtl';
+            const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
+            const back = rtl ? 'ArrowRight' : 'ArrowLeft';
+            if (e.key !== forward && e.key !== back) return;
+            e.preventDefault();
+            onStep?.(e.key === forward ? 1 : -1);
+          }}
+        >
+          <span className="line-clamp-2 break-words">
+            <UserText>{name}</UserText>
+          </span>
+        </button>
         {ghost ? null : (
           <div className="-me-1.5 flex flex-none">
             <button
@@ -551,26 +562,15 @@ function LeadCard({
           </div>
         )}
       </div>
-      <button
-        type="button"
-        data-grab=""
-        aria-label={t('grab', { name })}
-        className="focus-ring mt-2 min-w-0 cursor-grab rounded-md text-start font-heading text-section text-role-ink"
-        onKeyDown={(e) => {
-          const rtl = document.documentElement.dir === 'rtl';
-          const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
-          const back = rtl ? 'ArrowRight' : 'ArrowLeft';
-          if (e.key !== forward && e.key !== back) return;
-          e.preventDefault();
-          onStep?.(e.key === forward ? 1 : -1);
-        }}
-      >
-        <span className="line-clamp-2 break-words">
-          <UserText>{name}</UserText>
-        </span>
-      </button>
+      <div className="mt-1 flex min-w-0 items-center gap-2 text-label">
+        <SourceMark source={card.source === 'google' ? 'googleAds' : card.source} size={22} />
+        <span className="min-w-0 truncate font-heading text-role-ink">{tSource(card.source)}</span>
+        <time dateTime={card.createdAt} className="ms-auto flex-none text-role-ink-muted">
+          {format.ago(card.createdAt)}
+        </time>
+      </div>
       {card.campaign ? (
-        <p className="mt-0.5 truncate text-label text-role-ink-muted">
+        <p className="mt-1.5 truncate text-label text-role-ink-muted">
           <UserText>{card.campaign}</UserText>
         </p>
       ) : null}

@@ -141,6 +141,13 @@ describe('pipeline board', () => {
     expect(names.map((n) => /Drag (\w+)/.exec(n)?.[1])).toEqual(['Layla', 'Omar', 'Sara']);
   });
 
+  it('a card reads the name first, then the platform it came from', () => {
+    renderBoard('en');
+    const name = screen.getByRole('button', { name: /Drag Layla/ });
+    const source = screen.getByText('WhatsApp direct');
+    expect(name.compareDocumentPosition(source)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('moves toward the next stage with ArrowRight in LTR', async () => {
     moveLeadStage.mockClear();
     renderBoard('en');
