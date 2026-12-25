@@ -43,6 +43,7 @@ const user = (
   projectId: P,
   createdAt: '2026-12-01T10:00:00.000Z',
   inviteExpiresAt,
+  otherProjects: 0,
 });
 const users = [
   user(1, 'Amal', 'active'),
@@ -51,10 +52,10 @@ const users = [
   user(4, 'Dana', 'invited', inHours(-49)),
 ];
 
-const view = () => {
+const view = (list = users) => {
   renderIntl(
     <ToastProvider>
-      <ClientUsersList projectId={P} users={users} />
+      <ClientUsersList projectId={P} users={list} />
     </ToastProvider>,
     { extra: { team, errors } },
   );
@@ -113,6 +114,19 @@ describe('ClientUsersList', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('someone in another project is removed from this one only, and Disable says it reaches all (R17)', async () => {
+    const table = view([{ ...user(1, 'Amal', 'active'), otherProjects: 1 }]);
+    fireEvent.click(table.getByRole('button', { name: 'Disable Amal' }));
+    expect(await screen.findByText(/not be able to sign in to any of their projects/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(table.getByRole('button', { name: 'Delete Amal' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Remove from this project?' }));
+    expect(dialog.getByText(/They keep their other projects/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Remove user' }));
+    expect(await screen.findByText('User removed from this project')).toBeTruthy();
+    expect(remove).toHaveBeenCalledWith({ projectId: P, userId: id(1) });
+  });
+
   it('Cancel deletes nobody; a refusal keeps the dialog open', async () => {
     remove.mockResolvedValueOnce({ ok: false, error: { code: 'FORBIDDEN' } });
     const table = view();
@@ -136,7 +150,7 @@ describe('ClientUsersList', () => {
     expect(setStatus).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Disable user' }));
     await waitFor(() =>
-      expect(setStatus).toHaveBeenCalledWith({ userId: id(1), status: 'disabled' }),
+      expect(setStatus).toHaveBeenCalledWith({ userId: id(1), status: 'disabled', projectId: P }),
     );
   });
 
@@ -144,7 +158,7 @@ describe('ClientUsersList', () => {
     const table = view();
     fireEvent.click(table.getByRole('button', { name: 'Enable Chen' }));
     await waitFor(() =>
-      expect(setStatus).toHaveBeenCalledWith({ userId: id(3), status: 'active' }),
+      expect(setStatus).toHaveBeenCalledWith({ userId: id(3), status: 'active', projectId: P }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
   });

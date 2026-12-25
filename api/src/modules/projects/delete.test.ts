@@ -98,10 +98,7 @@ describe('DELETE /projects/:id', () => {
     expect(me.statusCode).toBe(401);
 
     const audit = (
-      await db.query(
-        'select action, meta from audit_log where project_id = $1 order by at',
-        [p],
-      )
+      await db.query('select action, meta from audit_log where project_id = $1 order by at', [p])
     ).rows;
     expect(audit.length).toBe(auditBefore + 1);
     expect(audit.at(-1)).toMatchObject({ action: 'project.deleted' });
@@ -110,6 +107,25 @@ describe('DELETE /projects/:id', () => {
     expect(await count('select count(*)::int n from projects where id = $1', [w.b.projectId])).toBe(
       1,
     );
+  });
+
+  it('someone who is also in another project keeps the account and the session (R17)', async () => {
+    const { w, clientToken } = await arrange();
+    const [{ id }] = (
+      await db.query(
+        'select m.user_id as id from project_members m join sessions s on s.user_id = m.user_id where m.project_id = $1',
+        [w.a.projectId],
+      )
+    ).rows;
+    await db.query('insert into project_members (project_id, user_id) values ($1, $2)', [
+      w.b.projectId,
+      id,
+    ]);
+    expect((await del(w.a.projectId, superToken)).statusCode).toBe(200);
+    const me = await app.inject({ method: 'GET', url: '/me', headers: asSession(clientToken) });
+    expect(me.json().projectIds).toEqual([w.b.projectId]);
+    // The person who was only in the deleted project is gone.
+    expect(await count('select count(*)::int n from users where id = $1', [w.clientA])).toBe(0);
   });
 
   it('a second delete is 404 and writes no second audit row', async () => {

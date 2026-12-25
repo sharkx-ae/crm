@@ -4,7 +4,7 @@ import { changeKindEnum } from '../../db/schema/enums.ts';
 import { projectRef } from '../../db/schema/refs.ts';
 import { users } from '../../modules/auth/schema.ts';
 
-// Who belongs to which client: client users only (staff see every project). One client per user.
+// Who belongs to which client: client users only (staff see every project). A person can be in several (R17).
 // Read by every client policy; writes are staff or system only.
 export const projectMembers = pgTable(
   'project_members',
@@ -18,7 +18,7 @@ export const projectMembers = pgTable(
   },
   (t) => [
     unique('project_members_pair').on(t.projectId, t.userId),
-    unique('project_members_one_project').on(t.userId),
+    index('project_members_user_idx').on(t.userId),
   ],
 );
 

@@ -1,19 +1,20 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { LeadDetail } from '../../contracts/leads.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
-import { type Tx, withTenant } from '../../lib/tenant/index.ts';
+import type { Tx } from '../../lib/tenant/index.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
-import { assigneeChoices, leadTasks } from '../tasks/index.ts';
+import { leadTasks } from '../tasks/index.ts';
 import { waConversations, waMessages } from '../whatsapp/schema.ts';
-import { assertCan } from './access.ts';
+import { assertCan, withProject } from './access.ts';
+import { projectOwners } from './owners.ts';
 import { leadContactJoin, leadOwnerJoin, leadRowColumns, projectLead } from './projection.ts';
 import { qualificationOf } from './qualification.ts';
 import { leadEvents, leads } from './schema.ts';
 
-// GET /leads/:id (F4b S5, S7). Staff get the owner choices, the WhatsApp state and the timeline; the client shape has
-// none of them (and RLS would not let a client read lead_events anyway).
+// GET /leads/:id (F4b S5, S7). Everyone gets the owner choices and the lead's tasks (R16); only staff also get the
+// WhatsApp state and the timeline.
 
 const TIMELINE_CAP = 100;
 
@@ -35,26 +36,24 @@ export async function getLead(
 ): Promise<LeadDetail> {
   assertCan(session, 'lead.read', projectId);
 
-  return withTenant(session, async (tx) => {
+  return withProject(session, projectId, async (tx) => {
     const record = await findLeadRecord(tx, projectId, id);
     if (!record) throw new AppError('NOT_FOUND');
     const qualification = await qualificationOf(tx, projectId);
 
     const one = projectLead(session, record);
     if (!one) throw new AppError('NOT_FOUND');
-    if (one.view === 'client') return { view: 'client' as const, lead: one.lead, qualification };
+    const owners = await projectOwners(tx, projectId);
+    const work = { owners, tasks: await leadTasks(tx, projectId, id), assignees: owners };
+    if (one.view === 'client') {
+      return { view: 'client' as const, lead: one.lead, qualification, ...work };
+    }
     return {
       view: 'staff' as const,
       lead: one.lead,
       qualification,
       whatsappState: await whatsappState(tx, projectId, record.contactId),
-      owners: await tx
-        .select({ id: users.id, name: users.name })
-        .from(users)
-        .where(and(eq(users.role, 'manager'), eq(users.status, 'active')))
-        .orderBy(asc(users.name), asc(users.id)),
-      tasks: await leadTasks(tx, projectId, id),
-      assignees: await assigneeChoices(tx),
+      ...work,
       timeline: await timeline(tx, projectId, id),
     };
   });

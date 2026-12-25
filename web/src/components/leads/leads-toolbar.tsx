@@ -13,7 +13,7 @@ import { Select } from '../ui/select.tsx';
 const SEARCH_DELAY_MS = 300;
 
 /**
- * Search, source, (staff) owner and a date range (mockup `toolbar`). Every change goes to the address, so the server
+ * Search, source, owner and a date range (mockup `toolbar`). Every change goes to the address, so the server
  * renders the result: nothing here filters. The search waits 300 ms after the last key. The dates are the client's own
  * calendar days; the two ends travel together (see `pairDays`), so choosing one date filters that day.
  */
@@ -26,8 +26,7 @@ export function LeadsToolbar({
 }: {
   filters: LeadFilters;
   sources: LeadsPage['sources'];
-  /** Staff only; a client has no owner filter. */
-  owners: Extract<LeadsPage, { view: 'staff' }>['owners'] | null;
+  owners: LeadsPage['owners'];
   onChange: (change: Partial<LeadFilters>) => void;
   /** The screen's action (Export), at the inline end of the filter row. */
   actions?: ReactNode;
@@ -100,28 +99,26 @@ export function LeadsToolbar({
             : []),
         ]}
       />
-      {owners ? (
-        <Select
-          size="sm"
-          fit
-          aria-label={t('owner')}
-          value={filters.owner}
-          onValueChange={(owner) => onChange({ owner })}
-          options={[
-            { value: '', label: t('allOwners') },
-            { value: 'unassigned', label: t('unassigned') },
-            ...owners.map((o) => ({
-              value: o.id,
-              label: o.active ? o.name : t('inactiveOwner', { name: o.name }),
-            })),
-            ...(filters.owner &&
-            filters.owner !== 'unassigned' &&
-            !owners.some((o) => o.id === filters.owner)
-              ? [{ value: filters.owner, label: t('unknownOwner') }]
-              : []),
-          ]}
-        />
-      ) : null}
+      <Select
+        size="sm"
+        fit
+        aria-label={t('owner')}
+        value={filters.owner}
+        onValueChange={(owner) => onChange({ owner })}
+        options={[
+          { value: '', label: t('allOwners') },
+          { value: 'unassigned', label: t('unassigned') },
+          ...owners.map((o) => ({
+            value: o.id,
+            label: o.active ? o.name : t('inactiveOwner', { name: o.name }),
+          })),
+          ...(filters.owner &&
+          filters.owner !== 'unassigned' &&
+          !owners.some((o) => o.id === filters.owner)
+            ? [{ value: filters.owner, label: t('unknownOwner') }]
+            : []),
+        ]}
+      />
       <div className="flex min-w-0 items-center gap-2 text-label text-role-ink-muted">
         <span aria-hidden="true" className="max-rail:sr-only">
           {tFilters('from')}

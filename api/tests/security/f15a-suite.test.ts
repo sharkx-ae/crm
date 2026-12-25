@@ -46,9 +46,10 @@ describe('change feed isolation', () => {
     aLead: '11111111-1111-4111-8111-111111111111',
     aTask: '22222222-2222-4222-8222-222222222222',
     bLead: '33333333-3333-4333-8333-333333333333',
+    bTask: '44444444-4444-4444-8444-444444444444',
   };
 
-  it('a client reads only its own lead, message, health and notification rows', async () => {
+  it('a client reads only its own lead, message, task, health and notification rows', async () => {
     world = await seedWorld();
     await withSystem(world.a.projectId, (tx) =>
       emitChange(tx, 'lead', world.a.projectId, ids.aLead),
@@ -59,6 +60,9 @@ describe('change feed isolation', () => {
     await withSystem(world.b.projectId, (tx) =>
       emitChange(tx, 'lead', world.b.projectId, ids.bLead),
     );
+    await withSystem(world.b.projectId, (tx) =>
+      emitChange(tx, 'task', world.b.projectId, ids.bTask),
+    );
 
     const seen = await withTenant({ userId: world.clientA, role: 'client' }, (tx) =>
       tx.execute<{ kind: string; project_id: string; ref_id: string }>(
@@ -67,8 +71,9 @@ describe('change feed isolation', () => {
     );
     const refs = seen.rows.map((row) => row.ref_id);
     expect(refs).toContain(ids.aLead);
-    expect(refs).not.toContain(ids.aTask);
+    expect(refs).toContain(ids.aTask);
     expect(refs).not.toContain(ids.bLead);
+    expect(refs).not.toContain(ids.bTask);
     expect(seen.rows.every((row) => row.project_id === world.a.projectId)).toBe(true);
   });
 

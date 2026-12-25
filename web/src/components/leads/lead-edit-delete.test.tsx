@@ -71,11 +71,11 @@ beforeEach(() => {
 });
 
 describe('the kebab in the table', () => {
-  const table = (rowActions?: Parameters<typeof LeadsTable>[0]['rowActions'], staff = true) =>
+  const table = (rowActions?: Parameters<typeof LeadsTable>[0]['rowActions']) =>
     render(
       <LeadsTable
         rows={[lead]}
-        staff={staff}
+        showOwner
         hrefFor={(id) => `?lead=${id}`}
         rowActions={rowActions}
       />,

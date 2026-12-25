@@ -13,10 +13,14 @@ import { useShell } from './shell-context.tsx';
 // The list shows this many clients, then "See 5 more" each time, so an agency with 40 clients keeps a short menu.
 const STEP = 5;
 
-/** Staff only: jump between clients, or back to the agency workspace ("All clients"). */
+/**
+ * Staff jump between clients, or back to the agency workspace ("All clients"). A client user in several projects
+ * switches between those only (R17).
+ */
 export function ProjectSwitcher({ projectId }: { projectId: string | null }) {
   const t = useTranslations('shell.switcher');
   const { me, options } = useShell();
+  const staff = me.role !== 'client';
   const current = options.find((o) => o.id === projectId) ?? null;
   const [shown, setShown] = useState(STEP);
   const remaining = options.length - shown;
@@ -42,20 +46,24 @@ export function ProjectSwitcher({ projectId }: { projectId: string | null }) {
             <Icon name="grid" />
           )}
           <span className="min-w-0 truncate font-label text-role-ink">
-            {current ? <UserText>{current.name}</UserText> : t('agencyWorkspace')}
+            {current ? <UserText>{current.name}</UserText> : t(staff ? 'agencyWorkspace' : 'label')}
           </span>
           <Icon name="down" size="sm" className="flex-none text-role-ink-muted" />
         </button>
       }
     >
       <MenuLabel>{t('label')}</MenuLabel>
-      <MenuItem asChild>
-        <Link href="/clients">
-          <Icon name="grid" size="sm" />
-          {t('allClients')}
-        </Link>
-      </MenuItem>
-      <MenuSeparator />
+      {staff ? (
+        <>
+          <MenuItem asChild>
+            <Link href="/clients">
+              <Icon name="grid" size="sm" />
+              {t('allClients')}
+            </Link>
+          </MenuItem>
+          <MenuSeparator />
+        </>
+      ) : null}
       {options.length === 0 ? (
         <>
           <MenuItem disabled>{t('noClients')}</MenuItem>
@@ -83,7 +91,12 @@ export function ProjectSwitcher({ projectId }: { projectId: string | null }) {
                   color={o.color}
                   src={faviconSrc(o)}
                 />
-                <UserText>{o.name}</UserText>
+                <span className="min-w-0 flex-1">
+                  <UserText>{o.name}</UserText>
+                </span>
+                {o.id === projectId ? (
+                  <Icon name="check" size="sm" className="flex-none text-role-accent" />
+                ) : null}
               </Link>
             </MenuItem>
           ))}
@@ -106,7 +119,7 @@ export function ProjectSwitcher({ projectId }: { projectId: string | null }) {
   );
 }
 
-/** Client users have no switcher: a fixed block with their own client. */
+/** A client user in one project has no switcher: a fixed block with that project. */
 export function ClientBlock() {
   const t = useTranslations('shell.switcher');
   const { options } = useShell();

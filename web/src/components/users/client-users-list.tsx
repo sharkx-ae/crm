@@ -34,7 +34,7 @@ export function ClientUsersList({ projectId, users }: { projectId: string; users
   const change = (u: UserSummary, status: 'active' | 'disabled') => {
     setBusy(true);
     start(async () => {
-      const res = await setUserStatus({ userId: u.id, status });
+      const res = await setUserStatus({ userId: u.id, status, projectId });
       setBusy(false);
       if (!res.ok) return showError(res.error);
       setAsk(null);
@@ -51,7 +51,7 @@ export function ClientUsersList({ projectId, users }: { projectId: string; users
       // Already gone (deleted in another tab) is what was asked for.
       if (!res.ok && res.error.code !== 'NOT_FOUND') return showError(res.error);
       setAsk(null);
-      toast(t('deleted'));
+      toast(t(u.otherProjects > 0 ? 'removed' : 'deleted'));
       router.refresh();
     });
   };
@@ -95,6 +95,8 @@ export function ClientUsersList({ projectId, users }: { projectId: string; users
   );
 
   const deleting = ask?.kind === 'delete';
+  // In another project too: only this one goes, and Disable reaches all of them (R17).
+  const elsewhere = (ask?.user.otherProjects ?? 0) > 0;
   return (
     <>
       {users.length === 0 ? (
@@ -163,7 +165,11 @@ export function ClientUsersList({ projectId, users }: { projectId: string; users
         onOpenChange={(open) => {
           if (!open && !busy) setAsk(null);
         }}
-        title={deleting ? t('deleteTitle') : t('disableTitle', { name: ask?.user.name ?? '' })}
+        title={
+          deleting
+            ? t(elsewhere ? 'removeTitle' : 'deleteTitle')
+            : t('disableTitle', { name: ask?.user.name ?? '' })
+        }
         footer={
           <>
             <Button onClick={() => setAsk(null)} disabled={busy}>
@@ -174,7 +180,7 @@ export function ClientUsersList({ projectId, users }: { projectId: string; users
               loading={busy}
               onClick={() => ask && (deleting ? remove(ask.user) : change(ask.user, 'disabled'))}
             >
-              {t(deleting ? 'deleteAction' : 'disableAction')}
+              {t(deleting ? (elsewhere ? 'removeAction' : 'deleteAction') : 'disableAction')}
             </Button>
           </>
         }
@@ -182,12 +188,14 @@ export function ClientUsersList({ projectId, users }: { projectId: string; users
         {deleting ? (
           <>
             <p>
-              <UserText>{t('deleteBody', { name: ask?.user.name ?? '' })}</UserText>
+              <UserText>
+                {t(elsewhere ? 'removeBody' : 'deleteBody', { name: ask?.user.name ?? '' })}
+              </UserText>
             </p>
-            <p className="text-role-ink-muted">{t('deleteKeeps')}</p>
+            <p className="text-role-ink-muted">{t(elsewhere ? 'removeKeeps' : 'deleteKeeps')}</p>
           </>
         ) : (
-          <p>{t('disableConfirm')}</p>
+          <p>{t(elsewhere ? 'disableConfirmAll' : 'disableConfirm')}</p>
         )}
       </Modal>
     </>

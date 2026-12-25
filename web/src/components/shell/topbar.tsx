@@ -148,7 +148,7 @@ export function Topbar({
   projectId: string | null;
 }) {
   const t = useTranslations('shell.menu');
-  const { me } = useShell();
+  const { me, options } = useShell();
   return (
     <header className="sticky top-0 z-80 flex h-(--top-h) items-center gap-1 border-b border-role-line bg-role-panel ps-2 pe-2 rail:gap-2 rail:ps-6 rail:pe-6">
       <IconButton
@@ -162,7 +162,11 @@ export function Topbar({
         data-tour="topbar.menu"
       />
       <div className="min-w-0 flex-1">
-        {me.role === 'client' ? <ClientBlock /> : <ProjectSwitcher projectId={projectId} />}
+        {me.role === 'client' && options.length < 2 ? (
+          <ClientBlock />
+        ) : (
+          <ProjectSwitcher projectId={projectId} />
+        )}
       </div>
       <ThemeToggle />
       <Bell projectId={projectId} />

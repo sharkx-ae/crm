@@ -110,21 +110,20 @@ describe('export equals the filtered list', () => {
 });
 
 describe('client export', () => {
-  it('has no owner column, the strict client row, and only its own client', async () => {
+  it('has the owner column, the strict client row, and only its own client', async () => {
     const res = await exportOf({}, clientToken);
     expect(res.statusCode, res.body).toBe(200);
-    expectClientSafe(res.body);
-    expect(res.body).not.toContain('Aisha Rahman');
+    expectClientSafe(res.body, { leadWork: true });
     const out = leadExportRows.parse(res.json());
     expect(out.view).toBe('client');
-    for (const row of out.rows) expect(Object.keys(row)).not.toContain('ownerName');
+    for (const row of out.rows) expect(Object.keys(row)).toContain('ownerName');
     const own = await listOf({}, clientToken);
     expect(out.rows).toHaveLength(own.counts.all);
   });
 
-  it('cannot export another client, nor filter by owner', async () => {
+  it('cannot export another client; may filter by owner', async () => {
     expect((await exportOf({}, clientToken, project.prl)).statusCode).toBe(404);
-    expect((await exportOf({ owner: 'unassigned' }, clientToken)).statusCode).toBe(422);
+    expect((await exportOf({ owner: 'unassigned' }, clientToken)).statusCode).toBe(200);
   });
 });
 

@@ -43,9 +43,6 @@ export const DEFAULT_FILTERS: LeadFilters = {
   size: DEFAULT_PAGE_SIZE,
 };
 
-/** A client never sees the owner, so it cannot sort by it. */
-const CLIENT_SORTS = LEAD_SORTS.filter((s) => s !== 'owner');
-
 type Raw = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const TAB_SET = new Set<string>(LEAD_TABS);
@@ -60,9 +57,9 @@ function parseDay(v: string | undefined): string {
 
 /**
  * Reads the address. A value the contract refuses (an unknown tab, a page of 0, a size of 5000) is dropped, never an
- * error page; an old `?limit=` link is ignored; and a client never carries an owner filter.
+ * error page; an old `?limit=` link is ignored.
  */
-export function parseLeadFilters(raw: Raw, o: { client: boolean }): LeadFilters {
+export function parseLeadFilters(raw: Raw): LeadFilters {
   const tabRaw = first(raw.tab);
   const sourceRaw = first(raw.source);
   const ownerRaw = first(raw.owner);
@@ -76,10 +73,9 @@ export function parseLeadFilters(raw: Raw, o: { client: boolean }): LeadFilters 
     tab: tabRaw && TAB_SET.has(tabRaw) ? (tabRaw as LeadTab) : DEFAULT_FILTERS.tab,
     q: q ?? '',
     source: sourceRaw && SOURCE_SET.has(sourceRaw) ? sourceRaw : '',
-    owner:
-      o.client || !ownerRaw ? '' : ownerRaw === 'unassigned' || isUuid(ownerRaw) ? ownerRaw : '',
+    owner: ownerRaw && (ownerRaw === 'unassigned' || isUuid(ownerRaw)) ? ownerRaw : '',
     ...days,
-    ...parseSort(raw.sort, raw.dir, o.client ? CLIENT_SORTS : LEAD_SORTS),
+    ...parseSort(raw.sort, raw.dir, LEAD_SORTS),
     page: parsePage(raw.page),
     size: parsePageSize(raw.size),
   };

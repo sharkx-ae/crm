@@ -1,16 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rawClient } from '../../../tests/helpers/db.ts';
 import { seedUser } from '../../../tests/helpers/http.ts';
 import type { IngestLeadInput } from '../../contracts/functions.ts';
 import { getPool } from '../../db/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
-import { users } from '../auth/schema.ts';
 import { integrations } from '../integrations/hub/schema.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
 import { projects } from '../projects/schema.ts';
-import { nextManager } from './assign.ts';
 import { ingestLead } from './ingest.ts';
 import { leadForms } from './schema.ts';
 
@@ -288,14 +285,14 @@ describe('ingestLead: mapping, test leads, side effects', () => {
 
   it('a new lead writes the created event, one audit row, a change-feed row, the first stage and an owner', async () => {
     const p = await newProject();
-    await seedUser({ role: 'manager' });
+    const only = await seedUser({ role: 'client', projectId: p });
     const r = await ingestLead(base(p, { phone: '+971 50 777 8899' }));
     const lead = await one<{ stage: string; owner_id: string | null }>(
       'select s.name stage, l.owner_id from leads l join pipeline_stages s on s.id = l.stage_id where l.id = $1',
       [r.leadId],
     );
     expect(lead.stage).toBe('New');
-    expect(lead.owner_id).not.toBeNull();
+    expect(lead.owner_id).toBe(only.id);
     expect(
       await count(
         "select count(*) n from audit_log where entity_id = $1 and action = 'lead.created'",
@@ -334,166 +331,53 @@ describe('ingestLead: mapping, test leads, side effects', () => {
   });
 });
 
-describe('round-robin', () => {
-  it('assigns in turn through the active managers, skips disabled ones, never a client user', async () => {
-    const p = await newProject();
-    const disabled = await seedUser({ role: 'manager', status: 'disabled' });
-    await seedUser({ role: 'manager' });
-    await seedUser({ role: 'manager' });
-    const client = await seedUser({ role: 'client', projectId: p });
-
-    const active = (
-      await db.query<{ id: string }>(
-        "select id from users where role = 'manager' and status = 'active' order by created_at, id",
-      )
-    ).rows.map((r) => r.id);
-    const n = active.length;
-    expect(n).toBeGreaterThanOrEqual(2);
-
-    const owners: string[] = [];
-    for (let i = 0; i < n * 2; i++) {
-      const r = await ingestLead(base(p, { phone: `+97150${String(1000000 + i)}` }));
-      owners.push(
-        (await one<{ owner_id: string }>('select owner_id from leads where id = $1', [r.leadId]))
-          .owner_id,
-      );
-    }
-    // Every active manager gets exactly two of 2n leads, in the same order both rounds.
-    expect(new Set(owners).size).toBe(n);
-    expect(owners.slice(0, n)).toEqual(owners.slice(n));
-    expect(owners).not.toContain(disabled.id);
-    expect(owners).not.toContain(client.id);
-    for (const id of active) expect(owners.filter((o) => o === id)).toHaveLength(2);
-    // Two leads for every active manager already in the database. The full suite creates
-    // well over a hundred, which does not fit in the default 20s.
-  }, 90_000);
-
-  it('no active manager → unassigned (inside a rolled-back transaction, other files keep their managers)', async () => {
-    const p = await newProject();
-    await seedUser({ role: 'manager' });
-    const rollback = new Error('rollback');
-    let picked: string | null | undefined;
-    await expect(
-      withSystem(p, async (tx) => {
-        await tx.update(users).set({ status: 'disabled' }).where(eq(users.role, 'manager'));
-        picked = await nextManager(tx, p);
-        throw rollback;
-      }),
-    ).rejects.toBe(rollback);
-    expect(picked).toBeNull();
-    expect(
-      await count("select count(*) n from users where role = 'manager' and status = 'active'", []),
-    ).toBeGreaterThan(0);
-  });
-
-  it('off leaves the owner empty and does not move the cursor', async () => {
-    const p = await newProject();
-    await seedUser({ role: 'manager' });
-    await db.query('update projects set round_robin = false where id = $1', [p]);
-    const before = await one<{ assign_cursor: string | null }>(
-      'select assign_cursor from projects where id = $1',
-      [p],
-    );
-    const created = await ingestLead(base(p, { phone: '+971501220001' }));
+describe('who owns a new lead (R16)', () => {
+  const ownerOfNew = async (p: string, over: Partial<IngestLeadInput> = {}) => {
+    const phone = `+97150${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
+    const r = await ingestLead(base(p, { phone, ...over }));
     const lead = await one<{ owner_id: string | null }>(
       'select owner_id from leads where id = $1',
-      [created.leadId],
+      [r.leadId],
     );
-    const after = await one<{ assign_cursor: string | null }>(
-      'select assign_cursor from projects where id = $1',
-      [p],
-    );
-    expect(lead.owner_id).toBeNull();
-    expect(after.assign_cursor).toBe(before.assign_cursor);
-  });
+    return { leadId: r.leadId, owner: lead.owner_id };
+  };
 
-  it('turning the switch back on continues from the stored cursor', async () => {
+  it("the client's only active user gets it, with an event that says why; managers never do", async () => {
     const p = await newProject();
     await seedUser({ role: 'manager' });
-    await seedUser({ role: 'manager' });
-    const active = (
-      await db.query<{ id: string }>(
-        "select id from users where role = 'manager' and status = 'active' order by created_at, id",
-      )
-    ).rows.map((r) => r.id);
-    expect(active.length).toBeGreaterThanOrEqual(2);
+    const only = await seedUser({ role: 'client', projectId: p });
+    // Neither of these can work on a lead yet, so the client still has one user.
+    await seedUser({ role: 'client', projectId: p, status: 'invited' });
+    await seedUser({ role: 'client', projectId: p, status: 'disabled' });
+    const { leadId, owner } = await ownerOfNew(p);
+    expect(owner).toBe(only.id);
+    expect(
+      await one("select data from lead_events where lead_id = $1 and kind = 'assigned'", [leadId]),
+    ).toEqual({ data: { ownerId: only.id, via: 'only_user' } });
+  });
 
-    const first = await ingestLead(base(p, { phone: '+971501220011' }));
-    const owner1 = (
-      await one<{ owner_id: string }>('select owner_id from leads where id = $1', [first.leadId])
-    ).owner_id;
-    const cursor = (
-      await one<{ assign_cursor: string }>('select assign_cursor from projects where id = $1', [p])
-    ).assign_cursor;
-    expect(cursor).toBe(owner1);
+  it('several active users, or none: it starts unassigned', async () => {
+    const p = await newProject();
+    expect((await ownerOfNew(p)).owner).toBeNull();
+    await seedUser({ role: 'client', projectId: p });
+    await seedUser({ role: 'client', projectId: p });
+    expect((await ownerOfNew(p)).owner).toBeNull();
+  });
 
+  it("another client's user is never counted", async () => {
+    const [p, other] = [await newProject(), await newProject()];
+    const mine = await seedUser({ role: 'client', projectId: p });
+    await seedUser({ role: 'client', projectId: other });
+    expect((await ownerOfNew(p)).owner).toBe(mine.id);
+  });
+
+  it('the switch off, or a test lead: unassigned even with one user', async () => {
+    const p = await newProject();
+    const only = await seedUser({ role: 'client', projectId: p });
+    expect((await ownerOfNew(p, { isTest: true })).owner).toBeNull();
     await db.query('update projects set round_robin = false where id = $1', [p]);
-    const paused = await ingestLead(base(p, { phone: '+971501220012' }));
-    expect(
-      (
-        await one<{ owner_id: string | null }>('select owner_id from leads where id = $1', [
-          paused.leadId,
-        ])
-      ).owner_id,
-    ).toBeNull();
-    expect(
-      (
-        await one<{ assign_cursor: string }>('select assign_cursor from projects where id = $1', [
-          p,
-        ])
-      ).assign_cursor,
-    ).toBe(cursor);
-
+    expect((await ownerOfNew(p)).owner).toBeNull();
     await db.query('update projects set round_robin = true where id = $1', [p]);
-    const resumed = await ingestLead(base(p, { phone: '+971501220013' }));
-    const owner3 = (
-      await one<{ owner_id: string }>('select owner_id from leads where id = $1', [resumed.leadId])
-    ).owner_id;
-    const at = active.indexOf(owner1);
-    expect(owner3).toBe(active[(at + 1) % active.length]);
-    expect(
-      (
-        await one<{ assign_cursor: string }>('select assign_cursor from projects where id = $1', [
-          p,
-        ])
-      ).assign_cursor,
-    ).toBe(owner3);
-  });
-
-  it('a disabled cursor continues with the next active manager, never the disabled one', async () => {
-    const p = await newProject();
-    await seedUser({ role: 'manager' });
-    await seedUser({ role: 'manager' });
-    await seedUser({ role: 'manager' });
-    const active = (
-      await db.query<{ id: string }>(
-        "select id from users where role = 'manager' and status = 'active' order by created_at, id",
-      )
-    ).rows.map((r) => r.id);
-    expect(active.length).toBeGreaterThanOrEqual(3);
-    const cursor = active[1] as string;
-    const expected = active[2] as string;
-    await db.query('update projects set assign_cursor = $2 where id = $1', [p, cursor]);
-    const phone = `+97150${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
-    try {
-      await db.query("update users set status = 'disabled' where id = $1", [cursor]);
-      const created = await ingestLead(base(p, { phone }));
-      const owner = (
-        await one<{ owner_id: string }>('select owner_id from leads where id = $1', [
-          created.leadId,
-        ])
-      ).owner_id;
-      expect(owner).toBe(expected);
-      expect(owner).not.toBe(cursor);
-      expect(
-        (
-          await one<{ assign_cursor: string }>('select assign_cursor from projects where id = $1', [
-            p,
-          ])
-        ).assign_cursor,
-      ).toBe(expected);
-    } finally {
-      await db.query("update users set status = 'active' where id = $1", [cursor]);
-    }
+    expect((await ownerOfNew(p)).owner).toBe(only.id);
   });
 });

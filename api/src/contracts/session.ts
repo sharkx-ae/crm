@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { locale, type Role, role, sessionStage } from './common.ts';
 
 // CONTRACTS §1. Roles do not nest. Staff (super_admin, manager) see every project; a client only its own.
-// Invariant (not typed): staff projectIds = [], client projectIds = [its project].
+// Invariant (not typed): staff projectIds = [], client projectIds = its projects, the first one joined first (R17).
 export const session = z.object({
   userId: z.uuid(),
   role,
@@ -26,13 +26,14 @@ export const actionRoles = {
   'contact.read': STAFF,
   'contact.delete': STAFF,
   'lead.update': STAFF,
-  'lead.assign': STAFF,
+  // R16: a client's own users own its leads and tasks, so they assign them too (their own project only).
+  'lead.assign': ALL,
   'lead.delete': STAFF,
   'chat.note': STAFF,
   // R8: reply to a customer on WhatsApp (one message, inside the 24 h window). Staff and the client's own users, for
   // their own project only (`can()` checks the project for the client role).
   'whatsapp.send': ALL,
-  'task.manage': STAFF,
+  'task.manage': ALL,
   'pipeline.manage': STAFF,
   'automation.manage': STAFF,
   'conversion.manage': STAFF,

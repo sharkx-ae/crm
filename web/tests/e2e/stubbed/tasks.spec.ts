@@ -57,9 +57,22 @@ test('staff: task from a lead, in the Tasks list, marked done', async ({ page })
   await expect(page.getByText('Call Sara about the consultation')).toBeVisible();
 });
 
-test('a client user has no Tasks: no nav item and the page is not found', async ({ page }) => {
+test('a client user has Tasks: creates one for its only user and marks it done (R16)', async ({
+  page,
+}) => {
   await signIn(page, 'client@example.test');
-  await expect(page.getByRole('link', { name: 'Tasks', exact: true })).toHaveCount(0);
-  await page.goto(`/p/${lumiere}/tasks`);
-  await expect(page.getByRole('heading', { name: 'We could not find that page' })).toBeVisible();
+  await page.goto(`/p/${lumiere}/overview`);
+  await page.getByRole('link', { name: 'Tasks', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await page.getByRole('button', { name: 'New task' }).click();
+  const form = page.getByRole('dialog', { name: 'New task' });
+  await form.getByLabel('Task').fill('Send the price list');
+  // The project has one active user, so the form starts with them.
+  await expect(form.getByRole('combobox', { name: 'Assignee' })).toContainText('Rami Haddad');
+  await form.getByLabel('Due date').fill('2030-01-01');
+  await form.getByRole('button', { name: 'Create task' }).click();
+  const row = page.getByRole('row').filter({ hasText: 'Send the price list' });
+  await expect(row).toContainText('Rami Haddad');
+  await row.getByRole('button', { name: /Mark done/ }).click();
+  await expect(page.getByText('Send the price list')).toHaveCount(0);
 });

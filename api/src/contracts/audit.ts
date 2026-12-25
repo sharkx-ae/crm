@@ -15,6 +15,8 @@ export const knownAuditActions = [
   'user.invite_accepted',
   'user.status_changed',
   'user.deleted',
+  // R17: removed from one client project; the account stays because they are in another.
+  'user.removed_from_project',
   'user.locale_changed',
   'project.created',
   'project.updated',

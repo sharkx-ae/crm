@@ -3,17 +3,28 @@ import { email, leadStatus } from '../../contracts/common.ts';
 import type { ContactRow, ContactsPage, ContactsQuery } from '../../contracts/contacts.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
-import { withTenant } from '../../lib/tenant/index.ts';
+import { type Tx, withTenant } from '../../lib/tenant/index.ts';
 import { assertCan } from '../leads/access.ts';
 import { likePattern, phoneDigits } from '../leads/filters.ts';
 import { phoneDisplay } from '../leads/projection.ts';
 import { leads } from '../leads/schema.ts';
+import { projects } from '../projects/schema.ts';
 import { waConversations } from '../whatsapp/schema.ts';
+import { companyDomain } from './company.ts';
 import { contacts } from './schema.ts';
 
 // GET /contacts (F4b S8). Staff only. Counts, latest status and last activity are over non-test leads, so a
-// person who only exists as a test lead is not in the list. Newest activity first. The api applies the page (`limit` rows
+// person who only exists as a test lead is not in the list. For a B2B client one row is one company (R16, company.ts). Newest activity first. The api applies the page (`limit` rows
 // from `(page - 1) * limit`); `total` is the whole filtered set.
+
+/** Whether Contacts groups this client's people by company. */
+export async function isB2b(tx: Tx, projectId: string): Promise<boolean> {
+  const [project] = await tx
+    .select({ businessType: projects.businessType })
+    .from(projects)
+    .where(eq(projects.id, projectId));
+  return project?.businessType === 'b2b';
+}
 
 /** A stored address the contract would refuse must not fail the whole page. */
 function safeEmail(raw: string | null): string | null {
@@ -35,25 +46,6 @@ function searchSql(q: string | undefined) {
     ilike(contacts.email, likePattern(text)),
     digits ? like(contacts.phoneE164, `%${digits}%`) : undefined,
   );
-}
-
-/** The requested column and direction, then newest activity first, then id (a stable order for paging). */
-function contactOrder(
-  q: ContactsQuery,
-  c: {
-    lastActivity: SQL<Date>;
-    stats: { leadCount: SQL.Aliased<number>; latestStatus: SQL.Aliased<string> };
-  },
-) {
-  const columns = {
-    contact: sql`lower(coalesce(${contacts.name}, ${contacts.phoneE164}, ''))`,
-    email: sql`lower(coalesce(${contacts.email}, ''))`,
-    leads: c.stats.leadCount,
-    status: c.stats.latestStatus,
-    activity: c.lastActivity,
-  };
-  const by = q.sort ? (q.dir === 'asc' ? asc : desc)(columns[q.sort]) : undefined;
-  return [...(by ? [by] : []), desc(c.lastActivity), desc(contacts.id)];
 }
 
 export async function listContacts(
@@ -92,39 +84,86 @@ export async function listContacts(
       .as('contact_chats');
 
     // greatest ignores nulls on Postgres 18; coalesce covers a null message time either way.
-    const lastActivity = sql<Date>`coalesce(greatest(${stats.lastLeadAt}, ${chats.lastMessageAt}), ${stats.lastLeadAt})`;
-    const where = and(
-      eq(contacts.projectId, q.projectId),
-      searchSql(q.q),
-      q.status ? sql`${stats.latestStatus} = ${q.status}` : undefined,
-    );
-
-    const records = await tx
+    const b2b = await isB2b(tx, q.projectId);
+    const search = searchSql(q.q);
+    const people = tx
       .select({
-        id: contacts.id,
-        name: contacts.name,
-        phoneE164: contacts.phoneE164,
-        email: contacts.email,
-        leadCount: stats.leadCount,
-        latestStatus: stats.latestStatus,
-        lastActivityAt: lastActivity,
-        total: sql<number>`count(*) over()::int`.mapWith(Number),
+        id: sql<string>`${contacts.id}`.as('person_id'),
+        name: sql<string | null>`${contacts.name}`.as('person_name'),
+        phoneE164: sql<string | null>`${contacts.phoneE164}`.as('person_phone'),
+        email: sql<string | null>`${contacts.email}`.as('person_email'),
+        domain: companyDomain(b2b).as('company_domain'),
+        // A company is found when any of its people match, and then shows all of them.
+        found: sql<boolean>`coalesce(${b2b && search ? search : sql`true`}, false)`.as('found'),
+        leadCount: sql<number>`${stats.leadCount}`.as('person_leads'),
+        latestStatus: sql<string>`${stats.latestStatus}`.as('person_status'),
+        lastLeadAt: sql<Date>`${stats.lastLeadAt}`.as('person_last_lead'),
+        lastActivityAt:
+          sql<Date>`coalesce(greatest(${stats.lastLeadAt}, ${chats.lastMessageAt}), ${stats.lastLeadAt})`.as(
+            'person_activity',
+          ),
       })
       .from(contacts)
       .innerJoin(stats, eq(stats.contactId, contacts.id))
       .leftJoin(chats, eq(chats.contactId, contacts.id))
-      .where(where)
-      .orderBy(...contactOrder(q, { lastActivity, stats }))
+      .where(and(eq(contacts.projectId, q.projectId), b2b ? undefined : search))
+      .as('people');
+
+    // One row per company, or per person when there is no company (always, for a B2C client). The person shown for a
+    // company is the one active last.
+    const newest = <T>(column: SQL.Aliased<T>) =>
+      sql<T>`(array_agg(${column} order by ${people.lastActivityAt} desc, ${people.id} desc))[1]`;
+    const count = sql<number>`count(*)::int`;
+    const leadCount = sql<number>`sum(${people.leadCount})::int`;
+    const latestStatus = sql<string>`(array_agg(${people.latestStatus} order by ${people.lastLeadAt} desc, ${people.id} desc))[1]`;
+    const lastActivity = sql<Date>`max(${people.lastActivityAt})`;
+    const id = newest(people.id);
+    const company = sql`case when count(*) > 1 then ${people.domain} end`;
+    const columns = {
+      contact: sql`lower(coalesce(${company}, ${newest(people.name)}, ${newest(people.phoneE164)}, ''))`,
+      email: sql`lower(coalesce(${company}, ${newest(people.email)}, ''))`,
+      leads: leadCount,
+      status: latestStatus,
+      activity: lastActivity,
+    };
+    // The requested column and direction, then newest activity first, then id (a stable order for paging).
+    const by = q.sort ? [(q.dir === 'asc' ? asc : desc)(columns[q.sort])] : [];
+
+    const groups = [people.domain, sql`case when ${people.domain} is null then ${people.id} end`];
+    const having = and(
+      sql`bool_or(${people.found})`,
+      q.status ? sql`${latestStatus} = ${q.status}` : undefined,
+    );
+
+    const records = await tx
+      .select({
+        id,
+        name: newest(people.name),
+        phoneE164: newest(people.phoneE164),
+        email: newest(people.email),
+        domain: people.domain,
+        people: count,
+        leadCount,
+        latestStatus,
+        lastActivityAt: lastActivity,
+        total: sql<number>`count(*) over()::int`.mapWith(Number),
+      })
+      .from(people)
+      .groupBy(...groups)
+      .having(having)
+      .orderBy(...by, desc(lastActivity), desc(id))
       .limit(q.limit)
       .offset((q.page - 1) * q.limit);
 
     let total = records[0]?.total ?? 0;
     if (records.length === 0 && q.page > 1) {
-      const [counted] = await tx
-        .select({ total: sql<number>`count(*)::int` })
-        .from(contacts)
-        .innerJoin(stats, eq(stats.contactId, contacts.id))
-        .where(where);
+      const matched = tx
+        .select({ one: sql<number>`1`.as('one') })
+        .from(people)
+        .groupBy(...groups)
+        .having(having)
+        .as('matched');
+      const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(matched);
       total = counted?.total ?? 0;
     }
 
@@ -140,6 +179,7 @@ export async function listContacts(
         leadCount: row.leadCount,
         latestStatus: status.data,
         lastActivityAt: stamp(row.lastActivityAt),
+        company: row.domain && row.people > 1 ? { domain: row.domain, people: row.people } : null,
       };
     });
 

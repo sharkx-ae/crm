@@ -2,12 +2,11 @@ import { and, desc, lt, or, sql } from 'drizzle-orm';
 import type { LeadExportRequest, LeadExportRows } from '../../contracts/leads.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
-import { withTenant } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/index.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
-import { assertCan } from './access.ts';
+import { assertCan, withProject } from './access.ts';
 import { leadFilterSql, tabSql } from './filters.ts';
 import {
   leadContactJoin,
@@ -19,7 +18,7 @@ import { leads } from './schema.ts';
 
 // POST /leads/export (F4b S4): the list's filter and tab, newest first, with optional keyset chunking (F15g-17).
 // The same `leadFilterSql` as the list, so the export is the filtered list's rows; test leads never appear;
-// notes and `answers` JSONB are never exported; a client gets its own client and no owner column (projectLeadExport).
+// notes and `answers` JSONB are never exported; a client user gets its own client only (projectLeadExport).
 
 export const EXPORT_MAX_ROWS = 10_000;
 
@@ -31,10 +30,10 @@ export async function exportLeads(
   body: LeadExportRequest,
 ): Promise<LeadExportRows> {
   assertCan(session, 'lead.export', body.projectId);
-  const filter = leadFilterSql(session, body);
+  const filter = leadFilterSql(body);
   const baseWhere = and(filter, tabSql(body.tab));
 
-  return withTenant(session, async (tx) => {
+  return withProject(session, body.projectId, async (tx) => {
     if (body.limit !== undefined) {
       // Chunked keyset mode: on the first chunk, verify the total does not exceed EXPORT_MAX_ROWS before streaming.
       if (!body.cursor) {
@@ -76,8 +75,7 @@ export async function exportLeads(
       const hasMore = records.length > body.limit;
       const page = hasMore ? records.slice(0, body.limit) : records;
       const last = page[page.length - 1];
-      const nextCursor =
-        hasMore && last ? { createdAt: last.createdAtIso, id: last.id } : null;
+      const nextCursor = hasMore && last ? { createdAt: last.createdAtIso, id: last.id } : null;
 
       const out = projectLeadExport(session, page);
       // One audit row per export initiation (first chunk only). Continuations must still write a row so

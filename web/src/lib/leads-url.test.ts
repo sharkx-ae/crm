@@ -8,46 +8,45 @@ import {
 } from './leads-url.ts';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
-const staff = { client: false };
 const at = (over: Partial<LeadFilters>): LeadFilters => ({ ...DEFAULT_FILTERS, ...over });
 
 describe('parseLeadFilters', () => {
   it('reads every filter, and defaults when the address is empty', () => {
-    expect(parseLeadFilters({}, staff)).toEqual(DEFAULT_FILTERS);
+    expect(parseLeadFilters({})).toEqual(DEFAULT_FILTERS);
     expect(
-      parseLeadFilters(
-        { tab: 'mql', q: ' sara ', source: 'meta', owner: OWNER, page: '3', size: '50' },
-        staff,
-      ),
+      parseLeadFilters({
+        tab: 'mql',
+        q: ' sara ',
+        source: 'meta',
+        owner: OWNER,
+        page: '3',
+        size: '50',
+      }),
     ).toEqual(at({ tab: 'mql', q: 'sara', source: 'meta', owner: OWNER, page: 3, size: 50 }));
-    expect(parseLeadFilters({ owner: 'unassigned' }, staff).owner).toBe('unassigned');
+    expect(parseLeadFilters({ owner: 'unassigned' }).owner).toBe('unassigned');
   });
 
   it('drops values the contract refuses instead of failing', () => {
     expect(
-      parseLeadFilters(
-        { tab: 'won', source: 'fax', owner: 'everyone', page: '0', size: '5000' },
-        staff,
-      ),
+      parseLeadFilters({ tab: 'won', source: 'fax', owner: 'everyone', page: '0', size: '5000' }),
     ).toEqual(DEFAULT_FILTERS);
     for (const page of ['0', '-2', '1.5', 'abc', '', '1e3']) {
-      expect(parseLeadFilters({ page }, staff).page, page).toBe(1);
+      expect(parseLeadFilters({ page }).page, page).toBe(1);
     }
     for (const size of ['5', '40', '200', 'abc', '']) {
-      expect(parseLeadFilters({ size }, staff).size, size).toBe(20);
+      expect(parseLeadFilters({ size }).size, size).toBe(20);
     }
   });
 
   it('ignores an old ?limit= link', () => {
-    expect(parseLeadFilters({ limit: '60' }, staff)).toEqual(DEFAULT_FILTERS);
-    expect(parseLeadFilters({ limit: '50', size: '10' }, staff).size).toBe(10);
+    expect(parseLeadFilters({ limit: '60' })).toEqual(DEFAULT_FILTERS);
+    expect(parseLeadFilters({ limit: '50', size: '10' }).size).toBe(10);
   });
 
   it('takes the first of a repeated parameter and never lets a client filter by owner', () => {
-    expect(parseLeadFilters({ tab: ['sql', 'mql'] }, staff).tab).toBe('sql');
-    expect(parseLeadFilters({ page: ['4', '2'] }, staff).page).toBe(4);
-    expect(parseLeadFilters({ owner: OWNER }, { client: true }).owner).toBe('');
-    expect(parseLeadFilters({ owner: 'unassigned' }, { client: true }).owner).toBe('');
+    expect(parseLeadFilters({ tab: ['sql', 'mql'] }).tab).toBe('sql');
+    expect(parseLeadFilters({ page: ['4', '2'] }).page).toBe(4);
+    expect(parseLeadFilters({ owner: OWNER }).owner).toBe(OWNER);
   });
 });
 
@@ -131,13 +130,12 @@ describe('leadsApiParams', () => {
 
 describe('sorting in the address', () => {
   it('reads a known column, drops an unknown one, and a client cannot sort by owner', () => {
-    expect(parseLeadFilters({ sort: 'source', dir: 'desc' }, staff)).toMatchObject({
+    expect(parseLeadFilters({ sort: 'source', dir: 'desc' })).toMatchObject({
       sort: 'source',
       dir: 'desc',
     });
-    expect(parseLeadFilters({ sort: 'owner', dir: 'asc' }, staff).sort).toBe('owner');
-    expect(parseLeadFilters({ sort: 'owner', dir: 'asc' }, { client: true }).sort).toBe('');
-    expect(parseLeadFilters({ sort: 'nope' }, staff).sort).toBe('');
+    expect(parseLeadFilters({ sort: 'owner', dir: 'asc' }).sort).toBe('owner');
+    expect(parseLeadFilters({ sort: 'nope' }).sort).toBe('');
   });
 
   it('a new sort goes back to page 1 and reaches the api', () => {
@@ -151,13 +149,11 @@ describe('sorting in the address', () => {
 
 describe('the day filter in the address', () => {
   it('reads a day range, one day (from = to) included, and a client may use it too', () => {
-    expect(parseLeadFilters({ from: '2026-11-13', to: '2026-11-13' }, staff)).toMatchObject({
+    expect(parseLeadFilters({ from: '2026-11-13', to: '2026-11-13' })).toMatchObject({
       from: '2026-11-13',
       to: '2026-11-13',
     });
-    expect(
-      parseLeadFilters({ from: '2026-11-01', to: '2026-11-13' }, { client: true }),
-    ).toMatchObject({
+    expect(parseLeadFilters({ from: '2026-11-01', to: '2026-11-13' })).toMatchObject({
       from: '2026-11-01',
       to: '2026-11-13',
     });
@@ -173,7 +169,7 @@ describe('the day filter in the address', () => {
       { from: 'today', to: 'today' },
       { from: '13-11-2026', to: '13-11-2026' },
     ]) {
-      expect(parseLeadFilters(raw, staff), JSON.stringify(raw)).toMatchObject(none);
+      expect(parseLeadFilters(raw), JSON.stringify(raw)).toMatchObject(none);
     }
   });
 

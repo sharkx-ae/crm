@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray } from 'drizzle-orm';
+import { and, eq, gte } from 'drizzle-orm';
 import { getWorkerEnv } from '../../lib/env.ts';
 import { reportError } from '../../lib/errors/index.ts';
 import { appLink } from '../../lib/links.ts';
@@ -12,8 +12,6 @@ import { tasks } from './schema.ts';
 // `task.reminder` (CONTRACTS §5): one delayed job per task, due at `due_at`. A job is never trusted to still be
 // wanted: when it runs it re-reads the task, so an edited due date, a done task or a lost assignee make a stale job a
 // no-op even if cancelling it failed. Nothing here logs or alerts with a task title.
-
-const STAFF = ['manager', 'super_admin'] as const;
 
 /** Queues the reminder for `dueAt`. Runs after the task's transaction commits; a queue failure is alerted, not thrown. */
 export async function scheduleReminder(
@@ -99,13 +97,7 @@ export async function processReminder(
     const [assignee] = await tx
       .select({ id: users.id, email: users.email, locale: users.locale })
       .from(users)
-      .where(
-        and(
-          eq(users.id, task.assigneeId),
-          eq(users.status, 'active'),
-          inArray(users.role, [...STAFF]),
-        ),
-      );
+      .where(and(eq(users.id, task.assigneeId), eq(users.status, 'active')));
     if (!assignee) return { outcome: 'unassigned' as const };
 
     const [already] = await tx

@@ -82,6 +82,7 @@ export const NAV: Record<Role, RoleNav> = {
           item('overview', 'dashboard'),
           item('leads', 'userplus'),
           item('inbox', 'chat', 'navClient.inbox'),
+          item('tasks', 'tasks'),
           item('reports', 'chart'),
           item('integrations', 'plug', 'navClient.integrations'),
         ],

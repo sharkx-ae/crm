@@ -12,7 +12,7 @@ import { SortTh, Table, Td } from '../ui/table.tsx';
 
 /**
  * The contacts table (mockup `sx-table`): name and phone, email, how many leads, the newest lead's status, and
- * when something last happened. The first cell is a real link to the profile drawer.
+ * when something last happened. For a B2B client a row can be a company: its domain and how many people (R16). The first cell is a real link to the profile drawer.
  */
 export function ContactsTable({
   rows,
@@ -55,7 +55,7 @@ export function ContactsTable({
       <tbody>
         {rows.map((row) => {
           const href = hrefFor(row.id);
-          const name = row.name ?? row.phoneDisplay ?? t('unnamed');
+          const name = row.company?.domain ?? row.name ?? row.phoneDisplay ?? t('unnamed');
           return (
             <ClickRow key={row.id} href={href}>
               <Td>
@@ -68,7 +68,9 @@ export function ContactsTable({
                     title={name}
                     className="block max-w-[32ch] truncate font-heading text-section"
                   >
-                    {row.name ? (
+                    {row.company ? (
+                      <bdi dir="ltr">{row.company.domain}</bdi>
+                    ) : row.name ? (
                       <UserText>{row.name}</UserText>
                     ) : row.phoneDisplay ? (
                       <Phone>{row.phoneDisplay}</Phone>
@@ -76,7 +78,11 @@ export function ContactsTable({
                       name
                     )}
                   </span>
-                  {row.name && row.phoneDisplay ? (
+                  {row.company ? (
+                    <span className="text-label text-role-ink-muted">
+                      {t('people', { n: row.company.people })}
+                    </span>
+                  ) : row.name && row.phoneDisplay ? (
                     <Phone className="text-label text-role-ink-muted">{row.phoneDisplay}</Phone>
                   ) : null}
                 </Link>

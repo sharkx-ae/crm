@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { changeKind, clientChangeKinds } from '../../contracts/common.ts';
+import { changeKind, clientChangeKinds, clientNotificationKinds } from '../../contracts/common.ts';
 import type { EventsResponse } from '../../contracts/http.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withTenant } from '../../lib/tenant/index.ts';
@@ -46,9 +46,8 @@ export async function listEvents(
       limit ${PAGE}
     `);
     const allowed = session.role === 'client' ? new Set<string>(clientChangeKinds) : null;
-    // A task reminder is stored as kind `notification` with the task id as its ref. The bell already
-    // hides task_due from client users. The feed does the same: a client only sees a notification
-    // ref that is one of their own connection, lead, or message bells.
+    // A notification row's ref can belong to someone else's bell (a colleague's task). A client only sees a
+    // notification ref that is one of their own bells, of a kind their bell shows.
     const visibleNotifs = new Set<string>();
     if (session.role === 'client') {
       const refs = page.rows.filter((row) => row.kind === 'notification').map((row) => row.ref_id);
@@ -56,7 +55,10 @@ export async function listEvents(
         const found = await tx.execute<{ ref_id: string }>(sql`
           select distinct ref_id::text as ref_id from notifications
           where user_id = ${session.userId}::uuid
-            and kind in ('connection_issue', 'new_lead', 'new_message')
+            and kind in (${sql.join(
+              clientNotificationKinds.map((k) => sql`${k}`),
+              sql`, `,
+            )})
             and ref_id in (${sql.join(
               refs.map((id) => sql`${id}::uuid`),
               sql`, `,

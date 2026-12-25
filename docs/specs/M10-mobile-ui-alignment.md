@@ -221,6 +221,16 @@ Source marks, source names and status pills come from S4. Keep the two "Needs at
 
 ---
 
+## R16 · Owners and tasks for client users, B2B contacts
+
+Added 25 December 2026, after the rest of this spec. The rules are in [R16](R16-client-owners-and-b2b.md).
+
+- **Fix first:** the client lead row now also has `ownerId` and `ownerName`, the client leads page has `owners`, and the client lead detail has `owners`, `tasks` and `assignees`. The app's strict client shapes must accept them, or the client's Leads screen fails when the api is deployed.
+- Client users see and change a lead's owner, and get the Tasks screen that staff have. Only the client's active users can be chosen.
+- A new task preselects the client's only user; with several it starts unassigned.
+- Contacts (staff): a row with `company` shows the domain and "N people"; the profile lists the people.
+- The `app-changes` branch has its own migration `0027`. Regenerate it after merging `master`.
+
 ## Checked, nothing to do
 
 These web changes from 21 to 25 December were compared with the app and need no work here:

@@ -15,7 +15,7 @@
 |---|---|---|
 | Super admin | SHARKX owner | Seeded in the database, never created in the UI. Can do everything: creates clients, invites managers (the SHARKX team) and client users, agency settings, audit log. Sees all clients |
 | Manager (UI: "Account manager") | SHARKX team member, invited by the super admin | Works on all clients: leads, chats, notes, tasks, assignment, pipeline, automation, qualification settings, connectors, conversion mapping, reports. Invites and disables client users. Cannot create clients, invite managers, change agency settings or read the audit log |
-| Client | Clinic / SME user (one client per user), invited by the super admin or a manager | Signs in to a dashboard for its own client only: analytics, leads (view, mark MQL/SQL/Not qualified + reason, export CSV), WhatsApp chats (reply with text, or one photo, video or document, inside the 24-hour window; no deleting sent messages), connectors (connect, reconnect). Never sees notes, tasks, pipeline, owners, contacts, automation, audit, team, conversion settings or other clients |
+| Client | Clinic / SME user (in one or more client projects, R17), invited by the super admin or a manager | Signs in to a dashboard for its own client only: analytics, leads (view, mark MQL/SQL/Not qualified + reason, export CSV), WhatsApp chats (reply with text, or one photo, video or document, inside the 24-hour window; no deleting sent messages), connectors (connect, reconnect). Owns its client's leads and tasks (R16): assigns leads, creates, edits and finishes tasks. Never sees notes, pipeline, contacts, automation, audit, team, conversion settings or other clients |
 
 - One role per user; no agent role and no client-side sub-roles. Roles do not nest: matrix in CONTRACTS §1.
 - Sign-in (all roles): email + password + emailed code.
@@ -25,9 +25,9 @@
 
 ### F1
 **Foundation and access** · A · SOW: Users and access (12h) · Mockup: Settings → Team and roles (login, code, audit screens new, mockup style)
-- The super admin is seeded in the database (one per environment); there is no sign-up. The super admin invites managers; the super admin and managers invite a client's users (one client per user). No other roles.
+- The super admin is seeded in the database (one per environment); there is no sign-up. The super admin invites managers; the super admin and managers invite a client's users (the same email can be in several client projects, R17). No other roles.
 - Invite by email → single-use set-password link (72 h) → sign in with password + 6-digit emailed code (10 min, 5 tries). Reset by link (1 h).
-- Roles per matrix. A client user reads zero rows from other clients, and none of its own client's staff-only data (notes, tasks, events, automation, conversion settings), via UI, actions, API and polling (isolation suite proves it). Managers and the super admin see all clients.
+- Roles per matrix. A client user reads zero rows from other clients, and none of its own client's staff-only data (notes, events, automation, conversion settings), via UI, actions, API and polling (isolation suite proves it). Managers and the super admin see all clients.
 - Every mutation, sign-in event, integration connect and client mark writes an audit row. Super admin filters by user, action, client, date.
 - The api's `/health` reports DB, queue, each integration, last webhook time. The web `/api/health` only reports web + api reachability.
 - Failed jobs retry with backoff; exhausted jobs send an alert email.
@@ -39,7 +39,7 @@
 - Clients home (super admin and managers): per client new today, unreplied, overdue follow-ups, connection dots; client search; add client (super admin only). Client users skip it and land on their own client's dashboard.
 - Create project (super admin only: name, city, industry, first client user's email) → isolated workspace + default pipeline (New, Contacted, Qualified, Visit booked, Won, Lost); the first client user gets an invite. Cities: Abu Dhabi, Dubai, Morocco.
 - Team (super admin): managers (invite, disable). Per client: client users (super admin and managers), IANA time zone, business hours.
-- Navigation. Super admin and managers, all clients: Clients (super admin also Team, Audit log). Inside a client: Overview, Inbox, Leads, Contacts, Pipeline, Tasks, Reports, Integrations, Settings. Client users: Overview, Leads, WhatsApp, Reports, Connectors.
+- Navigation. Super admin and managers, all clients: Clients (super admin also Team, Audit log). Inside a client: Overview, Inbox, Leads, Contacts, Pipeline, Tasks, Reports, Integrations, Settings. Client users: Overview, Leads, WhatsApp, Tasks, Reports, Connectors.
 
 ### F3
 **WhatsApp tracking** · A · SOW: WhatsApp tracking (18h) · Mockup: WhatsApp inbox; connect flow (steps 2–3 replaced by QR)
@@ -56,10 +56,10 @@
 - Every source calls `ingestLead()`; phones normalised to E.164.
 - Per-form field mapping (name, phone, email, custom → custom field / notes / ignore).
 - Dedupe per client: same phone (else email) merges into the contact's open lead timeline; no open lead → new lead on the same contact.
-- Auto-assign round-robin among active managers (all clients). Client users are never assignable.
+- Owners are the client's own active users, never SHARKX staff (R16). One active user: a new lead is theirs. Several or none: it starts unassigned.
 - Lead visible ≤10 s after arrival with source, campaign, form answers.
-- Leads screen: tabs All/Unreviewed/MQL/SQL/Not qualified; search; source and owner filters; single assign; CSV export of the current filter. Client view: same tabs, search and source filter; no owner filter, assign, stage or timeline.
-- Lead drawer: qualification, details, answers, timeline (client users: qualification, details, answers, campaign only). Contacts list + profile (all leads, chats, notes, status changes): SHARKX only.
+- Leads screen: tabs All/Unreviewed/MQL/SQL/Not qualified; search; source and owner filters; single assign; CSV export of the current filter. Client view: same tabs, search, source and owner filters, assign (R16); no stage or timeline.
+- Lead drawer: qualification, details, answers, timeline (client users: qualification, details, answers, campaign, owner and tasks). For a B2B client, people who share a company email domain are one contact; public mail providers are not grouped (R16). Contacts list + profile (all leads, chats, notes, status changes): SHARKX only.
 - Test leads (`is_test`) are excluded from reports, exports and conversion feedback.
 
 ### F5
@@ -84,7 +84,7 @@
 **Pipeline and tasks** · B · SOW: Pipeline and tasks (12h) · Mockup: none (kanban CSS only), design in mockup style
 - Custom stages per client (add, rename, reorder, delete; deleting moves leads to a chosen stage).
 - Kanban with drag and drop; a stage change writes timeline + audit; stage is independent of the client mark.
-- Tasks: create from a lead (or from the Tasks list), assignee, due date, done; Tasks list per client.
+- Tasks: create from a lead (or from the Tasks list), assignee (one of the client's active users, chosen like a lead's owner, R16), due date, done; Tasks list per client, for staff and the client's users.
 - Reminders at due time via bell + email; overdue tasks feed the agency view (F13).
 - Pipeline stages, kanban and tasks are SHARKX only; client users never see them.
 
@@ -96,12 +96,12 @@
 ### F10
 **Client dashboard** · B · SOW: Client lead link (10h), replaced by client login (change order pending, ARCHITECTURE §10) · Mockup: Settings → Client lead link and the client portal, restyled as the client's own dashboard
 - Client users sign in at the app address (invite → set password → emailed code) and land on their own client: analytics, leads, WhatsApp chats, connectors. The nav shows only those.
-- Invites: the super admin and managers invite, list and disable a client's users (Settings → Client users). One client per user, one role.
-- Leads: KPIs (leads 30 d, MQL rate, SQL rate, waiting for review); tabs Waiting for review/All/MQL/SQL/Not qualified; source filter; expandable row (form answers, campaign, email). No owner, stage, notes or timeline.
+- Invites: the super admin and managers invite, list and disable a client's users (Settings → Client users). One role per user, one or more client projects (R17).
+- Leads: KPIs (leads 30 d, MQL rate, SQL rate, waiting for review); tabs Waiting for review/All/MQL/SQL/Not qualified; source filter; expandable row (form answers, campaign, email); owner and tasks (R16). No stage, notes or timeline.
 - Client marks MQL/SQL/Not qualified; Not qualified requires a reason (list editable by SHARKX in Settings → Lead qualification); a mark can be changed later; MQL/SQL definitions shown.
 - Client exports CSV of its own leads.
 - A mark is one transaction: status, history, audit row (actor = the client user), conversion outbox rows.
-- A client user never reads notes, tasks, owners, stages, contacts, automation, audit, team, conversion settings or other clients: enforced in `can()`, in client-safe API projections and by RLS (ARCHITECTURE §4).
+- A client user never reads notes, stages, contacts, automation, audit, team, conversion settings or other clients: enforced in `can()`, in client-safe API projections and by RLS (ARCHITECTURE §4).
 
 ### F11
 **Conversion feedback** · A · SOW: Conversion feedback (10h) · Mockup: Settings → Conversion feedback
@@ -113,8 +113,8 @@
 
 ### F12
 **Routing and automation** · B · SOW: Routing and automation (5h) · Mockup: none (rule-card CSS only)
-- Auto-assignment (round-robin) configurable per client.
-- Response-time alert: no reply in N min (default 15, set per client in Automation) during business hours → notify the lead's owner (a manager; bell + email).
+- Auto-assignment to the client's only active user, on or off per client (R16; replaces the round-robin among managers).
+- Response-time alert: no reply in N min (default 15, set per client in Automation) during business hours → notify the lead's owner (a client user; bell + email).
 - Simple rules: when (new lead from source, no reply N min, client marks status, unreviewed N h) → then (assign, notify, create task, move stage); enable/disable; run count.
 - Business hours per client drive the timers.
 - As built: a rule has one trigger and one action; rules are staff only (a client never sees Automation).
@@ -197,7 +197,7 @@
   6. Conversion event reaches Meta test events (Google where access exists) ≤60 s; a failure shows its retry state.
   7. Reports and agency view reflect the marks.
   8. Switch to Arabic: RTL renders.
-  9. A client user of A cannot see client B, nor A's notes, tasks or owners; the audit log shows the actions.
+  9. A client user of A cannot see client B, nor A's notes; the audit log shows the actions.
   10. Health endpoint and hub show all states, incl. a broken connection + alert email.
 - Gates: CI green; isolation and security suite pass; no open P1/P2 bugs; seed loaded; restore drill done.
 - UAT exit (D22–28): each integration verified live or logged as blocked with a dated dependency entry; milestone reviews signed (3 working days each); production live; training done.

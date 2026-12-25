@@ -42,6 +42,7 @@
       "invite_accepted": "Accepted an invite",
       "status_changed": "Changed a user's status",
       "deleted": "Deleted a user",
+      "removed_from_project": "Removed a user from a client project",
       "locale_changed": "Changed the language"
     },
     "project": {

@@ -57,6 +57,8 @@ export const CONTACT_SORTS = [
 export const INBOX_TABS = ['unread', 'all', 'recent', 'starred'] as const;
 
 export const PROJECT_CITIES = ['Dubai', 'Abu Dhabi', 'Morocco'] as const;
+// The first one is a new client's default (R16).
+export const BUSINESS_TYPES = ['b2c', 'b2b'] as const;
 
 export const MAPPING_TARGETS = [
   'name',
@@ -89,6 +91,7 @@ export const KNOWN_AUDIT_ACTIONS = [
   'user.invite_accepted',
   'user.status_changed',
   'user.deleted',
+  'user.removed_from_project',
   'user.locale_changed',
   'project.created',
   'project.updated',
@@ -153,11 +156,11 @@ export const actionRoles = {
   'contact.read': STAFF,
   'contact.delete': STAFF,
   'lead.update': STAFF,
-  'lead.assign': STAFF,
+  'lead.assign': ALL,
   'lead.delete': STAFF,
   'chat.note': STAFF,
   'whatsapp.send': ALL,
-  'task.manage': STAFF,
+  'task.manage': ALL,
   'pipeline.manage': STAFF,
   'automation.manage': STAFF,
   'conversion.manage': STAFF,

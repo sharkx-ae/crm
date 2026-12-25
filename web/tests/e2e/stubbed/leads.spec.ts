@@ -227,14 +227,16 @@ test('client: waiting tab first, inline mark, no staff chrome, contacts not foun
   await page.goto(`/p/${lumiere}/leads`);
   await expect(page.locator('#main').getByText(/leads waiting for your review/)).toBeVisible();
   await expect(page.getByRole('tab').first()).toHaveAccessibleName(/Waiting for review/);
-  await expect(page.getByLabel('Owner')).toHaveCount(0);
-  await expect(page.getByRole('columnheader', { name: 'Owner' })).toHaveCount(0);
+  // R16: a client user sees who owns a lead, and can change it.
+  await expect(page.getByRole('columnheader', { name: 'Owner' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Actions for/ })).toHaveCount(0);
   const rail = page.getByRole('navigation', { name: 'Main' });
   // F3c: client WhatsApp (inbox) is READY; Connectors stays from integrations.
   await expect(rail.getByRole('link')).toHaveText([
     'Overview',
     'Leads',
     'WhatsApp',
+    'Tasks',
     'Reports',
     'Connectors',
   ]);
@@ -250,7 +252,9 @@ test('client: waiting tab first, inline mark, no staff chrome, contacts not foun
   await expect(drawer.getByRole('heading', { name: 'Contact' })).toBeVisible();
   await expect(drawer.getByRole('heading', { name: 'Form answers' })).toBeVisible();
   await expect(drawer.getByText('Ramadan consult')).toBeVisible();
-  await expect(drawer.getByRole('heading', { name: 'Owner' })).toHaveCount(0);
+  await expect(drawer.getByRole('heading', { name: 'Owner' })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: 'Tasks' })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: 'Internal notes' })).toHaveCount(0);
   await expect(drawer.getByRole('heading', { name: 'Timeline' })).toHaveCount(0);
 
   await page.goto(`/p/${lumiere}/contacts`);

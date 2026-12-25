@@ -36,7 +36,7 @@ export const ROUTES: Record<
   connections: { roles: STAFF, action: 'agency.read', perProject: false },
   contacts: { roles: STAFF, action: 'contact.read', perProject: true },
   pipeline: { roles: STAFF, action: 'pipeline.manage', perProject: true },
-  tasks: { roles: STAFF, action: 'task.manage', perProject: true },
+  tasks: { roles: ALL, action: 'task.manage', perProject: true },
   settings: { roles: STAFF, action: 'project.update', perProject: true },
 };
 

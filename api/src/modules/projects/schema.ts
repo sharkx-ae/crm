@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   customType,
   integer,
   jsonb,
@@ -10,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { BusinessHoursDay } from '../../contracts/projects.ts';
+import type { BusinessHoursDay, BusinessType } from '../../contracts/projects.ts';
 import { createdAt, pk, updatedAt } from '../../db/schema/columns.ts';
 import { users } from '../auth/schema.ts';
 
@@ -46,7 +47,7 @@ export const projects = pgTable(
       .notNull()
       .default(DEFAULT_BUSINESS_HOURS),
     firstReplyMinutes: integer('first_reply_minutes').notNull().default(15),
-    // F12: off skips nextManager and leaves assign_cursor where it is. On again continues from that cursor.
+    // F12, R16: off keeps new leads unassigned even when the client has one user. Read only while Automation is on.
     roundRobin: boolean('round_robin').notNull().default(true),
     color: text('color'),
     // R5: the client's https origin and its stored icon. List and detail queries never select `favicon`.
@@ -54,11 +55,16 @@ export const projects = pgTable(
     favicon: bytea('favicon'),
     faviconType: text('favicon_type'),
     faviconAt: timestamp('favicon_at', { withTimezone: true }),
-    // Round-robin (F4a S3): the manager who got the last lead. The next lead goes to the active manager after them.
+    // R16: b2b groups Contacts by company email domain; b2c lists one person each. Changeable in Settings.
+    businessType: text('business_type').$type<BusinessType>().notNull().default('b2c'),
+    // Unused since R16 (leads belong to client users, not to managers in turn). Kept: the column is in production.
     assignCursor: uuid('assign_cursor').references(() => users.id, { onDelete: 'set null' }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex('projects_name_lower_idx').on(sql`lower(${t.name})`)],
+  (t) => [
+    uniqueIndex('projects_name_lower_idx').on(sql`lower(${t.name})`),
+    check('projects_business_type_check', sql`${t.businessType} in ('b2b', 'b2c')`),
+  ],
 );
