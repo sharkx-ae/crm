@@ -9,7 +9,7 @@ import { cx } from '../../lib/cx.ts';
 // `onValueChange`. Wrap the content in <TabsPanel value={...}> so each trigger points at a real panel.
 // Activation is manual: arrow keys move focus, Enter, Space or a click activates. A change is a server round trip,
 // so it must not fire on every arrow press, nor twice for one click (mouse-down, then focus) while the URL catches up.
-export type TabsVariant = 'underline' | 'ribbon' | 'cards';
+export type TabsVariant = 'underline' | 'ribbon' | 'cards' | 'segmented';
 const VariantContext = createContext<TabsVariant>('underline');
 
 export function Tabs({
@@ -21,7 +21,7 @@ export function Tabs({
 }: {
   value: string;
   onValueChange: (value: string) => void;
-  /** `underline` for settings and filters; `ribbon` or `cards` for the Leads state tabs (figure, label and colour key). */
+  /** `segmented` for a short set of equal choices in a narrow pane; `underline` for settings and filters; `ribbon` or `cards` for the Leads state tabs (figure, label and colour key). */
   variant?: TabsVariant;
   children: ReactNode;
   className?: string;
@@ -49,6 +49,7 @@ const LIST: Record<TabsVariant, string> = {
   // Separate stat cards: one swipeable row on a phone (no stacked orphan tile), equal grid from 900px.
   cards:
     'flex flex-none gap-3 overflow-x-auto scrollbar-none rail:grid rail:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] rail:overflow-visible',
+  segmented: 'grid auto-cols-fr grid-flow-col gap-1 rounded-field bg-role-hover p-1',
 };
 
 export function TabsList({
@@ -79,6 +80,8 @@ const TRIGGER: Record<TabsVariant, string> = {
     'group -mb-px flex min-w-[96px] shrink-0 grow flex-col border-transparent border-b-[3px] px-4 pt-3.5 pb-3 text-start transition-colors duration-150 hover:bg-role-page data-[state=active]:border-role-accent not-first:border-s not-first:border-s-role-line rail:min-w-[116px] rail:px-6',
   cards:
     'group flex min-w-[148px] flex-1 flex-col gap-1.5 rounded-card border border-role-line border-t-[3px] bg-role-panel px-3.5 pt-3 pb-3.5 text-start shadow-sx transition-[border-color,background-color,box-shadow] duration-150 hover:bg-role-page data-[state=active]:border-role-accent data-[state=active]:shadow-[inset_0_0_0_1px_var(--color-role-accent)] rail:min-w-0 rail:px-4 rail:pt-3.5 rail:pb-4',
+  segmented:
+    'flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-[10px] px-1 font-heading text-label text-role-ink-muted transition-colors duration-150 hover:text-role-ink data-[state=active]:bg-role-raised data-[state=active]:text-role-ink pointer-coarse:h-11',
 };
 
 // A stat card's accent (its top edge and its figure): the status colours of the chips (Blue, Violet, Ember), ink for the neutral ones.

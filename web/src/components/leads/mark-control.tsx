@@ -23,6 +23,12 @@ const ON: Record<LeadStatus, string> = {
   sql: 'bg-yan-violet font-heading text-yan-void',
   not_qualified: 'bg-role-danger font-heading text-role-on-accent',
 };
+const DOT: Record<LeadStatus, string> = {
+  new: 'bg-role-ink-faint',
+  mql: 'bg-yan-blue',
+  sql: 'bg-yan-violet',
+  not_qualified: 'bg-role-danger',
+};
 
 /**
  * The qualification buttons (mockup `segmark`): New (never a target), MQL, SQL, Not qualified. `inline` is the
@@ -35,6 +41,7 @@ export function MarkControl({
   reasons,
   size = 'md',
   inline = false,
+  segmented = false,
   tourAnchor = false,
 }: {
   lead: MarkTarget;
@@ -42,6 +49,8 @@ export function MarkControl({
   reasons?: readonly string[];
   size?: 'md' | 'lg';
   inline?: boolean;
+  /** The chat header's look: soft pills with a colour dot on one track, without New. The chosen one is filled. */
+  segmented?: boolean;
   /** The first waiting lead carries the tour's mark target. */
   tourAnchor?: boolean;
 }) {
@@ -104,15 +113,19 @@ export function MarkControl({
     if (to !== lead.status) void submit(to);
   };
 
-  const buttons: LeadStatus[] = inline
-    ? ['mql', 'sql', 'not_qualified']
-    : ['new', 'mql', 'sql', 'not_qualified'];
+  const buttons: LeadStatus[] =
+    inline || segmented ? ['mql', 'sql', 'not_qualified'] : ['new', 'mql', 'sql', 'not_qualified'];
 
   return (
     <>
       <fieldset
         data-tour={tourAnchor ? 'leads.mark' : undefined}
-        className="m-0 inline-flex min-w-0 max-w-full overflow-hidden rounded-field border border-role-line-strong bg-role-panel p-0"
+        className={cx(
+          'm-0 inline-flex min-w-0 max-w-full rounded-field',
+          segmented
+            ? 'gap-1 border-0 bg-role-hover p-1'
+            : 'overflow-hidden border border-role-line-strong bg-role-panel p-0',
+        )}
       >
         <legend className="sr-only">{t('mark.group')}</legend>
         {buttons.map((s) => {
@@ -128,18 +141,32 @@ export function MarkControl({
               }
               onClick={() => s !== 'new' && choose(s)}
               className={cx(
-                'cursor-pointer whitespace-nowrap px-3 font-label text-label not-first:border-s not-first:border-role-line-strong disabled:cursor-default disabled:opacity-100',
-                size === 'lg' ? 'h-[38px] px-4 text-body' : 'h-[30px]',
+                'cursor-pointer whitespace-nowrap text-label disabled:cursor-default',
                 RING,
-                on
-                  ? ON[s]
+                segmented
+                  ? cx(
+                      'inline-flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 font-heading text-role-ink transition-colors duration-150 rail:px-3 pointer-coarse:h-11',
+                      on ? 'bg-role-raised' : 'hover:bg-role-hover',
+                    )
                   : cx(
-                      'hover:bg-role-hover',
-                      s === 'new' ? 'text-role-ink-muted' : 'text-role-ink',
+                      'px-3 font-label not-first:border-s not-first:border-role-line-strong disabled:opacity-100',
+                      size === 'lg' ? 'h-[38px] px-4 text-body' : 'h-[30px]',
+                      on
+                        ? ON[s]
+                        : cx(
+                            'hover:bg-role-hover',
+                            s === 'new' ? 'text-role-ink-muted' : 'text-role-ink',
+                          ),
                     ),
                 pending && 'opacity-60',
               )}
             >
+              {segmented ? (
+                <span
+                  aria-hidden="true"
+                  className={cx('size-[7px] flex-none rounded-full', DOT[s])}
+                />
+              ) : null}
               {tStatus(s)}
             </button>
           );

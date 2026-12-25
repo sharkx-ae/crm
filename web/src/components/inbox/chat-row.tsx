@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { memo } from 'react';
 import type { InboxChat } from '../../contracts/inbox.ts';
 import { cx } from '../../lib/cx.ts';
+import { personColor } from '../../lib/design/avatar.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
@@ -32,11 +33,14 @@ function previewText(
 export const ChatRow = memo(function ChatRow({
   chat,
   current,
+  via,
   onOpen,
   onToggleStar,
 }: {
   chat: InboxChat;
   current: boolean;
+  /** The name of the number this chat is on; shown while the list mixes numbers. */
+  via?: string | undefined;
   onOpen: (conversationId: string) => void;
   onToggleStar: (conversationId: string, starred: boolean) => void;
 }) {
@@ -59,16 +63,14 @@ export const ChatRow = memo(function ChatRow({
         onClick={() => onOpen(chat.conversationId)}
         className={cx(
           RING,
-          'relative flex w-full cursor-pointer items-start gap-3 border-role-line border-b py-3 ps-4 pe-12 text-start transition-colors duration-150 hover:bg-role-page',
-          current &&
-            'bg-role-hover before:absolute before:inset-y-0 before:start-0 before:w-[3px] before:bg-role-accent',
-          unread && 'font-heading',
+          'flex w-full cursor-pointer items-center gap-3 rounded-field px-3 py-2.5 text-start transition-colors duration-150',
+          current ? 'bg-role-raised' : 'hover:bg-role-hover',
         )}
       >
-        <Avatar name={name} tone={unread ? 'red' : 'ink'} />
-        <div className="min-w-0 flex-1">
+        <Avatar name={name} size="lg" color={personColor(chat.contactId)} />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="min-w-0 truncate text-role-ink">
+            <span className="min-w-0 truncate font-heading text-body text-role-ink">
               {chat.contactName?.trim() ? (
                 <UserText>{chat.contactName}</UserText>
               ) : (
@@ -79,19 +81,32 @@ export const ChatRow = memo(function ChatRow({
               {format.ago(chat.lastMessageAt)}
             </span>
           </div>
-          <p className="truncate font-body text-label text-role-ink-muted">
-            <UserText>{preview}</UserText>
-          </p>
+          {/* The last line keeps its end free for the star, which is a button of its own on top of the row. */}
+          <div className={cx('flex min-h-5 items-center gap-2', !via && 'pe-8')}>
+            <p
+              className={cx(
+                'min-w-0 flex-1 truncate text-label',
+                unread ? 'font-heading text-role-ink' : 'font-body text-role-ink-muted',
+              )}
+            >
+              <UserText>{preview}</UserText>
+            </p>
+            {unread ? (
+              <span
+                role="status"
+                aria-label={t('list.unreadCount', { n: chat.unreadCount })}
+                className="grid h-5 min-w-5 flex-none place-items-center rounded-[10px] bg-role-accent px-1.5 font-heading text-[12px] text-role-on-fill tabular-nums"
+              >
+                {pill}
+              </span>
+            ) : null}
+          </div>
+          {via ? (
+            <p className="truncate pe-8 text-[12px] text-role-ink-muted">
+              <bdi>{via}</bdi>
+            </p>
+          ) : null}
         </div>
-        {unread ? (
-          <span
-            role="status"
-            aria-label={t('list.unreadCount', { n: chat.unreadCount })}
-            className="grid h-5 min-w-5 flex-none place-items-center rounded-[10px] bg-role-accent px-1.5 font-heading text-[12px] text-role-on-fill tabular-nums"
-          >
-            {pill}
-          </span>
-        ) : null}
       </button>
       <button
         type="button"
@@ -100,7 +115,7 @@ export const ChatRow = memo(function ChatRow({
         title={chat.starred ? t('list.unstar') : t('list.star')}
         onClick={() => onToggleStar(chat.conversationId, !chat.starred)}
         className={cx(
-          'focus-ring absolute end-3 bottom-3 grid size-7 cursor-pointer place-items-center rounded-field transition-[opacity,color] duration-150 hover:text-role-accent',
+          'focus-ring absolute end-2 bottom-1.5 grid size-7 cursor-pointer place-items-center rounded-field transition-[opacity,color] duration-150 hover:text-role-accent',
           chat.starred
             ? 'text-role-accent'
             : 'text-role-ink-muted opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100',

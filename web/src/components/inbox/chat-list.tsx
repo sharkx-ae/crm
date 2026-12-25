@@ -17,6 +17,7 @@ export function ChatList({
   nextCursor,
   loadingMore,
   syncing = false,
+  numberNames,
   onOpen,
   onToggleStar,
   onLoadMore,
@@ -25,15 +26,17 @@ export function ChatList({
   chats: readonly InboxChat[];
   openId: string | null;
   tab: InboxTab;
-  /** True when a search or number chip is narrowing the list. */
+  /** True when a search or a chosen number is narrowing the list. */
   filtered: boolean;
   hasNumbers: boolean;
-  /** Waiting for a snapshot after a tab/chip/search change — never show a false empty state. */
+  /** Waiting for a snapshot after a tab, number or search change — never show a false empty state. */
   loading?: boolean;
   nextCursor: string | null;
   loadingMore: boolean;
   /** A number is still importing its history: more chats are on the way, so show skeleton rows. */
   syncing?: boolean;
+  /** Number id → its name, to say on each row which number the chat is on. Absent while one number is chosen. */
+  numberNames?: ReadonlyMap<string, string> | undefined;
   onOpen: (conversationId: string) => void;
   onToggleStar: (conversationId: string, starred: boolean) => void;
   onLoadMore: () => void;
@@ -48,7 +51,7 @@ export function ChatList({
       <div role="status" aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-2 px-4 py-3">
         <span className="sr-only">{t('list.loading')}</span>
         {[0, 1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} className="h-14 w-full" />
+          <Skeleton key={i} className="h-16 w-full rounded-field" />
         ))}
       </div>
     );
@@ -64,12 +67,13 @@ export function ChatList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ul className="min-h-0 flex-1 overflow-y-auto">
+      <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2.5">
         {chats.map((chat) => (
           <ChatRow
             key={chat.conversationId}
             chat={chat}
             current={chat.conversationId === openId}
+            via={numberNames?.get(chat.numberId)}
             onOpen={onOpen}
             onToggleStar={onToggleStar}
           />
@@ -102,7 +106,7 @@ function SyncRows({ rows, label }: { rows: number; label?: string }) {
       {Array.from({ length: rows }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
         <div key={i} className="flex items-center gap-3 py-2">
-          <Skeleton className="size-10 flex-none rounded-full" />
+          <Skeleton className="size-11 flex-none rounded-full" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-3.5 w-2/5" />
             <Skeleton className="h-3 w-4/5" />

@@ -9,6 +9,7 @@ import { ThreadNumberBanner } from './inbox-banners.tsx';
 import { composerBlock, MessageComposer } from './message-composer.tsx';
 import { MessageList } from './message-list.tsx';
 import { NewMessageAnnouncer } from './new-message-announcer.tsx';
+import { numberName } from './number-menu.tsx';
 import { ReadonlyBar } from './readonly-bar.tsx';
 import { ThreadHeader } from './thread-header.tsx';
 import { ThreadBubbleSkeleton } from './thread-skeleton.tsx';
@@ -129,6 +130,7 @@ export function ThreadPane({
     <div className="flex min-h-0 flex-1 flex-col">
       <ThreadHeader
         chat={chat}
+        numberName={number ? numberName(number) : chat.numberLabel}
         projectId={projectId}
         showBack={showBack}
         onBack={onBack}

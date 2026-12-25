@@ -10,15 +10,15 @@ export function InboxTabs({
   onChange,
 }: {
   tab: InboxTab;
-  /** Unread chats for the active number chip (or all numbers). */
+  /** Unread chats for the chosen number (or all numbers). */
   unreadCount: number;
   onChange: (tab: InboxTab) => void;
 }) {
   const t = useTranslations('inbox.tabs');
   return (
-    <Tabs value={tab} onValueChange={(v) => onChange(v as InboxTab)} variant="underline">
-      <TabsList label={t('label')} className="gap-4 px-4 rail:px-5">
-        <TabsTrigger value="unread" count={unreadCount}>
+    <Tabs value={tab} onValueChange={(v) => onChange(v as InboxTab)} variant="segmented">
+      <TabsList label={t('label')}>
+        <TabsTrigger value="unread" count={unreadCount > 99 ? '99+' : unreadCount}>
           {t('unread')}
         </TabsTrigger>
         <TabsTrigger value="all">{t('all')}</TabsTrigger>

@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import type { InboxNumber } from '../../contracts/inbox.ts';
+import { numberName } from './number-menu.tsx';
 
 const MAX_SHOWN = 2;
 
@@ -13,10 +14,10 @@ export function SyncBar({ numbers }: { numbers: readonly InboxNumber[] }) {
   const syncing = numbers.filter((n) => n.syncState === 'syncing' && n.syncPct < 100);
   if (syncing.length === 0) return null;
   return (
-    <div className="flex flex-none flex-col gap-2 border-role-line border-b bg-role-accent-soft px-4 py-3">
+    <div className="mx-4 mb-3 flex flex-none flex-col gap-2 rounded-field bg-role-accent-soft px-4 py-3">
       {syncing.slice(0, MAX_SHOWN).map((n) => {
         const pct = Math.max(0, Math.min(100, Math.round(n.syncPct)));
-        const name = n.label?.trim() || n.phoneE164;
+        const name = numberName(n);
         return (
           <div key={n.id} className="flex flex-col gap-1.5">
             <div className="flex items-baseline justify-between gap-3 text-label">

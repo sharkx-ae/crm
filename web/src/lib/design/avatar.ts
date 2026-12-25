@@ -50,6 +50,15 @@ export function onColor(hex: string): typeof INK | typeof WHITE {
   return contrast(hex, WHITE) >= contrast(hex, INK) ? WHITE : INK;
 }
 
+const PERSON_COLORS = PROJECT_COLORS.slice(0, 3); // Blue, Violet, Rose: Mist and Indigo vanish on a selected row
+
+/** The colour of a chat contact's circle: always the same one for the same id. */
+export function personColor(id: string): string {
+  let sum = 0;
+  for (const ch of id) sum = (sum * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return PERSON_COLORS[sum % PERSON_COLORS.length] ?? PROJECT_COLORS[0];
+}
+
 /** The colour for the nth client, cycling through the brand tokens. */
 export const projectColor = (index: number): string =>
   PROJECT_COLORS[

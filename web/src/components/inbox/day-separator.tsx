@@ -12,7 +12,7 @@ export function DaySeparator({ sampleTs }: { sampleTs: string }) {
     : format.dayLabel(sampleTs);
   return (
     <div className="flex justify-center py-2">
-      <span className="rounded-field bg-role-hover px-2.5 py-0.5 font-label text-label text-role-ink-muted">
+      <span className="rounded-full border border-role-line bg-role-panel px-3 py-1 font-label text-label text-role-ink-muted">
         {label}
       </span>
     </div>
