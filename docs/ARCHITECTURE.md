@@ -93,7 +93,7 @@ Tenant = `project` (client). Every tenant table has `project_id uuid not null`.
 ## 5 Contracts
 `src/contracts/` (Zod; frozen day 1; changes in their own `contracts:` commit, announced to the other dev):
 - `ingestLead(input)` → `{leadId, contactId, created, merged}`. Input: projectId, source, externalId?, formId?, campaign?, name?, phone?, email?, answers{}, attribution{fbclid, gclid, utm…}, receivedAt, isTest?.
-- `recordMessage(input)` → `{messageId, duplicate, leadId}`. `leadId` is null for history and for a business-first chat. Input: projectId, numberId, waMessageId, direction, phone, ts, type, text?, origin (`customer` | `app` | `history`; the mode).
+- `recordMessage(input)` → `{messageId, duplicate, leadId}`. `leadId` is the contact's open lead, or null: a message never creates a lead (a person marks a chat as a lead). Input: projectId, numberId, waMessageId, direction, phone, ts, type, text?, origin (`customer` | `app` | `history`; the mode).
 - `statusChanged` → `{leadId, projectId, from, to, by{kind,id}, at}`; written to the conversion outbox in the same transaction.
 - `can(user, action, projectId?)` → boolean; actions enumerated in the contract file.
 - `GET /api/events?since=<n>` → `{cursor, changes[{kind, projectId, id}]}`; the client refetches changed resources (intervals: PRD F14).

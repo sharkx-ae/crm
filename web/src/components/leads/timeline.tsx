@@ -34,6 +34,8 @@ export function Timeline({ events }: { events: readonly Event[] }) {
         const s = source(e);
         return s ? t('created', { source: s }) : t('other');
       }
+      case 'marked_from_chat':
+        return t('marked_from_chat');
       case 'merged': {
         const s = source(e);
         return s ? t('merged', { source: s }) : t('other');

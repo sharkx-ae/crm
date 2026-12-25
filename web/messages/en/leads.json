@@ -108,6 +108,7 @@
   "timeline": {
     "created": "Lead received from {source}",
     "merged": "New submission joined this lead ({source})",
+    "marked_from_chat": "Marked as a lead from a WhatsApp chat",
     "assigned": "Assigned to {name}",
     "unassigned": "Unassigned",
     "stage_changed": "Stage changed from {from} to {to} by {actor}. Qualification unchanged.",

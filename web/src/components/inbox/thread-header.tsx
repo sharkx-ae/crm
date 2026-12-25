@@ -1,13 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { RefObject } from 'react';
+import { type RefObject, useState } from 'react';
 import type { InboxChat } from '../../contracts/inbox.ts';
 import { Link } from '../../lib/i18n/navigation.ts';
 import { MarkControl } from '../leads/mark-control.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
-import { IconButton } from '../ui/button.tsx';
+import { Button, IconButton } from '../ui/button.tsx';
 import { Icon } from '../ui/icons.tsx';
 
 // The chat header: who it is, then the lead's qualification (mark it right here) and the way to open the lead. There is
@@ -19,6 +19,7 @@ export function ThreadHeader({
   onBack,
   headingRef,
   onToggleStar,
+  onMarkAsLead,
   onDelete,
 }: {
   chat: InboxChat;
@@ -27,10 +28,13 @@ export function ThreadHeader({
   onBack: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
   onToggleStar: (conversationId: string, starred: boolean) => void;
+  /** Turns the chat into a lead (staff, and the client's own users). Absent: no button. */
+  onMarkAsLead?: ((conversationId: string) => Promise<void>) | undefined;
   /** Staff only: opens the delete confirmation. Absent for a client user. */
   onDelete?: ((trigger: HTMLElement) => void) | undefined;
 }) {
   const t = useTranslations('inbox.thread');
+  const [marking, setMarking] = useState(false);
   const tDetails = useTranslations('inbox.details');
   const name = chat.contactName?.trim() || chat.contactPhoneDisplay;
 
@@ -85,6 +89,19 @@ export function ThreadHeader({
             {tDetails('openLead')}
           </Link>
         </div>
+      ) : onMarkAsLead ? (
+        // A chat is not a lead until a person says so. Once marked, the qualification buttons above take its place.
+        <Button
+          size="sm"
+          icon="plus"
+          loading={marking}
+          onClick={() => {
+            setMarking(true);
+            void onMarkAsLead(chat.conversationId).finally(() => setMarking(false));
+          }}
+        >
+          {t('markAsLead')}
+        </Button>
       ) : null}
     </div>
   );

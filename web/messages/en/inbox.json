@@ -38,6 +38,7 @@
     "loading": "Opening chat",
     "star": "Star chat",
     "unstar": "Remove star",
+    "markAsLead": "Mark as lead",
     "delete": "Delete chat",
     "back": "Back",
     "loadEarlier": "Load earlier messages",
@@ -147,10 +148,14 @@
     },
     "noChats": "No chats yet. Chats appear here as messages arrive."
   },
+  "toast": {
+    "markedAsLead": "Marked as a lead."
+  },
   "error": {
     "refresh": "Can't refresh. Retrying…",
     "retrying": "Can't refresh. Waiting to retry…",
     "gone": "That chat is no longer available.",
-    "star": "Couldn't update the star. Try again."
+    "star": "Couldn't update the star. Try again.",
+    "markAsLead": "Couldn't mark this chat as a lead. Try again."
   }
 }

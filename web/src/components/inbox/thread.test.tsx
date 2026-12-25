@@ -265,6 +265,42 @@ describe('ThreadHeader', () => {
   });
 });
 
+describe('ThreadHeader: Mark as lead', () => {
+  it('offers Mark as lead on a chat with no lead, and calls it with this conversation', async () => {
+    const onMarkAsLead = vi.fn().mockResolvedValue(undefined);
+    wrap(
+      <ThreadHeader
+        chat={chat({ lead: null })}
+        projectId={P}
+        showBack={false}
+        onBack={vi.fn()}
+        onToggleStar={vi.fn()}
+        onMarkAsLead={onMarkAsLead}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as lead' }));
+    expect(onMarkAsLead).toHaveBeenCalledWith(chat().conversationId);
+    // The qualification buttons are not offered until it is a lead.
+    expect(screen.queryByRole('button', { name: /MQL/i })).toBeNull();
+    await screen.findByRole('button', { name: 'Mark as lead' });
+  });
+
+  it('shows the qualification buttons, not Mark as lead, once the chat has a lead', () => {
+    wrap(
+      <ThreadHeader
+        chat={chat()}
+        projectId={P}
+        showBack={false}
+        onBack={vi.fn()}
+        onToggleStar={vi.fn()}
+        onMarkAsLead={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Mark as lead' })).toBeNull();
+    expect(screen.getByRole('button', { name: /MQL/i })).toBeTruthy();
+  });
+});
+
 describe('ReadonlyBar', () => {
   it('shows the lock copy', () => {
     wrap(<ReadonlyBar />);

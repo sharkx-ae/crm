@@ -6,6 +6,7 @@ import type { RecordMessageInput } from '../../contracts/functions.ts';
 import { getPool } from '../../db/index.ts';
 import { getBoss, stopQueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
+import { ingestLead } from '../leads/index.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
 import { DEFAULT_BUSINESS_HOURS, projects } from '../projects/schema.ts';
 import { processWhatsappPayload } from '../whatsapp/process.ts';
@@ -56,6 +57,19 @@ async function newClient(): Promise<Client> {
   return { projectId, numberId, phoneNumberId };
 }
 
+/** A chat is not a lead: the lead a live message follows is one a person (or another source) already opened. */
+const openLead = async (c: Client, customerPhone: string): Promise<string> =>
+  (
+    await ingestLead({
+      projectId: c.projectId,
+      source: 'whatsapp',
+      externalId: randomUUID(),
+      phone: customerPhone,
+      answers: {},
+      receivedAt: since.toISOString(),
+    })
+  ).leadId;
+
 const msg = (c: Client, over: Partial<RecordMessageInput> = {}): RecordMessageInput => ({
   projectId: c.projectId,
   numberId: c.numberId,
@@ -96,7 +110,9 @@ const jobsIn = async (projectId: string): Promise<number> =>
 describe('onLiveMessage', () => {
   it('a live inbound arms one job at nextFireAt, and a duplicate does not arm another', async () => {
     const c = await newClient();
-    const input = msg(c);
+    const customer = phone();
+    await openLead(c, customer);
+    const input = msg(c, { customerPhone: customer });
     const first = await recordMessage(input);
     const leadId = first.leadId ?? '';
     expect(leadId).not.toBe('');
@@ -111,6 +127,13 @@ describe('onLiveMessage', () => {
     expect(await jobsFor(leadId)).toHaveLength(1);
   });
 
+  it('a chat with no lead arms nothing: it is not a lead until a person marks it', async () => {
+    const c = await newClient();
+    const stored = await recordMessage(msg(c));
+    expect(stored.leadId).toBeNull();
+    expect(await jobsIn(c.projectId)).toBe(0);
+  });
+
   it('a history import arms nothing', async () => {
     const c = await newClient();
     const stored = await recordMessage(msg(c, { origin: 'history' }));
@@ -121,6 +144,7 @@ describe('onLiveMessage', () => {
   it('an outbound cancels the waiting no-reply job', async () => {
     const c = await newClient();
     const customer = phone();
+    await openLead(c, customer);
     const opened = await recordMessage(msg(c, { customerPhone: customer }));
     const leadId = opened.leadId ?? '';
     expect((await jobsFor(leadId)).map((j) => j.state)).toEqual(['created']);
@@ -159,6 +183,7 @@ describe('onLiveMessage', () => {
       ]);
     });
     const customer = phone();
+    await openLead(c, customer);
     const stored = await recordMessage(msg(c, { customerPhone: customer }));
     const leadId = stored.leadId ?? '';
     const queued = await db.query<{ state: string; rule_id: string | null }>(
@@ -196,9 +221,10 @@ describe('onLiveMessage', () => {
     expect(after.rows.map((row) => row.state).sort()).toEqual(['cancelled', 'cancelled']);
   });
 
-  it('the worker path arms a job for a live customer message', async () => {
+  it('the worker path arms a job for a live customer message of a contact with an open lead', async () => {
     const c = await newClient();
     const from = `97150${String(++seq).padStart(7, '0')}`;
+    await openLead(c, `+${from}`);
     const result = await processWhatsappPayload(
       {
         object: 'whatsapp_business_account',

@@ -11,7 +11,7 @@ import {
   useTransition,
 } from 'react';
 import type { InboxChatsPage, InboxSummary, InboxThreadPage } from '../../contracts/inbox.ts';
-import { setChatStar } from '../../lib/actions/inbox.ts';
+import { markChatAsLead, setChatStar } from '../../lib/actions/inbox.ts';
 import { cx } from '../../lib/cx.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import type { InboxPollResponse } from '../../lib/inbox/poll-schema.ts';
@@ -458,6 +458,20 @@ function Workspace({
     [projectId, t, toast],
   );
 
+  // A chat becomes a lead only when a person marks it. The thread is fetched again so the qualification buttons appear.
+  const markAsLead = useCallback(
+    async (conversationId: string) => {
+      const res = await markChatAsLead({ projectId, conversationId });
+      if (!res.ok) {
+        toast(t('error.markAsLead'), { tone: 'error' });
+        return;
+      }
+      toast(t('toast.markedAsLead'));
+      refreshThread();
+    },
+    [projectId, t, toast, refreshThread],
+  );
+
   const numbers = state.summary?.numbers ?? summary.numbers;
   const unreadForTab =
     state.numberId == null
@@ -570,6 +584,7 @@ function Workspace({
                     }
                     headingRef={headingRef}
                     onToggleStar={toggleStar}
+                    onMarkAsLead={markAsLead}
                     canSend={canSend}
                     onSent={refreshThread}
                     onDelete={

@@ -108,14 +108,13 @@ async function leadFor(c: Client, e164: string, status?: string, isTest = false)
 }
 
 describe('recordMessage: a live customer message from an unknown number', () => {
-  it('creates the contact, a whatsapp lead, the conversation, the message and the bell, in one go', async () => {
+  it('creates the contact, the conversation and the message, and NO lead: a chat is not a lead', async () => {
     const c = await newClient();
     await seedUser({ role: 'client', projectId: c.projectId });
     const input = msg(c);
     const out = await rec(c, input, 'New Prospect');
 
-    expect(out.result).toMatchObject({ duplicate: false });
-    expect(out.result.leadId).toBeTruthy();
+    expect(out.result).toMatchObject({ duplicate: false, leadId: null });
     expect(out.inserted).toBe(true);
     expect(await contactsOf(c.projectId)).toBe(1);
     const contact = await rowOf<{ name: string; phone_e164: string }>(
@@ -123,26 +122,22 @@ describe('recordMessage: a live customer message from an unknown number', () => 
       [c.projectId],
     );
     expect(contact).toEqual({ name: 'New Prospect', phone_e164: input.customerPhone });
-    const lead = await rowOf<{ source: string; external_id: string; status: string }>(
-      'select source, external_id, status from leads where id = $1',
-      [out.result.leadId],
-    );
-    expect(lead).toEqual({ source: 'whatsapp', external_id: input.waMessageId, status: 'new' });
+    expect(await leadsOf(c.projectId)).toBe(0);
     expect(await convosOf(c.projectId)).toBe(1);
     expect(await messagesOf(c.projectId)).toBe(1);
-    expect(await auditOf(c.projectId, 'lead.created')).toBe(1);
-    expect(await bells(c.projectId)).toBeGreaterThan(0);
+    expect(await auditOf(c.projectId, 'lead.%')).toBe(0);
+    expect(await bells(c.projectId)).toBe(0);
     expect(await feedOf(c.projectId, 'message')).toBe(1);
-    expect(await feedOf(c.projectId, 'lead')).toBe(1);
+    expect(await feedOf(c.projectId, 'lead')).toBe(0);
   });
 
-  it('rolls everything back with the transaction: message, lead, contact and conversation are all absent', async () => {
+  it('rolls everything back with the transaction: message, contact and conversation are all absent', async () => {
     const c = await newClient();
     await expect(
       withSystem(c.projectId, async (tx) => {
         const out = await recordMessageTx(tx, msg(c));
-        expect(out.result.leadId).toBeTruthy(); // the lead existed inside the transaction
-        throw new Error('boom after the lead insert');
+        expect(out.inserted).toBe(true); // the message existed inside the transaction
+        throw new Error('boom after the message insert');
       }),
     ).rejects.toThrow('boom');
     expect(await leadsOf(c.projectId)).toBe(0);
@@ -152,12 +147,13 @@ describe('recordMessage: a live customer message from an unknown number', () => 
     expect(await bells(c.projectId)).toBe(0);
   });
 
-  it('the public recordMessage() opens its own transaction and notifies', async () => {
+  it('the public recordMessage() opens its own transaction and rings no new-lead bell', async () => {
     const c = await newClient();
     await seedUser({ role: 'client', projectId: c.projectId });
     const r = await recordMessage(msg(c), { contactName: 'Via Public' });
     expect(r.duplicate).toBe(false);
-    expect(await bells(c.projectId)).toBeGreaterThan(0);
+    expect(r.leadId).toBeNull();
+    expect(await bells(c.projectId)).toBe(0);
   });
 });
 
@@ -183,34 +179,33 @@ describe('recordMessage: a known contact', () => {
     },
   );
 
-  it('a contact whose only lead is Not qualified gets a new lead', async () => {
+  it('a contact whose only lead is Not qualified gets no new lead from a chat message', async () => {
     const c = await newClient();
     const e164 = phone();
-    const closed = await leadFor(c, e164, 'not_qualified');
+    await leadFor(c, e164, 'not_qualified');
     const out = await rec(c, msg(c, { customerPhone: e164 }));
-    expect(out.result.leadId).not.toBe(closed);
-    expect(await leadsOf(c.projectId)).toBe(2);
+    expect(out.result.leadId).toBeNull();
+    expect(await leadsOf(c.projectId)).toBe(1);
     expect(await contactsOf(c.projectId)).toBe(1);
   });
 
-  it('a test lead is not a match: a real lead is created', async () => {
+  it('a test lead is not a match: the chat is linked to no lead and none is created', async () => {
     const c = await newClient();
     const e164 = phone();
-    const test = await leadFor(c, e164, undefined, true);
+    await leadFor(c, e164, undefined, true);
     const out = await rec(c, msg(c, { customerPhone: e164 }));
-    expect(out.result.leadId).not.toBe(test);
-    expect(await leadsOf(c.projectId)).toBe(2);
+    expect(out.result.leadId).toBeNull();
+    expect(await leadsOf(c.projectId)).toBe(1);
   });
 
-  it('two numbers of one client messaging the same customer: one contact, two conversations, one lead', async () => {
+  it('two numbers of one client messaging the same customer: one contact, two conversations, no lead', async () => {
     const c = await newClient();
     const e164 = phone();
-    const a = await rec(c, msg(c, { customerPhone: e164 }));
-    const b = await rec(c, msg(c, { customerPhone: e164, numberId: c.number2Id }));
+    await rec(c, msg(c, { customerPhone: e164 }));
+    await rec(c, msg(c, { customerPhone: e164, numberId: c.number2Id }));
     expect(await contactsOf(c.projectId)).toBe(1);
     expect(await convosOf(c.projectId)).toBe(2);
-    expect(await leadsOf(c.projectId)).toBe(1);
-    expect(b.result.leadId).toBe(a.result.leadId);
+    expect(await leadsOf(c.projectId)).toBe(0);
   });
 });
 
@@ -296,7 +291,7 @@ describe('recordMessage: the same message again', () => {
     });
     expect(again.inserted).toBe(false);
     expect(await messagesOf(c.projectId)).toBe(1);
-    expect(await leadsOf(c.projectId)).toBe(1);
+    expect(await leadsOf(c.projectId)).toBe(0);
     expect(await feedOf(c.projectId, 'message')).toBe(feed);
   });
 
@@ -339,14 +334,14 @@ describe('recordMessage: the same message again', () => {
     expect(await messagesOf(c.projectId)).toBe(2);
   });
 
-  it('a live customer message that history already holds becomes customer, with the lead the live message earns', async () => {
+  it('a live customer message that history already holds becomes customer, and still creates no lead', async () => {
     const c = await newClient();
     const e164 = phone();
     const id = wamid();
     await rec(c, msg(c, { customerPhone: e164, waMessageId: id, origin: 'history' }));
     expect(await leadsOf(c.projectId)).toBe(0);
     const live = await rec(c, msg(c, { customerPhone: e164, waMessageId: id, origin: 'customer' }));
-    // A duplicate never creates a lead; the next new live message does.
+    // Neither a duplicate nor the next new live message creates a lead: only a person marks a chat as one.
     expect(live.result.duplicate).toBe(true);
     expect(live.result.leadId).toBeNull();
     expect(
@@ -357,7 +352,8 @@ describe('recordMessage: the same message again', () => {
       )?.origin,
     ).toBe('customer');
     const next = await rec(c, msg(c, { customerPhone: e164 }));
-    expect(next.result.leadId).toBeTruthy();
+    expect(next.result.leadId).toBeNull();
+    expect(await leadsOf(c.projectId)).toBe(0);
   });
 
   it('upgrades other to a real type and fills empty text, never overwrites direction, time or text', async () => {

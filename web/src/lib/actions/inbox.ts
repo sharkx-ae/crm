@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { iso } from '../../contracts/common.ts';
 import {
   deleteChatResponse,
+  markChatAsLeadResponse,
   markChatReadResponse,
   setChatStarResponse,
 } from '../../contracts/inbox.ts';
@@ -40,6 +41,21 @@ export const setChatStar = defineAction(
       setChatStarResponse,
       `/projects/${input.projectId}/inbox/chats/${input.conversationId}/star`,
       { method: 'POST', body: { starred: input.starred } },
+    ),
+);
+
+// A chat is not a lead until a person marks it as one. `lead.mark` covers staff and the client's own users; the api checks
+// it again, creates the lead (or returns the open one) and writes the audit row naming who did it.
+export const markChatAsLead = defineAction(
+  {
+    input: z.object({ projectId: z.uuid(), conversationId: z.uuid() }),
+    action: (input) => ({ action: 'lead.mark', projectId: input.projectId }),
+  },
+  async ({ input }) =>
+    apiCall(
+      markChatAsLeadResponse,
+      `/projects/${input.projectId}/whatsapp/conversations/${input.conversationId}/lead`,
+      { method: 'POST' },
     ),
 );
 

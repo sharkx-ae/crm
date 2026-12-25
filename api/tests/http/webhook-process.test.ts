@@ -140,7 +140,7 @@ const leadsOf = (c: Client) =>
 const run = (id: string) => processWebhookRow(id, handlers);
 
 describe('webhook.process: live messages and echoes', () => {
-  it('route -> stored row -> worker: a message from an unknown customer becomes contact, lead, conversation and message', async () => {
+  it('route -> stored row -> worker: a message from an unknown customer becomes contact, conversation and message, and no lead', async () => {
     const c = await newClient();
     const id = await deliver('messages-unknown', c);
     expect(enqueue).toHaveBeenCalledWith(
@@ -159,7 +159,7 @@ describe('webhook.process: live messages and echoes', () => {
     expect(after.project_id).toBe(c.projectId);
     expect(after.error).toBeNull();
     expect(await contacts(c)).toBe(1);
-    expect(await leadsOf(c)).toBe(1);
+    expect(await leadsOf(c)).toBe(0);
     expect(await messages(c)).toBe(1);
     const msg = (
       await raw.query<{ text: string; direction: string; origin: string }>(
@@ -176,10 +176,10 @@ describe('webhook.process: live messages and echoes', () => {
 
   it('an echo from the Business app is an outbound message on the same chat and creates no lead', async () => {
     const c = await newClient();
-    await run(await deliver('messages-known-open', c)); // customer 1 writes: lead + conversation
+    await run(await deliver('messages-known-open', c)); // customer 1 writes: conversation, no lead
     const out = await run(await deliver('echo-known', c));
     expect(out.counts).toMatchObject({ messages_new: 1 });
-    expect(await leadsOf(c)).toBe(1);
+    expect(await leadsOf(c)).toBe(0);
     expect(await messages(c)).toBe(2);
     const conv = (
       await raw.query<{ i: Date; o: Date }>(
@@ -204,7 +204,7 @@ describe('webhook.process: live messages and echoes', () => {
     await run(await deliver('messages-known-open', c));
     await run(await deliver('messages-two-numbers-same-customer', c));
     expect(await contacts(c)).toBe(1);
-    expect(await leadsOf(c)).toBe(1);
+    expect(await leadsOf(c)).toBe(0);
     const convs = (
       await raw.query<{ number_id: string }>(
         'select number_id from wa_conversations where project_id = $1',
@@ -304,7 +304,7 @@ describe('webhook.process: lease and retry safety', () => {
     const again = await run(id);
     expect(again.status).toBe('skipped_processed');
     expect(await messages(c)).toBe(1);
-    expect(await leadsOf(c)).toBe(1);
+    expect(await leadsOf(c)).toBe(0);
   });
 
   it('two workers on one row produce one set of messages', async () => {
@@ -313,7 +313,7 @@ describe('webhook.process: lease and retry safety', () => {
     const [a, b] = await Promise.all([run(id), run(id)]);
     expect([a.status, b.status].filter((s) => s === 'processed')).toHaveLength(1);
     expect(await messages(c)).toBe(1);
-    expect(await leadsOf(c)).toBe(1);
+    expect(await leadsOf(c)).toBe(0);
   });
 
   it('a live lease blocks, an expired one (a crash) is reclaimed', async () => {
@@ -428,7 +428,7 @@ describe('webhook.process: lease and retry safety', () => {
     expect(out.error).toBeNull();
     expect(out.counts).toMatchObject({ messages_duplicate: 499, messages_new: 501 });
     expect(await messages(c)).toBe(1000);
-    expect(await leadsOf(c)).toBe(1);
+    expect(await leadsOf(c)).toBe(0);
     expect((await rowState(id)).processed_at).not.toBeNull();
   }, 240_000);
 });
