@@ -29,7 +29,7 @@ test('phone: switch stage by chip and move a card with Move to', async ({ page }
     true,
   );
 
-  await page.getByRole('button', { name: 'Move to', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Layla' }).click();
   await page.getByRole('menuitem', { name: 'Move to Visit' }).click();
 
   await switcher.getByRole('button', { name: 'Visit, 1 lead' }).click();
@@ -37,4 +37,19 @@ test('phone: switch stage by chip and move a card with Move to', async ({ page }
     'aria-current',
     'true',
   );
+});
+
+// Runs last: it removes the stub board's only lead.
+test('phone: delete a lead from its card, after a confirmation', async ({ page }) => {
+  await signIn(page, 'admin@example.test');
+  await page.goto(`/p/${lumiere}/pipeline`);
+
+  await page.getByRole('button', { name: 'Delete Layla' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete this lead?' });
+  await dialog.getByRole('button', { name: 'Delete lead' }).click();
+
+  await expect(page.getByText('Lead deleted')).toBeVisible();
+  await expect(page.locator('#main').getByText('No leads yet')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#main').getByText('No leads yet')).toBeVisible();
 });

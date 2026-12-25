@@ -5,8 +5,7 @@ import { cx } from '../../lib/cx.ts';
 // colour alone. Tones without a fill (nq, ok, warn, off) read as a dot plus text.
 export type ChipTone = 'new' | 'mql' | 'sql' | 'nq' | 'ok' | 'warn' | 'bad' | 'off' | 'tag';
 
-const BASE =
-  'inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-md text-label font-label';
+const BASE = 'inline-flex items-center gap-1.5 whitespace-nowrap text-label';
 const TONE: Record<ChipTone, { chip: string; dot: string }> = {
   new: {
     chip: 'bg-transparent px-2 text-role-ink shadow-[inset_0_0_0_1px_var(--color-role-line-strong)]',
@@ -29,10 +28,42 @@ const TONE: Record<ChipTone, { chip: string; dot: string }> = {
   },
 };
 
-export function Chip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
-  const t = TONE[tone];
+// The pipeline card's status: a rounded, tinted pill with ink text and a palette dot.
+const PILL: Partial<Record<ChipTone, { chip: string; dot: string }>> = {
+  new: { chip: 'bg-role-raised', dot: 'bg-yan-blue' },
+  mql: {
+    chip: 'bg-yan-blue/20 shadow-[inset_0_0_0_1px_var(--color-yan-blue)]',
+    dot: 'bg-yan-blue',
+  },
+  sql: {
+    chip: 'bg-yan-violet/25 shadow-[inset_0_0_0_1px_var(--color-yan-violet)]',
+    dot: 'bg-yan-violet',
+  },
+  nq: { chip: 'shadow-[inset_0_0_0_1px_var(--color-role-danger)]', dot: 'bg-role-danger' },
+};
+
+export function Chip({
+  tone,
+  pill = false,
+  children,
+}: {
+  tone: ChipTone;
+  /** Rounded and tinted, for a lead status on a card. */
+  pill?: boolean;
+  children: ReactNode;
+}) {
+  const soft = pill ? PILL[tone] : undefined;
+  const t = soft ?? TONE[tone];
   return (
-    <span className={cx(BASE, t.chip)}>
+    <span
+      className={cx(
+        BASE,
+        soft
+          ? 'h-[26px] rounded-full px-2.5 font-heading text-role-ink'
+          : 'h-[22px] rounded-md font-label',
+        t.chip,
+      )}
+    >
       {tone === 'tag' ? null : (
         <span aria-hidden="true" className={cx('size-[7px] flex-none rounded-full', t.dot)} />
       )}

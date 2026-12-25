@@ -1,13 +1,20 @@
 'use client';
 
 import { Select as RadixSelect } from 'radix-ui';
+import type { ReactNode } from 'react';
 import { cx } from '../../lib/cx.ts';
 import { useControlA11y } from './field.tsx';
 import { Icon } from './icons.tsx';
 import { CONTROL_BASE, CONTROL_HEIGHT, type FieldSize } from './input.tsx';
 import { MENU_ITEM, MENU_SURFACE } from './menu-styles.ts';
 
-export type SelectOption = { value: string; label: string; disabled?: boolean };
+export type SelectOption = {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  /** Decorative mark before the label, in the list and in the trigger (a platform icon). */
+  icon?: ReactNode;
+};
 
 // Radix refuses an item whose value is "" (that is how it shows the placeholder). Filters need exactly that value
 // ("All sources"), so an empty option travels as this token inside the wrapper and is mapped back on the way out.
@@ -52,6 +59,7 @@ export function Select({
   'aria-invalid'?: boolean | 'true' | 'false' | 'grammar' | 'spelling' | undefined;
 }) {
   const a11y = useControlA11y(rest);
+  const selected = options.find((o) => o.value === value);
   const hasEmptyOption = options.some((o) => o.value === '');
   const toRadix = (v: string) => (v === '' && hasEmptyOption ? EMPTY : v);
   const fromRadix = (v: string) => (v === EMPTY ? '' : v);
@@ -77,11 +85,10 @@ export function Select({
           className,
         )}
       >
+        {selected?.icon}
         <span className="min-w-0 flex-1 truncate">
           {/* The label is passed in, so the server renders it too (Radix fills the value in only after mounting). */}
-          <RadixSelect.Value placeholder={placeholder}>
-            {options.find((o) => o.value === value)?.label}
-          </RadixSelect.Value>
+          <RadixSelect.Value placeholder={placeholder}>{selected?.label}</RadixSelect.Value>
         </span>
         <RadixSelect.Icon asChild>
           <Icon name="down" size="sm" className="text-role-ink-muted" />
@@ -105,6 +112,7 @@ export function Select({
                 disabled={o.disabled}
                 className={cx(MENU_ITEM, 'data-[state=checked]:font-semibold')}
               >
+                {o.icon}
                 <RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>
                 <RadixSelect.ItemIndicator className="ms-auto flex-none">
                   <Icon name="check" size="sm" className="text-role-accent" />

@@ -365,6 +365,8 @@ export async function board(
   // Dates are the project's own calendar days, so the day is read in its time zone.
   const day = sql`(${leads.createdAt} at time zone (select p.timezone from projects p where p.id = ${projectId}))::date`;
   const narrow = [
+    // A test lead is never shown (L7), and deleteLead refuses it.
+    eq(leads.isTest, false),
     filter.from ? sql`${day} >= ${filter.from}::date` : undefined,
     filter.to ? sql`${day} <= ${filter.to}::date` : undefined,
     filter.source ? sql`${leadEffectiveSource()} = ${filter.source}` : undefined,
@@ -401,6 +403,8 @@ export async function board(
       id: string;
       name: string | null;
       campaign: string | null;
+      source: BoardResponse['columns'][number]['cards'][number]['source'];
+      created_at: string | Date;
       status: BoardResponse['columns'][number]['cards'][number]['status'];
       owner_name: string | null;
     };
@@ -409,9 +413,10 @@ export async function board(
     const narrowSql = narrow.filter((c): c is NonNullable<typeof c> => c !== undefined);
     const narrowWhere = narrowSql.length > 0 ? sql` and ${sql.join(narrowSql, sql` and `)}` : sql``;
     const cardRes = await tx.execute<CardRow>(sql`
-      select stage_id, id, name, campaign, status, owner_name
+      select stage_id, id, name, campaign, source, created_at, status, owner_name
       from (
-        select leads.stage_id, leads.id, c.name, leads.campaign, leads.status, u.name as owner_name,
+        select leads.stage_id, leads.id, c.name, leads.campaign, ${leadEffectiveSource()} as source,
+               leads.created_at, leads.status, u.name as owner_name,
                row_number() over (partition by leads.stage_id order by coalesce(leads.stage_changed_at, leads.created_at) desc, leads.id desc) as rn
         from leads
         inner join contacts c on c.id = leads.contact_id
@@ -428,6 +433,8 @@ export async function board(
         id: r.id,
         name: r.name,
         campaign: r.campaign,
+        source: r.source,
+        createdAt: new Date(r.created_at).toISOString(),
         status: r.status,
         ownerName: r.owner_name,
       });

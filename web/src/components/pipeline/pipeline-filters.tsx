@@ -3,9 +3,10 @@
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { leadStatus, source as sourceEnum } from '../../contracts/common.ts';
+import { leadStatus } from '../../contracts/common.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { LeadFilters } from '../filters/lead-filters.tsx';
+import { sourceOptions } from '../filters/source-options.tsx';
 import { Button } from '../ui/button.tsx';
 import { Drawer } from '../ui/drawer.tsx';
 import { Input } from '../ui/input.tsx';
@@ -99,10 +100,7 @@ export function PipelineFilters() {
               aria-label={tf('source')}
               value={draft.source}
               onValueChange={(v) => set('source', v)}
-              options={[
-                { value: '', label: tf('allSources') },
-                ...sourceEnum.options.map((s) => ({ value: s, label: tSource(s) })),
-              ]}
+              options={sourceOptions(tf('allSources'), (s) => tSource(s))}
             />
             <Select
               aria-label={tf('status')}

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ensureSuperAdmin, rawClient } from '../../../tests/helpers/db.ts';
+import { boardResponse } from '../../contracts/pipeline.ts';
 import { getPool } from '../../db/index.ts';
 import { CLIENTS } from '../../db/seed/data.ts';
 import { seed } from '../../db/seed.ts';
@@ -98,6 +99,39 @@ describe('the board orders a stage newest arrival first', () => {
     const res = await moveLeadStage(staff, projectId, order[1] as string, c.stage.id);
     expect(res.changed).toBe(false);
     expect(column(await board(staff, projectId), c.stage.id).cards.map((x) => x.id)).toEqual(order);
+  });
+
+  it('every card says where the lead came from and when, and the source filter agrees with it', async () => {
+    const start = await board(staff, projectId);
+    const cards = start.columns.flatMap((c) => c.cards);
+    const [first] = cards;
+    if (!first) throw new Error('no cards');
+    expect(boardResponse.safeParse(start).success).toBe(true);
+    const only = await board(staff, projectId, { source: first.source });
+    const shown = only.columns.flatMap((c) => c.cards);
+    expect(shown.map((c) => c.id)).toContain(first.id);
+    expect(shown.every((c) => c.source === first.source)).toBe(true);
+    // the same clock as the lead itself
+    const { rows } = await db.query<{ created_at: Date }>(
+      'select created_at from leads where id = $1',
+      [first.id],
+    );
+    expect(first.createdAt).toBe(rows[0]?.created_at.toISOString());
+  });
+
+  it('a test lead is not on the board and not in its counts, as on the Leads page', async () => {
+    const before = await board(staff, projectId);
+    const col = before.columns.find((c) => c.cards.length > 0);
+    const card = col?.cards[0];
+    if (!col || !card) throw new Error('no cards');
+    await db.query('update leads set is_test = true where id = $1', [card.id]);
+    try {
+      const after = column(await board(staff, projectId), col.stage.id);
+      expect(after.cards.map((c) => c.id)).not.toContain(card.id);
+      expect(after.total).toBe(col.total - 1);
+    } finally {
+      await db.query('update leads set is_test = false where id = $1', [card.id]);
+    }
   });
 
   it('the filters still apply on top of the new order', async () => {
