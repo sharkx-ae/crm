@@ -188,7 +188,15 @@ const BOARD_STAGES = [
 ] as const;
 const boardCards = new Map<
   string,
-  { id: string; name: string; campaign: null; status: 'new'; ownerName: null }[]
+  {
+    id: string;
+    name: string;
+    campaign: null;
+    source: 'whatsapp';
+    createdAt: string;
+    status: 'new';
+    ownerName: null;
+  }[]
 >([
   [
     BOARD_STAGES[0].id,
@@ -197,6 +205,8 @@ const boardCards = new Map<
         id: '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b01',
         name: 'Layla',
         campaign: null,
+        source: 'whatsapp',
+        createdAt: '2026-12-01T08:00:00.000Z',
         status: 'new',
         ownerName: null,
       },
@@ -368,6 +378,9 @@ const server = createServer(async (req, res) => {
       newToday: 1,
       unreplied: 0,
       overdue: 0,
+      leads7d: 1,
+      leads28d: 1,
+      leadsAll: 1,
       integrations: platforms.map((platform) => ({
         platform,
         status: ['tiktok', 'linkedin', 'snapchat'].includes(platform)
@@ -795,6 +808,7 @@ const server = createServer(async (req, res) => {
       new: Math.max(row.leads - row.mql - row.sql, 0),
       notQualified: 0,
       mqlRate: row.leads ? row.mql / row.leads : 0,
+      sqlRate: row.leads ? row.sql / row.leads : 0,
       medianReplyMin: null,
       previousLeads: Math.round(row.leads * 0.8),
     });
@@ -1025,6 +1039,15 @@ const server = createServer(async (req, res) => {
   const removed = /^DELETE \/leads\/([^/]+)$/.exec(route);
   if (removed) {
     if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    // A card on the stubbed board: the lead leaves the board too (R11).
+    for (const [stageId, cards] of boardCards) {
+      if (!cards.some((c) => c.id === removed[1])) continue;
+      boardCards.set(
+        stageId,
+        cards.filter((c) => c.id !== removed[1]),
+      );
+      return ok(res, okResponse, { ok: true });
+    }
     if (!UUID.test(removed[1] ?? '')) return fail(res, 422, 'VALIDATION');
     const parsed = deleteLeadRequest.safeParse(Object.fromEntries(url.searchParams));
     if (!parsed.success) return fail(res, 422, 'VALIDATION');

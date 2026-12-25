@@ -14,9 +14,9 @@ export default async function PipelineLoading() {
         >
           <div className="flex flex-col gap-3">
             <Skeleton className="h-6 w-32" />
-            <Skeleton className="h-20" />
-            <Skeleton className="h-20" />
-            <Skeleton className="h-20" />
+            <Skeleton className="h-36" />
+            <Skeleton className="h-36" />
+            <Skeleton className="h-36" />
           </div>
         </Card>
       ))}
