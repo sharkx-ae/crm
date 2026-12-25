@@ -183,6 +183,13 @@
       "when": 1797944923880,
       "tag": "0025_quiet_captain_stacy",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798175325189,
+      "tag": "0026_chats_are_not_leads",
+      "breakpoints": true
     }
   ]
 }

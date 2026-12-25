@@ -28,6 +28,7 @@ export function ThreadPane({
   onMarkedRead,
   headingRef,
   onToggleStar,
+  onMarkAsLead,
   onDelete,
   canSend = false,
   onSent,
@@ -44,6 +45,8 @@ export function ThreadPane({
   onMarkedRead: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
   onToggleStar: (conversationId: string, starred: boolean) => void;
+  /** Turns this chat into a lead. Absent in a view that cannot (tests); the header then shows no button. */
+  onMarkAsLead?: ((conversationId: string) => Promise<void>) | undefined;
   onDelete?: ((trigger: HTMLElement) => void) | undefined;
   /** R8: `whatsapp.send` (staff, and a client user on their own project). Without it the read-only bar shows. */
   canSend?: boolean;
@@ -131,6 +134,7 @@ export function ThreadPane({
         onBack={onBack}
         headingRef={headingRef}
         onToggleStar={onToggleStar}
+        onMarkAsLead={onMarkAsLead}
         onDelete={onDelete}
       />
       <ThreadNumberBanner number={number} projectId={projectId} />

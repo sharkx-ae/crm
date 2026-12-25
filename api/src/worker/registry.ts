@@ -37,7 +37,7 @@ export const registry: Registry = {
     handler: webhookProcess,
     tag: webhookTag,
     localConcurrency: 2,
-    pollingIntervalSeconds: 2,
+    pollingIntervalSeconds: 0.5, // live messages: at 2 s the slots idled two thirds of the time behind a backlog
   }, // one dispatcher: Lead Ads and Google (F5/F6), WhatsApp (F3b)
   'wa.history.process': {
     handler: historyProcess,

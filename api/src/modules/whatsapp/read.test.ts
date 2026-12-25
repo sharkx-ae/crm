@@ -16,6 +16,7 @@ import type { ResolvedSession } from '../../lib/http/route.ts';
 import { stopQueue } from '../../lib/queue/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { contacts } from '../contacts/schema.ts';
+import { ingestLead } from '../leads/index.ts';
 import { leads } from '../leads/schema.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
 import { projects } from '../projects/schema.ts';
@@ -107,7 +108,7 @@ const FORBIDDEN = [
 ];
 
 describe('chat reads', () => {
-  it('stays client-safe: history has no lead, a broken number stays readable', async () => {
+  it('stays client-safe: no chat has a lead, a broken number stays readable', async () => {
     const a = await newClient();
     const b = await newClient();
     const user = await seedUser({ role: 'client', projectId: a.projectId });
@@ -156,7 +157,7 @@ describe('chat reads', () => {
     await say(b, { origin: 'history', text: 'Secret other client' }, 'Other Person');
 
     expect(historyLead).toBeNull();
-    expect(liveLead).toMatch(/^[0-9a-f-]{36}$/);
+    expect(liveLead).toBeNull(); // a chat is not a lead
 
     const page = await listChats(session, a.projectId, { limit: 20 });
     expect(waChatsPage.parse(page)).toEqual(page);
@@ -174,7 +175,7 @@ describe('chat reads', () => {
     expect(history?.lead).toBeNull();
     expect(history?.lastType).toBe('image');
     expect(history?.lastPreview).toBeNull();
-    expect(live?.lead).toEqual({ id: liveLead, status: 'new' });
+    expect(live?.lead).toBeNull();
     expect(live?.lastPreview).toBe('We can do Thursday');
     expect(live?.lastType).toBe('text');
 
@@ -211,11 +212,22 @@ describe('chat reads', () => {
     expect(older.messages.map((m) => m.text)).toEqual(['Hello from history']);
     expect(older.nextCursor).toBeNull();
 
+    // Once a person (or another source) opens a lead for the contact, the chat carries it; closing it drops it again.
+    const opened = await ingestLead({
+      projectId: a.projectId,
+      source: 'website',
+      externalId: randomUUID(),
+      phone: livePhone,
+      answers: {},
+      receivedAt: new Date().toISOString(),
+    });
+    const withLead = await listChats(session, a.projectId, { limit: 20 });
+    expect(withLead.chats.find((c) => c.contactName === 'Omar Saleh')?.lead).toEqual({
+      id: opened.leadId,
+      status: 'new',
+    });
     await withSystem(a.projectId, (tx) =>
-      tx
-        .update(leads)
-        .set({ status: 'not_qualified' })
-        .where(eq(leads.id, liveLead ?? '')),
+      tx.update(leads).set({ status: 'not_qualified' }).where(eq(leads.id, opened.leadId)),
     );
     const closed = await listChats(session, a.projectId, { limit: 20 });
     expect(closed.chats.find((c) => c.contactName === 'Omar Saleh')?.lead).toBeNull();

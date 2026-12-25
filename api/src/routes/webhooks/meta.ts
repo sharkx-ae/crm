@@ -124,7 +124,8 @@ export const metaWebhookRoutes: FastifyPluginAsync<Deps> = async (app, { env, en
         await send(
           queueOfPayload(payload),
           { webhookEventId: stored.id },
-          { singletonKey: stored.id },
+          // A fresh delivery goes ahead of rows the sweep queued again: a backlog must not hide a new message.
+          { singletonKey: stored.id, priority: 1 },
         );
       }
       return { ok: true as const };

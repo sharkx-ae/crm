@@ -8,7 +8,7 @@ import { AppError, reportError } from '../../lib/errors/index.ts';
 import { emitChange, type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { onLiveMessage } from '../automation/index.ts';
 import { findOrCreateContact } from '../contacts/index.ts';
-import { ingestLeadTx, normalisePhone } from '../leads/index.ts';
+import { normalisePhone } from '../leads/index.ts';
 import { leads } from '../leads/schema.ts';
 import { projects } from '../projects/schema.ts';
 import { queueMediaFetch } from './media.ts';
@@ -23,8 +23,8 @@ export const lockContact = (tx: Tx, projectId: string, e164: string) =>
     sql`select pg_advisory_xact_lock(hashtextextended(${`contact:${projectId}:${e164}`}, 0))`,
   );
 
-// recordMessage (CONTRACTS §4, F3b plan §5.5): one WhatsApp message becomes a message row, its conversation, its contact
-// and, for a live customer message with no open lead, a lead: all in the caller's transaction. Idempotent on the
+// recordMessage (CONTRACTS §4, F3b plan §5.5): one WhatsApp message becomes a message row, its conversation and its
+// contact (never a lead: a person marks a chat as a lead), all in the caller's transaction. Idempotent on the
 // WhatsApp message id: the same message arriving again (history, echo, live, in any order) merges into one row.
 //
 // `origin` is the mode (plan D5): `customer` = live inbound, `app` = sent from the Business app (an echo, outbound),
@@ -54,7 +54,11 @@ const nothing = async () => {};
 const NO_MESSAGE = '00000000-0000-0000-0000-000000000000';
 
 /** The contact's open lead: the rule ingestLeadTx uses (not "not qualified", never a test lead), newest first. */
-async function findOpenLead(tx: Tx, projectId: string, contactId: string): Promise<string | null> {
+export async function findOpenLead(
+  tx: Tx,
+  projectId: string,
+  contactId: string,
+): Promise<string | null> {
   const [open] = await tx
     .select({ id: leads.id })
     .from(leads)
@@ -293,23 +297,11 @@ export async function recordMessageTx(
   // R7: the photo of an image message, in the same transaction; the worker downloads it after the commit.
   const mediaMessageId = await ensurePhoto(tx, projectId, row.id, input.type, input.media);
 
-  // 8. Lead linking. Only a live customer message can create a lead; history and a business-first chat never do
-  // (plan Q1, Q2). Same transaction: the message and its lead are both there or both absent.
-  let leadId = openLeadId;
-  let afterCommit = nothing;
-  if (input.origin === 'customer' && !openLeadId) {
-    const lead = await ingestLeadTx(tx, {
-      projectId,
-      source: 'whatsapp',
-      externalId: input.waMessageId, // makes the lead creation itself idempotent
-      phone: input.customerPhone,
-      name,
-      answers: {},
-      receivedAt: input.ts,
-    });
-    leadId = lead.leadId;
-    afterCommit = lead.afterCommit;
-  }
+  // 8. Lead linking. A chat is NOT a lead: a message never creates one, whatever its origin. A person turns a chat into
+  // a lead with "Mark as lead" (`markChatAsLead`). A contact that already has an open lead (from a form, an ad, a
+  // marked chat) keeps that link, so its automation timers still follow the conversation.
+  const leadId = openLeadId;
+  const afterCommit = nothing;
 
   // 9. The inbox refresh: a feed row per live message, but only one per new chat for a history import.
   if (input.origin !== 'history' || conversation.created) {

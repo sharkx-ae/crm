@@ -684,8 +684,29 @@ describe('client of A, every route', () => {
       `/projects/${w.b.projectId}/whatsapp/conversations/${chatB.conversationId}/messages`,
       sendBody,
     );
-    await expectHidden(retryKey, 'POST', `/projects/${w.a.projectId}/whatsapp/messages/${UNKNOWN}/retry`);
-    await expectHidden(retryKey, 'POST', `/projects/${w.b.projectId}/whatsapp/messages/${UNKNOWN}/retry`);
+    await expectHidden(
+      retryKey,
+      'POST',
+      `/projects/${w.a.projectId}/whatsapp/messages/${UNKNOWN}/retry`,
+    );
+    await expectHidden(
+      retryKey,
+      'POST',
+      `/projects/${w.b.projectId}/whatsapp/messages/${UNKNOWN}/retry`,
+    );
+
+    // A chat becomes a lead only when a person marks it: another client's project, and an unknown chat, are the same hidden 404.
+    const leadKey = 'POST /projects/:projectId/whatsapp/conversations/:conversationId/lead';
+    await expectHidden(
+      leadKey,
+      'POST',
+      `/projects/${w.a.projectId}/whatsapp/conversations/${UNKNOWN}/lead`,
+    );
+    await expectHidden(
+      leadKey,
+      'POST',
+      `/projects/${w.b.projectId}/whatsapp/conversations/${chatB.conversationId}/lead`,
+    );
 
     // R15: sending a file takes raw bytes. Another client's project is the same hidden 404 as an unknown chat, and nothing
     // is stored either way.
