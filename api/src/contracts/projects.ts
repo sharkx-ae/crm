@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { email, healthState, source } from './common.ts';
+import { email, healthState, source, userStatus } from './common.ts';
 
 // F2a/F2b shapes (web plan §2.5, §4.2). A project is one client.
 export const projectCity = z.enum(['Dubai', 'Abu Dhabi', 'Morocco']);
@@ -113,7 +113,12 @@ export const createProjectRequest = z.object({
   /** Absent means b2c. */
   businessType: businessType.optional(),
 });
-export const createProjectResponse = z.object({ projectId: z.uuid() });
+// `firstUserStatus` (R17): `active` when the first user already had an account and simply joined, `invited` when an
+// invite was sent. Absent without a first user.
+export const createProjectResponse = z.object({
+  projectId: z.uuid(),
+  firstUserStatus: userStatus.optional(),
+});
 
 // The body also carries projectId (even though the path has it) so can() runs before any read.
 export const updateProjectSettingsRequest = z.object({
@@ -169,6 +174,7 @@ export type ProjectDetail = z.infer<typeof projectDetail>;
 export type ProjectHomeRow = z.infer<typeof projectHomeRow>;
 export type ProjectsHomeResponse = z.infer<typeof projectsHomeResponse>;
 export type CreateProjectRequest = z.infer<typeof createProjectRequest>;
+export type CreateProjectResponse = z.infer<typeof createProjectResponse>;
 export type UpdateProjectSettingsRequest = z.infer<typeof updateProjectSettingsRequest>;
 export type UpdateProjectDetailsRequest = z.infer<typeof updateProjectDetailsRequest>;
 export type UpdateProjectWebsiteRequest = z.infer<typeof updateProjectWebsiteRequest>;

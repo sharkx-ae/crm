@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { locale, type Role, role, sessionStage } from './common.ts';
 
 // CONTRACTS §1. Roles do not nest. Staff (super_admin, manager) see every project; a client only its own.
-// Invariant (not typed): staff projectIds = [], client projectIds = [its project].
+// Invariant (not typed): staff projectIds = [], client projectIds = its projects, the first one joined first (R17).
 export const session = z.object({
   userId: z.uuid(),
   role,
