@@ -261,6 +261,12 @@ describe('client of A, every route', () => {
     expect(status.body).not.toContain(w.b.projectId);
     const still = await db.query('select status from users where id = $1', [w.clientB]);
     expect(still.rows[0].status).toBe('active');
+    // Resend an invite: the same staff gate, so a client is 403 before the id is read.
+    await expectForbidden('POST /users/:id/invite', 'POST', `/users/${w.clientB}/invite`);
+    // Delete one client user: 403 in A (even itself or a B id), 404 for B's project.
+    const del = 'DELETE /projects/:projectId/client-users/:id';
+    await expectForbidden(del, 'DELETE', `/projects/${w.a.projectId}/client-users/${w.clientB}`);
+    await expectHidden(del, 'DELETE', `/projects/${w.b.projectId}/client-users/${w.clientB}`);
     // R5 delete a manager: user.manage (super admin only) with no project id, so a client is 403 before the id is read.
     await expectForbidden('DELETE /users/:id', 'DELETE', `/users/${w.clientB}`);
     const kept = await db.query('select id from users where id = $1', [w.clientB]);

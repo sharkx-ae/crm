@@ -247,6 +247,7 @@ const people: UserSummary[] = FIXTURE.users
     status: 'active' as const,
     projectId: u.role === 'client' ? (u.projectIds[0] ?? null) : null,
     createdAt: '2026-11-20T08:00:00.000Z',
+    inviteExpiresAt: null,
   }));
 /** Invited during the run: no password yet (the fake has no accept flow). */
 const noPassword = new Set<string>();
@@ -484,10 +485,31 @@ const server = createServer(async (req, res) => {
       status: 'invited',
       projectId: body.kind === 'client' ? body.projectId : null,
       createdAt: new Date().toISOString(),
+      inviteExpiresAt: inMinutes(72 * 60),
     };
     people.push(user);
     noPassword.add(user.id);
     return ok(res, userSummary, user);
+  }
+  const resend = /^POST \/users\/([^/]+)\/invite$/.exec(route);
+  if (resend) {
+    const user = people.find((u) => u.id === resend[1]);
+    if (!user) return fail(res, 404, 'NOT_FOUND');
+    if (!staffOnly(session, user.role === 'manager' ? 'manager' : 'client'))
+      return fail(res, 404, 'NOT_FOUND');
+    if (user.status !== 'invited') return fail(res, 409, 'CONFLICT');
+    user.inviteExpiresAt = inMinutes(72 * 60);
+    return ok(res, userSummary, user);
+  }
+  const removeUser = /^DELETE \/projects\/([^/]+)\/client-users\/([^/]+)$/.exec(route);
+  if (removeUser) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    const at = people.findIndex(
+      (u) => u.id === removeUser[2] && u.role === 'client' && u.projectId === removeUser[1],
+    );
+    if (at < 0) return fail(res, 404, 'NOT_FOUND');
+    people.splice(at, 1);
+    return ok(res, okResponse, { ok: true });
   }
   const status = /^POST \/users\/([^/]+)\/status$/.exec(route);
   if (status) {
@@ -506,6 +528,7 @@ const server = createServer(async (req, res) => {
           : 'active';
     if (user.status === next) return fail(res, 409, 'CONFLICT');
     user.status = next;
+    user.inviteExpiresAt = null; // disabling revokes the link; enabling does not bring it back
     return ok(res, userSummary, user);
   }
   // Business hours (staff): validated with the contract, echoed back as the detail.

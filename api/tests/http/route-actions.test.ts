@@ -50,6 +50,12 @@ describe('route-level can() mapping', () => {
     expect(spec('GET /audit')).toBe('audit.read');
   });
 
+  it('resending an invite is staff-only; deleting a client user needs clientuser.manage on its project', () => {
+    expect(spec('POST /users/:id/invite')).toBe('clientuser.manage');
+    const a = spec('DELETE /projects/:projectId/client-users/:id') as Resolve;
+    expect(a({ params: { projectId: P } })).toEqual({ action: 'clientuser.manage', projectId: P });
+  });
+
   it('no mutating session route is open to the client role, except acting on oneself', () => {
     const open: string[] = [];
     for (const [key, s] of routeSpecs) {

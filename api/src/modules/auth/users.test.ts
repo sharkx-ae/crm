@@ -21,8 +21,8 @@ import { getPool } from '../../db/index.ts';
 import { setEmailTransport } from '../../lib/email/index.ts';
 import { withSystem, withTenant } from '../../lib/tenant/index.ts';
 import { auditLog } from '../audit/schema.ts';
-import { users } from './schema.ts';
-import { INVITE_TTL_MS } from './tokens.ts';
+import { authTokens, users } from './schema.ts';
+import { INVITE_TTL_MS, lockInvite } from './tokens.ts';
 import { acceptInvite, inviteUserTx } from './users.ts';
 
 let app: FastifyInstance;
@@ -209,6 +209,229 @@ describe('invite → accept → code → signed in', () => {
       false,
       true,
     ]);
+  });
+});
+
+describe('resending an invite', () => {
+  const resend = (token: string, id: string) =>
+    post(app, `/users/${id}/invite`, {}, asSession(token));
+  const idOf = (res: { json: () => unknown }) => (res.json() as { id: string }).id;
+  const expiresIn = (at: string | null) => new Date(at ?? 0).getTime() - Date.now();
+
+  it('a manager resends a client user invite: fresh 72 h link, the old one stops, one reissued audit row', async () => {
+    const email = newEmail();
+    const id = idOf(await inviteClient(superToken, w.a.projectId, email));
+    const first = lastLinkToken(mail, 'invite', email);
+    const res = await resend(managerToken, id);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id, status: 'invited', projectId: w.a.projectId });
+    expect(Math.abs(expiresIn(res.json().inviteExpiresAt) - INVITE_TTL_MS)).toBeLessThan(60_000);
+    expect(res.body).not.toMatch(/token|pw_?hash/i);
+
+    const second = lastLinkToken(mail, 'invite', email);
+    expect(second).not.toBe(first);
+    expect((await accept(first)).statusCode).toBe(404);
+    expect((await accept(second)).statusCode).toBe(200);
+    const rows = (await auditActions(id)).filter((r) => r.action === 'user.invited');
+    const reissued = rows.filter((r) => (r.meta as { reissued: boolean }).reissued);
+    expect(reissued).toHaveLength(1);
+    expect(reissued[0]).toMatchObject({
+      projectId: w.a.projectId,
+      meta: { role: 'client', projectId: w.a.projectId, reissued: true },
+    });
+    expect(JSON.stringify(rows)).not.toContain(email);
+  });
+
+  it('works after the link has expired, and the list says when it did', async () => {
+    const email = newEmail();
+    const id = idOf(await inviteClient(superToken, w.a.projectId, email));
+    const past = new Date(Date.now() - 60_000);
+    await withSystem(null, (tx) =>
+      tx.update(authTokens).set({ expiresAt: past }).where(eq(authTokens.userId, id)),
+    );
+    const row = async () =>
+      (
+        (
+          await app.inject({
+            method: 'GET',
+            url: `/users?kind=client&projectId=${w.a.projectId}`,
+            headers: asSession(managerToken),
+          })
+        ).json().users as { id: string; status: string; inviteExpiresAt: string | null }[]
+      ).filter((u) => u.id === id);
+    expect(await row()).toMatchObject([{ status: 'invited', inviteExpiresAt: past.toISOString() }]);
+    expect((await accept(lastLinkToken(mail, 'invite', email))).statusCode).toBe(404);
+
+    expect((await resend(managerToken, id)).statusCode).toBe(200);
+    const after = await row(); // one row: a used link never adds a second
+    expect(after).toHaveLength(1);
+    expect(expiresIn(after[0]?.inviteExpiresAt ?? null)).toBeGreaterThan(INVITE_TTL_MS - 60_000);
+    expect((await accept(lastLinkToken(mail, 'invite', email))).statusCode).toBe(200);
+    expect(await row()).toMatchObject([{ status: 'active', inviteExpiresAt: null }]);
+  });
+
+  it('only a super admin resends a manager invite; for a manager that id looks missing', async () => {
+    const email = newEmail();
+    const id = idOf(await inviteManager(superToken, email));
+    const sent = mail.sent.length;
+    expect((await resend(managerToken, id)).statusCode).toBe(404);
+    expect((await resend(clientAToken, id)).statusCode).toBe(403);
+    expect(mail.sent.length).toBe(sent);
+    const res = await resend(superToken, id);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ role: 'manager', projectId: null });
+    expect((await accept(lastLinkToken(mail, 'invite', email))).statusCode).toBe(200);
+  });
+
+  it('a client user cannot resend (403) and an unknown id is 404', async () => {
+    const id = idOf(await inviteClient(superToken, w.a.projectId));
+    expect((await resend(clientAToken, id)).statusCode).toBe(403);
+    expect((await resend(superToken, '99999999-9999-4999-8999-999999999999')).statusCode).toBe(404);
+  });
+
+  it('refuses an active or disabled account and the super admin (409), and sends nothing', async () => {
+    const active = await seedUser({ role: 'client', projectId: w.a.projectId });
+    const disabled = await seedUser({ role: 'manager', status: 'disabled' });
+    const sent = mail.sent.length;
+    for (const id of [active.id, disabled.id, superId]) {
+      expect((await resend(superToken, id)).statusCode).toBe(409);
+    }
+    expect(mail.sent.length).toBe(sent);
+  });
+
+  it('a person enabled again has no open link until the invite is resent', async () => {
+    const email = newEmail();
+    const id = idOf(await inviteClient(superToken, w.a.projectId, email));
+    await status(superToken, id, 'disabled');
+    expect((await resend(superToken, id)).statusCode).toBe(409);
+    expect((await status(superToken, id, 'active')).json()).toMatchObject({
+      status: 'invited',
+      inviteExpiresAt: null,
+    });
+    expect((await resend(superToken, id)).statusCode).toBe(200);
+    expect((await accept(lastLinkToken(mail, 'invite', email))).statusCode).toBe(200);
+  });
+
+  it('shares the invite limit: the sixth email to one address within the hour is 429', async () => {
+    const id = idOf(await inviteClient(superToken, w.a.projectId));
+    for (let i = 0; i < 4; i++) expect((await resend(superToken, id)).statusCode).toBe(200);
+    expect((await resend(superToken, id)).statusCode).toBe(429);
+  });
+});
+
+describe('deleting a client user', () => {
+  const remove = (token: string, projectId: string, id: string) =>
+    app.inject({
+      method: 'DELETE',
+      url: `/projects/${projectId}/client-users/${id}`,
+      headers: asSession(token),
+    });
+
+  it('a manager deletes one: signed out at once, gone, audited without personal data; the others stay', async () => {
+    const c = await seedUser({ role: 'client', projectId: w.a.projectId });
+    const other = await seedUser({ role: 'client', projectId: w.a.projectId });
+    const { token } = await signIn(app, mail, c.email);
+    const res = await remove(managerToken, w.a.projectId, c.id);
+    expect(res.statusCode).toBe(200);
+    expect(await userRow(c.id)).toBeUndefined();
+    expect(await userRow(other.id)).toBeDefined();
+    expect(
+      (await app.inject({ method: 'GET', url: '/me', headers: asSession(token) })).statusCode,
+    ).toBe(401);
+    const rows = (await auditActions(c.id)).filter((r) => r.action === 'user.deleted');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      projectId: w.a.projectId,
+      meta: { role: 'client', status: 'active' },
+    });
+    expect(JSON.stringify(rows)).not.toContain(c.email);
+    expect((await remove(managerToken, w.a.projectId, c.id)).statusCode).toBe(404);
+  });
+
+  it('deleting an invited person stops the open link, and the address can be invited again', async () => {
+    const email = newEmail();
+    const id = ((await inviteClient(superToken, w.a.projectId, email)).json() as { id: string }).id;
+    const link = lastLinkToken(mail, 'invite', email);
+    expect((await remove(superToken, w.a.projectId, id)).statusCode).toBe(200);
+    expect((await accept(link)).statusCode).toBe(404);
+    expect((await inviteClient(superToken, w.b.projectId, email)).statusCode).toBe(200);
+  });
+
+  it('refuses a person of another client, a manager, the super admin and an unknown id', async () => {
+    const m = await seedUser({ role: 'manager' });
+    for (const id of [w.clientB, m.id, '99999999-9999-4999-8999-999999999999']) {
+      expect((await remove(superToken, w.a.projectId, id)).statusCode).toBe(404);
+    }
+    expect(await userRow(w.clientB)).toBeDefined();
+    expect(await userRow(m.id)).toBeDefined();
+    expect((await remove(superToken, w.a.projectId, superId)).statusCode).toBe(409);
+  });
+
+  it('a client user cannot delete anyone: 403 in its own project, 404 in another', async () => {
+    const c = await seedUser({ role: 'client', projectId: w.a.projectId });
+    expect((await remove(clientAToken, w.a.projectId, c.id)).statusCode).toBe(403);
+    expect((await remove(clientAToken, w.b.projectId, w.clientB)).statusCode).toBe(404);
+    expect(await userRow(c.id)).toBeDefined();
+  });
+});
+
+describe('an invite accepted at the same moment', () => {
+  /** Someone who holds the open link, as accepting does, then finishes as `end` says while `rival` waits. */
+  const race = async (
+    id: string,
+    rival: () => ReturnType<typeof accept>,
+    end: { status: 'active' | 'disabled' },
+  ) => {
+    let pending: Promise<Awaited<ReturnType<typeof accept>>> | undefined;
+    await withSystem(null, async (tx) => {
+      if (end.status === 'disabled') await lockInvite(tx, id);
+      else await tx.select().from(authTokens).where(eq(authTokens.userId, id)).for('update');
+      pending = Promise.resolve(rival()); // starts the request now
+      await new Promise((r) => setTimeout(r, 400)); // long enough for the rival to reach the lock
+      await tx.update(authTokens).set({ usedAt: new Date() }).where(eq(authTokens.userId, id));
+      await tx.update(users).set({ status: end.status }).where(eq(users.id, id));
+    });
+    if (!pending) throw new Error('no rival');
+    return pending;
+  };
+  const openLinks = (id: string) =>
+    withSystem(null, async (tx) =>
+      (await tx.select().from(authTokens).where(eq(authTokens.userId, id))).filter(
+        (t) => !t.usedAt,
+      ),
+    );
+
+  it.each(['active', 'disabled'] as const)(
+    'a resend that loses to %s is 409, sends nothing and leaves no open link',
+    async (to) => {
+      const email = newEmail();
+      const { id } = (await inviteClient(managerToken, w.a.projectId, email)).json();
+      const sent = mail.sent.length;
+      const res = await race(
+        id,
+        () => post(app, `/users/${id}/invite`, undefined, asSession(managerToken)),
+        { status: to },
+      );
+      expect(res.statusCode).toBe(409);
+      expect(mail.sent).toHaveLength(sent);
+      expect(await openLinks(id)).toHaveLength(0);
+    },
+  );
+
+  it('a delete waits for the accept and then deletes, with no deadlock', async () => {
+    const { id } = (await inviteClient(managerToken, w.a.projectId)).json();
+    const res = await race(
+      id,
+      () =>
+        app.inject({
+          method: 'DELETE',
+          url: `/projects/${w.a.projectId}/client-users/${id}`,
+          headers: asSession(managerToken),
+        }),
+      { status: 'active' },
+    );
+    expect(res.statusCode).toBe(200);
+    expect(await userRow(id)).toBeUndefined();
   });
 });
 
