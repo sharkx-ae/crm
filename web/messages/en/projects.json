@@ -34,6 +34,8 @@
     "city": "City",
     "industry": "Industry",
     "industryPlaceholder": "Dental clinic",
+    "businessType": "Client type",
+    "businessTypeHint": "B2B shows people from the same company as one contact. You can change it later in Settings.",
     "email": "First client user's email (optional)",
     "emailHint": "Leave empty to create the project now and invite a client user later in Settings.",
     "emailInvalid": "Enter an email address.",
@@ -57,6 +59,7 @@
     "tabsLabel": "Client project settings",
     "tab": {
       "clientUsers": "Client users",
+      "type": "Client type",
       "hours": "Business hours",
       "automation": "Automation",
       "stages": "Pipeline stages",
@@ -68,6 +71,23 @@
     "save": "Save changes",
     "saved": "Changes saved",
     "leavePrompt": "Leave without saving your changes?"
+  },
+  "businessType": {
+    "title": "Client type",
+    "help": "Decides how Contacts groups people.",
+    "label": "Type",
+    "option": {
+      "b2c": "B2C, sells to people",
+      "b2b": "B2B, sells to companies"
+    },
+    "about": {
+      "b2c": "Each person is their own contact.",
+      "b2b": "People who share a company email domain, such as @abc.com, show as one contact. Gmail, Outlook, Yahoo and other public mail stay separate."
+    },
+    "safe": "Changing this only regroups the list. No contact or lead is merged or deleted.",
+    "save": "Save",
+    "saving": "Saving...",
+    "saved": "Client type saved"
   },
   "hours": {
     "title": "Business hours",

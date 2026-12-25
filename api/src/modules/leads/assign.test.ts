@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectClientSafe } from '../../../tests/helpers/client-safe.ts';
 import { rawClient } from '../../../tests/helpers/db.ts';
 import {
   asSession,
@@ -16,7 +17,7 @@ import { seed } from '../../db/seed.ts';
 import { setEmailTransport } from '../../lib/email/index.ts';
 import { routeSpecs } from '../../lib/http/route.ts';
 
-// POST /leads/:id/assign (F4b S3). Staff only; the owner is an active manager or null.
+// POST /leads/:id/assign (F4b S3). The owner is one of the client's own active users, or null (R16).
 
 const { now } = JSON.parse(readFileSync('tests/fixtures/seed/expected.json', 'utf8')) as {
   now: string;
@@ -30,7 +31,9 @@ let superToken: string;
 let clientToken: string;
 let clientUserId: string;
 let activeOwner: string;
-let disabledManager: string;
+let mate: string;
+let disabledUser: string;
+let foreignUser: string;
 const project: Record<string, string> = {};
 const db = rawClient();
 
@@ -50,8 +53,11 @@ beforeAll(async () => {
   const client = await seedUser({ role: 'client', projectId: project.lum });
   clientUserId = client.id;
   clientToken = (await signIn(app, built.mail, client.email)).token;
-  activeOwner = (await seedUser({ role: 'manager' })).id;
-  disabledManager = (await seedUser({ role: 'manager', status: 'disabled' })).id;
+  activeOwner = (await seedUser({ role: 'client', projectId: project.lum })).id;
+  mate = (await seedUser({ role: 'client', projectId: project.lum })).id;
+  disabledUser = (await seedUser({ role: 'client', status: 'disabled', projectId: project.lum }))
+    .id;
+  foreignUser = (await seedUser({ role: 'client', projectId: project.prl })).id;
 });
 afterAll(async () => {
   await app.close();
@@ -101,7 +107,7 @@ const audits = (id: string) =>
   );
 
 describe('assigning', () => {
-  it('an active manager becomes the owner; event, audit and change feed follow', async () => {
+  it('an active user of the client becomes the owner; event, audit and change feed follow', async () => {
     const id = await newLead();
     const res = await assign(id, activeOwner);
     expect(res.statusCode, res.body).toBe(200);
@@ -123,8 +129,8 @@ describe('assigning', () => {
 
   it('a new owner replaces the old one and the event keeps both', async () => {
     const id = await newLead('lum', activeOwner);
-    expect((await assign(id, managerId)).statusCode).toBe(200);
-    expect((await events(id))[0]?.data).toEqual({ from: activeOwner, to: managerId });
+    expect((await assign(id, mate)).statusCode).toBe(200);
+    expect((await events(id))[0]?.data).toEqual({ from: activeOwner, to: mate });
   });
 
   it('null unassigns', async () => {
@@ -174,9 +180,9 @@ describe('the same owner again', () => {
 });
 
 describe('who can be an owner', () => {
-  it('a client user, a disabled manager, the super admin and an unknown id are 422', async () => {
+  it("a manager, the super admin, a disabled user, another client's user and an unknown id are 422", async () => {
     const id = await newLead();
-    for (const owner of [clientUserId, disabledManager, superId, randomUUID()]) {
+    for (const owner of [managerId, superId, disabledUser, foreignUser, randomUUID()]) {
       expect((await assign(id, owner)).statusCode, owner).toBe(422);
     }
     expect(await ownerOf(id)).toBeNull();
@@ -185,13 +191,29 @@ describe('who can be an owner', () => {
   });
 });
 
+describe('a manager who already owns the lead (from before R16)', () => {
+  it('stays until someone changes it, and cannot be chosen again after that', async () => {
+    const id = await newLead('lum', managerId);
+    expect((await assign(id, managerId)).statusCode).toBe(200);
+    expect(await ownerOf(id)).toBe(managerId);
+    expect((await assign(id, activeOwner)).statusCode).toBe(200);
+    expect((await assign(id, managerId)).statusCode).toBe(422);
+  });
+});
+
 describe('who can assign', () => {
-  it('a client user gets 403 for its own client and 404 for another', async () => {
+  it('a client user assigns a lead of its own client, recorded as the client; another client is 404', async () => {
     const id = await newLead();
-    expect((await assign(id, activeOwner, clientToken)).statusCode).toBe(403);
+    const res = await assign(id, activeOwner, clientToken);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().lead).toMatchObject({ ownerId: activeOwner, ownerName: 'Test User' });
+    expectClientSafe(res.body, { leadWork: true });
+    expect((await events(id))[0]).toMatchObject({ actor_kind: 'client', actor_id: clientUserId });
+    expect((await audits(id))[0]?.actor_kind).toBe('client');
     const other = await newLead('prl');
     expect((await assign(other, activeOwner, clientToken, project.prl)).statusCode).toBe(404);
-    expect(await ownerOf(id)).toBeNull();
+    expect((await assign(other, activeOwner, clientToken)).statusCode).toBe(404);
+    expect(await ownerOf(other)).toBeNull();
   });
 
   it('a test lead, an unknown id and a lead of another client are 404 for staff', async () => {

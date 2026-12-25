@@ -9,6 +9,7 @@ import {
   projectFaviconResponse,
   projectOptionsResponse,
   projectsHomeResponse,
+  updateProjectBusinessTypeRequest,
   updateProjectDetailsRequest,
   updateProjectSettingsRequest,
   updateProjectWebsiteRequest,
@@ -17,6 +18,7 @@ import type { ApiEnv } from '../../lib/env.ts';
 import { defineRoute } from '../../lib/http/route.ts';
 import {
   createProject,
+  updateProjectBusinessType,
   updateProjectDetails,
   updateProjectSettings,
   updateProjectWebsite,
@@ -113,6 +115,22 @@ export const projectRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { 
       audit: 'one',
     },
     async ({ params, body, session }) => updateProjectDetails(session, params.id, body),
+  );
+
+  // R16: B2B or B2C (staff).
+  defineRoute(
+    app,
+    {
+      method: 'PATCH',
+      url: '/projects/:id/business-type',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      body: updateProjectBusinessTypeRequest,
+      action: ({ body }) => ({ action: 'project.update', projectId: body.projectId }),
+      response: projectDetail,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => updateProjectBusinessType(session, params.id, body),
   );
 
   // R5: set, change or clear the client's website (staff). Waits for the icon read, at most 4 seconds.

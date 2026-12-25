@@ -1,6 +1,6 @@
 import type { LeadStatus, Role, Source } from '../../contracts/common.ts';
 import type { OverviewResponse, ReportsBreakdown } from '../../contracts/reports.ts';
-import { type LeadRow, leadViewFor, toClientLead, visibleTo } from '../leads/projection.ts';
+import { type LeadRow, leadViewFor, toWaitingLead, visibleTo } from '../leads/projection.ts';
 
 // Client-safe projection for the overview (F10a S3; F13a fills the numbers). Neither role gets per-manager data;
 // the client shape adds the "waiting for review" tile and list, with leads in the client allowlist only. Everything
@@ -79,7 +79,7 @@ export function projectOverview(session: { role: Role }, data: OverviewData): Ov
     view: 'client',
     kpis: { ...kpis, waiting: data.waitingCount },
     ...series,
-    waiting: data.waiting.filter((r) => visibleTo('client', r)).map(toClientLead),
+    waiting: data.waiting.filter((r) => visibleTo('client', r)).map(toWaitingLead),
   };
 }
 

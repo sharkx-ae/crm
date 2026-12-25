@@ -44,7 +44,10 @@ export function TaskForm({
   const { toast } = useToast();
   const router = useRouter();
   const [title, setTitle] = useState(task?.title ?? '');
-  const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? '');
+  // A new task starts with the client's only user; with several it starts unassigned (R16). '' is nobody.
+  const onlyUser = assignees.length === 1 ? (assignees[0]?.id ?? '') : '';
+  const [picked, setPicked] = useState<string | null>(null);
+  const assigneeId = picked ?? (task ? (task.assigneeId ?? '') : onlyUser);
   // Date and time are two fields (a single datetime field lets a year like 9999 through); together they are the
   // wall-clock "YYYY-MM-DDTHH:mm" the api expects.
   const [date, setDate] = useState(task?.due?.slice(0, 10) ?? '');
@@ -58,7 +61,18 @@ export function TaskForm({
     /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= last && (task !== undefined || date >= today);
   const due = dateOk && /^\d{2}:\d{2}$/.test(time) ? `${date}T${time}` : '';
 
-  const ready = title.trim().length > 0 && due !== '' && (task !== undefined || assigneeId !== '');
+  const ready = title.trim().length > 0 && due !== '';
+
+  // Someone who can no longer be chosen (a manager from before R16) stays listed while the task is still theirs.
+  const former =
+    task?.assigneeId && !assignees.some((a) => a.id === task.assigneeId)
+      ? [{ value: task.assigneeId, label: task.assigneeName ?? '' }]
+      : [];
+  const options = [
+    { value: '', label: t('unassigned') },
+    ...former,
+    ...assignees.map((a) => ({ value: a.id, label: a.name })),
+  ];
 
   const submit = async () => {
     if (!ready || busy) return;
@@ -67,7 +81,7 @@ export function TaskForm({
     const changed = task
       ? {
           ...(title.trim() !== task.title && { title: title.trim() }),
-          ...(assigneeId !== '' && assigneeId !== task.assigneeId && { assigneeId }),
+          ...(assigneeId !== (task.assigneeId ?? '') && { assigneeId: assigneeId || null }),
           ...(due !== task.due && { due }),
         }
       : null;
@@ -78,7 +92,13 @@ export function TaskForm({
     }
     const res = task
       ? await updateTask({ projectId, id: task.id, ...changed })
-      : await createTask({ projectId, leadId, title: title.trim(), assigneeId, due });
+      : await createTask({
+          projectId,
+          leadId,
+          title: title.trim(),
+          assigneeId: assigneeId || null,
+          due,
+        });
     setBusy(false);
     if (!res.ok) {
       if (res.error.details?.reason === 'assignee') {
@@ -92,7 +112,7 @@ export function TaskForm({
     toast(tToast(task ? 'updated' : 'created'));
     if (!task) {
       setTitle('');
-      setAssigneeId('');
+      setPicked(null);
       setDate('');
       setTime('');
     }
@@ -131,12 +151,7 @@ export function TaskForm({
           />
         </Field>
         <Field label={t('assignee')}>
-          <Select
-            value={assigneeId}
-            onValueChange={setAssigneeId}
-            placeholder={t('assigneePlaceholder')}
-            options={assignees.map((a) => ({ value: a.id, label: a.name }))}
-          />
+          <Select value={assigneeId} onValueChange={setPicked} options={options} />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field

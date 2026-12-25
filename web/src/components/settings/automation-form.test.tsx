@@ -43,7 +43,7 @@ describe('AutomationForm', () => {
     expect(screen.getByRole('link', { name: 'Business hours' }).getAttribute('href')).toBe(
       `/p/${P}/settings/hours`,
     );
-    fireEvent.click(screen.getByRole('switch', { name: 'Round-robin assignment' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Assign new leads' }));
     fireEvent.change(screen.getByLabelText('First reply window (minutes)'), {
       target: { value: '30' },
     });

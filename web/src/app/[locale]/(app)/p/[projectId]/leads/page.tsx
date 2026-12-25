@@ -22,7 +22,7 @@ export default async function LeadsPage({
   setRequestLocale(locale);
   const me = await guardRoute('leads', projectId);
   const raw = await searchParams;
-  const asked = parseLeadFilters(raw, { client: me.role === 'client' });
+  const asked = parseLeadFilters(raw);
   const wanted = Array.isArray(raw.lead) ? raw.lead[0] : raw.lead;
   const leadId = z.uuid().safeParse(wanted).success ? (wanted as string) : null;
 

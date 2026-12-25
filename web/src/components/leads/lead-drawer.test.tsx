@@ -65,8 +65,14 @@ const staffDetail = {
   assignees: [],
   timeline: [],
 } as unknown as LeadDetail;
-const { ownerId: _o, ownerName: _n, ...clientLead } = lead;
-const clientDetail = { view: 'client', lead: clientLead, qualification } as unknown as LeadDetail;
+const clientDetail = {
+  view: 'client',
+  lead,
+  qualification,
+  owners: [],
+  tasks: [],
+  assignees: [],
+} as unknown as LeadDetail;
 
 const onClose = vi.fn();
 const onEditingChange = vi.fn();
@@ -165,5 +171,11 @@ describe('the lead drawer, client', () => {
     expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
     expect(screen.queryByLabelText('Phone')).toBeNull();
     expect(screen.getByText('+971 50 412 7781')).toBeTruthy();
+  });
+
+  it('shows the owner and the tasks, but not the notes or the timeline (R16)', () => {
+    render({ detail: clientDetail, onEditingChange: undefined, onDelete: undefined });
+    const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(titles).toEqual(['Qualification', 'Contact', 'Form answers', 'Owner', 'Tasks']);
   });
 });

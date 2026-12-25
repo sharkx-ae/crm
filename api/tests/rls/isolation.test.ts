@@ -283,7 +283,11 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
   wa_orphan_statuses: (tx, p) =>
     tx
       .insert(s.waOrphanStatuses)
-      .values({ projectId: p.projectId, waMessageId: `wamid.ORPHAN_${randomUUID()}`, status: 'read' })
+      .values({
+        projectId: p.projectId,
+        waMessageId: `wamid.ORPHAN_${randomUUID()}`,
+        status: 'read',
+      })
       .onConflictDoNothing(),
   wa_conversation_reads: (tx, p) =>
     tx
@@ -453,7 +457,7 @@ describe('what a client never sees', () => {
     }
   });
 
-  it('change_feed: a client never sees task rows', async () => {
+  it('change_feed: a client sees its own lead and task rows (R16)', async () => {
     const kinds = async (userId: string, role: 'client' | 'manager') =>
       withTenant({ userId, role }, async (tx) => {
         const r = await tx.execute(
@@ -461,7 +465,7 @@ describe('what a client never sees', () => {
         );
         return (r.rows as { kind: string }[]).map((x) => x.kind).sort();
       });
-    expect(await kinds(w.clientA, 'client')).toEqual(['lead']);
+    expect(await kinds(w.clientA, 'client')).toEqual(['lead', 'task']);
     expect(await kinds(w.manager, 'manager')).toEqual(['lead', 'task']);
   });
 

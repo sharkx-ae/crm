@@ -4,7 +4,7 @@ import { TasksScreen } from '../../../../../../components/tasks/tasks-screen.tsx
 import { getTasks, type TaskStatus } from '../../../../../../lib/data/tasks.ts';
 import { guardRoute } from '../../../../../../lib/nav/guard.ts';
 
-// Tasks (F8b): staff only. A client user never reaches this page (guardRoute 404s). `?status=done` shows completed ones.
+// Tasks (F8b, R16): staff, and the client's own users for their project. `?status=done` shows completed ones.
 export default async function TasksPage({
   params,
   searchParams,

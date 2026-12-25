@@ -23,6 +23,7 @@ let mgrId: string;
 let superToken: string;
 let clientToken: string;
 let clientId: string;
+let clientBToken: string;
 let A: SeededProject;
 let B: SeededProject;
 const db = rawClient();
@@ -40,6 +41,7 @@ beforeAll(async () => {
   A = await seedProject(client.id, mgr.id);
   B = await seedProject(clientB.id, mgr.id);
   clientToken = (await signIn(app, built.mail, client.email)).token;
+  clientBToken = (await signIn(app, built.mail, clientB.email)).token;
   superToken = mgrToken;
   await db.query("update projects set timezone = 'Asia/Dubai' where id = $1", [A.projectId]);
 });
@@ -59,7 +61,7 @@ const make = (over: Record<string, unknown> = {}, p = A) =>
     projectId: p.projectId,
     leadId: p.leadId,
     title: 'Verify task',
-    assigneeId: mgrId,
+    assigneeId: p.clientId,
     due: '2030-05-05T09:00',
     ...over,
   });
@@ -96,7 +98,7 @@ describe('cross-tenant', () => {
     const res = await call('POST', tasksUrl(A), {
       projectId: B.projectId,
       title: 'x',
-      assigneeId: mgrId,
+      assigneeId: B.clientId,
       due: '2030-01-01T09:00',
     });
     expect(res.statusCode).toBe(422);
@@ -104,28 +106,47 @@ describe('cross-tenant', () => {
 });
 
 describe('client isolation beyond the routes', () => {
-  it('no task in the lead detail, lead list, contacts, notifications or change feed for a client', async () => {
+  it('a task shows to its own client only in the lead and the tasks, and never to another client', async () => {
     const t = await create({ title: 'Secret-follow-up-xyz' });
-    await processReminder(
-      { taskId: t.id, projectId: A.projectId },
-      { now: new Date(t.dueAt as string), appUrl: 'https://a.test', sendEmail: vi.fn() as never },
-    ).catch(() => undefined);
     for (const url of [
-      `/leads/${A.leadId}?projectId=${A.projectId}`,
       `/leads?projectId=${A.projectId}`,
       `/contacts?projectId=${A.projectId}`,
-      `/notifications?projectId=${A.projectId}`,
       `/leads/export?projectId=${A.projectId}`,
     ]) {
       const res = await call('GET', url, undefined, clientToken);
       expect(res.body, url).not.toContain('Secret-follow-up-xyz');
-      expect(res.body, url).not.toContain('"tasks"');
-      expect(res.body, url).not.toContain('task_due');
     }
-    const feed = await withTenant({ userId: clientId, role: 'client' }, (tx) =>
-      tx.execute(sql`select kind from change_feed`),
+    for (const url of [
+      tasksUrl(A),
+      `/leads/${A.leadId}?projectId=${A.projectId}`,
+      `/notifications?projectId=${A.projectId}`,
+    ]) {
+      const res = await call('GET', url, undefined, clientBToken);
+      expect(res.body, url).not.toContain('Secret-follow-up-xyz');
+    }
+    const refs = async (userId: string) =>
+      (
+        await withTenant({ userId, role: 'client' }, (tx) =>
+          tx.execute(sql`select ref_id from change_feed where kind = 'task'`),
+        )
+      ).rows.map((r) => (r as { ref_id: string }).ref_id);
+    expect(await refs(clientId)).toContain(t.id);
+    expect(await refs(B.clientId)).not.toContain(t.id);
+  });
+
+  it('the assignee gets the bell; the other client user does not', async () => {
+    const mate = await seedUser({ role: 'client', projectId: A.projectId });
+    const t = await create({ title: 'Bell', due: '2020-01-05T09:00' });
+    await processReminder(
+      { taskId: t.id, projectId: A.projectId },
+      { now: new Date(), appUrl: 'https://a.test', sendEmail: vi.fn() as never },
     );
-    expect(feed.rows.map((r) => (r as { kind: string }).kind)).not.toContain('task');
+    const own = await call('GET', '/notifications', undefined, clientToken);
+    expect(own.body).toContain(t.id);
+    expect(own.body).toContain('task_due');
+    expect(
+      await q('select 1 from notifications where ref_id = $1 and user_id = $2', [t.id, mate.id]),
+    ).toHaveLength(0);
   });
 });
 
@@ -250,7 +271,7 @@ describe('reminders: real queue, retries, access', () => {
   }, 60_000);
 
   it('a disabled assignee: unassigned in the list, nobody notified, no crash', async () => {
-    const m = await seedUser({ role: 'manager' });
+    const m = await seedUser({ role: 'client', projectId: A.projectId });
     const t = await create({ assigneeId: m.id, due: '2020-04-04T09:00' });
     await db.query("update users set status = 'disabled' where id = $1", [m.id]);
     const out = await processReminder(
@@ -264,7 +285,7 @@ describe('reminders: real queue, retries, access', () => {
 
   it('editing only the assignee does not queue another reminder', async () => {
     const t = await create({ due: '2031-05-05T09:00' });
-    const other = await seedUser({ role: 'manager' });
+    const other = await seedUser({ role: 'client', projectId: A.projectId });
     await call('PATCH', tasksUrl(A, `/${t.id}`), { projectId: A.projectId, assigneeId: other.id });
     const jobs = await q<{ state: string }>(
       "select state from pgboss.job where name = 'task.reminder' and data->>'taskId' = $1",

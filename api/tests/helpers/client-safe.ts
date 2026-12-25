@@ -15,6 +15,12 @@ export const CLIENT_FORBIDDEN = [
   'whatsappState',
 ] as const;
 
-export function expectClientSafe(body: string): void {
-  for (const key of CLIENT_FORBIDDEN) expect(body, key).not.toContain(`"${key}"`);
+/** R16: a lead response also carries who owns the lead, who could, and its tasks. */
+const LEAD_WORK: readonly string[] = ['ownerId', 'ownerName', 'owners', 'tasks'];
+
+export function expectClientSafe(body: string, opts: { leadWork?: boolean } = {}): void {
+  for (const key of CLIENT_FORBIDDEN) {
+    if (opts.leadWork && LEAD_WORK.includes(key)) continue;
+    expect(body, key).not.toContain(`"${key}"`);
+  }
 }

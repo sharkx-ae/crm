@@ -160,15 +160,14 @@ export async function GET(
     }
     const day = new Date().toISOString().slice(0, 10);
     const filename = `YAN-CRM-Leads-${clientSlug(name)}-${day}.csv`;
-    const staff = first.view === 'staff';
     const encoder = new TextEncoder();
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         try {
-          controller.enqueue(encoder.encode(leadsCsvHeader(leads.export.columns, staff)));
+          controller.enqueue(encoder.encode(leadsCsvHeader(leads.export.columns)));
           if (first.rows.length > 0) {
-            controller.enqueue(encoder.encode(leadsCsvChunk(first.rows, staff)));
+            controller.enqueue(encoder.encode(leadsCsvChunk(first.rows)));
           }
           let cursor = first.nextCursor ?? null;
           let emitted = first.rows.length;
@@ -184,7 +183,7 @@ export async function GET(
               timeoutMs: 28_000,
             });
             if (next.rows.length > 0) {
-              controller.enqueue(encoder.encode(leadsCsvChunk(next.rows, staff)));
+              controller.enqueue(encoder.encode(leadsCsvChunk(next.rows)));
               emitted += next.rows.length;
             }
             cursor = next.nextCursor ?? null;

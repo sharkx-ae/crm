@@ -63,6 +63,7 @@ describe('AddClient', () => {
       name: 'Quiet Clinic',
       city: 'Dubai',
       industry: 'Clinic',
+      businessType: 'b2c',
     });
     expect(create.mock.calls[0]?.[0]).not.toHaveProperty('firstUser');
     expect(await screen.findByText('Quiet Clinic created')).toBeTruthy();
@@ -82,6 +83,7 @@ describe('AddClient', () => {
       name: 'Quiet Clinic',
       city: 'Dubai',
       industry: 'Clinic',
+      businessType: 'b2c',
       firstUser: { email: 'owner@quiet.test' },
     });
     expect(

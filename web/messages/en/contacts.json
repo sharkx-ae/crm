@@ -2,6 +2,7 @@
   "table": "Contacts",
   "unnamed": "Unnamed contact",
   "open": "Open {name}",
+  "people": "{n, plural, one {# person} other {# people}}",
   "searchLabel": "Search contacts",
   "search": "Search name, phone, email",
   "status": "Latest status",
@@ -19,6 +20,10 @@
   },
   "drawer": {
     "subtitle": "Contact profile",
+    "companySubtitle": "Company profile",
+    "people": "People ({n})",
+    "personLeads": "{n, plural, one {# lead} other {# leads}}",
+    "deletePerson": "Delete {name}",
     "details": "Details",
     "leads": "Leads ({n})",
     "chats": "Chats",

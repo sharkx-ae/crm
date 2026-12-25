@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { LeadStatus } from '../../contracts/common.ts';
-import type { ClientLeadRow, LeadSort, StaffLeadRow } from '../../contracts/leads.ts';
+import type { LeadSort, StaffLeadRow, WaitingLeadRow } from '../../contracts/leads.ts';
 import { Link } from '../../lib/i18n/navigation.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { nextSort, type Sort } from '../../lib/sort.ts';
@@ -21,7 +21,7 @@ export const STATUS_TONE: Record<LeadStatus, ChipTone> = {
   not_qualified: 'nq',
 };
 
-export type LeadTableRow = ClientLeadRow | StaffLeadRow;
+export type LeadTableRow = WaitingLeadRow | StaffLeadRow;
 
 /** What the staff kebab of a row does (L7). The table only draws the menu; the screen owns the form and the dialog. */
 export type RowActions = {
@@ -37,12 +37,12 @@ export function StatusChip({ status }: { status: LeadStatus }) {
 
 /**
  * The rows (mockup `sx-table leads-t`). A new, unreviewed lead has the red edge. The first cell holds a real link to
- * the drawer; the whole row is a mouse shortcut to it. The staff table has an Owner column; a client's has none
- * and may add its inline "Mark as" column (`renderMark`).
+ * the drawer; the whole row is a mouse shortcut to it. A client's table may add its inline "Mark
+ * as" column (`renderMark`).
  */
 export function LeadsTable({
   rows,
-  staff,
+  showOwner,
   hrefFor,
   renderMark,
   showStatus = true,
@@ -52,9 +52,10 @@ export function LeadsTable({
   rowActions,
 }: {
   rows: readonly LeadTableRow[];
-  staff: boolean;
+  /** The Owner column; the Overview's waiting list has none. */
+  showOwner: boolean;
   hrefFor: (id: string) => string;
-  renderMark?: (row: ClientLeadRow) => ReactNode;
+  renderMark?: (row: WaitingLeadRow) => ReactNode;
   /** The Overview's waiting list leaves it out: every row there is still new (mockup waitCard). */
   showStatus?: boolean;
   /** The table's accessible name; the Leads screen's by default. */
@@ -94,10 +95,10 @@ export function LeadsTable({
           {head('source', t('columns.source'))}
           {head('campaign', t('columns.campaign'))}
           {showStatus ? head('status', t('columns.status')) : null}
-          {staff ? head('owner', t('columns.owner')) : null}
+          {showOwner ? head('owner', t('columns.owner')) : null}
           {head('received', t('columns.received'), true)}
           {renderMark ? <Th>{t('columns.markAs')}</Th> : null}
-          {staff && rowActions ? (
+          {rowActions ? (
             <Th className="w-px">
               <span className="sr-only">{t('columns.actions')}</span>
             </Th>
@@ -144,7 +145,7 @@ export function LeadsTable({
                   <StatusChip status={r.status} />
                 </Td>
               ) : null}
-              {staff ? (
+              {showOwner ? (
                 <Td>
                   {'ownerName' in r && r.ownerName ? (
                     <UserText>{r.ownerName}</UserText>
@@ -155,7 +156,7 @@ export function LeadsTable({
               ) : null}
               <Td num>{format.ago(r.createdAt)}</Td>
               {renderMark ? <Td>{renderMark(r)}</Td> : null}
-              {staff && rowActions && 'ownerId' in r ? (
+              {rowActions && 'ownerId' in r ? (
                 // Events from the menu and its dialogs bubble through the React tree: keep them off the row's
                 // "open the lead" click.
                 <Td className="w-px py-1" onClick={(e) => e.stopPropagation()}>

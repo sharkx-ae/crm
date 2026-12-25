@@ -50,7 +50,8 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 
 /**
  * The contact drawer (mockup `openContact`) on `?contact=<id>`. Each lead opens that lead's drawer. Notes are
- * read-only; writing them arrives with F3c.
+ * read-only; writing them arrives with F3c. For a B2B client's company (R16) it lists the people and shows everything they
+ * share; deleting stays one person at a time.
  */
 export function ContactDrawer({
   profile,
@@ -69,30 +70,81 @@ export function ContactDrawer({
   const tSource = useTranslations('common.source');
   const format = useProjectFormat();
   const project = useProject();
-  const { contact } = profile;
-  const name = contact.name ?? contact.phoneDisplay ?? t('unnamed');
-  const [confirming, setConfirming] = useState(false);
+  const { contact, company } = profile;
+  const nameOf = (who: { name: string | null; phoneDisplay: string | null }) =>
+    who.name ?? who.phoneDisplay ?? t('unnamed');
+  const name = nameOf(contact);
+  // Who is about to be deleted: always one person, also from a company's profile.
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
 
   return (
     <Drawer
       open
       onOpenChange={(open) => !open && onClose()}
-      title={contact.name || !contact.phoneDisplay ? name : ltrIsolate(name)}
-      subtitle={<p className="text-label text-role-ink-muted">{t('drawer.subtitle')}</p>}
+      title={
+        company
+          ? ltrIsolate(company.domain)
+          : contact.name || !contact.phoneDisplay
+            ? name
+            : ltrIsolate(name)
+      }
+      subtitle={
+        <p className="text-label text-role-ink-muted">
+          {company ? t('drawer.companySubtitle') : t('drawer.subtitle')}
+        </p>
+      }
     >
-      <Section title={t('drawer.details')} first>
-        <Kv>
-          <Row label={t('drawer.phone')}>
-            {contact.phoneDisplay ? <Phone>{contact.phoneDisplay}</Phone> : null}
-          </Row>
-          <Row label={t('drawer.email')}>
-            {contact.email ? <UserText>{contact.email}</UserText> : null}
-          </Row>
-          <Row label={t('drawer.client')}>
-            <UserText>{project.name}</UserText>
-          </Row>
-        </Kv>
-      </Section>
+      {company ? (
+        <Section title={t('drawer.people', { n: company.people.length })} first>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {company.people.map((person) => (
+              <li
+                key={person.id}
+                className="flex items-center justify-between gap-3 rounded-btn bg-role-hover px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="break-words font-heading">
+                    {person.name || !person.phoneDisplay ? (
+                      <UserText>{nameOf(person)}</UserText>
+                    ) : (
+                      <Phone>{person.phoneDisplay}</Phone>
+                    )}
+                  </p>
+                  <p className="flex flex-wrap gap-x-2 break-all text-label text-role-ink-muted">
+                    {person.email ? <bdi dir="ltr">{person.email}</bdi> : null}
+                    {person.name && person.phoneDisplay ? (
+                      <Phone>{person.phoneDisplay}</Phone>
+                    ) : null}
+                    <span>{t('drawer.personLeads', { n: person.leadCount })}</span>
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="trash"
+                  aria-label={t('drawer.deletePerson', { name: nameOf(person) })}
+                  title={t('drawer.deletePerson', { name: nameOf(person) })}
+                  onClick={() => setDeleting({ id: person.id, name: nameOf(person) })}
+                />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : (
+        <Section title={t('drawer.details')} first>
+          <Kv>
+            <Row label={t('drawer.phone')}>
+              {contact.phoneDisplay ? <Phone>{contact.phoneDisplay}</Phone> : null}
+            </Row>
+            <Row label={t('drawer.email')}>
+              {contact.email ? <UserText>{contact.email}</UserText> : null}
+            </Row>
+            <Row label={t('drawer.client')}>
+              <UserText>{project.name}</UserText>
+            </Row>
+          </Kv>
+        </Section>
+      )}
       <Section title={t('drawer.leads', { n: profile.leads.length })}>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {profile.leads.map((lead) => (
@@ -103,7 +155,9 @@ export function ContactDrawer({
               >
                 <span className="min-w-0">
                   <span className="block font-heading text-role-ink">
-                    <UserText>{lead.campaign ?? t('drawer.noCampaign')}</UserText>
+                    <UserText>
+                      {company ? nameOf(lead) : (lead.campaign ?? t('drawer.noCampaign'))}
+                    </UserText>
                   </span>
                   <span className="text-label text-role-ink-muted">
                     {t('drawer.leadMeta', {
@@ -176,19 +230,23 @@ export function ContactDrawer({
           </ul>
         )}
       </Section>
-      <Section title={t('drawer.danger')}>
-        <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
-          {t('drawer.delete')}
-        </Button>
-      </Section>
-      <DeleteContactModal
-        open={confirming}
-        name={name}
-        contactId={contact.id}
-        projectId={projectId}
-        onClose={() => setConfirming(false)}
-        onDeleted={onDeleted}
-      />
+      {company ? null : (
+        <Section title={t('drawer.danger')}>
+          <Button variant="danger" size="sm" onClick={() => setDeleting({ id: contact.id, name })}>
+            {t('drawer.delete')}
+          </Button>
+        </Section>
+      )}
+      {deleting ? (
+        <DeleteContactModal
+          open
+          name={deleting.name}
+          contactId={deleting.id}
+          projectId={projectId}
+          onClose={() => setDeleting(null)}
+          onDeleted={onDeleted}
+        />
+      ) : null}
     </Drawer>
   );
 }

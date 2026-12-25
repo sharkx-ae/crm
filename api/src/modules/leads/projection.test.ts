@@ -21,9 +21,8 @@ import {
 } from './projection.ts';
 
 // F10a S3: the allowlist test. A client response contains the allowed keys and nothing else, whatever the row holds.
+// Since R16 the owner is one of the allowed keys, on leads only.
 const FORBIDDEN = [
-  'ownerId',
-  'ownerName',
   'owner',
   'stageId',
   'stage',
@@ -32,7 +31,6 @@ const FORBIDDEN = [
   'tasks',
   'isTest',
   'timeline',
-  'owners',
   'whatsappState',
 ];
 const client = { role: 'client' as const };
@@ -83,7 +81,7 @@ describe('toClientLead', () => {
     expect(clientLeadRow.parse(toClientLead(row()))).toEqual(toClientLead(row()));
   });
 
-  it('never carries owner, stage or the test flag, even when the row has them', () => {
+  it('never carries the stage or the test flag, even when the row has them', () => {
     noForbidden(toClientLead(row()));
   });
 
@@ -95,7 +93,9 @@ describe('toClientLead', () => {
   });
 
   it('the strict client schema refuses any extra field', () => {
-    expect(clientLeadRow.safeParse({ ...toClientLead(row()), ownerName: 'x' }).success).toBe(false);
+    expect(clientLeadRow.safeParse({ ...toClientLead(row()), ownerEmail: 'x' }).success).toBe(
+      false,
+    );
     expect(clientLeadRow.safeParse({ ...toClientLead(row()), stage: 'x' }).success).toBe(false);
   });
 
@@ -115,9 +115,9 @@ describe('toClientLead', () => {
 });
 
 describe('toStaffLead', () => {
-  it('is the client shape plus the owner', () => {
+  it('is the client shape, with the owner', () => {
     const out = toStaffLead(row());
-    expect(Object.keys(out).sort()).toEqual([...clientLeadKeys, 'ownerId', 'ownerName'].sort());
+    expect(Object.keys(out).sort()).toEqual([...clientLeadKeys].sort());
     expect(out.ownerName).toBe('Aisha Rahman');
   });
 });
@@ -152,14 +152,14 @@ describe('projectLeadsPage: the service picks the shape from the role', () => {
     } as typeof base;
     for (const s of [client, manager]) {
       const page = projectLeadsPage(s, widened, [row({ ownerName: null })]);
-      const keys = ['counts', 'rows', 'sources', 'total', 'view'];
-      expect(Object.keys(page).sort()).toEqual(s === client ? keys : [...keys, 'owners'].sort());
+      const keys = ['counts', 'owners', 'rows', 'sources', 'total', 'view'];
+      expect(Object.keys(page).sort()).toEqual(keys);
       expect(Object.keys(page.counts)).not.toContain('byOwner');
       expect(JSON.stringify(page)).not.toContain('Aisha');
     }
   });
 
-  it('owner choices reach the staff view only, field by field', () => {
+  it('owner choices reach both views, field by field', () => {
     const owners = [
       { id: '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e', name: 'Aisha Rahman', active: true },
     ];
@@ -171,13 +171,18 @@ describe('projectLeadsPage: the service picks the shape from the role', () => {
     if (staff.view !== 'staff') throw new Error('staff view expected');
     expect(staff.owners).toEqual(owners);
     expect(leadsPage.parse(staff)).toEqual(staff);
-    const forClient = projectLeadsPage(client, base, [row()], owners);
-    expect(forClient).not.toHaveProperty('owners');
-    expect(JSON.stringify(forClient)).not.toContain('Aisha');
+    const forClient = projectLeadsPage(client, base, [row()], widened);
+    expect(forClient.owners).toEqual(owners);
+    expect(JSON.stringify(forClient)).not.toContain('aisha@sharkx.test');
   });
 
-  it('a client-view page with a staff row fails the contract', () => {
-    const bad = { view: 'client', ...base, rows: [toStaffLead(row())] };
+  it('a client-view page with a field outside the allowlist fails the contract', () => {
+    const bad = {
+      view: 'client',
+      ...base,
+      owners: [],
+      rows: [{ ...toStaffLead(row()), stage: 'New' }],
+    };
     expect(leadsPage.safeParse(bad).success).toBe(false);
   });
 });
@@ -187,7 +192,9 @@ describe('projectLead', () => {
     const one = projectLead(client, row());
     expect(one?.view).toBe('client');
     const qualification = { mqlDefinition: '', sqlDefinition: '', reasons: [] };
-    expect(leadDetail.safeParse({ ...one, qualification }).success).toBe(true);
+    expect(
+      leadDetail.safeParse({ ...one, qualification, owners: [], tasks: [], assignees: [] }).success,
+    ).toBe(true);
     expect(markLeadResponse.safeParse({ ...one, outboxQueued: 0 }).success).toBe(true);
     noForbidden(one);
   });
@@ -201,7 +208,7 @@ describe('projectLead', () => {
 describe('projectLeadExport', () => {
   const rows = [row(), row({ isTest: true })];
 
-  it('client: no owner column, no test leads, strict export rows', () => {
+  it('client: the owner column, no test leads, strict export rows', () => {
     const out = projectLeadExport(client, rows);
     expect(out.view).toBe('client');
     expect(out.rows).toHaveLength(1);

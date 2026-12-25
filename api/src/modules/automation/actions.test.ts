@@ -2,11 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rawClient } from '../../../tests/helpers/db.ts';
+import { seedUser } from '../../../tests/helpers/http.ts';
 import { getPool } from '../../db/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
-import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
-import { assignLeadTx } from '../leads/index.ts';
 import { leadEvents, leads } from '../leads/schema.ts';
 import { notifications } from '../notifications/schema.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
@@ -17,35 +16,12 @@ import { type RuleEvent, runRules } from './engine.ts';
 import { automationRules } from './schema.ts';
 
 // Real actions, not a stub. Each case is its own client so an extra new-lead rule cannot also fire.
-// The clock is a Date we pass in. Round-robin only moves when assign runs on a lead that has no owner.
+// The clock is a Date we pass in. Every client here has one active user unless a case says otherwise (R16).
 
 const db = rawClient();
 let phoneSeq = 0;
-let managerA = '';
 
-beforeAll(async () => {
-  await db.connect();
-  managerA = randomUUID();
-  const managerB = randomUUID();
-  await withSystem(null, async (tx) => {
-    await tx.insert(users).values([
-      {
-        id: managerA,
-        email: `f12-a-${managerA.slice(0, 8)}@test.local`,
-        name: 'Manager A',
-        role: 'manager',
-        status: 'active',
-      },
-      {
-        id: managerB,
-        email: `f12-b-${managerB.slice(0, 8)}@test.local`,
-        name: 'Manager B',
-        role: 'manager',
-        status: 'active',
-      },
-    ]);
-  });
-});
+beforeAll(() => db.connect());
 
 afterAll(async () => {
   await db.end();
@@ -60,7 +36,7 @@ const mondayOpen = () => localToUtc('2026-12-07T09:00', 'Asia/Dubai');
 type Trigger = 'new_lead' | 'no_reply' | 'status_changed';
 type ActionKind = 'assign' | 'notify' | 'create_task' | 'move_stage';
 
-async function projectWith(cursor: string) {
+async function projectWith(userCount = 1) {
   const projectId = randomUUID();
   const stageA = randomUUID();
   const stageB = randomUUID();
@@ -68,14 +44,16 @@ async function projectWith(cursor: string) {
     await tx.insert(projects).values({
       id: projectId,
       name: `Actions ${projectId.slice(0, 8)}`,
-      assignCursor: cursor,
     });
     await tx.insert(pipelineStages).values([
       { id: stageA, projectId, name: 'New', position: 0 },
       { id: stageB, projectId, name: 'Won', position: 1 },
     ]);
   });
-  return { projectId, stageA, stageB };
+  const users: string[] = [];
+  for (let i = 0; i < userCount; i++)
+    users.push((await seedUser({ role: 'client', projectId })).id);
+  return { projectId, stageA, stageB, owner: users[0] as string };
 }
 
 async function makeLead(projectId: string, stageId: string, ownerId: string | null) {
@@ -124,13 +102,6 @@ function eventFor(
   return { projectId, leadId, kind: 'status_changed', status: 'mql', now };
 }
 
-async function cursorOf(projectId: string) {
-  const [row] = await withSystem(projectId, (tx) =>
-    tx.select({ cursor: projects.assignCursor }).from(projects).where(eq(projects.id, projectId)),
-  );
-  return row?.cursor ?? null;
-}
-
 async function leadOf(projectId: string, leadId: string) {
   const [row] = await withSystem(projectId, (tx) =>
     tx
@@ -156,8 +127,8 @@ const kinds = ['assign', 'notify', 'create_task', 'move_stage'] as const;
 
 describe.each(triggers)('%s', (trigger) => {
   it.each(kinds)('%s', async (kind) => {
-    const { projectId, stageA, stageB } = await projectWith(managerA);
-    const leadId = await makeLead(projectId, stageA, kind === 'assign' ? null : managerA);
+    const { projectId, stageA, stageB, owner } = await projectWith();
+    const leadId = await makeLead(projectId, stageA, kind === 'assign' ? null : owner);
     const ruleId = randomUUID();
     await withSystem(projectId, (tx) =>
       tx.insert(automationRules).values({
@@ -175,14 +146,11 @@ describe.each(triggers)('%s', (trigger) => {
 
     const lead = await leadOf(projectId, leadId);
     if (kind === 'assign') {
-      expect(lead?.ownerId).toBeTruthy();
-      expect(await cursorOf(projectId)).toBe(lead?.ownerId);
-      expect(lead?.ownerId).not.toBe(managerA);
+      expect(lead?.ownerId).toBe(owner);
       return;
     }
 
-    expect(await cursorOf(projectId)).toBe(managerA);
-    expect(lead?.ownerId).toBe(managerA);
+    expect(lead?.ownerId).toBe(owner);
 
     if (kind === 'notify') {
       const rows = await withSystem(projectId, (tx) =>
@@ -191,7 +159,7 @@ describe.each(triggers)('%s', (trigger) => {
           .from(notifications)
           .where(and(eq(notifications.projectId, projectId), eq(notifications.refId, leadId))),
       );
-      expect(rows).toEqual([{ userId: managerA, kind: 'rule' }]);
+      expect(rows).toEqual([{ userId: owner, kind: 'rule' }]);
       return;
     }
 
@@ -208,7 +176,7 @@ describe.each(triggers)('%s', (trigger) => {
           .where(eq(tasks.leadId, leadId)),
       );
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ assigneeId: managerA, title: 'Call back' });
+      expect(rows[0]).toMatchObject({ assigneeId: owner, title: 'Call back' });
       expect(rows[0]?.dueAt?.toISOString()).toBe(now.toISOString());
       const jobs = await db.query(
         "select state from pgboss.job where name = 'task.reminder' and data->>'taskId' = $1",
@@ -229,40 +197,15 @@ describe.each(triggers)('%s', (trigger) => {
   });
 });
 
-describe('rule actions and the round-robin cursor', () => {
-  it('assign waits on the client row so two leads cannot take the same turn', async () => {
-    const { projectId, stageA } = await projectWith(managerA);
-    const leadId = await makeLead(projectId, stageA, null);
-    await db.query('BEGIN');
-    await db.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
-    let settled = false;
-    let failure = '';
-    const pending = withSystem(projectId, (tx) =>
-      assignLeadTx(tx, { projectId, leadId, fromRule: true }),
-    ).then(
-      () => {
-        settled = true;
-      },
-      (err: unknown) => {
-        settled = true;
-        failure = err instanceof Error ? err.message : 'failed';
-      },
-    );
-    try {
-      // A table-level lock check misses the row wait. If the row is not locked, assign finishes at once.
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      expect(settled).toBe(false);
-    } finally {
-      await db.query('ROLLBACK');
-    }
-    await pending;
-    expect(failure).toBe('');
-    expect(settled).toBe(true);
-  });
-
-  it('assign leaves an owned lead and the cursor alone', async () => {
-    const { projectId, stageA } = await projectWith(managerA);
-    const leadId = await makeLead(projectId, stageA, managerA);
+describe('rule actions and who owns the lead (R16)', () => {
+  const run = async (
+    userCount: number,
+    action: Record<string, unknown>,
+    ownerOf: (owner: string) => string | null | Promise<string>,
+    now = openNow(),
+  ) => {
+    const { projectId, stageA, owner } = await projectWith(userCount);
+    const leadId = await makeLead(projectId, stageA, await ownerOf(owner));
     const ruleId = randomUUID();
     await withSystem(projectId, (tx) =>
       tx.insert(automationRules).values({
@@ -270,52 +213,43 @@ describe('rule actions and the round-robin cursor', () => {
         projectId,
         trigger: 'new_lead',
         conditions: { sources: ['meta'] },
-        actions: [{ kind: 'assign' }],
+        actions: [action],
       }),
     );
-    await runRules({
-      projectId,
-      leadId,
-      kind: 'new_lead',
-      source: 'meta',
-      now: openNow(),
-    });
-    expect((await leadOf(projectId, leadId))?.ownerId).toBe(managerA);
-    expect(await cursorOf(projectId)).toBe(managerA);
+    await runRules({ projectId, leadId, kind: 'new_lead', source: 'meta', now });
     expect(await runCount(projectId, ruleId)).toBe(1);
-  });
-
-  it('a task on an unowned lead peeks the next manager and waits out a closed night', async () => {
-    const { projectId, stageA } = await projectWith(managerA);
-    const leadId = await makeLead(projectId, stageA, null);
-    const ruleId = randomUUID();
-    await withSystem(projectId, (tx) =>
-      tx.insert(automationRules).values({
-        id: ruleId,
-        projectId,
-        trigger: 'new_lead',
-        conditions: { sources: ['meta'] },
-        actions: [{ kind: 'create_task', title: 'Call back' }],
-      }),
-    );
-    await runRules({
-      projectId,
-      leadId,
-      kind: 'new_lead',
-      source: 'meta',
-      now: closedNow(),
-    });
     const [task] = await withSystem(projectId, (tx) =>
       tx
         .select({ assigneeId: tasks.assigneeId, dueAt: tasks.dueAt })
         .from(tasks)
         .where(eq(tasks.leadId, leadId)),
     );
-    expect(task?.assigneeId).toBeTruthy();
-    expect(task?.assigneeId).not.toBe(managerA);
-    expect(task?.dueAt?.toISOString()).toBe(mondayOpen().toISOString());
-    expect(await cursorOf(projectId)).toBe(managerA);
-    expect((await leadOf(projectId, leadId))?.ownerId).toBeNull();
-    expect(await runCount(projectId, ruleId)).toBe(1);
+    return { owner, task, leadOwner: (await leadOf(projectId, leadId))?.ownerId };
+  };
+  const createTask = { kind: 'create_task', title: 'Call back' };
+  const aManager = async () => (await seedUser({ role: 'manager' })).id;
+
+  it('assign does nothing with several client users, and leaves an owned lead alone', async () => {
+    expect((await run(2, { kind: 'assign' }, () => null)).leadOwner).toBeNull();
+    const second = await run(2, { kind: 'assign' }, (owner) => owner);
+    expect(second.leadOwner).toBe(second.owner);
+  });
+
+  it('a task on an unowned lead goes to the only user, waits out a closed night, and leaves the lead', async () => {
+    const r = await run(1, createTask, () => null, closedNow());
+    expect(r.task?.assigneeId).toBe(r.owner);
+    expect(r.task?.dueAt?.toISOString()).toBe(mondayOpen().toISOString());
+    expect(r.leadOwner).toBeNull();
+  });
+
+  it('a task on an unowned lead is unassigned when there are several users', async () => {
+    const r = await run(2, createTask, () => null);
+    expect(r.task).toMatchObject({ assigneeId: null });
+  });
+
+  it('a new task never goes to a manager who still owns an old lead', async () => {
+    const one = await run(1, createTask, aManager);
+    expect(one.task?.assigneeId).toBe(one.owner);
+    expect((await run(2, createTask, aManager)).task).toMatchObject({ assigneeId: null });
   });
 });

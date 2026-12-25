@@ -494,9 +494,7 @@ export async function processTimer(
     const [owner] = await tx
       .select({ id: users.id, email: users.email, locale: users.locale })
       .from(users)
-      .where(
-        and(eq(users.id, lead.ownerId), eq(users.role, 'manager'), eq(users.status, 'active')),
-      );
+      .where(and(eq(users.id, lead.ownerId), eq(users.status, 'active')));
     if (!owner) return { outcome: 'no_owner' as const };
 
     const [already] = await tx

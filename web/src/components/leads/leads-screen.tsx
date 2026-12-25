@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import type { ClientLeadRow, LeadsPage, LeadTab } from '../../contracts/leads.ts';
+import type { LeadsPage, LeadTab, WaitingLeadRow } from '../../contracts/leads.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import type { LeadFilters } from '../../lib/leads-url.ts';
 import { Button } from '../ui/button.tsx';
@@ -36,7 +36,7 @@ export function LeadsScreen({
   hrefFor: (id: string) => string;
   /** The address of another page of this same view. */
   pageHref: (page: number) => string;
-  renderMark?: (row: ClientLeadRow) => ReactNode;
+  renderMark?: (row: WaitingLeadRow) => ReactNode;
   /** The staff kebab of each row (L7). */
   rowActions?: RowActions;
   /** Export: sits in the filter row so the table gets the height. */
@@ -89,7 +89,7 @@ export function LeadsScreen({
         <LeadsToolbar
           filters={filters}
           sources={data.sources}
-          owners={data.view === 'staff' ? data.owners : null}
+          owners={data.owners}
           onChange={onChange}
           actions={actions}
         />
@@ -115,7 +115,7 @@ export function LeadsScreen({
           ) : (
             <LeadsTable
               rows={data.rows}
-              staff={staff}
+              showOwner
               hrefFor={hrefFor}
               renderMark={renderMark}
               rowActions={rowActions}

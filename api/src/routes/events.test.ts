@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 describe('GET /events', () => {
-  it('hides the other client and task changes, and pages with a cursor', async () => {
+  it('hides the other client, shows its own leads and tasks, and pages with a cursor', async () => {
     const { app, mail } = await buildTestApp();
     const projectA = randomUUID();
     const projectB = randomUUID();
@@ -56,12 +56,14 @@ describe('GET /events', () => {
     const leadA = randomUUID();
     const taskA = randomUUID();
     const leadB = randomUUID();
+    const taskB = randomUUID();
     await withSystem(projectA, async (tx) => {
       await emitChange(tx, 'lead', projectA, leadA);
       await emitChange(tx, 'task', projectA, taskA);
     });
     await withSystem(projectB, async (tx) => {
       await emitChange(tx, 'lead', projectB, leadB);
+      await emitChange(tx, 'task', projectB, taskB);
     });
 
     const page = await app.inject({
@@ -72,9 +74,12 @@ describe('GET /events', () => {
     expect(page.statusCode).toBe(200);
     const body = page.json();
     expect(body.refresh).toBe(false);
-    expect(body.changes).toEqual([{ kind: 'lead', projectId: projectA, id: leadA }]);
+    expect(body.changes).toEqual([
+      { kind: 'lead', projectId: projectA, id: leadA },
+      { kind: 'task', projectId: projectA, id: taskA },
+    ]);
     expect(JSON.stringify(body)).not.toContain(leadB);
-    expect(JSON.stringify(body)).not.toContain(taskA);
+    expect(JSON.stringify(body)).not.toContain(taskB);
     expect(JSON.stringify(body)).not.toContain(projectB);
 
     const staff = await app.inject({

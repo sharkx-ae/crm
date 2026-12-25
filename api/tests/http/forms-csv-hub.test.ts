@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
 import { buildApp } from '../../src/app.ts';
+import { clientNotificationKinds } from '../../src/contracts/common.ts';
 import { getPool } from '../../src/db/index.ts';
 import * as s from '../../src/db/schema/index.ts';
 import { sha256 } from '../../src/lib/crypto/index.ts';
@@ -569,7 +570,7 @@ describe('hub and bell', () => {
     expect(tokens.every((t) => !t.accountRef.startsWith('tiktok'))).toBe(true);
   });
 
-  it('hides a task reminder from a client and lets them mark only their own rows', async () => {
+  it('shows a client its own task reminder (R16) and lets them mark only their own rows', async () => {
     const other = await seedUser({ role: 'manager' });
     await withSystem(w.a.projectId, async (tx) => {
       await tx.insert(s.notifications).values([
@@ -585,7 +586,7 @@ describe('hub and bell', () => {
     });
     expect(list.statusCode).toBe(200);
     const kinds = (list.json().items as { kind: string }[]).map((i) => i.kind);
-    expect(kinds).not.toContain('task_due');
+    expect(kinds).toContain('task_due');
     expect(kinds).toContain('new_lead');
     const pending = await withSystem(w.a.projectId, (tx) =>
       tx
@@ -595,7 +596,7 @@ describe('hub and bell', () => {
           and(
             eq(s.notifications.userId, clientId),
             isNull(s.notifications.readAt),
-            inArray(s.notifications.kind, ['connection_issue', 'new_lead', 'new_message']),
+            inArray(s.notifications.kind, [...clientNotificationKinds]),
           ),
         ),
     );

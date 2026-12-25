@@ -2,9 +2,13 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
-import { type CreateProjectRequest, website as websiteShape } from '../../contracts/projects.ts';
+import {
+  type BusinessType,
+  type CreateProjectRequest,
+  website as websiteShape,
+} from '../../contracts/projects.ts';
 import { createProject } from '../../lib/actions/projects.ts';
-import { PROJECT_CITIES } from '../../lib/constants.ts';
+import { BUSINESS_TYPES, PROJECT_CITIES } from '../../lib/constants.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
 import { Button } from '../ui/button.tsx';
 import { Field } from '../ui/field.tsx';
@@ -22,6 +26,7 @@ const FORM_ID = 'add-client-form';
 export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const t = useTranslations('projects.create');
   const tCity = useTranslations('projects.city');
+  const tType = useTranslations('projects.businessType.option');
   const tUi = useTranslations('ui');
   const router = useRouter();
   const { toast } = useToast();
@@ -32,9 +37,10 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
     name: string;
     city: CreateProjectRequest['city'];
     industry: string;
+    businessType: BusinessType;
     email: string;
     website: string;
-  }>({ name: '', city: 'Dubai', industry: '', email: '', website: '' });
+  }>({ name: '', city: 'Dubai', industry: '', businessType: 'b2c', email: '', website: '' });
   const [touched, setTouched] = useState(false);
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -53,6 +59,7 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
         name: form.name,
         city: form.city,
         industry: form.industry,
+        businessType: form.businessType,
         ...(email ? { firstUser: { email } } : {}),
         ...(site ? { website: site } : {}),
       });
@@ -125,6 +132,13 @@ export function AddClient({ defaultOpen = false }: { defaultOpen?: boolean }) {
               />
             </Field>
           </div>
+          <Field label={t('businessType')} hint={t('businessTypeHint')}>
+            <Select
+              value={form.businessType}
+              onValueChange={set('businessType')}
+              options={BUSINESS_TYPES.map((v) => ({ value: v, label: tType(v) }))}
+            />
+          </Field>
           <Field
             label={t('email')}
             hint={t('emailHint')}

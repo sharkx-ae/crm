@@ -7,6 +7,7 @@ import {
   deleteProjectRequest,
   deleteProjectResponse,
   projectDetail,
+  updateProjectBusinessTypeRequest,
   updateProjectDetailsRequest,
   updateProjectSettingsRequest,
   updateProjectWebsiteRequest,
@@ -91,4 +92,17 @@ export const updateProjectDetails = defineAction(
     revalidatePath('/[locale]', 'layout'); // the switcher shows the name
     return res;
   },
+);
+
+/** Staff: B2B or B2C (R16). Only how Contacts groups people changes. */
+export const updateProjectBusinessType = defineAction(
+  {
+    input: updateProjectBusinessTypeRequest,
+    action: (i) => ({ action: 'project.update', projectId: i.projectId }),
+  },
+  async ({ input }) =>
+    apiCall(projectDetail, `/projects/${input.projectId}/business-type`, {
+      method: 'PATCH',
+      body: input,
+    }),
 );
