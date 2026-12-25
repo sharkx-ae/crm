@@ -19,21 +19,17 @@ import { Switch } from '../ui/switch.tsx';
 import { SortTh, Table, Td } from '../ui/table.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { useErrorToast } from '../ui/use-error-toast.ts';
-
-const DOT: Record<UserSummary['status'], string> = {
-  active: 'bg-yan-blue',
-  invited: 'bg-yan-rose',
-  disabled: 'bg-role-ink-faint',
-};
+import { ResendInvite } from './resend-invite.tsx';
+import { UserStatus } from './user-status.tsx';
 
 // Fixed column widths: a status word of a different length never moves the other columns.
-const WIDTH = { name: 'w-[34%]', email: 'w-[40%]', status: 'w-[26%]' } as const;
+const WIDTH = { name: 'w-[26%]', email: 'w-[30%]', status: 'w-[44%]' } as const;
 
 type SortKey = 'name' | 'email' | 'status';
 const sortValue = (u: UserSummary, key: SortKey) => u[key];
 
-// Managers (Team, F2b S3) and client users (F10a S2): name, email, status, Disable/Enable. Disabling signs the person
-// out at once (the api revokes their sessions) and takes a manager out of round-robin.
+// Managers (Team, F2b S3): name, email, status, Disable/Enable, and Resend invite while someone has not accepted yet.
+// Disabling signs the person out at once (the api revokes their sessions) and takes a manager out of round-robin.
 export function UsersTable({
   users,
   emptyText,
@@ -118,7 +114,7 @@ export function UsersTable({
 
   return (
     <>
-      <Table aria-label={t('table.label')} className="min-w-[40rem] table-fixed">
+      <Table aria-label={t('table.label')} className="min-w-[56rem] table-fixed">
         <thead>
           <tr>
             {(['name', 'email', 'status'] as const).map((key) => (
@@ -156,17 +152,17 @@ export function UsersTable({
                   <bdi dir="ltr">{u.email}</bdi>
                 </Td>
                 <Td>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="flex items-center gap-x-3">
                     <Switch
                       size="sm"
                       checked={on}
                       label={t(on ? 'table.disableName' : 'table.enableName', { name: u.name })}
                       onCheckedChange={() => toggle(u)}
                     />
-                    <span className="inline-flex items-center gap-2">
-                      <i aria-hidden="true" className={`block size-2 rounded-full ${DOT[shown]}`} />
-                      {t(`status.${shown}`)}
+                    <span className="min-w-0 flex-1">
+                      <UserStatus status={shown} inviteExpiresAt={u.inviteExpiresAt} />
                     </span>
+                    {shown === 'invited' ? <ResendInvite user={u} /> : null}
                     {resetTour || allowDelete ? (
                       <Menu
                         trigger={

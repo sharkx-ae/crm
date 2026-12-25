@@ -17,6 +17,22 @@ type LinkKind = 'invite' | 'reset';
 const lockFor = (tx: Tx, userId: string, kind: string) =>
   tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${userId}:${kind}`}, 0))`);
 
+/**
+ * Holds a person's open invite until this transaction ends. Accepting locks the link's row and then the user, so
+ * anything that resends, disables or deletes calls this BEFORE touching the user row: no deadlock, and the status read
+ * afterwards is the settled one.
+ */
+export async function lockInvite(tx: Tx, userId: string): Promise<void> {
+  await lockFor(tx, userId, 'invite');
+  await tx
+    .select({ id: authTokens.id })
+    .from(authTokens)
+    .where(
+      and(eq(authTokens.userId, userId), eq(authTokens.kind, 'invite'), isNull(authTokens.usedAt)),
+    )
+    .for('update');
+}
+
 /** Supersedes any live token of this kind and returns the new raw token (shown once, in the email). */
 export async function issueToken(
   tx: Tx,

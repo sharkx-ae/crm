@@ -10,6 +10,12 @@ The team reads every tracked chat in one read-only inbox. A client user reads it
 - [ ] Inbox is read-only: tabs Unread/All, number chips, search, thread, MQL/SQL/Not qualified buttons; no send box; media shown as typed placeholder.
 - [ ] Assign and internal notes are done in the lead drawer (F4b), SHARKX only; the inbox shows neither.
 
+## Layout since 2026-12-25 (approved mockup)
+- Two panels side by side (chats 400 px, 340 px under 1100 px; conversation), one at a time on a phone.
+- The WhatsApp number is a menu at the end of the search field and replaces the number chips: "All numbers" first, then each number with its phone, its connection in words and its unread chats. While all numbers are shown, each chat row names its number.
+- Tabs are one segmented control. The header has the qualification pills, Open lead (or Mark as lead), star and delete. Our messages are Indigo in both themes.
+- Behaviour, URL parameters, polling and the api are unchanged.
+
 ## Data model / API / job changes
 - Reads wa_conversations/wa_messages through `modules/whatsapp/inbox/*` (F3c owns list/thread; F3b tables).
 - Per-user read markers in `wa_conversation_reads` (migration 0011).

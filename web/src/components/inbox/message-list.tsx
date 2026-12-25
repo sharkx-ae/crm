@@ -106,7 +106,7 @@ export function MessageList({
     <section
       ref={scroller}
       aria-label={t('region', { name: contactName })}
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-role-page/60 px-4 py-4 rail:px-6"
       onScroll={() => {
         const el = scroller.current;
         if (!el) return;

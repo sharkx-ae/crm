@@ -66,7 +66,7 @@ export function MessageComposer({
 
   if (block) {
     return (
-      <div className="flex flex-none items-center gap-2 border-role-line border-t bg-role-page px-4 py-2.5 text-label text-role-ink-muted">
+      <div className="flex flex-none items-center gap-2 border-role-line border-t px-4 py-3 text-label text-role-ink-muted">
         <Icon name="lock" size="sm" />
         <span>{block === 'window' ? t('windowClosed') : t('numberNotConnected')}</span>
       </div>
@@ -169,7 +169,7 @@ export function MessageComposer({
   return (
     <form
       onSubmit={submit}
-      className="flex flex-none items-end gap-2 border-role-line border-t bg-role-page px-4 py-3"
+      className="flex flex-none items-end gap-2 border-role-line border-t px-4 py-3.5"
     >
       <input
         ref={picker}
@@ -204,16 +204,15 @@ export function MessageComposer({
             </Button>
           </div>
         ) : null}
-        {/* One bar like a chat app's: the paperclip at the start, a one-line box that grows with the text, Send at the
-            end. The focus ring sits on the bar, since the box inside has no border of its own. */}
-        <div className="flex items-end gap-1 rounded-field border border-role-line-strong bg-role-panel p-1 transition-[border-color] duration-150 hover:border-role-ink-faint has-[textarea:focus-visible]:border-role-ink has-[textarea:focus-visible]:outline-3 has-[textarea:focus-visible]:outline-role-focus has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-solid">
+        {/* The paperclip, a one-line box that grows with the text, and Send, all 44px high on one line. */}
+        <div className="flex items-end gap-2">
           <button
             type="button"
             aria-label={t('attach')}
             title={t('attach')}
             disabled={busy}
             onClick={() => picker.current?.click()}
-            className="focus-ring grid size-10 flex-none cursor-pointer place-items-center rounded-field text-role-ink-muted transition-colors duration-150 hover:bg-role-hover hover:text-role-ink disabled:cursor-default disabled:opacity-45 pointer-coarse:size-11"
+            className="focus-ring grid size-11 flex-none cursor-pointer place-items-center rounded-field text-role-ink-muted transition-colors duration-150 hover:bg-role-hover hover:text-role-ink disabled:cursor-default disabled:opacity-45"
           >
             <svg
               aria-hidden="true"
@@ -236,7 +235,7 @@ export function MessageComposer({
             value={text}
             maxLength={limit}
             rows={1}
-            className="block max-h-40 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2 py-2 text-body text-role-ink leading-6 outline-none placeholder:text-role-ink-muted disabled:cursor-not-allowed disabled:opacity-60"
+            className="focus-ring block max-h-40 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto rounded-field border border-role-line-strong bg-role-panel px-3.5 py-[9px] text-body text-role-ink leading-6 transition-[border-color] duration-150 placeholder:text-role-ink-muted hover:border-role-ink-faint focus-visible:border-role-ink disabled:cursor-not-allowed disabled:opacity-60"
             onChange={(e) => {
               setText(e.target.value);
               grow(e.target);
@@ -249,7 +248,7 @@ export function MessageComposer({
             variant="primary"
             loading={busy}
             disabled={captionTooLong || (!file && !text.trim())}
-            className="flex-none"
+            className="min-h-11 flex-none"
           >
             {busy ? t('sending') : t('send')}
           </Button>

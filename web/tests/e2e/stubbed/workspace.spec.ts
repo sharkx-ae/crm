@@ -94,7 +94,24 @@ test('team lists the managers with an invite button', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Invite manager' })).toBeVisible();
 });
 
-test('client users: settings opens on its tab; invite, disable and enable a client user', async ({
+test('team: an invited manager shows the time left and can get a new link', async ({ page }) => {
+  const email = `manager-${Date.now().toString(36)}@sharkx.test`;
+  await signIn(page, 'admin@example.test');
+  await page.goto('/team');
+  const dialog = await openDialog(page, 'Invite manager', 'Invite a manager');
+  await dialog.getByLabel('Full name').fill('Nora New');
+  await dialog.getByLabel('Email').fill(email);
+  await dialog.getByRole('button', { name: 'Send invite' }).click();
+  const row = page
+    .getByRole('table', { name: 'Users' })
+    .getByRole('row')
+    .filter({ hasText: email });
+  await expect(row).toContainText('Link expires in 72 hours');
+  await row.getByRole('button', { name: 'Resend invite to Nora New' }).click();
+  await expect(page.getByText(`New invite sent to ${email}`).first()).toBeVisible();
+});
+
+test('client users: settings opens on its tab; invite, resend, delete, disable and enable', async ({
   page,
 }) => {
   // A fresh email each run: the fake api keeps who it invited.
@@ -106,7 +123,7 @@ test('client users: settings opens on its tab; invite, disable and enable a clie
     'aria-current',
     'page',
   );
-  const table = page.getByRole('table', { name: 'Users' });
+  const table = page.getByRole('table', { name: 'Client users' });
   await expect(table.getByText('Lina Haddad')).toBeVisible();
 
   // An email that already has an account is refused in the modal.
@@ -126,18 +143,29 @@ test('client users: settings opens on its tab; invite, disable and enable a clie
   await expect(page.getByText(`Invite sent to ${email}`).first()).toBeVisible();
   const row = table.getByRole('row').filter({ hasText: email });
   await expect(row).toContainText('Invited');
+  await expect(row).toContainText('Link expires in 72 hours');
 
-  await row.getByRole('switch', { name: 'Disable Front Desk' }).click();
-  await expect(row).toContainText('Disabled');
-  // They never set a password, so enabling puts them back to Invited (as the real api does).
-  // The switch reads Disabled at once, but ignores a second click until the server's answer and the refreshed list
-  // arrive. Click Enable until it takes: once it has, the switch reads "Disable", so a retry never toggles it back.
-  await expect(async () => {
-    const enable = row.getByRole('switch', { name: 'Enable Front Desk' });
-    if ((await enable.count()) > 0) await enable.click();
-    await expect(row).toContainText('Invited', { timeout: 1_000 });
-  }).toPass({ timeout: 10_000 });
+  await row.getByRole('button', { name: 'Resend invite to Front Desk' }).click();
+  await expect(page.getByText(`New invite sent to ${email}`).first()).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
+
+  // Delete asks first; Cancel keeps the person.
+  await row.getByRole('button', { name: 'Delete Front Desk' }).click();
+  dialog = page.getByRole('dialog', { name: 'Delete this user?' });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: 'Delete Front Desk' }).click();
+  await dialog.getByRole('button', { name: 'Delete user' }).click();
+  await expect(page.getByText('User deleted').first()).toBeVisible();
+  await expect(row).toHaveCount(0);
+
+  // Someone who signs in already: Disable asks, Enable acts at once.
+  const lina = table.getByRole('row').filter({ hasText: 'Lina Haddad' });
+  await lina.getByRole('button', { name: 'Disable Lina Haddad' }).click();
+  await page.getByRole('button', { name: 'Disable user' }).click();
+  await expect(lina).toContainText('Disabled');
+  await lina.getByRole('button', { name: 'Enable Lina Haddad' }).click();
+  await expect(lina).toContainText('Active');
 });
 
 test('business hours: a closing time before opening blocks Save', async ({ page }) => {
@@ -150,11 +178,11 @@ test('business hours: a closing time before opening blocks Save', async ({ page 
     'aria-current',
     'page',
   );
-  const save = page.getByRole('button', { name: 'Save' });
+  const save = page.getByRole('button', { name: 'Save changes' });
   await page.getByLabel('Mon closes').fill('08:00');
   await expect(page.getByLabel('Mon closes')).toHaveAttribute('aria-invalid', 'true');
   await expect(save).toBeDisabled();
-  await page.getByLabel('Mon closes').fill('18:00');
+  await page.getByLabel('Mon closes').fill('19:00');
   await save.click();
   await expect(page.getByText('Business hours saved').first()).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);

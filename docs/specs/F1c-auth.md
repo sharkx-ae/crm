@@ -65,6 +65,9 @@ Anyone can be invited, set a password, sign in with an emailed code, reset a for
 - `listUsers({kind, projectId?})` → `GET /users` used by F2b (Team) and F10a (Client users).
 **Rules:** the invite link works once and expires in 72 h; inviting an email that already has an account is refused with a clear message; a role is fixed by the invite and never changes; a manager cannot invite a manager; a client user cannot invite anyone. Email carries no password and no personal data beyond the name.
 **Errors:** VALIDATION 422 (weak password, bad email), CONFLICT 409 (email exists), FORBIDDEN 403, NOT_FOUND 404.
+- Resend (2026-12-25): `resendInvite(userId)` → `POST /users/:id/invite` sends an invited person a fresh 72 h link and stops the old one. Manager target: `user.manage`; client user: `clientuser.manage`. Active and disabled accounts are refused (409), a manager resending a manager gets 404. It shares the invite rate limits and audits `user.invited` with `reissued: true`. `GET /users` returns `inviteExpiresAt` for people still invited.
+- Delete a client user (2026-12-25): `deleteClientUser(projectId, userId)` → `DELETE /projects/:projectId/client-users/:id` (`clientuser.manage` on the project; 404 for a person of another client). Sessions, trusted devices and open links go with the account; audits `user.deleted` with `{ role, status }`.
+
 **Done when:** invite → email → accept → code → right dashboard works for both a manager and a client user; the link cannot be reused; disabling signs the person out at once.
 **Tests:** token single use and expiry, role and project binding, manager cannot invite manager, disable revokes sessions, audit rows.
 

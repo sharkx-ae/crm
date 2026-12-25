@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type {
   InviteInfoResponse,
   InviteRequest,
@@ -20,7 +20,7 @@ import { projects } from '../projects/schema.ts';
 import { actorOf, maskEmail } from './actor.ts';
 import { revokeAllDevices } from './devices.ts';
 import { hashNewPassword } from './password.ts';
-import { users } from './schema.ts';
+import { authTokens, users } from './schema.ts';
 import { allowPasswordSet } from './service.ts';
 import { createSession, revokeAllSessions } from './sessions.ts';
 import {
@@ -29,6 +29,7 @@ import {
   INVITE_TTL_MS,
   issueCode,
   issueToken,
+  lockInvite,
   peekToken,
   revokeLiveTokens,
 } from './tokens.ts';
@@ -38,7 +39,12 @@ import {
 
 type UserRow = typeof users.$inferSelect;
 
-const summary = (u: UserRow, projectId: string | null): UserSummary => ({
+/** `inviteExpiresAt` is the open invite link's end; it only means something while the person is still invited. */
+const summary = (
+  u: UserRow,
+  projectId: string | null,
+  inviteExpiresAt: Date | null = null,
+): UserSummary => ({
   id: u.id,
   name: u.name,
   email: u.email,
@@ -46,6 +52,7 @@ const summary = (u: UserRow, projectId: string | null): UserSummary => ({
   status: u.status,
   projectId,
   createdAt: u.createdAt.toISOString(),
+  inviteExpiresAt: u.status === 'invited' ? (inviteExpiresAt?.toISOString() ?? null) : null,
 });
 
 /** Which action an invite or a status change needs. Clients are never allowed: both actions are staff-only. */
@@ -125,6 +132,29 @@ export async function inviteUserTx(
     if (projectId) await tx.insert(projectMembers).values({ projectId, userId: user.id });
   }
 
+  return issueInviteTx(tx, session, user, {
+    projectId,
+    projectName,
+    reissued,
+    appUrl: o.appUrl,
+    now,
+  });
+}
+
+/** A fresh 72-hour link (any earlier one stops working), its audit row, and the email to send after commit. */
+async function issueInviteTx(
+  tx: Tx,
+  session: ResolvedSession,
+  user: UserRow,
+  o: {
+    projectId: string | null;
+    projectName: string | null;
+    reissued: boolean;
+    appUrl: string;
+    now: Date;
+  },
+): Promise<{ user: UserSummary; deliver: () => Promise<void> }> {
+  const { projectId, projectName, reissued, now } = o;
   const token = await issueToken(tx, user.id, 'invite', INVITE_TTL_MS, now);
   await audit(tx, {
     actor: actorOf(session),
@@ -132,11 +162,11 @@ export async function inviteUserTx(
     projectId,
     entity: 'user',
     entityId: user.id,
-    meta: { role, projectId, reissued },
+    meta: { role: user.role, projectId, reissued },
   });
 
   return {
-    user: summary(user, projectId),
+    user: summary(user, projectId, new Date(now.getTime() + INVITE_TTL_MS)),
     deliver: () =>
       sendEmail({
         to: user.email,
@@ -159,7 +189,7 @@ export async function inviteUserTx(
  */
 export async function chargeInviteLimits(
   session: ResolvedSession,
-  input: InviteRequest,
+  input: { email: string },
   now: Date = new Date(),
 ): Promise<void> {
   const limited = await withSystem(null, async (rtx) => {
@@ -205,33 +235,39 @@ export async function listUsers(
   const projectId = query.kind === 'client' ? query.projectId : null;
   assertCan(session, actionFor(query.kind === 'client' ? 'client' : 'manager', projectId));
 
+  // At most one row per person: `auth_tokens_one_live` allows a single open invite. An expired link is still "open".
+  const openInvite = and(
+    eq(authTokens.userId, users.id),
+    eq(authTokens.kind, 'invite'),
+    isNull(authTokens.usedAt),
+  );
   return withSystem(projectId, async (tx) => {
     if (query.kind === 'manager') {
       const rows = await tx
-        .select()
+        .select({ user: users, inviteExpiresAt: authTokens.expiresAt })
         .from(users)
+        .leftJoin(authTokens, openInvite)
         .where(eq(users.role, 'manager'))
         // id breaks ties (seeded users share a created_at), so a row never moves when it is updated.
         .orderBy(users.createdAt, users.id);
-      return rows.map((u) => summary(u, null));
+      return rows.map((r) => summary(r.user, null, r.inviteExpiresAt));
     }
     const rows = await tx
-      .select({ user: users })
+      .select({ user: users, inviteExpiresAt: authTokens.expiresAt })
       .from(projectMembers)
       .innerJoin(users, eq(users.id, projectMembers.userId))
+      .leftJoin(authTokens, openInvite)
       .where(and(eq(projectMembers.projectId, query.projectId), eq(users.role, 'client')))
       .orderBy(users.createdAt, users.id);
-    return rows.map((r) => summary(r.user, query.projectId));
+    return rows.map((r) => summary(r.user, query.projectId, r.inviteExpiresAt));
   });
 }
 
-/** Enabling returns the person to `active` when they already have a password, otherwise to `invited`. */
-export async function setUserStatus(
+/** The person an action is about, once the caller is known to be allowed to act on them. */
+async function loadTarget(
   session: ResolvedSession,
   userId: string,
-  to: 'active' | 'disabled',
-  now: Date = new Date(),
-): Promise<UserSummary> {
+): Promise<{ user: UserRow; projectId: string | null }> {
   const target = await withSystem(null, async (tx) => {
     const [u] = await tx.select().from(users).where(eq(users.id, userId));
     if (!u) return null;
@@ -242,15 +278,61 @@ export async function setUserStatus(
     return { user: u, projectId: m?.projectId ?? null };
   });
   if (!target) throw new AppError('NOT_FOUND');
-  const { user, projectId } = target;
 
   // Authorisation first, so a caller who may not touch this person learns nothing else about them.
   // F15e-04 / R1-03: a manager targeting another staff user gets 404 (matching an unknown UUID)
   // rather than 403, so staff user ids cannot be enumerated.
-  const want = actionFor(user.role, projectId);
+  const want = actionFor(target.user.role, target.projectId);
   if (!can(session, want.action, want.projectId)) {
     throw new AppError(session.role === 'manager' ? 'NOT_FOUND' : 'FORBIDDEN');
   }
+  return target;
+}
+
+/**
+ * Sends a fresh 72-hour link to someone who has not accepted yet; the earlier link stops working. Managers need
+ * user.manage (super admin), client users clientuser.manage. An active or disabled account is refused.
+ */
+export async function resendInvite(
+  session: ResolvedSession,
+  userId: string,
+  o: { appUrl: string; now?: Date },
+): Promise<UserSummary> {
+  const now = o.now ?? new Date();
+  const { user: target, projectId } = await loadTarget(session, userId);
+  const refused = (u: UserRow) => u.status !== 'invited' || u.role === 'super_admin';
+  if (refused(target)) throw new AppError('CONFLICT'); // before the limits: a refusal costs nothing
+  await chargeInviteLimits(session, target, now);
+
+  const { user, deliver } = await withSystem(projectId, async (tx) => {
+    await lockInvite(tx, userId);
+    // Read again under the lock: they may have accepted, been disabled or been deleted meanwhile.
+    const [u] = await tx.select().from(users).where(eq(users.id, userId)).for('key share');
+    if (!u) throw new AppError('NOT_FOUND');
+    if (refused(u)) throw new AppError('CONFLICT');
+    const [p] = projectId
+      ? await tx.select({ name: projects.name }).from(projects).where(eq(projects.id, projectId))
+      : [];
+    return issueInviteTx(tx, session, u, {
+      projectId,
+      projectName: p?.name ?? null,
+      reissued: true,
+      appUrl: o.appUrl,
+      now,
+    });
+  });
+  await deliver(); // after commit, as in inviteUser
+  return user;
+}
+
+/** Enabling returns the person to `active` when they already have a password, otherwise to `invited`. */
+export async function setUserStatus(
+  session: ResolvedSession,
+  userId: string,
+  to: 'active' | 'disabled',
+  now: Date = new Date(),
+): Promise<UserSummary> {
+  const { user, projectId } = await loadTarget(session, userId);
   if (user.id === session.userId || user.role === 'super_admin') throw new AppError('CONFLICT');
 
   const next: UserStatus = to === 'disabled' ? 'disabled' : user.pwHash ? 'active' : 'invited';
@@ -259,6 +341,7 @@ export async function setUserStatus(
   }
 
   return withSystem(projectId, async (tx) => {
+    await lockInvite(tx, userId);
     const [updated] = await tx
       .update(users)
       .set({ status: next })
@@ -295,6 +378,7 @@ export async function deleteManager(
   assertCan(session, { action: 'user.manage' });
   if (userId === session.userId) throw new AppError('CONFLICT');
   return withSystem(null, async (tx) => {
+    await lockInvite(tx, userId);
     const [u] = await tx
       .select({ id: users.id, role: users.role, status: users.status })
       .from(users)
@@ -310,6 +394,46 @@ export async function deleteManager(
       meta: { role: u.role, status: u.status },
     });
     await tx.delete(users).where(and(eq(users.id, u.id), eq(users.role, 'manager')));
+    return { ok: true as const };
+  });
+}
+
+/**
+ * Deletes one client user for good (staff, clientuser.manage on the project). Sessions, trusted devices and any open
+ * invite link go with the row; the project, its leads and its chats stay. A person of another client, a staff account
+ * and an unknown id all answer 404. One audit row with no personal data.
+ */
+export async function deleteClientUser(
+  session: ResolvedSession,
+  projectId: string,
+  userId: string,
+): Promise<{ ok: true }> {
+  assertCan(session, { action: 'clientuser.manage', projectId });
+  if (userId === session.userId) throw new AppError('CONFLICT');
+  return withSystem(projectId, async (tx) => {
+    await lockInvite(tx, userId);
+    const [u] = await tx
+      .select({ id: users.id, role: users.role, status: users.status })
+      .from(users)
+      .innerJoin(projectMembers, eq(projectMembers.userId, users.id))
+      .where(
+        and(
+          eq(users.id, userId),
+          eq(users.role, 'client'),
+          eq(projectMembers.projectId, projectId),
+        ),
+      )
+      .for('update', { of: users });
+    if (!u) throw new AppError('NOT_FOUND');
+    await audit(tx, {
+      actor: actorOf(session),
+      action: 'user.deleted',
+      projectId,
+      entity: 'user',
+      entityId: u.id,
+      meta: { role: u.role, status: u.status },
+    });
+    await removeClientUsersTx(tx, [u.id]);
     return { ok: true as const };
   });
 }

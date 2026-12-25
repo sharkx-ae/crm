@@ -10,12 +10,15 @@ export function SearchField({
   placeholder,
   value,
   onChange,
+  size = 'md',
   className,
 }: {
   label: string;
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
+  /** `lg` is 44px high and fills its container (the inbox); `md` keeps the toolbar's width band. */
+  size?: 'md' | 'lg';
   className?: string;
 }) {
   return (
@@ -28,7 +31,8 @@ export function SearchField({
       }}
       className={cx(
         // Full width on a phone (no forced 200px floor that shoves filters alone onto the next row); desktop keeps the mockup band.
-        'flex h-9 min-w-0 w-full max-w-none cursor-text flex-1 items-center gap-2.5 rounded-field border border-role-line-strong bg-role-panel ps-3 pe-3 text-role-ink-muted transition-colors duration-150 focus-within:border-role-ink hover:border-role-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-role-accent rail:min-w-[200px] rail:max-w-[340px]',
+        'flex min-w-0 w-full max-w-none cursor-text flex-1 items-center gap-2.5 rounded-field border border-role-line-strong bg-role-panel ps-3 pe-3 text-role-ink-muted transition-colors duration-150 focus-within:border-role-ink hover:border-role-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-role-accent',
+        size === 'lg' ? 'h-11' : 'h-9 rail:min-w-[200px] rail:max-w-[340px]',
         className,
       )}
     >

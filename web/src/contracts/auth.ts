@@ -63,6 +63,9 @@ export const userSummary = z.object({
   status: userStatus,
   projectId: z.uuid().nullable(),
   createdAt: iso,
+  // When the open invite link stops working. Null for anyone who is not `invited`, and for an invite with no open link
+  // (revoked by a disable). The default lets a web build read an api that does not send it yet.
+  inviteExpiresAt: iso.nullable().default(null),
 });
 export const listUsersQuery = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('manager') }),

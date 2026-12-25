@@ -48,7 +48,7 @@ test('phone: delete a lead from its card, after a confirmation', async ({ page }
   const dialog = page.getByRole('dialog', { name: 'Delete this lead?' });
   await dialog.getByRole('button', { name: 'Delete lead' }).click();
 
-  await expect(page.getByText('Lead deleted')).toBeVisible();
+  await expect(page.getByText('Lead deleted.', { exact: true })).toBeVisible();
   await expect(page.locator('#main').getByText('No leads yet')).toBeVisible();
   await page.reload();
   await expect(page.locator('#main').getByText('No leads yet')).toBeVisible();

@@ -9,8 +9,8 @@ import { getProject } from '../../../../../../../lib/data/projects.ts';
 import { getUsers } from '../../../../../../../lib/data/users.ts';
 import { guardRoute } from '../../../../../../../lib/nav/guard.ts';
 
-// Client settings → Client users (F10a S2, staff): one client's users. Invite, Disable and Enable go through Alex's
-// F1c actions, which check can('clientuser.manage') and write the audit rows; a client user never reaches this page.
+// Client settings → Client users (F10a S2, staff): one client's users. Invite, Resend, Disable, Enable and Delete go
+// through the F1c actions, which check can('clientuser.manage') and write the audit rows; a client user never reaches this page.
 export default async function ClientUsersPage({
   params,
 }: {
@@ -50,7 +50,7 @@ export default async function ClientUsersPage({
           {t('countLine', { n: users.length, invited })}
         </p>
       ) : null}
-      <ClientUsersList users={users} />
+      <ClientUsersList projectId={projectId} users={users} />
     </div>
   );
 }

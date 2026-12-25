@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '../ui/button.tsx';
 import { SearchField } from '../ui/search-field.tsx';
 
@@ -11,13 +11,14 @@ export const SEARCH_MIN_CHARS = 2;
 
 /**
  * Search field with 300 ms debounce. Values under SEARCH_MIN_CHARS clear the query and show tooShort.
- * The term never goes in the page URL — only into client state / the BFF POST body.
+ * `beside` sits at the end of the same row (the number menu). The term never goes in the page URL — only into client state / the BFF POST body.
  */
 export function ChatSearch({
   value,
   onChange,
   broad = false,
   onClearBroad,
+  beside,
 }: {
   /** The committed search term (empty or ≥ SEARCH_MIN_CHARS). */
   value: string;
@@ -25,6 +26,7 @@ export function ChatSearch({
   /** Api returned search_too_broad. */
   broad?: boolean;
   onClearBroad?: () => void;
+  beside?: ReactNode;
 }) {
   const t = useTranslations('inbox.search');
   const [draft, setDraft] = useState(value);
@@ -44,14 +46,17 @@ export function ChatSearch({
   }, [onChange, value, trimmed]);
 
   return (
-    <div className="px-4 pt-3 pb-2 rail:px-5">
-      <SearchField
-        label={t('label')}
-        placeholder={t('placeholder')}
-        value={draft}
-        onChange={setDraft}
-        className="max-w-none"
-      />
+    <div>
+      <div className="flex items-center gap-2">
+        <SearchField
+          size="lg"
+          label={t('label')}
+          placeholder={t('placeholder')}
+          value={draft}
+          onChange={setDraft}
+        />
+        {beside}
+      </div>
       {tooShort ? (
         <p className="mt-1.5 text-label text-role-ink-muted" role="status">
           {t('tooShort')}

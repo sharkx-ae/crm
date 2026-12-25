@@ -38,7 +38,7 @@ The super admin and managers open the product on a Clients home, the super admin
 
 ## S3 · Team (managers)
 **Person story:** As a super admin I invite and disable the SHARKX managers.
-**Screens:** `/team` (super admin only) table: name, email, status (Active / Invited / Disabled), actions (Disable / Enable); "Invite manager" modal (name, email).
+**Screens:** `/team` (super admin only) table: name, email, status (Active / Invited / Disabled), actions (Disable / Enable, Resend invite while invited); "Invite manager" modal (name, email). An invited manager's row says how long the link still works, or "Invite expired" (2026-12-25).
 **Actions → routes:** uses Alex's `inviteUser({kind:'manager'})`, `setUserStatus` and `listUsers({kind:'manager'})`.
 **Rules:** a disabled manager is removed from round-robin and signed out at once; the super admin cannot disable themselves.
 **Done when:** invite and disable work and are audited.

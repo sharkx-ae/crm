@@ -28,12 +28,13 @@ export const MessageBubble = memo(function MessageBubble({
 
   return (
     <div
+      // Our side is Indigo in both themes, so everything inside it (ticks, files, Retry) takes the dark theme's roles.
+      data-theme={outgoing ? 'yan-dark' : undefined}
       className={cx(
-        'max-w-[76%] px-3.5 py-2 text-body leading-snug',
-        'rounded-field',
+        'max-w-[76%] rounded-[18px] border border-role-line px-4 pt-2.5 pb-2 text-body text-role-ink leading-normal wide:max-w-[68%]',
         outgoing
-          ? 'self-end rounded-ee-sm bg-role-accent-soft'
-          : 'self-start rounded-es-sm border border-role-line bg-role-panel',
+          ? 'self-end rounded-ee-md bg-yan-indigo'
+          : 'self-start rounded-es-md bg-role-panel',
       )}
       style={{ contentVisibility: 'auto', containIntrinsicSize: '0 64px' }}
     >
@@ -49,7 +50,7 @@ export const MessageBubble = memo(function MessageBubble({
       ) : (
         <MediaPlaceholder message={message} />
       )}
-      <small className="mt-1 block text-[12px] text-role-ink-muted">
+      <small className="mt-1 block text-end text-[12px] text-role-ink-muted">
         {format.time(message.ts)}
         {message.origin === 'crm'
           ? ` · ${t('sentFromCrm')}`
@@ -64,7 +65,7 @@ export const MessageBubble = memo(function MessageBubble({
       </small>
       {message.status === 'failed' ? (
         <p
-          className="mt-1 flex flex-wrap items-center gap-2 text-label text-role-danger"
+          className="mt-1 flex flex-wrap items-center gap-2 text-label text-role-ink"
           role="status"
         >
           <span>{t(`failure.${message.failure ?? 'unknown'}`)}</span>

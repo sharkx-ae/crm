@@ -36,15 +36,15 @@ test('staff sees the log with a sent, a failed and a skipped row; the client doe
   // Read-only: nothing to press in the table.
   await expect(table.getByRole('button')).toHaveCount(0);
 
-  // The mapping table (F11b): defaults, edit a row, save, and it is still there after a reload.
-  const mapping = page.getByRole('table', { name: 'Conversion mapping' });
-  await expect(mapping.getByRole('row')).toHaveCount(5); // header + 4 statuses
+  // The mapping (F11b): defaults, edit a row, save, and it is still there after a reload.
+  const mapping = page.getByRole('region', { name: 'Conversion mapping' });
+  await expect(mapping.getByRole('listitem')).toHaveCount(4); // one per status
   await expect(page.getByRole('textbox', { name: 'Meta event for MQL' })).toHaveValue(
     'Marketing qualified',
   );
   await expect(page.getByRole('switch', { name: 'Send Not qualified' })).not.toBeChecked();
-  const save = page.getByRole('button', { name: 'Save' });
-  await expect(save).toBeDisabled(); // nothing changed yet
+  const save = page.getByRole('button', { name: 'Save changes' });
+  await expect(save).toBeHidden(); // nothing changed yet
   await page.getByRole('textbox', { name: 'Google conversion action ID for SQL' }).fill('abc');
   await save.click();
   await expect(
@@ -55,8 +55,8 @@ test('staff sees the log with a sent, a failed and a skipped row; the client doe
     .fill('111222333');
   await page.getByRole('switch', { name: 'Send Not qualified' }).click();
   await save.click();
-  // Exact: the toast also has a screen-reader copy ("Notification Mapping saved").
-  await expect(page.getByText('Mapping saved', { exact: true })).toBeVisible();
+  // Exact: the toast also has a screen-reader copy ("Notification Changes saved").
+  await expect(page.getByText('Changes saved', { exact: true })).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole('textbox', { name: 'Google conversion action ID for SQL' }),

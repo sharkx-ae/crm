@@ -9,31 +9,28 @@
   },
   "clientUsers": {
     "title": "Client users",
-    "help": "One client project per user, one role. They sign in with password and an emailed code.",
+    "help": "An invite link works for 72 hours. Resend it to get a new link.",
     "invite": "Invite client user",
     "inviteTitle": "Invite a client user",
     "inviteDescription": "Joins {name} with the client role.",
     "empty": "No client users yet. Invite the first one.",
     "noneYet": "No client user yet. Invite one so this project's client can sign in.",
     "countLine": "{n, plural, one {# user} other {# users}}, {invited} invited",
-    "role": {
-      "admin": "Admin",
-      "member": "Member"
-    },
-    "status": {
-      "active": "Active",
-      "invited": "Invited",
-      "disabled": "Disabled"
-    },
-    "invitedOn": "Invited {date}",
     "list": "Client users",
-    "menu": "Actions for {name}",
-    "menuLabel": "User actions",
+    "actions": "Actions",
+    "signsIn": "Signs in with password and code",
+    "cannotSignIn": "Cannot sign in",
     "disable": "Disable",
     "enable": "Enable",
     "disableTitle": "Disable {name}?",
     "disableConfirm": "They will not be able to sign in. Their history stays.",
     "disableAction": "Disable user",
+    "deleteName": "Delete {name}",
+    "deleteTitle": "Delete this user?",
+    "deleteBody": "{name} is signed out and loses access at once. Any open invite link stops working. This cannot be undone.",
+    "deleteKeeps": "The client project, its leads and its chats stay. To block access for a while, use Disable.",
+    "deleteAction": "Delete user",
+    "deleted": "User deleted",
     "emailError": "Enter a valid email address, for example name@company.com."
   },
   "table": {
@@ -52,6 +49,23 @@
     "active": "Active",
     "invited": "Invited",
     "disabled": "Disabled"
+  },
+  "invite": {
+    "resend": "Resend invite",
+    "resendTo": "Resend invite to {name}",
+    "sent": "New invite sent to {email}",
+    "notInvited": "They already joined or were disabled",
+    "expired": "Invite expired",
+    "left": {
+      "soon": "Link expires in less than an hour",
+      "hours": "{n, plural, one {Link expires in # hour} other {Link expires in # hours}}"
+    },
+    "ago": {
+      "soon": "Link expired less than an hour ago",
+      "hours": "{n, plural, one {Link expired # hour ago} other {Link expired # hours ago}}",
+      "days": "{n, plural, one {Link expired # day ago} other {Link expired # days ago}}"
+    },
+    "noLink": "No working link. Resend the invite."
   },
   "inviteForm": {
     "name": "Full name",

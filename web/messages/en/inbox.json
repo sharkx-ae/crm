@@ -1,4 +1,7 @@
 {
+  "title": "Inbox",
+  "chats": "Chats",
+  "conversation": "Conversation",
   "tabs": {
     "unread": "Unread",
     "all": "All",
@@ -9,7 +12,10 @@
   "numbers": {
     "all": "All numbers",
     "label": "WhatsApp numbers",
-    "health": "Number status: {health}"
+    "current": "WhatsApp number: {number}",
+    "choose": "Choose a number",
+    "count": "{n, plural, one {# WhatsApp number} other {# WhatsApp numbers}}",
+    "unread": "{n} unread"
   },
   "search": {
     "label": "Search chats",
@@ -41,6 +47,7 @@
     "markAsLead": "Mark as lead",
     "delete": "Delete chat",
     "back": "Back",
+    "to": "To {number}",
     "loadEarlier": "Load earlier messages",
     "start": "Start of conversation",
     "region": "Conversation with {name}",
