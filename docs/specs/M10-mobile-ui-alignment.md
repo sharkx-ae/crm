@@ -143,8 +143,8 @@ Both use data already in `inboxSummary.numbers`.
 The web's new pipeline card is the pattern for a lead everywhere. The app has no pipeline board (M0), so the pattern goes to **`LeadCard`** (Leads tab and "Waiting for you"), the lead's detail header, Recent leads and the filter sheet.
 
 ### Card order, top to bottom
-1. **Source mark** (30 pt) with the source name, and the age under it.
-2. **Name**, the largest text, up to two lines.
+1. **Name**, the largest text, up to two lines.
+2. **Source mark** (22 pt) with the platform's name beside it, and the age at the end of the line.
 3. **Campaign**, or the first form answer as today. One line, muted.
 4. A thin line, then the **status pill** at the start and, for staff, the **owner** with an avatar at the end. With no owner: "Unassigned" and a dashed circle.
 
