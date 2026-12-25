@@ -47,7 +47,8 @@ export async function setSyncState(
     .select({ state: waNumbers.syncState, pct: waNumbers.syncPct })
     .from(waNumbers)
     .where(eq(waNumbers.id, numberId))
-    .for('update');
+    // Not FOR UPDATE: storing a chat holds the foreign key's KEY SHARE lock on this row, so two imports would deadlock.
+    .for('no key update');
   if (!row) return null;
 
   const to = typeof patch.to === 'function' ? patch.to(row.state) : (patch.to ?? row.state);

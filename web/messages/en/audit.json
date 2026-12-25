@@ -52,6 +52,7 @@
     "lead": {
       "created": "Created a lead",
       "merged": "Merged a lead",
+      "marked_from_chat": "Marked a WhatsApp chat as a lead",
       "status_changed": "Marked a lead",
       "assigned": "Assigned a lead",
       "updated": "Edited a lead",

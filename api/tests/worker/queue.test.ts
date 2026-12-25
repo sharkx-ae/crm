@@ -73,6 +73,10 @@ describe('the queue registry', () => {
       retryDelay: 10,
       retryBackoff: true,
     });
+    expect(queuePolicies['wa.history.process']).toMatchObject({
+      retryLimit: 5,
+      expireInSeconds: 1800,
+    });
     expect(queuePolicies['wa.history.sync']).toMatchObject({
       retryLimit: 3,
       retryDelay: 60,
@@ -129,6 +133,7 @@ describe('the queue registry', () => {
       'meta.sweep',
       'push.dispatch',
       'task.reminder',
+      'wa.history.process',
       'wa.history.sync',
       'wa.media.fetch',
       'wa.message.send',

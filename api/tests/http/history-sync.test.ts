@@ -480,7 +480,7 @@ describe('idempotent shuffled replay (the headline test)', () => {
       'Before and after',
     ]);
     expect(natural.snap.number).toBe(JSON.stringify(['syncing', 100]));
-    expect(natural.snap.leads.length).toBeGreaterThan(0);
+    expect(natural.snap.leads).toEqual([]); // a chat is not a lead, live or history
     expect(natural.snap.contacts.some((x) => x.includes('Layla Hassan'))).toBe(true);
 
     for (let i = 0; i < 25; i++) {

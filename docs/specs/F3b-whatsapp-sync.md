@@ -7,7 +7,7 @@ Every message on a connected number (6-month history and live, both sides) is st
 ## Acceptance criteria
 - [ ] History: last 6 months imported once. Meta allows one **request** within 24 h of onboarding; the chunks may arrive after that. There is no cursor to resume from: Meta pushes the chunks, a crashed request is retried from its attempt markers, and a stored row is replayed idempotently. Groups excluded. A missed request window shows "Reconnect needed". Fixture-verified; a real import is T14.
 - [ ] Both sides tracked live (customer messages and messages sent from the app); duplicate deliveries never duplicate messages. Fixture-verified; a real number is T14.
-- [x] A live chat from an unknown number creates contact + lead (source WhatsApp); a known number attaches to the contact's open lead. A history import, and a chat the business opens first, create the contact and the conversation only — no lead. Fixture-verified.
+- [x] Superseded (chats are not leads): a live chat from an unknown number creates the contact and the conversation only; a person marks a chat as a lead in the inbox. A known number's messages follow the contact's open lead. Fixture-verified.
 - [ ] Disconnect, lost permission or ~14-day app inactivity shows Needs attention + alert email, with a reconnect path (same QR step). Fixture-verified; a real disconnect is T14.
 
 ## Data model / API / job changes

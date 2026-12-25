@@ -213,7 +213,7 @@ export async function applyHealthTransitions(
       .select({ id: waNumbers.id, health: waNumbers.health, reason: waNumbers.healthReason })
       .from(waNumbers)
       .where(and(eq(waNumbers.projectId, projectId), inArray(waNumbers.id, numberIds)))
-      .for('update');
+      .for('no key update');
     for (const r of rows) {
       let to: HealthState;
       let reason: WaHealthReason | null;
@@ -396,12 +396,13 @@ export async function whatsappRefresh(
 
     // 1. Is the token still valid, and does it still reach this WABA?
     let target: HealthTarget = { kind: 'none' };
+    let confirmed = false;
     try {
       const info = await debugToken(gc, token);
       if (!info.isValid) target = { kind: 'set', health: 'broken', reason: 'token_rejected' };
-      else if (!info.wabaIds.includes(t.wabaId)) {
+      else if (!info.wabaIds.includes(t.wabaId) || !info.messagingWabaIds.includes(t.wabaId)) {
         target = { kind: 'set', health: 'broken', reason: 'permission_removed' };
-      }
+      } else confirmed = true;
     } catch (err) {
       target = refusal(err, t.wabaId);
     }
@@ -418,10 +419,13 @@ export async function whatsappRefresh(
         // Only an explicit `false` means the number left the Business app; a missing field is unknown.
         if (state.isOnBizApp === false)
           numberTarget = { kind: 'set', health: 'needs_attention', reason: 'disconnected' };
+        // The token, both permissions on this WABA and the number were all just confirmed: an earlier refusal is over.
+        else if (confirmed && state.isOnBizApp)
+          numberTarget = { kind: 'recover', only: ['permission_removed'] };
       } catch (err) {
         numberTarget = refusal(err, t.wabaId);
       }
-      if (numberTarget.kind === 'set') {
+      if (numberTarget.kind !== 'none') {
         await applyHealthTransitions(projectId, [n.id], numberTarget, deps.enqueue);
       }
     }

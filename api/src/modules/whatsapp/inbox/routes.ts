@@ -7,6 +7,7 @@ import {
   inboxMessagesQuery,
   inboxSummary,
   inboxThreadPage,
+  markChatAsLeadResponse,
   markChatReadRequest,
   markChatReadResponse,
   setChatStarRequest,
@@ -20,6 +21,7 @@ import {
   waSendResponse,
 } from '../../../contracts/whatsapp.ts';
 import { defineRoute } from '../../../lib/http/route.ts';
+import { markChatAsLead } from '../mark-as-lead.ts';
 import { retryWhatsAppMessage, sendWhatsAppMedia, sendWhatsAppMessage } from '../send.ts';
 import { deleteChat } from './delete-chat.ts';
 import { listInboxChats } from './list.ts';
@@ -111,6 +113,21 @@ export function registerInboxRoutes(app: FastifyInstance): void {
     },
     async ({ params: p, body, session }) =>
       setChatStar(session, p.projectId, p.conversationId, body),
+  );
+
+  // A chat is not a lead until a person marks it as one (staff, or a user of this client: `lead.mark`). One audit row.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/projects/:projectId/whatsapp/conversations/:conversationId/lead',
+      access: 'session',
+      params: threadParams,
+      action: ({ params: p }) => ({ action: 'lead.mark' as const, projectId: p.projectId }),
+      response: markChatAsLeadResponse,
+      audit: 'none',
+    },
+    async ({ params: p, session }) => markChatAsLead(session, p.projectId, p.conversationId),
   );
 
   // R9: delete one chat with its messages and photos. Staff only (`contact.delete`); one audit row with counts.

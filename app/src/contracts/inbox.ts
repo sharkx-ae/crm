@@ -54,6 +54,8 @@ export const inboxThreadPage = z.object({
 // R9: star or unstar a chat for the signed-in user; delete a chat (staff only).
 export const setChatStarRequest = z.object({ starred: z.boolean() });
 export const setChatStarResponse = z.object({ starred: z.boolean() });
+// A chat is not a lead until a person marks it as one; `created` is false when the contact already had an open lead.
+export const markChatAsLeadResponse = z.object({ leadId: z.uuid(), created: z.boolean() });
 export const deleteChatResponse = z.object({
   deleted: z.literal(true),
   messages: z.number().int().min(0),
@@ -73,6 +75,7 @@ export type InboxMessagesQuery = z.infer<typeof inboxMessagesQuery>;
 export type InboxThreadPage = z.infer<typeof inboxThreadPage>;
 export type SetChatStarRequest = z.infer<typeof setChatStarRequest>;
 export type SetChatStarResponse = z.infer<typeof setChatStarResponse>;
+export type MarkChatAsLeadResponse = z.infer<typeof markChatAsLeadResponse>;
 export type DeleteChatResponse = z.infer<typeof deleteChatResponse>;
 export type MarkChatReadRequest = z.infer<typeof markChatReadRequest>;
 export type MarkChatReadResponse = z.infer<typeof markChatReadResponse>;

@@ -240,7 +240,7 @@ const json = (body: unknown, status = 200) =>
     headers: { 'content-type': 'application/json' },
   });
 
-type DebugBody = { data: { granular_scopes?: { target_ids?: string[] }[] } };
+type DebugBody = { data: { granular_scopes?: { scope?: string; target_ids?: string[] }[] } };
 const debugOk = (wabaId: string): DebugBody => {
   const body = graphFixture<DebugBody>('debug-token');
   return {
@@ -575,6 +575,64 @@ describe('whatsappRefresh (fixture-verified Graph stub)', () => {
       expect(iso(numberById(rows, live.c.number2Id).health_at)).toBe(SENTINEL.toISOString());
     },
   );
+
+  it('a probe that confirms the permission clears permission_removed, and only that reason', async () => {
+    const live = await ready();
+    await raw.query(
+      `update wa_numbers set health = 'broken', health_reason = case when id = $2 then 'permission_removed' else 'deleted' end
+       where project_id = $1`,
+      [live.c.projectId, live.c.numberId],
+    );
+    installGraph({
+      debug: (token) => ({
+        status: 200,
+        body: debugOk(token === TOKEN1 ? live.c.t.waba1 : live.c.t.waba2),
+      }),
+    });
+    await refresh(live);
+    const rows = await loadNumbers(live.c.projectId);
+    expect(numberById(rows, live.c.numberId)).toMatchObject({
+      health: 'connected',
+      health_reason: null,
+    });
+    expect(numberById(rows, live.c.number2Id)).toMatchObject({
+      health: 'broken',
+      health_reason: 'deleted',
+    });
+  });
+
+  it('an unconfirmed permission never clears permission_removed, and a lost messaging permission sets it', async () => {
+    const live = await ready();
+    const down = { status: 503, body: graphFixture('error-500') };
+    const setRemoved = () =>
+      raw.query(
+        `update wa_numbers set health = 'broken', health_reason = 'permission_removed' where id = $1`,
+        [live.c.numberId],
+      );
+    const first = async () =>
+      numberById(await loadNumbers(live.c.projectId), live.c.numberId).health_reason;
+    await setRemoved();
+    installGraph({ debug: () => down }); // the token check failed, the number itself answers
+    await refresh(live);
+    expect(await first()).toBe('permission_removed');
+
+    await raw.query(
+      `update wa_numbers set health = 'connected', health_reason = null where id = $1`,
+      [live.c.numberId],
+    );
+    installGraph({
+      debug: (token) => {
+        const body = debugOk(token === TOKEN1 ? live.c.t.waba1 : live.c.t.waba2);
+        if (token === TOKEN1)
+          body.data.granular_scopes = (body.data.granular_scopes ?? []).filter(
+            (s) => s.scope !== 'whatsapp_business_messaging',
+          );
+        return { status: 200, body };
+      },
+    });
+    await refresh(live);
+    expect(await first()).toBe('permission_removed');
+  });
 
   it('a token that cannot be opened marks that WABA broken and still probes the other', async () => {
     const live = await ready();

@@ -142,7 +142,7 @@ export async function requestHistorySync(
 
   // Step 1: contacts. They only give the address-book names, so a failure here must not stop the history request (the
   // two requests are independent). A dead token or a removed permission is not that case: history would fail the same
-  // way, so it still ends the run. Anything else is reported once by code and not retried: a retry would be read as a
+  // way, so it still ends the run (code 10 does not: see importRefused). Anything else is reported once by code and not retried: a retry would be read as a
   // repeat of an accepted request and a refusal would be counted as accepted.
   let contactsRefusal: Refusal | null = null;
   if (!row.syncContactsAt) {
@@ -263,8 +263,10 @@ async function step(
         // Meta answered, so nothing was requested. Clear the marker only if it is still the one this call wrote:
         // another worker may have started its own request. A timeout or a crash keeps the marker.
         await clearAttemptIfOurs(projectId, numberId, attemptAt, beforeAttempt);
+        // Code 10 here is about the import only (see importRefused): the health probe decides if the number is broken.
         const target = mapProbeRefusal(err.code, err.subcode);
-        if (target.kind === 'set') await applyHealthTransitions(projectId, [numberId], target);
+        if (target.kind === 'set' && !importRefused(err))
+          await applyHealthTransitions(projectId, [numberId], target);
       }
       if (err instanceof GraphError) {
         log.warn('wa sync request failed', {
@@ -278,7 +280,11 @@ async function step(
       }
       // R9: a plain refusal (4xx that is not a token, permission or rate-limit answer) is returned, not thrown: retrying it
       // inside the job only repeats the same answer. A timeout or a 5xx is still thrown and retried by pg-boss.
-      if (err instanceof GraphError && err.kind === 'rejected' && !hardRefusal(err)) {
+      if (
+        err instanceof GraphError &&
+        err.kind === 'rejected' &&
+        (!hardRefusal(err) || importRefused(err))
+      ) {
         return { refused: { code: err.code, subcode: err.subcode } };
       }
       throw err; // pg-boss retries (3 times, backoff); the last failure is reported by runJob
@@ -317,6 +323,15 @@ function hardRefusal(err: GraphError): boolean {
 }
 
 /**
+ * Code 10 on `smb_app_data`: a missing permission OR an account that is not eligible for this endpoint (Meta's error-code page).
+ * Seen in production (2026-12-24) on a number whose token held both permissions and whose messages arrived. So it is a refusal
+ * of the import, never "already accepted" and never "done", and it says nothing about the connection itself.
+ */
+function importRefused(err: GraphError): boolean {
+  return err.code === 10 && err.status !== 429;
+}
+
+/**
  * Takes the in-flight marker when no request is already inside its Graph calls. The update commits before the POST.
  * `busy` means another worker wrote the marker within {@link IN_FLIGHT_MS}.
  */
@@ -330,7 +345,7 @@ async function claimAttempt(
       .select({ attempt: waNumbers.syncAttemptAt })
       .from(waNumbers)
       .where(eq(waNumbers.id, numberId))
-      .for('update');
+      .for('no key update');
     if (!row) return 'missing';
     if (row.attempt && now.getTime() - row.attempt.getTime() < IN_FLIGHT_MS) return 'busy';
     await tx.update(waNumbers).set({ syncAttemptAt: now }).where(eq(waNumbers.id, numberId));
@@ -350,7 +365,7 @@ async function clearAttemptIfOurs(
       .select({ attempt: waNumbers.syncAttemptAt })
       .from(waNumbers)
       .where(eq(waNumbers.id, numberId))
-      .for('update');
+      .for('no key update');
     if (!row?.attempt || row.attempt.getTime() !== ours.getTime()) return;
     await setSyncState(tx, projectId, numberId, { attemptAt: restore });
   });
@@ -402,7 +417,7 @@ export async function watchSyncs(
         .select()
         .from(waNumbers)
         .where(eq(waNumbers.id, numberId))
-        .for('update')
+        .for('no key update')
         .limit(1);
       if (!row) return null;
       // R4: a disconnected number stays quiet even when a sibling keeps the WABA token.

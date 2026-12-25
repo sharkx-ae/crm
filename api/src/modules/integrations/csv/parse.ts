@@ -1,12 +1,14 @@
-import type { CsvTarget } from '../../../contracts/csv.ts';
 import { AppError } from '../../../lib/errors/index.ts';
+import { isKnownHeader } from './detect.ts';
 
 // Hand-written RFC 4180 parser (no CSV library). Cells that start with = + - @ or a tab stay text:
 // nothing here executes them, and the import summary never prints a cell.
 
 const MAX_ROWS = 10_000;
 const MAX_COLS = 50;
+const MAX_RAW_CELLS = 1_000;
 const MAX_CELL = 2_000;
+const MAX_HEADER = 200;
 
 export type ParsedCsv = { headers: string[]; rows: string[][] };
 
@@ -14,50 +16,49 @@ const fail = (reason: string): never => {
   throw new AppError('VALIDATION', { details: { reason } });
 };
 
-/** Delimiter from the header record: more unquoted semicolons than commas means `;`, otherwise `,`. */
-function delimiterOf(headerLine: string): ',' | ';' {
-  let commas = 0;
-  let semis = 0;
+type Delimiter = ',' | ';' | '\t';
+const DELIMITERS: readonly Delimiter[] = [',', ';', '\t'];
+
+/**
+ * Delimiter from the first 10 non-blank lines (unquoted counts): the one with the highest count on any single line
+ * wins, so a title row such as "Leads export" or "Export, December" above a `Name;Email;Phone` header does not decide
+ * it. Ties go to the comma, then the semicolon.
+ */
+function delimiterOf(text: string): Delimiter {
+  const best = new Map<Delimiter, number>(DELIMITERS.map((d) => [d, 0]));
+  let line = new Map<Delimiter, number>(DELIMITERS.map((d) => [d, 0]));
+  let lines = 0;
+  let filled = false;
   let quoted = false;
-  for (let i = 0; i < headerLine.length; i++) {
-    const c = headerLine[i];
+  const endLine = () => {
+    for (const d of DELIMITERS) best.set(d, Math.max(best.get(d) ?? 0, line.get(d) ?? 0));
+    if (filled) lines += 1;
+    line = new Map(DELIMITERS.map((d) => [d, 0]));
+    filled = false;
+  };
+  for (let i = 0; i < text.length && lines < 10; i++) {
+    const c = text[i] as string;
     if (c === '"') {
-      if (quoted && headerLine[i + 1] === '"') {
-        i++;
-        continue;
-      }
-      quoted = !quoted;
+      if (quoted && text[i + 1] === '"') i++;
+      else quoted = !quoted;
+      filled = true;
       continue;
     }
     if (quoted) continue;
-    if (c === ',') commas++;
-    else if (c === ';') semis++;
-  }
-  return semis > commas ? ';' : ',';
-}
-
-function headerLineOf(text: string): string {
-  let quoted = false;
-  let line = '';
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"') {
-      if (quoted && text[i + 1] === '"') {
-        line += '""';
-        i++;
-        continue;
-      }
-      quoted = !quoted;
-      line += c;
+    if (c === '\n' || c === '\r') {
+      endLine();
       continue;
     }
-    if (!quoted && (c === '\n' || c === '\r')) break;
-    line += c;
+    if (c.trim() !== '') filled = true;
+    if (line.has(c as Delimiter)) line.set(c as Delimiter, (line.get(c as Delimiter) ?? 0) + 1);
   }
-  return line;
+  endLine();
+  let pick: Delimiter = ',';
+  for (const d of DELIMITERS) if ((best.get(d) ?? 0) > (best.get(pick) ?? 0)) pick = d;
+  return pick;
 }
 
-function parseRecords(text: string, delimiter: ',' | ';'): string[][] {
+function parseRecords(text: string, delimiter: Delimiter): string[][] {
   const records: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -70,8 +71,15 @@ function parseRecords(text: string, delimiter: ',' | ';'): string[][] {
     field = '';
   };
   const pushRow = () => {
-    if (row.length > MAX_COLS) fail('too_many_columns');
-    records.push(row);
+    const blank = row.every((cell) => cell.trim() === '');
+    // Trailing empty cells are fine here; `toTable` checks the real width. This only bounds a pathological row.
+    if (!blank && row.length > MAX_RAW_CELLS) fail('too_many_columns');
+    // A row of empty cells (`,,,,` that Excel writes for a formatted but empty range) is not kept and not counted, so
+    // only real rows reach the cap: header, title rows and up to 10_000 data rows, with slack for title rows.
+    if (!blank) {
+      if (records.length > MAX_ROWS + 1_000) fail('too_many_rows');
+      records.push(row);
+    }
     row = [];
     sawChar = false;
   };
@@ -116,52 +124,59 @@ function parseRecords(text: string, delimiter: ',' | ';'): string[][] {
   return records;
 }
 
-/** UTF-8 text in, rows out. Throws before returning when the file is over 10_000 data rows. */
-export function parseCsv(raw: string): ParsedCsv {
-  const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
-  if (text.trim() === '') fail('empty');
-  const delimiter = delimiterOf(headerLineOf(text));
-  const records = parseRecords(text, delimiter);
-  const header = records[0] ?? [];
-  if (header.length === 0) fail('empty');
-  const headers = header.map((cell) => cell.trim());
-  if (headers.some((h) => h.length === 0)) fail('empty_header');
-  if (new Set(headers).size !== headers.length) fail('duplicate_headers');
-  if (headers.length > MAX_COLS) fail('too_many_columns');
+/**
+ * Records (header first) → a table. Built for files that do not follow the template: leading blank rows are skipped,
+ * a blank header becomes "Column N", a repeated one "Phone (2)", and the width is the last column that holds anything.
+ * Throws past 10_000 data rows or 50 columns.
+ */
+export function toTable(records: readonly (readonly string[])[]): ParsedCsv {
+  const filled = (record: readonly string[]) => record.some((cell) => cell.trim() !== '');
+  const count = (record: readonly string[]) => record.filter((cell) => cell.trim() !== '').length;
+  if (!records.some(filled)) fail('empty');
+  // The header is the first of the first 10 filled rows that names a known column (Email, Phone, الاسم ...), even when
+  // it names only some of them (a one-cell row only by an exact name). Without one, title rows (a "Leads export" or "Leads export | December 2026" line) are
+  // skipped: when a row has 3 cells or more, the header is the first row with at most one cell fewer than that.
+  const top = records
+    .map((record, index) => {
+      const n = count(record);
+      return { index, n, known: record.some((cell) => isKnownHeader(cell, n < 2)) };
+    })
+    .filter((r) => r.n > 0)
+    .slice(0, 10);
+  const most = Math.max(...top.map((r) => r.n));
+  const start =
+    (top.find((r) => r.known) ?? (most >= 3 ? top.find((r) => r.n >= most - 1) : top[0]))?.index ??
+    top[0]?.index ??
+    0;
+  const header = records[start] ?? [];
+  const body = records.slice(start + 1).filter(filled);
+  if (body.length === 0) fail('empty');
+  if (body.length > MAX_ROWS) fail('too_many_rows');
 
-  const rows: string[][] = [];
-  for (const record of records.slice(1)) {
-    if (record.length === 1 && record[0] === '') continue;
-    if (record.every((cell) => cell.trim() === '')) continue;
-    if (rows.length === MAX_ROWS) fail('too_many_rows');
-    const cells = headers.map((_, i) => record[i] ?? '');
-    if (record.length > headers.length) fail('too_many_columns');
-    rows.push(cells);
-  }
-  if (rows.length === 0) fail('empty');
+  const lastFilled = (record: readonly string[]) => {
+    for (let i = record.length - 1; i >= 0; i--) if ((record[i] ?? '').trim() !== '') return i + 1;
+    return 0;
+  };
+  const width = Math.max(lastFilled(header), ...body.map(lastFilled));
+  if (width > MAX_COLS) fail('too_many_columns');
+
+  const seen = new Map<string, number>();
+  const headers = Array.from({ length: width }, (_, i) => {
+    const base = (header[i] ?? '').trim().slice(0, MAX_HEADER) || `Column ${i + 1}`;
+    const n = (seen.get(base.toLowerCase()) ?? 0) + 1;
+    seen.set(base.toLowerCase(), n);
+    if (n === 1) return base;
+    // The contract caps a header at 200 characters, so the " (2)" suffix takes its room from the name.
+    const suffix = ` (${n})`;
+    return `${base.slice(0, MAX_HEADER - suffix.length)}${suffix}`;
+  });
+  const rows = body.map((record) => headers.map((_, i) => record[i] ?? ''));
   return { headers, rows };
 }
 
-const KNOWN: readonly [CsvTarget, readonly string[]][] = [
-  ['name', ['name', 'full name', 'full_name', 'الاسم']],
-  ['firstName', ['first name', 'first_name', 'firstname', 'given name']],
-  ['lastName', ['last name', 'last_name', 'lastname', 'surname', 'family name']],
-  ['title', ['title', 'job title', 'job_title', 'position']],
-  ['email', ['email', 'e-mail', 'mail']],
-  ['mobile', ['mobile', 'mobile phone', 'cell', 'whatsapp', 'جوال']],
-  ['phone', ['phone', 'phone number', 'tel', 'telephone', 'هاتف']],
-  ['corporatePhone', ['corporate phone', 'company phone', 'work phone', 'office phone']],
-  ['company', ['company', 'company name', 'organisation', 'organization']],
-  ['notes', ['note', 'notes', 'message', 'comment']],
-];
-const BY_HEADER = new Map(
-  KNOWN.flatMap(([target, names]) => names.map((n) => [n, target] as const)),
-);
-
-/** Trim and case-fold. Anything that is not a known header becomes `custom` for the user to confirm. */
-export function suggestMapping(headers: string[]): Record<string, CsvTarget> {
-  const out: Record<string, CsvTarget> = {};
-  for (const header of headers)
-    out[header] = BY_HEADER.get(header.trim().toLowerCase()) ?? 'custom';
-  return out;
+/** CSV text in (comma, semicolon or tab separated), rows out. Throws before returning when the file is over 10_000 data rows. */
+export function parseCsv(raw: string): ParsedCsv {
+  const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
+  if (text.trim() === '') fail('empty');
+  return toTable(parseRecords(text, delimiterOf(text)));
 }

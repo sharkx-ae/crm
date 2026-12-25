@@ -4,11 +4,11 @@ import { csvStageResponse } from '../../../../../contracts/csv.ts';
 import { apiCall } from '../../../../../lib/api/client.ts';
 import { ApiError } from '../../../../../lib/api/error.ts';
 import { getWebEnv } from '../../../../../lib/env.ts';
-import { readCapped } from '../../../../../lib/read-capped.ts';
+import { readCappedBytes } from '../../../../../lib/read-capped.ts';
 import { assertSameOrigin } from '../../../../../lib/security.ts';
 
-// CSV upload (F7). The file is text, up to 5 MiB, and is not a Server Action (those stop at 1 MiB).
-// The api parses it. This route never logs the file.
+// Lead file upload (F7): any CSV or Excel file, up to 5 MiB, as raw bytes. Not a Server Action (those stop at 1 MiB).
+// The api parses it and finds the columns. This route never logs the file.
 export const dynamic = 'force-dynamic';
 
 const MAX = 5 * 1024 * 1024;
@@ -37,18 +37,24 @@ export async function POST(
     );
   }
   const projectId = parsedId.data;
-  const capped = await readCapped(request, MAX);
-  const raw = capped.ok ? capped.text : '';
-  if (!capped.ok || raw.length === 0 || raw.length > MAX) {
+  const capped = await readCappedBytes(request, MAX);
+  if (!capped.ok || capped.bytes.length > MAX) {
     return NextResponse.json(
       { error: { code: 'VALIDATION', details: { reason: 'file_too_large' } } },
       { status: 422, headers: noStore },
     );
   }
+  if (capped.bytes.length === 0) {
+    return NextResponse.json(
+      { error: { code: 'VALIDATION', details: { reason: 'empty' } } },
+      { status: 422, headers: noStore },
+    );
+  }
   try {
+    // Raw bytes: the api tells CSV from Excel by the bytes themselves.
     const data = await apiCall(csvStageResponse, `/projects/${projectId}/csv-imports`, {
       method: 'POST',
-      text: raw,
+      bytes: capped.bytes,
       timeoutMs: 28_000,
     });
     return NextResponse.json(data, { headers: noStore });

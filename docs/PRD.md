@@ -46,7 +46,7 @@
 - Connect: a SHARKX user or the client's own user starts Embedded Signup; the number's owner scans the QR in the WhatsApp Business app; several numbers per client; sync % shown.
 - History: last 6 months imported once (Meta allows one sync within 24 h of onboarding); groups excluded; interrupted sync resumes; missed window shows "Reconnect needed".
 - Both sides tracked live (customer messages and messages sent from the app); duplicate deliveries never duplicate messages.
-- Chat from an unknown number creates contact + lead (source WhatsApp); a known number attaches to the contact's open lead.
+- A WhatsApp chat is not a lead. A chat from an unknown number creates the contact and the chat only; Leads lists only form, ad and imported leads. A person (staff, or the client's own user) turns a chat into a lead with Mark as lead in the inbox (source WhatsApp; the person is named in the lead timeline and audit log); after that it follows the usual lead rules, and later messages follow the contact's open lead.
 - Inbox: tabs Unread/All, number chips, search, thread, MQL/SQL/Not qualified buttons; staff (super admin, manager) and the client's own users can reply with text, or with one photo, video or document, inside the 24-hour WhatsApp window (R8 S1, change order accepted 2026-12-21; files R15, approved 2026-12-22); no bulk send, no auto-reply. Photos, videos, voice notes and documents customers send are stored (up to 16 MB) and shown; documents are always a download. Client users get the same inbox for their own client, read-only, without assignment or notes.
 - Assign lead and internal notes are done in the lead drawer (Leads), SHARKX only: never visible to client users.
 - Disconnect, lost permission or ~14-day app inactivity shows Needs attention + alert email (also to that client's users), with a reconnect path.
@@ -78,7 +78,7 @@
 ### F7
 **Website forms and CSV import** · B · SOW: Lead capture (4h) · Mockup: website snippet modal, CSV import modal
 - One copy-paste snippet; any form posts to `/api/forms/:key`; captures UTM, gclid, fbclid; honeypot, rate limit, origin allowlist.
-- CSV: a downloadable template with the columns First Name, Last Name, Title, Email, Mobile, Phone, Corporate Phone, Company Name (and optional Notes); any order and case, unused columns left out, at least one email or phone column, other columns refused; dedupe on import, summary (created/merged/skipped), ≤10k rows.
+- CSV and Excel import: any .csv, .xlsx, .xls or .ods file (first sheet), not only the template. The CRM finds the name, first and last name, title, email, mobile, phone, corporate phone, company and notes columns from their headers (English and Arabic) and their values; every other column stays on the lead as an extra field. A file needs an email or phone column; no review step. The 8-column template stays as an optional download. Dedupe on import, summary (created/merged/skipped), ≤10k rows, 5 MB, 50 columns.
 
 ### F8
 **Pipeline and tasks** · B · SOW: Pipeline and tasks (12h) · Mockup: none (kanban CSS only), design in mockup style
@@ -191,7 +191,7 @@
 - Day 21, staging, scripted; each integration labelled Live or Test mode:
   1. Create a client project → default pipeline.
   2. Connect Meta (dev mode) → test lead appears ≤10 s with source, campaign, answers, auto-assigned.
-  3. WhatsApp: customer message arrives; a message sent from the Business app appears; a new chat becomes a lead.
+  3. WhatsApp: customer message arrives; a message sent from the Business app appears; a new chat appears in the inbox and becomes a lead only when someone marks it.
   4. A manager moves the lead on the kanban and creates a task; the 15-min no-reply alert fires.
   5. Manager invites a client user; the client signs in, sees only its own client, marks SQL and Not qualified (with reason).
   6. Conversion event reaches Meta test events (Google where access exists) ≤60 s; a failure shows its retry state.

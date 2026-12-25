@@ -21,6 +21,7 @@ export const knownAuditActions = [
   'project.deleted',
   'lead.created',
   'lead.merged',
+  'lead.marked_from_chat',
   'lead.status_changed',
   'lead.assigned',
   'lead.updated',

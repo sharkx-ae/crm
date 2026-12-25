@@ -1,5 +1,5 @@
 {
-  "id": "26fee7e3-49ef-4b0f-b04c-a50245fc60e3",
+  "id": "ac9a9615-8789-4516-a102-3b6fa60df359",
   "prevId": "0273ddf7-64eb-47ef-9d81-0b4ecbc4ac42",
   "version": "7",
   "dialect": "postgresql",
@@ -60,9 +60,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "error_log_created_at_idx": {
           "name": "error_log_created_at_idx",
@@ -75,9 +75,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -123,9 +123,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -198,9 +198,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "change_feed_at_idx": {
           "name": "change_feed_at_idx",
@@ -213,24 +213,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "change_feed_project_id_projects_id_fk": {
           "name": "change_feed_project_id_projects_id_fk",
           "tableFrom": "change_feed",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -275,46 +275,46 @@
         "project_members_project_id_projects_id_fk": {
           "name": "project_members_project_id_projects_id_fk",
           "tableFrom": "project_members",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "project_members_user_id_users_id_fk": {
           "name": "project_members_user_id_users_id_fk",
           "tableFrom": "project_members",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "project_members_pair": {
           "name": "project_members_pair",
-          "nullsNotDistinct": false,
           "columns": [
             "project_id",
             "user_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "project_members_one_project": {
           "name": "project_members_one_project",
-          "nullsNotDistinct": false,
           "columns": [
             "user_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -402,9 +402,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "audit_project_idx": {
           "name": "audit_project_idx",
@@ -423,9 +423,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "audit_actor_idx": {
           "name": "audit_actor_idx",
@@ -444,9 +444,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "audit_action_idx": {
           "name": "audit_action_idx",
@@ -465,9 +465,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -558,10 +558,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"auth_tokens\".\"used_at\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"auth_tokens\".\"used_at\" is null",
+          "concurrently": false
         },
         "auth_tokens_session_idx": {
           "name": "auth_tokens_session_idx",
@@ -574,9 +574,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "auth_tokens_expires_idx": {
           "name": "auth_tokens_expires_idx",
@@ -589,47 +589,47 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "auth_tokens_user_id_users_id_fk": {
           "name": "auth_tokens_user_id_users_id_fk",
           "tableFrom": "auth_tokens",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "auth_tokens_session_id_sessions_id_fk": {
           "name": "auth_tokens_session_id_sessions_id_fk",
           "tableFrom": "auth_tokens",
-          "tableTo": "sessions",
           "columnsFrom": [
             "session_id"
           ],
+          "tableTo": "sessions",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "auth_tokens_token_hash_unique": {
           "name": "auth_tokens_token_hash_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -704,9 +704,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "sessions_expires_idx": {
           "name": "sessions_expires_idx",
@@ -719,34 +719,34 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "sessions_user_id_users_id_fk": {
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "sessions_token_hash_unique": {
           "name": "sessions_token_hash_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -808,9 +808,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "trusted_devices_expires_idx": {
           "name": "trusted_devices_expires_idx",
@@ -823,34 +823,34 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "trusted_devices_user_id_users_id_fk": {
           "name": "trusted_devices_user_id_users_id_fk",
           "tableFrom": "trusted_devices",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "trusted_devices_token_hash_unique": {
           "name": "trusted_devices_token_hash_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -948,34 +948,34 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "users_invited_by_users_id_fk": {
           "name": "users_invited_by_users_id_fk",
           "tableFrom": "users",
-          "tableTo": "users",
           "columnsFrom": [
             "invited_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "users_email_unique": {
           "name": "users_email_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1070,9 +1070,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "automation_rules_project_trigger_enabled_idx": {
           "name": "automation_rules_project_trigger_enabled_idx",
@@ -1103,25 +1103,25 @@
             }
           ],
           "isUnique": false,
-          "where": "\"automation_rules\".\"enabled\" = true",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"automation_rules\".\"enabled\" = true",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "automation_rules_project_id_projects_id_fk": {
           "name": "automation_rules_project_id_projects_id_fk",
           "tableFrom": "automation_rules",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1191,9 +1191,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "contacts_name_trgm_idx": {
           "name": "contacts_name_trgm_idx",
@@ -1207,9 +1207,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "concurrently": false
         },
         "contacts_email_trgm_idx": {
           "name": "contacts_email_trgm_idx",
@@ -1223,9 +1223,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "concurrently": false
         },
         "contacts_phone_trgm_idx": {
           "name": "contacts_phone_trgm_idx",
@@ -1239,35 +1239,35 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "contacts_project_id_projects_id_fk": {
           "name": "contacts_project_id_projects_id_fk",
           "tableFrom": "contacts",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "contacts_project_phone": {
           "name": "contacts_project_phone",
-          "nullsNotDistinct": false,
           "columns": [
             "project_id",
             "phone_e164"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1376,9 +1376,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "conversion_events_project_created_idx": {
           "name": "conversion_events_project_created_idx",
@@ -1403,9 +1403,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "conversion_events_pending_idx": {
           "name": "conversion_events_pending_idx",
@@ -1436,50 +1436,50 @@
             }
           ],
           "isUnique": false,
-          "where": "\"conversion_events\".\"state\" in ('pending', 'retrying')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"conversion_events\".\"state\" in ('pending', 'retrying')",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "conversion_events_project_id_projects_id_fk": {
           "name": "conversion_events_project_id_projects_id_fk",
           "tableFrom": "conversion_events",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "conversion_events_lead_id_leads_id_fk": {
           "name": "conversion_events_lead_id_leads_id_fk",
           "tableFrom": "conversion_events",
-          "tableTo": "leads",
           "columnsFrom": [
             "lead_id"
           ],
+          "tableTo": "leads",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "conversion_events_lead_seq_platform": {
           "name": "conversion_events_lead_seq_platform",
-          "nullsNotDistinct": false,
           "columns": [
             "lead_id",
             "status_seq",
             "platform"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1535,26 +1535,26 @@
         "conversion_mappings_project_id_projects_id_fk": {
           "name": "conversion_mappings_project_id_projects_id_fk",
           "tableFrom": "conversion_mappings",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "conversion_mappings_project_status": {
           "name": "conversion_mappings_project_status",
-          "nullsNotDistinct": false,
           "columns": [
             "project_id",
             "status"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1648,24 +1648,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "csv_imports_project_id_projects_id_fk": {
           "name": "csv_imports_project_id_projects_id_fk",
           "tableFrom": "csv_imports",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1734,39 +1734,39 @@
         "integration_tokens_project_id_projects_id_fk": {
           "name": "integration_tokens_project_id_projects_id_fk",
           "tableFrom": "integration_tokens",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "integration_tokens_integration_id_integrations_id_fk": {
           "name": "integration_tokens_integration_id_integrations_id_fk",
           "tableFrom": "integration_tokens",
-          "tableTo": "integrations",
           "columnsFrom": [
             "integration_id"
           ],
+          "tableTo": "integrations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "integration_tokens_integration_account": {
           "name": "integration_tokens_integration_account",
-          "nullsNotDistinct": false,
           "columns": [
             "integration_id",
             "account_ref"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1850,26 +1850,26 @@
         "integrations_project_id_projects_id_fk": {
           "name": "integrations_project_id_projects_id_fk",
           "tableFrom": "integrations",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "integrations_project_platform": {
           "name": "integrations_project_platform",
-          "nullsNotDistinct": false,
           "columns": [
             "project_id",
             "platform"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1931,27 +1931,27 @@
         "deleted_lead_keys_project_id_projects_id_fk": {
           "name": "deleted_lead_keys_project_id_projects_id_fk",
           "tableFrom": "deleted_lead_keys",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "deleted_lead_keys_project_source_external": {
           "name": "deleted_lead_keys_project_source_external",
-          "nullsNotDistinct": false,
           "columns": [
             "project_id",
             "source",
             "external_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2033,9 +2033,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "lead_events_merged_external_idx": {
           "name": "lead_events_merged_external_idx",
@@ -2048,50 +2048,50 @@
             },
             {
               "expression": "(\"data\"->>'source')",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             },
             {
               "expression": "(\"data\"->>'externalId')",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"lead_events\".\"kind\" = 'merged'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"lead_events\".\"kind\" = 'merged'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "lead_events_project_id_projects_id_fk": {
           "name": "lead_events_project_id_projects_id_fk",
           "tableFrom": "lead_events",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "lead_events_lead_id_leads_id_fk": {
           "name": "lead_events_lead_id_leads_id_fk",
           "tableFrom": "lead_events",
-          "tableTo": "leads",
           "columnsFrom": [
             "lead_id"
           ],
+          "tableTo": "leads",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2162,46 +2162,46 @@
         "lead_forms_project_id_projects_id_fk": {
           "name": "lead_forms_project_id_projects_id_fk",
           "tableFrom": "lead_forms",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "lead_forms_integration_id_integrations_id_fk": {
           "name": "lead_forms_integration_id_integrations_id_fk",
           "tableFrom": "lead_forms",
-          "tableTo": "integrations",
           "columnsFrom": [
             "integration_id"
           ],
+          "tableTo": "integrations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "lead_forms_integration_form": {
           "name": "lead_forms_integration_form",
-          "nullsNotDistinct": false,
           "columns": [
             "integration_id",
             "external_form_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "lead_forms_external_form_id_unique": {
           "name": "lead_forms_external_form_id_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "external_form_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2355,9 +2355,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "leads_project_status_idx": {
           "name": "leads_project_status_idx",
@@ -2376,9 +2376,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "leads_contact_idx": {
           "name": "leads_contact_idx",
@@ -2391,9 +2391,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "leads_project_stage_created_idx": {
           "name": "leads_project_stage_created_idx",
@@ -2424,10 +2424,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"leads\".\"stage_id\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"leads\".\"stage_id\" is not null",
+          "concurrently": false
         },
         "leads_project_stage_order_idx": {
           "name": "leads_project_stage_order_idx",
@@ -2446,8 +2446,8 @@
             },
             {
               "expression": "coalesce(\"stage_changed_at\", \"created_at\") desc",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             },
             {
@@ -2458,10 +2458,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"leads\".\"is_test\" = false",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"leads\".\"is_test\" = false",
+          "concurrently": false
         },
         "leads_project_status_created_idx": {
           "name": "leads_project_status_created_idx",
@@ -2492,10 +2492,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"leads\".\"is_test\" = false",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"leads\".\"is_test\" = false",
+          "concurrently": false
         },
         "leads_project_owner_created_idx": {
           "name": "leads_project_owner_created_idx",
@@ -2520,10 +2520,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"leads\".\"is_test\" = false",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"leads\".\"is_test\" = false",
+          "concurrently": false
         },
         "leads_project_source_idx": {
           "name": "leads_project_source_idx",
@@ -2542,10 +2542,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"leads\".\"is_test\" = false",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"leads\".\"is_test\" = false",
+          "concurrently": false
         },
         "leads_contact_open_idx": {
           "name": "leads_contact_open_idx",
@@ -2570,10 +2570,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"leads\".\"is_test\" = false and \"leads\".\"status\" <> 'not_qualified'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"leads\".\"is_test\" = false and \"leads\".\"status\" <> 'not_qualified'",
+          "concurrently": false
         },
         "leads_campaign_trgm_idx": {
           "name": "leads_campaign_trgm_idx",
@@ -2587,75 +2587,75 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "leads_project_id_projects_id_fk": {
           "name": "leads_project_id_projects_id_fk",
           "tableFrom": "leads",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "leads_contact_id_contacts_id_fk": {
           "name": "leads_contact_id_contacts_id_fk",
           "tableFrom": "leads",
-          "tableTo": "contacts",
           "columnsFrom": [
             "contact_id"
           ],
+          "tableTo": "contacts",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "leads_stage_id_pipeline_stages_id_fk": {
           "name": "leads_stage_id_pipeline_stages_id_fk",
           "tableFrom": "leads",
-          "tableTo": "pipeline_stages",
           "columnsFrom": [
             "stage_id"
           ],
+          "tableTo": "pipeline_stages",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "leads_owner_id_users_id_fk": {
           "name": "leads_owner_id_users_id_fk",
           "tableFrom": "leads",
-          "tableTo": "users",
           "columnsFrom": [
             "owner_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "leads_project_source_external": {
           "name": "leads_project_source_external",
-          "nullsNotDistinct": false,
           "columns": [
             "project_id",
             "source",
             "external_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2723,50 +2723,50 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "notes_project_id_projects_id_fk": {
           "name": "notes_project_id_projects_id_fk",
           "tableFrom": "notes",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "notes_lead_id_leads_id_fk": {
           "name": "notes_lead_id_leads_id_fk",
           "tableFrom": "notes",
-          "tableTo": "leads",
           "columnsFrom": [
             "lead_id"
           ],
+          "tableTo": "leads",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "notes_author_id_users_id_fk": {
           "name": "notes_author_id_users_id_fk",
           "tableFrom": "notes",
-          "tableTo": "users",
           "columnsFrom": [
             "author_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -2819,25 +2819,25 @@
         "qualification_settings_project_id_projects_id_fk": {
           "name": "qualification_settings_project_id_projects_id_fk",
           "tableFrom": "qualification_settings",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "qualification_settings_project": {
           "name": "qualification_settings_project",
-          "nullsNotDistinct": false,
           "columns": [
             "project_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2886,12 +2886,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "pushed_at": {
-          "name": "pushed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2918,25 +2912,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
-        },
-        "notifications_unpushed_idx": {
-          "name": "notifications_unpushed_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"notifications\".\"pushed_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "notifications_user_created_idx": {
           "name": "notifications_user_created_idx",
@@ -2955,9 +2933,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "notifications_user_project_created_idx": {
           "name": "notifications_user_project_created_idx",
@@ -2982,37 +2960,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "notifications_project_id_projects_id_fk": {
           "name": "notifications_project_id_projects_id_fk",
           "tableFrom": "notifications",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "notifications_user_id_users_id_fk": {
           "name": "notifications_user_id_users_id_fk",
           "tableFrom": "notifications",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -3076,9 +3054,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "pipeline_stages_project_name_lower": {
           "name": "pipeline_stages_project_name_lower",
@@ -3091,41 +3069,41 @@
             },
             {
               "expression": "lower(\"name\")",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "pipeline_stages_project_id_projects_id_fk": {
           "name": "pipeline_stages_project_id_projects_id_fk",
           "tableFrom": "pipeline_stages",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "pipeline_stages_project_position_unique": {
           "name": "pipeline_stages_project_position_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "project_id",
             "position"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3252,197 +3230,43 @@
           "columns": [
             {
               "expression": "lower(\"name\")",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "projects_assign_cursor_users_id_fk": {
           "name": "projects_assign_cursor_users_id_fk",
           "tableFrom": "projects",
-          "tableTo": "users",
           "columnsFrom": [
             "assign_cursor"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "projects_created_by_users_id_fk": {
           "name": "projects_created_by_users_id_fk",
           "tableFrom": "projects",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.device_tokens": {
-      "name": "device_tokens",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token": {
-          "name": "token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "platform": {
-          "name": "platform",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "device_tokens_user_idx": {
-          "name": "device_tokens_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "device_tokens_user_id_users_id_fk": {
-          "name": "device_tokens_user_id_users_id_fk",
-          "tableFrom": "device_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "device_tokens_token_unique": {
-          "name": "device_tokens_token_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.push_prefs": {
-      "name": "push_prefs",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "muted": {
-          "name": "muted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "quiet_start": {
-          "name": "quiet_start",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quiet_end": {
-          "name": "quiet_end",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "timezone": {
-          "name": "timezone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'UTC'"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "push_prefs_user_id_users_id_fk": {
-          "name": "push_prefs_user_id_users_id_fk",
-          "tableFrom": "push_prefs",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -3524,9 +3348,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "tasks_project_idx": {
           "name": "tasks_project_idx",
@@ -3539,9 +3363,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "tasks_project_lead_idx": {
           "name": "tasks_project_lead_idx",
@@ -3560,9 +3384,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "tasks_project_open_due_idx": {
           "name": "tasks_project_open_due_idx",
@@ -3587,51 +3411,51 @@
             }
           ],
           "isUnique": false,
-          "where": "\"tasks\".\"done_at\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"tasks\".\"done_at\" is null",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "tasks_project_id_projects_id_fk": {
           "name": "tasks_project_id_projects_id_fk",
           "tableFrom": "tasks",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "tasks_lead_id_leads_id_fk": {
           "name": "tasks_lead_id_leads_id_fk",
           "tableFrom": "tasks",
-          "tableTo": "leads",
           "columnsFrom": [
             "lead_id"
           ],
+          "tableTo": "leads",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "tasks_assignee_id_users_id_fk": {
           "name": "tasks_assignee_id_users_id_fk",
           "tableFrom": "tasks",
-          "tableTo": "users",
           "columnsFrom": [
             "assignee_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -3701,15 +3525,15 @@
         "user_tour_state_user_id_users_id_fk": {
           "name": "user_tour_state_user_id_users_id_fk",
           "tableFrom": "user_tour_state",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -3812,10 +3636,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"webhook_events\".\"processed_at\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"webhook_events\".\"processed_at\" is null",
+          "concurrently": false
         },
         "webhook_events_received_at_idx": {
           "name": "webhook_events_received_at_idx",
@@ -3828,9 +3652,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "webhook_events_project_provider_received_idx": {
           "name": "webhook_events_project_provider_received_idx",
@@ -3855,9 +3679,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "webhook_events_processed_at_idx": {
           "name": "webhook_events_processed_at_idx",
@@ -3870,10 +3694,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"webhook_events\".\"processed_at\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"webhook_events\".\"processed_at\" is not null",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -3881,11 +3705,11 @@
       "uniqueConstraints": {
         "webhook_events_provider_external": {
           "name": "webhook_events_provider_external",
-          "nullsNotDistinct": false,
           "columns": [
             "provider",
             "external_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3940,52 +3764,52 @@
         "wa_conversation_reads_project_id_projects_id_fk": {
           "name": "wa_conversation_reads_project_id_projects_id_fk",
           "tableFrom": "wa_conversation_reads",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "wa_conversation_reads_conversation_id_wa_conversations_id_fk": {
           "name": "wa_conversation_reads_conversation_id_wa_conversations_id_fk",
           "tableFrom": "wa_conversation_reads",
-          "tableTo": "wa_conversations",
           "columnsFrom": [
             "conversation_id"
           ],
+          "tableTo": "wa_conversations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "wa_conversation_reads_user_id_users_id_fk": {
           "name": "wa_conversation_reads_user_id_users_id_fk",
           "tableFrom": "wa_conversation_reads",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wa_conversation_reads_conversation_user": {
           "name": "wa_conversation_reads_conversation_user",
-          "nullsNotDistinct": false,
           "columns": [
             "conversation_id",
             "user_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4047,61 +3871,61 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "wa_conversation_stars_project_id_projects_id_fk": {
           "name": "wa_conversation_stars_project_id_projects_id_fk",
           "tableFrom": "wa_conversation_stars",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "wa_conversation_stars_conversation_id_wa_conversations_id_fk": {
           "name": "wa_conversation_stars_conversation_id_wa_conversations_id_fk",
           "tableFrom": "wa_conversation_stars",
-          "tableTo": "wa_conversations",
           "columnsFrom": [
             "conversation_id"
           ],
+          "tableTo": "wa_conversations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "wa_conversation_stars_user_id_users_id_fk": {
           "name": "wa_conversation_stars_user_id_users_id_fk",
           "tableFrom": "wa_conversation_stars",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wa_conversation_stars_conversation_user": {
           "name": "wa_conversation_stars_conversation_user",
-          "nullsNotDistinct": false,
           "columns": [
             "conversation_id",
             "user_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4181,9 +4005,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "wa_conversations_project_contact_idx": {
           "name": "wa_conversations_project_contact_idx",
@@ -4202,9 +4026,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "wa_conversations_project_number_last_idx": {
           "name": "wa_conversations_project_number_last_idx",
@@ -4235,10 +4059,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"wa_conversations\".\"last_message_at\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"wa_conversations\".\"last_message_at\" is not null",
+          "concurrently": false
         },
         "wa_conversations_unreplied_idx": {
           "name": "wa_conversations_unreplied_idx",
@@ -4257,62 +4081,62 @@
             }
           ],
           "isUnique": false,
-          "where": "\"wa_conversations\".\"last_outbound_at\" is null or \"wa_conversations\".\"last_inbound_at\" > \"wa_conversations\".\"last_outbound_at\"",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"wa_conversations\".\"last_outbound_at\" is null or \"wa_conversations\".\"last_inbound_at\" > \"wa_conversations\".\"last_outbound_at\"",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "wa_conversations_project_id_projects_id_fk": {
           "name": "wa_conversations_project_id_projects_id_fk",
           "tableFrom": "wa_conversations",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "wa_conversations_number_id_wa_numbers_id_fk": {
           "name": "wa_conversations_number_id_wa_numbers_id_fk",
           "tableFrom": "wa_conversations",
-          "tableTo": "wa_numbers",
           "columnsFrom": [
             "number_id"
           ],
+          "tableTo": "wa_numbers",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "wa_conversations_contact_id_contacts_id_fk": {
           "name": "wa_conversations_contact_id_contacts_id_fk",
           "tableFrom": "wa_conversations",
-          "tableTo": "contacts",
           "columnsFrom": [
             "contact_id"
           ],
+          "tableTo": "contacts",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wa_conversations_number_contact": {
           "name": "wa_conversations_number_contact",
-          "nullsNotDistinct": false,
           "columns": [
             "number_id",
             "contact_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4399,10 +4223,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"wa_media\".\"status\" = 'pending'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"wa_media\".\"status\" = 'pending'",
+          "concurrently": false
         },
         "wa_media_project_idx": {
           "name": "wa_media_project_idx",
@@ -4415,37 +4239,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "wa_media_message_id_wa_messages_id_fk": {
           "name": "wa_media_message_id_wa_messages_id_fk",
           "tableFrom": "wa_media",
-          "tableTo": "wa_messages",
           "columnsFrom": [
             "message_id"
           ],
+          "tableTo": "wa_messages",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "wa_media_project_id_projects_id_fk": {
           "name": "wa_media_project_id_projects_id_fk",
           "tableFrom": "wa_media",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -4573,9 +4397,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "wa_messages_conversation_ts_desc_idx": {
           "name": "wa_messages_conversation_ts_desc_idx",
@@ -4600,9 +4424,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "wa_messages_conversation_dir_ts_idx": {
           "name": "wa_messages_conversation_dir_ts_idx",
@@ -4627,9 +4451,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "wa_messages_text_trgm_idx": {
           "name": "wa_messages_text_trgm_idx",
@@ -4643,69 +4467,69 @@
             }
           ],
           "isUnique": false,
-          "where": "\"wa_messages\".\"text\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "where": "\"wa_messages\".\"text\" is not null",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "wa_messages_project_id_projects_id_fk": {
           "name": "wa_messages_project_id_projects_id_fk",
           "tableFrom": "wa_messages",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "wa_messages_conversation_id_wa_conversations_id_fk": {
           "name": "wa_messages_conversation_id_wa_conversations_id_fk",
           "tableFrom": "wa_messages",
-          "tableTo": "wa_conversations",
           "columnsFrom": [
             "conversation_id"
           ],
+          "tableTo": "wa_conversations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "wa_messages_sent_by_users_id_fk": {
           "name": "wa_messages_sent_by_users_id_fk",
           "tableFrom": "wa_messages",
-          "tableTo": "users",
           "columnsFrom": [
             "sent_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wa_messages_wa_message_id_unique": {
           "name": "wa_messages_wa_message_id_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "wa_message_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "wa_messages_conversation_request_unique": {
           "name": "wa_messages_conversation_request_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "conversation_id",
             "client_request_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4839,9 +4663,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "wa_numbers_project_created_idx": {
           "name": "wa_numbers_project_created_idx",
@@ -4866,9 +4690,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "wa_numbers_sync_pending_idx": {
           "name": "wa_numbers_sync_pending_idx",
@@ -4881,42 +4705,42 @@
             }
           ],
           "isUnique": false,
-          "where": "\"wa_numbers\".\"sync_state\" in ('none', 'syncing')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"wa_numbers\".\"sync_state\" in ('none', 'syncing')",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "wa_numbers_project_id_projects_id_fk": {
           "name": "wa_numbers_project_id_projects_id_fk",
           "tableFrom": "wa_numbers",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wa_numbers_phone_e164_unique": {
           "name": "wa_numbers_phone_e164_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "phone_e164"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "wa_numbers_phone_number_id_unique": {
           "name": "wa_numbers_phone_number_id_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "phone_number_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4984,35 +4808,35 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "wa_orphan_statuses_project_id_projects_id_fk": {
           "name": "wa_orphan_statuses_project_id_projects_id_fk",
           "tableFrom": "wa_orphan_statuses",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wa_orphan_statuses_wamid_status": {
           "name": "wa_orphan_statuses_wamid_status",
-          "nullsNotDistinct": false,
           "columns": [
             "wa_message_id",
             "status"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -5061,26 +4885,26 @@
         "wa_pending_names_project_id_projects_id_fk": {
           "name": "wa_pending_names_project_id_projects_id_fk",
           "tableFrom": "wa_pending_names",
-          "tableTo": "projects",
           "columnsFrom": [
             "project_id"
           ],
+          "tableTo": "projects",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wa_pending_names_project_phone": {
           "name": "wa_pending_names_project_phone",
-          "nullsNotDistinct": false,
           "columns": [
             "project_id",
             "phone_e164"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -5283,10 +5107,10 @@
     }
   },
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

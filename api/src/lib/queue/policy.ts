@@ -19,6 +19,12 @@ export type QueuePolicy = {
 export const queuePolicies: Record<JobName, QueuePolicy> = {
   // A history row can hold thousands of messages: the default 15 minutes could expire a job mid-run (F3b §1).
   'webhook.process': { retryLimit: 5, retryDelay: 10, retryBackoff: true, expireInSeconds: 1800 },
+  'wa.history.process': {
+    retryLimit: 5,
+    retryDelay: 10,
+    retryBackoff: true,
+    expireInSeconds: 1800,
+  },
   'wa.history.sync': { retryLimit: 3, retryDelay: 60, retryBackoff: true, expireInSeconds: 3600 },
   // F3b sweep: re-queues stuck webhook rows and runs the history-sync watchdog. The worker schedules it once it has a handler.
   // R7: one photo download. A few spaced retries for 429/5xx and a slow Meta; then the row is `failed` and the label stays.

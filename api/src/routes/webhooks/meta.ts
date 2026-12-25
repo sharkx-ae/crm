@@ -7,7 +7,7 @@ import { defineRoute } from '../../lib/http/route.ts';
 import { enqueue as defaultEnqueue } from '../../lib/queue/index.ts';
 import { hit, peek, type Rule, rateKey } from '../../lib/rate-limit/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
-import { storeWebhook, verifyMetaSignature } from '../../modules/webhooks/index.ts';
+import { queueOfPayload, storeWebhook, verifyMetaSignature } from '../../modules/webhooks/index.ts';
 
 // F3a / F3.2: Meta's callback for WhatsApp now and Lead Ads later (`object` tells them apart; F3b dispatches on it).
 // Verify the signature → store the raw event (unique key) → queue → 200. No parsing of changes, no project lookup here.
@@ -121,7 +121,12 @@ export const metaWebhookRoutes: FastifyPluginAsync<Deps> = async (app, { env, en
       const stored = await storeWebhook('meta', body, payload);
       if (!stored.duplicate || !stored.processed) {
         // If this throws the reply is 500, Meta retries, and the retry takes the duplicate branch and queues again.
-        await send('webhook.process', { webhookEventId: stored.id }, { singletonKey: stored.id });
+        await send(
+          queueOfPayload(payload),
+          { webhookEventId: stored.id },
+          // A fresh delivery goes ahead of rows the sweep queued again: a backlog must not hide a new message.
+          { singletonKey: stored.id, priority: 1 },
+        );
       }
       return { ok: true as const };
     },
