@@ -7,6 +7,7 @@ import { Card } from '../components/ui/card.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
+import { PUSH_ENABLED } from '../lib/push/flag.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useMe } from '../lib/session/session-context.tsx';
 import { space } from '../theme/theme.ts';
@@ -38,7 +39,13 @@ function MoreScreen() {
         </Text>
         <Text>{t(`account.role.${me.role}`)}</Text>
       </Card>
-      <Button label={t('notifications.title')} onPress={() => router.push('/notifications')} />
+      <Button
+        label={t(me.role === 'client' ? 'support.openButton' : 'support.openButtonStaff')}
+        onPress={() => router.push('/support')}
+      />
+      {PUSH_ENABLED ? (
+        <Button label={t('notifications.title')} onPress={() => router.push('/notifications')} />
+      ) : null}
       {webUrl ? (
         <Button label={t('account.privacy')} onPress={() => Linking.openURL(`${webUrl}/privacy`)} />
       ) : null}

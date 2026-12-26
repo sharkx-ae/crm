@@ -2,6 +2,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import type * as NotificationsModule from 'expo-notifications';
 import { Platform } from 'react-native';
 import { securePushOffStore } from '../session/secure-token-store.ts';
+import { PUSH_ENABLED } from './flag.ts';
 import { pushState } from './push-state.ts';
 import type { PushStatus } from './status.ts';
 
@@ -24,8 +25,8 @@ const projectId = (): string | undefined =>
   (Constants.expoConfig?.extra?.eas as { projectId?: string } | undefined)?.projectId ??
   Constants.easConfig?.projectId;
 
-/** True when this build could receive a push at all: not Expo Go, and an EAS project id is set. */
-export const pushPossible = (): boolean => !inExpoGo() && Boolean(projectId());
+/** True when push is switched on (flag.ts) and this build could receive one: not Expo Go, and an EAS project id is set. */
+export const pushPossible = (): boolean => PUSH_ENABLED && !inExpoGo() && Boolean(projectId());
 
 let loading: Promise<Notifications> | null = null;
 /** The module, loaded once. Call only after `pushPossible()`. */

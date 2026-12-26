@@ -1,20 +1,24 @@
 {
   "kpi": {
-    "leads30": "Leads, 30 days",
+    "leads30": "Leads (30 days)",
     "newToday": "New today",
-    "waiting": "Waiting for you",
+    "waiting": "Waiting for review",
     "mqlRate": "MQL rate",
     "sqlRate": "SQL rate",
     "firstReply": "Median first reply"
   },
   "noValue": "None yet",
+  "underMinute": "<1 min",
   "minutes": "{n} min",
   "hoursMinutes": "{h} h {m} min",
   "chart": {
-    "title": "Leads, last 30 days",
-    "summary": "Leads per day over the last 30 days. Total {total}, busiest day {max}."
+    "title": "Leads per day",
+    "summary": "{total} leads in the last 30 days, about {perDay} a day.",
+    "best": "Best day: {day}, {n} leads"
   },
-  "waitingTitle": "Waiting for you",
+  "zone": "Time zone: {zone}",
+  "updated": "Updated {time}",
+  "waitingTitle": "Waiting for review",
   "emptyTitle": "Your numbers will appear here",
   "emptyBody": "Leads and results show up as soon as they arrive.",
   "attention": {
@@ -29,6 +33,8 @@
   "sources": {
     "title": "Leads by source",
     "empty": "No leads from any source yet.",
+    "other": "Other ({n} sources)",
+    "open": "Show these leads",
     "detail": "{mql} MQL · {sql} SQL · {rate}% SQL rate",
     "row": "{source}. {leads} leads, {mql} MQL, {sql} SQL, {rate} percent SQL rate."
   },

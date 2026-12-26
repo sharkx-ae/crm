@@ -51,3 +51,33 @@ export function attention(
 ): { slowReplies: number; overdueTasks: number } | null {
   return data.view === 'staff' ? data.attention : null;
 }
+
+/** The most rows the sources panel shows (brand: five series at most). */
+export const MAX_SOURCE_ROWS = 5;
+
+export type FoldedSource =
+  | ({ kind: 'source' } & SourceRow)
+  | { kind: 'other'; sources: number; leads: number; mql: number; sql: number; sqlRate: number };
+
+/**
+ * Top four plus one "Other" row when there are more than five sources, so the rows still add up to the total (ported from
+ * web foldSources). Input order is kept: it is already the busiest first.
+ */
+export function foldSourceRows(rows: readonly SourceRow[]): FoldedSource[] {
+  const all = rows.map((r) => ({ kind: 'source' as const, ...r }));
+  if (all.length <= MAX_SOURCE_ROWS) return all;
+  const rest = all.slice(MAX_SOURCE_ROWS - 1);
+  const leads = rest.reduce((n, r) => n + r.leads, 0);
+  const sql = rest.reduce((n, r) => n + r.sql, 0);
+  return [
+    ...all.slice(0, MAX_SOURCE_ROWS - 1),
+    {
+      kind: 'other',
+      sources: rest.length,
+      leads,
+      mql: rest.reduce((n, r) => n + r.mql, 0),
+      sql,
+      sqlRate: leads === 0 ? 0 : Math.round((sql / leads) * 100),
+    },
+  ];
+}

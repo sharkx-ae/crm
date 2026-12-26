@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../../src/app.ts';
+import { type AppDeps, buildApp } from '../../src/app.ts';
 import type { Me } from '../../src/contracts/auth.ts';
 import type { Role, UserStatus } from '../../src/contracts/common.ts';
 import * as s from '../../src/db/schema/index.ts';
@@ -15,10 +15,10 @@ import { INTERNAL_TOKEN, testEnv } from './env.ts';
 export const PASSWORD = 'Correct-horse-1234';
 
 /** An app wired to a memory mail transport, so tests read codes and links the way a person would. */
-export async function buildTestApp() {
+export async function buildTestApp(deps: AppDeps = {}) {
   const mail = memoryTransport();
   setEmailTransport(mail);
-  const app = await buildApp(testEnv());
+  const app = await buildApp(testEnv(), deps);
   await app.ready();
   return { app, mail };
 }

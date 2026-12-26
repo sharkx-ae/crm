@@ -29,6 +29,8 @@ export type RequestInit = {
   /** Extra headers, e.g. `x-device-token` on sign-in (the trusted device of this phone). */
   headers?: Record<string, string>;
   timeoutMs?: number;
+  /** A file as the body (an upload): sent as it is, with its own content type, instead of JSON. */
+  raw?: { body: Blob; contentType: string };
 };
 
 export type ApiClient = {
@@ -57,7 +59,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       ...init.headers,
     };
     if (sentToken) headers.authorization = `Bearer ${sentToken}`;
-    if (init.body !== undefined) headers['content-type'] = 'application/json';
+    if (init.raw) headers['content-type'] = init.raw.contentType;
+    else if (init.body !== undefined) headers['content-type'] = 'application/json';
 
     const controller = new AbortController();
     let timedOut = false;
@@ -72,9 +75,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     let res: Response;
     try {
       res = await doFetch(base + path, {
-        method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
+        method: init.method ?? (init.body !== undefined || init.raw ? 'POST' : 'GET'),
         headers,
-        body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+        body: init.raw
+          ? init.raw.body
+          : init.body !== undefined
+            ? JSON.stringify(init.body)
+            : undefined,
         signal: controller.signal,
       });
     } catch {

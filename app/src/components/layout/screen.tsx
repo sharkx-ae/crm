@@ -12,6 +12,7 @@ import { contentColumn, formColumn } from './column.ts';
 // shows a stretched phone layout, and the left and right edges are always safe (landscape notch, fold, cutout).
 export function Screen({
   children,
+  header,
   footer,
   edges = ['top'],
   scroll = true,
@@ -21,6 +22,8 @@ export function Screen({
   width = 'content',
 }: {
   children: ReactNode;
+  /** The top-fixed header (title, project chip, filters): it stays put while the body scrolls. */
+  header?: ReactNode;
   /** The bottom-fixed action bar: full width, above the keyboard. */
   footer?: ReactNode;
   edges?: Edge[];
@@ -60,6 +63,9 @@ export function Screen({
   return (
     <SafeAreaView edges={withSides(edges)} style={styles.page}>
       <View style={[styles.flex, { paddingBottom: pad }]}>
+        {header ? (
+          <View style={[styles.headerPad, column, padded && styles.padded0]}>{header}</View>
+        ) : null}
         <View style={styles.flex}>{body}</View>
         {footer ? (
           <View style={styles.footerBar}>
@@ -79,6 +85,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, gap: space[4] },
   padded: { paddingHorizontal: space[4], paddingBottom: space[6] },
+  headerPad: { gap: space[3], paddingBottom: space[3] },
+  padded0: { paddingHorizontal: space[4] },
   footerBar: { alignItems: 'center' },
   footer: { paddingHorizontal: space[4], paddingVertical: space[3], gap: space[2] },
 });

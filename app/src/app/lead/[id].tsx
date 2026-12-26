@@ -1,21 +1,29 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Screen } from '../../components/layout/screen.tsx';
+import { LeadName } from '../../components/leads/lead-name.tsx';
+import { PersonBlock } from '../../components/leads/person-block.tsx';
 import { SourceTag } from '../../components/leads/source-tag.tsx';
 import { StatusLabel } from '../../components/leads/status-label.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Card } from '../../components/ui/card.tsx';
-import { Icon, type IconName } from '../../components/ui/icon.tsx';
+import { Icon } from '../../components/ui/icon.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import type { LeadNote } from '../../contracts/leads.ts';
+import type { Task } from '../../contracts/tasks.ts';
 import { leadStore, useNotesVersion, useStoredLead } from '../../lib/data/lead-store.ts';
+import { taskStore } from '../../lib/data/task-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
+import { dueLabel } from '../../lib/format/due.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { appointmentLabel } from '../../lib/leads/appointment.ts';
+import { timelineLine } from '../../lib/leads/timeline.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
+import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
@@ -81,14 +89,30 @@ function LeadBody({
   const lead = data.lead;
   const answers = Object.entries(lead.answers).filter(([, v]) => v.trim() !== '');
   const { mqlDefinition, sqlDefinition } = data.qualification;
+  const project = useProject();
+  const timeZone =
+    (project.status === 'ready'
+      ? project.options.find((o) => o.id === projectId)?.timezone
+      : null) ?? 'UTC';
+  // R18: staff also see services, product and the appointment (in the client project's zone); empty ones are left out.
+  const extras: { key: 'services' | 'product' | 'appointment'; value: string }[] = [];
+  if (data.view === 'staff') {
+    const staff = {
+      services: data.lead.services,
+      product: data.lead.product,
+      appointment: appointmentLabel(data.lead.appointmentAt, timeZone),
+    };
+    for (const key of ['services', 'product', 'appointment'] as const) {
+      const value = staff[key]?.trim();
+      if (value) extras.push({ key, value });
+    }
+  }
   return (
     <>
       <View style={styles.titleBox}>
-        <Text variant="section" accessibilityRole="header">
-          {lead.name ?? t('leads.detail.unnamed')}
-        </Text>
+        <LeadName id={id} projectId={projectId} name={lead.name} canEdit={data.view === 'staff'} />
         <View style={styles.meta}>
-          <SourceTag source={lead.source} />
+          <SourceTag source={lead.source} answers={lead.answers} />
           <StatusLabel status={lead.status} />
         </View>
         <Text tone="muted">{t('leads.detail.received', { time: timeAgo(lead.createdAt) })}</Text>
@@ -101,28 +125,24 @@ function LeadBody({
         <Text variant="label" tone="muted">
           {t('leads.detail.contact')}
         </Text>
-        {lead.phone ? (
-          <ContactRow
-            icon="phone"
-            text={lead.phoneDisplay ?? lead.phone}
-            label={t('leads.detail.call', { phone: lead.phoneDisplay ?? lead.phone })}
-            url={`tel:${lead.phone}`}
-          />
-        ) : null}
-        {lead.email ? (
-          <ContactRow
-            icon="mail"
-            text={lead.email}
-            label={t('leads.detail.emailTo', { email: lead.email })}
-            url={`mailto:${lead.email}`}
-          />
-        ) : null}
-        {!lead.phone && !lead.email ? (
-          <Text tone="muted">{t('leads.detail.noContact')}</Text>
+        <PersonBlock
+          seed={id}
+          name={lead.name}
+          phone={lead.phone}
+          phoneLabel={lead.phoneDisplay}
+          email={lead.email}
+        />
+        {data.view === 'staff' ? (
+          <View style={styles.answer}>
+            <Text variant="label" tone="muted">
+              {t('leads.detail.whatsapp')}
+            </Text>
+            <Text>{t(`leads.whatsappState.${data.whatsappState}`)}</Text>
+          </View>
         ) : null}
       </Card>
 
-      {answers.length > 0 || lead.campaign ? (
+      {answers.length > 0 || lead.campaign || extras.length > 0 ? (
         <Card style={styles.card}>
           {answers.length > 0 ? (
             <Text variant="label" tone="muted">
@@ -145,6 +165,14 @@ function LeadBody({
               <Text>{lead.campaign}</Text>
             </View>
           ) : null}
+          {extras.map(({ key, value }) => (
+            <View key={key} style={styles.answer}>
+              <Text variant="label" tone="muted">
+                {t(`leads.detail.${key}`)}
+              </Text>
+              <Text>{value}</Text>
+            </View>
+          ))}
         </Card>
       ) : null}
 
@@ -169,8 +197,58 @@ function LeadBody({
       ) : null}
 
       <OwnerCard ownerName={lead.ownerName} id={id} projectId={projectId} />
+      <LeadTasks tasks={data.tasks} projectId={projectId} />
       {data.view === 'staff' ? <StaffPart data={data} id={id} projectId={projectId} /> : null}
     </>
+  );
+}
+
+// The lead's own tasks (R16: the client's own users see them too), read only: adding and editing stay on the web. A
+// task opens the existing task screen, which reads it from the task store.
+function LeadTasks({ tasks, projectId }: { tasks: Task[]; projectId: string }) {
+  const router = useRouter();
+  const project = useProject();
+  const timeZone =
+    (project.status === 'ready'
+      ? project.options.find((o) => o.id === projectId)?.timezone
+      : null) ?? 'UTC';
+  return (
+    <Card style={styles.card}>
+      <Text variant="label" tone="muted">
+        {t('leads.detail.tasks')}
+      </Text>
+      {tasks.length === 0 ? <Text tone="muted">{t('leads.detail.noTasks')}</Text> : null}
+      {tasks.map((task) => (
+        <Pressable
+          key={task.id}
+          accessibilityRole="button"
+          accessibilityLabel={[
+            task.title,
+            task.doneAt ? t('leads.detail.taskDone') : null,
+            task.dueAt ? dueLabel(task.dueAt, timeZone) : null,
+            task.assigneeName,
+          ]
+            .filter(Boolean)
+            .join('. ')}
+          onPress={() => {
+            taskStore.load([task], timeZone);
+            router.push({ pathname: '/task/[id]', params: { id: task.id, projectId } });
+          }}
+          style={styles.answer}
+        >
+          <Text>{task.title}</Text>
+          <Text variant="label" tone="muted" numberOfLines={1}>
+            {[
+              task.doneAt ? t('leads.detail.taskDone') : null,
+              task.dueAt ? dueLabel(task.dueAt, timeZone) : null,
+              task.assigneeName,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </Pressable>
+      ))}
+    </Card>
   );
 }
 
@@ -249,7 +327,7 @@ function StaffPart({
           </Text>
           {data.timeline.slice(0, 8).map((e) => (
             <View key={e.id} style={styles.answer}>
-              <Text>{humanize(e.kind)}</Text>
+              <Text>{timelineLine(e)}</Text>
               <Text variant="label" tone="muted" numberOfLines={1}>
                 {[e.actorName, timeAgo(e.at)].filter(Boolean).join(' · ')}
               </Text>
@@ -258,37 +336,6 @@ function StaffPart({
         </Card>
       ) : null}
     </>
-  );
-}
-
-const humanize = (kind: string) => {
-  const s = kind.replace(/[._]+/g, ' ').trim();
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
-
-function ContactRow({
-  icon,
-  text,
-  label,
-  url,
-}: {
-  icon: IconName;
-  text: string;
-  label: string;
-  url: string;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={label}
-      onPress={() => void Linking.openURL(url)}
-      style={styles.contact}
-    >
-      <Icon name={icon} size={22} />
-      <Text numberOfLines={1} style={styles.flex}>
-        {text}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -305,7 +352,6 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
   card: { gap: space[2] },
   answer: { gap: space[1] },
-  contact: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: MIN_TARGET },
   ownerRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: MIN_TARGET },
   flex: { flex: 1 },
   center: { textAlign: 'center' },

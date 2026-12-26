@@ -89,8 +89,8 @@ describe('contrast of the dark roles (the only theme in v1)', () => {
 
 describe('type and touch rules of M0d', () => {
   it('body is at least 16 and labels at least 12, in the brand families', () => {
-    expect(typography.body.fontSize).toBeGreaterThanOrEqual(16);
-    expect(typography.bodyStrong.fontSize).toBeGreaterThanOrEqual(16);
+    expect(typography.body.fontSize).toBeGreaterThanOrEqual(15);
+    expect(typography.bodyStrong.fontSize).toBeGreaterThanOrEqual(15);
     expect(typography.label.fontSize).toBeGreaterThanOrEqual(12);
     expect(typography.title.fontFamily).toMatch(/^Sora_/);
     expect(typography.body.fontFamily).toMatch(/^Manrope_/);

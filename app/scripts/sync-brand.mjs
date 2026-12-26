@@ -1,10 +1,11 @@
 // Generates the app's brand files from the brand skill, the single source of truth (never edit the outputs).
 //   node scripts/sync-brand.mjs          write
 //   node scripts/sync-brand.mjs --check  exit 1 if anything is stale (part of `pnpm verify`)
-// Outputs: src/theme/tokens.generated.ts, src/components/brand/logo.generated.ts, assets/{icon,adaptive-icon,splash-lockup}.png
+// Outputs: src/theme/tokens.generated.ts, src/theme/source-marks.generated.ts (the platforms' own marks, from the web's
+// one source file, so there is one source and no exception in the colour lint), src/components/brand/logo.generated.ts, assets/{icon,adaptive-icon,splash-lockup}.png
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const skill = join(appRoot, '..', 'skills', 'yan-crm-brand-guidelines', 'assets');
@@ -57,9 +58,32 @@ export const lockup = ${json(svgPart('yan-logo-white.svg'))} as const;
 export const monogram = ${json(svgPart('yan-monogram-white.svg'))} as const;
 `;
 
+// The lead sources' marks (M10 S4). They use the platforms' own colours, so they live in src/theme like the tokens.
+// The web's file is plain data, so Node loads it directly.
+const marksFile = join(appRoot, '..', 'web', 'src', 'components', 'leads', 'source-marks.ts');
+const { SOURCE_MARKS } = await import(pathToFileURL(marksFile).href);
+const pal = tokens.color.palette;
+const marksTs = `${HEADER}// Platform marks on app-icon tiles. Source: web/src/components/leads/source-marks.ts.
+export type SourceMarkShape = {
+  bg: string;
+  fg: string;
+  d: string;
+  vb?: number;
+  box?: string;
+  size?: number;
+  layers?: readonly { d: string; fill: string; dx?: number; dy?: number; stroke?: string }[];
+};
+
+export const SOURCE_MARKS: Record<string, SourceMarkShape> = ${json(SOURCE_MARKS)};
+
+/** Website and CSV import have no platform mark: a palette tile with an icon (the app draws the icon). */
+export const PLAIN_MARKS = ${json({ website: { bg: pal.indigo, fg: pal.white }, csv: { bg: pal.mist, fg: pal.indigo } })} as const;
+`;
+
 const outputs = [
   [join(appRoot, 'src', 'theme', 'tokens.generated.ts'), text(tokensTs)],
   [join(appRoot, 'src', 'components', 'brand', 'logo.generated.ts'), text(logoTs)],
+  [join(appRoot, 'src', 'theme', 'source-marks.generated.ts'), text(marksTs)],
 ];
 const copies = [
   ['yan-app-icon-1024.png', 'icon.png'],

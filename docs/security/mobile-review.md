@@ -37,6 +37,11 @@ It is the web's opaque session token (256 bit, only its hash stored), sent as `A
 ## Self-check for Alex's review (2026-12-21)
 Read again before handing over: `lib/http/route.ts` (a mobile route is never `public`, must live under `/m/v1/`, takes the session only from `Authorization: Bearer`, never reads `x-client-ip` or `x-session-token`), `lib/http/plugin.ts` (internal token skipped for mobile routes only; `no-store` on every non-public response), `dev-login` (registered only when `MOBILE_DEV_LOGIN` is on; the env check refuses it outside `APP_ENV=local` or under `NODE_ENV=production`), and no `console` or request body in the mobile module. Nothing new found beyond the table. This is the author reading their own work: it does not replace Alex.
 
+## Recommended decisions (2026-12-26, for the owner and Alex to confirm)
+- #4 (Android screenshots blocked in release builds): keep it. The app shows every client's leads and chats, and the recents thumbnail would otherwise show them.
+- #6 (no version gate): accept for v1, as written. `/m/v1` stays backward compatible and a breaking change goes to `/m/v2`.
+- #1 (600 requests a minute per address): keep. A busy list screen makes a handful of calls a second, so 600 stops a flood and not a person; one NAT address shared by an office would still fit.
+
 ## To do before the beta
 Alex reviews `lib/http/route.ts`, `plugin.ts`, `modules/auth/index.ts`, `dev-login.ts`; one pass with a proxy on a real phone to confirm no token or body in any log or URL; decide #4 and #6, and confirm the number in #1.
 
@@ -45,7 +50,7 @@ Alex reviews `lib/http/route.ts`, `plugin.ts`, `modules/auth/index.ts`, `dev-log
 - `POST /m/v1/projects/:projectId/inbox/chats/:conversationId/star` and `GET /m/v1/projects/:projectId/whatsapp/messages/:messageId/media` are the twins of the web routes (same `chat.read` action, schemas and services; the parity test covers them). Deleting a chat or a number stays on the web.
 - Both go through `defineRoute` with `channel: 'mobile'`, so the per-address cap and the per-user inbox limit apply. A client user of another client project gets 404 on both (tested).
 - The file comes back as base64 in JSON, held in memory by the app (at most 12 pictures, emptied at sign-out); nothing is written to the phone's storage. No file name or byte count is logged.
-- Found while testing: a **client user cannot remove a star**. `app_secure_tenant_table(..., 'write', ...)` creates a staff-only DELETE policy, so the unstar returns `{ starred: false }` and deletes no row. This is on the web too (R9). Needs a fix in the migration lane (Alex): a delete policy for `wa_conversation_stars` that allows `user_id = app_user_id()`.
+- Found while testing: a **client user cannot remove a star**. `app_secure_tenant_table(..., 'write', ...)` creates a staff-only DELETE policy, so the unstar returns `{ starred: false }` and deletes no row. This is on the web too (R9). **Fixed in code 2026-12-26** without a migration: `modules/whatsapp/inbox/star.ts` now removes the caller's own star as the system, scoped to the one project and filtered on the caller's user id, after the visibility check has run under the caller's own role. It fixes the web route too (same service). Tested for a client user on the phone routes. Alex to confirm he prefers this to a per-table delete policy.
 
 ## Added 2026-12-23: reply on the phone (M0 decision 7b) and push registration
 

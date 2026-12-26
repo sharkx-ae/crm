@@ -10,6 +10,7 @@ import {
   inboxChatsPage,
   inboxSummary,
   inboxThreadPage,
+  markChatAsLeadResponse,
   markChatReadResponse,
   setChatStarResponse,
 } from '../../contracts/inbox.ts';
@@ -21,11 +22,19 @@ import {
   leadNotesResponse,
   leadsPage,
   markLeadResponse,
+  updateLeadResponse,
 } from '../../contracts/leads.ts';
 import { projectOptionsResponse } from '../../contracts/projects.ts';
 import { type PushPrefs, pushPrefs } from '../../contracts/push.ts';
 import { overviewResponse } from '../../contracts/reports.ts';
 import { task, tasksResponse } from '../../contracts/tasks.ts';
+import {
+  type CreateTicketRequest,
+  type SetTicketStatusRequest,
+  type TicketsQuery,
+  ticketDetail,
+  ticketsPage,
+} from '../../contracts/tickets.ts';
 import { waMediaResponse, waSendResponse } from '../../contracts/whatsapp.ts';
 import type { ApiClient } from './client.ts';
 
@@ -70,7 +79,14 @@ export function createEndpoints(client: ApiClient) {
       client.request(activeSessionResponse, '/auth/code/verify', { body: { code, trustDevice } }),
     resendCode: () => client.request(codeSentResponse, '/auth/code/send', { body: {} }),
     logout: () => client.request(okResponse, '/auth/logout', { body: {} }),
-    me: () => client.request(meResponse, '/me'),
+    /** `timeoutMs`: the launch check gives up sooner than a normal call, so an unreachable api shows its error screen
+     * after a few seconds instead of holding the splash for the full 15. */
+    me: (opts?: { timeoutMs?: number }) =>
+      client.request(
+        meResponse,
+        '/me',
+        opts?.timeoutMs ? { timeoutMs: opts.timeoutMs } : undefined,
+      ),
 
     // push (M4): this phone's token, and the person's own preferences
     registerDevice: (token: string, platform: 'ios' | 'android') =>
@@ -90,7 +106,13 @@ export function createEndpoints(client: ApiClient) {
       client.request(inboxSummary, `/projects/${projectId}/inbox/summary`),
     inboxChats: (
       projectId: string,
-      query: { tab?: InboxTab; q?: string; cursor?: string; limit?: number } = {},
+      query: {
+        tab?: InboxTab;
+        numberId?: string;
+        q?: string;
+        cursor?: string;
+        limit?: number;
+      } = {},
     ) =>
       client.request(
         inboxChatsPage,
@@ -138,6 +160,27 @@ export function createEndpoints(client: ApiClient) {
         `/projects/${projectId}/whatsapp/conversations/${conversationId}/messages`,
         { body: { text, clientRequestId } },
       ),
+    /** R15, decision 7c: one photo, video or document with an optional caption. The file goes up as raw bytes; the api
+     * decides its type from the bytes. The same request id returns the message already queued (a double tap). */
+    sendMedia: (
+      projectId: string,
+      conversationId: string,
+      file: { body: Blob; name: string },
+      caption: string,
+      clientRequestId: string,
+    ) =>
+      client.request(
+        waSendResponse,
+        `/projects/${projectId}/whatsapp/conversations/${conversationId}/media${queryString({
+          clientRequestId,
+          fileName: file.name,
+          caption: caption.trim() || undefined,
+        })}`,
+        {
+          raw: { body: file.body, contentType: 'application/octet-stream' },
+          timeoutMs: 90_000,
+        },
+      ),
     /** R8: send a failed reply again (the api refuses the failures that cannot pass). */
     retryMessage: (projectId: string, messageId: string) =>
       client.request(
@@ -147,6 +190,23 @@ export function createEndpoints(client: ApiClient) {
           body: {},
         },
       ),
+
+    /** M10 S1: a chat is not a lead until a person marks it. Safe to repeat: the same lead comes back. */
+    markChatAsLead: (projectId: string, conversationId: string) =>
+      client.request(
+        markChatAsLeadResponse,
+        `/projects/${projectId}/whatsapp/conversations/${conversationId}/lead`,
+        { body: {} },
+      ),
+
+    /** M11: staff leave projectId out and read every client project; a client user names its own. */
+    tickets: (query: Partial<TicketsQuery>) =>
+      client.request(ticketsPage, `/tickets${queryString({ limit: 20, ...query })}`),
+    ticket: (id: string, projectId: string) =>
+      client.request(ticketDetail, `/tickets/${id}${scope(projectId)}`),
+    createTicket: (body: CreateTicketRequest) => client.request(ticketDetail, '/tickets', { body }),
+    setTicketStatus: (id: string, body: SetTicketStatusRequest) =>
+      client.request(ticketDetail, `/tickets/${id}/status`, { body }),
 
     tasks: (projectId: string, status: 'open' | 'done' = 'open') =>
       client.request(tasksResponse, `/projects/${projectId}/tasks${queryString({ status })}`),
@@ -163,6 +223,9 @@ export function createEndpoints(client: ApiClient) {
     ) => client.request(markLeadResponse, `/leads/${id}/status`, { body }),
     assignLead: (id: string, body: { projectId: string; ownerId: string | null }) =>
       client.request(assignLeadResponse, `/leads/${id}/assign`, { body }),
+    /** M10 S9: the quick name edit (staff). The phone changes the name only; the rest of the edit form is web. */
+    updateLeadName: (id: string, body: { projectId: string; name: string }) =>
+      client.request(updateLeadResponse, `/leads/${id}`, { method: 'PATCH', body }),
     notes: (id: string, projectId: string) =>
       client.request(leadNotesResponse, `/leads/${id}/notes${scope(projectId)}`),
     addNote: (id: string, body: { projectId: string; text: string }) =>

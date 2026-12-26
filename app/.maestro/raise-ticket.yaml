@@ -1,0 +1,15 @@
+appId: ae.sharkx.yancrm
+---
+# M11: a client user raises a support ticket and sees it first in the list. Not run yet (M7.2): fix selectors on the first run.
+- launchApp
+- tapOn: "Account"
+- tapOn: "Support"
+- assertVisible: "Support"
+- tapOn: "New ticket"
+- tapOn: "Subject"
+- inputText: "Maestro smoke ticket"
+- tapOn: "Message"
+- inputText: "Raised by the smoke flow. Please ignore."
+- tapOn: "Send ticket"
+- assertVisible: "Ticket sent"
+- assertVisible: "Maestro smoke ticket"

@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { gradients } from '../../theme/tokens.generated.ts';
+import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
@@ -17,6 +18,7 @@ export function Button({
   loading = false,
   fullWidth = true,
   accessibilityHint,
+  icon,
 }: {
   label: string;
   onPress: () => void;
@@ -25,6 +27,8 @@ export function Button({
   loading?: boolean;
   fullWidth?: boolean;
   accessibilityHint?: string;
+  /** A 1.5 stroke icon before the label; the label still carries the meaning. */
+  icon?: IconName;
 }) {
   const [pressed, setPressed] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -58,6 +62,9 @@ export function Button({
       {primary && size ? <SpectrumFill width={size.width} height={size.height} /> : null}
       <View style={styles.row}>
         {loading ? <ActivityIndicator color={primary ? colors.onAccent : colors.ink} /> : null}
+        {icon && !loading ? (
+          <Icon name={icon} size={20} color={primary ? colors.onAccent : colors.ink} />
+        ) : null}
         <Text variant="bodyStrong" tone={primary ? 'onAccent' : 'ink'} numberOfLines={1}>
           {label}
         </Text>

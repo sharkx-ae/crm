@@ -166,4 +166,113 @@ describe('inbox calls (R9, R7, R15)', () => {
     });
     expect(media.calls[0]?.url).toContain(`/whatsapp/messages/${ID}/media`);
   });
+
+  it('M10 S1: marks a chat as a lead with a POST and no body fields, and reads leadId and created', async () => {
+    const { api, calls } = setup(() => json({ leadId: ID, created: true }));
+    await expect(api.markChatAsLead(PROJECT, ID)).resolves.toEqual({ leadId: ID, created: true });
+    expect(calls[0]?.url).toContain(`/m/v1/projects/${PROJECT}/whatsapp/conversations/${ID}/lead`);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({});
+  });
+
+  it('M10 S9: renames a lead with a PATCH of projectId and name only, and reads the lead and changed', async () => {
+    const lead = {
+      id: ID,
+      name: 'Layla M',
+      phone: null,
+      phoneDisplay: null,
+      email: null,
+      source: 'website',
+      campaign: null,
+      status: 'new',
+      reason: null,
+      createdAt: '2026-12-20T10:00:00.000Z',
+      answers: {},
+      ownerId: null,
+      ownerName: null,
+    };
+    const { api, calls } = setup(() => json({ lead, changed: true }));
+    const done = await api.updateLeadName(ID, { projectId: PROJECT, name: 'Layla M' });
+    expect(done.changed).toBe(true);
+    expect(done.lead.name).toBe('Layla M');
+    expect(done.lead.services).toBeNull(); // the R18 defaults fill in for an older api
+    expect(calls[0]?.url).toContain(`/m/v1/leads/${ID}`);
+    expect(calls[0]?.init.method).toBe('PATCH');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      projectId: PROJECT,
+      name: 'Layla M',
+    });
+  });
+
+  it('M11: lists tickets with the project only when given, reads one, raises one and marks one', async () => {
+    const row = {
+      id: ID,
+      projectId: PROJECT,
+      projectName: 'Client',
+      subject: 'Leads not arriving',
+      status: 'open',
+      createdByName: null,
+      createdAt: '2026-12-26T10:00:00.000Z',
+      statusChangedAt: null,
+    };
+    const counts = { open: 1, in_progress: 0, resolved: 0 };
+    let n = 0; // the first two calls are the lists, the rest answer with a ticket
+    const { api, calls } = setup(() =>
+      n++ < 2
+        ? json({ rows: [row], total: 1, counts })
+        : json({ view: 'client', ticket: row, message: 'm' }),
+    );
+    await api.tickets({ status: 'open' }); // staff: no projectId
+    expect(calls[0]?.url).toContain('/m/v1/tickets?');
+    expect(calls[0]?.url).toContain('status=open');
+    expect(calls[0]?.url).not.toContain('projectId');
+    await api.tickets({ projectId: PROJECT, page: 2 });
+    expect(calls[1]?.url).toContain(`projectId=${PROJECT}`);
+    expect(calls[1]?.url).toContain('page=2');
+    await api.ticket(ID, PROJECT);
+    expect(calls[2]?.url).toContain(`/m/v1/tickets/${ID}?projectId=${PROJECT}`);
+    const body = {
+      projectId: PROJECT,
+      clientRequestId: ID,
+      subject: 'Subject',
+      message: 'Message',
+    };
+    await api.createTicket(body);
+    expect(calls[3]?.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[3]?.init.body))).toEqual(body);
+    await api.setTicketStatus(ID, { projectId: PROJECT, status: 'resolved' });
+    expect(calls[4]?.url).toContain(`/m/v1/tickets/${ID}/status`);
+    expect(JSON.parse(String(calls[4]?.init.body))).toEqual({
+      projectId: PROJECT,
+      status: 'resolved',
+    });
+  });
+});
+
+describe('reply with a file (M5 7c)', () => {
+  it('sends the file as raw bytes with its own content type, the id and the caption in the query', async () => {
+    const { api, calls } = setup(() =>
+      json({ messageId: ID, status: 'pending', duplicate: false }),
+    );
+    const body = new Blob(['abc']);
+    const res = await api.sendMedia(PROJECT, ID, { body, name: 'My photo.jpg' }, '  Hello  ', ID);
+    expect(res.messageId).toBe(ID);
+    const c = calls[0];
+    expect(c?.url).toContain(`/m/v1/projects/${PROJECT}/whatsapp/conversations/${ID}/media?`);
+    expect(c?.url).toContain(`clientRequestId=${ID}`);
+    expect(c?.url).toContain('fileName=My%20photo.jpg');
+    expect(c?.url).toContain('caption=Hello');
+    expect(c?.init.method).toBe('POST');
+    expect(c?.init.body).toBe(body);
+    expect(headers(c)['content-type']).toBe('application/octet-stream');
+    expect(headers(c).authorization).toBe('Bearer tok');
+  });
+
+  it('leaves the caption out when it is blank', async () => {
+    const { api, calls } = setup(() =>
+      json({ messageId: ID, status: 'pending', duplicate: false }),
+    );
+    await api.sendMedia(PROJECT, ID, { body: new Blob(['a']), name: 'a.pdf' }, '   ', ID);
+    expect(calls[0]?.url).not.toContain('caption');
+  });
 });

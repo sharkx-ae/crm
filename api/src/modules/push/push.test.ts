@@ -85,6 +85,26 @@ describe('what a push says', () => {
     expect(m.body).toBe('Open YAN CRM to see it.');
     expect(JSON.stringify(m)).not.toMatch(/\+\d{6,}|@/);
   });
+
+  it('R19 / M11: the two ticket kinds have their own titles and carry no ticket text', () => {
+    const ref = randomUUID();
+    const fresh = buildPush('ExponentPushToken[abcdefghij1234567890]', {
+      kind: 'ticket_new',
+      projectId: w.a.projectId,
+      refId: ref,
+    });
+    const changed = buildPush('ExponentPushToken[abcdefghij1234567890]', {
+      kind: 'ticket_status',
+      projectId: w.a.projectId,
+      refId: ref,
+    });
+    expect(fresh.title).toBe('New support ticket');
+    expect(changed.title).toBe('Your support ticket was updated');
+    for (const m of [fresh, changed]) {
+      expect(Object.keys(m.data).sort()).toEqual(['kind', 'projectId', 'refId']);
+      expect(m.body).toBe('Open YAN CRM to see it.');
+    }
+  });
 });
 
 describe('devices and preferences', () => {

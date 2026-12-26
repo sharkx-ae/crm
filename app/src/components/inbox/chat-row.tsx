@@ -1,27 +1,33 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { InboxChat } from '../../contracts/inbox.ts';
+import { initials, personColor } from '../../lib/design/avatar.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { previewText } from '../../lib/inbox/preview.ts';
 import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
 export const chatName = (c: InboxChat) => c.contactName?.trim() || c.contactPhoneDisplay;
-export const chatInitials = (c: InboxChat) => {
-  const words = (c.contactName?.trim() || '').split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '#';
-  return (words[0]?.[0] ?? '') + (words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : '');
-};
-export const chatPreview = (c: InboxChat) => c.lastPreview ?? t(`inbox.type.${c.lastType}`);
+/** The line under the name: the last message, with "You: " in front when it was ours. */
+export const chatPreview = (c: InboxChat) =>
+  previewText(
+    c,
+    (type) => t(`inbox.type.${type}`),
+    (preview) => t('inbox.list.you', { preview }),
+  );
 
 // A conversation as a row: initials, name or number, the last message, the time, and an unread dot with its count.
 export const ChatRow = memo(function ChatRow({
   chat,
   onPress,
+  numberName,
 }: {
   chat: InboxChat;
   onPress: (c: InboxChat) => void;
+  /** The WhatsApp number this chat is on, shown as a third line while "All numbers" is chosen (M10 S2). */
+  numberName?: string;
 }) {
   const unread = chat.unreadCount > 0;
   const when = chat.lastMessageAt ? timeAgo(chat.lastMessageAt) : '';
@@ -32,6 +38,7 @@ export const ChatRow = memo(function ChatRow({
         chatName(chat),
         chatPreview(chat),
         when,
+        numberName ? t('inbox.numbers.rowOn', { name: numberName }) : null,
         unread ? t('inbox.unreadBadge', { n: chat.unreadCount }) : null,
         chat.starred ? t('inbox.starred') : null,
       ]
@@ -40,8 +47,13 @@ export const ChatRow = memo(function ChatRow({
       onPress={() => onPress(chat)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <View style={styles.avatar} importantForAccessibility="no-hide-descendants">
-        <Text variant="bodyStrong">{chatInitials(chat).toUpperCase()}</Text>
+      <View
+        style={[styles.avatar, { backgroundColor: personColor(chat.contactId) }]}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text variant="bodyStrong" tone="onAccent">
+          {initials(chatName(chat))}
+        </Text>
       </View>
       <View style={styles.main}>
         <View style={styles.top}>
@@ -56,7 +68,12 @@ export const ChatRow = memo(function ChatRow({
           </View>
         </View>
         <View style={styles.top}>
-          <Text tone="muted" numberOfLines={1} style={styles.name}>
+          <Text
+            tone={unread ? 'ink' : 'muted'}
+            variant={unread ? 'bodyStrong' : 'body'}
+            numberOfLines={1}
+            style={styles.name}
+          >
             {chatPreview(chat)}
           </Text>
           {unread ? (
@@ -67,6 +84,11 @@ export const ChatRow = memo(function ChatRow({
             </View>
           ) : null}
         </View>
+        {numberName ? (
+          <Text variant="label" tone="muted" numberOfLines={1}>
+            {numberName}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -87,7 +109,6 @@ const styles = StyleSheet.create({
     width: MIN_TARGET,
     height: MIN_TARGET,
     borderRadius: MIN_TARGET / 2,
-    backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },

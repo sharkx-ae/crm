@@ -1,9 +1,12 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chatName } from '../../components/inbox/chat-row.tsx';
+import { ChatTitle } from '../../components/inbox/chat-title.tsx';
 import { Composer } from '../../components/inbox/composer.tsx';
+import { DayPill } from '../../components/inbox/day-pill.tsx';
+import { LeadBar } from '../../components/inbox/lead-bar.tsx';
 import { MessageBubble } from '../../components/inbox/message-bubble.tsx';
 import { contentColumn } from '../../components/layout/column.ts';
 import { withSides } from '../../components/layout/screen.tsx';
@@ -15,9 +18,14 @@ import { Icon } from '../../components/ui/icon.tsx';
 import type { InboxChat } from '../../contracts/inbox.ts';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import { inboxStore } from '../../lib/data/inbox-store.ts';
+import { useLeadVersion } from '../../lib/data/lead-store.ts';
+import { useNumbers } from '../../lib/data/number-filter.ts';
 import { useCursorList } from '../../lib/data/use-cursor-list.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { composerBlock } from '../../lib/inbox/composer.ts';
+import { numberName } from '../../lib/inbox/numbers.ts';
+import { dayLabel, withDaySeparators } from '../../lib/inbox/thread-days.ts';
+import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
@@ -29,6 +37,13 @@ type Row = WaChatMessage & { id: string };
 function ChatScreen() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const { api } = useSession();
+  // Times and days follow the client project's zone, as the web does, not the phone's (M10 S3).
+  const project = useProject();
+  const timeZone =
+    (project.status === 'ready'
+      ? project.options.find((o) => o.id === projectId)?.timezone
+      : null) ?? 'UTC';
+  const numbers = useNumbers();
   const list = useCursorList<Row, InboxChat>(`${projectId}|${id}`, async (cursor) => {
     const res = await api.inboxThread(projectId, id, { before: cursor });
     return {
@@ -103,6 +118,16 @@ function ChatScreen() {
     }
   }, [api, projectId, id, starred]);
 
+  // A lead's status was changed from this chat (the mark sheet) or the chat was just marked: look again, so the row
+  // under the header shows the new status without a manual refresh (M10 S1).
+  const leadVersion = useLeadVersion();
+  const seenVersion = useRef(leadVersion);
+  useEffect(() => {
+    if (seenVersion.current === leadVersion) return;
+    seenVersion.current = leadVersion;
+    void catchUp();
+  }, [leadVersion, catchUp]);
+
   // Mark as read once the thread has loaded, then let the Inbox tab and its badge ask again.
   const loaded = state.status === 'ready';
   useEffect(() => {
@@ -118,11 +143,36 @@ function ChatScreen() {
   }, [loaded, api, projectId, id]);
 
   const title = state.extra ? chatName(state.extra) : t('inbox.thread.title');
+  const chat = state.extra;
+  const toNumber = chat
+    ? (() => {
+        const n = numbers.find((x) => x.id === chat.numberId);
+        return n ? numberName(n) : (chat.numberLabel ?? null);
+      })()
+    : null;
+  const items = useMemo(
+    () =>
+      withDaySeparators(state.rows, timeZone, (iso) =>
+        dayLabel(iso, timeZone, {
+          today: t('inbox.thread.today'),
+          yesterday: t('inbox.thread.yesterday'),
+        }),
+      ),
+    [state.rows, timeZone],
+  );
   return (
     <SafeAreaView edges={withSides(['bottom'])} style={styles.page}>
       <Stack.Screen
         options={{
           title,
+          headerTitle: () =>
+            chat ? (
+              <ChatTitle
+                name={title}
+                phone={chat.contactName?.trim() ? chat.contactPhoneDisplay : null}
+                toNumber={toNumber}
+              />
+            ) : null,
           headerRight: () =>
             state.extra ? (
               <Pressable
@@ -143,6 +193,9 @@ function ChatScreen() {
             ) : null,
         }}
       />
+      {state.extra ? (
+        <LeadBar chat={state.extra} projectId={projectId} onChanged={catchUp} />
+      ) : null}
       {state.status === 'loading' ? (
         <View style={[styles.pad, contentColumn]}>
           <LoadingState rows={3} />
@@ -154,11 +207,20 @@ function ChatScreen() {
       ) : (
         <FlatList
           inverted
-          data={state.rows}
-          keyExtractor={(m) => m.id}
-          renderItem={({ item }) => (
-            <MessageBubble message={item} projectId={projectId} onRetry={retry} />
-          )}
+          data={items}
+          keyExtractor={(i) => i.id}
+          renderItem={({ item }) =>
+            item.kind === 'day' ? (
+              <DayPill label={item.label} />
+            ) : (
+              <MessageBubble
+                message={item.message}
+                projectId={projectId}
+                timeZone={timeZone}
+                onRetry={retry}
+              />
+            )
+          }
           ItemSeparatorComponent={Gap}
           ListEmptyComponent={
             <View style={styles.flip}>

@@ -28,6 +28,10 @@ export const leadStore = {
     if (cur) leads.set(id, { ...cur, lead: { ...cur.lead, ...lead } } as LeadDetail);
     emit();
   },
+  /** A lead was created or changed elsewhere (a chat marked as a lead): the Leads list reloads when it is next shown. */
+  touch() {
+    emit();
+  },
   clear() {
     leads.clear();
     emit();

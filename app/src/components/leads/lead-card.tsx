@@ -5,7 +5,8 @@ import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { colors, radius, space } from '../../theme/theme.ts';
 import { Text } from '../ui/text.tsx';
-import { SourceTag } from './source-tag.tsx';
+import { OwnerChip } from './owner-chip.tsx';
+import { SourceTag, sourceLabel } from './source-tag.tsx';
 import { StatusLabel } from './status-label.tsx';
 
 // The Overview's waiting list has no owner (WaitingLeadRow); every other list does, for a client user too (R16).
@@ -17,11 +18,11 @@ export function leadContext(row: Row): string | null {
   return first ?? row.campaign ?? null;
 }
 
-const owner = (row: Row) => ('ownerName' in row ? (row.ownerName ?? t('leads.unassigned')) : null);
-
-// A lead as a card, not a table row (M0d): name, source, status, time since, and the owner when the row has one (a
-// client user sees it since R16). A client also sees "Waiting for you" on a lead it has not marked yet: that follows
-// the role and the status (`forClient`), not a missing owner. Long names truncate, never overflow.
+// A lead as a card (M10 S4): the name with the age at the end, the source mark and name, the campaign or the first form
+// answer (up to two lines), "Waiting for you" while a client has not marked it, then the status pill at the start
+// (never shrunk) and the owner at the end (a client user sees the owner too since R16). A client also sees "Waiting for you" on a lead it has not marked yet:
+// that follows the role and the status (`forClient`), not a missing owner. The whole card opens the lead. Long names
+// truncate, never overflow.
 export const LeadCard = memo(function LeadCard({
   row,
   onPress,
@@ -36,14 +37,15 @@ export const LeadCard = memo(function LeadCard({
   const when = timeAgo(row.createdAt);
   const waiting = forClient && row.status === 'new';
   const context = leadContext(row);
-  const who = owner(row);
+  const { name: sourceText, sub } = sourceLabel(row.source, row.answers);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[
         name,
-        row.source,
+        sub ? `${sourceText}. ${sub}` : sourceText,
         t(`leads.status.${row.status}`),
+        'ownerName' in row ? (row.ownerName ?? t('leads.unassigned')) : null,
         when,
         waiting ? t('leads.waiting') : null,
       ]
@@ -60,28 +62,26 @@ export const LeadCard = memo(function LeadCard({
           {when}
         </Text>
       </View>
-      <View style={styles.meta}>
-        <SourceTag source={row.source} />
-        <StatusLabel status={row.status} />
-      </View>
+      <SourceTag source={row.source} answers={row.answers} compact />
       {context ? (
-        <Text tone="muted" numberOfLines={1}>
+        <Text tone="muted" numberOfLines={2}>
           {context}
         </Text>
       ) : null}
       {waiting ? (
         <View style={styles.meta}>
           <View style={styles.accentDot} />
-          <Text variant="label" tone="accent">
+          <Text variant="label" tone="accent" style={styles.waiting}>
             {t('leads.waiting')}
           </Text>
         </View>
       ) : null}
-      {who ? (
-        <Text variant="label" tone="muted" numberOfLines={1}>
-          {who}
-        </Text>
-      ) : null}
+      <View style={styles.footer}>
+        <View style={styles.status}>
+          <StatusLabel status={row.status} />
+        </View>
+        {'ownerName' in row ? <OwnerChip ownerId={row.ownerId} ownerName={row.ownerName} /> : null}
+      </View>
     </Pressable>
   );
 });
@@ -92,7 +92,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.panel,
     borderWidth: 1,
     borderColor: colors.line,
-    padding: space[4],
+    paddingHorizontal: space[4],
+    paddingVertical: space[3],
     gap: space[2],
     minHeight: 64,
   },
@@ -105,6 +106,16 @@ const styles = StyleSheet.create({
   },
   name: { flex: 1 },
   when: { flexShrink: 0 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
+  // The status pill never shrinks: it is read in full, whatever sits beside it.
+  status: { flexShrink: 0 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  waiting: { flexShrink: 1 },
+  footer: {
+    marginTop: space[1],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[3],
+  },
   accentDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
 });

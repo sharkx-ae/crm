@@ -14,6 +14,10 @@
       "expo-secure-store",
       "expo-notifications",
       [
+        "expo-image-picker",
+        { "photosPermission": "YAN CRM uses your photos so you can send one to a customer." }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-lockup.png",

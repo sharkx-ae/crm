@@ -7,13 +7,16 @@ import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
 // The top of every tab: monogram at the start, the account button at the end (More is a pushed screen, M1 spec D3),
-// then the screen title. Never the lockup here: one logo per screen.
+// with the screen title between them on the same row (one line, not two). Never the lockup here: one logo per screen.
 export function TabHeader({ title }: { title: string }) {
   const router = useRouter();
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
         <YanMonogram size={28} label={t('common.appName')} />
+        <Text variant="title" numberOfLines={1} accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('shell.header.account')}
@@ -24,14 +27,14 @@ export function TabHeader({ title }: { title: string }) {
           <Icon name="user" size={22} />
         </Pressable>
       </View>
-      <Text variant="title">{title}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: space[3], paddingTop: space[2] },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  wrap: { paddingTop: space[1] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  title: { flex: 1 },
   avatar: {
     width: MIN_TARGET,
     height: MIN_TARGET,

@@ -1,16 +1,19 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { statusColor } from '../components/leads/status-label.tsx';
 import { SheetContent } from '../components/layout/sheet.tsx';
+import { statusColor } from '../components/leads/status-label.tsx';
+import { ErrorState } from '../components/states/error-state.tsx';
+import { LoadingState } from '../components/states/loading-state.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Chip } from '../components/ui/chip.tsx';
 import { OptionRow } from '../components/ui/option-row.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { leadStore, useStoredLead } from '../lib/data/lead-store.ts';
 import { errorMessage } from '../lib/api/error-message.ts';
+import { leadStore, useStoredLead } from '../lib/data/lead-store.ts';
+import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -26,13 +29,31 @@ function MarkSheet() {
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
-  const lead = useStoredLead(id);
+  const stored = useStoredLead(id);
+  // Opened from a chat, the lead was never loaded: the sheet loads it itself (M10 S1).
+  const loaded = useResource(`mark|${id}|${projectId}`, () =>
+    stored ? Promise.resolve(stored) : api.lead(id, projectId),
+  );
+  useEffect(() => {
+    if (!stored && loaded.status === 'ready') leadStore.set(id, loaded.data);
+  }, [stored, loaded.status, loaded.data, id]);
+  const lead = stored ?? (loaded.status === 'ready' ? loaded.data : undefined);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [reason, setReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!lead) return null;
+  if (!lead) {
+    return (
+      <SheetContent title={t('leads.mark.title')}>
+        {loaded.status === 'error' ? (
+          <ErrorState error={loaded.error} onRetry={loaded.reload} />
+        ) : (
+          <LoadingState rows={3} />
+        )}
+      </SheetContent>
+    );
+  }
   const reasons = lead.qualification.reasons;
   const ready = choice !== null && (choice !== 'not_qualified' || reason !== null);
 

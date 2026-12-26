@@ -1,10 +1,17 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { InboxChat } from '../../contracts/inbox.ts';
 import { keyboardPadding } from '../../lib/a11y/keyboard-padding.ts';
 import { useKeyboardHeight } from '../../lib/a11y/use-keyboard-height.ts';
 import { t } from '../../lib/i18n/index.ts';
+import {
+  type Attachment,
+  attachmentProblem,
+  attachSendProblem,
+  formatSize,
+  WA_MAX_CAPTION,
+} from '../../lib/inbox/attachment.ts';
 import {
   type ComposerBlock,
   NEAR_LIMIT,
@@ -13,15 +20,18 @@ import {
   sendProblem,
   WA_MAX_TEXT,
 } from '../../lib/inbox/composer.ts';
+import { pickDocument, pickPhotoOrVideo, readFile } from '../../lib/inbox/pick.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { contentColumn } from '../layout/column.ts';
 import { Button } from '../ui/button.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
+import { type AttachChoice, AttachMenu } from './attach-menu.tsx';
 
-// R8, M0 decision 7b: the reply bar under a thread. Text only, inside the 24 h window, on a connected number; one
-// Spectrum primary (Send). When it is off, one sentence says why and nothing can be typed. The api checks the same
+// R8, M0 decision 7b: the reply bar under a thread. Text, or one photo, video or document with a caption (7c, R15), inside
+// the 24 h window, on a connected number; one Spectrum primary (Send). The paperclip opens the system picker; the chosen
+// file shows as a chip above the box with a way to remove it, and the box becomes its caption. When it is off, one sentence says why and nothing can be typed. The api checks the same
 // rules. One request id per message being written, so a double tap or a retry after a dropped connection is one
 // message; it changes only when the message was accepted.
 export function Composer({
@@ -43,6 +53,8 @@ export function Composer({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [file, setFile] = useState<Attachment | null>(null);
+  const [menu, setMenu] = useState(false);
   const requestId = useRef(newRequestId());
 
   if (block) {
@@ -60,24 +72,66 @@ export function Composer({
     );
   }
 
+  const choose = (pick: () => Promise<Attachment | null>) => {
+    setError(null);
+    pick()
+      .then((picked) => {
+        if (!picked) return;
+        const problem = attachmentProblem(picked);
+        if (problem) setError(t(`inbox.attach.error.${problem}`));
+        else {
+          setFile(picked);
+          requestId.current = newRequestId(); // a different message from here on
+        }
+      })
+      .catch(() => setError(t('inbox.attach.error.pick')));
+  };
+  const attach = () => {
+    Keyboard.dismiss();
+    setMenu(true);
+  };
+  // The system picker opens once the panel has slid away: two modals at once is refused on iOS.
+  const chosen = (c: AttachChoice) => {
+    setMenu(false);
+    setTimeout(() => choose(c === 'gallery' ? pickPhotoOrVideo : pickDocument), 350);
+  };
+
+  const limit = file ? WA_MAX_CAPTION : WA_MAX_TEXT;
+  const over = text.length > limit;
+  const canSend = file ? !over : sendable(text);
   const send = async () => {
-    if (busy || !sendable(text)) return;
+    if (busy || !canSend) return;
     setBusy(true);
     setError(null);
     try {
-      await api.sendMessage(projectId, chat.conversationId, text, requestId.current);
+      if (file) {
+        const body = await readFile(file.uri);
+        await api.sendMedia(
+          projectId,
+          chat.conversationId,
+          { body, name: file.name },
+          text,
+          requestId.current,
+        );
+        setFile(null);
+      } else {
+        await api.sendMessage(projectId, chat.conversationId, text, requestId.current);
+      }
       setText('');
       requestId.current = newRequestId();
       onSent();
     } catch (e) {
-      // The text and the request id stay, so Send tries the same message again.
-      setError(t(`inbox.composer.error.${sendProblem(e)}`));
+      // The text, the file and the request id stay, so Send tries the same message again.
+      setError(
+        file
+          ? t(`inbox.attach.error.${attachSendProblem(e)}`)
+          : t(`inbox.composer.error.${sendProblem(e)}`),
+      );
     } finally {
       setBusy(false);
     }
   };
 
-  const over = text.length > WA_MAX_TEXT;
   return (
     <View style={[styles.bar, { paddingBottom: keyboard }]}>
       <View style={[styles.col, contentColumn]}>
@@ -86,12 +140,46 @@ export function Composer({
             {error}
           </Text>
         ) : null}
+        {file ? (
+          <View style={styles.chip}>
+            <Icon name="file" size={20} color={colors.inkMuted} />
+            <View style={styles.flex}>
+              <Text numberOfLines={1}>{file.name}</Text>
+              {file.size !== null ? (
+                <Text variant="label" tone="muted">
+                  {formatSize(file.size)}
+                </Text>
+              ) : null}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('inbox.attach.remove', { name: file.name })}
+              disabled={busy}
+              hitSlop={8}
+              onPress={() => setFile(null)}
+              style={styles.remove}
+            >
+              <Icon name="close" size={20} />
+            </Pressable>
+          </View>
+        ) : null}
         <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('inbox.attach.label')}
+            disabled={busy}
+            onPress={attach}
+            style={styles.clip}
+          >
+            <Icon name="attach" size={22} />
+          </Pressable>
           <TextInput
             value={text}
             onChangeText={setText}
             multiline
-            placeholder={t('inbox.composer.placeholder')}
+            placeholder={
+              file ? t('inbox.attach.captionPlaceholder') : t('inbox.composer.placeholder')
+            }
             placeholderTextColor={colors.inkFaint}
             selectionColor={colors.accent}
             accessibilityLabel={t('inbox.composer.label', { name })}
@@ -104,18 +192,19 @@ export function Composer({
             variant="primary"
             fullWidth={false}
             loading={busy}
-            disabled={!sendable(text)}
+            disabled={!canSend}
             onPress={send}
           />
         </View>
-        {text.length >= NEAR_LIMIT ? (
+        {over || text.length >= (file ? WA_MAX_CAPTION - 100 : NEAR_LIMIT) ? (
           <Text variant="label" tone="muted" accessibilityLiveRegion="polite">
             {over
-              ? t('inbox.composer.tooLong', { n: text.length, max: WA_MAX_TEXT })
-              : t('inbox.composer.counter', { n: text.length, max: WA_MAX_TEXT })}
+              ? t('inbox.composer.tooLong', { n: text.length, max: limit })
+              : t('inbox.composer.counter', { n: text.length, max: limit })}
           </Text>
         ) : null}
       </View>
+      <AttachMenu visible={menu} onChoose={chosen} onClose={() => setMenu(false)} />
     </View>
   );
 }
@@ -144,4 +233,25 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   error: { color: colors.ink },
+  clip: {
+    width: MIN_TARGET,
+    height: MIN_TARGET,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    padding: space[3],
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.raised,
+  },
+  remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

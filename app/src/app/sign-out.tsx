@@ -19,6 +19,7 @@ function SignOutSheet() {
   return (
     <SheetContent
       title={t('account.signOutTitle')}
+      compact
       footer={
         <>
           <Button variant="danger" label={t('account.signOut')} onPress={confirm} />

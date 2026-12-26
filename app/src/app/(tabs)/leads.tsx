@@ -204,8 +204,9 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
     );
   });
 
-  const header = (
-    <View style={styles.headerBox}>
+  // Pinned above the list: the title, project, search and tabs never scroll away.
+  const pinned = (
+    <View style={[styles.headerBox, styles.pinned, contentColumn]}>
       <TabHeader title={t('shell.tabs.leads')} />
       {project.status === 'ready' && project.canChoose && project.project ? (
         <View style={styles.row}>
@@ -272,6 +273,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
 
   return (
     <SafeAreaView edges={withSides(['top'])} style={styles.page}>
+      {pinned}
       <FlatList
         ref={listRef}
         onViewableItemsChanged={onViewable}
@@ -289,8 +291,6 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
           />
         )}
         ItemSeparatorComponent={Gap}
-        ListHeaderComponent={header}
-        ListHeaderComponentStyle={styles.headerGap}
         ListEmptyComponent={empty ?? undefined}
         ListFooterComponent={
           state.rows.length > 0 ? (
@@ -332,14 +332,14 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
   );
 }
 
-const Gap = () => <View style={{ height: space[3] }} />;
+const Gap = () => <View style={{ height: space[2] }} />;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.page },
   pad: { paddingHorizontal: space[4], gap: space[4] },
   content: { paddingHorizontal: space[4], paddingBottom: space[8] },
   headerBox: { gap: space[3] },
-  headerGap: { marginBottom: space[3] },
+  pinned: { paddingHorizontal: space[4], paddingBottom: space[3] },
   row: { flexDirection: 'row' },
   searchRow: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
   chips: { gap: space[2], paddingVertical: space[1] },

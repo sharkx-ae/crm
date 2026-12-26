@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
+import { SourceMark } from '../components/leads/source-mark.tsx';
+import { sourceName } from '../components/leads/source-tag.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Chip } from '../components/ui/chip.tsx';
 import { Text } from '../components/ui/text.tsx';
@@ -42,7 +44,8 @@ function FiltersSheet() {
           {page.sources.map((s) => (
             <Chip
               key={s}
-              label={s}
+              label={sourceName(s)}
+              leading={<SourceMark source={s} size={20} />}
               selected={filters.source === s}
               onPress={() => set({ source: filters.source === s ? null : s })}
             />

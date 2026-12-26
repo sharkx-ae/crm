@@ -85,6 +85,12 @@ function TasksBody({ projectId }: { projectId: string }) {
 
   return (
     <Screen
+      header={
+        <>
+          <TabHeader title={t('shell.tabs.tasks')} />
+          <ProjectChip />
+        </>
+      }
       refreshing={refreshing}
       onRefresh={async () => {
         setRefreshing(true);
@@ -92,8 +98,6 @@ function TasksBody({ projectId }: { projectId: string }) {
         setRefreshing(false);
       }}
     >
-      <TabHeader title={t('shell.tabs.tasks')} />
-      <ProjectChip />
       <View style={styles.chips}>
         <Chip
           label={t('tasks.tabs.open')}

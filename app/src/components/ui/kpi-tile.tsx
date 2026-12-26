@@ -1,17 +1,33 @@
 import { StyleSheet, View } from 'react-native';
+import type { TileLine } from '../../lib/format/overview-tiles.ts';
+import { colors, space } from '../../theme/theme.ts';
 import { Card } from './card.tsx';
+import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
 
-// One of at most six overview numbers, two per row on a phone and three from 600 pt (M9): a mono caps label over a
-// light Sora numeral.
+const LINE: Record<TileLine, string> = {
+  blue: colors.yan.blue,
+  violet: colors.yan.violet,
+  rose: colors.yan.rose,
+};
+
+// One of at most six overview numbers, two per row on a phone and three from 600 pt (M9): a small icon and a mono caps
+// label over a light Sora numeral, with a 3 pt top line in blue, violet or rose (M10 S5). The numeral is in the accent
+// colour when it asks for attention (leads waiting for review).
 export function KpiTile({
   label,
   value,
   columns = 2,
+  icon,
+  line = 'blue',
+  accent = false,
 }: {
   label: string;
   value: string;
   columns?: 2 | 3;
+  icon?: IconName;
+  line?: TileLine;
+  accent?: boolean;
 }) {
   return (
     <View
@@ -20,10 +36,19 @@ export function KpiTile({
       accessibilityLabel={`${label}: ${value}`}
     >
       <Card>
-        <Text variant="label" tone="muted" numberOfLines={2}>
-          {label}
-        </Text>
-        <Text variant="numeral" numberOfLines={1} adjustsFontSizeToFit>
+        <View style={[styles.line, { backgroundColor: LINE[line] }]} />
+        <View style={styles.head}>
+          {icon ? <Icon name={icon} size={16} color={colors.inkMuted} /> : null}
+          <Text variant="label" tone="muted" numberOfLines={2} style={styles.label}>
+            {label}
+          </Text>
+        </View>
+        <Text
+          variant="numeral"
+          tone={accent ? 'accent' : 'ink'}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
           {value}
         </Text>
       </Card>
@@ -36,4 +61,7 @@ const styles = StyleSheet.create({
   tile: { flexGrow: 1 },
   half: { flexBasis: '48%' },
   third: { flexBasis: '31%' },
+  line: { height: 3, borderRadius: 2, marginBottom: space[3] },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  label: { flexShrink: 1 },
 });

@@ -11,7 +11,9 @@ import {
 import type { ProjectOption } from '../../contracts/projects.ts';
 import { inboxStore } from '../data/inbox-store.ts';
 import { leadStore } from '../data/lead-store.ts';
+import { numberFilter } from '../data/number-filter.ts';
 import { taskStore } from '../data/task-store.ts';
+import { ticketStore } from '../data/ticket-store.ts';
 import { canChoose, resolveProject, sameOptionIds } from './project-choice.ts';
 import { useSession } from './session-context.tsx';
 
@@ -58,6 +60,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       leadStore.clear();
       inboxStore.clear();
       taskStore.clear();
+      ticketStore.clear();
+      numberFilter.clear();
       return;
     }
     let live = true;
@@ -135,6 +139,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       leadStore.clear();
       inboxStore.clear();
       taskStore.clear();
+      ticketStore.clear();
+      numberFilter.clear();
     }
     shown.current = projectId;
   }, [projectId]);

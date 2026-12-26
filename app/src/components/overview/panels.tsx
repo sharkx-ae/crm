@@ -3,7 +3,8 @@ import type { LeadStatus } from '../../contracts/common.ts';
 import type { OverviewResponse } from '../../contracts/reports.ts';
 import {
   attention,
-  type SourceRow,
+  type FoldedSource,
+  foldSourceRows,
   type StageRow,
   sourceRows,
   stageRows,
@@ -11,7 +12,7 @@ import {
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
-import { SourceTag } from '../leads/source-tag.tsx';
+import { SourceTag, sourceName } from '../leads/source-tag.tsx';
 import { StatusLabel, statusColor } from '../leads/status-label.tsx';
 import { Card } from '../ui/card.tsx';
 import { Icon } from '../ui/icon.tsx';
@@ -131,9 +132,18 @@ function StageLine({ row, onPress }: { row: StageRow; onPress: () => void }) {
   );
 }
 
-/** Ranked bars with a stacked row under each: leads, MQL, SQL and the SQL rate. */
-export function SourcesPanel({ quality }: { quality: OverviewResponse['sourceQuality'] }) {
-  const rows = sourceRows(quality);
+/**
+ * Ranked bars with a stacked row under each: leads, MQL, SQL and the SQL rate (M10 S5). A row opens Leads filtered by
+ * that source; more sources than five fold into "Other (n sources)", which has nothing to open.
+ */
+export function SourcesPanel({
+  quality,
+  onOpen,
+}: {
+  quality: OverviewResponse['sourceQuality'];
+  onOpen: (source: string) => void;
+}) {
+  const rows = foldSourceRows(sourceRows(quality));
   const max = Math.max(1, ...rows.map((r) => r.leads));
   return (
     <Card style={styles.panel}>
@@ -141,27 +151,52 @@ export function SourcesPanel({ quality }: { quality: OverviewResponse['sourceQua
       {rows.length === 0 ? (
         <Text tone="muted">{t('overview.sources.empty')}</Text>
       ) : (
-        rows.map((r) => <SourceLine key={r.source} row={r} max={max} />)
+        rows.map((r) => (
+          <SourceLine
+            key={r.kind === 'other' ? 'other' : r.source}
+            row={r}
+            max={max}
+            onPress={r.kind === 'source' ? () => onOpen(r.source) : undefined}
+          />
+        ))
       )}
     </Card>
   );
 }
 
-function SourceLine({ row, max }: { row: SourceRow; max: number }) {
+function SourceLine({
+  row,
+  max,
+  onPress,
+}: {
+  row: FoldedSource;
+  max: number;
+  onPress?: () => void;
+}) {
+  const name =
+    row.kind === 'other' ? t('overview.sources.other', { n: row.sources }) : sourceName(row.source);
+  const label = t('overview.sources.row', {
+    source: name,
+    leads: row.leads,
+    mql: row.mql,
+    sql: row.sql,
+    rate: row.sqlRate,
+  });
   return (
-    <View
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={onPress ? `${label} ${t('overview.sources.open')}` : label}
       accessible
-      accessibilityLabel={t('overview.sources.row', {
-        source: row.source,
-        leads: row.leads,
-        mql: row.mql,
-        sql: row.sql,
-        rate: row.sqlRate,
-      })}
-      style={styles.source}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.source, onPress && pressed && styles.pressed]}
     >
       <View style={styles.sourceTop}>
-        <SourceTag source={row.source} />
+        {row.kind === 'other' ? (
+          <Text numberOfLines={1}>{name}</Text>
+        ) : (
+          <SourceTag source={row.source} />
+        )}
         <Text variant="bodyStrong">{row.leads}</Text>
       </View>
       <View style={styles.track}>
@@ -170,7 +205,7 @@ function SourceLine({ row, max }: { row: SourceRow; max: number }) {
       <Text variant="label" tone="muted">
         {t('overview.sources.detail', { mql: row.mql, sql: row.sql, rate: row.sqlRate })}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -214,7 +249,13 @@ function RecentCard({ row, onPress }: { row: Recent; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, row.source, row.campaign, t(`leads.status.${row.status}`), when]
+      accessibilityLabel={[
+        name,
+        sourceName(row.source),
+        row.campaign,
+        t(`leads.status.${row.status}`),
+        when,
+      ]
         .filter(Boolean)
         .join('. ')}
       onPress={onPress}

@@ -59,4 +59,20 @@ describe('projectOfPush', () => {
     expect(projectOfPush({ kind: 'new_message', projectId: '../more' })).toBeNull();
     expect(projectOfPush({ kind: 'new_message', projectId: 42 })).toBeNull();
   });
+
+  it('M11: both ticket kinds open the ticket with its project, and never change the project chosen in the app', () => {
+    for (const kind of ['ticket_new', 'ticket_status']) {
+      expect(routeForPush({ kind, projectId: P, refId: R })).toEqual({
+        pathname: '/support/[id]',
+        params: { id: R, projectId: P },
+      });
+      expect(projectOfPush({ kind, projectId: P, refId: R })).toBeNull();
+      // a missing or bad id opens the Overview, as for every other kind
+      expect(routeForPush({ kind, projectId: P, refId: null })).toEqual({ pathname: '/overview' });
+      expect(routeForPush({ kind, projectId: P, refId: '../more' })).toEqual({
+        pathname: '/overview',
+      });
+      expect(routeForPush({ kind, projectId: 'x', refId: R })).toEqual({ pathname: '/overview' });
+    }
+  });
 });

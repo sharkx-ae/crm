@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { Icon, type IconName } from './icon.tsx';
 import { colors, radius, space } from '../../theme/theme.ts';
+import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
 
 // A filter chip. 36 high plus a 6 pt hit slop on each side = a 48 pt touch target.
@@ -9,11 +10,14 @@ export function Chip({
   selected = false,
   onPress,
   trailingIcon,
+  leading,
 }: {
   label: string;
   selected?: boolean;
   onPress: () => void;
   trailingIcon?: IconName;
+  /** Something before the label, such as a source mark (decorative: the label carries the meaning). */
+  leading?: ReactNode;
 }) {
   return (
     <Pressable
@@ -24,6 +28,7 @@ export function Chip({
       onPress={onPress}
       style={[styles.chip, selected && styles.selected]}
     >
+      {leading}
       <Text variant="body" numberOfLines={1} style={styles.label}>
         {label}
       </Text>
@@ -34,7 +39,7 @@ export function Chip({
 
 const styles = StyleSheet.create({
   chip: {
-    height: 36,
+    minHeight: 36,
     paddingHorizontal: space[3],
     borderRadius: radius.control,
     borderWidth: 1,

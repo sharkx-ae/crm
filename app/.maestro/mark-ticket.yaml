@@ -1,0 +1,14 @@
+appId: ae.sharkx.yancrm
+---
+# M11: staff open Support tickets, open a ticket and mark it Resolved. Run it signed in as a manager. Not run yet (M7.2).
+- launchApp
+- tapOn: "Account"
+- tapOn: "Support tickets"
+- assertVisible: "Open"
+- tapOn:
+    text: ".*Maestro smoke ticket.*"
+    index: 0
+- tapOn: "Change status"
+- assertVisible: "Change status"
+- tapOn: "Resolved"
+- assertVisible: "Marked as resolved"

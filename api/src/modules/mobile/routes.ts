@@ -15,6 +15,7 @@ import {
   inboxMessagesQuery,
   inboxSummary,
   inboxThreadPage,
+  markChatAsLeadResponse,
   markChatReadRequest,
   markChatReadResponse,
   setChatStarRequest,
@@ -32,12 +33,27 @@ import {
   markLeadRequest,
   markLeadResponse,
   projectScope,
+  updateLeadResponse,
 } from '../../contracts/leads.ts';
 import { projectOptionsResponse } from '../../contracts/projects.ts';
 import { pushPrefs, registerDeviceRequest, removeDeviceRequest } from '../../contracts/push.ts';
 import { overviewResponse } from '../../contracts/reports.ts';
 import { completeTaskRequest, task, tasksQuery, tasksResponse } from '../../contracts/tasks.ts';
-import { waMediaResponse, waSendRequest, waSendResponse } from '../../contracts/whatsapp.ts';
+import {
+  createTicketRequest,
+  setTicketStatusRequest,
+  ticketDetail,
+  ticketScope,
+  ticketsPage,
+  ticketsQuery,
+} from '../../contracts/tickets.ts';
+import {
+  WA_MAX_FILE_BYTES,
+  waMediaResponse,
+  waSendMediaRequest,
+  waSendRequest,
+  waSendResponse,
+} from '../../contracts/whatsapp.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import { defineRoute, sessionTokenOf } from '../../lib/http/route.ts';
 import { devLogin, getMe, login, logout, resendCode, verifyCode } from '../auth/index.ts';
@@ -48,18 +64,22 @@ import {
   listLeadNotes,
   listLeads,
   markLead,
+  updateLead,
 } from '../leads/index.ts';
 import { listProjectOptions } from '../projects/index.ts';
 import { getPrefs, registerDevice, removeDevice, savePrefs } from '../push/index.ts';
 import { getOverview, limitReports } from '../reports/index.ts';
 import { completeTask, listTasks } from '../tasks/index.ts';
+import { createTicket, getTicket, listTickets, setTicketStatus } from '../tickets/index.ts';
 import {
   getInboxSummary,
   getInboxThread,
   getMessagePhoto,
   listInboxChats,
+  markChatAsLead,
   markChatRead,
   retryWhatsAppMessage,
+  sendWhatsAppMedia,
   sendWhatsAppMessage,
   setChatStar,
 } from '../whatsapp/index.ts';
@@ -69,7 +89,13 @@ import {
 // internal token and with `Authorization: Bearer <session token>`. Each route below has a web twin; the parity test
 // (mobile.parity.test.ts) fails if a declaration drifts from it. Reset and invite are not here: they open the web page.
 const emptyBody = z.object({}).default({});
+// M10 S9: the phone edits one thing of a lead, its name (the person's name: it changes on their other leads and their
+// chat too). The web's PATCH takes more fields; this body is the narrower one and the parity test knows it.
+export const mobileUpdateLeadRequest = z
+  .object({ projectId: z.uuid(), name: z.string().trim().min(1).max(120) })
+  .strict();
 const idParams = z.object({ id: z.uuid() });
+const ticketParams = idParams;
 const projectParams = z.object({ projectId: z.uuid() });
 const threadParams = z.object({ projectId: z.uuid(), conversationId: z.uuid() });
 const photoParams = z.object({ projectId: z.uuid(), messageId: z.uuid() });
@@ -251,6 +277,24 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
     async ({ params, body, session }) => assignLead(session, params.id, body),
   );
 
+  // M10 S9: quick edit of a lead's name (staff only: `lead.update`). Same service, action and response as the web PATCH;
+  // the service writes the audit row.
+  defineRoute(
+    app,
+    {
+      method: 'PATCH',
+      url: '/m/v1/leads/:id',
+      channel: 'mobile',
+      access: 'session',
+      params: idParams,
+      body: mobileUpdateLeadRequest,
+      action: ({ body }) => ({ action: 'lead.update', projectId: body.projectId }),
+      response: updateLeadResponse,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => updateLead(session, params.id, body),
+  );
+
   defineRoute(
     app,
     {
@@ -383,7 +427,7 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
 
   // ---- M5 (R8, M0 decision 7b): reply with text inside the 24 h window, and send a failed reply again. The same
   // services as the web (whatsapp.send covers staff and a client user on its own project), the same audit row and
-  // the same limits. One file per message (R15, decision 7c) is not on the phone.
+  // the same limits. One file per message (R15, decision 7c) is the media route below.
   defineRoute(
     app,
     {
@@ -399,6 +443,113 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
     },
     async ({ params: p, body, session }) =>
       sendWhatsAppMessage(session, p.projectId, p.conversationId, body),
+  );
+
+  // M5 7c (R15): one photo, video or document per reply. The body is the raw bytes (octet-stream, Fastify's own parser, no
+  // multipart dependency); this scope alone takes a 16 MB body, every other route keeps the 256 KiB default. The same
+  // service as the web route: the type is decided from the bytes there, never from the name the phone gives.
+  void app.register(async (scope) => {
+    scope.addContentTypeParser(
+      'application/octet-stream',
+      { parseAs: 'buffer', bodyLimit: WA_MAX_FILE_BYTES + 1024 },
+      (_req, body, done) => done(null, body),
+    );
+    defineRoute(
+      scope,
+      {
+        method: 'POST',
+        url: '/m/v1/projects/:projectId/whatsapp/conversations/:conversationId/media',
+        channel: 'mobile',
+        access: 'session',
+        params: threadParams,
+        query: waSendMediaRequest,
+        body: z.instanceof(Buffer),
+        bodyLimit: WA_MAX_FILE_BYTES + 1024,
+        action: ({ params: p }) => ({ action: 'whatsapp.send' as const, projectId: p.projectId }),
+        response: waSendResponse,
+        audit: 'one',
+      },
+      async ({ params: p, query, body, session }) =>
+        sendWhatsAppMedia(session, p.projectId, p.conversationId, query, body),
+    );
+  });
+
+  // M11 S1: the phone twins of the R19 ticket routes. Same services, actions, schemas and audit declaration.
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/m/v1/tickets',
+      channel: 'mobile',
+      access: 'session',
+      query: ticketsQuery,
+      action: ({ query }) => ({ action: 'ticket.read' as const, projectId: query.projectId }),
+      response: ticketsPage,
+    },
+    async ({ query, session }) => listTickets(session, query),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'GET',
+      url: '/m/v1/tickets/:id',
+      channel: 'mobile',
+      access: 'session',
+      params: ticketParams,
+      query: ticketScope,
+      action: ({ query }) => ({ action: 'ticket.read' as const, projectId: query.projectId }),
+      response: ticketDetail,
+    },
+    async ({ params, query, session }) => getTicket(session, params.id, query.projectId),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/tickets',
+      channel: 'mobile',
+      access: 'session',
+      body: createTicketRequest,
+      action: ({ body }) => ({ action: 'ticket.create' as const, projectId: body.projectId }),
+      response: ticketDetail,
+      audit: 'none',
+    },
+    async ({ body, session }) => createTicket(session, body),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/tickets/:id/status',
+      channel: 'mobile',
+      access: 'session',
+      params: ticketParams,
+      body: setTicketStatusRequest,
+      action: ({ body }) => ({ action: 'ticket.manage' as const, projectId: body.projectId }),
+      response: ticketDetail,
+      audit: 'none',
+    },
+    async ({ params, body, session }) => setTicketStatus(session, params.id, body),
+  );
+
+  // M10 S1: a chat is not a lead until a person marks it. Same service, action and schema as the web twin; the service
+  // writes the audit row (one), so the route says 'none'. Calling it twice returns the same lead with created: false.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/projects/:projectId/whatsapp/conversations/:conversationId/lead',
+      channel: 'mobile',
+      access: 'session',
+      params: threadParams,
+      action: ({ params: p }) => ({ action: 'lead.mark' as const, projectId: p.projectId }),
+      response: markChatAsLeadResponse,
+      audit: 'none',
+    },
+    async ({ params: p, session }) => markChatAsLead(session, p.projectId, p.conversationId),
   );
 
   defineRoute(

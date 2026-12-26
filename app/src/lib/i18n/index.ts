@@ -7,6 +7,7 @@ import notifications from '../../../messages/en/notifications.json';
 import overview from '../../../messages/en/overview.json';
 import shell from '../../../messages/en/shell.json';
 import states from '../../../messages/en/states.json';
+import support from '../../../messages/en/support.json';
 import tasks from '../../../messages/en/tasks.json';
 import { createTranslator } from './translator.ts';
 
@@ -21,5 +22,6 @@ export const t = createTranslator({
   overview,
   inbox,
   tasks,
+  support,
   notifications,
 });

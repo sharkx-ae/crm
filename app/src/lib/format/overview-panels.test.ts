@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { OverviewResponse } from '../../contracts/reports.ts';
-import { attention, sourceRows, stageRows, TAB_OF_STATUS } from './overview-panels.ts';
+import {
+  attention,
+  foldSourceRows,
+  sourceRows,
+  stageRows,
+  TAB_OF_STATUS,
+} from './overview-panels.ts';
 
 describe('stageRows', () => {
   it('counts each stage with its share of the total', () => {
@@ -37,6 +43,25 @@ describe('sourceRows', () => {
       ['google', 8, 25],
       ['meta', 3, 33],
     ]);
+  });
+});
+
+describe('foldSourceRows (M10 S5)', () => {
+  const row = (source: string, leads: number) => ({ source, leads, mql: 1, sql: 1, sqlRate: 0 });
+
+  it('keeps up to five rows as they are', () => {
+    const rows = ['a', 'b', 'c', 'd', 'e'].map((s) => row(s, 5));
+    expect(foldSourceRows(rows)).toHaveLength(5);
+    expect(foldSourceRows(rows).every((r) => r.kind === 'source')).toBe(true);
+  });
+
+  it('folds more than five into the top four and "Other (n sources)", and the leads still add up', () => {
+    const rows = [10, 8, 6, 4, 3, 2].map((n, i) => row(`s${i}`, n));
+    const folded = foldSourceRows(rows);
+    expect(folded).toHaveLength(5);
+    const other = folded[4];
+    expect(other).toMatchObject({ kind: 'other', sources: 2, leads: 5, mql: 2, sql: 2 });
+    expect(folded.reduce((n, r) => n + r.leads, 0)).toBe(33);
   });
 });
 

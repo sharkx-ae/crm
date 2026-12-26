@@ -4,6 +4,12 @@ import { darkRoles, palette, radius as radiusTokens } from './tokens.generated.t
 // (skills/yan-crm-brand-guidelines/assets/tokens.json): no hex anywhere else (scripts/check-no-hex.mjs).
 export const colors = { ...darkRoles, yan: palette } as const;
 
+// The lead status pill (M10 S4): the palette colours at 20 and 25 percent, written as alpha so no new colour is invented.
+export const statusPill = {
+  mqlFill: `${colors.yan.blue}33`,
+  sqlFill: `${colors.yan.violet}40`,
+} as const;
+
 export const radius = {
   control: radiusTokens.control,
   panel: radiusTokens.panel,
@@ -39,12 +45,13 @@ type Variant = {
   fontVariant?: ('tabular-nums' | 'lining-nums')[];
 };
 
-// App scale of the guide (tokens.json type.appScale). Minimum body 16, minimum label 12 (M0d).
+// App scale: the guide's (tokens.json type.appScale) made smaller on 2026-12-27 at Vansh's request so a screen shows more
+// (four lead cards in one view). Body 15 (was 16), section 17 (was 20), title 24 (was 28). Minimum label stays 12.
 export const typography: Record<TextVariant, Variant> = {
-  title: { fontFamily: fonts.displayStrong, fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },
-  section: { fontFamily: fonts.displayStrong, fontSize: 20, lineHeight: 26 },
-  body: { fontFamily: fonts.text, fontSize: 16, lineHeight: 24 },
-  bodyStrong: { fontFamily: fonts.textStrong, fontSize: 16, lineHeight: 24 },
+  title: { fontFamily: fonts.displayStrong, fontSize: 24, lineHeight: 30, letterSpacing: -0.48 },
+  section: { fontFamily: fonts.displayStrong, fontSize: 17, lineHeight: 22 },
+  body: { fontFamily: fonts.text, fontSize: 15, lineHeight: 21 },
+  bodyStrong: { fontFamily: fonts.textStrong, fontSize: 15, lineHeight: 21 },
   label: {
     fontFamily: fonts.monoMedium,
     fontSize: 12,

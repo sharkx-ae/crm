@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { rawClient } from '../../../tests/helpers/db.ts';
+import * as files from '../../../tests/helpers/files.ts';
 import {
   asSession,
   buildTestApp,
@@ -45,7 +46,7 @@ const bearer = (token: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 const call = (
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
   url: string,
   o: { token?: string; body?: unknown; headers?: Record<string, string>; ip?: string } = {},
 ) => {
@@ -53,7 +54,7 @@ const call = (
   return app.inject({
     method,
     url,
-    payload: o.body as object | undefined,
+    payload: o.body as object | Buffer | undefined,
     headers: { ...(o.token ? bearer(o.token) : {}), ...o.headers },
     remoteAddress: o.ip ?? freshIp(),
   });
@@ -461,6 +462,9 @@ const PHONE_ONLY = new Set([
   'PUT /m/v1/notification-prefs',
 ]);
 
+// Mobile routes whose body is a deliberate subset of the web twin's (M10 S9: the phone edits only a lead's name).
+const NARROWER_BODY = new Set(['PATCH /m/v1/leads/:id']);
+
 describe('parity with the web routes (D10)', () => {
   // read when the tests run: the routes are registered by buildApp in beforeAll
   const mobile = () => [...routeSpecs.entries()].filter(([, s]) => s.channel === 'mobile');
@@ -495,6 +499,8 @@ describe('parity with the web routes (D10)', () => {
         'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/read',
         'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/star',
         'GET /m/v1/projects/:projectId/whatsapp/messages/:messageId/media',
+        'POST /m/v1/projects/:projectId/whatsapp/conversations/:conversationId/lead',
+        'POST /m/v1/projects/:projectId/whatsapp/conversations/:conversationId/media',
         'POST /m/v1/projects/:projectId/whatsapp/conversations/:conversationId/messages',
         'POST /m/v1/projects/:projectId/whatsapp/messages/:messageId/retry',
         'POST /m/v1/projects/:projectId/tasks/:id/done',
@@ -506,6 +512,11 @@ describe('parity with the web routes (D10)', () => {
         'POST /m/v1/devices/remove',
         'PUT /m/v1/notification-prefs',
         'POST /m/v1/auth/logout',
+        'PATCH /m/v1/leads/:id',
+        'GET /m/v1/tickets',
+        'GET /m/v1/tickets/:id',
+        'POST /m/v1/tickets',
+        'POST /m/v1/tickets/:id/status',
         'POST /m/v1/leads/:id/assign',
         'POST /m/v1/leads/:id/notes',
         'POST /m/v1/leads/:id/status',
@@ -513,6 +524,24 @@ describe('parity with the web routes (D10)', () => {
     );
     for (const [label, spec] of routeSpecs) {
       if (spec.channel !== 'mobile') expect(label, label).not.toContain(' /m/v1');
+    }
+  });
+
+  it('a narrower mobile body only ever asks for fields the web twin accepts', () => {
+    for (const label of NARROWER_BODY) {
+      const m = shape(
+        (routeSpecs.get(label) as unknown as { body?: z.ZodType } | undefined)?.body,
+      ) as {
+        properties: Record<string, unknown>;
+      };
+      const w = shape(
+        (routeSpecs.get(twin(label)) as unknown as { body?: z.ZodType } | undefined)?.body,
+      ) as {
+        properties: Record<string, unknown>;
+      };
+      expect(Object.keys(m.properties).sort(), label).toEqual(['name', 'projectId']);
+      for (const key of Object.keys(m.properties))
+        expect(w.properties, `${label} ${key}`).toHaveProperty(key);
     }
   });
 
@@ -526,6 +555,7 @@ describe('parity with the web routes (D10)', () => {
       expect(want(spec), label).toEqual(want(web));
       expect(spec.audit, label).toEqual(web.audit);
       for (const part of ['response', 'body', 'query', 'params'] as const) {
+        if (part === 'body' && NARROWER_BODY.has(label)) continue; // checked by its own test below
         const m = (spec as unknown as Record<string, z.ZodType | undefined>)[part];
         const w = (web as unknown as Record<string, z.ZodType | undefined>)[part];
         expect(shape(m), `${label} ${part}`).toEqual(shape(w));
@@ -579,8 +609,6 @@ describe('M5: inbox, tasks and overview on the phone', () => {
   });
 
   it('R9: a user stars a chat for themselves only, the Starred tab lists it, and an unstar removes it', async () => {
-    // Staff run the whole round trip. A client user's unstar is not tested here: the delete policy that
-    // app_secure_tenant_table gives wa_conversation_stars is staff-only, so a client's unstar removes no row (reported to Alex).
     const list = await call('GET', `${inbox(project)}/chats?limit=5`, { token: staff });
     const id = (list.json().chats as { conversationId: string }[])[0]?.conversationId as string;
     const star = (token: string, starred: boolean) =>
@@ -613,6 +641,14 @@ describe('M5: inbox, tasks and overview on the phone', () => {
     expect(
       (starred.json().chats as { conversationId: string }[]).map((c) => c.conversationId),
     ).toEqual([id]);
+    // The delete policy of every tenant table is staff-only, so the service removes a client's own star as the system.
+    const off = await call('POST', `${inbox(project)}/chats/${id}/star`, {
+      token: client,
+      body: { starred: false },
+    });
+    expect(off.json()).toEqual({ starred: false });
+    const after = await call('GET', `${inbox(project)}/chats?tab=starred`, { token: client });
+    expect(after.json().chats).toEqual([]);
   });
 
   it("a client user cannot star another client project's chat, or open its files (404)", async () => {
@@ -666,6 +702,58 @@ describe('M5: inbox, tasks and overview on the phone', () => {
     expect(sent).toMatchObject({ origin: 'crm', text: 'On my way' });
   });
 
+  it('M5 7c: a client user sends one photo as raw bytes; the type comes from the bytes, a bad file or a closed window is refused', async () => {
+    const list = await call('GET', `${inbox(project)}/chats?limit=5`, { token: client });
+    const id = (list.json().chats as { conversationId: string }[])[0]?.conversationId as string;
+    await withSystem(project, async (tx) => {
+      await tx.execute(
+        sql`update wa_conversations set last_inbound_at = now() where id = ${id}::uuid`,
+      );
+      await tx.execute(
+        sql`update wa_numbers set health = 'connected', health_reason = null where project_id = ${project}::uuid`,
+      );
+    });
+    const base = `/m/v1/projects/${project}/whatsapp/conversations/${id}/media`;
+    const q = (name: string) =>
+      `?clientRequestId=${crypto.randomUUID()}&fileName=${encodeURIComponent(name)}&caption=Hello`;
+    const octet = { 'content-type': 'application/octet-stream' };
+    // a png named .pdf is still a photo
+    const ok = await call('POST', `${base}${q('brochure.pdf')}`, {
+      token: client,
+      body: files.PNG,
+      headers: octet,
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().duplicate).toBe(false);
+    const thread = await call('GET', `${inbox(project)}/chats/${id}/messages?limit=5`, {
+      token: client,
+    });
+    const sent = (thread.json().messages as { id: string; type: string }[]).find(
+      (m) => m.id === ok.json().messageId,
+    );
+    expect(sent?.type).toBe('image');
+    // bytes that are no allowed type are refused
+    const bad = await call('POST', `${base}${q('x.png')}`, {
+      token: client,
+      body: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+      headers: octet,
+    });
+    expect(bad.statusCode).toBe(422);
+    // no token: no way in
+    const anon = await call('POST', `${base}${q('x.png')}`, { body: files.PNG, headers: octet });
+    expect(anon.statusCode).toBe(401);
+    // another client's chat is a 404
+    const staffList = await call('GET', `${inbox(other)}/chats?limit=1`, { token: staff });
+    const foreign = (staffList.json().chats as { conversationId: string }[])[0]
+      ?.conversationId as string;
+    const res = await call(
+      'POST',
+      `/m/v1/projects/${other}/whatsapp/conversations/${foreign}/media${q('x.png')}`,
+      { token: client, body: files.PNG, headers: octet },
+    );
+    expect(res.statusCode).toBe(404);
+  });
+
   it('R8: a reply is refused with a reason when the window is closed, and a blank or foreign one is refused', async () => {
     const list = await call('GET', `${inbox(project)}/chats?limit=5`, { token: client });
     const id = (list.json().chats as { conversationId: string }[])[0]?.conversationId as string;
@@ -705,6 +793,116 @@ describe('M5: inbox, tasks and overview on the phone', () => {
       { token: client },
     );
     expect(retry.statusCode).toBe(404);
+  });
+
+  it("M11 S1: a client user raises and reads a ticket on the phone, staff mark it, nobody reads another client's", async () => {
+    const made = await call('POST', '/m/v1/tickets', {
+      token: client,
+      body: {
+        projectId: project,
+        clientRequestId: crypto.randomUUID(),
+        subject: 'Phone ticket',
+        message: 'Raised from the app.',
+      },
+    });
+    expect(made.statusCode, made.body).toBe(200);
+    const id = made.json().ticket.id as string;
+    expect(made.json().view).toBe('client');
+
+    const listed = await call('GET', '/m/v1/tickets', { token: staff }); // staff: every project, no projectId
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json().rows.map((r: { id: string }) => r.id)).toContain(id);
+    expect((await call('GET', '/m/v1/tickets', { token: client })).statusCode).toBe(403); // a client names a project
+
+    const mineOnly = await call('GET', `/m/v1/tickets?projectId=${project}`, { token: client });
+    expect(mineOnly.statusCode).toBe(200);
+
+    expect(
+      (
+        await call('POST', `/m/v1/tickets/${id}/status`, {
+          token: client,
+          body: { projectId: project, status: 'resolved' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    const marked = await call('POST', `/m/v1/tickets/${id}/status`, {
+      token: staff,
+      body: { projectId: project, status: 'resolved' },
+    });
+    expect(marked.statusCode, marked.body).toBe(200);
+    expect(marked.json().view).toBe('staff');
+
+    const seen = await call('GET', `/m/v1/tickets/${id}?projectId=${project}`, { token: client });
+    expect(seen.json().ticket.status).toBe('resolved');
+    expect(seen.json()).not.toHaveProperty('statusChangedByName');
+
+    // The emails this made go to every manager of the shared test database: take them off the queue again so they do
+    // not crowd out the queue tests.
+    await db.query(
+      "delete from pgboss.job where name = 'email.send' and data->'data'->>'link' like $1",
+      [`%${id}%`],
+    );
+
+    // A ticket of another client: 404 whichever project the client names.
+    const foreign = (
+      await db.query<{ id: string }>(
+        "insert into support_tickets (project_id, client_request_id, subject, message) values ($1, $2, 'x', 'y') returning id",
+        [other, crypto.randomUUID()],
+      )
+    ).rows[0]?.id as string;
+    for (const p of [project, other]) {
+      const res = await call('GET', `/m/v1/tickets/${foreign}?projectId=${p}`, { token: client });
+      expect(res.statusCode, p).toBe(404);
+    }
+  });
+
+  it('M10 S9: staff rename a lead (audited), a client user is refused (403), a foreign lead is 404, an empty name is 422', async () => {
+    const url = (id: string) => `/m/v1/leads/${id}`;
+    const ok = await call('PATCH', url(leadId), {
+      token: staff,
+      body: { projectId: project, name: 'Layla Renamed' },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().lead.name).toBe('Layla Renamed');
+    expect(ok.json().changed).toBe(true);
+    const blank = await call('PATCH', url(leadId), {
+      token: staff,
+      body: { projectId: project, name: '   ' },
+    });
+    expect(blank.statusCode).toBe(422);
+    const extra = await call('PATCH', url(leadId), {
+      token: staff,
+      body: { projectId: project, name: 'X', phone: '+971500000009' },
+    });
+    expect(extra.statusCode).toBe(422); // the phone route takes the name only
+    const asClient = await call('PATCH', url(leadId), {
+      token: client,
+      body: { projectId: project, name: 'Hacked' },
+    });
+    expect(asClient.statusCode).toBe(403);
+    const foreign = await call('PATCH', url(otherLeadId), {
+      token: staff,
+      body: { projectId: project, name: 'Nope' },
+    });
+    expect(foreign.statusCode).toBe(404);
+  });
+
+  it('M10 S1: marking a chat as a lead works for staff and a client user, twice gives the same lead, a foreign chat is 404', async () => {
+    const list = await call('GET', `${inbox(project)}/chats?limit=5`, { token: client });
+    const id = (list.json().chats as { conversationId: string }[])[0]?.conversationId as string;
+    const url = (p: string, c: string) => `/m/v1/projects/${p}/whatsapp/conversations/${c}/lead`;
+    const first = await call('POST', url(project, id), { token: client });
+    expect(first.statusCode).toBe(200);
+    const leadOf = first.json() as { leadId: string; created: boolean };
+    expect(leadOf.leadId).toMatch(/^[0-9a-f-]{36}$/);
+    const again = await call('POST', url(project, id), { token: staff });
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toEqual({ leadId: leadOf.leadId, created: false });
+    const staffList = await call('GET', `${inbox(other)}/chats?limit=1`, { token: staff });
+    const foreign = (staffList.json().chats as { conversationId: string }[])[0]
+      ?.conversationId as string;
+    const res = await call('POST', url(other, foreign), { token: client });
+    expect(res.statusCode).toBe(404);
   });
 
   it('R16: a client user lists the tasks of its own project (200), gets 404 on another, and finds no task at an unknown id', async () => {

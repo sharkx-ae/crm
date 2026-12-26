@@ -20,7 +20,9 @@ export const sheetOptions: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   headerShown: false,
   sheetGrabberVisible: true,
-  sheetAllowedDetents: [0.5, 0.9],
+  // One tall detent: the screens library sizes a sheet's content for its tallest detent, so at a half-height one the pinned
+  // action button sat below the visible part and needed a scroll. At 90 % the footer is always on screen.
+  sheetAllowedDetents: [0.9],
   sheetCornerRadius: radius.panel,
   contentStyle: { backgroundColor: colors.panel },
 };
@@ -33,6 +35,10 @@ export const dialogOptions: NativeStackNavigationOptions = {
   contentStyle: { backgroundColor: 'transparent' },
 };
 
+/** A short sheet (a confirmation, a few options): as tall as its content, not 90 % of the screen with a gap in the middle. */
+export const compactSheetOptionsFor = (sizeClass: SizeClass): NativeStackNavigationOptions =>
+  isWide(sizeClass) ? dialogOptions : { ...sheetOptions, sheetAllowedDetents: 'fitToContents' };
+
 export const sheetOptionsFor = (sizeClass: SizeClass): NativeStackNavigationOptions =>
   isWide(sizeClass) ? dialogOptions : sheetOptions;
 
@@ -40,11 +46,14 @@ export function SheetContent({
   title,
   children,
   footer,
+  compact = false,
 }: {
   title: string;
   children: ReactNode;
   /** The sheet's one primary action, pinned to the bottom. */
   footer?: ReactNode;
+  /** Pair with `compactSheetOptionsFor` on the route: the body takes its content's height instead of filling the sheet. */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -72,7 +81,7 @@ export function SheetContent({
                 paddingEnd: insets.right + space[4],
               },
             ]
-          : [styles.page, { paddingBottom: keyboard }]
+          : [compact ? styles.pageFit : styles.page, { paddingBottom: keyboard }]
       }
     >
       {wide ? (
@@ -88,7 +97,9 @@ export function SheetContent({
         style={
           wide
             ? [styles.dialog, { maxHeight: dialogMaxHeight(height, padTop, padBottom) }]
-            : styles.sheetBody
+            : compact
+              ? undefined
+              : styles.sheetBody
         }
       >
         <ScrollView
@@ -116,6 +127,7 @@ export function SheetContent({
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.panel },
+  pageFit: { backgroundColor: colors.panel },
   sheetBody: { flex: 1 },
   content: { padding: space[5], gap: space[4] },
   footer: { paddingHorizontal: space[5], paddingTop: space[3], gap: space[2] },

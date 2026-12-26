@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, StyleSheet, Switch, View } from 'react-native';
 import { Screen } from '../components/layout/screen.tsx';
@@ -12,6 +13,7 @@ import type { PushPrefs } from '../contracts/push.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
 import { currentStatus, disablePush, enablePush } from '../lib/push/device.ts';
+import { PUSH_ENABLED } from '../lib/push/flag.ts';
 import {
   deviceTimeZone,
   presetKeys,
@@ -123,6 +125,7 @@ function NotificationsScreen() {
 }
 
 export default function Notifications() {
+  if (!PUSH_ENABLED) return <Redirect href="/more" />; // push is off (lib/push/flag.ts): nothing to set here
   return (
     <RequireSession>
       <NotificationsScreen />

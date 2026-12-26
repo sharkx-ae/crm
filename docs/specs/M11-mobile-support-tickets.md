@@ -2,7 +2,7 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parents: [M0](M0-mobile-app.md), [M0d](M0d-mobile-design.md) · Web and api spec: [R19](R19-support-tickets.md) · Tracker: none (do not invent an id)
 
-**Requested on 2026-12-26.** Status: draft, not built.
+**Requested on 2026-12-26.** Status: built on `app-changes` on 2026-12-26 on top of R19 from `master` (S1 routes and push titles, S2 client screens, S3 staff screens); nothing run on a device. The push migration of `app-changes` was renumbered to 0031 when R19's 0030 arrived.
 
 ## Goal
 

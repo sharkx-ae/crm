@@ -2,10 +2,11 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
+import { AnimatedSplash } from '../components/brand/animated-splash.tsx';
 import { Screen } from '../components/layout/screen.tsx';
-import { sheetOptionsFor } from '../components/layout/sheet.tsx';
+import { compactSheetOptionsFor, sheetOptionsFor } from '../components/layout/sheet.tsx';
 import { PushBridge } from '../components/push/push-bridge.tsx';
 import { ErrorState } from '../components/states/error-state.tsx';
 import { ToastProvider } from '../components/ui/toast.tsx';
@@ -14,6 +15,7 @@ import { LeadsQueryProvider } from '../lib/data/leads-query.tsx';
 import { t } from '../lib/i18n/index.ts';
 import { useSizeClass } from '../lib/layout/use-size-class.ts';
 import { useAppShield } from '../lib/privacy/use-app-shield.ts';
+import { PUSH_ENABLED } from '../lib/push/flag.ts';
 import { ProjectProvider } from '../lib/session/project-context.tsx';
 import { SessionProvider, useSession } from '../lib/session/session-context.tsx';
 import { fontAssets } from '../theme/fonts.ts';
@@ -41,25 +43,33 @@ export default function RootLayout() {
   );
 }
 
+// The animated splash (M12) plays once per cold start, over whatever the session check decides to show. The native
+// splash stays until the animated one has painted its first frame, so the hand-off has no flash. Ready = fonts are
+// loaded (this tree only renders after that) and the stored session has been checked: a signed-in user lands on their
+// screen, a signed-out one on sign-in, and a boot error shows its error screen once the splash leaves.
 function Gate() {
   const { state, retryBoot } = useSession();
   const booting = state.status === 'booting';
-  useEffect(() => {
-    if (!booting) SplashScreen.hideAsync();
-  }, [booting]);
-  if (booting) return <View style={{ flex: 1, backgroundColor: colors.page }} />;
-  if (state.status === 'bootError') {
-    return (
-      <Screen>
-        <ErrorState error={new ApiError('INTERNAL', 0, { kind: 'network' })} onRetry={retryBoot} />
-      </Screen>
-    );
-  }
+  const [splash, setSplash] = useState(true);
+  const hideNative = useCallback(() => void SplashScreen.hideAsync().catch(() => undefined), []);
+  const done = useCallback(() => setSplash(false), []);
   return (
-    <>
-      <PushBridge />
-      <RootStack />
-    </>
+    <View style={{ flex: 1, backgroundColor: colors.page }}>
+      {booting ? null : state.status === 'bootError' ? (
+        <Screen>
+          <ErrorState
+            error={new ApiError('INTERNAL', 0, { kind: 'network' })}
+            onRetry={retryBoot}
+          />
+        </Screen>
+      ) : (
+        <>
+          {PUSH_ENABLED ? <PushBridge /> : null}
+          <RootStack />
+        </>
+      )}
+      {splash ? <AnimatedSplash ready={!booting} onShown={hideNative} onDone={done} /> : null}
+    </View>
   );
 }
 
@@ -76,7 +86,9 @@ const pushedHeader = {
 function RootStack() {
   // M9: a sheet is a bottom sheet on a phone and a centred dialog from 600 pt wide (read from the window, so it follows
   // rotation, split-screen and a fold).
-  const sheet = sheetOptionsFor(useSizeClass().sizeClass);
+  const { sizeClass } = useSizeClass();
+  const sheet = sheetOptionsFor(sizeClass);
+  const compactSheet = compactSheetOptionsFor(sizeClass);
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }}>
       <Stack.Screen name="index" />
@@ -84,7 +96,7 @@ function RootStack() {
       <Stack.Screen name="code" options={{ ...pushedHeader, title: t('auth.code.title') }} />
       <Stack.Screen name="forgot-password" options={sheet} />
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="sign-out" options={sheet} />
+      <Stack.Screen name="sign-out" options={compactSheet} />
       <Stack.Screen name="more" options={{ ...pushedHeader, title: t('account.title') }} />
       <Stack.Screen
         name="notifications"
@@ -102,11 +114,22 @@ function RootStack() {
         name="task/[id]"
         options={{ ...pushedHeader, title: t('tasks.detail.title') }}
       />
+      <Stack.Screen name="support/index" options={{ ...pushedHeader, title: t('support.title') }} />
+      <Stack.Screen
+        name="support/new"
+        options={{ ...pushedHeader, title: t('support.form.title') }}
+      />
+      <Stack.Screen
+        name="support/[id]"
+        options={{ ...pushedHeader, title: t('support.detail.title') }}
+      />
+      <Stack.Screen name="ticket-status" options={compactSheet} />
       <Stack.Screen name="lead-filters" options={sheet} />
       <Stack.Screen name="lead-mark" options={sheet} />
       <Stack.Screen name="lead-assign" options={sheet} />
       <Stack.Screen name="lead-note" options={sheet} />
       <Stack.Screen name="project-picker" options={sheet} />
+      <Stack.Screen name="inbox-numbers" options={sheet} />
       <Stack.Screen
         name="states-demo"
         options={{ ...pushedHeader, title: t('account.statesDemo') }}

@@ -12,6 +12,7 @@ import type { ActiveSessionResponse } from '../../contracts/auth.ts';
 import { ApiError, createApiClient } from '../api/client.ts';
 import { createEndpoints, type Endpoints } from '../api/endpoints.ts';
 import { getEnv } from '../env.ts';
+import { PUSH_ENABLED } from '../push/flag.ts';
 import { pushState } from '../push/push-state.ts';
 import { secureDeviceStore, secureTokenStore } from './secure-token-store.ts';
 import { type SessionState, sessionReducer } from './session-machine.ts';
@@ -35,6 +36,10 @@ type SessionApi = {
 };
 
 const SessionContext = createContext<SessionApi | null>(null);
+
+/** The launch session check: long enough for a slow mobile network, short enough that a wrong address or no network
+ * reaches the error screen quickly. */
+const BOOT_TIMEOUT_MS = 10_000;
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(sessionReducer, { status: 'booting' });
@@ -68,7 +73,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     token.current = stored;
     try {
-      dispatch({ type: 'restored', me: await api.me() });
+      dispatch({ type: 'restored', me: await api.me({ timeoutMs: BOOT_TIMEOUT_MS }) });
     } catch (e) {
       if (e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout')) {
         dispatch({ type: 'bootFailed' }); // keep the token: the person is probably just offline
@@ -130,7 +135,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     // Remove this phone's push registration first, while the session still works; the client reads the token
     // synchronously when each call starts, so clearing it on the next lines does not affect them.
-    const push = pushState.get();
+    const push = PUSH_ENABLED ? pushState.get() : null;
     if (push) void api.removeDevice(push).catch(() => undefined);
     pushState.set(null);
     void api.logout().catch(() => undefined);

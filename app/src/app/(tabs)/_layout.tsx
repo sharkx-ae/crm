@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useEffect } from 'react';
 import { type ColorValue, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OfflineBanner } from '../../components/states/offline-banner.tsx';
 import { Icon, type IconName } from '../../components/ui/icon.tsx';
 import { inboxStore, useInboxVersion, useUnreadChats } from '../../lib/data/inbox-store.ts';
@@ -9,7 +10,9 @@ import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import type { TabId } from '../../lib/session/role-tabs.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, fonts } from '../../theme/theme.ts';
+import { colors, fonts, space } from '../../theme/theme.ts';
+
+const TAB_BAR_HEIGHT = 49; // the navigation library's own default, without the bottom inset
 
 const ICON: Record<TabId, IconName> = {
   overview: 'overview',
@@ -55,6 +58,9 @@ function useInboxBadge() {
 
 export default function TabsLayout() {
   const unread = useInboxBadge();
+  // A little air under the tab labels, above the phone's own navigation bar or home indicator.
+  const insets = useSafeAreaInsets();
+  const bottom = insets.bottom + space[2];
   return (
     <RequireSession>
       <View style={{ flex: 1, backgroundColor: colors.page }}>
@@ -66,7 +72,12 @@ export default function TabsLayout() {
             tabBarActiveTintColor: colors.accent,
             tabBarInactiveTintColor: colors.inkMuted,
             tabBarLabelStyle: { fontFamily: fonts.textMedium, fontSize: 12 },
-            tabBarStyle: { backgroundColor: colors.panel, borderTopColor: colors.line },
+            tabBarStyle: {
+              backgroundColor: colors.panel,
+              borderTopColor: colors.line,
+              height: TAB_BAR_HEIGHT + bottom,
+              paddingBottom: bottom,
+            },
           }}
         >
           <Tabs.Screen name="overview" options={screen('overview')} />

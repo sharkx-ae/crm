@@ -17,7 +17,7 @@ const attention = { slowReplies: 0, overdueTasks: 0 };
 const base = { leads30: 184, newToday: 6, medianFirstReplyMin: 95, mqlRate: 0.253, sqlRate: 0.1 };
 
 describe('overviewTiles', () => {
-  it('a client user gets six tiles including Waiting for you, never more', () => {
+  it('a client user gets six tiles including Waiting for review, last, never more', () => {
     const client: OverviewResponse = {
       view: 'client',
       kpis: { ...base, waiting: 12 },
@@ -28,23 +28,23 @@ describe('overviewTiles', () => {
     expect(tiles.map((t) => t.key)).toEqual([
       'leads30',
       'newToday',
-      'waiting',
+      'firstReply',
       'mqlRate',
       'sqlRate',
-      'firstReply',
+      'waiting',
     ]);
     expect(tiles).toHaveLength(6);
     expect(tiles.find((t) => t.key === 'waiting')?.value).toBe('12');
   });
 
-  it('staff get five: the same without Waiting for you', () => {
+  it('staff get five: the same without Waiting for review', () => {
     const staff: OverviewResponse = { view: 'staff', kpis: base, ...series, attention };
     expect(overviewTiles(staff).map((t) => t.key)).toEqual([
       'leads30',
       'newToday',
+      'firstReply',
       'mqlRate',
       'sqlRate',
-      'firstReply',
     ]);
   });
 
@@ -62,7 +62,38 @@ describe('overviewTiles', () => {
   });
 });
 
+describe('tile look (M10 S5)', () => {
+  const client = (waiting: number): OverviewResponse => ({
+    view: 'client',
+    kpis: { ...base, waiting },
+    ...series,
+    waiting: [],
+  });
+
+  it('the top lines take turns: blue, violet, rose', () => {
+    expect(overviewTiles(client(0)).map((t) => t.line)).toEqual([
+      'blue',
+      'violet',
+      'rose',
+      'blue',
+      'violet',
+      'rose',
+    ]);
+  });
+
+  it('the Waiting number is in the accent colour only above 0', () => {
+    expect(overviewTiles(client(3)).find((t) => t.key === 'waiting')?.accent).toBe(true);
+    expect(overviewTiles(client(0)).find((t) => t.key === 'waiting')?.accent).toBe(false);
+  });
+});
+
 describe('minutesLabel', () => {
+  it('says "<1 min" for a first reply of 0 minutes, not "0 min"', () => {
+    expect(minutesLabel(0)).toBe('<1 min');
+    expect(minutesLabel(0.4)).toBe('<1 min');
+    expect(minutesLabel(1)).toBe('1 min');
+  });
+
   it('stays in minutes under an hour, then hours and minutes', () => {
     expect(minutesLabel(42)).toBe('42 min');
     expect(minutesLabel(95)).toBe('1 h 35 min');

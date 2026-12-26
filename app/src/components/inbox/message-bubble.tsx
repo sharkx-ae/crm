@@ -4,18 +4,13 @@ import type { WaChatMessage } from '../../contracts/whatsapp.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { bubbleKind } from '../../lib/inbox/bubble.ts';
 import { canRetry } from '../../lib/inbox/composer.ts';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { clockIn } from '../../lib/inbox/thread-days.ts';
+import { colors, space } from '../../theme/theme.ts';
 import { Button } from '../ui/button.tsx';
 import { Text } from '../ui/text.tsx';
 import { MessageFile } from './message-file.tsx';
 import { MessagePhoto } from './message-photo.tsx';
-
-const clock = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? ''
-    : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-};
+import { MessageStatus } from './message-status.tsx';
 
 /** What a message says: its text, or the name of its kind for media (a photo is "Photo", never a blank bubble). */
 export const messageText = (m: Pick<WaChatMessage, 'text' | 'type'>) =>
@@ -36,10 +31,13 @@ const sendNote = (m: WaChatMessage) => {
 export const MessageBubble = memo(function MessageBubble({
   message,
   projectId,
+  timeZone,
   onRetry,
 }: {
   message: WaChatMessage;
   projectId: string;
+  /** The client project's zone: times follow it, as on the web, not the phone's own zone (M10 S3). */
+  timeZone: string;
   onRetry?: (messageId: string) => void;
 }) {
   const mine = message.direction === 'out';
@@ -47,7 +45,15 @@ export const MessageBubble = memo(function MessageBubble({
   const note = sendNote(message);
   const retryable = message.status === 'failed' && canRetry(message.failure) && onRetry;
   const label = <Text tone={kind === 'text' ? 'ink' : 'muted'}>{messageText(message)}</Text>;
-  const spoken = `${mine ? t('inbox.thread.business') : t('inbox.thread.customer')}. ${messageText(message)}. ${clock(message.ts)}${note ? `. ${note}` : ''}`;
+  const time = clockIn(message.ts, timeZone);
+  const spoken = `${mine ? t('inbox.thread.business') : t('inbox.thread.customer')}. ${messageText(message)}. ${time}${note ? `. ${note}` : ''}`;
+  // Where our message came from, in words: the CRM, or the WhatsApp Business app on the business's phone.
+  const from =
+    message.origin === 'crm'
+      ? t('inbox.thread.sentFromCrm')
+      : mine
+        ? t('inbox.thread.sentFromApp')
+        : null;
   return (
     <View
       // A bubble with a Retry button is not one spoken group: the button must stay reachable.
@@ -62,25 +68,26 @@ export const MessageBubble = memo(function MessageBubble({
       ) : (
         label
       )}
-      <Text
-        variant="label"
-        tone="muted"
+      <View
         style={styles.time}
         importantForAccessibility={kind === 'photo' ? 'no' : 'auto'}
         accessibilityElementsHidden={kind === 'photo'}
       >
-        {[clock(message.ts), message.origin === 'crm' ? t('inbox.thread.sentFromCrm') : null]
-          .filter(Boolean)
-          .join(' · ')}
-      </Text>
-      {note ? (
+        <Text variant="label" tone="muted" style={styles.timeText}>
+          {[time, from].filter(Boolean).join(' · ')}
+        </Text>
+        {message.origin === 'crm' && message.status ? (
+          <MessageStatus status={message.status} />
+        ) : null}
+      </View>
+      {message.status === 'failed' ? (
         <Text
           variant="label"
-          tone="muted"
+          tone="ink"
           importantForAccessibility={kind === 'photo' ? 'no' : 'auto'}
           accessibilityElementsHidden={kind === 'photo'}
         >
-          {note}
+          {t(`inbox.thread.failure.${message.failure ?? 'unknown'}`)}
         </Text>
       ) : null}
       {retryable ? (
@@ -94,20 +101,30 @@ export const MessageBubble = memo(function MessageBubble({
   );
 });
 
+// M10 S3: corner radius 18, with a 6 pt corner at the bottom on the sender's side.
+const BUBBLE_RADIUS = 18;
+const TAIL_RADIUS = 6;
+
 const styles = StyleSheet.create({
   bubble: {
     maxWidth: '82%',
-    borderRadius: radius.panel,
+    borderRadius: BUBBLE_RADIUS,
     paddingHorizontal: space[4],
     paddingVertical: space[3],
     gap: space[1],
   },
   in: {
     alignSelf: 'flex-start',
+    borderBottomStartRadius: TAIL_RADIUS,
     backgroundColor: colors.panel,
     borderWidth: 1,
     borderColor: colors.line,
   },
-  out: { alignSelf: 'flex-end', backgroundColor: colors.raised },
-  time: { alignSelf: 'flex-end', letterSpacing: 0 },
+  out: {
+    alignSelf: 'flex-end',
+    backgroundColor: colors.raised,
+    borderBottomEndRadius: TAIL_RADIUS,
+  },
+  time: { alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: space[1] },
+  timeText: { letterSpacing: 0 },
 });
