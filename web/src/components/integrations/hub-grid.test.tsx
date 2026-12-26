@@ -449,7 +449,7 @@ describe('TikTok card (F9a)', () => {
     return item;
   };
 
-  it('without credentials: Awaiting access with Connect off and its reason, not "Coming soon"', () => {
+  it('without credentials: a full card with Connect off and "Coming soon.", not greyed out', () => {
     showCards([tiktok({})]);
     const item = itemOf(integrations.platform.tiktok);
     expect(within(item).queryByText(integrations.hub.mask.soon)).toBeNull(); // no longer greyed
@@ -594,7 +594,7 @@ describe.each(['linkedin', 'snapchat'] as const)('%s card (F9b)', (platform) => 
     return button;
   };
 
-  it('without credentials: Awaiting access with Connect off and its reason, not "Coming soon"', () => {
+  it('without credentials: a full card with Connect off and "Coming soon.", not greyed out', () => {
     showCards([polled({})]);
     const item = itemOf();
     expect(within(item).queryByText(integrations.hub.mask.soon)).toBeNull();

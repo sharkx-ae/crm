@@ -40,6 +40,17 @@ test('staff: B2B shows a company as one contact, B2C splits it again', async ({ 
   await expect(drawer.getByText('Company profile')).toBeVisible();
   await expect(drawer.getByRole('heading', { name: /^People \(\d+\)/ })).toBeVisible();
   const card = drawer.getByRole('article', { name: 'Person 5', exact: true });
+  await page.screenshot({ path: 'test-results/screens/r18-cards.png' });
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = 'yan-light';
+  });
+  await page.screenshot({ path: 'test-results/screens/r18-cards-light.png' });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.screenshot({ path: 'test-results/screens/r18-cards-360.png' });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = 'yan-dark';
+  });
   await card.scrollIntoViewIfNeeded();
   await expect(card.getByRole('link', { name: /Open lead/ })).toBeVisible();
   await card.getByRole('button', { name: 'Edit Person 5' }).click();

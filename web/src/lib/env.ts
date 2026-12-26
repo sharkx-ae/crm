@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 // WhatsApp Embedded Signup (F3a): the connect card needs the app id and the Facebook Login for Business configuration id.
 // Both are public by nature (they appear in the page); read on the server and passed to the client as props, not
-// NEXT_PUBLIC_*, so a Railway change needs no rebuild. Optional: unset = the card shows "Awaiting access".
+// NEXT_PUBLIC_*, so a Railway change needs no rebuild. Optional: unset = the card shows "Coming soon.".
 const metaId = z.string().regex(/^\d{1,32}$/);
 
 export const webSchema = z

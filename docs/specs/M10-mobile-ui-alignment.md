@@ -1,10 +1,12 @@
-# M10 · Bring the app in line with the web redesign of 21 to 25 December 2026
+# M10 · Bring the app in line with the web changes of 21 to 26 December 2026
 
-Owner: M (mobile) · Branch: `app-changes` · Parents: [M0](M0-mobile-app.md), [M0d](M0d-mobile-design.md) · Web specs: [F3c](F3c-inbox-ui.md), [R11](R11-pipeline-ui.md), [R13](R13-overview-ui.md) · Tracker: none
+Owner: M (mobile) · Branch: `app-changes` · Parents: [M0](M0-mobile-app.md), [M0d](M0d-mobile-design.md) · Web specs: [F3c](F3c-inbox-ui.md), [R11](R11-pipeline-ui.md), [R13](R13-overview-ui.md), [R16](R16-client-owners-and-b2b.md), [R17](R17-client-in-many-projects.md), [R18](R18-contact-cards-and-lead-fields.md) · Tracker: none
+
+**Updated 2026-12-26:** S7 (owners and tasks for client users), S8 (one client user in several client projects) and S9 (new lead fields, quick name edit, the person block) are new. S4 and S6 now say what a client user sees since R16.
 
 ## Goal
 
-Between 21 and 25 December 2026 the web got a new Overview (R13), WhatsApp replies and files (R8, R15), a new Inbox, new lead cards on the pipeline (R11), and a rule change: **a WhatsApp chat is not a lead until a person marks it**. This spec lists what the app must change so that both look and behave as one product.
+Between 21 and 26 December 2026 the web got a new Overview (R13), WhatsApp replies and files (R8, R15), a new Inbox, new lead cards on the pipeline (R11), and a rule change: **a WhatsApp chat is not a lead until a person marks it**. Client users can now own leads and tasks (R16) and be in several client projects (R17), and leads have three new fields (R18). This spec lists what the app must change so that both look and behave as one product.
 
 **Same look, phone behaviour.** Copy the card anatomy, colours, marks, order and wording. Do not copy web layouts: M0d still rules, so a web dropdown becomes a bottom sheet and nothing depends on hover.
 
@@ -13,8 +15,9 @@ It was written by comparing the web code with `app-changes` at `1742ef9`. "Today
 ## Before you start
 
 1. Merge `origin/master` into `app-changes`, once the web commits titled `F3c: inbox redesign...` and `F10a: delete a client user...` are on it.
-2. Run `node scripts/sync-contracts.mjs`. The new contract fields are for web screens; the app does not need them.
-3. Build in this order: **S1 to S6**. S1 comes first because it fixes behaviour, not only looks.
+2. `app-changes` has its own migration `0027`, and `master` already has `0027` to `0029`. Delete the branch's file, its snapshot and its journal entry, then run `db:generate` again so it becomes the next free number.
+3. Run `node scripts/sync-contracts.mjs`. S7 to S9 use the new fields.
+4. Build **S7's contract fix, then S8, then S1 to S6, then the rest of S7 and S9**. The first two come first because the app breaks or hides data without them; the others are looks and additions.
 
 | # | What | Api work |
 |---|---|---|
@@ -24,6 +27,9 @@ It was written by comparing the web code with `app-changes` at `1742ef9`. "Today
 | S4 | Lead card, source marks, status pills | None |
 | S5 | Overview | None |
 | S6 | Lead detail | None |
+| S7 | Owners and tasks for client users | None: the task routes check `task.manage`, which opens to client users once `master` is merged |
+| S8 | One client user in several client projects | None |
+| S9 | New lead fields, quick name edit, the person block | One new `/m/v1` route |
 
 No new packages are needed.
 
@@ -146,9 +152,9 @@ The web's new pipeline card is the pattern for a lead everywhere. The app has no
 1. **Name**, the largest text, up to two lines.
 2. **Source mark** (22 pt) with the platform's name beside it, and the age at the end of the line.
 3. **Campaign**, or the first form answer as today. One line, muted.
-4. A thin line, then the **status pill** at the start and, for staff, the **owner** with an avatar at the end. With no owner: "Unassigned" and a dashed circle.
+4. A thin line, then the **status pill** at the start and the **owner** with an avatar at the end. With no owner: "Unassigned" and a dashed circle.
 
-A client user never sees an owner. The client's "Waiting for you" stays. The whole card opens the lead; do not add drag, a menu or a delete button.
+Since R16 a client user sees the owner too. The client's "Waiting for review" line stays; show it by the role and the status, not by a missing `ownerName`, as the card does today. The whole card opens the lead; do not add drag, a menu or a delete button.
 
 ### Source mark and name
 - Port `SourceMark` from `web/src/components/leads/source-badge.tsx`, with the shapes in `source-marks.ts`, using `react-native-svg`.
@@ -211,29 +217,89 @@ Source marks, source names and status pills come from S4. Keep the two "Needs at
 
 - **Activity:** the app turns the raw event code into words ("Status changed"). Use the web's sentences: "Marked MQL by {name}", "Assigned to {name}", "Lead received from {source}", and the new "Marked as a lead from a WhatsApp chat". Port the rules from `web/src/components/leads/timeline.tsx` and the strings from `leads.timeline`. An unknown code reads "Updated".
 - **WhatsApp state (staff):** a row in Contact with "No chat", "Replied" or "Awaiting reply", from `whatsappState`. The app already receives it.
-- **Tasks (staff):** the lead's own tasks, from `tasks` in the same response, each opening the existing task screen. Read only: adding and editing stay on the web.
+- **Tasks:** the lead's own tasks, from `tasks` in the same response, each opening the existing task screen. Client users get them too (R16). Read only: adding and editing stay on the web.
 - **Website leads with another channel:** when `utm_source` is not one of our sources, show that name with "Website form" under it, on the card too. Port `otherChannelOf` from `web/src/lib/leads/channel.ts`.
 - "MQL means" and "SQL means" instead of "MQL" and "SQL" in the definitions.
 
 **Done when**
 - [ ] The same lead tells the same story, in the same words, on web and in the app.
-- [ ] A client user sees no owner, notes, tasks, activity or WhatsApp state.
+- [ ] A client user sees the owner and tasks, but no notes, activity, WhatsApp state or R18 fields.
 
 ---
 
-## R16 · Owners and tasks for client users, B2B contacts
+## S7 · Owners and tasks for client users
 
-Added 25 December 2026, after the rest of this spec. The rules are in [R16](R16-client-owners-and-b2b.md).
+The rules are in [R16](R16-client-owners-and-b2b.md).
 
-- **Fix first:** the client lead row now also has `ownerId` and `ownerName`, the client leads page has `owners`, and the client lead detail has `owners`, `tasks` and `assignees`. The app's strict client shapes must accept them, or the client's Leads screen fails when the api is deployed.
-- Client users see and change a lead's owner, and get the Tasks screen that staff have. Only the client's active users can be chosen.
-- A new task preselects the client's only user; with several it starts unassigned.
-- Contacts (staff): a row with `company` shows the domain and "N people"; the profile lists the people.
-- The `app-changes` branch has its own migration `0027`. Regenerate it after merging `master`.
+**Fix first.** The client lead row now also has `ownerId` and `ownerName`, the client leads page has `owners`, and the client lead detail has `owners`, `tasks` and `assignees`. The client shapes are strict, so an app built with the old contracts fails on the client's Leads screen as soon as it talks to the new api. **Release the updated app together with the api**, or client users on an old build lose Leads.
+
+**App**
+- Client users see a lead's owner and can change it, with the same `lead-assign` sheet staff use. The sheet shows nothing unless the view is `staff` today; let the client view in.
+- Only the client project's active users can be chosen, by staff as well. The api sends them in `owners`.
+- Client users get the **Tasks** tab. `tabsFor()` leaves it out for them today, and `role-tabs.test.ts` checks that.
+- The app does not create tasks, so R16's rule about who a new task starts with needs no work here.
+
+**Done when**
+- [ ] A client user opens Leads, a lead and Tasks without an error.
+- [ ] A client user can assign a lead to a colleague and complete a task.
+
+## S8 · One client user in several client projects
+
+The rules are in [R17](R17-client-in-many-projects.md).
+
+**Today.** `canChoose` in `project-context.tsx` is false for every client user, so someone in two client projects only ever sees the first one and cannot reach the other.
+
+**App**
+- `canChoose` depends only on there being more than one option, not on the role. A client user with one project sees no chip, as today.
+- The same project chip and picker sheet as staff. No new screen, no picker after sign-in and no combined view.
+- Changing the project clears that project's filters, leads, chats and tasks from memory, and the number filter of S2.
+- **A tapped notification** can belong to the project that is not open. Select its `projectId` first, then open the screen. This matters most for `new_message`, which opens the Inbox without a project today.
+- If access to the open project is removed, the api answers 404: reload the options and open the first one left.
+
+**Done when**
+- [ ] A client user with two client projects can switch, and nothing from the other one stays on any tab.
+- [ ] A notification about the other project opens the right chat list, lead or task.
+
+## S9 · New lead fields, quick name edit, the person block
+
+The rules are in [R18](R18-contact-cards-and-lead-fields.md).
+
+| The web's cards at 360 px | Quick name edit in Leads |
+|---|---|
+| ![Person cards](../mobile/web-reference/contact-cards.png) | ![Quick name edit](../mobile/web-reference/lead-quick-name.png) |
+
+### New fields (staff)
+Lead detail shows **Services**, **Product** and **Appointment** after the campaign, from `services`, `product` and `appointmentAt`. Leave out an empty one, as the app does for the campaign. The appointment is in the **client project's** time zone, like the times in S3. Read only: filling them in stays on the web. The activity sentence for an edit names them, with the words in `leads.timeline.field`.
+
+`assignLead` answers with the client row, which does not have these fields. `leadStore.patch` replaces the whole lead today, so make it merge, or they disappear from the screen after assigning.
+
+### Quick name edit (staff)
+**Api.** `PATCH /m/v1/leads/:id`, action `lead.update`, calling the same `updateLead` service. The phone's route accepts `projectId` and `name` only. The service writes the audit row. Add it to the parity and route-coverage tests.
+
+**App**
+- A pencil beside the name in the lead's detail header, 48 pt to touch. Not on `LeadCard`: the whole card opens the lead.
+- It swaps the name for a text field in the same place, with the name selected, a tick and a cross. The keyboard's Done key saves. No sheet and no form.
+- An empty name cannot be saved. An unchanged one closes the field without a call.
+- If saving fails, the field stays open with what was typed. Offline, the pencil is disabled with a reason.
+- The name belongs to the person, so it also changes on their other leads and their chat: refresh the Leads list and call `inboxStore.bump()`.
+
+### The person block
+The web now shows a person the same way everywhere they appear as a contact. Use it for the Contact card on lead detail:
+- Initials in a circle at the start, then the phone and the email under each other, each with its icon, muted. The name is already in the header above, so it is not repeated.
+- A missing phone or email is left out; with neither, "No phone or email".
+- Tapping the phone still calls and the email still opens mail.
+- One border around the card, no boxes inside boxes. Lead lines inside it, if ever needed, are a `hover` fill without a border: source mark and name, age, status pill.
+
+**Done when**
+- [ ] Staff see the three fields when filled, with the same appointment time as the web. A client user never does.
+- [ ] A changed name shows in the header, the Leads list and the chat without a manual refresh.
+- [ ] A client user has no pencil, and the route answers 403.
+
+---
 
 ## Checked, nothing to do
 
-These web changes from 21 to 25 December were compared with the app and need no work here:
+These web changes from 21 to 26 December were compared with the app and need no work here:
 
 | Web change | Why |
 |---|---|
@@ -243,6 +309,7 @@ These web changes from 21 to 25 December were compared with the app and need no 
 | Videos, voice notes and documents (R15) | The app shows a file row and "Open it on the web portal.", as decided in M0 decision 8 |
 | Sending a file (R15) | Left out by M0 decision 7 |
 | Larger touch targets for buttons (R12) | The app already uses 48 |
+| "Coming soon." on connector cards that have no access yet | The integrations hub is web only |
 | Reports (R14), CSV and Excel import (F7), WhatsApp number cards (R7), Settings (R12) | Web only, by M0 |
 
 ## Wording
@@ -254,19 +321,19 @@ Take new strings from `web/messages/en/inbox.json` and `web/messages/en/common.j
 - Colours from the theme only, dark theme only, one Spectrum primary per screen, `start` and `end` instead of left and right.
 - Touch targets of 48. A screen reader label for every new control and mark.
 - Nothing about a chat or lead is written to disk or logs.
-- Tell Alex before merging the new `/m/v1` route: it touches the `whatsapp` module.
+- Tell Alex before merging the new `/m/v1` routes: one touches the `whatsapp` module.
 
 ## Stays on the web
 
-These changed on the web too, but M0 keeps them out of the app: the pipeline board, Settings, deleting a client user, resending an invite, the Team page, and deleting a lead or a chat.
+These changed on the web too, but M0 keeps them out of the app: Contacts, the full lead edit form, deleting a contact (R18), the B2B/B2C client type (R16), inviting a client user who already has an account (R17), the pipeline board, Settings, deleting a client user, resending an invite, the Team page, and deleting a lead or a chat.
 
 An invite email opens the web page, as today. Resending an invite makes the older link stop working, so an "invalid link" report from a new user may only mean they opened the older email.
 
 ## Tests
 
-- **Api:** the new route for staff, a client user, another client's chat (404) and a second call (same lead).
+- **Api:** the new chat route for staff, a client user, another client's chat (404) and a second call (same lead). The name route for staff, a client user (403) and a lead of another client (404).
 - **Unit:** `personColor` and `initials` give the same results as web for the same input; the "You:" rule; source names for every code; day grouping across midnight in the project's time zone; the activity sentence for every event kind; `foldSources`.
-- **On a real phone:** mark a new chat as a lead, filter by number, reply, open the lead. Attach before and after screenshots of the Overview, the Inbox, a chat, the Leads list and a lead.
+- **On a real phone:** sign in as a client user with two client projects and switch between them on every tab; change a lead's name; mark a new chat as a lead, filter by number, reply, open the lead. Attach before and after screenshots of the Overview, the Inbox, a chat, the Leads list and a lead.
 - `pnpm verify` and `pnpm bundle` pass in `app/`.
 
 ## Questions for Vansh
@@ -274,3 +341,4 @@ An invite email opens the web page, as today. Resending an invite makes the olde
 1. **Should staff be able to delete a lead or a chat in the app?** The web now allows both. This spec leaves them out, as M0 decided.
 2. **Should the app keep "Stage snapshot" on the Overview?** R13 describes it, but the web's Overview does not show it. This spec keeps it, because it works well on a phone.
 3. **Should the app get a pipeline view?** Not included. If yes, it needs its own spec: a list per stage with "Move to", not a drag board.
+4. **Should staff get a Contacts screen in the app?** The web's new company and person cards (R18) live there, and the app has no Contacts screen. Not included. If yes, it needs its own spec and new `/m/v1` routes; the person block in S9 is made to be reused for it.

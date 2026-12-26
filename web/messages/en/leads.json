@@ -164,6 +164,12 @@
     "edit": "Edit",
     "delete": "Delete"
   },
+  "quickName": {
+    "edit": "Edit name of {name}",
+    "label": "Lead name",
+    "save": "Save name",
+    "cancel": "Cancel"
+  },
   "edit": {
     "button": "Edit",
     "name": "Name",

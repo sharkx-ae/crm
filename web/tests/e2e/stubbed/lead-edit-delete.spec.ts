@@ -48,6 +48,20 @@ test('staff: edit from the drawer, edit from the kebab, then delete from the keb
   await expect(renamed).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Open Renamed Lead' })).toBeVisible();
 
+  // The pencil beside the name: a text box in the same place, no drawer (R18 S4).
+  await page.getByRole('button', { name: 'Edit name of Renamed Lead' }).click();
+  const box = page.getByRole('textbox', { name: 'Lead name' });
+  await expect(box).toBeFocused();
+  await box.fill('Quick Name');
+  await page.screenshot({ path: 'test-results/screens/r18-quick-name.png' });
+  await box.press('Enter');
+  await expect(page.getByRole('link', { name: 'Open Quick Name' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit name of Quick Name' }).click();
+  await box.fill('Renamed Lead');
+  await page.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByRole('link', { name: 'Open Renamed Lead' })).toBeVisible();
+
   // The row's kebab: Edit opens the drawer with the form.
   await page.getByRole('button', { name: 'Actions for Renamed Lead' }).click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
