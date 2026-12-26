@@ -72,8 +72,8 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(notificationRoutes);
   await app.register(pipelineRoutes);
   await app.register(taskRoutes);
-  await app.register(ticketRoutes);
   await app.register(mobileRoutes, { devLogin: env.MOBILE_DEV_LOGIN });
+  await app.register(ticketRoutes);
   await app.register(tourRoutes);
   return app;
 }

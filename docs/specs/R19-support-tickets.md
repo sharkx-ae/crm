@@ -150,6 +150,7 @@ After a change the ticket moves to the right tab and the counts follow. Two mana
 
 - The bell row is written with `notifyTx` in the same transaction as the change. Emails go to `email.send` after the commit, in the person's language, with a `singletonKey` that a retry cannot repeat. If the email cannot be queued, report the error; the ticket is still saved.
 - **Check the person first.** `notifyTx` with `userIds` does not check membership. Tell the person who raised it only if they are active and still in that project (R17 S4).
+- **Emails are paused (2026-12-27).** They are sent only when the api has `TICKET_EMAILS_ENABLED=true`; the default is off, and no screen shows or changes it. Bells always work. Tickets raised while it is off are not emailed later.
 - Bell and email never contain the subject or message. The email has the client project name and a link to `/p/<id>/support?ticket=<ticket id>`.
 - Bell rows are not links today, and this spec does not change that.
 - An open ticket screen refreshes on the existing `notification` change (`useEventsRefresh`). No new change kind and no change to the feed's policy. A client colleague who did not raise the ticket has no bell for it, so they see the change on their next load.

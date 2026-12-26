@@ -14,6 +14,7 @@ import {
 import { type TicketDetail, type TicketsPage, ticketDetail } from '../../contracts/tickets.ts';
 import { getPool } from '../../db/index.ts';
 import { setEmailTransport } from '../../lib/email/index.ts';
+import { getApiEnv } from '../../lib/env.ts';
 import { stopQueue } from '../../lib/queue/index.ts';
 
 // R19: who sees and marks a ticket, the audit trail, the bells and the queued emails.
@@ -33,6 +34,7 @@ const SECRET = 'zebra-quartz';
 
 beforeAll(async () => {
   await db.connect();
+  getApiEnv().TICKET_EMAILS_ENABLED = true; // paused by default; one test below covers that
   const built = await buildTestApp();
   app = built.app;
   manager = await seedUser({ role: 'manager' });
@@ -331,6 +333,19 @@ describe('marking a ticket', () => {
       kind: 'ticket_status',
       title: 'Your support ticket was updated',
     });
+  });
+
+  it('sends no email while ticket emails are paused; the bells still arrive', async () => {
+    getApiEnv().TICKET_EMAILS_ENABLED = false;
+    try {
+      const t = await raise();
+      expect((await mark(t, 'resolved')).statusCode).toBe(200);
+      const kinds = (await bells(t.ticket.id)).map((r) => r.kind);
+      expect(kinds).toEqual(expect.arrayContaining(['ticket_new', 'ticket_status']));
+      expect(await emails(t.ticket.id)).toEqual([]);
+    } finally {
+      getApiEnv().TICKET_EMAILS_ENABLED = true;
+    }
   });
 
   it('tells nobody when the person is disabled, removed or deleted; the ticket stays', async () => {

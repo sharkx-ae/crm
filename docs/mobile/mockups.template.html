@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YAN CRM mobile: design review (M1d)</title>
+<title>YAN CRM mobile: design review</title>
+<meta name="claude:search" content="Phone screen mockups of the YAN CRM app, a clickable prototype for design review. It shows the menu, pipeline, contacts, integrations, settings, reports, import and export, client projects, team, audit log, leads, inbox and tasks, with their states, roles, phone sizes and text sizes. Dark theme.">
 <style>
 /*__FONTS__*/
 /*__TOKENS__*/
@@ -115,30 +116,75 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 .f-lab{overflow-wrap:anywhere}
 .sepline{height:1px;background:var(--line);flex:none}
 .legend{display:flex;flex-wrap:wrap;gap:8px 16px}
-@media (max-width:700px){body{padding:16px}}
+.f-small{font-size:calc(14px*var(--ts));line-height:1.4}
+.two{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.lk{color:var(--link);min-height:44px;display:inline-flex;align-items:center;font-size:calc(16px*var(--ts))}
+.ib{width:44px;height:44px;display:grid;place-items:center;flex:none;border-radius:14px}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:2px 10px;border-radius:99px;border:1px solid transparent;font-size:calc(13px*var(--ts));font-weight:600;white-space:nowrap;flex:none;background:var(--raised)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.pill.mql{background:rgba(91,108,255,.2);border-color:var(--blue)}
+.pill.sql{background:rgba(160,124,248,.25);border-color:var(--violet)}.pill.sql i{background:var(--violet)}
+.pill.not_qualified,.pill.t-bad{background:none;border-color:var(--danger)}.pill.not_qualified i{background:var(--danger)}
+.pill.t-bad svg{color:var(--danger)}.pill.t-warn{background:var(--accent-soft);border-color:var(--accent)}.pill.t-warn svg{color:var(--accent)}
+.pill.t-off,.pill.u-disabled,.pill.k-open{background:none;border-color:var(--line-strong)}.pill.u-disabled i{background:var(--ink-faint)}.pill.u-invited i{background:var(--accent)}
+.ava{border-radius:50%;display:grid;place-items:center;flex:none;color:var(--void);font-family:Sora,sans-serif;font-weight:600}
+.ava.none{width:26px;height:26px;border:1.5px dashed var(--line-strong)}.ava.sq{width:40px;height:40px;border-radius:12px;background:var(--mist)}
+.card.lst{padding:0;gap:0;overflow:hidden;flex:none}.phone .card{flex:none}
+.lr{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 16px;border-top:1px solid var(--line);min-width:0}.lr:first-child{border-top:0}
+.ld{display:flex;align-items:center;gap:8px;padding:12px;border-radius:14px;background:var(--hover);min-width:0}
+.btn.slim{min-height:44px;padding:8px 14px;font-size:calc(15px*var(--ts))}.btn.ghost{border-color:transparent;background:none;color:var(--link)}
+.ft{display:flex;flex-direction:column;gap:10px;flex:none;padding:12px 16px 10px;background:var(--page);border-top:1px solid var(--line)}
+.nt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--hover)}
+.two-b{display:grid;gap:6px}.two-b .f-body+.f-lab{margin-top:8px}
+.sw{width:50px;height:30px;border-radius:99px;border:1px solid var(--line-strong);padding:3px;flex:none;display:block}.sw i{display:block;width:22px;height:22px;border-radius:50%;background:var(--ink-muted)}
+.sw.on{background:var(--accent);border-color:var(--accent)}.sw.on i{margin-inline-start:20px;background:var(--void)}
+.stp{display:flex;gap:6px}.stp i{height:4px;border-radius:4px;flex:1;background:var(--line-strong)}.stp i.on{background:var(--accent)}
+.okb{position:absolute;inset-inline-end:-10px;bottom:-10px;width:36px;height:36px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none}
+.bar{height:8px;border-radius:8px;background:var(--hover);overflow:hidden}.bar i{display:block;height:100%;border-radius:8px;background:var(--accent)}
+.hb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.hb .bar{grid-column:1/-1}.num2{font-variant-numeric:tabular-nums}
+.cols{display:flex;gap:6px;align-items:flex-end}.cols div{flex:1;display:grid;gap:4px;justify-items:center;align-content:end}.cols i{width:100%;border-radius:5px 5px 2px 2px}.cols span{font-size:12px;color:var(--ink-muted);height:18px}
+.g4,.g3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:calc(15px*var(--ts));font-weight:600}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4 .m,.g3 .m{display:block;font-weight:400;font-size:calc(12.5px*var(--ts))}
+.g3 b{font:300 calc(28px*var(--ts))/1.2 Sora,sans-serif}.g3.s b{font-size:calc(20px*var(--ts))}.phone.scale2 .g4{grid-template-columns:1fr 1fr}
+.num{width:28px;height:28px;border-radius:50%;background:var(--raised);display:grid;place-items:center;font-size:14px;flex:none}
+.tm{border:1px solid var(--line-strong);border-radius:10px;padding:9px;min-height:40px;font-variant-numeric:tabular-nums;font-size:calc(15px*var(--ts))}.tm.bad{border-color:var(--danger)}
+.seg2{display:flex;border:1px solid var(--line-strong);border-radius:14px;overflow:hidden;flex:none}.seg2 span{flex:1;min-height:44px;display:grid;place-items:center;font-size:calc(15px*var(--ts))}.seg2 .on{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--accent)}
+.code{font:13px/1.6 'JetBrains Mono',monospace;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;overflow-wrap:anywhere}
+.whl{display:flex;justify-content:center;align-items:center;gap:20px;font:300 24px Sora,sans-serif}.whl span{display:grid;place-items:center;height:42px;width:72px;color:var(--ink-faint)}.whl b{font-weight:600;color:var(--ink);background:var(--accent-soft);border-radius:12px;width:72px;height:42px;display:grid;place-items:center}
+.drop{border:1.5px dashed var(--line-strong);border-radius:20px;padding:40px 16px;display:grid;justify-items:center;gap:10px;text-align:center}
+.qr{display:grid;place-items:center;padding:8px}.brw{display:flex;align-items:center;gap:10px;margin:-8px -16px 0;padding:6px 14px;background:var(--raised)}
+.shr{display:flex;justify-content:space-around}.shr div{display:grid;justify-items:center;gap:6px}.shr i{width:56px;height:56px;border-radius:14px;background:var(--raised);display:grid;place-items:center}
+.phone.scale2 .ld .f-body,.phone.scale2 .ld .m{white-space:normal}.phone.scale2 .ld .row,.phone.scale2 .ld,.phone.scale2 .hdr,.phone.scale2 .ft .row,.phone.scale2 .card>.row:last-child{flex-wrap:wrap}.phone.scale2 .hdr .col{flex:1}
+.phone.scale2 .hdr .f-strong{overflow-wrap:anywhere}.phone.scale2 .hdr>.row{min-width:0;max-width:100%}.toast{pointer-events:none}.lk{min-width:0;max-width:100%}.lk .trunc{min-width:0}.phone.scale2 .card>.row{flex-wrap:wrap}.phone.scale2 .card>.row>.col{min-width:0}.phone.scale2 .ld>*{min-width:0;max-width:100%}
+[data-go]{cursor:pointer}.phone [data-go]:hover{filter:brightness(1.12)}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin-block:20px}.jump button,.ghostb{background:none;border:1px solid var(--line-strong);border-radius:14px;color:var(--ink);font:inherit;min-height:44px;padding:8px 14px;cursor:pointer}.jump button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:28px 20px}.gal button{all:unset;cursor:pointer;display:grid;gap:10px;justify-items:center}.gal button:focus-visible{outline:3px solid var(--focus);outline-offset:6px;border-radius:20px}.gal .z{zoom:.6;pointer-events:none}.gal button>span b{display:block;text-align:center}.gal button>span{text-align:center}.gal button>span small{font-size:14px;color:var(--ink-muted)}.gal h2{grid-column:1/-1;margin:20px 0 0}.gal .who{grid-column:1/-1;margin-top:-22px;color:var(--ink-muted)}
+@media (max-width:700px){body{padding:16px}nav.tabs{overflow-x:auto}nav.tabs button{flex:none}.stage{overflow-x:auto;flex-wrap:nowrap}.seg{flex-wrap:wrap}.gal{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 8px}.gal .z{zoom:.4}.panel{overflow-x:auto}}
 </style>
 </head>
 <body>
 <header class="top">
   <div>
-    <p class="mono muted">YAN CRM · powered by SHARKX · spec M1</p>
-    <h1>Mobile design review (M1d)</h1>
+    <p class="mono muted">Powered by SHARKX</p>
+    <h1>YAN CRM mobile: design review</h1>
   </div>
-  <p class="muted sub">Phone-native, not the web made small. Every screen at three phone sizes, with its states and at 200% text. Tokens and fonts are the real ones. <strong>All names, numbers and messages are invented sample data.</strong></p>
+  <p class="muted sub">The screens of specs M11 and M13 to M19, beside the ones already designed. Pick a screen to open it, then tap through it like the app. <strong>All names, numbers and messages are invented sample data.</strong></p>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Sections">
-  <button role="tab" aria-selected="true" data-tab="screens">Screens</button>
+  <button role="tab" aria-selected="true" data-tab="gallery">New screens</button>
+  <button role="tab" aria-selected="false" data-tab="screens">Try a screen</button>
   <button role="tab" aria-selected="false" data-tab="map">Navigation map</button>
   <button role="tab" aria-selected="false" data-tab="rules">Rules and decisions</button>
 </nav>
 
-<section id="screens">
+<section id="gallery"><div class="jump" id="jump"></div><div class="gal" id="gal"></div></section>
+
+<section id="screens" hidden>
   <div class="controls">
     <label><span class="mono muted">Screen</span><select id="selScreen"></select></label>
     <label><span class="mono muted">State</span><select id="selState"></select></label>
-    <label><span class="mono muted">Role</span><div class="seg" id="segRole"><button data-v="client" aria-pressed="true">Client</button><button data-v="staff" aria-pressed="false">Staff</button></div></label>
-    <label><span class="mono muted">Phone</span><div class="seg" id="segSize"><button data-v="all" aria-pressed="true">All three</button><button data-v="iphone" aria-pressed="false">390 × 844</button><button data-v="android" aria-pressed="false">360 × 800</button><button data-v="se" aria-pressed="false">375 × 667</button></div></label>
+    <label><span class="mono muted">Role</span><div class="seg" id="segRole"><button data-v="client" aria-pressed="true">Client</button><button data-v="staff" aria-pressed="false">Manager</button><button data-v="super" aria-pressed="false">Super admin</button></div></label>
+    <label><span class="mono muted">Phone</span><div class="seg" id="segSize"><button data-v="all" aria-pressed="false">All three</button><button data-v="iphone" aria-pressed="true">390 × 844</button><button data-v="android" aria-pressed="false">360 × 800</button><button data-v="se" aria-pressed="false">375 × 667</button></div></label>
     <label><span class="mono muted">Text size</span><div class="seg" id="segText"><button data-v="1" aria-pressed="true">100%</button><button data-v="2" aria-pressed="false">200%</button></div></label>
   </div>
   <div class="stage" id="stage"></div>
@@ -146,7 +192,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 
 <section id="map" hidden>
   <h2>Navigation map</h2>
-  <p class="muted sub">Bottom tabs for the four places people live in; everything else is pushed on a stack (swipe back on iOS, system Back on Android) or opened as a bottom sheet. Staff see a fourth tab; client users never see it. The account (More) opens from the avatar button at the top of every tab.</p>
+  <p class="muted sub">Bottom tabs for the four places people live in; everything else is pushed on a stack (swipe back on iOS, system Back on Android) or opened as a bottom sheet. Everyone has the same four tabs (R16). Everything else opens from the Menu, behind the avatar button at the top of every tab (M13).</p>
   <div class="flow" style="margin-top:16px">
     <div class="col"><h3 class="mono muted">Signed out</h3>
       <div class="node">Splash<small>lockup on Deep Void, until fonts are ready</small></div><div class="arrow">then</div>
@@ -158,7 +204,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
       <div class="node">Overview<small>up to 6 numbers, pull to refresh</small></div>
       <div class="arrow">staff: client project chip → sheet</div>
       <div class="node sheet">Choose client project<small>staff only; a client user has exactly one</small></div>
-      <h3 class="mono muted" style="margin-top:12px">Tab 4 · Tasks (staff only)</h3>
+      <h3 class="mono muted" style="margin-top:12px">Tab 4 · Tasks</h3>
       <div class="node">Tasks<small>overdue, today, later</small></div><div class="arrow">push</div>
       <div class="node push">Task detail<small>mark done</small></div>
     </div>
@@ -174,19 +220,20 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
       <div class="node sheet">Assign · Add note</div>
     </div>
     <div class="col"><h3 class="mono muted">Tab 3 · Inbox</h3>
-      <div class="node">Inbox<small>read-only chats</small></div><div class="arrow">push</div>
-      <div class="node push">Chat thread<small>read only; replies stay in WhatsApp</small></div>
+      <div class="node">Inbox<small>chats with leads</small></div><div class="arrow">push</div>
+      <div class="node push">Chat thread<small>text reply inside the 24-hour window</small></div>
       <h3 class="mono muted" style="margin-top:12px">Avatar · every tab</h3>
-      <div class="node push">More<small>account, privacy policy, version, Powered by SHARKX</small></div><div class="arrow">Sign out</div>
+      <div class="node push">Menu<small>account, client project, and the groups below</small></div><div class="arrow">Sign out</div>
       <div class="node sheet">Confirm sign out</div>
     </div>
   </div>
+  <h2>From the Menu</h2><div class="flow"><div class="col"><h3 class="mono muted">Workspace</h3><div class="node push">Pipeline<small>staff; one stage at a time</small></div><div class="node sheet">Move to<small>sheet</small></div><div class="node push">Contacts<small>staff; people and companies</small></div><div class="node push">Contact profile<small>leads, chats, notes</small></div><div class="node push">Reports<small>everyone</small></div><div class="node sheet">Export<small>CSV through the share sheet</small></div></div><div class="col"><h3 class="mono muted">Setup</h3><div class="node push">Integrations<small>clients read Connectors</small></div><div class="node push">Connect a platform<small>system browser, then account, forms, fields</small></div><div class="node push">WhatsApp numbers<small>connected on a computer</small></div><div class="node push">Import leads<small>CSV or Excel</small></div><div class="node push">Settings<small>staff; six screens</small></div></div><div class="col"><h3 class="mono muted">Agency (staff)</h3><div class="node push">Client projects<small>new, edit, delete</small></div><div class="node push">Connections<small>what needs attention</small></div><div class="node push">Support tickets<small>all projects</small></div></div><div class="col"><h3 class="mono muted">Admin (super admin)</h3><div class="node push">Team<small>managers</small></div><div class="node push">Audit log<small>read only</small></div></div></div>
   <div class="legend" style="margin-top:20px"><span class="tag">solid = screen</span><span class="tag" style="border-color:var(--link)">blue-violet = pushed on a stack</span><span class="tag" style="border-style:dashed;border-color:var(--accent)">dashed rose = bottom sheet</span></div>
 
   <h2>What replaces what from the web</h2>
   <div class="panel"><table>
     <tr><th>Web</th><th>Phone</th></tr>
-    <tr><td>Icon rail on the left</td><td>Bottom tab bar: Overview, Leads, Inbox, and Tasks for staff. Icon and a text label on every tab; the selected tab is filled</td></tr>
+    <tr><td>Icon rail on the left</td><td>Bottom tab bar: Overview, Leads, Inbox, Tasks. The rest is in the Menu. Icon and a text label on every tab; the selected tab is filled</td></tr>
     <tr><td>Leads table with Indigo header</td><td>Lead cards in a virtualised list: name, source, status, time since. No table, no sideways scroll</td></tr>
     <tr><td>Lead drawer on the right</td><td>Full-screen detail on a stack</td></tr>
     <tr><td>Filters row</td><td>Chips under the search field; “More filters” opens a bottom sheet</td></tr>
@@ -194,15 +241,20 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
     <tr><td>Dropdowns, date pickers, centred modals</td><td>Native pickers, action sheets and bottom sheets</td></tr>
     <tr><td>KPI grid</td><td>Two columns, six tiles at most, light Sora numerals</td></tr>
     <tr><td>Hover, tooltips, shortcuts, manual refresh</td><td>Nothing; pull to refresh and skeletons</td></tr>
-    <tr><td>Kanban, pipeline editor, reports, wizard, admin</td><td>Not on the phone (they stay on the web)</td></tr>
+    <tr><td>Pipeline board</td><td>One stage at a time with chips, and a “Move to” button. No dragging</td></tr>
+    <tr><td>Contacts, users and audit tables</td><td>Cards with a menu button for actions</td></tr>
+    <tr><td>Connect wizard</td><td>One screen per step; sign-in in the system browser</td></tr>
+    <tr><td>WhatsApp QR, PDF report</td><td>Stay on the web</td></tr>
   </table></div>
 </section>
 
 <section id="rules" hidden>
-  <h2>Decisions taken (change any before M3)</h2>
+  <h2>Questions for Vansh on the new screens</h2>
+  <div class="panel"><ul class="plain"><li>New packages: <strong>expo-web-browser</strong> (connecting), <strong>expo-file-system</strong> and <strong>expo-sharing</strong> (export), <strong>expo-document-picker</strong> (import). Approve or not? The screens for connecting, export and import depend on them.</li><li>Should deleting a client project or a manager be possible on the phone? If so, is typing the project name first right?</li><li>Alex reviews the platform sign-in before it is built (M16).</li></ul></div>
+  <h2>Decisions taken in M1</h2>
   <div class="panel"><table>
     <tr><th>Question</th><th>Decision</th></tr>
-    <tr><td>Tabs</td><td>Overview · Leads · Inbox · Tasks (staff only). More is a pushed screen from the avatar (the spec said four tabs at most, and a fifth More tab would break it). <strong>Vansh: confirm.</strong></td></tr>
+    <tr><td>Tabs</td><td>Overview · Leads · Inbox · Tasks. The Menu is a pushed screen from the avatar, because four tabs is the limit</td></tr>
     <tr><td>Invite and password reset</td><td>Open the existing web page in the browser. No universal links in v1</td></tr>
     <tr><td>Theme</td><td>Dark only in v1</td></tr>
     <tr><td>Mockup format</td><td>This page (HTML, real tokens)</td></tr>
@@ -223,13 +275,14 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
     <li>The app hides its content in the app switcher and keeps nothing on disk except the session token (Keychain / Keystore).</li>
   </ul></div>
   <h2>Approval</h2>
-  <div class="panel"><p><strong>M1d.5 is open.</strong> Vansh approves these mockups before M3 (leads and marking) starts. The foundation (M1) does not wait for it; nothing after M2 is built without it.</p></div>
+  <div class="panel"><p>The first set was approved on 2026-12-14. The new screens (M11, M13 to M19) were approved on 2026-12-27. The questions above are still open.</p></div>
 </section>
 
 <script>
 /*__TOKENS_JS__*/
+/*__MARKS_JS__*/
 const $=(s,r=document)=>r.querySelector(s);
-const state={screen:'leads',st:'default',role:'client',size:'all',scale:'1'};
+const state={screen:'leads',st:'default',role:'client',size:'iphone',scale:'1'};
 const SIZES={iphone:{w:390,h:844,sb:47,home:true,label:'iPhone · 390 × 844'},android:{w:360,h:800,sb:24,home:false,label:'Small Android · 360 × 800',small:true},se:{w:375,h:667,sb:20,home:false,label:'Smallest iPhone · 375 × 667',small:true}};
 
 /* ---------- icons (same paths as the app's icon set: 24 grid, 1.5 stroke) ---------- */
@@ -275,26 +328,22 @@ const btn=(l,k='',dis=false,icon='')=>`<div class="btn ${k}" ${dis?'aria-disable
 const chip=(l,on=false,ico='')=>`<span class="chip ${on?'on':''}">${ico}${l}</span>`;
 const banner=(icon,txt)=>`<div class="banner" role="alert">${ic(icon,20)}<span>${txt}</span></div>`;
 const toast=(txt,top)=>`<div class="toast" style="top:${top}px">${ic('check',20,'var(--ink)')}<span class="dot" style="background:var(--blue)"></span><span>${txt}</span></div>`;
-const hdr=()=>`<div class="hdr">${mono(28)}<div class="av" aria-label="Account">${ic('user',22)}</div></div>`;
+const hdr=()=>`<div class="hdr">${mono(28)}<div class="av" aria-label="Menu" data-go="more|default">${ic('user',22)}</div></div>`;
 const title=t=>`<div class="f-title" role="heading">${t}</div>`;
-const pushHdr=(t,right='')=>`<div class="hdr" style="margin-inline:-16px;padding:0 8px;min-height:48px"><div class="row">${ic('back',28)}<span class="f-strong" style="font-family:Sora;font-weight:600">${t}</span></div>${right}</div>`;
+const pushHdr=(t,right='')=>`<div class="hdr" style="margin-inline:-16px;padding:0 8px;min-height:48px"><div class="row" data-go="@back">${ic('back',28)}<span class="f-strong" style="font-family:Sora;font-weight:600">${t}</span></div>${right}</div>`;
 const empty=(ico,t,b,a)=>`<div class="col" style="align-items:center;text-align:center;padding:32px 8px;gap:12px">${ic(ico,32,'var(--ink-muted)')}<div class="f-sec">${t}</div><div class="m f-body">${b}</div>${a?btn(a):''}</div>`;
 const err=(b)=>`<div class="col" style="align-items:center;text-align:center;padding:32px 8px;gap:12px">${ic('alert',32,'var(--danger)')}<div class="f-sec">Something went wrong</div><div class="m f-body">${b}</div>${btn('Try again')}</div>`;
 const skRows=(n=4)=>Array.from({length:n},()=>card(`${sk('55%',18)}${sk('85%',14)}`)).join('');
 
 function tabbar(active,role){
-  const tabs=[['overview','Overview'],['leads','Leads'],['inbox','Inbox']];if(role==='staff')tabs.push(['tasks','Tasks']);
-  return `<div class="tabbar" role="tablist">${tabs.map(([k,l])=>`<div class="tb ${k===active?'on':''}" role="tab" aria-selected="${k===active}">${ic(k,24,'currentColor',k===active)}<span>${l}</span></div>`).join('')}</div>`;
+  const tabs=[['overview','Overview'],['leads','Leads'],['inbox','Inbox'],['tasks','Tasks']];
+  return `<div class="tabbar" role="tablist">${tabs.map(([k,l])=>`<div class="tb ${k===active?'on':''}" data-go="${k}|default" role="tab" aria-selected="${k===active}">${ic(k,24,'currentColor',k===active)}<span>${l}</span></div>`).join('')}</div>`;
 }
 function sheet(inner,cls=''){return `<div class="scrim"></div><div class="sheet ${cls}" role="dialog"><div class="grab"></div>${inner}</div>`}
 
 /* ---------- screens: each returns {body, tab?, over?, kb?, noScroll?} ---------- */
 const S={};
-const leadCard=(l,role,i)=>card(`<div class="row sp"><span class="f-strong trunc">${l.n}</span><span class="m trunc" style="font-size:calc(14px*var(--ts));flex:none">${l.t}</span></div>
- <div class="row" style="flex-wrap:wrap">${srcc(l.s)}${stat(l.st)}</div>
- <div class="m trunc f-body">${l.q}</div>
- ${role==='client'&&l.st==='new'?`<div class="row"><span class="dot" style="background:var(--accent)"></span><span class="f-lab" style="color:var(--accent)">Waiting for you</span></div>`:''}
- ${role==='staff'?`<div class="row"><span class="av sm">${['AK','MR','—'][i%3]}</span><span class="m f-body">${['Amira K.','Marc R.','Unassigned'][i%3]}</span></div>`:''}`);
+const leadCard=(l,role,i)=>leadCard2(l,i,false,role);
 
 S.splash={name:'Splash and app icon',states:['default'],r:()=>({body:`<div style="flex:1;display:grid;place-items:center;align-content:center;gap:48px;text-align:center"><div>${lockup(220)}</div></div><div class="m f-lab" style="text-align:center;padding-bottom:24px">Powered by SHARKX</div>`,bare:true,
  over:`<div style="position:absolute;inset-inline-end:14px;top:60px;z-index:4;display:grid;gap:6px;justify-items:center"><div style="width:60px;height:60px;border-radius:14px;background:var(--indigo);display:grid;place-items:center">${mono(30,'var(--white)')}</div><span class="f-lab m" style="font-size:10px">App icon</span></div>`})};
@@ -379,7 +428,7 @@ S.mark={name:'Mark lead sheet',states:['default','not qualified','saving','error
  ${st==='error'?`<div class="row" style="gap:8px">${ic('alert',20,'var(--danger)')}<span class="f-body">We could not save this. Check your connection and try again.</span></div>`:''}
  <div style="padding-bottom:8px">${btn(st==='saving'?'Saving':st==='not qualified'?'Confirm not qualified':'Save status','primary',st==='default'||st==='saving')}</div>`)})};
 
-S.assign={name:'Assign and notes (staff)',states:['assign','note','note with keyboard'],staffOnly:true,r:(st)=>({body:`${pushHdr('Lead')}<div class="f-title" style="font-size:calc(24px*var(--ts))">Layla Haddad</div>${card(`<div class="f-body m">Interested in a two-bedroom</div>`)}`,
+S.assign={name:'Assign and notes',states:['assign','note','note with keyboard'],only:'staff',r:(st)=>({body:`${pushHdr('Lead')}<div class="f-title" style="font-size:calc(24px*var(--ts))">Layla Haddad</div>${card(`<div class="f-body m">Interested in a two-bedroom</div>`)}`,
  over:st==='assign'?sheet(`<div class="f-sec">Assign to</div>${[['AK','Amira K.',true],['MR','Marc R.',false],['SH','Sara H.',false]].map(([i,n,on])=>`<div class="opt ${on?'on':''}" style="min-height:56px"><span class="av sm">${i}</span><span class="f-body" style="flex:1">${n}</span>${on?ic('check',22,'var(--accent)'):''}</div>`).join('')}<div style="padding-bottom:8px">${btn('Save','primary')}</div>`)
  :sheet(`<div class="f-sec">Add a note</div><div class="field focus" style="min-height:96px;align-items:flex-start"><span class="f-body">Asked to be called after 6 pm. Prefers WhatsApp.</span></div><div style="padding-bottom:8px">${btn('Save note','primary')}</div>${st==='note with keyboard'?'':''}`),kb:st==='note with keyboard'})};
 
@@ -391,11 +440,11 @@ S.inbox={name:'Inbox',states:['default','loading','empty','error','offline'],r:(
  else c=`<div class="col" style="gap:0">${chats.map(([n,m,t,u])=>`<div class="row" style="min-height:72px;border-bottom:1px solid var(--line)"><span class="av sm" style="width:48px;height:48px">${n.split(' ').map(x=>x[0]).join('')}</span><div class="col" style="gap:0;flex:1;min-width:0"><div class="row sp"><span class="f-strong trunc">${n}</span><span class="m trunc" style="font-size:calc(14px*var(--ts));flex:none">${t}</span></div><div class="row"><span class="m f-body trunc" style="flex:1">${m}</span>${u?'<span class="unread"></span>':''}</div></div></div>`).join('')}</div>`;
  return {tab:'inbox',top:st==='offline'?banner('offline','You are offline. You can read what is on screen; actions are paused until you reconnect.'):'',body:`${hdr()}${title('Inbox')}${c}`}}};
 
-S.chat={name:'Chat thread (read only)',states:['default','loading','error','offline'],r:(st)=>({
+S.chat={name:'Chat thread',states:['default','loading','error','offline'],r:(st)=>({
  body:`${pushHdr('Layla Haddad')}${st==='loading'?`${sk('60%',44)}${sk('45%',44)}${sk('70%',44)}`:st==='error'?err('We could not load this chat. Try again in a moment.'):`<div class="col" style="gap:10px"><div class="f-lab m" style="text-align:center">Today</div><div class="bub in">Hello, I saw your ad. Is the two-bedroom still available?</div><div class="bub out">Yes, it is. Would you like to book a viewing?</div><div class="bub in">Can you send the floor plan?</div></div>`}`,
- foot:`<div class="row" style="padding:12px 16px;border-top:1px solid var(--line);background:var(--panel);flex:none">${ic('info',20,'var(--ink-muted)')}<span class="m f-body">Read only. Reply from WhatsApp.</span></div>`,top:st==='offline'?banner('offline','You are offline. You can read what is on screen; actions are paused until you reconnect.'):''})};
+ foot:`<div class="row" style="padding:12px 16px;border-top:1px solid var(--line);background:var(--panel);flex:none"><div class="field" style="flex:1"><span class="ph">Write a reply</span></div><div class="btn primary" style="padding:12px" aria-label="Send">${ic('send',22,'var(--on-accent)')}</div></div>`,top:st==='offline'?banner('offline','You are offline. You can read what is on screen; actions are paused until you reconnect.'):''})};
 
-S.tasks={name:'Tasks (staff)',states:['default','loading','empty','error','offline'],staffOnly:true,r:(st)=>{
+S.tasks={name:'Tasks',states:['default','loading','empty','error','offline'],r:(st)=>{
  const t=(n,l,d,done,od)=>`<div class="row" style="min-height:64px;border-bottom:1px solid var(--line)"><span style="width:28px;height:28px;border-radius:50%;border:1.5px solid ${done?'var(--accent)':'var(--line-strong)'};display:grid;place-items:center;flex:none;background:${done?'var(--accent-soft)':'none'}">${done?ic('check',18,'var(--accent)'):''}</span><div class="col" style="gap:0;flex:1;min-width:0"><span class="f-strong trunc">${n}</span><span class="m f-body trunc">${l}</span></div><span class="f-lab ${od?'':'m'}" style="${od?'color:var(--ink)':''};flex:none">${od?`<span class="dot" style="background:var(--danger);margin-inline-end:6px"></span>`:''}${d}</span></div>`;
  let c;
  if(st==='loading')c=skRows(4);else if(st==='empty')c=empty('tasks','No tasks yet','Tasks you are assigned appear here.','');
@@ -403,38 +452,51 @@ S.tasks={name:'Tasks (staff)',states:['default','loading','empty','error','offli
  else c=`<div class="f-lab m">Overdue</div>${t('Call back Layla Haddad','Asked for a call after 6 pm','Yesterday',false,true)}<div class="f-lab m" style="margin-top:8px">Today</div>${t('Send brochure to Priya Nair','Website lead','17:00',false)}${t('Confirm Thursday viewing','Daniel Moreau','Done',true)}<div class="f-lab m" style="margin-top:8px">Later</div>${t('Follow up with Tomas Silva','Budget confirmed','Fri',false)}`;
  return {tab:'tasks',top:st==='offline'?banner('offline','You are offline. You can read what is on screen; actions are paused until you reconnect.'):'',body:`${hdr()}${title('Tasks')}${c}`}}};
 
-S.task={name:'Task detail (staff)',states:['default','done'],staffOnly:true,r:(st)=>({body:`${pushHdr('Task')}<div class="f-title" style="font-size:calc(24px*var(--ts))">Call back Layla Haddad</div>
+S.task={name:'Task detail',states:['default','done'],r:(st)=>({body:`${pushHdr('Task')}<div class="f-title" style="font-size:calc(24px*var(--ts))">Call back Layla Haddad</div>
  ${card(`<div class="f-lab m">Due</div><div class="row"><span class="dot" style="background:var(--danger)"></span><span class="f-body">Yesterday, 18:00 · overdue</span></div><div class="sepline"></div><div class="f-lab m">Lead</div><div class="row sp" style="min-height:48px"><span class="f-body trunc">Layla Haddad · Meta</span>${ic('fwd',20)}</div><div class="sepline"></div><div class="f-lab m">Note</div><div class="f-body">Asked for a call after 6 pm.</div>`)}`,
  foot:`<div style="padding:12px 16px 4px;background:var(--page);border-top:1px solid var(--line)">${btn(st==='done'?'Done. Reopen':'Mark as done',st==='done'?'':'primary')}</div>`,over:st==='done'?toast('Task marked as done.',60):''})};
 
-S.more={name:'More (account)',states:['default','sign out confirm'],r:(st,role)=>({body:`${pushHdr('Account')}
- ${card(`<div class="f-lab m">Signed in as</div><div class="f-body">amira@example.com</div><div class="sepline"></div><div class="f-lab m">Role</div><div class="f-body">${role==='client'?'Client':'Manager'}</div>`)}
- <div class="row sp" style="min-height:56px;border-bottom:1px solid var(--line)"><span class="f-body">Privacy policy</span>${ic('out',20,'var(--ink-muted)')}</div>
- <div style="flex:1"></div><div class="m f-lab" style="text-align:center">Version 1.0.0</div><div class="m f-lab" style="text-align:center">Powered by SHARKX</div>`,
- foot:`<div style="padding:12px 16px 4px">${btn('Sign out','danger')}</div>`,
- over:st==='sign out confirm'?sheet(`<div class="f-sec">Sign out of YAN CRM?</div><div class="f-body m">You will need your email, password and a new code to sign in again.</div>${btn('Sign out','danger')}<div style="padding-bottom:8px">${btn('Stay signed in')}</div>`):''})};
 
+/*__SCREENS__*/
 /* ---------- rendering ---------- */
 function phone(size,scr,st,role){
-  const z=SIZES[size];const o=scr.r(st,role);
-  const sbHtml=`<div class="sb ${z.small?'small':''}" style="--sb:${z.sb}px"><span>9:41</span><span class="r">${ic('offline',z.small?14:16,'var(--ink)')}<svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true"><rect x=".5" y=".5" width="20" height="11" rx="3" fill="none" stroke="var(--ink)"/><rect x="2" y="2" width="14" height="8" rx="1.5" fill="var(--ink)"/></svg></span></div>`;
+  const z=SIZES[size];const full=role;role=role==='super'?'staff':role;const o=scr.r(st,role,full);
+  const sbHtml=`<div class="sb ${z.small?'small':''}" style="--sb:${z.sb}px"><span>9:41</span><span class="r">${ic(st==='offline'?'offline':'wifi',z.small?14:16,'var(--ink)')}<svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true"><rect x=".5" y=".5" width="20" height="11" rx="3" fill="none" stroke="var(--ink)"/><rect x="2" y="2" width="14" height="8" rx="1.5" fill="var(--ink)"/></svg></span></div>`;
   const kb=o.kb?`<div class="kb f-lab">System keyboard</div>`:'';
   return `<div class="phone ${state.scale==='2'?'scale2':''} ${o.kb?'kbup':''}" style="--w:${z.w}px;--h:${z.h}px" role="img" aria-label="${scr.name}, ${st}, ${z.label}">${sbHtml}${o.bare?`<div class="scr" style="justify-content:center;align-items:stretch;padding:0 16px">${o.body}</div>`:`<div class="scr">${o.top||''}${o.body}</div>`}${o.foot||''}${o.tab?tabbar(o.tab,role):''}${kb}${z.home?'<div class="home"><i></i></div>':''}${o.over||''}</div>`;
 }
+const GROUPS=[['M13','Menu','Everyone, with different rows per role'],['M14','Pipeline','Staff'],['M15','Contacts','Staff'],['M16','Integrations','Everyone; the all-projects list is staff only'],['M17','Settings','Staff'],['M18','Reports, export, import','Everyone'],['M19','Client projects, team, audit log','Staff; team and audit log are super admin only'],['M11','Support tickets','Everyone']];
+const ROLE={client:'Client user',staff:'Manager',super:'Super admin'};
+const allowed=(scr,role)=>!scr.only||role==='super'||(scr.only==='staff'&&role==='staff');
 function render(){
   const scr=S[state.screen];
-  if(scr.staffOnly&&state.role==='client'){$('#stage').innerHTML=`<div class="panel notes"><h3>Staff only</h3><p class="muted">${scr.name} exists only for staff. Switch Role to Staff to see it.</p></div>`;return}
+  if(!allowed(scr,state.role)){$('#stage').innerHTML=`<div class="panel notes"><h3>Not in this role's menu</h3><p class="muted">${scr.name} is for ${scr.only==='super'?'the super admin only':'staff only'}. Change Role to see it.</p></div>`;return}
   const sizes=state.size==='all'?['iphone','android','se']:[state.size];
   $('#stage').innerHTML=sizes.map(k=>`<figure class="fig">${phone(k,scr,state.st,state.role)}<figcaption class="mono">${SIZES[k].label}</figcaption></figure>`).join('')+
-   `<div class="notes"><h3>${scr.name} · ${state.st}</h3><p class="muted">${state.role==='client'?'Client':'Staff'} view, text at ${state.scale==='2'?'200%':'100%'}. Content scrolls inside the phone, the tab bar and the primary action stay put.</p></div>`;
+   `<div class="notes"><h3>${scr.name} · ${state.st}</h3><p class="muted">${scr.spec?`Spec ${scr.spec}. `:''}Tap rows, buttons and tabs in the phone to move around. Content scrolls inside the phone.</p><button class="ghostb" id="goBack">Back to all new screens</button></div>`;$('#goBack').onclick=()=>tab('gallery');
 }
 function fillStates(){const scr=S[state.screen];$('#selState').innerHTML=scr.states.map(s=>`<option>${s}</option>`).join('');if(!scr.states.includes(state.st))state.st=scr.states[0];$('#selState').value=state.st}
-$('#selScreen').innerHTML=Object.entries(S).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');$('#selScreen').value=state.screen;fillStates();
+const opts=f=>Object.entries(S).filter(([,v])=>f(v)).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+$('#selScreen').innerHTML=GROUPS.map(([sp,n])=>`<optgroup label="${sp} ${n}">${opts(v=>v.spec===sp)}</optgroup>`).join('')+`<optgroup label="Designed before">${opts(v=>!v.spec)}</optgroup>`;$('#selScreen').value=state.screen;fillStates();
 $('#selScreen').onchange=e=>{state.screen=e.target.value;state.st=S[state.screen].states[0];fillStates();render()};
 $('#selState').onchange=e=>{state.st=e.target.value;render()};
 for(const [id,key] of [['segRole','role'],['segSize','size'],['segText','scale']]){$('#'+id).onclick=e=>{const b=e.target.closest('button');if(!b)return;state[key]=b.dataset.v;[...$('#'+id).children].forEach(x=>x.setAttribute('aria-pressed',x===b));render()}}
-document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));for(const id of ['screens','map','rules'])$('#'+id).hidden=id!==b.dataset.tab});
-render();
+const hist=[];
+function tab(id){document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===id));for(const k of ['gallery','screens','map','rules'])$('#'+k).hidden=k!==id}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+const press=(id,v)=>[...$('#'+id).children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v));
+function open(scr,st,role){state.screen=scr;state.st=st;if(role){state.role=role;press('segRole',role)}$('#selScreen').value=scr;fillStates();render()}
+function follow(e){const el=e.target.closest('[data-go]');if(!el||!$('#stage').contains(el))return;e.preventDefault();const g=el.dataset.go;
+  if(g==='@back'){const p=hist.pop()||['leads','default'];return open(...p)}
+  const [scr,st]=g.split('|');if(!S[scr]||!allowed(S[scr],state.role))return;hist.push([state.screen,state.st]);open(scr,st)}
+$('#stage').addEventListener('click',e=>{if(e.target.classList.contains('scrim'))return open(state.screen,S[state.screen].states[0]);follow(e)});
+$('#stage').addEventListener('keydown',e=>{if(e.key==='Enter')follow(e)});
+const items=[];
+function gallery(sp){items.length=0;$('#gal').innerHTML=GROUPS.filter(g=>!sp||g[0]===sp).map(([k,n,who])=>`<h2>${n} <span class="muted" style="font-weight:400">${k}</span></h2><p class="who">${who}</p>`+Object.entries(S).filter(([,v])=>v.spec===k).flatMap(([id,v])=>(v.show||[[v.states[0]]]).map(([st,r])=>{const role=r||'staff';items.push([id,st,role]);return `<button data-i="${items.length-1}"><div class="z">${phone('iphone',v,st,role)}</div><span><b>${v.name}</b><small>${st==='default'?(k==='M13'?ROLE[role]:'Main view'):st[0].toUpperCase()+st.slice(1)}</small></span></button>`})).join('')).join('');
+  $('#jump').innerHTML=[['','All'],...GROUPS].map(([k,n])=>`<button data-k="${k}" aria-pressed="${k===(sp||'')}">${n}</button>`).join('')}
+$('#jump').onclick=e=>{const b=e.target.closest('button');if(b)gallery(b.dataset.k)};
+$('#gal').onclick=e=>{const b=e.target.closest('button');if(!b)return;hist.length=0;const [a,b2,c]=items[b.dataset.i];tab('screens');open(a,b2,c);scrollTo(0,0)};
+gallery('');render();
 </script>
 </body>
 </html>
