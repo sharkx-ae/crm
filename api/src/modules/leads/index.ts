@@ -2,7 +2,7 @@
 // Website calls ingestLeadTx so the hub's last_data_at commits with the lead, then runs afterCommit.
 // The CSV job calls ingestLeadTx and skips afterCommit, so a file does not write one bell row per lead.
 export { assertCan, withProject } from './access.ts';
-export { assignLead, assignLeadTx, peekNextManager } from './assign.ts';
+export { assignLead, assignLeadTx } from './assign.ts';
 export { deleteLead } from './delete.ts';
 export { getLead } from './detail.ts';
 export { effectiveSourceOf, leadEffectiveSource } from './effective-source.ts';

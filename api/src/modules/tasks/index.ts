@@ -2,7 +2,6 @@
 export { processReminder, scheduleReminder } from './reminder.ts';
 export { taskRoutes } from './routes.ts';
 export {
-  assigneeChoices,
   completeTask,
   createTaskTx,
   leadTasks,
