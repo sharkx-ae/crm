@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "371713792298",
+    "project_id": "sharkx-crm",
+    "storage_bucket": "sharkx-crm.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:371713792298:android:4f70d0c8253453bad92653",
+        "android_client_info": {
+          "package_name": "ae.sharkx.yancrm"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "371713792298-37dgn5n58bhp421aiohe5q0njb86g2tu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHfBcWG_EQoBcp0gjlwtPLJ5AJ7nkMCcY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "371713792298-37dgn5n58bhp421aiohe5q0njb86g2tu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
