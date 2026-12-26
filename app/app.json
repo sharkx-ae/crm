@@ -44,11 +44,18 @@
     },
     "android": {
       "package": "ae.sharkx.yancrm",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#292B6F"
       },
       "allowBackup": false
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4df450bf-cf95-4998-8d02-1f72fee89b1f"
+      }
+    },
+    "owner": "tech.sharkx"
   }
 }

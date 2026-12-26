@@ -23,7 +23,7 @@ Three independent projects, each with its own `package.json`, lockfile and `node
 - **web** (`cd web`): `pnpm dev` (:3000) · `pnpm build` · `pnpm start` · e2e: `pnpm build && pnpm test:e2e` (starts api + web)
 - **app** (`cd app`): `pnpm start` (Expo dev server; copy `.env.example` to `.env.local` first) · `pnpm bundle` (Metro export for iOS and Android, run before a PR) · `pnpm sync:brand` (theme and logo files are generated from the brand skill) · `npx expo-doctor`. Its extra checks (logical styles, hard-coded strings, no colour literals outside `src/theme`) run inside `pnpm lint`.
 - In any app: `pnpm test` (Vitest; api needs the Docker Postgres) · `pnpm typecheck` · `pnpm lint` (Biome; web adds the logical-CSS check) · `pnpm format` · `pnpm check`
-- Gate before every push (repo root): `node scripts/verify.mjs` (`--all` = every app). It runs `pnpm verify` (typecheck + lint + test) in the apps you changed and the contracts sync check; CI repeats it on every push to `master`.
+- Gate before every push (repo root): `node scripts/verify.mjs`. It runs `pnpm verify` (typecheck + lint + test) only in the apps your **commits** change (web only → web; api only → api; `api/src/contracts` → every app; docs → none; uncommitted files don't count) and the contracts sync check. `--plan` shows what would run, `--to master` compares with `master` (before bringing `app-changes` in), `--all` = every app; CI repeats it on every push to `master`.
 
 ## Layers and ownership
 
