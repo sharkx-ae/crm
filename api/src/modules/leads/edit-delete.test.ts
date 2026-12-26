@@ -161,6 +161,48 @@ describe('editing a lead', () => {
     expect((await contactOf(id))?.phone_e164).toMatch(/^\+9715/);
   });
 
+  it('services, product and the appointment start empty, are saved on the lead only, and can be cleared (R18)', async () => {
+    const { id, contactId } = await newLead();
+    const other = await db.query<{ id: string }>(
+      "insert into leads (project_id, contact_id, source) values ($1, $2, 'website') returning id",
+      [project.lum, contactId],
+    );
+    const empty = { services: null, product: null, appointmentAt: null };
+    const one = async (leadId: string, token = managerToken) =>
+      (
+        await app.inject({
+          url: `/leads/${leadId}?projectId=${project.lum}`,
+          headers: asSession(token),
+        })
+      ).json().lead;
+    expect(await one(id)).toMatchObject(empty);
+
+    // 09:30 on the client's own clock (Dubai, UTC+4).
+    const body = { services: ' Botox, filler ', product: 'Gold', appointment: '2026-12-01T09:30' };
+    const res = await edit(id, body);
+    expect(res.statusCode, res.body).toBe(200);
+    const saved = {
+      services: 'Botox, filler',
+      product: 'Gold',
+      appointmentAt: '2026-12-01T05:30:00.000Z',
+    };
+    expect(res.json().lead).toMatchObject({ ...saved, name: 'Edit Test' });
+    expect(await one(other.rows[0]?.id as string)).toMatchObject(empty);
+    expect((await events(id))[0]?.data).toEqual({ fields: ['services', 'product', 'appointment'] });
+    expect(JSON.stringify(await audits(id, 'lead.updated'))).not.toContain('Botox');
+    expect((await edit(id, body)).json().changed).toBe(false);
+
+    // A client user's row does not carry them.
+    const seen = await one(id, clientToken);
+    for (const key of Object.keys(empty)) expect(seen).not.toHaveProperty(key);
+
+    const cleared = await edit(id, { services: '', product: null, appointment: null });
+    expect(cleared.json().lead).toMatchObject(empty);
+    for (const bad of ['2026-02-30T09:30', '2026-13-01T09:30', '2026-12-01']) {
+      expect((await edit(id, { appointment: bad })).statusCode, bad).toBe(422);
+    }
+  });
+
   it('every lead of the contact shows the new name', async () => {
     const first = await newLead();
     const second = await db.query<{ id: string }>(
@@ -218,12 +260,13 @@ describe('what an edit refuses', () => {
     expect((await edit(id, { email: null })).statusCode).toBe(200);
     const res = await edit(id, { phone: '' });
     expect(res.statusCode).toBe(422);
-    expect(res.json().error.details.issues).toEqual([
-      { path: 'phone', code: 'contact_needs_key' },
-    ]);
+    expect(res.json().error.details.issues).toEqual([{ path: 'phone', code: 'contact_needs_key' }]);
     expect((await contactOf(id))?.phone_e164).toBe('+971501110003');
     // a contact that already had neither may still have its name edited
-    await db.query('update contacts set phone_e164 = null, email = null where id = (select contact_id from leads where id = $1)', [id]);
+    await db.query(
+      'update contacts set phone_e164 = null, email = null where id = (select contact_id from leads where id = $1)',
+      [id],
+    );
     expect((await edit(id, { name: 'Name Only' })).statusCode).toBe(200);
   });
 

@@ -183,6 +183,8 @@ describe('B2B: one contact per company domain', () => {
       const p = await profile(key);
       expect(p.contact.id).toBe(ids[key]);
       expect(p.leads).toHaveLength(3);
+      // Each lead says whose it is (R18).
+      expect(p.leads.map((l) => l.contactId).sort()).toEqual([ids.Omar, ids.Sara, ids.Sara].sort());
       expect(p.company?.domain).toBe('abc.com');
       expect(p.company?.people.map((x) => [x.id, x.leadCount])).toEqual([
         [ids.Omar, 1],

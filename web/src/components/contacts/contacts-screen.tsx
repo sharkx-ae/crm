@@ -18,6 +18,10 @@ import { ContactsTable } from './contacts-table.tsx';
 
 const ContactDrawer = dynamic(() => import('./contact-drawer.tsx').then((m) => m.ContactDrawer));
 
+const DeleteContactModal = dynamic(() =>
+  import('./delete-contact-modal.tsx').then((m) => m.DeleteContactModal),
+);
+
 const SEARCH_DELAY_MS = 300;
 
 function ContactsToolbar({
@@ -101,6 +105,8 @@ export function ContactsScreen({
   const pathname = usePathname();
   const { toast } = useToast();
   const [pending, start] = useTransition();
+  // The person whose row asked to be deleted (the open profile asks for itself).
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
 
   const go = (change: Partial<ContactFilters> & { contact?: string | null }) =>
     start(() =>
@@ -145,6 +151,7 @@ export function ContactsScreen({
             hrefFor={(id) => `${pathname}${contactsSearch(filters, { contact: id }, contactId)}`}
             sort={{ sort: filters.sort, dir: filters.dir }}
             onSort={(s) => go({ sort: s.sort, dir: s.dir })}
+            onDelete={setDeleting}
           />
         )}
         {data.rows.length > 0 ? (
@@ -158,6 +165,19 @@ export function ContactsScreen({
           />
         ) : null}
       </Card>
+      {deleting ? (
+        <DeleteContactModal
+          open
+          name={deleting.name}
+          contactId={deleting.id}
+          projectId={projectId}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null);
+            start(() => router.refresh());
+          }}
+        />
+      ) : null}
       {profile ? (
         <ContactDrawer
           key={profile.contact.id}

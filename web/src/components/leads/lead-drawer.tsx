@@ -219,6 +219,19 @@ export function LeadDrawer({
               {lead.campaign ? <UserText>{lead.campaign}</UserText> : '—'}
             </Row>
           )}
+          {detail.view === 'staff' && !isEditing ? (
+            <>
+              <Row label={t('drawer.field.services')}>
+                {detail.lead.services ? <UserText>{detail.lead.services}</UserText> : '—'}
+              </Row>
+              <Row label={t('drawer.field.product')}>
+                {detail.lead.product ? <UserText>{detail.lead.product}</UserText> : '—'}
+              </Row>
+              <Row label={t('drawer.field.appointment')}>
+                {format.dateTime(detail.lead.appointmentAt)}
+              </Row>
+            </>
+          ) : null}
           {detail.view === 'staff' ? (
             <Row label={t('drawer.field.whatsapp')}>
               <Chip tone={WHATSAPP_TONE[detail.whatsappState]}>

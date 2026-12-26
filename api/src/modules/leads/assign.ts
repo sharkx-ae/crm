@@ -8,7 +8,7 @@ import { actorOf } from '../auth/index.ts';
 import { assertCan, withProject } from './access.ts';
 import { findLeadRecord } from './detail.ts';
 import { defaultOwner, projectOwners } from './owners.ts';
-import { projectLead } from './projection.ts';
+import { toClientLead } from './projection.ts';
 import { leadEvents, leads } from './schema.ts';
 
 // Assigning a lead to one of the client's own users (R16), by a rule or by hand.
@@ -111,8 +111,8 @@ export async function assignLead(
     }
 
     const record = await findLeadRecord(tx, projectId, id);
-    const one = record && projectLead(session, record);
-    if (!one) throw new AppError('NOT_FOUND');
-    return { lead: one.lead };
+    if (!record) throw new AppError('NOT_FOUND');
+    // One response shape for staff and client users: the strict client row, without the staff-only fields (R18).
+    return { lead: toClientLead(record) };
   });
 }

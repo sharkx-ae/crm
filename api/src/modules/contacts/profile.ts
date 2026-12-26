@@ -46,7 +46,7 @@ export async function getContactProfile(
     const ids = people ? people.rows.map((p) => p.id) : [id];
 
     const records = await tx
-      .select(leadRowColumns)
+      .select({ ...leadRowColumns, contactId: leads.contactId })
       .from(leads)
       .innerJoin(contacts, leadContactJoin)
       .leftJoin(users, leadOwnerJoin)
@@ -57,7 +57,7 @@ export async function getContactProfile(
       .limit(200);
     if (records.length === 0) throw new AppError('NOT_FOUND');
 
-    const shown = records.map(toStaffLead);
+    const shown = records.map((r) => ({ ...toStaffLead(r), contactId: r.contactId }));
     return {
       contact: {
         id: contact.id,

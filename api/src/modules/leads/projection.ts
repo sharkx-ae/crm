@@ -33,6 +33,9 @@ export type LeadRow = Pick<
   | 'ownerId'
   | 'stageId'
   | 'isTest'
+  | 'services'
+  | 'product'
+  | 'appointmentAt'
 > & {
   name: string | null;
   phoneE164: string | null;
@@ -52,6 +55,9 @@ export const leadRowColumns = {
   ownerId: leads.ownerId,
   stageId: leads.stageId,
   isTest: leads.isTest,
+  services: leads.services,
+  product: leads.product,
+  appointmentAt: leads.appointmentAt,
   name: contacts.name,
   phoneE164: contacts.phoneE164,
   email: contacts.email,
@@ -161,9 +167,14 @@ export function toWaitingLead(row: LeadRow): WaitingLeadRow {
   return lead;
 }
 
-/** The same fields for staff. */
+/** The same fields for staff, plus services, product and the appointment (R18). */
 export function toStaffLead(row: LeadRow): StaffLeadRow {
-  return toClientLead(row);
+  return {
+    ...toClientLead(row),
+    services: row.services,
+    product: row.product,
+    appointmentAt: row.appointmentAt?.toISOString() ?? null,
+  };
 }
 
 type PageBase = Omit<LeadsPage, 'view' | 'rows' | 'owners'>;
