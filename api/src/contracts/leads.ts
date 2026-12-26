@@ -10,7 +10,7 @@ import {
   sortDir,
   source,
 } from './common.ts';
-import { assigneeChoice, task } from './tasks.ts';
+import { assigneeChoice, localDue, task } from './tasks.ts';
 
 // F4a/F4b shapes (web plan §3.4, §4.1, §4.4). Responses carry a `view` so a client-role
 // shape is always the strict allowlist and a new endpoint cannot forget the projection.
@@ -72,7 +72,14 @@ const clientLeadShape = {
 export const waitingLeadRow = z.object(leadShape).strict();
 export const clientLeadRow = z.object(clientLeadShape).strict();
 export const clientLeadKeys = Object.keys(clientLeadShape) as (keyof typeof clientLeadShape)[];
-export const staffLeadRow = z.object(clientLeadShape);
+/** Staff also see what R18 added: services, product and the appointment (UTC), empty until someone fills them in. The
+ * defaults keep a new web working for the minute an older api still answers. */
+export const staffLeadRow = z.object({
+  ...clientLeadShape,
+  services: z.string().nullable().default(null),
+  product: z.string().nullable().default(null),
+  appointmentAt: iso.nullable().default(null),
+});
 
 const counts = z.object({
   all: z.number().int().nonnegative(),
@@ -149,8 +156,13 @@ export const assignLeadRequest = z.object({ projectId: z.uuid(), ownerId: z.uuid
 export const assignLeadResponse = z.object({ lead: clientLeadRow });
 
 // PATCH /leads/:id (staff only, L7). name, phone and email are the CONTACT's (they change on every lead of that
-// person); campaign is the lead's. null or an empty string clears name, email and campaign. At least one field.
+// person); the rest is the lead's. null or an empty string clears a field. At least one field.
+// `appointment` is a wall-clock time in the CLIENT's time zone, like a task's `due`; null clears it (R18).
 const editable = (max: number) => z.string().trim().max(max).nullable().optional();
+const appointment = localDue.refine((v) => {
+  const at = new Date(`${v}Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(v);
+});
 export const updateLeadRequest = z
   .object({
     projectId: z.uuid(),
@@ -158,10 +170,16 @@ export const updateLeadRequest = z
     phone: editable(40),
     email: editable(254),
     campaign: editable(200),
+    services: editable(500),
+    product: editable(200),
+    appointment: appointment.nullable().optional(),
   })
-  .refine((b) => [b.name, b.phone, b.email, b.campaign].some((v) => v !== undefined), {
-    path: ['name'],
-  });
+  .refine(
+    ({ projectId: _projectId, ...fields }) => Object.values(fields).some((v) => v !== undefined),
+    {
+      path: ['name'],
+    },
+  );
 // `changed` is false when every value already matched what was stored (nothing was written but an audit row).
 export const updateLeadResponse = z.object({ lead: staffLeadRow, changed: z.boolean() });
 
