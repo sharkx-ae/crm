@@ -29,6 +29,30 @@ M12 is the splash screen; it exists on `app-changes` only.
 1. Merge `origin/master` into `app-changes` and finish M10 S7 and S8 (owners and tasks for clients, several client projects).
 2. Run `node scripts/sync-contracts.mjs`. Every request and response shape in M14 to M19 already exists in `api/src/contracts`, except the one addition named in M16 S2.
 
+## The mockups
+
+Build M11 and M13 to M19 to look like the mockups: `docs/mobile/mockups.html` on `app-changes` (open it in a browser; tap a screen to move through it). Its source is `mockups.screens.js`; rebuild with `node docs/mobile/build-mockups.mjs`.
+
+- **The mockup decides the look:** layout, order, spacing, cards, sheets, pills, icons and where the primary button sits.
+- **The spec decides the rest:** what it does, who may do it, limits, and the words (from the web's strings). Names and numbers in the mockup are invented.
+- If the two disagree on anything else, ask Vansh. Do not choose silently.
+- When a layout changes, change the mockup in the same push.
+
+**Where the spec wins today:**
+
+| Spec | Mockup | Build |
+|---|---|---|
+| M18 S1 | "More charts" and "Breakdown" are separate views, to fit one phone | One scrolling screen, in the spec's order |
+| M17 S3 | The log has no "Retrying" chip and no attempts | Both |
+| M16 S1 | CSV import says "Not connected" | The same status as the web |
+| M11 S2 | Support is a row in the Menu | As drawn; it replaces M11's button |
+
+**In the specs but not drawn:** the Google customer ID step (M16 S3), "Setup not finished" with Continue (M16 S3), "Move to" on the lead screen (M14 S3), Export on Leads (M18 S2), "Show as table" (M18 S1), and tablets (M9). Follow the nearest drawn screen.
+
+**Done when**
+- [ ] Vansh has approved the mockups of a spec before its screens are built.
+- [ ] Each built screen is compared with its mockup at 390 and 360 wide, and at 200% text.
+
 ## S1 · The menu
 
 The tab bar stays as it is: Overview, Leads, Inbox, Tasks (M0d: four at most). The account button in `tab-header.tsx` opens the existing screen `more.tsx`, which becomes the **Menu**.
