@@ -24,6 +24,7 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 - Change 2026-12-25 (additive, F1c/F2b/F10a; tell Alex before pushing): `auth.ts` `userSummary` gains `inviteExpiresAt` (ISO or null: when the open invite link stops working; null unless the person is `invited` with an open link). Routes: `POST /users/:id/invite` (resend: a fresh 72 h link, the old one stops; `user.manage` for a manager, `clientuser.manage` for a client user; 409 when active or disabled; audits `user.invited` with `reissued: true`) and `DELETE /projects/:projectId/client-users/:id` (`clientuser.manage` on the project; 404 for a person of another client; audits `user.deleted` with `{ role, status }`). No migration, no new audit action.
 - Change 2026-12-25 (additive, R17; tell Alex before pushing): `auth.ts` `userSummary` gains `otherProjects` (how many other client projects a client user is in; filled by `GET /users?kind=client`, default 0); `setUserStatusRequest` gains optional `projectId` (where the audit row is filed; 404 when the person is not in it). `projects.ts` `createProjectResponse` gains optional `firstUserStatus` (`active`: an existing client user joined; `invited`: an invite was sent). `POST /users/invite` with a client user's email from another project adds them instead of 409. `knownAuditActions` += `user.removed_from_project`; `user.invited` meta may carry `existing: true`. `emailTemplate` += `project_access`. A client session's `projectIds` can hold several ids, the first one joined first.
 - Change 2026-12-26 (additive, R18; tell Alex before pushing): `leads.ts` `staffLeadRow` gains `services`, `product` (text or null) and `appointmentAt` (ISO or null), all default null; the client row does not carry them. `updateLeadRequest` accepts `services`, `product` and `appointment` (wall-clock in the client's time zone, null clears). `contacts.ts` `contactProfile.leads` rows gain `contactId`. Migration 0029.
+- Change 2026-12-26 (additive, R19; tell Alex before pushing): new `tickets.ts` (`ticketStatus`, `ticketRow`, `ticketsQuery`, `ticketsPage` with counts per status, `ticketDetail` by `view`: only the staff one names who changed the status, `createTicketRequest`, `setTicketStatusRequest`). `session.ts`: actions `ticket.read` (all roles), `ticket.create` (client only), `ticket.manage` (staff). `notificationKind` += `ticket_new` (staff), `ticket_status` (client bell). `knownAuditActions` += `ticket.created`, `ticket.status_changed`. `emailTemplate` += `ticket_new`, `ticket_resolved`. Migration 0030. Deploy api and worker together, before web.
 - Notation: `?` = optional, `uuid`, `iso` = ISO-8601 UTC string, `e164` = `+9715…`.
 - Change 2026-12-25 (R16; tell Alex before pushing; **not only additive**): `session.ts` opens `lead.assign` and `task.manage` to the client role. `leads.ts`: the client lead row, page, detail and export carry the owner (`ownerId`, `ownerName`, `owners`), the detail also `tasks` and `assignees`; new `waitingLeadRow` (no owner) for the Overview. `common.ts`: `clientChangeKinds` includes `task`, new `clientNotificationKinds`. `tasks.ts`: `assigneeId` may be absent (automatic) or null (nobody). `projects.ts`: `businessType` `b2b|b2c`, `updateProjectBusinessTypeRequest`, route `PATCH /projects/:id/business-type`. `contacts.ts`: `company` on the row and the profile. `projects.round_robin` now means "give a new lead to the only active client user"; `assign_cursor` is unused. Migration 0027. Deploy api and web together.
 
@@ -37,8 +38,9 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 
 | Action | Super admin | Manager | Client (own client) |
 |---|---|---|---|
-| project.read, lead.read, lead.mark, lead.export, chat.read, report.read, integration.manage | ✓ | ✓ | ✓ |
-| contact.read, lead.update, lead.assign, lead.delete, chat.note, task.manage, pipeline.manage, automation.manage, conversion.manage, qualification.manage, project.update, clientuser.manage, agency.read | ✓ | ✓ | |
+| project.read, lead.read, lead.mark, lead.export, chat.read, report.read, integration.manage, ticket.read | ✓ | ✓ | ✓ |
+| contact.read, lead.update, lead.assign, lead.delete, chat.note, task.manage, pipeline.manage, automation.manage, conversion.manage, qualification.manage, project.update, clientuser.manage, agency.read, ticket.manage | ✓ | ✓ | |
+| ticket.create (R19) | | | ✓ |
 | project.create, project.delete, user.manage, audit.read | ✓ | | |
 
 - `lead.mark` = change status MQL/SQL/Not qualified (+ reason); `lead.update` = every other lead edit (stage, details). `chat.note` covers reading and writing internal notes. `integration.manage` = connect, reconnect. `clientuser.manage` = invite/disable client users; `user.manage` = invite/disable managers. `qualification.manage` = MQL/SQL definitions and reasons list (replaces `link.manage`).
@@ -51,7 +53,8 @@ Shared between **Alex (Dev A, Pipes)** and **John (Dev B, Product)** so both bui
 - `direction`: in, out · `origin`: customer, app, history · `msgType`: text, image, audio, video, document, sticker, location, other
 - `actorKind`: user, client, system (`client` = a user with the client role; actor id = userId) · `conversionState`: pending, sent, retrying, failed, skipped
 - `changeKind`: lead, message, task, health, notification (the client role receives lead, message, health, notification only)
-- `notificationKind`: new_lead, new_message, no_reply, task_due, connection_issue, client_marked, rule (`rule` is staff-only; a client bell never includes it)
+- `ticketStatus`: open, in_progress, resolved (any to any, staff only)
+- `notificationKind`: new_lead, new_message, no_reply, task_due, connection_issue, client_marked, rule, ticket_new, ticket_status (`rule` is staff-only; a client bell never includes it)
 
 ## 3 Tables (base versions created once in F1b; then each owner evolves its own)
 Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, timestamps `timestamptz` UTC.
@@ -83,6 +86,7 @@ Every tenant table has `project_id uuid not null` (RLS). All have `id uuid`, tim
 | notes, tasks | lead_id, author_id, text · lead_id?, assignee_id, title, due_at, done_at? | B |
 | qualification_settings | project_id, mql_definition, sql_definition, reasons text[] | B |
 | automation_rules | project_id, trigger, conditions jsonb, actions jsonb, enabled, run_count | B |
+| support_tickets | project_id, created_by, client_request_id, subject, message, status, status_changed_by?, status_changed_at?; unique per user and request id; `client_access none` (R19) | B |
 | notifications | user_id, project_id, kind, ref_id, read_at? | B |
 | user_tour_state | user_id + tour_id (unique), version, status, step_index, started_at, finished_at. Not tenant data: no project_id; own-row RLS | B |
 

@@ -48,6 +48,14 @@ const samples = {
     projectName: 'Acme Real Estate',
     link: 'http://localhost:3000/login',
   },
+  ticket_new: {
+    projectName: 'Acme Real Estate',
+    link: 'https://app.test/p/11111111-1111-4111-8111-111111111111/support',
+  },
+  ticket_resolved: {
+    projectName: 'Acme Real Estate',
+    link: 'https://app.test/p/11111111-1111-4111-8111-111111111111/support',
+  },
   no_reply: {
     clientName: 'Acme Real Estate',
     link: 'https://app.test/en/p/11111111-1111-4111-8111-111111111111/leads',

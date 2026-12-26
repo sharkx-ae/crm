@@ -67,6 +67,9 @@ export const knownAuditActions = [
   'automation.rule_saved',
   'integration.health_changed',
   'tour.reset',
+  // R19: no meta on a new ticket, from/to on a status change. Never the subject or the message.
+  'ticket.created',
+  'ticket.status_changed',
 ] as const;
 
 export const auditQuery = z.object({

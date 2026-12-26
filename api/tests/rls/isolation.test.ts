@@ -180,6 +180,11 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
       .insert(s.tasks)
       .values({ projectId: p.projectId, leadId: p.leadId, title: 'x' })
       .onConflictDoNothing(),
+  support_tickets: (tx, p) =>
+    tx
+      .insert(s.supportTickets)
+      .values({ projectId: p.projectId, clientRequestId: randomUUID(), subject: 'x', message: 'x' })
+      .onConflictDoNothing(),
   qualification_settings: (tx, p) =>
     tx.insert(s.qualificationSettings).values({ projectId: p.projectId }).onConflictDoNothing(),
   automation_rules: (tx, p) =>
@@ -424,6 +429,7 @@ describe('what a client never sees', () => {
   const STAFF_ONLY = [
     'notes',
     'tasks',
+    'support_tickets',
     'lead_events',
     'automation_rules',
     'conversion_mappings',

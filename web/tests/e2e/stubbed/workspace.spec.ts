@@ -81,6 +81,7 @@ test('a manager has no Add client and no Team item', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
     'Client projects',
     'Connections',
+    'Support tickets',
   ]);
   await page.goto('/team');
   await expect(page.getByRole('heading', { name: 'We could not find that page' })).toBeVisible();

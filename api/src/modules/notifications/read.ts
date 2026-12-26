@@ -31,6 +31,8 @@ const TITLES: Record<NotificationKind, string> = {
   connection_issue: 'Connection needs attention',
   client_marked: 'A client marked a lead',
   rule: 'Automation rule',
+  ticket_new: 'New support ticket',
+  ticket_status: 'Your support ticket was updated',
 };
 
 function assertProject(session: ResolvedSession, projectId: string | undefined): void {

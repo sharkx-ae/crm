@@ -1262,6 +1262,33 @@ describe('client of A, every route', () => {
     }
   });
 
+  it('tickets: own project only, no list without a project, and never a status change (R19)', async () => {
+    const list = await call('GET /tickets', 'GET', `/tickets?projectId=${w.a.projectId}`);
+    expect(list.statusCode).toBe(200);
+    expect(list.body).not.toContain(w.b.projectId);
+    expect(list.json().rows.length).toBeGreaterThan(0);
+    await expectForbidden('GET /tickets', 'GET', '/tickets');
+    await expectHidden('GET /tickets', 'GET', `/tickets?projectId=${w.b.projectId}`);
+
+    const ticketOf = async (projectId: string) =>
+      (await db.query('select id from support_tickets where project_id = $1 limit 1', [projectId]))
+        .rows[0].id as string;
+    const [aTicket, bTicket] = [await ticketOf(w.a.projectId), await ticketOf(w.b.projectId)];
+    for (const projectId of [w.a.projectId, w.b.projectId]) {
+      await expectHidden('GET /tickets/:id', 'GET', `/tickets/${bTicket}?projectId=${projectId}`);
+    }
+    await expectHidden('POST /tickets', 'POST', '/tickets', {
+      projectId: w.b.projectId,
+      clientRequestId: UNKNOWN,
+      subject: 'Sneaky',
+      message: 'Sneaky',
+    });
+    await expectForbidden('POST /tickets/:id/status', 'POST', `/tickets/${aTicket}/status`, {
+      projectId: w.a.projectId,
+      status: 'resolved',
+    });
+  });
+
   it('automation settings are staff-only: 403 on A, hidden on B', async () => {
     const body = { roundRobin: false, firstReplyMinutes: 30 };
     const rule = {

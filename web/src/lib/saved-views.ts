@@ -7,7 +7,7 @@
  * Parameters that are not a filter: an open drawer or chat, and the one-time answer of a platform sign-in (`connected`,
  * `error`). They are never remembered, or the sidebar link would reopen the screen with the old error and show it again.
  */
-const TRANSIENT = ['lead', 'contact', 'c', 'd', 'connected', 'error'];
+const TRANSIENT = ['lead', 'contact', 'ticket', 'in', 'c', 'd', 'connected', 'error'];
 const PREFIX = 'sx.view:';
 
 function store(): Storage | null {

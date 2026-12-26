@@ -20,6 +20,7 @@ export * from '../../modules/notifications/schema.ts';
 export * from '../../modules/pipeline/schema.ts';
 export * from '../../modules/projects/schema.ts';
 export * from '../../modules/tasks/schema.ts';
+export * from '../../modules/tickets/schema.ts';
 export * from '../../modules/tour/schema.ts';
 export * from '../../modules/webhooks/schema.ts';
 export * from '../../modules/whatsapp/schema.ts';

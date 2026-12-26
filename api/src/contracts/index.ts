@@ -23,6 +23,7 @@ export * from './qualification.ts';
 export * from './reports.ts';
 export * from './session.ts';
 export * from './tasks.ts';
+export * from './tickets.ts';
 export * from './tour.ts';
 export * from './whatsapp.ts';
 export const CONTRACTS_VERSION = '2.0.0';

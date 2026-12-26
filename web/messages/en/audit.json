@@ -120,6 +120,10 @@
       "retried": "Retried a conversion",
       "mapping_saved": "Saved a conversion mapping"
     },
+    "ticket": {
+      "created": "Raised a support ticket",
+      "status_changed": "Changed a support ticket's status"
+    },
     "tour": {
       "reset": "Reset a tour"
     }

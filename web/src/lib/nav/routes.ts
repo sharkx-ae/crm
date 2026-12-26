@@ -14,6 +14,8 @@ export type RouteKey =
   | 'pipeline'
   | 'tasks'
   | 'reports'
+  | 'support'
+  | 'tickets'
   | 'integrations'
   | 'connections'
   | 'settings';
@@ -38,6 +40,9 @@ export const ROUTES: Record<
   pipeline: { roles: STAFF, action: 'pipeline.manage', perProject: true },
   tasks: { roles: ALL, action: 'task.manage', perProject: true },
   settings: { roles: STAFF, action: 'project.update', perProject: true },
+  // R19: one client project's support tickets, and (staff) every project's.
+  support: { roles: ALL, action: 'ticket.read', perProject: true },
+  tickets: { roles: STAFF, action: 'ticket.read', perProject: false },
 };
 
 export const ROUTE_KEYS = Object.keys(ROUTES) as RouteKey[];
