@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { LeadDetail } from '../../contracts/leads.ts';
 import { ltrIsolate } from '../../lib/bidi.ts';
 import { cx } from '../../lib/cx.ts';
@@ -9,7 +9,7 @@ import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { useProject } from '../shell/project-context.tsx';
 import { LeadTasks } from '../tasks/lead-tasks.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
-import { Button } from '../ui/button.tsx';
+import { Button, IconButton } from '../ui/button.tsx';
 import { Chip } from '../ui/chip.tsx';
 import { Drawer } from '../ui/drawer.tsx';
 import { Modal } from '../ui/modal.tsx';
@@ -21,6 +21,7 @@ import { LeadSource } from './lead-source.tsx';
 import { StatusChip } from './leads-table.tsx';
 import { MarkControl } from './mark-control.tsx';
 import { OwnerSelect } from './owner-select.tsx';
+import { QuickName } from './quick-name.tsx';
 import { usePauseRefresh } from './refresh-pause.tsx';
 import { Timeline } from './timeline.tsx';
 
@@ -104,6 +105,16 @@ export function LeadDrawer({
   usePauseRefresh(asking !== null);
   const onDirtyChange = useCallback((next: boolean) => setDirty(next), []);
 
+  // The name alone, edited in the heading (R18 S4). Focus goes back to the pencil afterwards.
+  const [naming, setNaming] = useState(false);
+  const pencil = useRef<HTMLSpanElement>(null);
+  const wasNaming = useRef(false);
+  const isNaming = naming && canEdit && !isEditing;
+  useEffect(() => {
+    if (wasNaming.current && !isNaming) pencil.current?.querySelector('button')?.focus();
+    wasNaming.current = isNaming;
+  }, [isNaming]);
+
   const leaveEdit = () => {
     if (dirty) setAsking('cancel');
     else onEditingChange?.(false);
@@ -126,6 +137,11 @@ export function LeadDrawer({
       onOpenChange={(open) => !open && close()}
       // Esc leaves the edit form first; a second Esc closes the drawer.
       onEscapeKeyDown={(e) => {
+        if (isNaming) {
+          e.preventDefault();
+          setNaming(false);
+          return;
+        }
         if (!isEditing) return;
         e.preventDefault();
         leaveEdit();
@@ -134,12 +150,31 @@ export function LeadDrawer({
         canEdit && onDelete ? (
           <LeadActionsMenu
             name={label}
-            onEdit={() => onEditingChange?.(true)}
+            onEdit={() => {
+              setNaming(false);
+              onEditingChange?.(true);
+            }}
             onDelete={() => onDelete({ id: lead.id, label })}
           />
         ) : null
       }
       title={lead.name || !lead.phoneDisplay ? label : ltrIsolate(label)}
+      titleHidden={isNaming}
+      titleExtra={
+        isNaming && detail.view === 'staff' ? (
+          <QuickName lead={detail.lead} onDone={() => setNaming(false)} />
+        ) : canEdit && !isEditing ? (
+          <span ref={pencil} className="-my-1.5 flex-none">
+            <IconButton
+              icon="edit"
+              label={t('quickName.edit', { name: label })}
+              title={t('quickName.edit', { name: label })}
+              onClick={() => setNaming(true)}
+              className="opacity-60 hover:opacity-100 focus-visible:opacity-100"
+            />
+          </span>
+        ) : null
+      }
       subtitle={
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <StatusChip status={lead.status} />
@@ -183,7 +218,15 @@ export function LeadDrawer({
         title={t('drawer.contact')}
         action={
           canEdit && !isEditing ? (
-            <Button size="sm" variant="ghost" icon="edit" onClick={() => onEditingChange?.(true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="edit"
+              onClick={() => {
+                setNaming(false);
+                onEditingChange?.(true);
+              }}
+            >
               {tEdit('button')}
             </Button>
           ) : null

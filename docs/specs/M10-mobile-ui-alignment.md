@@ -264,7 +264,7 @@ The rules are in [R17](R17-client-in-many-projects.md).
 
 The rules are in [R18](R18-contact-cards-and-lead-fields.md).
 
-| The web's cards at 360 px | Quick name edit in Leads |
+| The web's cards at 360 px | Quick name edit in the lead |
 |---|---|
 | ![Person cards](../mobile/web-reference/contact-cards.png) | ![Quick name edit](../mobile/web-reference/lead-quick-name.png) |
 
@@ -278,7 +278,7 @@ Lead detail shows **Services**, **Product** and **Appointment** after the campai
 
 **App**
 - A pencil beside the name in the lead's detail header, 48 pt to touch. Not on `LeadCard`: the whole card opens the lead.
-- It swaps the name for a text field in the same place, with the name selected, a tick and a cross. The keyboard's Done key saves. No sheet and no form.
+- It swaps the name for a text field in the same place and size, with only a thin line under it and no box, with the name selected, a tick and a cross. The keyboard's Done key saves. No sheet and no form.
 - An empty name cannot be saved. An unchanged one closes the field without a call.
 - If saving fails, the field stays open with what was typed. Offline, the pencil is disabled with a reason.
 - The name belongs to the person, so it also changes on their other leads and their chat: refresh the Leads list and call `inboxStore.bump()`.
