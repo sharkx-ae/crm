@@ -1,0 +1,54 @@
+{
+  "label": "Support tickets",
+  "tabs": "Ticket status",
+  "all": "All",
+  "status": {
+    "open": "Open",
+    "in_progress": "In progress",
+    "resolved": "Resolved"
+  },
+  "project": "Client project",
+  "allProjects": "All client projects",
+  "add": "New ticket",
+  "openTicket": "Open ticket: {subject}",
+  "formerUser": "Former user",
+  "col": {
+    "subject": "Subject",
+    "project": "Client project",
+    "status": "Status",
+    "raisedBy": "Raised by",
+    "raised": "Raised"
+  },
+  "empty": {
+    "none": "No support tickets yet",
+    "noneClient": "Tell us what is wrong and we will look into it.",
+    "tab": "No tickets here"
+  },
+  "form": {
+    "title": "New ticket",
+    "subject": "Subject",
+    "subjectShort": "Use at least 3 characters",
+    "message": "Message",
+    "messageHint": "What happened, and where in YAN CRM did you see it?",
+    "send": "Send ticket",
+    "sending": "Sending",
+    "cancel": "Cancel",
+    "earlierSent": "Your earlier version was already sent, without these changes. Send again to add this one as a new ticket."
+  },
+  "drawer": {
+    "raised": "{name}, {when}",
+    "status": "Status",
+    "changed": "Status changed {when}",
+    "changedBy": "Changed by {name}, {when}",
+    "message": "Message"
+  },
+  "toast": {
+    "sent": "Ticket sent",
+    "marked": {
+      "open": "Marked as open",
+      "in_progress": "Marked as in progress",
+      "resolved": "Marked as resolved"
+    },
+    "gone": "This ticket is not available"
+  }
+}

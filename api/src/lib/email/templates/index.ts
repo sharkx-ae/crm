@@ -9,6 +9,8 @@ import * as noReply from './no-reply.ts';
 import * as projectAccess from './project-access.ts';
 import * as reset from './reset.ts';
 import * as taskDue from './task-due.ts';
+import * as ticketNew from './ticket-new.ts';
+import * as ticketResolved from './ticket-resolved.ts';
 
 export type { Rendered };
 
@@ -34,5 +36,9 @@ export function renderTemplate(template: EmailTemplate, locale: Locale, data: un
       return noReply.render(locale, noReply.schema.parse(data));
     case 'project_access':
       return projectAccess.render(locale, projectAccess.schema.parse(data));
+    case 'ticket_new':
+      return ticketNew.render(locale, ticketNew.schema.parse(data));
+    case 'ticket_resolved':
+      return ticketResolved.render(locale, ticketResolved.schema.parse(data));
   }
 }

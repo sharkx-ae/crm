@@ -59,6 +59,7 @@ test('client user: lands on its own client; foreign and staff-only URLs are not 
     'WhatsApp',
     'Reports',
     'Connectors',
+    'Support',
   ]);
 
   // Design check: no staff-only label anywhere on the client's page.

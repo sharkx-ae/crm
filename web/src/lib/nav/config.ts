@@ -29,6 +29,8 @@ const READY: ReadonlySet<RouteKey> = new Set<RouteKey>([
   'pipeline',
   'tasks',
   'reports',
+  'support',
+  'tickets',
 ]);
 
 const item = (key: RouteKey, icon: IconName, labelKey = `nav.${key}`): NavItem => ({
@@ -49,6 +51,7 @@ const staffProject: NavGroup[] = [
       item('pipeline', 'board'),
       item('tasks', 'tasks'),
       item('reports', 'chart'),
+      item('support', 'support'),
     ],
   },
   { labelKey: 'group.setup', items: [item('integrations', 'plug'), item('settings', 'sliders')] },
@@ -59,7 +62,11 @@ export const NAV: Record<Role, RoleNav> = {
     agency: [
       {
         labelKey: 'group.agency',
-        items: [item('clients', 'briefcase'), item('connections', 'link')],
+        items: [
+          item('clients', 'briefcase'),
+          item('connections', 'link'),
+          item('tickets', 'support'),
+        ],
       },
       { labelKey: 'group.admin', items: [item('team', 'users'), item('audit', 'shieldcheck')] },
     ],
@@ -69,7 +76,11 @@ export const NAV: Record<Role, RoleNav> = {
     agency: [
       {
         labelKey: 'group.agency',
-        items: [item('clients', 'briefcase'), item('connections', 'link')],
+        items: [
+          item('clients', 'briefcase'),
+          item('connections', 'link'),
+          item('tickets', 'support'),
+        ],
       },
     ],
     project: staffProject,
@@ -85,6 +96,7 @@ export const NAV: Record<Role, RoleNav> = {
           item('tasks', 'tasks'),
           item('reports', 'chart'),
           item('integrations', 'plug', 'navClient.integrations'),
+          item('support', 'support'),
         ],
       },
     ],

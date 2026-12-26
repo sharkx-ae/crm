@@ -34,6 +34,7 @@ test('client user: lands on its overview, sees only its own areas, gets not-foun
     'Tasks',
     'Reports',
     'Connectors',
+    'Support',
   ]);
   await expect(page.getByText('Client dashboard')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Overview' })).toHaveAttribute(

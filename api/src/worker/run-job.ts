@@ -4,7 +4,7 @@ import { type JobName, type JobPayload, jobs } from '../contracts/jobs.ts';
 import { runWithContext } from '../lib/context/index.ts';
 import { reportError } from '../lib/errors/index.ts';
 import { createLogger } from '../lib/log/index.ts';
-import { redactString } from '../lib/log/redact.ts';
+import { cutQueryParams, redactString } from '../lib/log/redact.ts';
 
 export type JobHandler<N extends JobName> = (
   data: JobPayload<N>,
@@ -67,9 +67,8 @@ export function runJob<N extends JobName>(name: N, handler: JobHandler<N>, o: Op
  */
 function reasonOf(err: unknown): string {
   const e = err instanceof Error ? err : new Error(String(err));
-  const cut = (text: string) => text.replace(/params:[\s\S]*$/i, 'params: [cut]');
-  const cause = e.cause instanceof Error ? ` <- ${cut(e.cause.message)}` : '';
-  return redactString(`${cut(e.message)}${cause}`).slice(0, 300);
+  const cause = e.cause instanceof Error ? ` <- ${cutQueryParams(e.cause.message)}` : '';
+  return redactString(`${cutQueryParams(e.message)}${cause}`).slice(0, 300);
 }
 
 /** Error name, the cause's message when there is one, all redacted: provider errors can echo an address. */

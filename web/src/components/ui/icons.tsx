@@ -166,6 +166,14 @@ const ICONS = {
       <circle cx="12" cy="12" r="1" />
     </>
   ),
+  // A lifebuoy: support.
+  support: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="m5.6 5.6 3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" />
+    </>
+  ),
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   // Three dots stacked: the row "more actions" (kebab) trigger.
