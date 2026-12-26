@@ -17,7 +17,9 @@
     "reports": "Reports",
     "integrations": "Integrations",
     "connections": "Connections",
-    "settings": "Settings"
+    "settings": "Settings",
+    "support": "Support",
+    "tickets": "Support tickets"
   },
   "navClient": {
     "inbox": "WhatsApp",

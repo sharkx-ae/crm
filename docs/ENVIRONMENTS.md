@@ -45,6 +45,7 @@ One table for the `master` → `main` release that carries release 2 (F3a, F3b, 
 | `API_URL` | | | Req | `http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8080` |
 | `INTERNAL_API_TOKEN` | Req | | Req | 32+ chars, the same on api and web |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `ALERT_EMAIL` | Req | Req | | required outside local; worker sends alerts, reminders and connection emails |
+| `TICKET_EMAILS_ENABLED` | Opt | | | `true` sends support ticket emails (R19); unset = paused, bells only. Restart the api after a change |
 | `TOKEN_ENC_KEY` | Req | Req | | `k1:<base64 32 bytes>`; the same on api and worker; different per environment |
 | `TOKEN_ENC_KEYS_OLD` | Opt | Opt | | only after a rotation |
 | `API_PUBLIC_URL` | Opt | | | public api URL (Google webhook link shown to clients, Meta callback). Set it when Meta or Google is turned on |

@@ -17,6 +17,12 @@ import {
   QUALIFICATION_REASONS_MAX,
 } from '../contracts/qualification.ts';
 import { actionRoles } from '../contracts/session.ts';
+import {
+  TICKET_MESSAGE_MAX,
+  TICKET_SUBJECT_MAX,
+  TICKET_SUBJECT_MIN,
+  ticketStatus,
+} from '../contracts/tickets.ts';
 import { waSignupEvent } from '../contracts/whatsapp.ts';
 import * as C from './constants.ts';
 
@@ -41,6 +47,10 @@ describe('constants mirror contracts (Zod-free client bundle)', () => {
     expect(C.QUALIFICATION_REASONS_MAX).toBe(QUALIFICATION_REASONS_MAX);
     expect(C.QUALIFICATION_REASON_MAX_LENGTH).toBe(QUALIFICATION_REASON_MAX_LENGTH);
     expect(C.QUALIFICATION_DEFINITION_MAX_LENGTH).toBe(QUALIFICATION_DEFINITION_MAX_LENGTH);
+    expect(C.TICKET_STATUSES).toEqual(ticketStatus.options);
+    expect(C.TICKET_SUBJECT_MIN).toBe(TICKET_SUBJECT_MIN);
+    expect(C.TICKET_SUBJECT_MAX).toBe(TICKET_SUBJECT_MAX);
+    expect(C.TICKET_MESSAGE_MAX).toBe(TICKET_MESSAGE_MAX);
     expect(C.actionRoles).toEqual(actionRoles);
   });
 });

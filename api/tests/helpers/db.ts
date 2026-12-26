@@ -69,6 +69,13 @@ export async function seedProject(clientId: string, staffId: string): Promise<Se
       .values({ projectId, leadId: lead.id, kind: 'created', actorKind: 'system' });
     await tx.insert(s.notes).values({ projectId, leadId: lead.id, text: 'internal' });
     await tx.insert(s.tasks).values({ projectId, leadId: lead.id, title: 'Call back' });
+    await tx.insert(s.supportTickets).values({
+      projectId,
+      createdBy: clientId,
+      clientRequestId: randomUUID(),
+      subject: 'Seeded ticket',
+      message: 'internal',
+    });
     const integration = first(
       await tx
         .insert(s.integrations)

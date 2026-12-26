@@ -191,6 +191,11 @@ export const apiSchema = shared
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+    // Support ticket emails (R19) are paused: only `true` sends them. A developer setting; no screen shows it.
+    TICKET_EMAILS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
   })
   .superRefine(requireDevLoginOnlyLocally)
   .superRefine(requireEmailOutsideLocal)

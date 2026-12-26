@@ -14,6 +14,7 @@ export const session = z.object({
 const ALL = ['super_admin', 'manager', 'client'] as const;
 const STAFF = ['super_admin', 'manager'] as const;
 const SUPER = ['super_admin'] as const;
+const CLIENT = ['client'] as const;
 
 export const actionRoles = {
   'project.read': ALL,
@@ -34,6 +35,10 @@ export const actionRoles = {
   // their own project only (`can()` checks the project for the client role).
   'whatsapp.send': ALL,
   'task.manage': ALL,
+  // R19: support tickets. Only a client user raises one, for its own project; only staff change its status.
+  'ticket.read': ALL,
+  'ticket.create': CLIENT,
+  'ticket.manage': STAFF,
   'pipeline.manage': STAFF,
   'automation.manage': STAFF,
   'conversion.manage': STAFF,

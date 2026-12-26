@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cx } from '../../lib/cx.ts';
+import { Icon, type IconName } from './icons.tsx';
 
 // Chips mark lead status and connection health only (mockup rule). The dot and the text carry the meaning, never
 // colour alone. Tones without a fill (nq, ok, warn, off) read as a dot plus text.
@@ -45,11 +46,14 @@ const PILL: Partial<Record<ChipTone, { chip: string; dot: string }>> = {
 export function Chip({
   tone,
   pill = false,
+  icon,
   children,
 }: {
   tone: ChipTone;
   /** Rounded and tinted, for a lead status on a card. */
   pill?: boolean;
+  /** Drawn in place of the dot (a check for something finished). */
+  icon?: IconName;
   children: ReactNode;
 }) {
   const soft = pill ? PILL[tone] : undefined;
@@ -64,7 +68,9 @@ export function Chip({
         t.chip,
       )}
     >
-      {tone === 'tag' ? null : (
+      {icon ? (
+        <Icon name={icon} size="sm" />
+      ) : tone === 'tag' ? null : (
         <span aria-hidden="true" className={cx('size-[7px] flex-none rounded-full', t.dot)} />
       )}
       {children}

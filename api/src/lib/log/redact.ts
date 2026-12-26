@@ -33,6 +33,12 @@ const LONG = /[A-Za-z0-9_-]{20,}/g;
 // names (`user_status_changed_to_x`) and UUIDs are not.
 const looksSecret = (s: string) => !UUID.test(s) && /[A-Za-z]/.test(s) && /\d/.test(s);
 
+/**
+ * A failed query's message echoes its bound values after `params:` (names, notes, ticket text). No pattern can mask
+ * free text, so everything from there on goes.
+ */
+export const cutQueryParams = (s: string): string => s.replace(/params:[\s\S]*$/i, 'params: [cut]');
+
 export function redactString(s: string): string {
   const cut = s.length > MAX_STRING ? `${s.slice(0, MAX_STRING)}…` : s;
   return cut

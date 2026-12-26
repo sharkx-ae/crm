@@ -14,6 +14,8 @@ const TITLES: Record<NotificationKind, string> = {
   connection_issue: 'A connection needs attention',
   client_marked: 'A lead was marked',
   rule: 'An alert from your rules',
+  ticket_new: 'New support ticket',
+  ticket_status: 'Your support ticket was updated',
 };
 
 export type PushMessage = {

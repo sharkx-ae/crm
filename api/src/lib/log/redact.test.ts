@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { redact, redactString } from './redact.ts';
+import { cutQueryParams, redact, redactString } from './redact.ts';
 
 describe('redact', () => {
   it('masks emails and E.164 numbers inside strings', () => {
     expect(redactString('failed for alice@example.com')).toBe('failed for [email]');
     expect(redactString('call +971501234567 now')).toBe('call [phone] now');
     expect(redactString('a@b.co and c@d.io')).toBe('[email] and [email]');
+  });
+
+  it('cuts the bound values of a failed query, whatever they hold', () => {
+    const message =
+      'Failed query: insert into "t" values ($1)\nparams: id-1,my secret\nparams: note';
+    expect(cutQueryParams(message)).toBe(
+      'Failed query: insert into "t" values ($1)\nparams: [cut]',
+    );
+    expect(cutQueryParams('plain error')).toBe('plain error');
   });
 
   it('masks token-like strings but leaves uuids and plain names alone', () => {

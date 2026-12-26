@@ -2,6 +2,7 @@ import type { LeadStatus, Role, Source } from '../contracts/common.ts';
 import type { ContactSort } from '../contracts/contacts.ts';
 import type { LeadSort, LeadTab, MappingTarget } from '../contracts/leads.ts';
 import type { Action, Session } from '../contracts/session.ts';
+import type { TicketStatus } from '../contracts/tickets.ts';
 
 // Zod-free mirror of shared constants, enum tuples and pure helpers for client components and URL parsers.
 // Kept in sync with `src/contracts/*` by `constants.test.ts` so client bundles never pull `zod` in.
@@ -28,6 +29,15 @@ export const LEAD_STATUSES = [
   'sql',
   'not_qualified',
 ] as const satisfies readonly LeadStatus[];
+
+export const TICKET_STATUSES = [
+  'open',
+  'in_progress',
+  'resolved',
+] as const satisfies readonly TicketStatus[];
+export const TICKET_SUBJECT_MIN = 3;
+export const TICKET_SUBJECT_MAX = 120;
+export const TICKET_MESSAGE_MAX = 4000;
 
 export const LEAD_TABS = [
   'all',
@@ -139,11 +149,14 @@ export const KNOWN_AUDIT_ACTIONS = [
   'automation.rule_saved',
   'integration.health_changed',
   'tour.reset',
+  'ticket.created',
+  'ticket.status_changed',
 ] as const;
 
 const ALL = ['super_admin', 'manager', 'client'] as const;
 const STAFF = ['super_admin', 'manager'] as const;
 const SUPER = ['super_admin'] as const;
+const CLIENT = ['client'] as const;
 
 export const actionRoles = {
   'project.read': ALL,
@@ -161,6 +174,9 @@ export const actionRoles = {
   'chat.note': STAFF,
   'whatsapp.send': ALL,
   'task.manage': ALL,
+  'ticket.read': ALL,
+  'ticket.create': CLIENT,
+  'ticket.manage': STAFF,
   'pipeline.manage': STAFF,
   'automation.manage': STAFF,
   'conversion.manage': STAFF,

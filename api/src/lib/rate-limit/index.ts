@@ -38,6 +38,8 @@ export const rules = {
   waSend: { limit: 30, windowSec: 60 },
   /** Internal lead notes (staff write). Key: the user. */
   leadNote: { limit: 30, windowSec: 60 },
+  /** R19: new support tickets. Key: the user. Each one emails every manager. */
+  ticketCreate: { limit: 10, windowSec: 60 * 60 },
   /** User invites (F15e-09 / R1-09): per actor and per target email. */
   inviteActor: { limit: 20, windowSec: 60 * 60 },
   inviteTarget: { limit: 5, windowSec: 60 * 60 },

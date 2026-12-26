@@ -8,6 +8,7 @@ export const CLIENT_ACCESS = {
   lead_forms: 'write',
   notes: 'none',
   tasks: 'none',
+  support_tickets: 'none',
   qualification_settings: 'read',
   automation_rules: 'none',
   csv_imports: 'none',

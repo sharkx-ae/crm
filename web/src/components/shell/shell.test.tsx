@@ -114,7 +114,13 @@ describe('AppShell', () => {
 
   it('super admin in the agency: the ready agency items, the current one marked', () => {
     renderShell(SUPER);
-    expect(railLinks()).toEqual(['Client projects', 'Connections', 'Team', 'Audit log']);
+    expect(railLinks()).toEqual([
+      'Client projects',
+      'Connections',
+      'Support tickets',
+      'Team',
+      'Audit log',
+    ]);
     expect(screen.getByRole('link', { name: 'Client projects' }).getAttribute('aria-current')).toBe(
       'page',
     );
@@ -132,6 +138,7 @@ describe('AppShell', () => {
       'Pipeline',
       'Tasks',
       'Reports',
+      'Support',
       'Integrations',
       'Settings',
     ]);
@@ -175,6 +182,7 @@ describe('AppShell', () => {
       'Tasks',
       'Reports',
       'Connectors',
+      'Support',
     ]);
   });
 

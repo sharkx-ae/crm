@@ -1,6 +1,6 @@
 import { getContext } from '../context/index.ts';
 import { getEmailEnv } from '../env.ts';
-import { redactRecord, redactString } from '../log/redact.ts';
+import { cutQueryParams, redactRecord, redactString } from '../log/redact.ts';
 import { enqueue } from '../queue/index.ts';
 import { hit, rateKey, rules } from '../rate-limit/index.ts';
 import { withSystem } from '../tenant/index.ts';
@@ -8,7 +8,7 @@ import { errorLog } from './schema.ts';
 
 // Plan §6.7 alerts. Every report is stored; the alert email is rate-limited to one per fingerprint per hour, so ten
 // identical errors leave ten error_log rows and one email. Message and context are redacted first: Postgres errors
-// echo values (duplicate keys), and nothing here may carry PII, tokens or message bodies.
+// echo values (duplicate keys, the bound values of a failed query), and nothing here may carry PII, tokens or message bodies.
 export type ErrorReport = {
   source: 'api' | 'job' | 'web';
   /** Stable grouping key, e.g. `api:/users/invite:Error` or `job:email.send:invite`. */
@@ -23,7 +23,7 @@ const NEVER_ALERT = 'job:email.send:alert';
 /** Never throws: reporting must not turn one failure into two. */
 export async function reportError(report: ErrorReport): Promise<void> {
   try {
-    const message = redactString(report.message);
+    const message = redactString(cutQueryParams(report.message));
     const fingerprint = redactString(report.fingerprint).slice(0, 200);
     const context = redactRecord({
       source: report.source,

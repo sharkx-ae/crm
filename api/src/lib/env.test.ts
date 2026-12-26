@@ -55,6 +55,7 @@ describe('Meta and token key env (F3a)', () => {
     expect(env.META_APP_ID).toBeUndefined();
     expect(env.META_GRAPH_VERSION).toBe('v27.0');
     expect(env.META_ONBOARDING_LIMITED).toBe(false);
+    expect(env.TICKET_EMAILS_ENABLED).toBe(false); // R19: paused until a developer turns it on
     const prod = { ...base, ...email, APP_ENV: 'production', TOKEN_ENC_KEY: KEY };
     expect(() => parseEnv(apiSchema, prod, 'api')).not.toThrow();
   });
