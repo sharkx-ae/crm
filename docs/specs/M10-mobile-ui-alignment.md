@@ -325,6 +325,8 @@ Take new strings from `web/messages/en/inbox.json` and `web/messages/en/common.j
 
 ## Stays on the web
 
+**Changed 2026-12-27:** most of these now have their own specs, see [M13](M13-mobile-menu-and-shared-rules.md). They are still not part of M10.
+
 These changed on the web too, but M0 keeps them out of the app: Contacts, the full lead edit form, deleting a contact (R18), the B2B/B2C client type (R16), inviting a client user who already has an account (R17), the pipeline board, Settings, deleting a client user, resending an invite, the Team page, and deleting a lead or a chat.
 
 An invite email opens the web page, as today. Resending an invite makes the older link stop working, so an "invalid link" report from a new user may only mean they opened the older email.
@@ -340,5 +342,5 @@ An invite email opens the web page, as today. Resending an invite makes the olde
 
 1. **Should staff be able to delete a lead or a chat in the app?** The web now allows both. This spec leaves them out, as M0 decided.
 2. **Should the app keep "Stage snapshot" on the Overview?** R13 describes it, but the web's Overview does not show it. This spec keeps it, because it works well on a phone.
-3. **Should the app get a pipeline view?** Not included. If yes, it needs its own spec: a list per stage with "Move to", not a drag board.
-4. **Should staff get a Contacts screen in the app?** The web's new company and person cards (R18) live there, and the app has no Contacts screen. Not included. If yes, it needs its own spec and new `/m/v1` routes; the person block in S9 is made to be reused for it.
+3. **Should the app get a pipeline view?** Answered 2026-12-27: yes, see [M14](M14-mobile-pipeline.md). Not part of M10.
+4. **Should staff get a Contacts screen in the app?** Answered 2026-12-27: yes, see [M15](M15-mobile-contacts.md). The web's new company and person cards (R18) live there, and the app has no Contacts screen. Not part of M10; the person block in S9 is made to be reused for it.
