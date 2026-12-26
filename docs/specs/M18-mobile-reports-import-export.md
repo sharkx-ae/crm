@@ -47,7 +47,7 @@ Needs `expo-file-system` and `expo-sharing`.
 | Leads CSV | Export button on Leads | `POST /m/v1/leads/export` with the list's filters, up to 2,000 rows at a time until `nextCursor` is empty |
 
 - The app builds the file, as the web's server does. Port `web/src/lib/csv.ts` and `web/src/lib/reports/csv.ts` with their tests, so that both files are the same: columns, order, names, the UTF-8 mark at the start and the file name.
-- **Keep the formula guard.** A cell that starts with `=`, `+`, `-` or `@` gets a leading quote, except a real phone number. A lead's name comes from strangers, and a spreadsheet would run it.
+- **Keep the formula guard.** Copy the whole rule of `csv.ts`: a cell that starts with `=`, `+`, `-`, `@`, a tab, a line break, `|` or the wide `＝` gets a leading quote, except a real phone number. A lead's name comes from strangers, and a spreadsheet would run it.
 - At most 10,000 leads and 20 exports in 15 minutes. Over the limit: ask for a smaller filter, or say when to try again.
 - Show progress with Cancel. Cancelling or failing leaves no file behind.
 - Then the system share sheet opens. The person chooses where the file goes.
@@ -72,7 +72,9 @@ Needs `expo-document-picker`.
 | `POST /m/v1/projects/:projectId/csv-imports/:uploadId/start` | Starts it with the chosen columns |
 | `GET /m/v1/projects/:projectId/csv-imports/:uploadId` | Progress and result |
 
-The app's api client only sends JSON today. Add raw bytes (`application/octet-stream`) and a longer time limit for this one call.
+**App:** the api client only sends JSON today. Add raw bytes (`application/octet-stream`) and a longer time limit for this one call.
+
+**Api:** `/m/v1` only reads JSON, up to 256 KB. Register the upload route in its own scope with the raw-bytes parser and the 5 MB limit, as `integrations/csv/routes.ts` does, so the other phone routes keep theirs.
 
 1. **Choose a file:** CSV or Excel, from Files, Drive or a mail attachment. Say what works: any columns, but at least an email or a phone.
 2. **Check:** the number of rows and the columns found (`suggested`). As on the web, the found columns are used as they are; there is no screen to change them. Other columns stay on each lead as extra fields.

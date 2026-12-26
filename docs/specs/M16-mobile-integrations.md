@@ -66,14 +66,18 @@ A person sees whether each lead source works, fixes a broken one from the phone,
 5. The app checks that `state` is exactly the one it kept, then calls `POST /m/v1/oauth/:platform/complete`. On success it opens the choose step (S3).
 
 **Api and web changes**
-- The signed state (`connect/state.ts`) gets a channel. The phone's connect route signs `mobile`; a state without a channel means web, so sign-ins under way during a deploy still finish.
+- The signed state (`connect/state.ts`) gets a channel. Four places sign and check it, and each needs the change and its own test: `meta/service.ts`, `google/service.ts`, `tiktok/service.ts` and `_shared/account-forms.ts` (LinkedIn, Snapchat). The phone's connect route signs `mobile`; a state without a channel means web, so sign-ins under way during a deploy still finish.
 - The mobile complete route accepts only a mobile state, and the web one only a web state. Without this rule, a mobile state would be a way around the web's cookie check.
 - The state still lasts 10 minutes and names the user and the client project. The api still compares the user with the signed-in person.
+- The web has no secret, so it reads the channel without checking the signature, as `projectOfState` does today. It only decides where to redirect; the api does the real check.
 - The web callback: a mobile state goes to the fixed app address above; everything else is unchanged. The target is never read from the request. TikTok's `auth_code` is passed on as `code`, as today.
 - The answer keeps `no-store` and `no-referrer`. The code and state are never logged, on either side.
 - `GET /m/v1/...` twins are not needed for the callback itself.
 
-**Why the app address is safe enough.** Another app on the phone could claim `yancrm://`. It would get a code it cannot use: finishing needs our server's platform secret and the same person's session. Alex confirms this in the review and decides whether verified App Links and Universal Links are worth adding.
+**The open risk: decide it before building S2.** Another app on the phone could claim `yancrm://` and receive the code.
+- If our user started the sign-in, that app cannot use the code: finishing needs that same person's session.
+- If an **attacker with a CRM login** started it and sent the platform's link to a Page owner, the state names the attacker. A bad app on the owner's phone could pass the code back, and the attacker could connect the owner's Page to their own client project. On the web the cookie stops this. It needs a bad app and a tricked owner, so it is unlikely, but the damage is another company's leads.
+- **Recommended:** return through a verified link (Android App Links, iOS Universal Links) that only our app can open, instead of `yancrm://`. This needs two small files on our web domain and the final domain name. Alex decides; until then S2 is not built and connecting stays on the web.
 
 **What the person sees**
 - Before the browser opens: which account to sign in with (`source.oauth.{platform}`) and one button, "Continue to {platform}".
@@ -100,12 +104,14 @@ A person sees whether each lead source works, fixes a broken one from the phone,
 - **Account:** a single choice. Meta: a saved Page is locked; "To use a different Page, disconnect this connection and connect again."
 - **Forms:** several choices, search when there are more than ten, "Select all ({n})", "{n} of {total} selected".
 - **Fields:** one form per screen. Each question is a row that opens a sheet of targets. "Skip for now" is allowed.
+- **Google makes a new key at every sign-in, also on Reconnect, and the old key stops working at once.** Before a Google Reconnect, say: "You will get a new webhook key. New leads are refused until you paste it into each lead form in Google Ads." After it, always open the link and key step.
 - **Google:** the 10-digit customer ID, then the link and the key. The key is a secret: show it only here, let the person select and copy it, never put it in the app's memory after the screen closes. Say that pasting it into Google Ads is easier on a computer.
 - Leaving halfway keeps what is saved. The card says "Setup not finished" with **Continue** while the app stays open; after a restart, Change opens the same steps.
 - The empty and error texts per platform come from `integrations.json` (`source` and its platform blocks).
 
 **Done when**
 - [ ] A connection started in the app can be finished on the web, and the other way round.
+- [ ] After a Google Reconnect the person has seen the warning and the new key, and a test lead with the new key arrives.
 - [ ] Two forms of one Page are chosen and mapped, and a test lead arrives with the right fields.
 
 ## S4 · Website form

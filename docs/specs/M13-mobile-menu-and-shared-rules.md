@@ -26,8 +26,8 @@ M12 is the splash screen; it exists on `app-changes` only.
 
 ## Before you start
 
-1. Merge `origin/master` into `app-changes` and finish M10 S7 and S8 (owners and tasks for clients, several client projects).
-2. Run `node scripts/sync-contracts.mjs`. Every request and response shape in M14 to M19 already exists in `api/src/contracts`, except the one addition named in M16 S2.
+1. Merge `origin/master` into `app-changes` and finish M10 S7 and S8 (owners and tasks for clients, several client projects). M14 also needs the lead card of M10 S4, and M15 the person block of M10 S9.
+2. Run `node scripts/sync-contracts.mjs`. Every request and response shape in M14 to M19 already exists in `api/src/contracts`, except the audit answer without `meta` (M19 S3). Add that in its own `contracts:` commit.
 
 ## The mockups
 
@@ -47,7 +47,7 @@ Build M11 and M13 to M19 to look like the mockups: `docs/mobile/mockups.html` on
 | M16 S1 | CSV import says "Not connected" | The same status as the web |
 | M11 S2 | Support is a row in the Menu | As drawn; it replaces M11's button |
 
-**In the specs but not drawn:** the Google customer ID step (M16 S3), "Setup not finished" with Continue (M16 S3), "Move to" on the lead screen (M14 S3), Export on Leads (M18 S2), "Show as table" (M18 S1), and tablets (M9). Follow the nearest drawn screen.
+**In the specs but not drawn:** the Google customer ID step (M16 S3), "Setup not finished" with Continue (M16 S3), "Move to" on a lead opened from Pipeline (M14 S3), Export on Leads (M18 S2), "Show as table" (M18 S1), and tablets (M9). Follow the nearest drawn screen.
 
 **Done when**
 - [ ] Vansh has approved the mockups of a spec before its screens are built.
@@ -136,7 +136,7 @@ Pipeline, contacts, reports, settings, client projects, team and audit log need 
 
 ## Release notes
 
-- Deploy the api before the app version that needs its new routes.
+- Deploy the api before the app version that needs its new routes. M16 S2 also changes the web callback: deploy api, then web, then the app.
 - An old app version keeps working: these specs only add routes.
 - Mobile is outside the SOW (M0 decision 1). Agree the larger scope with SHARKX in writing.
 - Update the store description and privacy answers when M16 and M18 ship.
