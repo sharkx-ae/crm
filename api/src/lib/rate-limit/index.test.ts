@@ -95,6 +95,7 @@ describe('rate limits', () => {
       inboxRead: { limit: 120, windowSec: 60 },
       waSend: { limit: 30, windowSec: 60 },
       leadNote: { limit: 30, windowSec: 60 },
+      ticketCreate: { limit: 10, windowSec: 3600 },
       inviteActor: { limit: 20, windowSec: 3600 },
       inviteTarget: { limit: 5, windowSec: 3600 },
       csvImport: { limit: 20, windowSec: 3600 },

@@ -48,6 +48,9 @@ export const notificationKind = z.enum([
   'connection_issue',
   'client_marked',
   'rule',
+  // R19: a new support ticket (staff), a changed ticket status (the client user who raised it).
+  'ticket_new',
+  'ticket_status',
 ]);
 // The bells a client user reads. Since R16 a client user owns leads and tasks, so it also gets the owner's alerts.
 export const clientNotificationKinds = [
@@ -57,6 +60,7 @@ export const clientNotificationKinds = [
   'task_due',
   'no_reply',
   'rule',
+  'ticket_status',
 ] as const satisfies readonly z.infer<typeof notificationKind>[];
 // Roles do not nest (CONTRACTS §1): what each may do lives in session.ts `actionRoles`.
 export const role = z.enum(['super_admin', 'manager', 'client']);

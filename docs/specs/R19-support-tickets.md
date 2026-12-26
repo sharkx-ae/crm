@@ -2,7 +2,7 @@
 
 Owner: to confirm · full stack (web + api + db + tests) · Release: none · Tracker: none (do not invent an id) · PRD: not in the PRD, an Extra
 
-**Requested on 2026-12-26.** Status: draft, not built. The phone app is its own spec, [M11](M11-mobile-support-tickets.md), and is built after this one.
+**Requested on 2026-12-26.** Status: S1 to S3 built on 2026-12-26 with D1 to D5 as proposed; S4 not built (D6 not approved). The phone app is its own spec, [M11](M11-mobile-support-tickets.md), and is built after this one.
 
 ## Goal
 
@@ -97,7 +97,7 @@ New module `api/src/modules/tickets` (`schema.ts`, `service.ts`, `routes.ts`, `i
 - `ticket.created` has no meta. `ticket.status_changed` has `{ from, to }`. **Never the subject or message**, in audit, logs or error text.
 - Change a status with the row locked. Setting the status it already has is a success that writes nothing and tells nobody.
 - Clean `subject` and `message` the way lead notes are (`sanitizeNoteText`, to be exported from the leads `index.ts`), then trim and check the length again. Subject is a single line.
-- Rate limit: new rule, 10 new tickets per hour per user. The message says when to try again.
+- Rate limit: new rule, 10 new tickets per hour per user. The message says when to try again. The count is taken in the ticket's own transaction, so a failed save or a repeat does not use it up.
 
 ## S1 · Raise a ticket and see your project's tickets
 
@@ -115,11 +115,11 @@ New module `api/src/modules/tickets` (`schema.ts`, `service.ts`, `routes.ts`, `i
 **Status look**, always a dot or icon plus text, never colour alone: Open = Mist outline, In progress = Blue dot, Resolved = check icon.
 
 **Done when**
-- [ ] A client user raises a ticket and sees it as Open, and a colleague in the same project sees it too.
-- [ ] A client user in projects A and B sees only A's tickets with A open. A ticket id of B requested under A is 404.
-- [ ] Sending twice with the same request id makes one ticket, one audit row and one set of alerts.
-- [ ] A client user cannot change a status from the screen or by calling the api, and the response never names the staff member.
-- [ ] HTML in a subject or message is shown as text.
+- [x] A client user raises a ticket and sees it as Open, and a colleague in the same project sees it too.
+- [x] A client user in projects A and B sees only A's tickets with A open. A ticket id of B requested under A is 404.
+- [x] Sending twice with the same request id makes one ticket, one audit row and one set of alerts.
+- [x] A client user cannot change a status from the screen or by calling the api, and the response never names the staff member.
+- [x] HTML in a subject or message is shown as text.
 
 ## S2 · See all tickets and mark them
 
@@ -136,10 +136,10 @@ New module `api/src/modules/tickets` (`schema.ts`, `service.ts`, `routes.ts`, `i
 After a change the ticket moves to the right tab and the counts follow. Two managers changing one ticket at once: the last one wins and both changes are in the audit log.
 
 **Done when**
-- [ ] A manager and the super admin see tickets of every client project, and can filter by project and status.
-- [ ] Marking works between any two statuses, writes one audit row with from and to, and the client sees it on the next load.
-- [ ] Marking a ticket with its current status writes and sends nothing.
-- [ ] Counts always match the rows of each tab, with and without the project filter.
+- [x] A manager and the super admin see tickets of every client project, and can filter by project and status.
+- [x] Marking works between any two statuses, writes one audit row with from and to, and the client sees it on the next load.
+- [x] Marking a ticket with its current status writes and sends nothing.
+- [x] Counts always match the rows of each tab, with and without the project filter.
 
 ## S3 · Bell and email
 
@@ -155,10 +155,10 @@ After a change the ticket moves to the right tab and the counts follow. Two mana
 - An open ticket screen refreshes on the existing `notification` change (`useEventsRefresh`). No new change kind and no change to the feed's policy. A client colleague who did not raise the ticket has no bell for it, so they see the change on their next load.
 
 **Done when**
-- [ ] A new ticket reaches every active manager and the super admin once, by bell and by email. Disabled staff get nothing.
-- [ ] Resolving a ticket sends one bell and one email. In progress and Open send a bell only.
-- [ ] Someone removed from the project, disabled or deleted is not told anything.
-- [ ] No bell, email subject, log line or audit row contains ticket text.
+- [x] A new ticket reaches every active manager and the super admin once, by bell and by email. Disabled staff get nothing.
+- [x] Resolving a ticket sends one bell and one email. In progress and Open send a bell only.
+- [x] Someone removed from the project, disabled or deleted is not told anything.
+- [x] No bell, email subject, log line or audit row contains ticket text.
 
 ## S4 · Replies (optional: build only if D6 is approved)
 
@@ -185,7 +185,7 @@ Staff and client users can write on a ticket, oldest first, under the message.
 
 ## Release notes
 
-- Deploy api, with the migration, before or together with web.
+- Deploy api, with the migration, and the worker together, before or together with web. An old worker does not know the two new email templates.
 - Strings in a new `messages/en/tickets.json`; English only while R2's single language stands.
 - Update with the build: CONTRACTS (change line, action table, enums, table), PRD roles table, ARCHITECTURE §4, and the user guide if there is one for clients.
 - The mobile branch has a `Record` of push titles for every notification kind. It stops compiling when it merges this contract until M11 S1 is done.

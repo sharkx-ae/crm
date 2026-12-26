@@ -239,6 +239,7 @@ test('client: waiting tab first, inline mark, no staff chrome, contacts not foun
     'Tasks',
     'Reports',
     'Connectors',
+    'Support',
   ]);
   await expect(rail.getByRole('link', { name: 'Contacts' })).toHaveCount(0);
 

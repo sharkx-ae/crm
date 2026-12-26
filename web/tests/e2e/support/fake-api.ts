@@ -92,6 +92,14 @@ import {
   updateTaskRequest,
 } from '../../../src/contracts/tasks.ts';
 import {
+  createTicketRequest,
+  setTicketStatusRequest,
+  type TicketRow,
+  ticketDetail,
+  ticketsPage,
+  ticketsQuery,
+} from '../../../src/contracts/tickets.ts';
+import {
   type TourState,
   tourProgressInput,
   tourState,
@@ -169,6 +177,8 @@ function toursOf(user: User): TourState[] {
   tourRows.set(user.userId, skipped);
   return skipped;
 }
+type FakeTicket = TicketRow & { message: string; changedBy: string | null };
+const fakeTickets: FakeTicket[] = [];
 const fakeTasks: Task[] = [];
 /** Automation settings per client (F12). Defaults match the project columns. */
 const automations = new Map<string, AutomationSettings>();
@@ -1113,6 +1123,79 @@ const server = createServer(async (req, res) => {
     if (at === -1) return fail(res, 404, 'NOT_FOUND');
     FIXTURE.leads.splice(at, 1);
     return ok(res, okResponse, { ok: true });
+  }
+
+  // Support tickets (R19): an in-memory list; a client user raises, staff mark.
+  if (url.pathname === '/tickets' || url.pathname.startsWith('/tickets/')) {
+    const staff = session.user.role !== 'client';
+    const body = req.method === 'POST' ? await readJson(req) : null;
+    const answer = (k: FakeTicket) => {
+      const { message, changedBy, ...ticket } = k;
+      return ok(
+        res,
+        ticketDetail,
+        staff
+          ? { view: 'staff', ticket, message, statusChangedByName: changedBy }
+          : { view: 'client', ticket, message },
+      );
+    };
+    if (route === 'GET /tickets') {
+      const q = ticketsQuery.safeParse(Object.fromEntries(url.searchParams));
+      if (!q.success) return fail(res, 422, 'VALIDATION');
+      if (!q.data.projectId && !staff) return fail(res, 403, 'FORBIDDEN');
+      const denied = q.data.projectId ? seeProject(q.data.projectId) : null;
+      if (denied) return denied;
+      const inScope = fakeTickets.filter(
+        (k) => !q.data.projectId || k.projectId === q.data.projectId,
+      );
+      const counts = { open: 0, in_progress: 0, resolved: 0 };
+      for (const k of inScope) counts[k.status]++;
+      const rows = inScope.filter((k) => !q.data.status || k.status === q.data.status);
+      const from = (q.data.page - 1) * q.data.limit;
+      return ok(res, ticketsPage, {
+        rows: rows
+          .slice(from, from + q.data.limit)
+          .map(({ message: _m, changedBy: _c, ...ticket }) => ticket),
+        total: rows.length,
+        counts,
+      });
+    }
+    if (route === 'POST /tickets') {
+      const parsed = createTicketRequest.safeParse(body);
+      if (!parsed.success) return fail(res, 422, 'VALIDATION');
+      if (staff) return fail(res, 403, 'FORBIDDEN');
+      const { projectId, subject, message } = parsed.data;
+      const denied = seeProject(projectId);
+      if (denied) return denied;
+      const created: FakeTicket = {
+        id: randomUUID(),
+        projectId,
+        projectName: FIXTURE.projects.find((x) => x.id === projectId)?.name ?? '',
+        subject,
+        message,
+        status: 'open',
+        createdByName: session.user.name,
+        createdAt: new Date().toISOString(),
+        statusChangedAt: null,
+        changedBy: null,
+      };
+      fakeTickets.unshift(created);
+      return answer(created);
+    }
+    const one = /^(GET|POST) \/tickets\/([^/]+?)(\/status)?$/.exec(route);
+    const mark = one?.[3] ? setTicketStatusRequest.safeParse(body) : null;
+    const projectId = mark?.success ? mark.data.projectId : url.searchParams.get('projectId');
+    const denied = seeProject(projectId ?? '');
+    if (denied) return denied;
+    const found = fakeTickets.find((k) => k.id === one?.[2] && k.projectId === projectId);
+    if (!found) return fail(res, 404, 'NOT_FOUND');
+    if (mark?.success) {
+      if (!staff) return fail(res, 403, 'FORBIDDEN');
+      found.status = mark.data.status;
+      found.statusChangedAt = new Date().toISOString();
+      found.changedBy = session.user.name;
+    }
+    return answer(found);
   }
 
   // Tasks (F8b, staff only): an in-memory list. A client user never gets one.
