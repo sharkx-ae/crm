@@ -171,6 +171,11 @@ export const apiSchema = shared
       .string()
       .regex(/^\d{1,32}$/)
       .optional(),
+    // Support ticket emails (R19) are paused: only `true` sends them. A developer setting; no screen shows it.
+    TICKET_EMAILS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
   })
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(apiMetaKeys))

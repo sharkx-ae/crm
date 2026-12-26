@@ -39,12 +39,16 @@ export async function activeMember(
   return row ?? null;
 }
 
-/** Queues one email per person, after the ticket's transaction. A queue failure is reported: the ticket is saved. */
+/**
+ * Paused unless TICKET_EMAILS_ENABLED=true on the api (a developer setting, off by default). Bells are not affected.
+ * Queues one email per person, after the ticket's transaction. A queue failure is reported: the ticket is saved.
+ */
 export async function emailTicket(
   template: 'ticket_new' | 'ticket_resolved',
   ticket: TicketRow,
   people: Person[],
 ): Promise<void> {
+  if (!getApiEnv().TICKET_EMAILS_ENABLED) return;
   const change = ticket.statusChangedAt ?? ticket.createdAt;
   for (const p of people) {
     try {

@@ -105,12 +105,15 @@ export function TourCard({
       <p className="sr-only" aria-live="polite">
         {live}
       </p>
-      <div className="mt-5 flex items-center justify-between gap-3">
+      {/* The dots have their own row: seven of them and three buttons do not fit side by side in the card. */}
+      <div className="mt-5">
         <Dots total={total} index={index} />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" onClick={onSkip} className="-ms-3.5">
+          {t('skip')}
+        </Button>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onSkip}>
-            {t('skip')}
-          </Button>
           <Button variant="ghost" size="sm" onClick={onBack} disabled={index === 0}>
             <Icon name="left" size="sm" flip />
             {t('back')}
