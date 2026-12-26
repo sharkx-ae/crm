@@ -293,15 +293,16 @@ describe('the channel guard', () => {
 });
 
 describe('a client user on the phone', () => {
-  it('lists its own client project with the client allowlist (no owner, no stage)', async () => {
+  it('lists its own client project with the client allowlist (the owner since R16, never the stage)', async () => {
     const res = await call('GET', `/m/v1/leads?projectId=${project}&limit=10`, { token: client });
     expect(res.statusCode).toBe(200);
     const page = res.json();
     expect(page.view).toBe('client');
     expect(page.rows.length).toBeGreaterThan(0);
     for (const row of page.rows) {
-      expect(Object.keys(row)).not.toContain('ownerId');
-      expect(Object.keys(row)).not.toContain('ownerName');
+      expect(Object.keys(row)).toContain('ownerId');
+      expect(Object.keys(row)).toContain('ownerName');
+      expect(Object.keys(row)).not.toContain('stage');
     }
     expect(page.counts.all).toBeGreaterThan(0);
   });
@@ -377,7 +378,7 @@ describe('a client user on the phone', () => {
     expect(withReason.json().lead).toMatchObject({ status: 'not_qualified', reason: reasons[0] });
   });
 
-  it('cannot assign a lead or read or write notes (staff only)', async () => {
+  it('R16: may assign a lead of its own project, but cannot read or write notes (staff only)', async () => {
     const assign = await call('POST', `/m/v1/leads/${leadId}/assign`, {
       token: client,
       body: { projectId: project, ownerId: null },
@@ -389,7 +390,7 @@ describe('a client user on the phone', () => {
       token: client,
       body: { projectId: project, text: 'hello' },
     });
-    expect([assign.statusCode, notes.statusCode, addNote.statusCode]).toEqual([403, 403, 403]);
+    expect([assign.statusCode, notes.statusCode, addNote.statusCode]).toEqual([200, 403, 403]);
   });
 });
 
