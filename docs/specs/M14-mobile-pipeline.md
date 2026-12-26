@@ -8,7 +8,7 @@ Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-
 
 Staff see the leads in each pipeline stage and move a lead to another stage with two taps.
 
-**Who:** super admin and managers (`pipeline.manage`). A client user has no Pipeline row, and the api answers 403.
+**Who:** super admin and managers (`pipeline.manage` for the board, `lead.update` for a move, as on the web). A client user has no Pipeline row, and the api answers 403.
 
 ## S1 · Phone routes
 
@@ -43,7 +43,7 @@ A phone shows one column, not a sideways board.
 
 ## S3 · Move a lead
 
-- Each card has a **Move to** button (48 pt), apart from the tap that opens the lead. The same action is on the lead's own screen, for staff.
+- Each card has a **Move to** button (48 pt), apart from the tap that opens the lead. The same button is on the lead's own screen **when it was opened from Pipeline**. Opened from anywhere else it is not shown: the lead's answer does not say which stage the lead is in, so nothing could be ticked.
 - It opens a sheet with all stages, the current one ticked. A tap on another stage moves the lead and closes the sheet. A tap on the current one just closes it.
 - The card leaves the list at once, both totals change, and a toast says "Moved to {stage}. Status unchanged."
 - If it fails, the card returns to its place and a notice explains why.
