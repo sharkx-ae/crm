@@ -40,6 +40,7 @@ A client user and SHARKX staff can sign in on their phone, see leads, mark them 
 - **Overview (as web after R13):** the same tiles (at most 6: five for staff, a sixth "Waiting for review" for a client), then Needs attention (staff) or Waiting for review (client), then the other panels in R13's phone order. No new numbers on mobile.
 
 **Parked (decided 2026-12-13):** push notifications (M4), a notification list and biometric unlock. Unparking needs approval.
+**Changed 2026-12-27:** Vansh asked for the rest of the CRM in the app. Pipeline, contacts, integrations, settings, reports with import and export, client projects, team and the audit log now have their own specs; start at [M13](M13-mobile-menu-and-shared-rules.md). The list below is the v1 decision and still holds for what those specs leave out.
 **Out (stay on web):** connect wizard and OAuth, integrations hub (WhatsApp number cards, reconnect and **delete a number**, R7), automation rules, pipeline board and editor (R11), reports (R14), audit log, team and client project admin (creating a client project, inviting its client users), settings (R12), **CSV import** (now the 8-column template of F7) and export, conversion mapping, **delete a chat** (R9, staff), delete a lead or a contact (L7, R5), client website icon (R5). WhatsApp sending is decision 7.
 
 ## Sub-features
