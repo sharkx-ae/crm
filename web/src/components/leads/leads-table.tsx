@@ -13,6 +13,7 @@ import { ClickRow } from '../ui/click-row.tsx';
 import { SortTh, Table, Td, Th } from '../ui/table.tsx';
 import { LeadActionsMenu } from './lead-actions-menu.tsx';
 import { LeadSource } from './lead-source.tsx';
+import { QuickName } from './quick-name.tsx';
 
 export const STATUS_TONE: Record<LeadStatus, ChipTone> = {
   new: 'new',
@@ -63,7 +64,7 @@ export function LeadsTable({
   /** The sorted column, and what to do when a header is clicked. Without them the headers are plain text. */
   sort?: Sort<LeadSort>;
   onSort?: (next: Sort<LeadSort>) => void;
-  /** The kebab column (staff only): Edit and Delete. Without it the table has no such column. */
+  /** Staff only: the kebab column (Edit and Delete) and the pencil beside each name. Without it there is neither. */
   rowActions?: RowActions;
 }) {
   const t = useTranslations('leads');
@@ -109,30 +110,36 @@ export function LeadsTable({
         {rows.map((r) => {
           const href = hrefFor(r.id);
           const name = r.name ?? r.phoneDisplay ?? t('unnamed');
+          const link = (
+            <Link
+              href={href}
+              aria-label={t('open', { name })}
+              className="flex min-w-0 flex-col leading-snug text-role-ink no-underline"
+            >
+              <span title={name} className="block max-w-[32ch] truncate font-heading text-section">
+                {r.name ? (
+                  <UserText>{r.name}</UserText>
+                ) : r.phoneDisplay ? (
+                  <Phone>{r.phoneDisplay}</Phone>
+                ) : (
+                  name
+                )}
+              </span>
+              {r.name && r.phoneDisplay ? (
+                <Phone className="text-label text-role-ink-muted">{r.phoneDisplay}</Phone>
+              ) : null}
+            </Link>
+          );
           return (
             <ClickRow key={r.id} href={href} fresh={r.status === 'new'}>
               <Td>
-                <Link
-                  href={href}
-                  aria-label={t('open', { name })}
-                  className="flex min-w-0 flex-col leading-snug text-role-ink no-underline"
-                >
-                  <span
-                    title={name}
-                    className="block max-w-[32ch] truncate font-heading text-section"
-                  >
-                    {r.name ? (
-                      <UserText>{r.name}</UserText>
-                    ) : r.phoneDisplay ? (
-                      <Phone>{r.phoneDisplay}</Phone>
-                    ) : (
-                      name
-                    )}
-                  </span>
-                  {r.name && r.phoneDisplay ? (
-                    <Phone className="text-label text-role-ink-muted">{r.phoneDisplay}</Phone>
-                  ) : null}
-                </Link>
+                {rowActions && 'ownerId' in r ? (
+                  <QuickName lead={r} label={name}>
+                    {link}
+                  </QuickName>
+                ) : (
+                  link
+                )}
               </Td>
               <Td>
                 <LeadSource source={r.source} answers={r.answers} />

@@ -7,6 +7,7 @@ import { Link } from '../../lib/i18n/navigation.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
 import { LeadSource } from '../leads/lead-source.tsx';
 import { StatusChip } from '../leads/leads-table.tsx';
+import { Avatar } from '../ui/avatar.tsx';
 import { Phone, UserText } from '../ui/bidi.tsx';
 import { IconButton } from '../ui/button.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -19,6 +20,9 @@ export type Person = {
   email: string | null;
   leadCount: number;
 };
+
+/** Edit and Delete stay in the background until they are pointed at. */
+const QUIET = 'flex-none opacity-60 hover:opacity-100 focus-visible:opacity-100';
 
 /**
  * One person with everything about them in one place (R18): name, phone, email and each of their leads with its source
@@ -57,86 +61,102 @@ export function PersonCard({
       title={label}
       disabled={editingId !== null}
       onClick={() => onEdit(lead.id)}
-      className="flex-none"
+      className={QUIET}
     />
   );
 
   return (
     <article
       aria-label={name}
-      className="flex flex-col gap-2.5 rounded-card border border-role-line bg-role-hover p-3.5"
+      className="flex flex-col gap-3 rounded-card border border-role-line bg-role-panel p-4"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1">
-          <h4 className="min-w-0 break-words font-heading text-section">
-            {person.name || !person.phoneDisplay ? (
-              <UserText>{name}</UserText>
-            ) : (
-              <Phone>{person.phoneDisplay}</Phone>
-            )}
-          </h4>
-          {only ? editButton(only, t('drawer.editLead', { name })) : null}
+      <div className="flex items-start gap-3">
+        <Avatar name={name} tone="soft" size="lg" />
+        <div className="min-w-0 flex-1">
+          {/* The negative margin keeps the 40px buttons from pushing the name away from the details under it. */}
+          <div className="-my-1.5 flex min-w-0 items-center gap-0.5">
+            <h4 className="min-w-0 break-words font-heading text-section leading-snug">
+              {person.name || !person.phoneDisplay ? (
+                <UserText>{name}</UserText>
+              ) : (
+                <Phone>{person.phoneDisplay}</Phone>
+              )}
+            </h4>
+            {only ? editButton(only, t('drawer.editLead', { name })) : null}
+          </div>
+          <dl className="m-0 mt-1 flex flex-col gap-1 text-role-ink-muted">
+            {person.phoneDisplay ? (
+              <Detail icon="phone" label={t('drawer.phone')}>
+                <Phone>{person.phoneDisplay}</Phone>
+              </Detail>
+            ) : null}
+            {person.email ? (
+              <Detail icon="mail" label={t('drawer.email')}>
+                <bdi dir="ltr">{person.email}</bdi>
+              </Detail>
+            ) : null}
+          </dl>
+          {person.phoneDisplay || person.email ? null : (
+            <p className="mt-1 text-role-ink-muted">{t('drawer.noReach')}</p>
+          )}
         </div>
         <IconButton
           icon="trash"
           label={t('drawer.deletePerson', { name })}
           title={t('drawer.deletePerson', { name })}
           onClick={onDelete}
-          className="flex-none"
+          className={QUIET}
         />
       </div>
-
-      <dl className="m-0 flex flex-col gap-1.5">
-        <Detail icon="phone" label={t('drawer.phone')}>
-          {person.phoneDisplay ? <Phone>{person.phoneDisplay}</Phone> : '—'}
-        </Detail>
-        <Detail icon="mail" label={t('drawer.email')}>
-          {person.email ? <bdi dir="ltr">{person.email}</bdi> : '—'}
-        </Detail>
-      </dl>
 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {leads.map((lead) => (
           <li key={lead.id}>
             {editingId === lead.id ? (
-              editForm(lead)
+              <div className="border-role-line border-t pt-4">{editForm(lead)}</div>
             ) : (
               <div className="flex items-center gap-1">
                 <Link
                   href={`/p/${projectId}/leads?lead=${lead.id}`}
-                  className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-field border border-role-line-strong bg-role-panel px-3 py-2.5 text-start text-role-ink no-underline hover:bg-role-page"
+                  title={t('drawer.openLead')}
+                  className="focus-ring group/lead flex min-w-0 flex-1 items-center gap-3 rounded-field bg-role-hover px-3 py-2.5 text-start text-role-ink no-underline transition-colors duration-150 hover:bg-role-raised"
                 >
-                  <span className="flex flex-wrap items-center justify-between gap-2">
-                    <LeadSource source={lead.source} answers={lead.answers} />
-                    <StatusChip status={lead.status} />
-                  </span>
-                  {lead.campaign ? (
-                    <span className="break-words">
-                      <UserText>{lead.campaign}</UserText>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <LeadSource source={lead.source} answers={lead.answers} />
+                      <span className="text-label text-role-ink-muted">
+                        {format.ago(lead.createdAt)}
+                      </span>
                     </span>
-                  ) : null}
-                  {lead.services ? (
-                    <Extra label={tLeads('drawer.field.services')}>
-                      <UserText>{lead.services}</UserText>
-                    </Extra>
-                  ) : null}
-                  {lead.product ? (
-                    <Extra label={tLeads('drawer.field.product')}>
-                      <UserText>{lead.product}</UserText>
-                    </Extra>
-                  ) : null}
-                  {lead.appointmentAt ? (
-                    <Extra label={tLeads('drawer.field.appointment')}>
-                      {format.dateTime(lead.appointmentAt)}
-                    </Extra>
-                  ) : null}
-                  <span className="flex items-center justify-between gap-2 text-label text-role-ink-muted">
-                    <span>{format.ago(lead.createdAt)}</span>
-                    <span className="inline-flex items-center gap-1 text-role-link">
-                      {t('drawer.openLead')}
-                      <Icon name="arrow" size="sm" flip />
-                    </span>
+                    {lead.campaign ? (
+                      <span className="break-words text-label text-role-ink-muted">
+                        <UserText>{lead.campaign}</UserText>
+                      </span>
+                    ) : null}
+                    {lead.services ? (
+                      <Extra label={tLeads('drawer.field.services')}>
+                        <UserText>{lead.services}</UserText>
+                      </Extra>
+                    ) : null}
+                    {lead.product ? (
+                      <Extra label={tLeads('drawer.field.product')}>
+                        <UserText>{lead.product}</UserText>
+                      </Extra>
+                    ) : null}
+                    {lead.appointmentAt ? (
+                      <Extra label={tLeads('drawer.field.appointment')}>
+                        {format.dateTime(lead.appointmentAt)}
+                      </Extra>
+                    ) : null}
                   </span>
+                  <StatusChip status={lead.status} />
+                  <span className="sr-only">{t('drawer.openLead')}</span>
+                  <Icon
+                    name="arrow"
+                    size="sm"
+                    flip
+                    className="flex-none text-role-ink-muted group-hover/lead:text-role-ink"
+                  />
                 </Link>
                 {only
                   ? null
@@ -167,7 +187,7 @@ function Detail({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <dt className="flex-none text-role-ink-muted">
+      <dt className="flex-none">
         <Icon name={icon} size="sm" />
         <span className="sr-only">{label}</span>
       </dt>

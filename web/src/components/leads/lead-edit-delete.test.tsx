@@ -116,6 +116,74 @@ describe('the kebab in the table', () => {
   });
 });
 
+describe('the pencil beside a name (R18 S4)', () => {
+  const table = (rowActions?: Parameters<typeof LeadsTable>[0]['rowActions']) =>
+    render(
+      <LeadsTable
+        rows={[lead]}
+        showOwner
+        hrefFor={(id) => `?lead=${id}`}
+        rowActions={rowActions}
+      />,
+    );
+  const staff = () => table({ onEdit: vi.fn(), onDelete: vi.fn() });
+  const open = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Edit name of Omar Haddad' }));
+    return screen.getByRole<HTMLInputElement>('textbox', { name: 'Lead name' });
+  };
+
+  it('changes only the name, in place, with Enter; the lead is not opened', async () => {
+    updateLead.mockResolvedValue({
+      ok: true,
+      data: { lead: { ...lead, name: 'Omar H.' }, changed: true },
+    });
+    staff();
+    const box = await open();
+    expect(box.value).toBe('Omar Haddad');
+    expect(document.activeElement).toBe(box);
+    await userEvent.clear(box);
+    await userEvent.type(box, ' Omar H. {Enter}');
+    expect(updateLead).toHaveBeenCalledWith({ projectId: P, leadId: lead.id, name: 'Omar H.' });
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+    expect(refresh).toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('Esc and Cancel leave the name; an empty or unchanged one is not sent', async () => {
+    staff();
+    await userEvent.type(await open(), 'x{Escape}');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit name of Omar Haddad');
+    const box = await open();
+    expect(box.value).toBe('Omar Haddad');
+    await userEvent.clear(box);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save name' }).disabled).toBe(
+      true,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.type(await open(), '{Enter}');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(updateLead).not.toHaveBeenCalled();
+  });
+
+  it('a failed save keeps the box open with what was typed', async () => {
+    updateLead.mockResolvedValue({ ok: false, error: { code: 'INTERNAL' } });
+    staff();
+    const box = await open();
+    await userEvent.type(box, '!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await waitFor(() => expect(updateLead).toHaveBeenCalled());
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Lead name' }).value).toBe(
+      'Omar Haddad!',
+    );
+  });
+
+  it('a client user has no pencil', () => {
+    table(undefined);
+    expect(screen.queryByRole('button', { name: /Edit name/ })).toBeNull();
+  });
+});
+
 describe('LeadActionsMenu', () => {
   it('Delete is the second item and carries the danger colour', async () => {
     render(<LeadActionsMenu name="Omar" onEdit={vi.fn()} onDelete={vi.fn()} />);

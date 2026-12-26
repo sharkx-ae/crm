@@ -26,6 +26,7 @@
     "editLead": "Edit {name}",
     "editLeadOf": "Edit the lead of {name} from {ago}",
     "openLead": "Open lead",
+    "noReach": "No phone or email",
     "olderLeads": "{n, plural, one {# older lead is in Leads.} other {# older leads are in Leads.}}",
     "deletePerson": "Delete {name}",
     "leads": "Leads ({n})",

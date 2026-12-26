@@ -43,6 +43,14 @@ Deleting existed, but only at the bottom of the profile. There is now a delete i
 
 A company row has no delete icon: people are deleted one at a time from its profile.
 
+## S4 · Quick name edit in Leads, calmer cards
+
+**Requested on 2026-12-26**, after S1 to S3 went live.
+
+- Staff see a pencil beside each name in the Leads table. It swaps the name for a text box in the same place: Enter or the tick saves, Esc or the cross cancels. No drawer and no form; the other fields stay in the full form.
+- The name belongs to the contact, so it changes on that person's other leads too. An empty name is not saved here.
+- A contact card has the person's initials, one border instead of two, and each lead as one line: source, age, status. A phone or email that is missing is left out.
+
 ## Release note
 
 Additive. The api applies migration 0029 before it starts.
