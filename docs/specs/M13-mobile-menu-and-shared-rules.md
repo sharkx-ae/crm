@@ -19,6 +19,7 @@ Everything a person can open on the web can be opened in the app, with the same 
 | [M17](M17-mobile-project-settings.md) | Client project settings | Staff |
 | [M18](M18-mobile-reports-import-export.md) | Reports, export, lead import | Everyone |
 | [M19](M19-mobile-clients-team-audit.md) | Client projects, team, audit log | Client projects: staff. Team and audit log: super admin |
+| [M20](M20-mobile-verified-links.md) | Verified links on `tech.sharkx.ae`; needed before M16 S2 | No screen of its own |
 
 **Build order:** M13, M14, M15, M18 S1, M16 S1, M19 S1, then the rest. The first ones are daily work; the later ones are occasional admin jobs. Each spec can ship on its own.
 

@@ -62,7 +62,7 @@ A person sees whether each lead source works, fixes a broken one from the phone,
 1. The app calls `POST /m/v1/projects/:projectId/integrations/:platform/connect` and keeps the `state` from `oauthUrl` in memory only.
 2. It opens `oauthUrl` in the system sign-in browser with `expo-web-browser` (`openAuthSessionAsync`). Never a WebView inside the app: Google refuses those, and the person could not see whose page it is.
 3. The platform returns to the same web address as today.
-4. The web callback sees that the state is marked as mobile and redirects to `yancrm://oauth/{platform}` with `code`, `state` and `error` only.
+4. The web callback sees that the state is marked as mobile and redirects to the verified address `https://tech.sharkx.ae/api/oauth/{platform}/app` with `code`, `state` and `error` only ([M20](M20-mobile-verified-links.md)).
 5. The app checks that `state` is exactly the one it kept, then calls `POST /m/v1/oauth/:platform/complete`. On success it opens the choose step (S3).
 
 **Api and web changes**
@@ -74,10 +74,10 @@ A person sees whether each lead source works, fixes a broken one from the phone,
 - The answer keeps `no-store` and `no-referrer`. The code and state are never logged, on either side.
 - `GET /m/v1/...` twins are not needed for the callback itself.
 
-**The open risk: decide it before building S2.** Another app on the phone could claim `yancrm://` and receive the code.
+**The risk, and the answer.** Any app can claim `yancrm://` and receive the code.
 - If our user started the sign-in, that app cannot use the code: finishing needs that same person's session.
-- If an **attacker with a CRM login** started it and sent the platform's link to a Page owner, the state names the attacker. A bad app on the owner's phone could pass the code back, and the attacker could connect the owner's Page to their own client project. On the web the cookie stops this. It needs a bad app and a tricked owner, so it is unlikely, but the damage is another company's leads.
-- **Recommended:** return through a verified link (Android App Links, iOS Universal Links) that only our app can open, instead of `yancrm://`. This needs two small files on our web domain and the final domain name. Alex decides; until then S2 is not built and connecting stays on the web.
+- If an **attacker with a CRM login** started it and sent the platform's link to a Page owner, the state names the attacker. A bad app on the owner's phone could pass the code back, and the attacker could connect the owner's Page to their own client project. On the web the cookie stops this.
+- So the code comes back through a verified link on `tech.sharkx.ae`, never through `yancrm://`. The full design is in [M20](M20-mobile-verified-links.md). S2 is not built until Alex has agreed to it; until then connecting stays on the web.
 
 **What the person sees**
 - Before the browser opens: which account to sign in with (`source.oauth.{platform}`) and one button, "Continue to {platform}".
