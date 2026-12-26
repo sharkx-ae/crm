@@ -416,7 +416,7 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
     async ({ params: p, session }) => retryWhatsAppMessage(session, p.projectId, p.messageId),
   );
 
-  // ---- M5: tasks (staff only: task.manage; a client user is refused and never sees the tab)
+  // ---- M5: tasks (task.manage: staff, and since R16 the client's own users, for their own project only)
   defineRoute(
     app,
     {

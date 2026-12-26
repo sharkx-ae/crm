@@ -26,7 +26,24 @@ function setup(response: () => Response, token: string | null = 'tok') {
 const headers = (c?: { init: RequestInit }) => (c?.init.headers ?? {}) as Record<string, string>;
 
 const counts = { all: 0, unreviewed: 0, mql: 0, sql: 0, not_qualified: 0 };
-const clientPage = { view: 'client', counts, total: 0, sources: [], rows: [] };
+// R16: the client page also carries the owner choices.
+const clientPage = { view: 'client', counts, total: 0, sources: [], rows: [], owners: [] };
+// A client row as the api sends it since R16: the allowlist plus the owner (never the stage, notes or events).
+const clientRow = {
+  id: ID,
+  name: 'Layla',
+  phone: null,
+  phoneDisplay: null,
+  email: null,
+  source: 'meta',
+  campaign: null,
+  status: 'new',
+  reason: null,
+  createdAt: '2026-12-14T10:00:00.000Z',
+  answers: {},
+  ownerId: null,
+  ownerName: null,
+};
 
 describe('queryString', () => {
   it('keeps defined values, drops empty ones, and encodes', () => {
@@ -93,9 +110,16 @@ describe('lead calls', () => {
   });
 
   it('refuses a list that does not match the contract (a leaked field would be a contract error)', async () => {
-    const leaky = { ...clientPage, rows: [{ id: ID, ownerId: ID }] };
+    const leaky = { ...clientPage, rows: [{ ...clientRow, stage: 'won' }] };
     const { api } = setup(() => json(leaky));
     await expect(api.leads({ projectId: PROJECT })).rejects.toMatchObject({ kind: 'contract' });
+  });
+
+  it('accepts a client row with its owner (R16, M10 S7)', async () => {
+    const page = { ...clientPage, rows: [{ ...clientRow, ownerId: ID, ownerName: 'Omar' }] };
+    const { api } = setup(() => json(page));
+    const res = await api.leads({ projectId: PROJECT });
+    expect(res.view === 'client' && res.rows[0]?.ownerName).toBe('Omar');
   });
 
   it('marks a lead with the reason, as a POST to the lead', async () => {

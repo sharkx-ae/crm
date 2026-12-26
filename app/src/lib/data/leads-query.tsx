@@ -1,6 +1,15 @@
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import type { LeadTab } from '../../contracts/leads.ts';
 import type { ReceivedPreset } from '../format/day-range.ts';
+import { useProject } from '../session/project-context.tsx';
 
 // The Leads tab's search, tab and filters, shared with the filters sheet (a separate route). In memory only.
 export type LeadFilters = {
@@ -49,6 +58,15 @@ export function LeadsQueryProvider({ children }: { children: ReactNode }) {
     [],
   );
   const clear = useCallback(() => setFilters(NO_FILTERS), []);
+  // Another client project starts with clean filters, whoever changed it: the picker, a tapped notification, or a
+  // project that was taken away (M10 S8).
+  const project = useProject();
+  const projectId = project.status === 'ready' ? (project.project?.id ?? null) : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new project id is the trigger
+  useEffect(() => {
+    setFilters(NO_FILTERS);
+    setPage(NO_PAGE);
+  }, [projectId]);
   const value = useMemo(
     () => ({ filters, set, clear, page, reportPage: setPage }),
     [filters, set, clear, page],

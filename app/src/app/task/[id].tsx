@@ -20,7 +20,7 @@ import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { MIN_TARGET, space } from '../../theme/theme.ts';
 
-// One task (staff). It reads the task from what the list loaded; opened without that (a restart), it loads the list.
+// One task (staff and the client's own users, R16). It reads the task from what the list loaded; opened without that (a restart), it loads the list.
 function TaskScreen() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();

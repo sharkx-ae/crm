@@ -111,6 +111,7 @@ function OverviewBody({ projectId }: { projectId: string }) {
                   columns={cardCols}
                   render={(row) => (
                     <LeadCard
+                      forClient
                       row={row}
                       onPress={() =>
                         router.push({ pathname: '/lead/[id]', params: { id: row.id, projectId } })

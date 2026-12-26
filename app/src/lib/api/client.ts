@@ -13,6 +13,9 @@ export type ApiClientOptions = {
   getToken: () => Promise<string | null> | string | null;
   /** Called once per expired token: a call that carried it was answered 401, however many were in flight. */
   onUnauthorized?: () => void;
+  /** Called on every 404 the api answers. The project provider uses it to notice a client project that was taken away
+   * from this person (M10 S8): it asks for the options again and moves on to the first one left. */
+  onNotFound?: () => void;
   fetch?: typeof fetch;
   timeoutMs?: number;
   requestId?: () => string;
@@ -98,6 +101,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         expiredToken = sentToken;
         options.onUnauthorized?.();
       }
+      if (res.status === 404) options.onNotFound?.();
       throw new ApiError(code, res.status, { details, retryAfterSec });
     }
 

@@ -23,8 +23,8 @@ import { space } from '../../theme/theme.ts';
 
 const ORDER: TaskGroup[] = ['overdue', 'today', 'later', 'noDue'];
 
-// Staff only (a client user has no Tasks tab and the api refuses it). Tasks of one client project, grouped by when
-// they are due in that client project's own calendar.
+// Staff and, since R16, the client's own users (M10 S7). Tasks of one client project, grouped by when they are due in
+// that client project's own calendar.
 export default function TasksTab() {
   return (
     <ProjectGate title={t('shell.tabs.tasks')}>

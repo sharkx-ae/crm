@@ -706,16 +706,17 @@ describe('M5: inbox, tasks and overview on the phone', () => {
     expect(retry.statusCode).toBe(404);
   });
 
-  it('a client user is refused the tasks (403 on its own project, 404 on another) and cannot complete one', async () => {
+  it('R16: a client user lists the tasks of its own project (200), gets 404 on another, and finds no task at an unknown id', async () => {
     const own = await call('GET', `/m/v1/projects/${project}/tasks`, { token: client });
-    expect(own.statusCode).toBe(403);
+    expect(own.statusCode).toBe(200);
+    expect(own.json().timezone).toContain('/');
     const foreign = await call('GET', `/m/v1/projects/${other}/tasks`, { token: client });
     expect(foreign.statusCode).toBe(404);
     const done = await call('POST', `/m/v1/projects/${project}/tasks/${leadId}/done`, {
       token: client,
       body: { projectId: project },
     });
-    expect(done.statusCode).toBe(403);
+    expect(done.statusCode).toBe(404);
   });
 
   it('staff list the tasks of a client project and finish one (audited once, done stays done)', async () => {

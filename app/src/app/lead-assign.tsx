@@ -11,7 +11,8 @@ import { t } from '../lib/i18n/index.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 
-// Staff only: the owner is an active manager of the client project, or nobody.
+// Staff and the client's own users (R16): the owner is an active user of the client project (the api sends them in
+// `owners`), or nobody.
 function AssignSheet() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();
@@ -22,7 +23,7 @@ function AssignSheet() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (data?.view !== 'staff') return null;
+  if (!data) return null;
   const current = owner === undefined ? data.lead.ownerId : owner;
   const changed = owner !== undefined && owner !== data.lead.ownerId;
 

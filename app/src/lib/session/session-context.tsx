@@ -30,6 +30,8 @@ type SessionApi = {
   signOut: () => Promise<void>;
   /** After a failed launch (api unreachable): try to restore the session again. */
   retryBoot: () => void;
+  /** Hear about every 404 the api answers (M10 S8). Returns the function that stops listening. */
+  onNotFound: (listener: () => void) => () => void;
 };
 
 const SessionContext = createContext<SessionApi | null>(null);
@@ -37,6 +39,7 @@ const SessionContext = createContext<SessionApi | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(sessionReducer, { status: 'booting' });
   const token = useRef<string | null>(null);
+  const notFoundListeners = useRef(new Set<() => void>());
 
   const api = useMemo(
     () =>
@@ -44,6 +47,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         createApiClient({
           baseUrl: getEnv().apiUrl,
           getToken: () => token.current,
+          onNotFound: () => {
+            for (const l of notFoundListeners.current) l();
+          },
           onUnauthorized: () => {
             token.current = null;
             void secureTokenStore.clear();
@@ -138,9 +144,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void boot();
   }, [boot]);
 
+  const onNotFound = useCallback((listener: () => void) => {
+    notFoundListeners.current.add(listener);
+    return () => {
+      notFoundListeners.current.delete(listener);
+    };
+  }, []);
+
   const value = useMemo(
-    () => ({ state, api, signIn, devSignIn, verifyCode, resendCode, signOut, retryBoot }),
-    [state, api, signIn, devSignIn, verifyCode, resendCode, signOut, retryBoot],
+    () => ({
+      state,
+      api,
+      signIn,
+      devSignIn,
+      verifyCode,
+      resendCode,
+      signOut,
+      retryBoot,
+      onNotFound,
+    }),
+    [state, api, signIn, devSignIn, verifyCode, resendCode, signOut, retryBoot, onNotFound],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

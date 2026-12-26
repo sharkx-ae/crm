@@ -24,7 +24,8 @@ export const leadStore = {
   /** A change made by a sheet: replace the lead row inside the stored detail. */
   patch(id: string, lead: LeadDetail['lead']) {
     const cur = leads.get(id);
-    if (cur) leads.set(id, { ...cur, lead } as LeadDetail);
+    // Merge: the assign route answers with the client row, which lacks what staff also see (R18 fields).
+    if (cur) leads.set(id, { ...cur, lead: { ...cur.lead, ...lead } } as LeadDetail);
     emit();
   },
   clear() {

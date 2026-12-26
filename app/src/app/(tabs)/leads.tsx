@@ -90,7 +90,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: string }) {
   const router = useRouter();
-  const { api } = useSession();
+  const { api, state: session } = useSession();
+  const forClient = session.status === 'signedIn' && session.me.role === 'client';
   const project = useProject();
   const { filters, set, clear, reportPage } = useLeadsQuery();
   const [search, setSearch] = useState(filters.q);
@@ -158,7 +159,8 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
   );
 
   const open = useCallback(
-    (row: Row) => router.push({ pathname: '/lead/[id]', params: { id: row.id, projectId } }),
+    (row: { id: string }) =>
+      router.push({ pathname: '/lead/[id]', params: { id: row.id, projectId } }),
     [router, projectId],
   );
   const rows = useMemo(() => chunk(state.rows, columns), [state.rows, columns]);
@@ -283,7 +285,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
           <GridRow
             items={item}
             columns={columns}
-            render={(row) => <LeadCard row={row} onPress={open} />}
+            render={(row) => <LeadCard row={row} onPress={open} forClient={forClient} />}
           />
         )}
         ItemSeparatorComponent={Gap}

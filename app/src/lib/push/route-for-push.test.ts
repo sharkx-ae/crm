@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeForPush } from './route-for-push.ts';
+import { projectOfPush, routeForPush } from './route-for-push.ts';
 
 const P = '00000000-0000-4000-8000-000000000001';
 const R = '00000000-0000-4000-8000-000000000002';
@@ -43,5 +43,20 @@ describe('routeForPush', () => {
     expect(routeForPush({ kind: 'new_lead', projectId: P, refId: 42 })).toEqual({
       pathname: '/overview',
     });
+  });
+});
+
+describe('projectOfPush', () => {
+  it('gives the client project of any kind, the inbox one included (it has no ids in its route)', () => {
+    expect(projectOfPush({ kind: 'new_message', projectId: P, refId: null })).toBe(P);
+    expect(projectOfPush({ kind: 'new_lead', projectId: P, refId: R })).toBe(P);
+    expect(projectOfPush({ kind: 'task_due', projectId: P, refId: R })).toBe(P);
+  });
+
+  it('gives null for a missing, non-UUID or non-string project, so a forged payload selects nothing', () => {
+    expect(projectOfPush(undefined)).toBeNull();
+    expect(projectOfPush({})).toBeNull();
+    expect(projectOfPush({ kind: 'new_message', projectId: '../more' })).toBeNull();
+    expect(projectOfPush({ kind: 'new_message', projectId: 42 })).toBeNull();
   });
 });

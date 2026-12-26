@@ -5,16 +5,19 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { ProjectOption } from '../../contracts/projects.ts';
 import { inboxStore } from '../data/inbox-store.ts';
 import { leadStore } from '../data/lead-store.ts';
 import { taskStore } from '../data/task-store.ts';
+import { canChoose, resolveProject, sameOptionIds } from './project-choice.ts';
 import { useSession } from './session-context.tsx';
 
-// Which client project the tabs show (R6 wording: the tenant is a "client project"). A client user has exactly one,
-// so it never sees a picker; staff see every client project and choose, and the choice lives in memory only.
+// Which client project the tabs show (R6 wording: the tenant is a "client project"). Staff see every client project; a
+// client user sees the ones it belongs to (R17, M10 S8). Anyone with more than one chooses, and the choice lives in
+// memory only. A person with one project never sees a picker.
 type ProjectApi =
   | { status: 'loading' }
   | { status: 'error'; error: unknown; reload: () => void }
@@ -24,6 +27,7 @@ type ProjectApi =
       /** null only when staff have no client project at all. */
       project: ProjectOption | null;
       canChoose: boolean;
+      /** Show another client project. An id that is not one of the options is ignored. */
       select: (id: string) => void;
       reload: () => void;
     };
@@ -32,13 +36,18 @@ const ProjectContext = createContext<ProjectApi>({ status: 'loading' });
 
 type Loaded = { options: ProjectOption[] } | { error: unknown } | null;
 
+// After a 404, ask for the options again at most this often.
+const RECHECK_MS = 3000;
+
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const { state, api } = useSession();
+  const { state, api, onNotFound } = useSession();
   const signedIn = state.status === 'signedIn';
-  const role = state.status === 'signedIn' ? state.me.role : null;
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const options = loaded && 'options' in loaded ? loaded.options : null;
+  const optionsRef = useRef<ProjectOption[] | null>(null);
+  optionsRef.current = options;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `nonce` is the manual reload trigger
   useEffect(() => {
@@ -62,23 +71,76 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     };
   }, [signedIn, api, nonce]);
 
+  // Access to the open project can be taken away while the app is open: the api then answers 404. Ask for the options
+  // again, quietly (no loading state); when the project is gone, the first one left takes its place.
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    let busy = false;
+    let last = 0;
+    const stop = onNotFound(() => {
+      const now = Date.now();
+      if (busy || now - last < RECHECK_MS) return;
+      busy = true;
+      last = now;
+      api
+        .projects()
+        .then((res) => {
+          if (!live) return;
+          setLoaded((cur) =>
+            cur && 'options' in cur && sameOptionIds(cur.options, res.options)
+              ? cur
+              : { options: res.options },
+          );
+        })
+        .catch(() => undefined) // a failed re-check changes nothing
+        .finally(() => {
+          busy = false;
+        });
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [signedIn, api, onNotFound]);
+
   const reload = useCallback(() => setNonce((n) => n + 1), []);
-  const select = useCallback((id: string) => setChosen(id), []);
+  const select = useCallback((id: string) => {
+    const known = optionsRef.current;
+    if (known && !known.some((o) => o.id === id)) return;
+    setChosen(id);
+  }, []);
 
   const value = useMemo<ProjectApi>(() => {
     if (!loaded) return { status: 'loading' };
     if ('error' in loaded) return { status: 'error', error: loaded.error, reload };
-    const { options } = loaded;
-    const project = options.find((o) => o.id === chosen) ?? options[0] ?? null;
+    const project = resolveProject(loaded.options, chosen);
     return {
       status: 'ready',
-      options,
+      options: loaded.options,
       project,
-      canChoose: role !== 'client' && options.length > 1,
+      canChoose: canChoose(loaded.options),
       select,
       reload,
     };
-  }, [loaded, chosen, role, select, reload]);
+  }, [loaded, chosen, select, reload]);
+
+  // Another client project: nothing of the old one may stay in memory on any tab (M10 S8). This also covers a project
+  // that was taken away. The leads filters reset on the same change (see LeadsQueryProvider).
+  const projectId = value.status === 'ready' ? (value.project?.id ?? null) : null;
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    if (!projectId) return;
+    if (shown.current && shown.current !== projectId) {
+      leadStore.clear();
+      inboxStore.clear();
+      taskStore.clear();
+    }
+    shown.current = projectId;
+  }, [projectId]);
+  useEffect(() => {
+    if (!signedIn) shown.current = null;
+  }, [signedIn]);
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;
 }

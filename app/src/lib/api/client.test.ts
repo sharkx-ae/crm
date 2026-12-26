@@ -33,6 +33,34 @@ function setup(
 
 const headersOf = (init: RequestInit) => init.headers as Record<string, string>;
 
+describe('onNotFound (M10 S8)', () => {
+  it('is called once for each 404 the api answers, and still throws the error', async () => {
+    const onNotFound = vi.fn();
+    const client = createApiClient({
+      baseUrl: 'https://api.example.com',
+      getToken: () => 'tok-1',
+      onNotFound,
+      fetch: (async () => json(errBody('NOT_FOUND'), 404)) as unknown as typeof fetch,
+      requestId: () => 'req-1',
+    });
+    await expect(client.request(schema, '/leads/x')).rejects.toMatchObject({ status: 404 });
+    expect(onNotFound).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not called for other errors', async () => {
+    const onNotFound = vi.fn();
+    const client = createApiClient({
+      baseUrl: 'https://api.example.com',
+      getToken: () => 'tok-1',
+      onNotFound,
+      fetch: (async () => json(errBody('FORBIDDEN'), 403)) as unknown as typeof fetch,
+      requestId: () => 'req-1',
+    });
+    await expect(client.request(schema, '/leads')).rejects.toBeInstanceOf(ApiError);
+    expect(onNotFound).not.toHaveBeenCalled();
+  });
+});
+
 describe('request', () => {
   it('calls /m/v1 with a Bearer token and a request id, and never the internal token', async () => {
     const { client, calls } = setup();

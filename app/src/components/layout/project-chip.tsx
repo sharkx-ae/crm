@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { Chip } from '../ui/chip.tsx';
 
-/** Staff choose which client project a tab shows; a client user has one, so it never sees this (R6 wording). */
+/** Whoever has more than one client project chooses which one a tab shows (R6 wording, R17); with one, this is hidden. */
 export function ProjectChip() {
   const router = useRouter();
   const project = useProject();

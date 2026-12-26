@@ -1,5 +1,5 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import * as Notifications from 'expo-notifications';
+import type * as NotificationsModule from 'expo-notifications';
 import { Platform } from 'react-native';
 import { securePushOffStore } from '../session/secure-token-store.ts';
 import { pushState } from './push-state.ts';
@@ -8,40 +8,60 @@ import type { PushStatus } from './status.ts';
 // The phone's side of push (M4.2): ask permission, get the Expo push token, register it with the api, remove it.
 // The token is kept in memory only (push-state.ts). Everything that decides what the screen says is in status.ts and
 // is tested; this file is the thin part that talks to the native module, and needs a real phone to be checked.
+//
+// expo-notifications is loaded only when a push is possible, never at start-up: in Expo Go it is not supported and
+// importing it crashes the whole app ("Cannot read property 'EventEmitter' of undefined"). A development or release
+// build loads it on first use.
 type Api = {
   registerDevice: (token: string, platform: 'ios' | 'android') => Promise<unknown>;
   removeDevice: (token: string) => Promise<unknown>;
 };
+export type Notifications = typeof NotificationsModule;
 
-/** Expo Go on Android cannot receive a push since SDK 53; a build with the project's credentials can. */
+/** Expo Go cannot receive a push (Android since SDK 53) and does not carry the module: this build is not one that can. */
 const inExpoGo = () => Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const projectId = (): string | undefined =>
   (Constants.expoConfig?.extra?.eas as { projectId?: string } | undefined)?.projectId ??
   Constants.easConfig?.projectId;
 
-/** True when this build could receive a push at all. */
-export const pushPossible = (): boolean =>
-  !(Platform.OS === 'android' && inExpoGo()) && Boolean(projectId());
+/** True when this build could receive a push at all: not Expo Go, and an EAS project id is set. */
+export const pushPossible = (): boolean => !inExpoGo() && Boolean(projectId());
+
+let loading: Promise<Notifications> | null = null;
+/** The module, loaded once. Call only after `pushPossible()`. */
+export function loadNotifications(): Promise<Notifications> {
+  loading ??= import('expo-notifications').then((N) => {
+    // While the app is open a push still shows as a banner: a new lead should not wait until the app is closed.
+    N.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+    return N;
+  });
+  return loading;
+}
 
 export async function currentStatus(): Promise<PushStatus> {
   if (!pushPossible()) return 'unavailable';
-  const perm = await Notifications.getPermissionsAsync();
+  const N = await loadNotifications();
+  const perm = await N.getPermissionsAsync();
   if (perm.status === 'denied' && !perm.canAskAgain) return 'denied';
   if (perm.status === 'granted' && pushState.get()) return 'on';
   return 'off';
 }
 
-async function ensureChannel(): Promise<void> {
-  if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync('default', {
-    name: 'YAN CRM',
-    importance: Notifications.AndroidImportance.DEFAULT,
-  });
-}
-
-async function register(api: Api): Promise<void> {
-  await ensureChannel();
-  const { data } = await Notifications.getExpoPushTokenAsync({ projectId: projectId() });
+async function register(N: Notifications, api: Api): Promise<void> {
+  if (Platform.OS === 'android') {
+    await N.setNotificationChannelAsync('default', {
+      name: 'YAN CRM',
+      importance: N.AndroidImportance.DEFAULT,
+    });
+  }
+  const { data } = await N.getExpoPushTokenAsync({ projectId: projectId() });
   await api.registerDevice(data, Platform.OS === 'ios' ? 'ios' : 'android');
   pushState.set(data);
 }
@@ -50,18 +70,20 @@ async function register(api: Api): Promise<void> {
 export async function enablePush(api: Api): Promise<PushStatus> {
   if (!pushPossible()) return 'unavailable';
   await securePushOffStore.clear();
-  let perm = await Notifications.getPermissionsAsync();
-  if (perm.status !== 'granted') perm = await Notifications.requestPermissionsAsync();
+  const N = await loadNotifications();
+  let perm = await N.getPermissionsAsync();
+  if (perm.status !== 'granted') perm = await N.requestPermissionsAsync();
   if (perm.status !== 'granted') return perm.canAskAgain ? 'off' : 'denied';
-  await register(api);
+  await register(N, api);
   return 'on';
 }
 
 /** At each launch with a session: if the person already allowed it and did not turn it off, register again. */
 export async function reRegister(api: Api): Promise<void> {
   if (!pushPossible() || (await securePushOffStore.get())) return;
-  const perm = await Notifications.getPermissionsAsync();
-  if (perm.status === 'granted') await register(api);
+  const N = await loadNotifications();
+  const perm = await N.getPermissionsAsync();
+  if (perm.status === 'granted') await register(N, api);
 }
 
 /** The person turns notifications off here: the api forgets this phone. */
@@ -72,13 +94,3 @@ export async function disablePush(api: Api): Promise<PushStatus> {
   await securePushOffStore.set('1');
   return currentStatus();
 }
-
-// While the app is open a push still shows as a banner: a new lead should not wait until the app is closed.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});

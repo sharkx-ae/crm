@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Screen } from '../../components/layout/screen.tsx';
 import { SourceTag } from '../../components/leads/source-tag.tsx';
 import { StatusLabel } from '../../components/leads/status-label.tsx';
-import { Screen } from '../../components/layout/screen.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -21,8 +21,8 @@ import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
 
 // The lead as a pushed screen (swipe back on iOS, system Back on Android). A client user gets the client allowlist
-// (the api decides, not this screen); staff also get the owner, notes and activity. Mark lead is the one primary
-// button, pinned to the bottom half.
+// (the api decides, not this screen); both see the owner and can change it (R16); staff also get notes and activity.
+// Mark lead is the one primary button, pinned to the bottom half.
 function LeadScreen() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();
@@ -168,8 +168,39 @@ function LeadBody({
         </Card>
       ) : null}
 
+      <OwnerCard ownerName={lead.ownerName} id={id} projectId={projectId} />
       {data.view === 'staff' ? <StaffPart data={data} id={id} projectId={projectId} /> : null}
     </>
+  );
+}
+
+// The owner, for staff and for the client's own users (R16, M10 S7). Tapping it opens the assign sheet.
+function OwnerCard({
+  ownerName,
+  id,
+  projectId,
+}: {
+  ownerName: string | null;
+  id: string;
+  projectId: string;
+}) {
+  const router = useRouter();
+  const owner = ownerName ?? t('leads.unassigned');
+  return (
+    <Card style={styles.card}>
+      <Text variant="label" tone="muted">
+        {t('leads.detail.owner')}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t('leads.detail.owner')}: ${owner}`}
+        onPress={() => router.push({ pathname: '/lead-assign', params: { id, projectId } })}
+        style={styles.ownerRow}
+      >
+        <Text style={styles.flex}>{owner}</Text>
+        <Icon name="forward" size={20} color={colors.inkMuted} />
+      </Pressable>
+    </Card>
   );
 }
 
@@ -186,24 +217,8 @@ function StaffPart({
   const { api } = useSession();
   const noteVersion = useNotesVersion();
   const notes = useResource(`${id}|${projectId}|${noteVersion}`, () => api.notes(id, projectId));
-  const owner = data.lead.ownerName ?? t('leads.unassigned');
   return (
     <>
-      <Card style={styles.card}>
-        <Text variant="label" tone="muted">
-          {t('leads.detail.owner')}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${t('leads.detail.owner')}: ${owner}`}
-          onPress={() => router.push({ pathname: '/lead-assign', params: { id, projectId } })}
-          style={styles.ownerRow}
-        >
-          <Text style={styles.flex}>{owner}</Text>
-          <Icon name="forward" size={20} color={colors.inkMuted} />
-        </Pressable>
-      </Card>
-
       <Card style={styles.card}>
         <Text variant="label" tone="muted">
           {t('leads.detail.notes')}
