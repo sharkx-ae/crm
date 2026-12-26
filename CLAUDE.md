@@ -22,7 +22,7 @@ Two independent projects, each with its own `package.json`, lockfile and `node_m
 - **api** (`cd api`): `pnpm dev` (:4000) · `pnpm dev:worker` · `pnpm start` · `pnpm start:worker` · `pnpm db:generate` · `pnpm db:migrate` · `pnpm db:studio` (`db:seed` arrives in F4a)
 - **web** (`cd web`): `pnpm dev` (:3000) · `pnpm build` · `pnpm start` · e2e: `pnpm build && pnpm test:e2e` (starts api + web)
 - In either app: `pnpm test` (Vitest; api needs the Docker Postgres) · `pnpm typecheck` · `pnpm lint` (Biome; web adds the logical-CSS check) · `pnpm format` · `pnpm check`
-- Gate before every push (repo root): `node scripts/verify.mjs` (`--all` = both apps). It runs `pnpm verify` (typecheck + lint + test) in the apps you changed and the contracts sync check; CI repeats it on every push to `master`.
+- Gate before every push (repo root): `node scripts/verify.mjs`. It runs `pnpm verify` (typecheck + lint + test) only in the apps your **commits** change (web only → web; api only → api; `api/src/contracts` → every app; docs → none; uncommitted files don't count) and the contracts sync check. `--plan` shows what would run, `--to master` compares with `master` (before bringing `app-changes` in), `--all` = every app; CI repeats it on every push to `master`.
 
 ## Layers and ownership
 
