@@ -50,7 +50,7 @@ Build M11 and M13 to M19 to look like the mockups: `docs/mobile/mockups.html` on
 **In the specs but not drawn:** the Google customer ID step (M16 S3), "Setup not finished" with Continue (M16 S3), "Move to" on a lead opened from Pipeline (M14 S3), Export on Leads (M18 S2), "Show as table" (M18 S1), and tablets (M9). Follow the nearest drawn screen.
 
 **Done when**
-- [ ] Vansh has approved the mockups of a spec before its screens are built.
+- [x] Vansh approves the mockups of M11 and M13 to M19. Confirmed in chat 2026-12-27. This covers the look; the open questions in M16, M18 and M19 still need an answer. Screens not drawn yet need their own approval.
 - [ ] Each built screen is compared with its mockup at 390 and 360 wide, and at 200% text.
 
 ## S1 · The menu
