@@ -60,7 +60,7 @@ export function QuickName({ lead, onDone }: { lead: StaffLeadRow; onDone: () => 
   };
 
   return (
-    <form onSubmit={(e) => void save(e)} className="flex min-w-0 flex-1 items-center gap-1">
+    <form onSubmit={(e) => void save(e)} className="-my-1.5 flex min-w-0 flex-1 items-center gap-1">
       <input
         ref={input}
         aria-label={t('label')}
