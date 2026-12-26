@@ -5,12 +5,13 @@ import type { AnchorHTMLAttributes } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import errors from '../../../messages/en/errors.json';
 import leads from '../../../messages/en/leads.json';
-import type { StaffLeadRow } from '../../contracts/leads.ts';
+import type { LeadDetail, StaffLeadRow } from '../../contracts/leads.ts';
 import { renderIntl } from '../../test/render.tsx';
 import { ProjectProvider } from '../shell/project-context.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { DeleteLeadModal } from './delete-lead-modal.tsx';
 import { LeadActionsMenu } from './lead-actions-menu.tsx';
+import { LeadDrawer } from './lead-drawer.tsx';
 import { LeadEditForm } from './lead-edit-form.tsx';
 import { LeadsTable } from './leads-table.tsx';
 
@@ -25,6 +26,8 @@ vi.mock('../../lib/i18n/navigation.ts', () => ({
 }));
 const updateLead = vi.fn();
 const deleteLead = vi.fn();
+vi.mock('./lead-notes.tsx', () => ({ LeadNotes: () => null }));
+vi.mock('../tasks/lead-tasks.tsx', () => ({ LeadTasks: () => null }));
 vi.mock('../../lib/actions/leads.ts', () => ({
   updateLead: (...a: unknown[]) => updateLead(...a),
   deleteLead: (...a: unknown[]) => deleteLead(...a),
@@ -116,61 +119,66 @@ describe('the kebab in the table', () => {
   });
 });
 
-describe('the pencil beside a name (R18 S4)', () => {
-  const table = (rowActions?: Parameters<typeof LeadsTable>[0]['rowActions']) =>
+describe('the pencil beside the name in the drawer (R18 S4)', () => {
+  const onClose = vi.fn();
+  const detail: LeadDetail = {
+    view: 'staff',
+    lead,
+    qualification: { mqlDefinition: '', sqlDefinition: '', reasons: [] },
+    whatsappState: 'none',
+    owners: [],
+    tasks: [],
+    assignees: [],
+    timeline: [],
+  };
+  const staff = () =>
     render(
-      <LeadsTable
-        rows={[lead]}
-        showOwner
-        hrefFor={(id) => `?lead=${id}`}
-        rowActions={rowActions}
-      />,
+      <LeadDrawer detail={detail} projectId={P} onEditingChange={vi.fn()} onClose={onClose} />,
     );
-  const staff = () => table({ onEdit: vi.fn(), onDelete: vi.fn() });
   const open = async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit name of Omar Haddad' }));
     return screen.getByRole<HTMLInputElement>('textbox', { name: 'Lead name' });
   };
+  const box = () => screen.queryByRole('textbox', { name: 'Lead name' });
 
-  it('changes only the name, in place, with Enter; the lead is not opened', async () => {
+  it('changes only the name, in place, with Enter', async () => {
     updateLead.mockResolvedValue({
       ok: true,
       data: { lead: { ...lead, name: 'Omar H.' }, changed: true },
     });
     staff();
-    const box = await open();
-    expect(box.value).toBe('Omar Haddad');
-    expect(document.activeElement).toBe(box);
-    await userEvent.clear(box);
-    await userEvent.type(box, ' Omar H. {Enter}');
+    const input = await open();
+    expect(input.value).toBe('Omar Haddad');
+    expect(document.activeElement).toBe(input);
+    await userEvent.clear(input);
+    await userEvent.type(input, ' Omar H. {Enter}');
     expect(updateLead).toHaveBeenCalledWith({ projectId: P, leadId: lead.id, name: 'Omar H.' });
-    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+    await waitFor(() => expect(box()).toBeNull());
     expect(refresh).toHaveBeenCalled();
-    expect(push).not.toHaveBeenCalled();
   });
 
   it('Esc and Cancel leave the name; an empty or unchanged one is not sent', async () => {
     staff();
     await userEvent.type(await open(), 'x{Escape}');
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(box()).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit name of Omar Haddad');
-    const box = await open();
-    expect(box.value).toBe('Omar Haddad');
-    await userEvent.clear(box);
+    const input = await open();
+    expect(input.value).toBe('Omar Haddad');
+    await userEvent.clear(input);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save name' }).disabled).toBe(
       true,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await userEvent.type(await open(), '{Enter}');
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(box()).toBeNull();
     expect(updateLead).not.toHaveBeenCalled();
   });
 
   it('a failed save keeps the box open with what was typed', async () => {
     updateLead.mockResolvedValue({ ok: false, error: { code: 'INTERNAL' } });
     staff();
-    const box = await open();
-    await userEvent.type(box, '!');
+    await userEvent.type(await open(), '!');
     await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
     await waitFor(() => expect(updateLead).toHaveBeenCalled());
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Lead name' }).value).toBe(
@@ -178,8 +186,8 @@ describe('the pencil beside a name (R18 S4)', () => {
     );
   });
 
-  it('a client user has no pencil', () => {
-    table(undefined);
+  it('without the right to edit there is no pencil', () => {
+    render(<LeadDrawer detail={detail} projectId={P} onClose={onClose} />);
     expect(screen.queryByRole('button', { name: /Edit name/ })).toBeNull();
   });
 });

@@ -12,6 +12,8 @@ export function Drawer({
   open,
   onOpenChange,
   title,
+  titleHidden = false,
+  titleExtra,
   subtitle,
   returnFocusTo,
   actions,
@@ -21,6 +23,10 @@ export function Drawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  /** Keep the title for screen readers only, while `titleExtra` shows an editor in its place. */
+  titleHidden?: boolean;
+  /** A control beside the title (a pencil), or the editor that stands in for it. */
+  titleExtra?: ReactNode;
   subtitle?: ReactNode;
   /** Where focus goes on close when the opener is gone (a drawer opened from a menu item): the menu's trigger. */
   returnFocusTo?: RefObject<HTMLElement | null>;
@@ -44,8 +50,15 @@ export function Drawer({
           className="fixed inset-y-0 end-0 z-95 flex w-[min(520px,100%)] animate-sx-slide flex-col border-s border-role-line bg-role-panel shadow-sx-md rtl:animate-sx-slide-rtl"
         >
           <header className="flex items-start justify-between gap-3 border-role-line border-b px-4 pt-4 pb-4 rail:px-6 rail:pt-5">
-            <div className="min-w-0">
-              <Dialog.Title className="mb-0.5 font-heading text-xl">{title}</Dialog.Title>
+            <div className="min-w-0 flex-1">
+              <div className="mb-0.5 flex min-w-0 items-center gap-1">
+                <Dialog.Title
+                  className={titleHidden ? 'sr-only' : 'min-w-0 break-words font-heading text-xl'}
+                >
+                  {title}
+                </Dialog.Title>
+                {titleExtra}
+              </div>
               {subtitle}
             </div>
             <div className="flex flex-none items-center gap-1">
