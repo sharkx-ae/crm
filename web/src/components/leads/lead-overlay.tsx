@@ -30,6 +30,9 @@ export type LeadPatch = {
   phoneDisplay?: string | null;
   email?: string | null;
   campaign?: string | null;
+  services?: string | null;
+  product?: string | null;
+  appointmentAt?: string | null;
 };
 type Change = Partial<Omit<LeadPatch, 'from'>>;
 
@@ -43,7 +46,16 @@ const OverlayContext = createContext<Overlay | null>(null);
 
 const TAB = { new: 'unreviewed', mql: 'mql', sql: 'sql', not_qualified: 'not_qualified' } as const;
 
-const EDITED = ['name', 'phone', 'phoneDisplay', 'email', 'campaign'] as const;
+const EDITED = [
+  'name',
+  'phone',
+  'phoneDisplay',
+  'email',
+  'campaign',
+  'services',
+  'product',
+  'appointmentAt',
+] as const;
 
 function applyToRow<R extends { id: string; status: LeadStatus; reason: string | null }>(
   row: R,

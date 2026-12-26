@@ -781,9 +781,16 @@ const server = createServer(async (req, res) => {
     const { projectId: _projectId, ...row } = lead;
     return row;
   };
-  // The Overview's waiting list has no owner; every other lead row is the same for staff and client users (R16).
+  // A client user's row has no services, product or appointment (R18).
+  const clientRow = (lead: FixtureLead) => {
+    const { services: _s, product: _p, appointmentAt: _a, ...row } = staffRow(lead);
+    return row;
+  };
+  const rowFor = (lead: FixtureLead) =>
+    session.user.role === 'client' ? clientRow(lead) : staffRow(lead);
+  // The Overview's waiting list has no owner.
   const waitingRow = (lead: FixtureLead) => {
-    const { ownerId: _ownerId, ownerName: _ownerName, ...row } = staffRow(lead);
+    const { ownerId: _ownerId, ownerName: _ownerName, ...row } = clientRow(lead);
     return row;
   };
   const byNewest = (a: FixtureLead, b: FixtureLead) =>
@@ -925,7 +932,7 @@ const server = createServer(async (req, res) => {
     const rows = [...tabbed]
       .sort(byNewest)
       .slice(from, from + parsed.data.limit)
-      .map(staffRow);
+      .map(rowFor);
     const counts = {
       all: base.length,
       unreviewed: base.filter((lead) => lead.status === 'new').length,
@@ -1010,7 +1017,7 @@ const server = createServer(async (req, res) => {
     }
     return ok(res, markLeadResponse, {
       view: session.user.role === 'client' ? 'client' : 'staff',
-      lead: staffRow(lead),
+      lead: rowFor(lead),
       // Staff fixture always queues one outbox row, so the toast says it was sent to the ad platform.
       outboxQueued: session.user.role === 'client' ? 0 : 1,
     });
@@ -1031,7 +1038,7 @@ const server = createServer(async (req, res) => {
       return fail(res, 422, 'VALIDATION');
     lead.ownerId = parsed.data.ownerId;
     lead.ownerName = parsed.data.ownerId ? 'Rami Haddad' : null;
-    return ok(res, assignLeadResponse, { lead: staffRow(lead) });
+    return ok(res, assignLeadResponse, { lead: clientRow(lead) });
   }
 
   // L7: edit and delete a lead (staff only). The fake keeps the same rules the api states: a phone is a valid number,
@@ -1048,7 +1055,7 @@ const server = createServer(async (req, res) => {
       (l) => l.id === edited[1] && l.projectId === parsed.data.projectId,
     );
     if (!lead) return fail(res, 404, 'NOT_FOUND');
-    const { name, phone, email, campaign } = parsed.data;
+    const { name, phone, email, campaign, services, product, appointment } = parsed.data;
     const issue = (path: string, code: string) => ({ issues: [{ path, code }] });
     let e164: string | null | undefined;
     if (phone !== undefined) {
@@ -1074,6 +1081,12 @@ const server = createServer(async (req, res) => {
     }
     if (email !== undefined) lead.email = email ? email.toLowerCase() : null;
     if (campaign !== undefined) lead.campaign = campaign || null;
+    if (services !== undefined) lead.services = services || null;
+    if (product !== undefined) lead.product = product || null;
+    // Every fixture client is in Dubai (UTC+4).
+    if (appointment !== undefined) {
+      lead.appointmentAt = appointment ? new Date(`${appointment}+04:00`).toISOString() : null;
+    }
     return ok(res, updateLeadResponse, { lead: staffRow(lead), changed: true });
   }
 
@@ -1172,7 +1185,7 @@ const server = createServer(async (req, res) => {
     if (session.user.role === 'client') {
       return ok(res, leadDetail, {
         view: 'client',
-        lead: staffRow(lead),
+        lead: clientRow(lead),
         qualification: qualificationOf(lead.projectId),
         owners: ASSIGNEES,
         tasks: tasksOf(lead.projectId, lead.id),
@@ -1267,16 +1280,21 @@ const server = createServer(async (req, res) => {
     const contact = FIXTURE.contacts.find(
       (c) => c.id === oneContact[1] && c.projectId === parsed.data.projectId,
     );
-    const own = FIXTURE.leads
-      .filter((l) => contact?.leadIds.includes(l.id) && l.projectId === parsed.data.projectId)
-      .sort(byNewest);
-    if (!contact || own.length === 0) return fail(res, 404, 'NOT_FOUND');
+    if (!contact) return fail(res, 404, 'NOT_FOUND');
     const domain = isB2b(contact.projectId) ? contact.email?.split('@')[1] : undefined;
     const people = domain
       ? FIXTURE.contacts.filter(
           (c) => c.projectId === contact.projectId && c.email?.endsWith(`@${domain}`),
         )
       : [];
+    const own = (people.length > 1 ? people : [contact])
+      .flatMap((c) =>
+        FIXTURE.leads
+          .filter((l) => c.leadIds.includes(l.id) && l.projectId === c.projectId)
+          .map((l) => ({ ...l, contactId: c.id })),
+      )
+      .sort(byNewest);
+    if (own.length === 0) return fail(res, 404, 'NOT_FOUND');
     return ok(res, contactProfile, {
       company:
         domain && people.length > 1
@@ -1299,7 +1317,7 @@ const server = createServer(async (req, res) => {
         email: contact.email,
         createdAt: contact.createdAt,
       },
-      leads: own.map(staffRow),
+      leads: own.map((l) => ({ ...staffRow(l), contactId: l.contactId })),
       chats: [],
       notes: [],
       statusChanges: [],

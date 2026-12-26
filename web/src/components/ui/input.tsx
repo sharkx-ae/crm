@@ -1,6 +1,6 @@
 'use client';
 
-import type { InputHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, Ref, TextareaHTMLAttributes } from 'react';
 import { cx } from '../../lib/cx.ts';
 import { useControlA11y } from './field.tsx';
 
@@ -32,7 +32,10 @@ const LTR_TYPES = new Set([
   'datetime-local',
 ]);
 
-export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & { size?: FieldSize };
+export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
+  size?: FieldSize;
+  ref?: Ref<HTMLInputElement>;
+};
 
 export function Input({ size = 'md', className, type = 'text', dir, ...rest }: InputProps) {
   const a11y = useControlA11y(rest);

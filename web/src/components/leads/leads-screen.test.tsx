@@ -53,6 +53,9 @@ const staff = (n: number, status: ClientLeadRow['status'] = 'new'): StaffLeadRow
   ...client(n, status),
   ownerId: null,
   ownerName: n % 2 ? 'Aisha Rahman' : null,
+  services: null,
+  product: null,
+  appointmentAt: null,
 });
 
 const counts = { all: 6, unreviewed: 2, mql: 2, sql: 1, not_qualified: 1 };

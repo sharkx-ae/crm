@@ -57,7 +57,8 @@ export const contactProfile = z.object({
       ),
     })
     .nullable(),
-  leads: z.array(staffLeadRow),
+  /** `contactId` says whose lead it is, so a company's profile can show each person with their own leads (R18). */
+  leads: z.array(staffLeadRow.extend({ contactId: z.uuid() })),
   chats: z.array(
     z.object({
       numberLabel: z.string().nullable(),

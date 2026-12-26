@@ -56,12 +56,20 @@ describe('client lead allowlist', () => {
     expect(clientLeadKeys).not.toContain('isTest');
   });
 
-  it.each(['ownerEmail', 'stageId', 'stage', 'notes', 'events', 'tasks', 'isTest'])(
-    'a client row carrying %s is rejected',
-    (key) => {
-      expect(clientLeadRow.safeParse({ ...clientRow, [key]: null }).success).toBe(false);
-    },
-  );
+  it.each([
+    'ownerEmail',
+    'stageId',
+    'stage',
+    'notes',
+    'events',
+    'tasks',
+    'isTest',
+    'services',
+    'product',
+    'appointmentAt',
+  ])('a client row carrying %s is rejected', (key) => {
+    expect(clientLeadRow.safeParse({ ...clientRow, [key]: null }).success).toBe(false);
+  });
 
   it('both views need the owner on every row and the owner choices (R16)', () => {
     const { ownerId: _id, ownerName: _name, ...noOwner } = clientRow;

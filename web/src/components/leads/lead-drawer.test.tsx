@@ -53,6 +53,9 @@ const lead: StaffLeadRow = {
   answers: {},
   ownerId: null,
   ownerName: null,
+  services: null,
+  product: null,
+  appointmentAt: null,
 };
 const qualification = { mqlDefinition: '', sqlDefinition: '', reasons: [] };
 const staffDetail = {

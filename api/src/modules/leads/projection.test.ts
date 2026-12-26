@@ -49,6 +49,9 @@ const row = (over: Partial<LeadRow> = {}): LeadRow => ({
   ownerName: 'Aisha Rahman',
   stageId: '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f',
   isTest: false,
+  services: 'Botox, filler',
+  product: 'Gold package',
+  appointmentAt: new Date('2026-12-01T05:30:00Z'),
   name: 'Mariam Al Suwaidi',
   phoneE164: '+971501234567',
   email: 'mariam@example.test',
@@ -115,9 +118,12 @@ describe('toClientLead', () => {
 });
 
 describe('toStaffLead', () => {
-  it('is the client shape, with the owner', () => {
+  it('is the client shape plus services, product and the appointment (R18)', () => {
     const out = toStaffLead(row());
-    expect(Object.keys(out).sort()).toEqual([...clientLeadKeys].sort());
+    const added = ['services', 'product', 'appointmentAt'];
+    expect(Object.keys(out).sort()).toEqual([...clientLeadKeys, ...added].sort());
+    expect(out.appointmentAt).toBe('2026-12-01T05:30:00.000Z');
+    expect(toStaffLead(row({ appointmentAt: null })).appointmentAt).toBeNull();
     expect(out.ownerName).toBe('Aisha Rahman');
   });
 });

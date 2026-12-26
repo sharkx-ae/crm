@@ -1,10 +1,12 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { StaffLeadRow } from '../../contracts/leads.ts';
 import { updateLead } from '../../lib/actions/leads.ts';
 import { useRouter } from '../../lib/i18n/navigation.ts';
+import { wallClock } from '../../lib/wall-clock.ts';
+import { useProject } from '../shell/project-context.tsx';
 import { Button } from '../ui/button.tsx';
 import { Field } from '../ui/field.tsx';
 import { Input } from '../ui/input.tsx';
@@ -13,20 +15,32 @@ import { useErrorToast } from '../ui/use-error-toast.ts';
 import { useLeadPatch } from './lead-overlay.tsx';
 import { usePauseRefresh } from './refresh-pause.tsx';
 
-type Values = { name: string; phone: string; email: string; campaign: string };
-type Errors = Partial<Record<keyof Values, string>>;
-const FIELDS = ['name', 'phone', 'email', 'campaign'] as const;
+const FIELDS = [
+  'name',
+  'phone',
+  'email',
+  'campaign',
+  'services',
+  'product',
+  'appointment',
+] as const;
+type Values = Record<(typeof FIELDS)[number], string>;
+type Errors = Partial<Values>;
+const DUE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const KNOWN = new Set(['phone_invalid', 'email_invalid', 'phone_taken', 'contact_needs_key']);
 
-const initial = (lead: StaffLeadRow): Values => ({
+const initial = (lead: StaffLeadRow, timezone: string): Values => ({
   name: lead.name ?? '',
   phone: lead.phone ?? '',
   email: lead.email ?? '',
   campaign: lead.campaign ?? '',
+  services: lead.services ?? '',
+  product: lead.product ?? '',
+  appointment: lead.appointmentAt ? wallClock(lead.appointmentAt, timezone) : '',
 });
 
 /**
- * Edit a lead's name, phone, email and campaign (L7, staff only). Only the fields that changed are sent; an emptied
+ * Edit a lead's name, phone, email and campaign (L7), services, product and appointment (R18). Staff only. Only the fields that changed are sent; an emptied
  * field clears it. Name, phone and email belong to the contact, so a hint says they reach its other leads too. The
  * server's answer is shown at once (overlay) and the page refreshes behind it. `onDirtyChange` lets the drawer ask
  * before it throws typed text away.
@@ -50,7 +64,9 @@ export function LeadEditForm({
   const { toast } = useToast();
   const fail = useErrorToast();
   const overlay = useLeadPatch();
-  const start = initial(lead);
+  const { timezone } = useProject();
+  const start = initial(lead, timezone);
+  const appointment = useRef<HTMLInputElement>(null);
   const [values, setValues] = useState<Values>(start);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -71,6 +87,14 @@ export function LeadEditForm({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!dirty || busy) return;
+    // A date without a time reads as empty; without this check it would look like "no appointment".
+    if (
+      appointment.current?.validity.badInput ||
+      (values.appointment && !DUE.test(values.appointment))
+    ) {
+      setErrors({ appointment: t('errors.appointment_invalid') });
+      return;
+    }
     setBusy(true);
     try {
       const body = Object.fromEntries(changed.map((f) => [f, values[f].trim() || null]));
@@ -97,6 +121,9 @@ export function LeadEditForm({
         phoneDisplay: saved.phoneDisplay,
         email: saved.email,
         campaign: saved.campaign,
+        services: saved.services,
+        product: saved.product,
+        appointmentAt: saved.appointmentAt,
       });
       toast(tToast(res.data.changed ? 'edited' : 'editedNone'));
       router.refresh();
@@ -138,6 +165,35 @@ export function LeadEditForm({
           onChange={set('campaign')}
           maxLength={200}
           autoComplete="off"
+        />
+      </Field>
+      <Field label={t('services')}>
+        <Input
+          value={values.services}
+          onChange={set('services')}
+          maxLength={500}
+          autoComplete="off"
+        />
+      </Field>
+      <Field label={t('product')}>
+        <Input
+          value={values.product}
+          onChange={set('product')}
+          maxLength={200}
+          autoComplete="off"
+        />
+      </Field>
+      <Field
+        label={t('appointment')}
+        hint={t('appointmentHint', { zone: timezone })}
+        error={errors.appointment}
+      >
+        <Input
+          ref={appointment}
+          type="datetime-local"
+          value={values.appointment}
+          onChange={set('appointment')}
+          max="9999-12-31T23:59"
         />
       </Field>
       <div className="flex flex-wrap gap-2">

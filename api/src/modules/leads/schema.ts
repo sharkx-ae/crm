@@ -21,6 +21,10 @@ export const leads = pgTable(
     externalId: text('external_id'),
     formId: text('form_id'),
     campaign: text('campaign'),
+    // R18: what the lead asked for and when they are booked in, typed by staff in the edit form (null until then).
+    services: text('services'),
+    product: text('product'),
+    appointmentAt: tstz('appointment_at'),
     answers: jsonb('answers').$type<Record<string, string>>().notNull().default({}),
     attribution: jsonb('attribution').$type<Record<string, string>>().notNull().default({}),
     status: leadStatusEnum('status').notNull().default('new'),
