@@ -38,7 +38,7 @@ const sortValue = (task: Task, key: SortKey): string | number | null =>
           ? task.dueAt
           : (task.due?.slice(11) ?? null);
 
-/** The Tasks list of one client (staff only): open or done, with owner and due date in the client's time zone. */
+/** The Tasks list of one client: open or done, with owner and due date in the client's time zone. */
 export function TasksScreen({
   projectId,
   data,

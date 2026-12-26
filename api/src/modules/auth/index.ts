@@ -11,6 +11,7 @@ export {
   inviteUser,
   inviteUserTx,
   listUsers,
+  lockClientUsersTx,
   removeClientUsersTx,
   setUserStatus,
 } from './users.ts';

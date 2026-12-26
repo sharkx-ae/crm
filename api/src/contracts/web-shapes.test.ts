@@ -24,6 +24,7 @@ import {
   saveAutomationSettingsRequest,
   staffLeadRow,
   updateProjectSettingsRequest,
+  waitingLeadRow,
 } from './index.ts';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -42,34 +43,41 @@ const clientRow = {
   reason: null,
   createdAt: '2026-11-22T10:00:00.000Z',
   answers: {},
+  ownerId: null,
+  ownerName: null,
 } as const;
 const counts = { all: 1, unreviewed: 1, mql: 0, sql: 0, not_qualified: 0 };
 
 describe('client lead allowlist', () => {
   it('clientLeadKeys is exactly the strict client row', () => {
     expect(Object.keys(clientLeadRow.shape)).toEqual(clientLeadKeys);
-    expect(clientLeadKeys).not.toEqual(expect.arrayContaining(['ownerId', 'ownerName', 'isTest']));
+    expect(clientLeadKeys).toEqual(expect.arrayContaining(['ownerId', 'ownerName']));
+    expect(clientLeadKeys).not.toContain('isTest');
   });
 
-  it.each(['ownerId', 'ownerName', 'stageId', 'stage', 'notes', 'events', 'tasks', 'isTest'])(
-    'a client row carrying %s is rejected',
-    (key) => {
-      expect(clientLeadRow.safeParse({ ...clientRow, [key]: null }).success).toBe(false);
-    },
-  );
+  it.each([
+    'ownerEmail',
+    'stageId',
+    'stage',
+    'notes',
+    'events',
+    'tasks',
+    'isTest',
+    'services',
+    'product',
+    'appointmentAt',
+  ])('a client row carrying %s is rejected', (key) => {
+    expect(clientLeadRow.safeParse({ ...clientRow, [key]: null }).success).toBe(false);
+  });
 
-  it('the client page shape refuses a staff row and the staff shape needs the owner', () => {
-    const staffRow = { ...clientRow, ownerId: null, ownerName: null };
-    expect(staffLeadRow.safeParse(staffRow).success).toBe(true);
-    expect(staffLeadRow.safeParse(clientRow).success).toBe(false);
-    expect(
-      leadsPage.safeParse({ view: 'client', counts, total: 1, sources: [], rows: [staffRow] })
-        .success,
-    ).toBe(false);
-    expect(
-      leadsPage.safeParse({ view: 'client', counts, total: 1, sources: [], rows: [clientRow] })
-        .success,
-    ).toBe(true);
+  it('both views need the owner on every row and the owner choices (R16)', () => {
+    const { ownerId: _id, ownerName: _name, ...noOwner } = clientRow;
+    expect(staffLeadRow.safeParse(clientRow).success).toBe(true);
+    expect(staffLeadRow.safeParse(noOwner).success).toBe(false);
+    expect(clientLeadRow.safeParse(noOwner).success).toBe(false);
+    // The Overview's waiting list has no owner.
+    expect(waitingLeadRow.safeParse(noOwner).success).toBe(true);
+    expect(waitingLeadRow.safeParse(clientRow).success).toBe(false);
   });
 });
 
@@ -90,21 +98,11 @@ describe('leadsQuery', () => {
 });
 
 describe('F4b additions', () => {
-  it('the staff page carries the owner choices; a client page drops them', () => {
-    const staffRow = { ...clientRow, ownerId: null, ownerName: null };
-    const staff = { view: 'staff', counts, total: 1, sources: [], rows: [staffRow] };
-    expect(leadsPage.safeParse(staff).success).toBe(false);
+  it.each(['staff', 'client'])('the %s page carries the owner choices', (view) => {
+    const body = { view, counts, total: 1, sources: [], rows: [clientRow] };
+    expect(leadsPage.safeParse(body).success).toBe(false);
     const owners = [{ id: ID, name: 'Aisha Rahman', active: true }];
-    expect(leadsPage.safeParse({ ...staff, owners }).success).toBe(true);
-    const client = leadsPage.parse({
-      view: 'client',
-      counts,
-      total: 1,
-      sources: [],
-      rows: [clientRow],
-      owners,
-    });
-    expect(client).not.toHaveProperty('owners');
+    expect(leadsPage.parse({ ...body, owners }).owners).toEqual(owners);
   });
 
   it('projectScope needs a client id; contactsQuery pages like the leads list', () => {
@@ -237,10 +235,10 @@ describe('overviewResponse', () => {
 });
 
 describe('additive lists', () => {
-  it('clientChangeKinds are all change kinds and omit task', () => {
+  it('clientChangeKinds are all change kinds, tasks included (R16)', () => {
     const all: ChangeKind[] = ['lead', 'message', 'task', 'health', 'notification'];
     for (const k of clientChangeKinds) expect(all).toContain(k);
-    expect(clientChangeKinds).not.toContain('task');
+    expect(clientChangeKinds).toContain('task');
   });
 
   it('audit actions stay unique and noun.verb', () => {

@@ -3,6 +3,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import tasks from '../../../messages/en/tasks.json';
 import type { Task } from '../../contracts/tasks.ts';
+import { createTask, updateTask } from '../../lib/actions/tasks.ts';
 import { renderIntl } from '../../test/render.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { TaskForm } from './task-form.tsx';
@@ -26,14 +27,17 @@ const saved: Task = {
   createdAt: '2026-12-01T10:00:00.000Z',
 };
 
-function show(task?: Task) {
+const RAMI = { id: ID, name: 'Rami' };
+const LINA = { id: '22222222-2222-4222-8222-222222222222', name: 'Lina' };
+
+function show(task?: Task, assignees = [RAMI]) {
   renderIntl(
     <ToastProvider>
       <TaskForm
         open
         onOpenChange={vi.fn()}
         projectId={ID}
-        assignees={[{ id: ID, name: 'Rami' }]}
+        assignees={assignees}
         timezone="Asia/Dubai"
         {...(task ? { task } : {})}
       />
@@ -59,5 +63,46 @@ describe('task form due date and time', () => {
     expect(button('Save changes').disabled).toBe(false);
     fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '' } });
     expect(button('Save changes').disabled).toBe(true);
+  });
+});
+
+describe('who a task is for (R16)', () => {
+  const assignee = () => screen.getByRole('combobox', { name: 'Assignee' }).textContent;
+  const fill = () => {
+    fireEvent.change(screen.getByLabelText('Task'), { target: { value: 'Call Sara' } });
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2030-01-01' } });
+  };
+
+  it('starts with the only user of the client', async () => {
+    vi.mocked(createTask).mockResolvedValue({ ok: true, data: saved });
+    show();
+    expect(assignee()).toBe('Rami');
+    fill();
+    fireEvent.click(button('Create task'));
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ assigneeId: ID })),
+    );
+  });
+
+  it('starts unassigned when the client has several users, and can be saved like that', async () => {
+    vi.mocked(createTask).mockResolvedValue({ ok: true, data: { ...saved, assigneeId: null } });
+    show(undefined, [LINA, RAMI]);
+    expect(assignee()).toBe('Unassigned');
+    fill();
+    fireEvent.click(button('Create task'));
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenLastCalledWith(expect.objectContaining({ assigneeId: null })),
+    );
+  });
+
+  it('keeps showing someone who can no longer be chosen, and an edit does not send them', async () => {
+    vi.mocked(updateTask).mockResolvedValue({ ok: true, data: saved });
+    show({ ...saved, assigneeName: 'Old manager' }, [LINA]);
+    expect(assignee()).toBe('Old manager');
+    fireEvent.change(screen.getByLabelText('Task'), { target: { value: 'New title' } });
+    fireEvent.click(button('Save changes'));
+    await vi.waitFor(() =>
+      expect(updateTask).toHaveBeenCalledWith({ projectId: ID, id: ID, title: 'New title' }),
+    );
   });
 });

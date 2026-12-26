@@ -55,7 +55,7 @@ export function receivedIso(value: string): string {
 }
 
 /** Header row for the leads CSV export (with CRLF). */
-export function leadsCsvHeader(labels: LeadCsvLabels, staff: boolean): string {
+export function leadsCsvHeader(labels: LeadCsvLabels): string {
   const header = [
     labels.name,
     labels.phone,
@@ -64,14 +64,14 @@ export function leadsCsvHeader(labels: LeadCsvLabels, staff: boolean): string {
     labels.campaign,
     labels.status,
     labels.reason,
-    ...(staff ? [labels.owner] : []),
+    labels.owner,
     labels.received,
   ];
   return toCsv([header]);
 }
 
 /** Encodes a chunk of lead rows as RFC 4180 CSV lines (empty string if `rows` is empty). */
-export function leadsCsvChunk(rows: readonly LeadCsvRow[], staff: boolean): string {
+export function leadsCsvChunk(rows: readonly LeadCsvRow[]): string {
   if (rows.length === 0) return '';
   const body = rows.map((row) => [
     cell(row.name),
@@ -81,22 +81,17 @@ export function leadsCsvChunk(rows: readonly LeadCsvRow[], staff: boolean): stri
     cell(row.campaign),
     row.status,
     cell(row.reason),
-    ...(staff ? [cell(row.ownerName)] : []),
+    cell(row.ownerName),
     receivedIso(row.receivedAt),
   ]);
   return toCsv(body);
 }
 
 /**
- * Header `Name, Phone, Email, Source, Campaign, Status, Reason, [Owner,] Received`.
- * A client export has no Owner column. Labels come from `leads.export.columns`.
+ * Header `Name, Phone, Email, Source, Campaign, Status, Reason, Owner, Received`. Labels come from `leads.export.columns`.
  */
-export function leadsCsv(
-  labels: LeadCsvLabels,
-  rows: readonly LeadCsvRow[],
-  staff: boolean,
-): string {
-  return leadsCsvHeader(labels, staff) + leadsCsvChunk(rows, staff);
+export function leadsCsv(labels: LeadCsvLabels, rows: readonly LeadCsvRow[]): string {
+  return leadsCsvHeader(labels) + leadsCsvChunk(rows);
 }
 
 /** The short text a failed export shows. `too_many` is the "narrow the filter" line; other codes use `errors.<code>`. */

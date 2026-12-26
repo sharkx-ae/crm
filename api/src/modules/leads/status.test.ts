@@ -189,7 +189,7 @@ describe('a client mark', () => {
     const id = await newLead();
     const res = await mark(id, { to: 'sql' }, clientToken);
     expect(res.statusCode, res.body).toBe(200);
-    expectClientSafe(res.body);
+    expectClientSafe(res.body, { leadWork: true });
     expect(res.json()).toMatchObject({ view: 'client', outboxQueued: 1, lead: { status: 'sql' } });
     expect((await auditRows(id))[0]).toMatchObject({
       actor_kind: 'client',

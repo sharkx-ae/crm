@@ -61,16 +61,8 @@ describe('toCsv', () => {
 });
 
 describe('leadsCsv', () => {
-  it('uses the catalog headers, and a client file has no Owner column', () => {
-    const csv = leadsCsv(labels, [row], false);
-    const [header, body] = csv.trimEnd().split('\r\n');
-    expect(header).toBe('Name,Phone,Email,Source,Campaign,Status,Reason,Received');
-    expect(header).not.toContain('Owner');
-    expect(body).toBe(`Sara Noor,+971501112233,sara@example.com,meta,Spring,mql,,${utc}`);
-  });
-
-  it('staff file adds Owner before Received, and Received is ISO UTC', () => {
-    const csv = leadsCsv(labels, [{ ...row, receivedAt: utc }], true);
+  it('uses the catalog headers, with Owner before Received, and Received is ISO UTC', () => {
+    const csv = leadsCsv(labels, [{ ...row, receivedAt: utc }]);
     const [header, body] = csv.trimEnd().split('\r\n');
     expect(header).toBe('Name,Phone,Email,Source,Campaign,Status,Reason,Owner,Received');
     expect(body?.endsWith(`,Aisha Rahman,${utc}`)).toBe(true);

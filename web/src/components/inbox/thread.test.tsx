@@ -249,6 +249,24 @@ describe('ThreadHeader', () => {
     );
   });
 
+  it('says which number the chat is on, and shows the current mark as pressed', () => {
+    wrap(
+      <ThreadHeader
+        chat={chat({ lead: { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', status: 'mql' } })}
+        numberName="ATL Dubai"
+        projectId={P}
+        showBack={false}
+        onBack={vi.fn()}
+        onToggleStar={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('To ATL Dubai')).toBeTruthy();
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    expect(pressed('Mark Ada Lovelace as MQL')).toBe('true');
+    expect(pressed('Mark Ada Lovelace as SQL')).toBe('false');
+  });
+
   it('has no marking when there is no lead, and no owner, assign or notes', () => {
     const { container } = wrap(
       <ThreadHeader

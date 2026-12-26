@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rawClient } from '../../../tests/helpers/db.ts';
-import { allPages } from '../../../tests/helpers/paging.ts';
 import { asSession, buildTestApp, seedUser, signIn } from '../../../tests/helpers/http.ts';
+import { allPages } from '../../../tests/helpers/paging.ts';
 import {
   type ContactProfile,
   type ContactsPage,
@@ -258,6 +258,7 @@ describe('contact profile', () => {
       expect(profile.leads.map((l) => l.campaign)).toEqual([sample?.campaign, 'Older campaign']);
       expect(profile.leads[0]?.status).toBe(sample?.status);
       expect(profile.leads[0]).toHaveProperty('ownerName');
+      expect(profile.leads.every((l) => l.contactId === id)).toBe(true);
       expect(profile.chats).toEqual([
         expect.objectContaining({
           numberLabel: client?.numbers[0]?.label,

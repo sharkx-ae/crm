@@ -66,13 +66,7 @@ export async function resolveSession(
       );
     if (!row) return null;
 
-    const members =
-      row.role === 'client'
-        ? await tx
-            .select({ projectId: projectMembers.projectId })
-            .from(projectMembers)
-            .where(eq(projectMembers.userId, row.userId))
-        : [];
+    const projectIds = row.role === 'client' ? await clientProjectIds(tx, row.userId) : [];
 
     if (
       row.stage === 'active' &&
@@ -88,7 +82,7 @@ export async function resolveSession(
     return {
       userId: row.userId,
       role: row.role,
-      projectIds: members.map((m) => m.projectId),
+      projectIds,
       locale: row.locale,
       stage: row.stage,
       sessionId: row.sessionId,
@@ -96,6 +90,16 @@ export async function resolveSession(
       email: row.email,
     };
   });
+}
+
+/** A client user's projects, the first one joined first: sign-in lands on it, so the order never changes (R17). */
+export async function clientProjectIds(tx: Tx, userId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ projectId: projectMembers.projectId })
+    .from(projectMembers)
+    .where(eq(projectMembers.userId, userId))
+    .orderBy(projectMembers.createdAt, projectMembers.projectId);
+  return rows.map((r) => r.projectId);
 }
 
 export async function revokeSession(tx: Tx, sessionId: string): Promise<void> {

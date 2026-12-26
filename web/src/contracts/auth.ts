@@ -63,13 +63,23 @@ export const userSummary = z.object({
   status: userStatus,
   projectId: z.uuid().nullable(),
   createdAt: iso,
+  // When the open invite link stops working. Null for anyone who is not `invited`, and for an invite with no open link
+  // (revoked by a disable). The default lets a web build read an api that does not send it yet.
+  inviteExpiresAt: iso.nullable().default(null),
+  // R17: how many other client projects this client user is in. Filled by GET /users?kind=client, 0 elsewhere.
+  otherProjects: z.number().int().nonnegative().default(0),
 });
 export const listUsersQuery = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('manager') }),
   z.object({ kind: z.literal('client'), projectId: z.uuid() }),
 ]);
 export const listUsersResponse = z.object({ users: z.array(userSummary) });
-export const setUserStatusRequest = z.object({ status: z.enum(['active', 'disabled']) });
+// `projectId`: the client project whose screen this came from, so the audit row is filed there (R17). The status itself
+// is the whole account's.
+export const setUserStatusRequest = z.object({
+  status: z.enum(['active', 'disabled']),
+  projectId: z.uuid().optional(),
+});
 export const okResponse = z.object({ ok: z.literal(true) });
 
 export type UserKind = z.infer<typeof userKind>;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import leads from '../../../messages/en/leads.json';
 import pipeline from '../../../messages/en/pipeline.json';
 import type { BoardColumn } from '../../contracts/pipeline.ts';
 import { messages, renderIntl } from '../../test/render.tsx';
+import { type ProjectInfo, ProjectProvider } from '../shell/project-context.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { Board } from './board.tsx';
 
@@ -24,15 +25,34 @@ const moveLeadStage = vi.fn(
 vi.mock('../../lib/actions/pipeline.ts', () => ({
   moveLeadStage: (input: unknown) => moveLeadStage(input),
 }));
+const deleteLead = vi.fn(
+  async (
+    _input: unknown,
+  ): Promise<{ ok: true; data: { ok: true } } | { ok: false; error: { code: string } }> => ({
+    ok: true,
+    data: { ok: true },
+  }),
+);
+vi.mock('../../lib/actions/leads.ts', () => ({
+  deleteLead: (input: unknown) => deleteLead(input),
+}));
 vi.mock('../../lib/i18n/navigation.ts', () => ({
-  Link: ({ children, href }: { children: ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
+  Link: ({ children, ...rest }: { children: ReactNode; href: string }) => (
+    <a {...rest}>{children}</a>
   ),
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('../../lib/use-events-refresh.ts', () => ({ useEventsRefresh: vi.fn() }));
 
 const P = '11111111-1111-4111-8111-111111111111';
+const project: ProjectInfo = {
+  id: P,
+  name: 'Lumiere',
+  city: null,
+  industry: null,
+  color: '#292B6F',
+  timezone: 'Asia/Dubai',
+};
 const columns: BoardColumn[] = [
   {
     stage: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'New', position: 1 },
@@ -42,6 +62,8 @@ const columns: BoardColumn[] = [
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
         name: 'Layla',
         campaign: null,
+        source: 'whatsapp',
+        createdAt: '2026-12-25T08:00:00.000Z',
         status: 'new',
         ownerName: null,
       },
@@ -71,9 +93,11 @@ function columnId(name: RegExp): string | null {
 
 function renderBoard(locale: 'en' | 'ar' = 'en', cols: BoardColumn[] = columns, filtered = false) {
   return renderIntl(
-    <ToastProvider>
-      <Board projectId={P} columns={cols} filtered={filtered} />
-    </ToastProvider>,
+    <ProjectProvider value={project}>
+      <ToastProvider>
+        <Board projectId={P} columns={cols} filtered={filtered} />
+      </ToastProvider>
+    </ProjectProvider>,
     { locale, extra: { pipeline, common, leads } },
   );
 }
@@ -86,8 +110,24 @@ describe('pipeline board', () => {
         stage: { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: 'Visit', position: 2 },
         total: 2,
         cards: [
-          { id: 'e1', name: 'Omar', campaign: null, status: 'mql', ownerName: null },
-          { id: 'e2', name: 'Sara', campaign: null, status: 'sql', ownerName: null },
+          {
+            id: 'e1',
+            name: 'Omar',
+            campaign: null,
+            source: 'meta',
+            createdAt: '2026-12-24T08:00:00.000Z',
+            status: 'mql',
+            ownerName: null,
+          },
+          {
+            id: 'e2',
+            name: 'Sara',
+            campaign: null,
+            source: 'meta',
+            createdAt: '2026-12-24T08:00:00.000Z',
+            status: 'sql',
+            ownerName: null,
+          },
         ],
       },
     ];
@@ -99,6 +139,13 @@ describe('pipeline board', () => {
       ...(visit?.querySelectorAll('[aria-label^="Drag"],button[aria-label*="Drag"]') ?? []),
     ].map((b) => b.getAttribute('aria-label') ?? '');
     expect(names.map((n) => /Drag (\w+)/.exec(n)?.[1])).toEqual(['Layla', 'Omar', 'Sara']);
+  });
+
+  it('a card reads the name first, then the platform it came from', () => {
+    renderBoard('en');
+    const name = screen.getByRole('button', { name: /Drag Layla/ });
+    const source = screen.getByText('WhatsApp direct');
+    expect(name.compareDocumentPosition(source)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('moves toward the next stage with ArrowRight in LTR', async () => {
@@ -207,7 +254,7 @@ describe('pipeline board', () => {
   it('moves a card with the Move to menu, and the current stage cannot be picked', async () => {
     moveLeadStage.mockClear();
     renderBoard('en');
-    const trigger = screen.getByRole('button', { name: 'Move to' });
+    const trigger = screen.getByRole('button', { name: 'Actions for Layla' });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' });
     const here = await screen.findByRole('menuitem', { name: 'Move to New' });
     expect(here.getAttribute('data-disabled')).not.toBeNull();
@@ -218,6 +265,81 @@ describe('pipeline board', () => {
       leadId: columns[0]?.cards[0]?.id,
       stageId: columns[1]?.stage.id,
     });
+  });
+
+  it('shows where the lead came from and links to it from the card menu', async () => {
+    renderBoard('en');
+    expect(screen.getByText('WhatsApp direct')).toBeTruthy();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Actions for Layla' }), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: 'mouse',
+    });
+    const open = await screen.findByRole('menuitem', { name: 'Open lead' });
+    expect(open.getAttribute('href')).toBe(`/p/${P}/leads?lead=${columns[0]?.cards[0]?.id}`);
+  });
+
+  it('asks before deleting a lead, then takes the card off the board', async () => {
+    deleteLead.mockClear();
+    renderBoard('en');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Layla' }));
+    expect(await screen.findByRole('dialog', { name: 'Delete this lead?' })).toBeTruthy();
+    expect(deleteLead).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete lead' }));
+    await waitFor(() => expect(screen.queryByText('Layla')).toBeNull());
+    expect(deleteLead).toHaveBeenCalledWith({
+      projectId: P,
+      leadId: columns[0]?.cards[0]?.id,
+    });
+  });
+
+  it('a refresh that was read before the delete does not bring the card back', async () => {
+    const view = renderBoard('en');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Layla' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete lead' }));
+    await waitFor(() => expect(screen.queryByText('Layla')).toBeNull());
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={{ ...messages, pipeline, common, leads }}>
+        <ProjectProvider value={project}>
+          <ToastProvider>
+            <Board projectId={P} columns={columns.map((c) => ({ ...c }))} />
+          </ToastProvider>
+        </ProjectProvider>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByText('Layla')).toBeNull();
+  });
+
+  it('a move refused after the lead was deleted does not bring the card back', async () => {
+    let refuse: (v: { ok: false; error: { code: string } }) => void = () => {};
+    moveLeadStage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          refuse = resolve;
+        }),
+    );
+    renderBoard('en');
+    fireEvent.keyDown(screen.getByRole('button', { name: /Drag Layla/ }), { key: 'ArrowRight' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Layla' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete lead' }));
+    await waitFor(() => expect(screen.queryByText('Layla')).toBeNull());
+    await act(async () => refuse({ ok: false, error: { code: 'NOT_FOUND' } }));
+    expect(screen.queryByText('Layla')).toBeNull();
+  });
+
+  it('keeps the card when the delete is cancelled or refused', async () => {
+    deleteLead.mockClear();
+    renderBoard('en');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Layla' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(deleteLead).not.toHaveBeenCalled();
+
+    deleteLead.mockResolvedValueOnce({ ok: false, error: { code: 'FORBIDDEN' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Layla' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete lead' }));
+    await waitFor(() => expect(deleteLead).toHaveBeenCalledOnce());
+    expect(document.querySelector('[data-grab][aria-label*="Layla"]')).toBeTruthy();
   });
 
   it('shows a quiet line in an empty column and a stage switcher with counts', () => {
@@ -256,13 +378,15 @@ describe('pipeline board', () => {
     expect(screen.getByRole('button', { name: /Drag Layla/ })).toBeTruthy();
     view.rerender(
       <NextIntlClientProvider locale="en" messages={{ ...messages, pipeline, common, leads }}>
-        <ToastProvider>
-          <Board
-            projectId={P}
-            columns={columns.map((c) => ({ ...c, total: 0, cards: [] }))}
-            filtered={false}
-          />
-        </ToastProvider>
+        <ProjectProvider value={project}>
+          <ToastProvider>
+            <Board
+              projectId={P}
+              columns={columns.map((c) => ({ ...c, total: 0, cards: [] }))}
+              filtered={false}
+            />
+          </ToastProvider>
+        </ProjectProvider>
       </NextIntlClientProvider>,
     );
     expect(screen.queryByRole('button', { name: /Drag Layla/ })).toBeNull();

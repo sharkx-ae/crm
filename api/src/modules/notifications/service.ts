@@ -79,7 +79,7 @@ export async function notifyTx(tx: Tx, raw: NotifyTxInput): Promise<number> {
   return knownIds.length;
 }
 
-/** Rule action "notify". One bell for the lead's active manager, kind `rule`, no email. */
+/** Rule action "notify". One bell for the lead's active owner, kind `rule`, no email. */
 export async function notifyLeadOwnerTx(
   tx: Tx,
   input: { projectId: string; leadId: string; fromRule: true },
@@ -95,14 +95,14 @@ export async function notifyLeadOwnerTx(
       ),
     );
   if (!lead?.ownerId) return 0;
-  const [manager] = await tx
+  const [owner] = await tx
     .select({ id: users.id })
     .from(users)
-    .where(and(eq(users.id, lead.ownerId), eq(users.role, 'manager'), eq(users.status, 'active')));
-  if (!manager) return 0;
+    .where(and(eq(users.id, lead.ownerId), eq(users.status, 'active')));
+  if (!owner) return 0;
   return notifyTx(tx, {
     projectId: input.projectId,
-    userIds: [manager.id],
+    userIds: [owner.id],
     kind: 'rule',
     refId: input.leadId,
     email: false,

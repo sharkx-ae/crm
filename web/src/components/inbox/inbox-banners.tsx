@@ -3,12 +3,9 @@ import type { InboxNumber, InboxSummary } from '../../contracts/inbox.ts';
 import { Link } from '../../lib/i18n/navigation.ts';
 import { routePath } from '../../lib/nav/routes.ts';
 import { Button } from '../ui/button.tsx';
+import { numberName as numberLabel } from './number-menu.tsx';
 
 const MAX_SHOWN = 3;
-
-function numberLabel(n: InboxNumber): string {
-  return n.label?.trim() || n.phoneE164;
-}
 
 /** Reconnect callouts above the inbox grid (the import progress has its own strip in the list, `SyncBar`). At most 3 numbers, then "and n more". */
 export function InboxBanners({

@@ -50,7 +50,7 @@ test('super admin filters the audit log and opens the older page', async ({ page
   await expect(page).toHaveURL(/projectId=/);
   await page.getByLabel('From').fill('2026-02-05');
   await expect(page).toHaveURL(/from=2026-02-05/);
-  await page.getByLabel('To').fill('2026-02-05');
+  await page.getByLabel('To', { exact: true }).fill('2026-02-05');
   await expect(page).toHaveURL(/to=2026-02-05/);
 
   await expect(page).not.toHaveURL(/cursor=/);

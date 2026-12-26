@@ -31,6 +31,8 @@ export const boardCard = z.object({
   id: z.uuid(),
   name: z.string().nullable(),
   campaign: z.string().nullable(),
+  source,
+  createdAt: z.iso.datetime(),
   status: leadStatus,
   ownerName: z.string().nullable(),
 });

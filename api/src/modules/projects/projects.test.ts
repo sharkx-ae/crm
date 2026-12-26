@@ -125,6 +125,7 @@ describe('GET /projects/options and /projects/:id', () => {
     expect(Object.keys(res.json()).sort()).toEqual(
       [
         'businessHours',
+        'businessType',
         'city',
         'color',
         'faviconAt',

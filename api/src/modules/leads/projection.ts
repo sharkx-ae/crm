@@ -7,6 +7,7 @@ import {
   type LeadExportRows,
   type LeadsPage,
   type StaffLeadRow,
+  type WaitingLeadRow,
 } from '../../contracts/leads.ts';
 import { users } from '../auth/schema.ts';
 import { contacts } from '../contacts/schema.ts';
@@ -15,8 +16,8 @@ import { leads } from './schema.ts';
 
 // Client-safe projections for leads (F10a S3, web plan §3.4). One rule: the service picks the shape from the
 // session's role through these functions; routes never choose, and nothing spreads a database row or a query result
-// into a response. The client shape is the strict allowlist `clientLeadKeys` (CONTRACTS §1): never owner, stage,
-// notes, events, tasks or isTest, and test leads are not shown to a client at all. RLS `client_access` (F1b) is the
+// into a response. The client shape is the strict allowlist `clientLeadKeys` (CONTRACTS §1): never stage, notes,
+// events or isTest (the owner is in it since R16), and test leads are not shown to a client at all. RLS `client_access` (F1b) is the
 // second wall.
 
 /** A lead joined to its contact and owner: what a lead query selects before projecting. */
@@ -32,6 +33,9 @@ export type LeadRow = Pick<
   | 'ownerId'
   | 'stageId'
   | 'isTest'
+  | 'services'
+  | 'product'
+  | 'appointmentAt'
 > & {
   name: string | null;
   phoneE164: string | null;
@@ -51,6 +55,9 @@ export const leadRowColumns = {
   ownerId: leads.ownerId,
   stageId: leads.stageId,
   isTest: leads.isTest,
+  services: leads.services,
+  product: leads.product,
+  appointmentAt: leads.appointmentAt,
   name: contacts.name,
   phoneE164: contacts.phoneE164,
   email: contacts.email,
@@ -149,12 +156,25 @@ export function toClientLead(row: LeadRow): ClientLeadRow {
     reason: row.reason,
     createdAt: row.createdAt.toISOString(),
     answers: row.answers,
+    ownerId: row.ownerId,
+    ownerName: row.ownerName,
   });
 }
 
-/** Staff see the client fields plus the owner. */
+/** The Overview's waiting list: a client row without the owner, whose name that query cannot read. */
+export function toWaitingLead(row: LeadRow): WaitingLeadRow {
+  const { ownerId: _id, ownerName: _name, ...lead } = toClientLead(row);
+  return lead;
+}
+
+/** The same fields for staff, plus services, product and the appointment (R18). */
 export function toStaffLead(row: LeadRow): StaffLeadRow {
-  return { ...toClientLead(row), ownerId: row.ownerId, ownerName: row.ownerName };
+  return {
+    ...toClientLead(row),
+    services: row.services,
+    product: row.product,
+    appointmentAt: row.appointmentAt?.toISOString() ?? null,
+  };
 }
 
 type PageBase = Omit<LeadsPage, 'view' | 'rows' | 'owners'>;
@@ -188,15 +208,14 @@ export function projectLeadsPage(
 ): LeadsPage {
   const view = leadViewFor(session);
   const shown = rows.filter((r) => visibleTo(view, r));
+  const page = {
+    ...pageBase(base),
+    // Copied field by field like everything else.
+    owners: owners.map((o) => ({ id: o.id, name: o.name, active: o.active })),
+  };
   return view === 'client'
-    ? { view, ...pageBase(base), rows: shown.map(toClientLead) }
-    : {
-        view,
-        ...pageBase(base),
-        rows: shown.map(toStaffLead),
-        // Only the staff view has owner choices; copied field by field like everything else.
-        owners: owners.map((o) => ({ id: o.id, name: o.name, active: o.active })),
-      };
+    ? { view, ...page, rows: shown.map(toClientLead) }
+    : { view, ...page, rows: shown.map(toStaffLead) };
 }
 
 /** One lead for this session: `{ view, lead }`, or null when the role may not see it (a test lead for a client). */
@@ -209,7 +228,7 @@ export function projectLead(
   return view === 'client' ? { view, lead: toClientLead(row) } : { view, lead: toStaffLead(row) };
 }
 
-/** Export rows (F10b): the same columns as the screen, without the owner for a client; test leads never appear. */
+/** Export rows (F10b): the same columns as the screen; test leads never appear. */
 export function projectLeadExport(
   session: { role: Role },
   rows: LeadExportRecord[],
@@ -225,10 +244,9 @@ export function projectLeadExport(
     status: r.status,
     reason: r.reason,
     receivedAt: r.createdAt.toISOString(),
+    ownerName: r.ownerName,
   });
-  return view === 'client'
-    ? { view, rows: real.map(cells) }
-    : { view, rows: real.map((r) => ({ ...cells(r), ownerName: r.ownerName })) };
+  return { view, rows: real.map(cells) };
 }
 
 export { clientLeadKeys };

@@ -35,10 +35,12 @@ import {
 } from './service.ts';
 import {
   acceptInvite,
+  deleteClientUser,
   deleteManager,
   inspectInvite,
   inviteUser,
   listUsers,
+  resendInvite,
   setUserStatus,
 } from './users.ts';
 
@@ -247,7 +249,39 @@ export const authRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env
       response: userSummary,
       audit: 'one',
     },
-    async ({ params, body, session }) => setUserStatus(session, params.id, body.status),
+    async ({ params, body, session }) =>
+      setUserStatus(session, params.id, body.status, { projectId: body.projectId }),
+  );
+
+  // A fresh invite link for someone who has not accepted yet. Same split as the status route: staff at the gate, then the
+  // service needs user.manage for a manager target.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/users/:id/invite',
+      access: 'session',
+      params: z.object({ id: z.uuid() }),
+      action: 'clientuser.manage',
+      response: userSummary,
+      audit: 'one',
+    },
+    async ({ params, session }) => resendInvite(session, params.id, { appUrl: env.APP_URL }),
+  );
+
+  // Delete one client user for good. The project is in the path, so a person of another client is 404.
+  defineRoute(
+    app,
+    {
+      method: 'DELETE',
+      url: '/projects/:projectId/client-users/:id',
+      access: 'session',
+      params: z.object({ projectId: z.uuid(), id: z.uuid() }),
+      action: ({ params }) => ({ action: 'clientuser.manage', projectId: params.projectId }),
+      response: okResponse,
+      audit: 'one',
+    },
+    async ({ params, session }) => deleteClientUser(session, params.projectId, params.id),
   );
 
   // Delete a manager for good (user.manage, super admin only).

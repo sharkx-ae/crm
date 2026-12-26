@@ -12,8 +12,8 @@ import { processReminder } from './reminder.ts';
 
 let app: FastifyInstance;
 let managerToken: string;
-let managerId: string;
-let otherManagerId: string;
+let ownerId: string;
+let mateId: string;
 let clientToken: string;
 let p: SeededProject;
 const db = rawClient();
@@ -23,11 +23,11 @@ beforeAll(async () => {
   const built = await buildTestApp();
   app = built.app;
   const manager = await seedUser({ role: 'manager' });
-  managerId = manager.id;
-  otherManagerId = (await seedUser({ role: 'manager' })).id;
   managerToken = (await signIn(app, built.mail, manager.email)).token;
   const client = await seedUser({ role: 'client' });
   p = await seedProject(client.id, manager.id);
+  ownerId = client.id;
+  mateId = (await seedUser({ role: 'client', projectId: p.projectId })).id;
   clientToken = (await signIn(app, built.mail, client.email)).token;
   await db.query("update projects set timezone = 'Asia/Dubai' where id = $1", [p.projectId]);
 });
@@ -52,7 +52,7 @@ async function create(over: Record<string, unknown> = {}): Promise<Task> {
     projectId: p.projectId,
     leadId: p.leadId,
     title: 'Call back',
-    assigneeId: managerId,
+    assigneeId: ownerId,
     due: '2030-01-01T09:30',
     ...over,
   });
@@ -94,7 +94,7 @@ describe('tasks API', () => {
     expect(t).toMatchObject({
       leadId: p.leadId,
       leadName: 'Test Contact',
-      assigneeId: managerId,
+      assigneeId: ownerId,
       due: '2030-01-01T09:30',
       dueAt: '2030-01-01T05:30:00.000Z', // Asia/Dubai is UTC+4
       doneAt: null,
@@ -111,8 +111,7 @@ describe('tasks API', () => {
     const body = res.json() as { tasks: Task[]; assignees: { id: string }[]; timezone: string };
     expect(body.timezone).toBe('Asia/Dubai');
     expect(body.tasks.find((x) => x.id === t.id)).toMatchObject({ assigneeName: 'Test User' });
-    expect(body.assignees.map((a) => a.id)).toContain(managerId);
-    expect(body.assignees.map((a) => a.id)).not.toContain(p.clientId);
+    expect(body.assignees.map((a) => a.id).sort()).toEqual([ownerId, mateId].sort());
   });
 
   it('a task just created is on top of the list, even when its due date is the latest (and in the lead drawer)', async () => {
@@ -164,15 +163,19 @@ describe('tasks API', () => {
     expect(await auditCount(t.id, 'task.updated')).toBe(1);
   });
 
-  it('refuses an assignee who is not an active manager or super admin, and edits to a done task', async () => {
+  it('refuses an assignee who is not an active user of this client (R16), and edits to a done task', async () => {
     const bad = await call('POST', url(), {
       projectId: p.projectId,
       title: 'x',
-      assigneeId: p.clientId,
+      assigneeId: (await seedUser({ role: 'manager' })).id,
       due: '2030-01-01T09:30',
     });
     expect(bad.statusCode).toBe(422);
-    const disabled = await seedUser({ role: 'manager', status: 'disabled' });
+    const disabled = await seedUser({
+      role: 'client',
+      status: 'disabled',
+      projectId: p.projectId,
+    });
     const bad2 = await call('POST', url(), {
       projectId: p.projectId,
       title: 'x',
@@ -187,7 +190,7 @@ describe('tasks API', () => {
   });
 
   it('shows an assignee who lost access as unassigned', async () => {
-    const m = await seedUser({ role: 'manager' });
+    const m = await seedUser({ role: 'client', projectId: p.projectId });
     const t = await create({ assigneeId: m.id });
     expect(t.assigneeId).toBe(m.id);
     await db.query("update users set status = 'disabled' where id = $1", [m.id]);
@@ -208,29 +211,73 @@ describe('tasks API', () => {
     expect(detail.assignees.length).toBeGreaterThan(0);
   });
 
-  it('a client user gets no tasks: routes are refused and the lead detail has none', async () => {
-    const t = await create({ title: 'Staff only' });
+  it('a client user works with the tasks of its own client: list, create, edit, finish, lead drawer (R16)', async () => {
+    const t = await create({ title: 'Shared' });
     const list = await call('GET', url(), undefined, clientToken);
-    expect([403, 404]).toContain(list.statusCode);
-    expect(list.body).not.toContain('Staff only');
-    const make = await call(
+    expect(list.statusCode, list.body).toBe(200);
+    expect((list.json() as { tasks: Task[] }).tasks.find((x) => x.id === t.id)).toMatchObject({
+      assigneeName: 'Test User',
+    });
+    const made = await call(
       'POST',
       url(),
-      { projectId: p.projectId, title: 'x', assigneeId: managerId, due: '2030-01-01T09:30' },
+      {
+        projectId: p.projectId,
+        leadId: p.leadId,
+        title: 'By the client',
+        assigneeId: mateId,
+        due: '2030-01-01T09:30',
+      },
       clientToken,
     );
-    expect([403, 404]).toContain(make.statusCode);
-    const done = await call('POST', url(`/${t.id}/done`), { projectId: p.projectId }, clientToken);
-    expect([403, 404]).toContain(done.statusCode);
+    expect(made.statusCode, made.body).toBe(200);
+    const task = made.json() as Task;
+    expect(task.assigneeId).toBe(mateId);
+    const moved = await call(
+      'PATCH',
+      url(`/${task.id}`),
+      { projectId: p.projectId, assigneeId: null },
+      clientToken,
+    );
+    expect(moved.json()).toMatchObject({ assigneeId: null });
+    const done = await call(
+      'POST',
+      url(`/${task.id}/done`),
+      { projectId: p.projectId },
+      clientToken,
+    );
+    expect(done.statusCode).toBe(200);
+    const who = await rows<{ actor_kind: string; actor_id: string }>(
+      'select actor_kind, actor_id from audit_log where entity_id = $1',
+      [task.id],
+    );
+    expect(who).toHaveLength(3);
+    for (const a of who) expect(a).toEqual({ actor_kind: 'client', actor_id: ownerId });
     const detail = await call(
       'GET',
       `/leads/${p.leadId}?projectId=${p.projectId}`,
       undefined,
       clientToken,
     );
-    expect(detail.statusCode).toBe(200);
-    expect(detail.body).not.toContain('Staff only');
-    expect(detail.json()).not.toHaveProperty('tasks');
+    expect(detail.json().view).toBe('client');
+    expect((detail.json().tasks as Task[]).some((x) => x.id === t.id)).toBe(true);
+  });
+
+  it('nobody named: the only client user gets it; with several it is unassigned; null is always nobody', async () => {
+    const solo = await seedUser({ role: 'client' });
+    const one = await seedProject(solo.id, ownerId);
+    const post = (projectId: string, over: object = {}) =>
+      call('POST', `/projects/${projectId}/tasks`, {
+        projectId,
+        title: 'Auto',
+        due: '2030-01-01T09:30',
+        ...over,
+      });
+    expect((await post(one.projectId)).json()).toMatchObject({ assigneeId: solo.id });
+    expect((await post(one.projectId, { assigneeId: null })).json()).toMatchObject({
+      assigneeId: null,
+    });
+    expect((await post(p.projectId)).json()).toMatchObject({ assigneeId: null });
   });
 });
 
@@ -239,7 +286,7 @@ describe('task.reminder job (fake clock)', () => {
   const mail = () => vi.fn(async () => 'job-id');
 
   /** A task due in the past (real clock) so the bell row's real created_at is after it; `now` is what the job sees. */
-  async function dueTask(dueLocal: string, assigneeId = managerId): Promise<Task> {
+  async function dueTask(dueLocal: string, assigneeId = ownerId): Promise<Task> {
     return create({ due: dueLocal, assigneeId });
   }
 
@@ -252,7 +299,7 @@ describe('task.reminder job (fake clock)', () => {
       { now: due, appUrl: 'https://app.test', sendEmail: send as never },
     );
     expect(out).toBe('sent');
-    expect(await bells(t.id, managerId)).toBe(1);
+    expect(await bells(t.id, ownerId)).toBe(1);
     expect(send).toHaveBeenCalledTimes(1);
     const [name, payload] = send.mock.calls[0] as unknown as [string, Record<string, unknown>];
     expect(name).toBe('email.send');
@@ -275,7 +322,7 @@ describe('task.reminder job (fake clock)', () => {
     expect(await processReminder({ taskId: t.id, projectId: p.projectId }, deps)).toBe(
       'already_sent',
     );
-    expect(await bells(t.id, managerId)).toBe(1);
+    expect(await bells(t.id, ownerId)).toBe(1);
     const keys = send.mock.calls.map(
       (c) => (c as unknown as [string, unknown, { singletonKey: string }])[2].singletonKey,
     );
@@ -291,7 +338,7 @@ describe('task.reminder job (fake clock)', () => {
       { now: early, appUrl: 'https://app.test', sendEmail: send as never },
     );
     expect(out).toBe('not_due');
-    expect(await bells(t.id, managerId)).toBe(0);
+    expect(await bells(t.id, ownerId)).toBe(0);
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -325,7 +372,7 @@ describe('task.reminder job (fake clock)', () => {
       },
     );
     expect(out).toBe('done');
-    expect(await bells(t.id, managerId)).toBe(0);
+    expect(await bells(t.id, ownerId)).toBe(0);
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -349,11 +396,11 @@ describe('task.reminder job (fake clock)', () => {
       { ...deps, now: instant(moved.dueAt as string) },
     );
     expect(fresh).toBe('sent');
-    expect(await bells(t.id, managerId)).toBe(1);
+    expect(await bells(t.id, ownerId)).toBe(1);
   });
 
   it('sends nothing when the assignee has lost access', async () => {
-    const m = await seedUser({ role: 'manager' });
+    const m = await seedUser({ role: 'client', projectId: p.projectId });
     const t = await dueTask('2020-06-07T09:00', m.id);
     await db.query("update users set status = 'disabled' where id = $1", [m.id]);
     const send = mail();
@@ -366,12 +413,12 @@ describe('task.reminder job (fake clock)', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('reminds the assignee, not other managers', async () => {
+  it('reminds the assignee, not the other client user', async () => {
     const t = await dueTask('2020-06-08T09:00');
     await processReminder(
       { taskId: t.id, projectId: p.projectId },
       { now: instant(t.dueAt as string), appUrl: 'https://app.test', sendEmail: mail() as never },
     );
-    expect(await bells(t.id, otherManagerId)).toBe(0);
+    expect(await bells(t.id, mateId)).toBe(0);
   });
 });

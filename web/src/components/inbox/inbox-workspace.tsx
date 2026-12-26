@@ -27,10 +27,13 @@ import { DeleteChatDialog } from './delete-chat-dialog.tsx';
 import { NoNumberEmpty, SelectChatEmpty } from './empty-states.tsx';
 import { InboxBanners } from './inbox-banners.tsx';
 import { InboxTabs } from './inbox-tabs.tsx';
-import { NumberChips } from './number-chips.tsx';
+import { NumberMenu, numberName } from './number-menu.tsx';
 import { SyncBar } from './sync-bar.tsx';
 import { ThreadPane } from './thread-pane.tsx';
 import { ThreadSkeleton } from './thread-skeleton.tsx';
+
+const PANEL =
+  'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-card border border-role-line bg-role-panel shadow-sx';
 
 type Initial = {
   projectId: string;
@@ -489,6 +492,12 @@ function Workspace({
     state.chats.find((c) => c.conversationId === state.openId) ?? thread?.chat ?? null;
   const openNumber = openChat ? (numbers.find((n) => n.id === openChat.numberId) ?? null) : null;
 
+  // With several numbers in one list, each row says which one it is on.
+  const numberNames =
+    state.numberId === null && numbers.length > 1
+      ? new Map(numbers.map((n) => [n.id, numberName(n)]))
+      : undefined;
+
   const threadOpen = Boolean(url.conversationId);
 
   const showListPane = rail || !threadOpen;
@@ -506,38 +515,43 @@ function Workspace({
       {!hasNumbers ? (
         <NoNumberEmpty projectId={projectId} />
       ) : (
-        // The wrapper takes the free height of the screen; the panel is pinned inside it, so a long chat list scrolls in
-        // its own pane and never makes the page grow.
+        // The wrapper takes the free height of the screen; the two panels are pinned inside it, so a long chat list
+        // scrolls in its own panel and never makes the page grow.
         <div className="relative min-h-[480px] flex-1">
           <div
             className={cx(
-              'absolute inset-0 grid overflow-hidden rounded-card border border-role-line bg-role-panel shadow-sx',
-              'grid-rows-[minmax(0,1fr)]',
-              'grid-cols-1 rail:grid-cols-[340px_minmax(0,1fr)]',
+              'absolute inset-0 grid gap-4 grid-rows-[minmax(0,1fr)]',
+              'grid-cols-1 rail:grid-cols-[340px_minmax(0,1fr)] wide:grid-cols-[400px_minmax(0,1fr)]',
             )}
           >
             {showListPane ? (
-              <section className="flex min-h-0 flex-col border-role-line rail:border-e">
-                <InboxTabs
-                  tab={state.tab}
-                  unreadCount={unreadForTab}
-                  onChange={(tab) => go({ tab, conversationId: null })}
-                />
+              <section aria-label={t('chats')} className={PANEL}>
+                <div className="flex flex-none flex-col gap-3.5 px-4 pt-4 pb-3">
+                  <h1 className="font-heading text-figure text-role-ink">{t('title')}</h1>
+                  <ChatSearch
+                    value={state.q}
+                    onChange={setQ}
+                    broad={searchBroad}
+                    onClearBroad={() => {
+                      setSearchBroad(false);
+                      setQ('');
+                    }}
+                    beside={
+                      <NumberMenu
+                        numbers={numbers}
+                        selectedId={state.numberId}
+                        unreadAll={state.summary?.unreadChats ?? summary.unreadChats}
+                        onSelect={(numberId) => go({ numberId, conversationId: null })}
+                      />
+                    }
+                  />
+                  <InboxTabs
+                    tab={state.tab}
+                    unreadCount={unreadForTab}
+                    onChange={(tab) => go({ tab, conversationId: null })}
+                  />
+                </div>
                 <SyncBar numbers={numbers} />
-                <NumberChips
-                  numbers={numbers}
-                  selectedId={state.numberId}
-                  onSelect={(numberId) => go({ numberId, conversationId: null })}
-                />
-                <ChatSearch
-                  value={state.q}
-                  onChange={setQ}
-                  broad={searchBroad}
-                  onClearBroad={() => {
-                    setSearchBroad(false);
-                    setQ('');
-                  }}
-                />
                 <ChatList
                   chats={state.chats}
                   openId={state.openId}
@@ -548,6 +562,7 @@ function Workspace({
                   nextCursor={chatsCursor}
                   loadingMore={loadingMoreChats}
                   syncing={importing}
+                  numberNames={numberNames}
                   onToggleStar={toggleStar}
                   onOpen={(conversationId) => {
                     listReturnRef.current =
@@ -564,7 +579,7 @@ function Workspace({
             ) : null}
 
             {showThreadPane ? (
-              <section className="flex min-h-0 flex-col ">
+              <section aria-label={t('conversation')} className={PANEL}>
                 {openChat ? (
                   <ThreadPane
                     projectId={projectId}

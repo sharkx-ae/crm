@@ -1,8 +1,6 @@
 import { and, eq, ilike, isNull, like, or, type SQL, sql } from 'drizzle-orm';
 import type { Source } from '../../contracts/common.ts';
 import type { LeadTab } from '../../contracts/leads.ts';
-import { AppError } from '../../lib/errors/index.ts';
-import type { ResolvedSession } from '../../lib/http/route.ts';
 import { contacts } from '../contacts/schema.ts';
 import { leadEffectiveSource } from './effective-source.ts';
 import { leads } from './schema.ts';
@@ -13,7 +11,7 @@ export type LeadFilter = {
   projectId: string;
   q?: string;
   source?: Source;
-  /** A user id, or 'unassigned'. Staff only. */
+  /** A user id, or 'unassigned'. */
   owner?: string;
   /** Calendar days of the client's own time zone, both ends included (`from` and `to` come together). */
   from?: string;
@@ -47,12 +45,7 @@ function inDays(f: LeadFilter): SQL | undefined {
 }
 
 /** Every condition but the tab. Test leads never pass, for staff too. */
-export function leadFilterSql(session: ResolvedSession, f: LeadFilter): SQL {
-  if (session.role === 'client' && f.owner !== undefined) {
-    throw new AppError('VALIDATION', {
-      details: { issues: [{ path: 'owner', code: 'not_allowed' }] },
-    });
-  }
+export function leadFilterSql(f: LeadFilter): SQL {
   const q = f.q?.trim();
   const digits = q ? phoneDigits(q) : null;
   return and(

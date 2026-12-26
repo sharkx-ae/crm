@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import type { ClientLeadRow } from '../../contracts/leads.ts';
+import type { WaitingLeadRow } from '../../contracts/leads.ts';
 import { MarkControl } from './mark-control.tsx';
 
 /**
@@ -11,7 +11,7 @@ export function ClientMarkCell({
   projectId,
   tourAnchor = false,
 }: {
-  row: ClientLeadRow;
+  row: WaitingLeadRow;
   projectId: string;
   tourAnchor?: boolean;
 }) {

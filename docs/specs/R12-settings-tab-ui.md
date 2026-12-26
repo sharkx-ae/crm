@@ -89,5 +89,5 @@ New settings, new roles, billing, a new automation screen, theme switching, AR a
 
 ## Open questions
 
-1. Do **Resend invite** and **Cancel invite** exist today? If not, are they wanted now (this touches Alex's module)?
+1. Answered 2026-12-25: **Resend invite** exists (F1c S4) and replaces Disable on an invited row; deleting the person cancels an open invite. Was: do **Resend invite** and **Cancel invite** exist today? If not, are they wanted now (this touches Alex's module)?
 2. Should a client Admin get a lighter version of Client users later? Today only staff reach Settings.

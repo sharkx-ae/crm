@@ -5,6 +5,8 @@ Owner: B (John) · full stack (web + api + db + tests) · Days 17–17 · Releas
 Leads are routed automatically, slow replies raise alerts, and simple when/then rules run per client.
 
 ## Acceptance criteria
+> **Changed by [R16](R16-client-owners-and-b2b.md) (2026-12-25):** owners are the client's own users. The round-robin among managers below is replaced by: one active client user gets the lead, otherwise it is unassigned.
+
 - [x] Auto-assignment (round-robin) configurable per client.
   - Round-robin assigns **leads** to managers. It never restricts which clients a manager may open: every manager sees every client.
 - [x] Response-time alert: no reply in N min (default 15, set per client in Automation) during business hours → notify the lead's owner (a manager; bell + email).

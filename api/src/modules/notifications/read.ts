@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import type { notificationKind } from '../../contracts/common.ts';
+import { clientNotificationKinds, type notificationKind } from '../../contracts/common.ts';
 import type {
   MarkNotificationsReadResponse,
   NotificationsResponse,
@@ -19,14 +19,9 @@ import { leads } from '../leads/schema.ts';
 import { projects } from '../projects/schema.ts';
 import { notifications } from './schema.ts';
 
-// A client only hears about connections, new leads and new messages. Staff see every kind.
+// A client hears about connections, new leads and messages, and its own leads and tasks (`clientNotificationKinds`).
+// Staff see every kind.
 // The filter is in the query: a manager must not read a colleague's rows either (user_id = the caller).
-
-const CLIENT_KINDS = [
-  'connection_issue',
-  'new_lead',
-  'new_message',
-] as const satisfies readonly NotificationKind[];
 
 const TITLES: Record<NotificationKind, string> = {
   new_lead: 'New lead',
@@ -52,7 +47,9 @@ export async function listNotifications(
     const mine = eq(notifications.userId, session.userId);
     const scope = projectId ? eq(notifications.projectId, projectId) : undefined;
     const kinds =
-      session.role === 'client' ? inArray(notifications.kind, [...CLIENT_KINDS]) : undefined;
+      session.role === 'client'
+        ? inArray(notifications.kind, [...clientNotificationKinds])
+        : undefined;
     const where = and(mine, scope, kinds);
 
     const [countRow] = await tx
@@ -115,7 +112,9 @@ export async function markNotificationsRead(
   assertProject(session, projectId);
   const result = await withTenant(session, async (tx) => {
     const kinds =
-      session.role === 'client' ? inArray(notifications.kind, [...CLIENT_KINDS]) : undefined;
+      session.role === 'client'
+        ? inArray(notifications.kind, [...clientNotificationKinds])
+        : undefined;
     const updated = await tx
       .update(notifications)
       .set({ readAt: new Date() })

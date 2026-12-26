@@ -19,6 +19,11 @@ describe('landingPath', () => {
     expect(landingPath({ role: 'client', projectIds: [P] }, 'fr')).toBe(`/p/${P}/overview`);
   });
 
+  it('a client user in several projects lands on the first one (R17)', () => {
+    const Q = '22222222-2222-4222-8222-222222222222';
+    expect(landingPath({ role: 'client', projectIds: [P, Q] }, 'en')).toBe(`/p/${P}/overview`);
+  });
+
   it('never invents a project: a client without one goes back to sign-in', () => {
     expect(landingPath({ role: 'client', projectIds: [] }, 'en')).toBe('/login');
   });

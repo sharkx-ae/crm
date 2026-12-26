@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AnchorHTMLAttributes } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -48,6 +48,9 @@ const lead: StaffLeadRow = {
   answers: {},
   ownerId: null,
   ownerName: null,
+  services: null,
+  product: null,
+  appointmentAt: null,
 };
 
 const project = {
@@ -71,11 +74,11 @@ beforeEach(() => {
 });
 
 describe('the kebab in the table', () => {
-  const table = (rowActions?: Parameters<typeof LeadsTable>[0]['rowActions'], staff = true) =>
+  const table = (rowActions?: Parameters<typeof LeadsTable>[0]['rowActions']) =>
     render(
       <LeadsTable
         rows={[lead]}
-        staff={staff}
+        showOwner
         hrefFor={(id) => `?lead=${id}`}
         rowActions={rowActions}
       />,
@@ -225,6 +228,36 @@ describe('LeadEditForm', () => {
       campaign: null,
     });
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it('services, product and appointment start blank; the time is sent as the project clock shows it (R18)', async () => {
+    updateLead.mockResolvedValue({ ok: true, data: { lead, changed: true } });
+    setup();
+    const appointment = screen.getByLabelText('Appointment time') as HTMLInputElement;
+    expect((screen.getByLabelText('Services') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Product') as HTMLInputElement).value).toBe('');
+    expect(appointment.value).toBe('');
+    await userEvent.type(screen.getByLabelText('Services'), 'Cleaning');
+    fireEvent.change(appointment, { target: { value: '2026-12-30T09:30' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(updateLead).toHaveBeenCalledWith({
+        projectId: P,
+        leadId: lead.id,
+        services: 'Cleaning',
+        appointment: '2026-12-30T09:30',
+      }),
+    );
+  });
+
+  it('a date without a time is refused, not saved as "no appointment"', async () => {
+    setup();
+    const appointment = screen.getByLabelText('Appointment time');
+    Object.defineProperty(appointment, 'validity', { value: { badInput: true } });
+    await userEvent.type(screen.getByLabelText('Product'), 'Gold');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Pick both a date and a time.')).toBeTruthy();
+    expect(updateLead).not.toHaveBeenCalled();
   });
 
   it("shows the api's field errors under the field and keeps the form open", async () => {

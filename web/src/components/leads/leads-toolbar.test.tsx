@@ -15,7 +15,7 @@ const setup = (filters: Partial<LeadFilters> = {}) => {
     <LeadsToolbar
       filters={{ ...DEFAULT_FILTERS, ...filters }}
       sources={['meta']}
-      owners={null}
+      owners={[]}
       onChange={onChange}
     />,
     { extra: { leads, common } },
@@ -35,7 +35,7 @@ function Harness() {
       >
         go
       </button>
-      <LeadsToolbar filters={filters} sources={['meta']} owners={null} onChange={vi.fn()} />
+      <LeadsToolbar filters={filters} sources={['meta']} owners={[]} onChange={vi.fn()} />
     </>
   );
 }

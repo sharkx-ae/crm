@@ -14,7 +14,7 @@ A client's people sign in and land on a dashboard that shows only their own clie
 ## Shared by all sub-features
 - **Tables:** project_members, users, leads, wa_* (read), integrations (read).
 - **Permissions:** `project.read`, `clientuser.manage` (S2), `lead.read`, `chat.read`, `report.read`, `integration.manage` for the client role, own client only.
-- **Audit actions:** `user.invited`, `user.status_changed` (via Alex's actions).
+- **Audit actions:** `user.invited`, `user.status_changed`, `user.deleted` (via Alex's actions).
 - **Files:** `api/src/modules/leads/projection.ts`, `api/src/modules/reports/projection.ts`; `web/src/app/[locale]/(app)/p/[projectId]/layout.tsx` (guard); `web/src/components/nav/client-nav.tsx`; `web/src/app/[locale]/(app)/p/[projectId]/settings/client-users/page.tsx`; `web/messages/en/team.json`.
 
 ## S1 · Landing, route guards and the client sidebar
@@ -26,8 +26,8 @@ A client's people sign in and land on a dashboard that shows only their own clie
 
 ## S2 · Client users
 **Person story:** As a super admin or manager I invite, list and disable the users of one client.
-**Screens:** `/p/<id>/settings/client-users` table: name, email, status (Active / Invited / Disabled), actions (Disable / Enable); "Invite client user" modal (name, email).
-**Actions → routes:** Alex's `inviteUser({kind:'client', projectId})`, `setUserStatus`, `listUsers({kind:'client', projectId})`.
+**Screens:** `/p/<id>/settings/client-users` table: name, email, status (Active / Invited / Disabled), actions; "Invite client user" modal (name, email). Since 2026-12-25 an invited row says how long the link still works, or "Invite expired", and offers **Resend invite**; the others offer Disable or Enable; every row has a bin that deletes the person after a confirmation.
+**Actions → routes:** Alex's `inviteUser({kind:'client', projectId})`, `setUserStatus`, `resendInvite`, `deleteClientUser`, `listUsers({kind:'client', projectId})`.
 **Rules:** one client per user and one role; a disabled user is signed out at once; a client user never sees this screen; the first user is invited by F2b S2.
 **Errors:** CONFLICT 409 (email already used), FORBIDDEN 403.
 **Done when:** invite, accept, disable and re-enable work end to end and are audited.

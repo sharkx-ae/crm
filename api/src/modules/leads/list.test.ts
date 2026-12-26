@@ -358,22 +358,24 @@ describe('staff view', () => {
 });
 
 describe('client view', () => {
-  it('only the strict client fields, no owner names or choices', async () => {
+  it('only the strict client fields, with the owner and the owner choices (R16)', async () => {
     const res = await get({ projectId: project.lum as string, limit: '100' }, clientToken);
     expect(res.statusCode).toBe(200);
-    expectClientSafe(res.body);
-    expect(res.body).not.toContain('Aisha Rahman');
+    expectClientSafe(res.body, { leadWork: true });
     const body = res.json();
     expect(body.view).toBe('client');
     expect(body.rows).toHaveLength(Math.min(100, realOf('lum').length));
     for (const row of body.rows) expect(clientLeadRow.safeParse(row).success).toBe(true);
+    expect(body.owners.length).toBeGreaterThan(0);
   });
 
-  it('may not filter by owner', async () => {
-    for (const owner of ['unassigned', manager.aisha as string]) {
-      const res = await get({ projectId: project.lum as string, owner }, clientToken);
-      expect(res.statusCode, owner).toBe(422);
-    }
+  it('filters by owner like staff', async () => {
+    const owner = manager.aisha as string;
+    const query = { projectId: project.lum as string, owner };
+    const own = (await get(query, clientToken)).json();
+    expect(own.total).toBe((await page(query)).total);
+    expect(own.total).toBeGreaterThan(0);
+    for (const row of own.rows) expect(row.ownerId).toBe(owner);
   });
 
   it('another client is not found', async () => {

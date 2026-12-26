@@ -67,9 +67,8 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 /**
- * The lead drawer (mockup `openLead`), open while the address names a lead. Staff: qualification, contact, answers,
- * owner, timeline. A client: qualification, contact (with the campaign, without WhatsApp) and answers only: its
- * response has nothing else to show (F4b §4.5).
+ * The lead drawer (mockup `openLead`), open while the address names a lead. Everyone: qualification, contact,
+ * answers, owner and tasks (R16). Staff also: the WhatsApp state, notes and timeline (F4b §4.5).
  */
 export function LeadDrawer({
   detail,
@@ -220,6 +219,19 @@ export function LeadDrawer({
               {lead.campaign ? <UserText>{lead.campaign}</UserText> : '—'}
             </Row>
           )}
+          {detail.view === 'staff' && !isEditing ? (
+            <>
+              <Row label={t('drawer.field.services')}>
+                {detail.lead.services ? <UserText>{detail.lead.services}</UserText> : '—'}
+              </Row>
+              <Row label={t('drawer.field.product')}>
+                {detail.lead.product ? <UserText>{detail.lead.product}</UserText> : '—'}
+              </Row>
+              <Row label={t('drawer.field.appointment')}>
+                {format.dateTime(detail.lead.appointmentAt)}
+              </Row>
+            </>
+          ) : null}
           {detail.view === 'staff' ? (
             <Row label={t('drawer.field.whatsapp')}>
               <Chip tone={WHATSAPP_TONE[detail.whatsappState]}>
@@ -244,32 +256,32 @@ export function LeadDrawer({
         )}
       </Section>
 
+      <Section title={t('drawer.owner')}>
+        <OwnerSelect
+          leadId={lead.id}
+          projectId={projectId}
+          ownerId={lead.ownerId}
+          ownerName={lead.ownerName}
+          owners={detail.owners}
+        />
+      </Section>
       {detail.view === 'staff' ? (
-        <>
-          <Section title={t('drawer.owner')}>
-            <OwnerSelect
-              leadId={lead.id}
-              projectId={projectId}
-              ownerId={detail.lead.ownerId}
-              ownerName={detail.lead.ownerName}
-              owners={detail.owners}
-            />
-          </Section>
-          <Section title={t('notes.title')}>
-            <LeadNotes projectId={projectId} leadId={lead.id} />
-          </Section>
-          <Section title={tTasks('drawer.title')}>
-            <LeadTasks
-              projectId={projectId}
-              leadId={lead.id}
-              tasks={detail.tasks}
-              assignees={detail.assignees}
-            />
-          </Section>
-          <Section title={t('drawer.timeline')}>
-            <Timeline events={detail.timeline} />
-          </Section>
-        </>
+        <Section title={t('notes.title')}>
+          <LeadNotes projectId={projectId} leadId={lead.id} />
+        </Section>
+      ) : null}
+      <Section title={tTasks('drawer.title')}>
+        <LeadTasks
+          projectId={projectId}
+          leadId={lead.id}
+          tasks={detail.tasks}
+          assignees={detail.assignees}
+        />
+      </Section>
+      {detail.view === 'staff' ? (
+        <Section title={t('drawer.timeline')}>
+          <Timeline events={detail.timeline} />
+        </Section>
       ) : null}
       <Modal
         open={asking !== null}

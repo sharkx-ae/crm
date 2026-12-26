@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import type {
   CreateProjectRequest,
+  CreateProjectResponse,
   ProjectDetail,
+  UpdateProjectBusinessTypeRequest,
   UpdateProjectDetailsRequest,
   UpdateProjectSettingsRequest,
   UpdateProjectWebsiteRequest,
@@ -66,7 +68,7 @@ export async function createProject(
   session: ResolvedSession,
   input: CreateProjectRequest,
   o: { appUrl: string; now?: Date; faviconDeps?: Partial<FaviconDeps> },
-): Promise<{ projectId: string }> {
+): Promise<CreateProjectResponse> {
   // F15e-08 / R1-07: defense-in-depth authorisation check inside the service.
   if (!can(session, 'project.create')) throw new AppError('FORBIDDEN');
   const projectId = randomUUID();
@@ -83,6 +85,7 @@ export async function createProject(
   // No first user: nothing is charged and no invite email is sent.
   if (inviteInput) await chargeInviteLimits(session, inviteInput, o.now);
   let deliver: () => Promise<void> = async () => {};
+  let firstUserStatus: CreateProjectResponse['firstUserStatus'];
   try {
     await withSystem(projectId, async (tx) => {
       const [taken] = await tx
@@ -101,6 +104,7 @@ export async function createProject(
         businessHours: DEFAULT_BUSINESS_HOURS,
         color: PROJECT_COLORS[n % PROJECT_COLORS.length],
         website: input.website ?? null,
+        businessType: input.businessType ?? 'b2c',
         createdBy: session.userId,
       });
       await tx
@@ -114,12 +118,13 @@ export async function createProject(
         projectId,
         entity: 'project',
         entityId: projectId,
-        meta: { city: input.city },
+        meta: { city: input.city, businessType: input.businessType ?? 'b2c' },
       });
 
       if (inviteInput) {
         const invited = await inviteUserTx(tx, session, inviteInput, o);
         deliver = invited.deliver;
+        firstUserStatus = invited.user.status;
       }
     });
   } catch (err) {
@@ -142,7 +147,7 @@ export async function createProject(
   }
   // R5: the icon is read after the commit and not awaited; a failure leaves the initials and never undoes the client.
   if (input.website) storeFaviconInBackground(projectId, input.website, o.faviconDeps);
-  return { projectId };
+  return { projectId, ...(firstUserStatus && { firstUserStatus }) };
 }
 
 /** Time zone and seven per-day windows (F2b S4). Applies to future timers only (F12 reads it). */
@@ -208,6 +213,33 @@ export async function updateProjectWebsite(
       entity: 'project',
       entityId: projectId,
       meta: { website: website !== null },
+    });
+    return toDetail(row);
+  });
+}
+
+/** R16: B2B or B2C (staff). Contacts groups people by company for a B2B client; no contact or lead is changed. */
+export async function updateProjectBusinessType(
+  session: ResolvedSession,
+  projectId: string,
+  input: UpdateProjectBusinessTypeRequest,
+): Promise<ProjectDetail> {
+  if (input.projectId !== projectId) throw new AppError('NOT_FOUND');
+  if (!can(session, 'project.update', projectId)) throw new AppError('FORBIDDEN');
+  return withTenant(session, async (tx) => {
+    const [row] = await tx
+      .update(projects)
+      .set({ businessType: input.businessType, updatedAt: new Date() })
+      .where(eq(projects.id, projectId))
+      .returning(detailColumns);
+    if (!row) throw new AppError('NOT_FOUND');
+    await audit(tx, {
+      actor: actorOf(session),
+      action: 'project.updated',
+      projectId,
+      entity: 'project',
+      entityId: projectId,
+      meta: { businessType: input.businessType },
     });
     return toDetail(row);
   });

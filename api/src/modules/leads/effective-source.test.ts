@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { Source } from '../../contracts/common.ts';
 import { ensureSuperAdmin } from '../../../tests/helpers/db.ts';
+import type { Source } from '../../contracts/common.ts';
 import { getPool } from '../../db/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
@@ -77,13 +77,12 @@ describe('effective source', () => {
     await lead(p, 'website', { utm_source: 'snapchat' });
     await lead(p, 'snapchat');
     await lead(p, 'website', { utm_source: 'newsletter' });
-    const session = { role: 'manager' } as ResolvedSession;
     const found = (source: Source) =>
       withSystem(p, async (tx) =>
         tx
           .select({ id: leads.id })
           .from(leads)
-          .where(and(leadFilterSql(session, { projectId: p, source }))),
+          .where(and(leadFilterSql({ projectId: p, source }))),
       );
     expect(await found('snapchat')).toHaveLength(2);
     expect(await found('website')).toHaveLength(1);

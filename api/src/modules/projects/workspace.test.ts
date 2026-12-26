@@ -326,19 +326,38 @@ describe('create client (POST /projects)', () => {
     expect(res.statusCode).toBe(409);
   });
 
-  it('an email that already has an account is 409 and leaves nothing behind', async () => {
+  it('the email of a manager or a disabled client user is 409 and leaves nothing behind', async () => {
+    const manager = await seedUser({ role: 'manager' });
+    const disabled = await seedUser({ role: 'client', status: 'disabled', projectId: lumiere });
     const before = Number((await db.query('select count(*) n from projects')).rows[0].n);
-    const res = await call(
-      'POST',
-      '/projects',
-      superToken,
-      body('Rollback Clinic', 'lina.haddad@sharkx.ae'),
-    );
-    expect(res.statusCode).toBe(409);
+    const sent = mail.sent.length;
+    for (const { email } of [manager, disabled]) {
+      const res = await call('POST', '/projects', superToken, body('Rollback Clinic', email));
+      expect(res.statusCode).toBe(409);
+    }
+    expect(mail.sent.length).toBe(sent);
     expect(Number((await db.query('select count(*) n from projects')).rows[0].n)).toBe(before);
     expect(
       (await db.query("select count(*) n from projects where name = 'Rollback Clinic'")).rows[0].n,
     ).toBe('0');
+  });
+
+  it('an active client user of another project joins the new one with their own account (R17)', async () => {
+    const c = await seedUser({ role: 'client', projectId: lumiere });
+    const res = await call('POST', '/projects', superToken, body('Second Clinic', c.email));
+    expect(res.statusCode).toBe(200);
+    expect(res.json().firstUserStatus).toBe('active');
+    const { rows } = await db.query(
+      'select m.project_id, u.status from project_members m join users u on u.id = m.user_id where u.email = $1 order by m.created_at',
+      [c.email],
+    );
+    expect(rows).toEqual([
+      { project_id: lumiere, status: 'active' },
+      { project_id: res.json().projectId, status: 'active' },
+    ]);
+    expect(mail.sent.filter((m) => m.to === c.email).map((m) => m.template)).toEqual([
+      'project_access',
+    ]);
   });
 
   it('a manager cannot create a client; bad input is 422', async () => {

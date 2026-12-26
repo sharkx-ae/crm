@@ -24,7 +24,7 @@ test('staff: list, tab, chip, search, thread, load earlier, mark MQL, banners', 
   const main = page.locator('#main');
   await expect(page.getByRole('tab', { name: /Unread/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Ada Lovelace/i })).toBeVisible();
-  await expect(main.getByText(/Importing chat history for Sales/)).toBeVisible();
+  await expect(main.getByRole('progressbar', { name: /Importing chats from Sales/ })).toBeVisible();
   await expect(main.getByRole('link', { name: /Fix connection/i })).toBeVisible();
 
   // Tab Unread keeps unread rows; All shows everyone.
@@ -35,12 +35,16 @@ test('staff: list, tab, chip, search, thread, load earlier, mark MQL, banners', 
   await page.getByRole('tab', { name: /^All/ }).click();
   await expect(page).not.toHaveURL(/tab=/);
 
-  // Number chip filters.
-  await page.getByRole('button', { name: /Sales/i }).click();
+  // The number menu beside the search filters the list. Each number's health is in words.
+  await page.getByRole('button', { name: 'WhatsApp number: All numbers' }).click();
+  await expect(page.getByRole('menuitemradio', { name: /Main/ })).toContainText('Connected');
+  await page.getByRole('menuitemradio', { name: /Sales/ }).click();
   await expect(page).toHaveURL(new RegExp(`n=${waSales}`));
   await expect(page.getByRole('button', { name: /Media chat/i })).toBeVisible();
   await expect(page.getByRole('button', { name: /Ada Lovelace/i })).toHaveCount(0);
-  await page.getByRole('button', { name: /All numbers/i }).click();
+  await page.getByRole('button', { name: 'WhatsApp number: Sales' }).click();
+  await page.getByRole('menuitemradio', { name: /All numbers/ }).click();
+  await expect(page).not.toHaveURL(/n=/);
 
   // Search: q never lands in the page URL.
   await page.getByRole('searchbox').fill('Ada');
@@ -54,7 +58,7 @@ test('staff: list, tab, chip, search, thread, load earlier, mark MQL, banners', 
   await expect(page).toHaveURL(new RegExp(`c=${convAda}`));
   const thread = page.getByRole('region', { name: /Conversation with Ada Lovelace/i });
   await expect(thread.getByText('Looking for a consult')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/Read only\. Reply in the WhatsApp Business app/)).toBeVisible();
+  await expect(page.getByText(/More than 24 hours since their last message/)).toBeVisible();
 
   // Load earlier: the top sentinel loads the older page when visible; the button uses the same path.
   await expect(thread.getByText('Welcome to SharkX')).toBeVisible({ timeout: 15_000 });

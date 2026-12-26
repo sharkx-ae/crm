@@ -58,6 +58,7 @@ const projects: ProjectDetail[] = [
     timezone: 'Asia/Dubai',
     businessHours: weekdays,
     website: null,
+    businessType: 'b2c' as const,
     hasFavicon: false,
     faviconAt: null,
   },
@@ -70,6 +71,7 @@ const projects: ProjectDetail[] = [
     timezone: 'Asia/Dubai',
     businessHours: weekdays,
     website: null,
+    businessType: 'b2c' as const,
     hasFavicon: false,
     faviconAt: null,
   },
@@ -125,6 +127,9 @@ const leads: FixtureLead[] = Array.from({ length: LEAD_COUNT }, (_, i) => {
     answers: {},
     ownerId: owned ? RAMI : null,
     ownerName: owned ? 'Rami Haddad' : null,
+    services: null,
+    product: null,
+    appointmentAt: null,
   };
   return lead;
 });
@@ -147,6 +152,9 @@ leads.push({
   answers: {},
   ownerId: null,
   ownerName: null,
+  services: null,
+  product: null,
+  appointmentAt: null,
 });
 
 const named = (id: string): FixtureLead => {

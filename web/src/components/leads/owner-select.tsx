@@ -10,8 +10,8 @@ import { useLeadPatch } from './lead-overlay.tsx';
 import { usePauseRefresh } from './refresh-pause.tsx';
 
 /**
- * The owner of a lead (staff, mockup "Owner and stage"): Unassigned and the active managers. Assigning is one call
- * and one audit row; a manager who has since been disabled still shows as the current owner until it is changed.
+ * The owner of a lead (mockup "Owner and stage"): Unassigned and the client's active users (R16). Assigning is one call
+ * and one audit row; an owner who can no longer be chosen (disabled, or a manager from before R16) still shows as the current owner until it is changed.
  */
 export function OwnerSelect({
   leadId,

@@ -111,9 +111,10 @@ describe('a manager with no tie to any client', () => {
     const leadId = await one('select id from leads where project_id = $1 and not is_test limit 1', [
       pearl,
     ]);
+    const owner = await seedUser({ role: 'client', projectId: pearl });
     const assigned = await call('POST', `/leads/${leadId}/assign`, {
       projectId: pearl,
-      ownerId: manager.id,
+      ownerId: owner.id,
     });
     expect(assigned.statusCode).toBe(200);
     const marked = await call('POST', `/leads/${leadId}/status`, { projectId: pearl, to: 'mql' });

@@ -83,6 +83,9 @@
       "email": "Email",
       "source": "Source",
       "campaign": "Campaign",
+      "services": "Services",
+      "product": "Product",
+      "appointment": "Appointment",
       "whatsapp": "WhatsApp"
     },
     "whatsapp": {
@@ -123,7 +126,10 @@
       "name": "name",
       "phone": "phone",
       "email": "email",
-      "campaign": "campaign"
+      "campaign": "campaign",
+      "services": "services",
+      "product": "product",
+      "appointment": "appointment"
     }
   },
   "export": {
@@ -164,6 +170,10 @@
     "phone": "Phone",
     "email": "Email",
     "campaign": "Campaign",
+    "services": "Services",
+    "product": "Product",
+    "appointment": "Appointment time",
+    "appointmentHint": "In the client's time zone ({zone}).",
     "save": "Save",
     "saving": "Saving",
     "cancel": "Cancel",
@@ -172,7 +182,8 @@
       "phone_invalid": "Enter a valid phone number. Add the country code if it is not a local number.",
       "email_invalid": "Enter a valid email address.",
       "phone_taken": "Another contact already has this number.",
-      "contact_needs_key": "Keep a phone number or an email so this contact can be reached."
+      "contact_needs_key": "Keep a phone number or an email so this contact can be reached.",
+      "appointment_invalid": "Pick both a date and a time."
     },
     "discard": {
       "title": "Discard changes?",

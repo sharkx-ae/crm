@@ -103,5 +103,13 @@ const SOURCES = {
   whatsapp: 1,
   csv: 1,
 } as const;
-const EDITED = { name: 1, phone: 1, email: 1, campaign: 1 } as const;
+const EDITED = {
+  name: 1,
+  phone: 1,
+  email: 1,
+  campaign: 1,
+  services: 1,
+  product: 1,
+  appointment: 1,
+} as const;
 const STATUSES = { new: 1, mql: 1, sql: 1, not_qualified: 1 } as const;

@@ -61,6 +61,15 @@ Extend `web/src/components/pipeline/board.test.tsx`: **Move to** moves a card; e
 
 None. Nothing in `api/src/contracts` changes, so there is nothing to tell Alex.
 
+## Revision 2026-12-25 (owner approved the mockup)
+
+Replaces parts of points 4, 6 and "API or contract changes" above.
+
+- **Card** (order changed the same day, asked for by the admin): the name on top, the source mark with the platform's name and the age below it, then campaign, tinted status pill, owner. No grip: the whole card drags; a finger holds the card for 250 ms first.
+- **Delete on every card** (`lead.delete`, staff): the Leads page's own confirmation and action, so the lead leaves the board and the Leads page. **Open lead** moves into the card's menu, above **Move to**.
+- **Source filter:** each source shows its platform mark, one source at a time as before. Reports shares the filter, so it gets the marks too.
+- **Contract:** `boardCard` gains `source` (the lead's effective source, as on the Leads page) and `createdAt`. Tell Alex before pushing.
+
 ## Out of scope
 
 New stage logic (R12 covers the editor's look only), bulk move, a card detail drawer, WhatsApp send, new fields on the card, a list view.

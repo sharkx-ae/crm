@@ -14,15 +14,15 @@ import { findOrCreateContact, normaliseEmail } from '../contacts/index.ts';
 import { notifyTx } from '../notifications/index.ts';
 import { pipelineStages } from '../pipeline/schema.ts';
 import { projects } from '../projects/schema.ts';
-import { nextManager } from './assign.ts';
 import { applyMapping } from './mapping.ts';
+import { defaultOwner } from './owners.ts';
 import { normalisePhone } from './phone.ts';
 import { deletedLeadKeys, leadEvents, leadForms, leads, notes } from './schema.ts';
 
 // ingestLead (CONTRACTS §4, F4a S1): every source's payload becomes one deduplicated, mapped, assigned lead.
 // One transaction writes the contact, the lead (or the merge event), lead_events, audit_log and change_feed.
-// The client's row is locked first, so one client's ingests run one at a time: no duplicate contacts, a fair
-// round-robin, and an idempotent replay even when the same webhook arrives twice at once.
+// The client's row is locked first, so one client's ingests run one at a time: no duplicate contacts
+// and an idempotent replay even when the same webhook arrives twice at once.
 
 export type IngestOutcome = IngestLeadResult & {
   /** Call AFTER the transaction commits: sends the new-lead notifications (a rollback never notifies). */
@@ -208,8 +208,8 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
     };
   }
 
-  // 5. New lead: first pipeline stage. Round-robin unless it is a test lead, the client turned it off,
-  // or automation is off for the product (F12 hidden).
+  // 5. New lead: first pipeline stage. It belongs to the client's only active user; with several (or none) it starts
+  // unassigned (R16). Never a test lead. The Automation switch counts only while its screen is on (F12 hidden).
   const [stage] = await tx
     .select({ id: pipelineStages.id })
     .from(pipelineStages)
@@ -217,9 +217,9 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
     .orderBy(asc(pipelineStages.position))
     .limit(1);
   const ownerId =
-    input.isTest || !project.roundRobin || !automationEnabled()
+    input.isTest || (automationEnabled() && !project.roundRobin)
       ? null
-      : await nextManager(tx, projectId);
+      : await defaultOwner(tx, projectId);
   const receivedAt = new Date(input.receivedAt);
 
   const [lead] = await tx
@@ -256,7 +256,7 @@ export async function ingestLeadTx(tx: Tx, raw: IngestLeadInput): Promise<Ingest
             projectId,
             leadId: lead.id,
             kind: 'assigned',
-            data: { ownerId, via: 'round_robin' },
+            data: { ownerId, via: 'only_user' },
             actorKind: 'system' as const,
             at: receivedAt,
           },

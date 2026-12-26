@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { email, leadStatus } from '../../contracts/common.ts';
 import type { ContactProfile } from '../../contracts/contacts.ts';
 import { AppError } from '../../lib/errors/index.ts';
@@ -15,10 +15,13 @@ import {
 } from '../leads/projection.ts';
 import { leadEvents, leads, notes } from '../leads/schema.ts';
 import { waConversations, waMessages, waNumbers } from '../whatsapp/schema.ts';
+import { companyDomain } from './company.ts';
+import { isB2b } from './list.ts';
 import { contacts } from './schema.ts';
 
 // GET /contacts/:id (F4b S9). Staff only. Leads are the contact's non-test leads, newest first. A contact that
-// only has test leads is not found, the same as the list hiding it.
+// only has test leads is not found, the same as the list hiding it. For a B2B client the profile is the company's (R16):
+// the leads, chats, notes and marks of everyone who shares the contact's email domain, with the people listed.
 
 function safeEmail(raw: string | null): string | null {
   const parsed = raw === null ? null : email.safeParse(raw);
@@ -39,17 +42,22 @@ export async function getContactProfile(
       .where(and(eq(contacts.id, id), eq(contacts.projectId, projectId)));
     if (!contact) throw new AppError('NOT_FOUND');
 
+    const people = await companyPeople(tx, projectId, id);
+    const ids = people ? people.rows.map((p) => p.id) : [id];
+
     const records = await tx
-      .select(leadRowColumns)
+      .select({ ...leadRowColumns, contactId: leads.contactId })
       .from(leads)
       .innerJoin(contacts, leadContactJoin)
       .leftJoin(users, leadOwnerJoin)
-      .where(and(eq(leads.contactId, id), eq(leads.projectId, projectId), eq(leads.isTest, false)))
+      .where(
+        and(inArray(leads.contactId, ids), eq(leads.projectId, projectId), eq(leads.isTest, false)),
+      )
       .orderBy(desc(leads.createdAt), desc(leads.id))
       .limit(200);
     if (records.length === 0) throw new AppError('NOT_FOUND');
 
-    const shown = records.map(toStaffLead);
+    const shown = records.map((r) => ({ ...toStaffLead(r), contactId: r.contactId }));
     return {
       contact: {
         id: contact.id,
@@ -59,16 +67,53 @@ export async function getContactProfile(
         email: safeEmail(contact.email),
         createdAt: contact.createdAt.toISOString(),
       },
+      company: people
+        ? {
+            domain: people.domain,
+            people: people.rows.map((p) => ({
+              id: p.id,
+              name: p.name,
+              phoneDisplay: phoneDisplay(p.phoneE164),
+              email: safeEmail(p.email),
+              leadCount: p.leadCount,
+            })),
+          }
+        : null,
       leads: shown,
-      chats: await chatsOf(tx, projectId, id),
-      notes: await notesOf(tx, projectId, id),
-      statusChanges: await marksOf(tx, projectId, id),
+      chats: await chatsOf(tx, projectId, ids),
+      notes: await notesOf(tx, projectId, ids),
+      statusChanges: await marksOf(tx, projectId, ids),
     };
   });
 }
 
-/** One row per WhatsApp number this person has written on, with how many messages that chat holds. */
-async function chatsOf(tx: Tx, projectId: string, contactId: string) {
+/** Everyone of this contact's company who has a real lead, newest first; null when it has no company or is alone in it. */
+async function companyPeople(tx: Tx, projectId: string, contactId: string) {
+  if (!(await isB2b(tx, projectId))) return null;
+  const domain = companyDomain(true);
+  const [own] = await tx.select({ domain }).from(contacts).where(eq(contacts.id, contactId));
+  if (!own?.domain) return null;
+  const rows = await tx
+    .select({
+      id: contacts.id,
+      name: contacts.name,
+      phoneE164: contacts.phoneE164,
+      email: contacts.email,
+      leadCount: sql<number>`count(${leads.id})::int`,
+    })
+    .from(contacts)
+    .innerJoin(leads, and(eq(leads.contactId, contacts.id), eq(leads.isTest, false)))
+    .where(and(eq(contacts.projectId, projectId), sql`${domain} = ${own.domain}`))
+    .groupBy(contacts.id)
+    .orderBy(desc(sql`max(${leads.createdAt})`), desc(contacts.id))
+    .limit(500);
+  return rows.length > 1 && rows.some((r) => r.id === contactId)
+    ? { domain: own.domain, rows }
+    : null;
+}
+
+/** One row per WhatsApp number these people have written on, with how many messages that chat holds. */
+async function chatsOf(tx: Tx, projectId: string, contactIds: string[]) {
   const rows = await tx
     .select({
       numberLabel: waNumbers.label,
@@ -78,7 +123,9 @@ async function chatsOf(tx: Tx, projectId: string, contactId: string) {
     .from(waConversations)
     .innerJoin(waNumbers, eq(waNumbers.id, waConversations.numberId))
     .leftJoin(waMessages, eq(waMessages.conversationId, waConversations.id))
-    .where(and(eq(waConversations.contactId, contactId), eq(waConversations.projectId, projectId)))
+    .where(
+      and(inArray(waConversations.contactId, contactIds), eq(waConversations.projectId, projectId)),
+    )
     .groupBy(waNumbers.id, waNumbers.label, waNumbers.phoneE164)
     .orderBy(asc(waNumbers.label), asc(waNumbers.id))
     .limit(100);
@@ -89,7 +136,7 @@ async function chatsOf(tx: Tx, projectId: string, contactId: string) {
   }));
 }
 
-async function notesOf(tx: Tx, projectId: string, contactId: string) {
+async function notesOf(tx: Tx, projectId: string, contactIds: string[]) {
   const rows = await tx
     .select({
       id: notes.id,
@@ -102,7 +149,11 @@ async function notesOf(tx: Tx, projectId: string, contactId: string) {
     .innerJoin(leads, eq(leads.id, notes.leadId))
     .leftJoin(users, eq(users.id, notes.authorId))
     .where(
-      and(eq(leads.contactId, contactId), eq(leads.projectId, projectId), eq(leads.isTest, false)),
+      and(
+        inArray(leads.contactId, contactIds),
+        eq(leads.projectId, projectId),
+        eq(leads.isTest, false),
+      ),
     )
     .orderBy(desc(notes.createdAt), desc(notes.id))
     .limit(500);
@@ -110,7 +161,7 @@ async function notesOf(tx: Tx, projectId: string, contactId: string) {
 }
 
 /** Marks from lead_events. `byName` is the actor; a reason is only stored for Not qualified. */
-async function marksOf(tx: Tx, projectId: string, contactId: string) {
+async function marksOf(tx: Tx, projectId: string, contactIds: string[]) {
   const rows = await tx
     .select({
       leadId: leadEvents.leadId,
@@ -124,7 +175,7 @@ async function marksOf(tx: Tx, projectId: string, contactId: string) {
     .where(
       and(
         eq(leadEvents.kind, 'status_changed'),
-        eq(leads.contactId, contactId),
+        inArray(leads.contactId, contactIds),
         eq(leads.projectId, projectId),
         eq(leads.isTest, false),
       ),

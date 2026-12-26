@@ -1,7 +1,7 @@
 // GENERATED from api/src/contracts by scripts/sync-contracts.mjs. Do not edit; change the source and re-run the script.
 import { z } from 'zod';
 import { iso, leadStatus, source } from './common.ts';
-import { clientLeadRow } from './leads.ts';
+import { waitingLeadRow } from './leads.ts';
 
 // F13a S1 (web plan §4.5). Buckets and "new today" are in the project's time zone; test leads are excluded.
 const count = z.number().int().nonnegative();
@@ -53,7 +53,7 @@ export const overviewResponse = z.discriminatedUnion('view', [
     view: z.literal('client'),
     kpis: z.object({ ...baseKpis, waiting: count }),
     ...series,
-    waiting: z.array(clientLeadRow),
+    waiting: z.array(waitingLeadRow),
   }),
 ]);
 

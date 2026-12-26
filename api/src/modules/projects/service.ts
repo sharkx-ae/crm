@@ -26,6 +26,7 @@ export const detailColumns = {
   ...optionColumns,
   businessHours: projects.businessHours,
   website: projects.website,
+  businessType: projects.businessType,
 };
 
 type OptionRow = {
@@ -47,10 +48,16 @@ export const toOption = (r: OptionRow): ProjectOption => ({
 type DetailRow = OptionRow & {
   businessHours: typeof projects.$inferSelect.businessHours;
   website: string | null;
+  businessType: ProjectDetail['businessType'];
 };
 export function toDetail(row: DetailRow): ProjectDetail {
-  const { businessHours, website, ...option } = row;
-  return { ...toOption(option), businessHours: toDailyHours(businessHours), website };
+  const { businessHours, website, businessType, ...option } = row;
+  return {
+    ...toOption(option),
+    businessHours: toDailyHours(businessHours),
+    website,
+    businessType,
+  };
 }
 
 /** Project switcher rows: staff see every client, a client user only its own (RLS, and filtered here as well). */

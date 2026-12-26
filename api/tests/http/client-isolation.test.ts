@@ -259,14 +259,14 @@ describe('F4b leads routes: a client user of A', () => {
   it('lists and opens its own leads, client-safe', async () => {
     const list = await call('GET', `/leads?projectId=${lumiere}`, lina.token);
     expect(list.statusCode).toBe(200);
-    expectClientSafe(list.body);
+    expectClientSafe(list.body, { leadWork: true });
     const one = await call(
       'GET',
       `/leads/${await leadOf(lumiere)}?projectId=${lumiere}`,
       lina.token,
     );
     expect(one.statusCode).toBe(200);
-    expectClientSafe(one.body);
+    expectClientSafe(one.body, { leadWork: true });
   });
 
   it("gets 404 for B's list, and for B's lead under B's id or A's", async () => {

@@ -27,7 +27,7 @@ const MATRIX: Record<RouteKey, Expect> = {
   connections: { superAdmin: true, manager: true, clientOwn: false },
   contacts: { superAdmin: true, manager: true, clientOwn: false },
   pipeline: { superAdmin: true, manager: true, clientOwn: false },
-  tasks: { superAdmin: true, manager: true, clientOwn: false },
+  tasks: { superAdmin: true, manager: true, clientOwn: true },
   settings: { superAdmin: true, manager: true, clientOwn: false },
 };
 const isProject = (key: RouteKey) => !['clients', 'team', 'audit', 'connections'].includes(key);
@@ -44,7 +44,7 @@ describe('canViewRoute', () => {
     expect(canViewRoute(who('manager'), key, p), 'manager').toBe(e.manager);
     expect(canViewRoute(who('client'), key, p), 'client, own').toBe(e.clientOwn);
     if (isProject(key)) {
-      // A foreign project: staff unchanged, a client user always not-found (even on its own five areas).
+      // A foreign project: staff unchanged, a client user always not-found (even on its own six areas).
       expect(canViewRoute(who('super_admin'), key, B), 'super admin, B').toBe(e.superAdmin);
       expect(canViewRoute(who('manager'), key, B), 'manager, B').toBe(e.manager);
       expect(canViewRoute(who('client'), key, B), 'client, foreign').toBe(false);
@@ -129,17 +129,19 @@ describe('nav config', () => {
       'overview',
       'leads',
       'inbox',
+      'tasks',
       'reports',
       'integrations',
     ]);
   });
 
-  it('the client nav is its five areas with the client wording', () => {
+  it('the client nav is its six areas with the client wording', () => {
     const items = NAV.client.project.flatMap((g) => g.items);
     expect(items.map((i) => i.key)).toEqual([
       'overview',
       'leads',
       'inbox',
+      'tasks',
       'reports',
       'integrations',
     ]);

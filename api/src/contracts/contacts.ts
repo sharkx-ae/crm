@@ -26,6 +26,8 @@ export const contactRow = z.object({
   leadCount: z.number().int().nonnegative(),
   latestStatus: leadStatus.nullable(),
   lastActivityAt: iso.nullable(),
+  /** R16, B2B clients: this row is a company, the people who share an email domain. null for one person. */
+  company: z.object({ domain: z.string(), people: z.number().int().min(2) }).nullable(),
 });
 export const deleteContactRequest = projectScope;
 export const contactsPage = z.object({
@@ -34,10 +36,28 @@ export const contactsPage = z.object({
 });
 
 export const contactProfile = z.object({
-  contact: contactRow.omit({ leadCount: true, latestStatus: true, lastActivityAt: true }).extend({
-    createdAt: iso,
-  }),
-  leads: z.array(staffLeadRow),
+  contact: contactRow
+    .omit({ leadCount: true, latestStatus: true, lastActivityAt: true, company: true })
+    .extend({
+      createdAt: iso,
+    }),
+  /** R16: set when the contact belongs to a company; everything below is then the whole company's. */
+  company: z
+    .object({
+      domain: z.string(),
+      people: z.array(
+        z.object({
+          id: z.uuid(),
+          name: z.string().nullable(),
+          phoneDisplay: z.string().nullable(),
+          email: email.nullable(),
+          leadCount: z.number().int().nonnegative(),
+        }),
+      ),
+    })
+    .nullable(),
+  /** `contactId` says whose lead it is, so a company's profile can show each person with their own leads (R18). */
+  leads: z.array(staffLeadRow.extend({ contactId: z.uuid() })),
   chats: z.array(
     z.object({
       numberLabel: z.string().nullable(),

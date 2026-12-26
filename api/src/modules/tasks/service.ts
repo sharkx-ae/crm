@@ -1,6 +1,5 @@
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import type {
-  AssigneeChoice,
   CreateTaskRequest,
   Task,
   TasksQuery,
@@ -9,13 +8,13 @@ import type {
 } from '../../contracts/tasks.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
-import { emitChange, type Tx, withTenant } from '../../lib/tenant/index.ts';
+import { emitChange, type Tx } from '../../lib/tenant/index.ts';
 import { audit } from '../audit/index.ts';
 import { actorOf } from '../auth/actor.ts';
 import { users } from '../auth/schema.ts';
 import { nextOpening } from '../automation/hours.ts';
 import { contacts } from '../contacts/schema.ts';
-import { assertCan, peekNextManager } from '../leads/index.ts';
+import { assertCan, defaultOwner, projectOwners, withProject } from '../leads/index.ts';
 import { leads } from '../leads/schema.ts';
 import { toDailyHours } from '../projects/hours.ts';
 import { projects } from '../projects/schema.ts';
@@ -23,21 +22,12 @@ import { cancelReminders, scheduleReminder } from './reminder.ts';
 import { tasks } from './schema.ts';
 import { localToUtc, utcToLocal } from './time.ts';
 
-// Tasks (F8b). SHARKX staff only (`task.manage`; the table has client_access none). Staff see every client, so "the
-// client's team" is every active manager plus the super admin. An assignee who is disabled (or no longer staff) is
-// shown as unassigned; the row keeps the id so a re-enabled manager gets it back.
+// Tasks (F8b, R16). Staff and the client's own users (`task.manage`). The table keeps client_access none: a client user
+// reaches it only through `withProject`. A task is given to one of the client's active users; one a manager already had
+// stays theirs until it is changed. A disabled assignee is shown as unassigned; the row keeps the id so a re-enabled
+// user gets it back.
 
 const LIST_CAP = 500;
-const STAFF_ROLES = ['manager', 'super_admin'] as const;
-
-/** Active managers and the super admin: who a task can be given to. */
-export async function assigneeChoices(tx: Tx): Promise<AssigneeChoice[]> {
-  return tx
-    .select({ id: users.id, name: users.name })
-    .from(users)
-    .where(and(inArray(users.role, [...STAFF_ROLES]), eq(users.status, 'active')))
-    .orderBy(asc(users.name), asc(users.id));
-}
 
 async function timezoneOf(tx: Tx, projectId: string): Promise<string> {
   const [row] = await tx
@@ -59,7 +49,6 @@ const columns = {
   assigneeId: tasks.assigneeId,
   assigneeName: users.name,
   assigneeStatus: users.status,
-  assigneeRole: users.role,
   createdAt: tasks.createdAt,
 };
 
@@ -74,15 +63,11 @@ type TaskRecord = {
   assigneeId: string | null;
   assigneeName: string | null;
   assigneeStatus: string | null;
-  assigneeRole: string | null;
   createdAt: Date;
 };
 
 function toTask(r: TaskRecord, timezone: string, now: Date): Task {
-  const hasAccess =
-    r.assigneeId !== null &&
-    r.assigneeStatus === 'active' &&
-    (STAFF_ROLES as readonly string[]).includes(r.assigneeRole ?? '');
+  const hasAccess = r.assigneeId !== null && r.assigneeStatus === 'active';
   return {
     id: r.id,
     projectId: r.projectId,
@@ -111,7 +96,7 @@ function base(tx: Tx) {
 /** A task of a test lead is never shown (test leads are hidden everywhere). */
 const notTest = sql`coalesce(${leads.isTest}, false) = false`;
 
-/** One lead's tasks: open first, newest created first (a task just added is on top). Used by the lead drawer (staff). */
+/** One lead's tasks: open first, newest created first (a task just added is on top). Used by the lead drawer. */
 export async function leadTasks(
   tx: Tx,
   projectId: string,
@@ -132,7 +117,7 @@ export async function listTasks(
   now: Date = new Date(),
 ): Promise<TasksResponse> {
   assertCan(session, 'task.manage', q.projectId);
-  return withTenant(session, async (tx) => {
+  return withProject(session, q.projectId, async (tx) => {
     const timezone = await timezoneOf(tx, q.projectId);
     const status =
       q.status === 'open'
@@ -158,14 +143,14 @@ export async function listTasks(
       .limit(LIST_CAP);
     return {
       tasks: rows.map((r) => toTask(r, timezone, now)),
-      assignees: await assigneeChoices(tx),
+      assignees: await projectOwners(tx, q.projectId),
       timezone,
     };
   });
 }
 
-async function requireAssignee(tx: Tx, id: string): Promise<void> {
-  const ok = (await assigneeChoices(tx)).some((a) => a.id === id);
+async function requireAssignee(tx: Tx, projectId: string, id: string): Promise<void> {
+  const ok = (await projectOwners(tx, projectId)).some((a) => a.id === id);
   if (!ok) throw new AppError('VALIDATION', { details: { reason: 'assignee' } });
 }
 
@@ -182,7 +167,7 @@ export async function createTask(
   input: CreateTaskRequest,
 ): Promise<Task> {
   assertCan(session, 'task.manage', projectId);
-  const created = await withTenant(session, async (tx) => {
+  const created = await withProject(session, projectId, async (tx) => {
     const timezone = await timezoneOf(tx, projectId);
     if (input.leadId) {
       const [lead] = await tx
@@ -193,14 +178,17 @@ export async function createTask(
         );
       if (!lead) throw new AppError('NOT_FOUND');
     }
-    await requireAssignee(tx, input.assigneeId);
+    // Not said: the client's only user, as for a new lead (R16). null: nobody, on purpose.
+    const assigneeId =
+      input.assigneeId === undefined ? await defaultOwner(tx, projectId) : input.assigneeId;
+    if (input.assigneeId) await requireAssignee(tx, projectId, input.assigneeId);
     const dueAt = localToUtc(input.due, timezone);
     const [row] = await tx
       .insert(tasks)
       .values({
         projectId,
         leadId: input.leadId ?? null,
-        assigneeId: input.assigneeId,
+        assigneeId,
         title: input.title,
         dueAt,
       })
@@ -218,12 +206,12 @@ export async function createTask(
     return { id: row.id, dueAt };
   });
   await scheduleReminder(projectId, created.id, created.dueAt);
-  return withTenant(session, (tx) => load(tx, projectId, created.id));
+  return withProject(session, projectId, (tx) => load(tx, projectId, created.id));
 }
 
 /**
- * Rule action "create task". Assignee is the active owner, otherwise the next active manager
- * without moving the round-robin cursor. Due is the next open instant. System actor.
+ * Rule action "create task". Assignee is the lead's owner when that is one of the client's active
+ * users, otherwise the client's only active user, otherwise nobody (R16). Due is the next open instant. System actor.
  * The caller schedules the reminder after this transaction commits. Does not call the rules engine.
  */
 export async function createTaskTx(
@@ -242,18 +230,9 @@ export async function createTaskTx(
     );
   if (!lead) return null;
 
-  const owner = lead.ownerId
-    ? (
-        await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(
-            and(eq(users.id, lead.ownerId), eq(users.role, 'manager'), eq(users.status, 'active')),
-          )
-      )[0]
-    : undefined;
-  const assigneeId = owner?.id ?? (await peekNextManager(tx, input.projectId));
-  if (!assigneeId) return null;
+  const owners = await projectOwners(tx, input.projectId);
+  const only = owners.length === 1 ? owners[0]?.id : undefined;
+  const assigneeId = owners.find((o) => o.id === lead.ownerId)?.id ?? only ?? null;
 
   const [project] = await tx
     .select({ timezone: projects.timezone, businessHours: projects.businessHours })
@@ -292,10 +271,10 @@ export async function updateTask(
   input: UpdateTaskRequest,
 ): Promise<Task> {
   assertCan(session, 'task.manage', projectId);
-  const moved = await withTenant(session, async (tx) => {
+  const moved = await withProject(session, projectId, async (tx) => {
     const timezone = await timezoneOf(tx, projectId);
     const [current] = await tx
-      .select({ doneAt: tasks.doneAt, dueAt: tasks.dueAt })
+      .select({ doneAt: tasks.doneAt, dueAt: tasks.dueAt, assigneeId: tasks.assigneeId })
       .from(tasks)
       .where(and(eq(tasks.id, id), eq(tasks.projectId, projectId)))
       .for('update');
@@ -305,7 +284,10 @@ export async function updateTask(
     const patch: Partial<typeof tasks.$inferInsert> = {};
     if (input.title !== undefined) patch.title = input.title;
     if (input.assigneeId !== undefined) {
-      await requireAssignee(tx, input.assigneeId);
+      // Keeping the person it already has is always fine, even one who could not be chosen now.
+      if (input.assigneeId && input.assigneeId !== current.assigneeId) {
+        await requireAssignee(tx, projectId, input.assigneeId);
+      }
       patch.assigneeId = input.assigneeId;
     }
     const dueAt = input.due ? localToUtc(input.due, timezone) : null;
@@ -326,7 +308,7 @@ export async function updateTask(
     await cancelReminders(id);
     await scheduleReminder(projectId, id, moved);
   }
-  return withTenant(session, (tx) => load(tx, projectId, id));
+  return withProject(session, projectId, (tx) => load(tx, projectId, id));
 }
 
 /** Marks a task done. Done twice is a no-op that still leaves one audit row (`changed: false`). */
@@ -336,7 +318,7 @@ export async function completeTask(
   id: string,
 ): Promise<Task> {
   assertCan(session, 'task.manage', projectId);
-  const changed = await withTenant(session, async (tx) => {
+  const changed = await withProject(session, projectId, async (tx) => {
     const [current] = await tx
       .select({ doneAt: tasks.doneAt })
       .from(tasks)
@@ -359,7 +341,7 @@ export async function completeTask(
     return changed;
   });
   if (changed) await cancelReminders(id);
-  return withTenant(session, (tx) => load(tx, projectId, id));
+  return withProject(session, projectId, (tx) => load(tx, projectId, id));
 }
 
 /**

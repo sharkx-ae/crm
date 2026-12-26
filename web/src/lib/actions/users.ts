@@ -33,7 +33,25 @@ export const setUserStatus = defineAction(
   async ({ input }) =>
     apiCall(userSummary, `/users/${input.userId}/status`, {
       method: 'POST',
-      body: { status: input.status },
+      body: { status: input.status, projectId: input.projectId },
+    }),
+);
+
+// A fresh 72-hour link for someone who has not accepted yet. The api decides who may resend whom, as for setUserStatus.
+export const resendInvite = defineAction(
+  { input: z.object({ userId: z.uuid() }), action: 'clientuser.manage' },
+  async ({ input }) => apiCall(userSummary, `/users/${input.userId}/invite`, { method: 'POST' }),
+);
+
+// Staff: one client user is deleted for good (signed out, open invite link stopped). The project and its data stay.
+export const deleteClientUser = defineAction(
+  {
+    input: z.object({ projectId: z.uuid(), userId: z.uuid() }),
+    action: (i) => ({ action: 'clientuser.manage', projectId: i.projectId }),
+  },
+  async ({ input }) =>
+    apiCall(okResponse, `/projects/${input.projectId}/client-users/${input.userId}`, {
+      method: 'DELETE',
     }),
 );
 

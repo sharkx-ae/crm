@@ -15,7 +15,7 @@ import { ChatList } from './chat-list.tsx';
 import { ChatSearch } from './chat-search.tsx';
 import { InboxBanners } from './inbox-banners.tsx';
 import { InboxTabs } from './inbox-tabs.tsx';
-import { NumberChips } from './number-chips.tsx';
+import { NumberMenu } from './number-menu.tsx';
 import { SyncBar } from './sync-bar.tsx';
 
 vi.mock('../../lib/i18n/navigation.ts', () => ({
@@ -166,22 +166,82 @@ describe('ChatList (R9)', () => {
   });
 });
 
-describe('NumberChips', () => {
-  it('renders All plus each number with unread and health', () => {
-    wrap(<NumberChips numbers={summary.numbers} selectedId={null} onSelect={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /All numbers/i }).getAttribute('aria-pressed')).toBe(
-      'true',
+describe('NumberMenu', () => {
+  const [main, sales] = summary.numbers;
+  const base = { numbers: summary.numbers, selectedId: null, unreadAll: 120, onSelect: vi.fn() };
+
+  it('lists All numbers and each number, with its health in words and its unread chats', async () => {
+    const user = userEvent.setup();
+    wrap(<NumberMenu {...base} />);
+    await user.click(screen.getByRole('button', { name: 'WhatsApp number: All numbers' }));
+    const rows = await screen.findAllByRole('menuitemradio');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]?.getAttribute('aria-checked')).toBe('true');
+    expect(rows[0]?.textContent).toMatch(/2 WhatsApp numbers.*99\+ unread/);
+    expect(rows[1]?.textContent).toContain('Main');
+    expect(rows[1]?.textContent).toContain(`${main?.phoneE164} · Connected`);
+    expect(rows[1]?.textContent).toContain('2 unread');
+    expect(rows[2]?.textContent).toContain(
+      integrations.whatsapp.health[sales?.health ?? 'connected'],
     );
-    expect(screen.getByRole('button', { name: /Main/i }).textContent).toContain('2');
-    expect(screen.getByRole('button', { name: /Sales/i })).toBeTruthy();
   });
 
-  it('selects a number', async () => {
+  it('chooses a number, goes back to all, and does nothing when the same one is picked again', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
-    wrap(<NumberChips numbers={summary.numbers} selectedId={null} onSelect={onSelect} />);
-    await user.click(screen.getByRole('button', { name: /Sales/i }));
-    expect(onSelect).toHaveBeenCalledWith(summary.numbers[1]?.id);
+    const { unmount } = wrap(<NumberMenu {...base} onSelect={onSelect} />);
+    await user.click(screen.getByRole('button', { name: /WhatsApp number/ }));
+    await user.click(await screen.findByRole('menuitemradio', { name: /Sales/ }));
+    expect(onSelect).toHaveBeenCalledWith(sales?.id);
+    unmount();
+
+    onSelect.mockClear();
+    wrap(<NumberMenu {...base} selectedId={sales?.id ?? null} onSelect={onSelect} />);
+    const trigger = screen.getByRole('button', { name: 'WhatsApp number: Sales' });
+    await user.click(trigger);
+    await user.click(await screen.findByRole('menuitemradio', { name: /Sales/ }));
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.click(trigger);
+    await user.click(await screen.findByRole('menuitemradio', { name: /All numbers/ }));
+    expect(onSelect).toHaveBeenCalledWith(null);
+  });
+
+  it('works by keyboard, and names a number without a label by its phone', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const numbers = summary.numbers.map((n) => ({ ...n, label: null }));
+    wrap(<NumberMenu {...base} numbers={numbers} onSelect={onSelect} />);
+    screen.getByRole('button', { name: /WhatsApp number/ }).focus();
+    await user.keyboard('{Enter}');
+    expect(
+      await screen.findByRole('menuitemradio', { name: new RegExp(`\\${main?.phoneE164}`) }),
+    ).toBeTruthy();
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onSelect).toHaveBeenCalledWith(main?.id);
+  });
+});
+
+describe('ChatList: which number a chat is on', () => {
+  const base = {
+    chats: chatsPage.chats,
+    openId: null,
+    tab: 'all' as const,
+    filtered: false,
+    hasNumbers: true,
+    nextCursor: null,
+    loadingMore: false,
+    onOpen: vi.fn(),
+    onToggleStar: vi.fn(),
+    onLoadMore: vi.fn(),
+    onClearFilters: vi.fn(),
+  };
+  it('is said on each row while numbers are mixed, and not once one is chosen', () => {
+    const names = new Map(summary.numbers.map((n) => [n.id, `Line ${n.label}`]));
+    const { unmount } = wrap(<ChatList {...base} numberNames={names} />);
+    expect(screen.getAllByText(/^Line /)).toHaveLength(chatsPage.chats.length);
+    unmount();
+    wrap(<ChatList {...base} />);
+    expect(screen.queryByText(/^Line /)).toBeNull();
   });
 });
 

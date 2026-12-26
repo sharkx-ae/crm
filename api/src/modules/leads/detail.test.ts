@@ -86,7 +86,7 @@ async function staffDetail(id: string, key: string) {
 }
 
 describe('staff detail', () => {
-  it('carries the lead, its definitions and reasons, and the active managers', async () => {
+  it("carries the lead, its definitions and reasons, and the client's active users", async () => {
     const { id, lead } = await seeded((l) => l.status !== 'new', ['lum']);
     const d = await staffDetail(id, 'lum');
     expect(d.lead).toMatchObject({
@@ -104,8 +104,10 @@ describe('staff detail', () => {
       reasons: REASONS,
     });
     const names = d.owners.map((o) => o.name);
-    expect(names).toEqual(expect.arrayContaining(['Aisha Rahman', 'Rami Haddad', 'Sana Idrissi']));
-    expect(names).not.toContain('Yara Nassar');
+    expect(names).toContain('Dr. Lina Haddad');
+    for (const staff of ['Rami Haddad', 'Sana Idrissi', 'Yara Nassar']) {
+      if (staff !== d.lead.ownerName) expect(names).not.toContain(staff);
+    }
   });
 
   it('timeline: newest first, actor and owner names resolved', async () => {
@@ -169,12 +171,19 @@ describe('qualification without a settings row', () => {
 });
 
 describe('client detail', () => {
-  it('is the lead and the qualification, nothing else', async () => {
+  it('is the lead, the qualification, the owners and the tasks, nothing else', async () => {
     const { id } = await seeded((l) => l.status !== 'new' && l.chat.length > 0, ['lum']);
     const res = await get(id, project.lum, clientToken);
     expect(res.statusCode, res.body).toBe(200);
-    expectClientSafe(res.body);
-    expect(Object.keys(res.json()).sort()).toEqual(['lead', 'qualification', 'view']);
+    expectClientSafe(res.body, { leadWork: true });
+    expect(Object.keys(res.json()).sort()).toEqual([
+      'assignees',
+      'lead',
+      'owners',
+      'qualification',
+      'tasks',
+      'view',
+    ]);
     expect(res.json().view).toBe('client');
   });
 

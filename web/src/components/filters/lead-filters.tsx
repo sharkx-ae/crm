@@ -2,11 +2,12 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { leadStatus, source as sourceEnum } from '../../contracts/common.ts';
+import { leadStatus } from '../../contracts/common.ts';
 import { usePathname, useRouter } from '../../lib/i18n/navigation.ts';
 import { Button } from '../ui/button.tsx';
 import { Input } from '../ui/input.tsx';
 import { Select } from '../ui/select.tsx';
+import { sourceOptions } from './source-options.tsx';
 
 const KEYS = ['from', 'to', 'source', 'status'] as const;
 
@@ -68,10 +69,7 @@ export function LeadFilters({ withStatus }: { withStatus: boolean }) {
         aria-label={t('source')}
         value={get('source')}
         onValueChange={(source) => set({ source })}
-        options={[
-          { value: '', label: t('allSources') },
-          ...sourceEnum.options.map((s) => ({ value: s, label: tSource(s) })),
-        ]}
+        options={sourceOptions(t('allSources'), (s) => tSource(s))}
       />
       {withStatus ? (
         <Select

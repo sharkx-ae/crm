@@ -44,6 +44,24 @@ export function MenuItem({
   return <DropdownMenu.Item {...rest} className={cx(MENU_ITEM, className)} />;
 }
 
+/** Pick one of several: `value` is the chosen row's value, and a screen reader hears which row is checked. */
+export function MenuRadioGroup(props: ComponentPropsWithoutRef<typeof DropdownMenu.RadioGroup>) {
+  return <DropdownMenu.RadioGroup {...props} />;
+}
+
+/** One choice of a MenuRadioGroup. The chosen row is filled. */
+export function MenuRadioItem({
+  className,
+  ...rest
+}: ComponentPropsWithoutRef<typeof DropdownMenu.RadioItem>) {
+  return (
+    <DropdownMenu.RadioItem
+      {...rest}
+      className={cx(MENU_ITEM, 'data-[state=checked]:bg-role-raised', className)}
+    />
+  );
+}
+
 /** A muted group heading ("Client", "Language"). */
 export function MenuLabel({ children }: { children: ReactNode }) {
   return (

@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
-import type { ClientLeadRow, LeadSort } from '../../contracts/leads.ts';
+import type { LeadSort, WaitingLeadRow } from '../../contracts/leads.ts';
 import { Link } from '../../lib/i18n/navigation.ts';
 import { NO_SORT, type Sort, sortRows } from '../../lib/sort.ts';
 import { ClientMarkCell } from '../leads/client-mark-cell.tsx';
@@ -17,7 +17,7 @@ import { Icon } from '../ui/icons.tsx';
  * opens the lead in the Leads screen's drawer; "Review leads" opens the whole waiting tab. A mark refreshes the page,
  * so the marked lead leaves the list at once.
  */
-export function WaitingCard({ rows, projectId }: { rows: ClientLeadRow[]; projectId: string }) {
+export function WaitingCard({ rows, projectId }: { rows: WaitingLeadRow[]; projectId: string }) {
   const t = useTranslations('reports.overview');
   const locale = useLocale();
   const [sort, setSort] = useState<Sort<LeadSort>>(NO_SORT);
@@ -59,7 +59,7 @@ export function WaitingCard({ rows, projectId }: { rows: ClientLeadRow[]; projec
           rows={sorted}
           sort={sort}
           onSort={setSort}
-          staff={false}
+          showOwner={false}
           showStatus={false}
           label={t('waiting.table')}
           hrefFor={(id) => `${leadsHref}&lead=${id}`}

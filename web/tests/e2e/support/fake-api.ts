@@ -71,6 +71,7 @@ import {
   projectDetail,
   projectOptionsResponse,
   projectsHomeResponse,
+  updateProjectBusinessTypeRequest,
   updateProjectSettingsRequest,
 } from '../../../src/contracts/projects.ts';
 import {
@@ -121,7 +122,7 @@ const port = Number(process.argv[2] ?? 4200);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type User = (typeof FIXTURE.users)[number];
-// Signed in for the tour specs only. Kept off FIXTURE.users so Team and Client users stay the original lists.
+// Signed in for the tour specs and the two-project client (R17) only. Kept off FIXTURE.users so Team and Client users stay the original lists.
 const TOUR_USERS: User[] = [
   {
     userId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
@@ -137,6 +138,14 @@ const TOUR_USERS: User[] = [
     name: 'Tour Client',
     role: 'client',
     projectIds: [FIXTURE.ids.lumiere],
+    locale: 'en',
+  },
+  {
+    userId: 'd4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a',
+    email: 'client-two@example.test',
+    name: 'Two Projects',
+    role: 'client',
+    projectIds: [FIXTURE.ids.lumiere, FIXTURE.ids.pearl],
     locale: 'en',
   },
   {
@@ -188,7 +197,15 @@ const BOARD_STAGES = [
 ] as const;
 const boardCards = new Map<
   string,
-  { id: string; name: string; campaign: null; status: 'new'; ownerName: null }[]
+  {
+    id: string;
+    name: string;
+    campaign: null;
+    source: 'whatsapp';
+    createdAt: string;
+    status: 'new';
+    ownerName: null;
+  }[]
 >([
   [
     BOARD_STAGES[0].id,
@@ -197,6 +214,8 @@ const boardCards = new Map<
         id: '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b01',
         name: 'Layla',
         campaign: null,
+        source: 'whatsapp',
+        createdAt: '2026-12-01T08:00:00.000Z',
         status: 'new',
         ownerName: null,
       },
@@ -237,6 +256,8 @@ const people: UserSummary[] = FIXTURE.users
     status: 'active' as const,
     projectId: u.role === 'client' ? (u.projectIds[0] ?? null) : null,
     createdAt: '2026-11-20T08:00:00.000Z',
+    inviteExpiresAt: null,
+    otherProjects: 0,
   }));
 /** Invited during the run: no password yet (the fake has no accept flow). */
 const noPassword = new Set<string>();
@@ -368,6 +389,9 @@ const server = createServer(async (req, res) => {
       newToday: 1,
       unreplied: 0,
       overdue: 0,
+      leads7d: 1,
+      leads28d: 1,
+      leadsAll: 1,
       integrations: platforms.map((platform) => ({
         platform,
         status: ['tiktok', 'linkedin', 'snapchat'].includes(platform)
@@ -396,6 +420,7 @@ const server = createServer(async (req, res) => {
     const id = randomUUID();
     FIXTURE.projects.push({
       id,
+      businessType: parsed.data.businessType ?? 'b2c',
       name,
       city,
       industry,
@@ -471,10 +496,32 @@ const server = createServer(async (req, res) => {
       status: 'invited',
       projectId: body.kind === 'client' ? body.projectId : null,
       createdAt: new Date().toISOString(),
+      inviteExpiresAt: inMinutes(72 * 60),
+      otherProjects: 0,
     };
     people.push(user);
     noPassword.add(user.id);
     return ok(res, userSummary, user);
+  }
+  const resend = /^POST \/users\/([^/]+)\/invite$/.exec(route);
+  if (resend) {
+    const user = people.find((u) => u.id === resend[1]);
+    if (!user) return fail(res, 404, 'NOT_FOUND');
+    if (!staffOnly(session, user.role === 'manager' ? 'manager' : 'client'))
+      return fail(res, 404, 'NOT_FOUND');
+    if (user.status !== 'invited') return fail(res, 409, 'CONFLICT');
+    user.inviteExpiresAt = inMinutes(72 * 60);
+    return ok(res, userSummary, user);
+  }
+  const removeUser = /^DELETE \/projects\/([^/]+)\/client-users\/([^/]+)$/.exec(route);
+  if (removeUser) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    const at = people.findIndex(
+      (u) => u.id === removeUser[2] && u.role === 'client' && u.projectId === removeUser[1],
+    );
+    if (at < 0) return fail(res, 404, 'NOT_FOUND');
+    people.splice(at, 1);
+    return ok(res, okResponse, { ok: true });
   }
   const status = /^POST \/users\/([^/]+)\/status$/.exec(route);
   if (status) {
@@ -493,6 +540,7 @@ const server = createServer(async (req, res) => {
           : 'active';
     if (user.status === next) return fail(res, 409, 'CONFLICT');
     user.status = next;
+    user.inviteExpiresAt = null; // disabling revokes the link; enabling does not bring it back
     return ok(res, userSummary, user);
   }
   // Business hours (staff): validated with the contract, echoed back as the detail.
@@ -504,6 +552,16 @@ const server = createServer(async (req, res) => {
     if (!parsed.success) return fail(res, 422, 'VALIDATION');
     if (!p || parsed.data.projectId !== p.id) return fail(res, 404, 'NOT_FOUND');
     Object.assign(p, { timezone: parsed.data.timezone, businessHours: parsed.data.businessHours });
+    return ok(res, projectDetail, p);
+  }
+  const businessType = /^PATCH \/projects\/([^/]+)\/business-type$/.exec(route);
+  if (businessType) {
+    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    const parsed = updateProjectBusinessTypeRequest.safeParse(await readJson(req));
+    if (!parsed.success) return fail(res, 422, 'VALIDATION');
+    const p = FIXTURE.projects.find((x) => x.id === businessType[1]);
+    if (!p || parsed.data.projectId !== p.id) return fail(res, 404, 'NOT_FOUND');
+    Object.assign(p, { businessType: parsed.data.businessType });
     return ok(res, projectDetail, p);
   }
   // Settings → Lead qualification (staff): validated with the contract, kept per client.
@@ -717,16 +775,24 @@ const server = createServer(async (req, res) => {
       return fail(res, 404, 'NOT_FOUND');
     return null;
   };
+  const isB2b = (projectId: string) =>
+    FIXTURE.projects.some((p) => p.id === projectId && (p.businessType as string) === 'b2b');
   const staffRow = (lead: FixtureLead) => {
     const { projectId: _projectId, ...row } = lead;
     return row;
   };
+  // A client user's row has no services, product or appointment (R18).
   const clientRow = (lead: FixtureLead) => {
-    const { ownerId: _ownerId, ownerName: _ownerName, ...row } = staffRow(lead);
+    const { services: _s, product: _p, appointmentAt: _a, ...row } = staffRow(lead);
     return row;
   };
   const rowFor = (lead: FixtureLead) =>
     session.user.role === 'client' ? clientRow(lead) : staffRow(lead);
+  // The Overview's waiting list has no owner.
+  const waitingRow = (lead: FixtureLead) => {
+    const { ownerId: _ownerId, ownerName: _ownerName, ...row } = clientRow(lead);
+    return row;
+  };
   const byNewest = (a: FixtureLead, b: FixtureLead) =>
     b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
   const narrowed = (
@@ -775,7 +841,7 @@ const server = createServer(async (req, res) => {
       view: 'client',
       kpis: { ...kpis, waiting: waiting.length },
       ...series,
-      waiting: waiting.slice(0, 5).map(clientRow),
+      waiting: waiting.slice(0, 5).map(waitingRow),
     });
   }
   // Reports (F13b): Lumière's two tables per range; every other client is an empty window.
@@ -795,6 +861,7 @@ const server = createServer(async (req, res) => {
       new: Math.max(row.leads - row.mql - row.sql, 0),
       notQualified: 0,
       mqlRate: row.leads ? row.mql / row.leads : 0,
+      sqlRate: row.leads ? row.sql / row.leads : 0,
       medianReplyMin: null,
       previousLeads: Math.round(row.leads * 0.8),
     });
@@ -850,7 +917,6 @@ const server = createServer(async (req, res) => {
   if (route === 'GET /leads') {
     const parsed = leadsQuery.safeParse(Object.fromEntries(url.searchParams));
     if (!parsed.success) return fail(res, 422, 'VALIDATION');
-    if (session.user.role === 'client' && parsed.data.owner) return fail(res, 422, 'VALIDATION');
     const denied = seeProject(parsed.data.projectId);
     if (denied) return denied;
     const base = narrowed(parsed.data.projectId, parsed.data);
@@ -879,11 +945,8 @@ const server = createServer(async (req, res) => {
         FIXTURE.leads.filter((l) => l.projectId === parsed.data.projectId).map((l) => l.source),
       ),
     ];
-    if (session.user.role === 'client') {
-      return ok(res, leadsPage, { view: 'client', counts, total: tabbed.length, sources, rows });
-    }
     return ok(res, leadsPage, {
-      view: 'staff',
+      view: session.user.role === 'client' ? 'client' : 'staff',
       counts,
       total: tabbed.length,
       sources,
@@ -908,7 +971,7 @@ const server = createServer(async (req, res) => {
               : lead.status === parsed.data.tab,
           );
     const rows = [...tabbed].sort(byNewest).map((lead) => {
-      const common = {
+      return {
         name: lead.name,
         phone: lead.phone,
         email: lead.email,
@@ -917,8 +980,8 @@ const server = createServer(async (req, res) => {
         status: lead.status,
         reason: lead.reason,
         receivedAt: lead.createdAt,
+        ownerName: lead.ownerName,
       };
-      return session.user.role === 'client' ? common : { ...common, ownerName: lead.ownerName };
     });
     return ok(res, leadExportRows, {
       view: session.user.role === 'client' ? 'client' : 'staff',
@@ -962,7 +1025,6 @@ const server = createServer(async (req, res) => {
 
   const assigned = /^POST \/leads\/([^/]+)\/assign$/.exec(route);
   if (assigned) {
-    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
     if (!UUID.test(assigned[1] ?? '')) return fail(res, 422, 'VALIDATION');
     const parsed = assignLeadRequest.safeParse(await readJson(req));
     if (!parsed.success) return fail(res, 422, 'VALIDATION');
@@ -976,7 +1038,7 @@ const server = createServer(async (req, res) => {
       return fail(res, 422, 'VALIDATION');
     lead.ownerId = parsed.data.ownerId;
     lead.ownerName = parsed.data.ownerId ? 'Rami Haddad' : null;
-    return ok(res, assignLeadResponse, { lead: staffRow(lead) });
+    return ok(res, assignLeadResponse, { lead: clientRow(lead) });
   }
 
   // L7: edit and delete a lead (staff only). The fake keeps the same rules the api states: a phone is a valid number,
@@ -993,7 +1055,7 @@ const server = createServer(async (req, res) => {
       (l) => l.id === edited[1] && l.projectId === parsed.data.projectId,
     );
     if (!lead) return fail(res, 404, 'NOT_FOUND');
-    const { name, phone, email, campaign } = parsed.data;
+    const { name, phone, email, campaign, services, product, appointment } = parsed.data;
     const issue = (path: string, code: string) => ({ issues: [{ path, code }] });
     let e164: string | null | undefined;
     if (phone !== undefined) {
@@ -1019,12 +1081,27 @@ const server = createServer(async (req, res) => {
     }
     if (email !== undefined) lead.email = email ? email.toLowerCase() : null;
     if (campaign !== undefined) lead.campaign = campaign || null;
+    if (services !== undefined) lead.services = services || null;
+    if (product !== undefined) lead.product = product || null;
+    // Every fixture client is in Dubai (UTC+4).
+    if (appointment !== undefined) {
+      lead.appointmentAt = appointment ? new Date(`${appointment}+04:00`).toISOString() : null;
+    }
     return ok(res, updateLeadResponse, { lead: staffRow(lead), changed: true });
   }
 
   const removed = /^DELETE \/leads\/([^/]+)$/.exec(route);
   if (removed) {
     if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
+    // A card on the stubbed board: the lead leaves the board too (R11).
+    for (const [stageId, cards] of boardCards) {
+      if (!cards.some((c) => c.id === removed[1])) continue;
+      boardCards.set(
+        stageId,
+        cards.filter((c) => c.id !== removed[1]),
+      );
+      return ok(res, okResponse, { ok: true });
+    }
     if (!UUID.test(removed[1] ?? '')) return fail(res, 422, 'VALIDATION');
     const parsed = deleteLeadRequest.safeParse(Object.fromEntries(url.searchParams));
     if (!parsed.success) return fail(res, 422, 'VALIDATION');
@@ -1058,7 +1135,6 @@ const server = createServer(async (req, res) => {
   }
   const tasksRoute = /^(GET|POST) \/projects\/([^/]+)\/tasks(?:\/([^/]+)\/done)?$/.exec(route);
   if (tasksRoute) {
-    if (session.user.role === 'client') return fail(res, 403, 'FORBIDDEN');
     const projectId = tasksRoute[2] ?? '';
     const denied = seeProject(projectId);
     if (denied) return denied;
@@ -1086,8 +1162,8 @@ const server = createServer(async (req, res) => {
       dueAt: new Date(`${parsed.data.due}:00.000Z`).toISOString(),
       due: parsed.data.due,
       doneAt: null,
-      assigneeId: parsed.data.assigneeId,
-      assigneeName: 'Rami Haddad',
+      assigneeId: parsed.data.assigneeId ?? null,
+      assigneeName: parsed.data.assigneeId ? 'Rami Haddad' : null,
       overdue: false,
       createdAt: new Date().toISOString(),
     };
@@ -1111,6 +1187,9 @@ const server = createServer(async (req, res) => {
         view: 'client',
         lead: clientRow(lead),
         qualification: qualificationOf(lead.projectId),
+        owners: ASSIGNEES,
+        tasks: tasksOf(lead.projectId, lead.id),
+        assignees: ASSIGNEES,
       });
     }
     return ok(res, leadDetail, {
@@ -1118,7 +1197,7 @@ const server = createServer(async (req, res) => {
       lead: staffRow(lead),
       qualification: qualificationOf(lead.projectId),
       whatsappState: 'none',
-      owners: [{ id: FIXTURE.ids.rami, name: 'Rami Haddad' }],
+      owners: ASSIGNEES,
       tasks: tasksOf(lead.projectId, lead.id),
       assignees: ASSIGNEES,
       timeline: [
@@ -1159,6 +1238,7 @@ const server = createServer(async (req, res) => {
           leadCount: own.length,
           latestStatus: latest?.status ?? null,
           lastActivityAt: latest?.createdAt ?? null,
+          company: null as { domain: string; people: number } | null,
         };
       })
       .filter((row) => row.leadCount > 0)
@@ -1172,10 +1252,22 @@ const server = createServer(async (req, res) => {
           (b.lastActivityAt ?? '').localeCompare(a.lastActivityAt ?? '') ||
           b.id.localeCompare(a.id),
       );
+    // R16: a B2B client shows one row per company domain. (The api also leaves public mail providers apart.)
+    const shown: typeof rows = [];
+    for (const row of rows) {
+      const domain = isB2b(parsed.data.projectId) ? row.email?.split('@')[1] : undefined;
+      const first = domain ? shown.find((r) => r.email?.endsWith(`@${domain}`)) : undefined;
+      if (!first || !domain) {
+        shown.push(row);
+        continue;
+      }
+      first.company = { domain, people: (first.company?.people ?? 1) + 1 };
+      first.leadCount += row.leadCount;
+    }
     const from = (parsed.data.page - 1) * parsed.data.limit;
     return ok(res, contactsPage, {
-      rows: rows.slice(from, from + parsed.data.limit),
-      total: rows.length,
+      rows: shown.slice(from, from + parsed.data.limit),
+      total: shown.length,
     });
   }
   const oneContact = /^GET \/contacts\/([^/]+)$/.exec(route);
@@ -1188,11 +1280,35 @@ const server = createServer(async (req, res) => {
     const contact = FIXTURE.contacts.find(
       (c) => c.id === oneContact[1] && c.projectId === parsed.data.projectId,
     );
-    const own = FIXTURE.leads
-      .filter((l) => contact?.leadIds.includes(l.id) && l.projectId === parsed.data.projectId)
+    if (!contact) return fail(res, 404, 'NOT_FOUND');
+    const domain = isB2b(contact.projectId) ? contact.email?.split('@')[1] : undefined;
+    const people = domain
+      ? FIXTURE.contacts.filter(
+          (c) => c.projectId === contact.projectId && c.email?.endsWith(`@${domain}`),
+        )
+      : [];
+    const own = (people.length > 1 ? people : [contact])
+      .flatMap((c) =>
+        FIXTURE.leads
+          .filter((l) => c.leadIds.includes(l.id) && l.projectId === c.projectId)
+          .map((l) => ({ ...l, contactId: c.id })),
+      )
       .sort(byNewest);
-    if (!contact || own.length === 0) return fail(res, 404, 'NOT_FOUND');
+    if (own.length === 0) return fail(res, 404, 'NOT_FOUND');
     return ok(res, contactProfile, {
+      company:
+        domain && people.length > 1
+          ? {
+              domain,
+              people: people.map((c) => ({
+                id: c.id,
+                name: c.name,
+                phoneDisplay: c.phoneDisplay,
+                email: c.email,
+                leadCount: c.leadIds.length,
+              })),
+            }
+          : null,
       contact: {
         id: contact.id,
         name: contact.name,
@@ -1201,7 +1317,7 @@ const server = createServer(async (req, res) => {
         email: contact.email,
         createdAt: contact.createdAt,
       },
-      leads: own.map(staffRow),
+      leads: own.map((l) => ({ ...staffRow(l), contactId: l.contactId })),
       chats: [],
       notes: [],
       statusChanges: [],

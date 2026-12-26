@@ -29,8 +29,8 @@ test('staff edits the definitions and reasons; the client sees them and cannot o
   await page.getByLabel('Add a reason').fill('Out of area');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'Remove Duplicate' }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Qualification saved').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByText('Changes saved').first()).toBeVisible();
 
   // The saved values come back from the api on reload.
   await page.reload();

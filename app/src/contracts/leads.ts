@@ -11,7 +11,7 @@ import {
   sortDir,
   source,
 } from './common.ts';
-import { assigneeChoice, task } from './tasks.ts';
+import { assigneeChoice, localDue, task } from './tasks.ts';
 
 // F4a/F4b shapes (web plan §3.4, §4.1, §4.4). Responses carry a `view` so a client-role
 // shape is always the strict allowlist and a new endpoint cannot forget the projection.
@@ -50,8 +50,8 @@ export const leadsQuery = z
   .refine(dayPair, { path: ['to'] })
   .refine(dayOrder, { path: ['to'] });
 
-// The client allowlist (CONTRACTS §1: never owner, stage, notes, events, tasks, isTest).
-const clientLeadShape = {
+// The client allowlist (CONTRACTS §1: never stage, notes, events, isTest). Since R16 a client user sees the owner.
+const leadShape = {
   id: z.uuid(),
   name: z.string().nullable(),
   phone: e164.nullable(),
@@ -64,12 +64,22 @@ const clientLeadShape = {
   createdAt: iso,
   answers: z.record(z.string(), z.string()),
 };
-export const clientLeadRow = z.object(clientLeadShape).strict();
-export const clientLeadKeys = Object.keys(clientLeadShape) as (keyof typeof clientLeadShape)[];
-export const staffLeadRow = z.object({
-  ...clientLeadShape,
+const clientLeadShape = {
+  ...leadShape,
   ownerId: z.uuid().nullable(),
   ownerName: z.string().nullable(),
+};
+/** The Overview's waiting list: the client row without the owner. */
+export const waitingLeadRow = z.object(leadShape).strict();
+export const clientLeadRow = z.object(clientLeadShape).strict();
+export const clientLeadKeys = Object.keys(clientLeadShape) as (keyof typeof clientLeadShape)[];
+/** Staff also see what R18 added: services, product and the appointment (UTC), empty until someone fills them in. The
+ * defaults keep a new web working for the minute an older api still answers. */
+export const staffLeadRow = z.object({
+  ...clientLeadShape,
+  services: z.string().nullable().default(null),
+  product: z.string().nullable().default(null),
+  appointmentAt: iso.nullable().default(null),
 });
 
 const counts = z.object({
@@ -80,7 +90,7 @@ const counts = z.object({
   not_qualified: z.number().int().nonnegative(),
 });
 const pageBase = { counts, total: z.number().int().nonnegative(), sources: z.array(source) };
-// The owner filter (staff): active managers, plus anyone else who still owns a lead of this client.
+// The owner filter: the client's active users, plus anyone else who still owns a lead of this client (R16).
 const ownerChoice = z.object({ id: z.uuid(), name: z.string(), active: z.boolean() });
 export const leadsPage = z.discriminatedUnion('view', [
   z.object({
@@ -89,7 +99,12 @@ export const leadsPage = z.discriminatedUnion('view', [
     rows: z.array(staffLeadRow),
     owners: z.array(ownerChoice),
   }),
-  z.object({ view: z.literal('client'), ...pageBase, rows: z.array(clientLeadRow) }),
+  z.object({
+    view: z.literal('client'),
+    ...pageBase,
+    rows: z.array(clientLeadRow),
+    owners: z.array(ownerChoice),
+  }),
 ]);
 
 const qualification = z.object({
@@ -97,17 +112,20 @@ const qualification = z.object({
   sqlDefinition: z.string(),
   reasons: z.array(z.string()),
 });
-// Staff see the owner choices and the timeline; the client shape has neither.
+// Both views carry the owner choices and the tasks (R16). Only staff get the WhatsApp state and the timeline.
+const leadWork = {
+  owners: z.array(assigneeChoice),
+  // F8b: this lead's open and done tasks, and who a task can be assigned to.
+  tasks: z.array(task),
+  assignees: z.array(assigneeChoice),
+};
 export const leadDetail = z.discriminatedUnion('view', [
   z.object({
     view: z.literal('staff'),
     lead: staffLeadRow,
     qualification,
     whatsappState: z.enum(['none', 'replied', 'unreplied']),
-    owners: z.array(z.object({ id: z.uuid(), name: z.string() })),
-    // F8b: this lead's open and done tasks, and who a task can be assigned to. Staff only.
-    tasks: z.array(task),
-    assignees: z.array(assigneeChoice),
+    ...leadWork,
     timeline: z.array(
       z.object({
         id: z.uuid(),
@@ -119,7 +137,7 @@ export const leadDetail = z.discriminatedUnion('view', [
       }),
     ),
   }),
-  z.object({ view: z.literal('client'), lead: clientLeadRow, qualification }),
+  z.object({ view: z.literal('client'), lead: clientLeadRow, qualification, ...leadWork }),
 ]);
 
 // POST /leads/:id/status. Not qualified needs a reason from qualification_settings (checked by the service).
@@ -134,13 +152,18 @@ export const markLeadResponse = z.discriminatedUnion('view', [
   z.object({ view: z.literal('client'), lead: clientLeadRow, outboxQueued }),
 ]);
 
-// POST /leads/:id/assign (staff only). null = unassign; the owner must be an active manager.
+// POST /leads/:id/assign (lead.assign). null = unassign; the owner must be an active user of this client (R16).
 export const assignLeadRequest = z.object({ projectId: z.uuid(), ownerId: z.uuid().nullable() });
-export const assignLeadResponse = z.object({ lead: staffLeadRow });
+export const assignLeadResponse = z.object({ lead: clientLeadRow });
 
 // PATCH /leads/:id (staff only, L7). name, phone and email are the CONTACT's (they change on every lead of that
-// person); campaign is the lead's. null or an empty string clears name, email and campaign. At least one field.
+// person); the rest is the lead's. null or an empty string clears a field. At least one field.
+// `appointment` is a wall-clock time in the CLIENT's time zone, like a task's `due`; null clears it (R18).
 const editable = (max: number) => z.string().trim().max(max).nullable().optional();
+const appointment = localDue.refine((v) => {
+  const at = new Date(`${v}Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(v);
+});
 export const updateLeadRequest = z
   .object({
     projectId: z.uuid(),
@@ -148,10 +171,16 @@ export const updateLeadRequest = z
     phone: editable(40),
     email: editable(254),
     campaign: editable(200),
+    services: editable(500),
+    product: editable(200),
+    appointment: appointment.nullable().optional(),
   })
-  .refine((b) => [b.name, b.phone, b.email, b.campaign].some((v) => v !== undefined), {
-    path: ['name'],
-  });
+  .refine(
+    ({ projectId: _projectId, ...fields }) => Object.values(fields).some((v) => v !== undefined),
+    {
+      path: ['name'],
+    },
+  );
 // `changed` is false when every value already matched what was stored (nothing was written but an audit row).
 export const updateLeadResponse = z.object({ lead: staffLeadRow, changed: z.boolean() });
 
@@ -193,11 +222,12 @@ const exportRowShape = {
   status: leadStatus,
   reason: z.string().nullable(),
   receivedAt: iso,
+  ownerName: z.string().nullable(),
 };
 export const leadExportRows = z.discriminatedUnion('view', [
   z.object({
     view: z.literal('staff'),
-    rows: z.array(z.object({ ...exportRowShape, ownerName: z.string().nullable() })).max(10_000),
+    rows: z.array(z.object(exportRowShape)).max(10_000),
     nextCursor: leadExportCursor.nullable().optional(),
   }),
   z.object({
@@ -224,6 +254,7 @@ export const addNoteResponse = z.object({ note: leadNote });
 export type LeadTab = z.infer<typeof leadTab>;
 export type ProjectScope = z.infer<typeof projectScope>;
 export type LeadsQuery = z.infer<typeof leadsQuery>;
+export type WaitingLeadRow = z.infer<typeof waitingLeadRow>;
 export type ClientLeadRow = z.infer<typeof clientLeadRow>;
 export type StaffLeadRow = z.infer<typeof staffLeadRow>;
 export type LeadsPage = z.infer<typeof leadsPage>;

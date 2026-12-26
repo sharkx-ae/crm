@@ -46,11 +46,16 @@ const client = (n: number, status: ClientLeadRow['status'] = 'new'): ClientLeadR
   reason: null,
   createdAt: AGO,
   answers: {},
+  ownerId: null,
+  ownerName: null,
 });
 const staff = (n: number, status: ClientLeadRow['status'] = 'new'): StaffLeadRow => ({
   ...client(n, status),
   ownerId: null,
   ownerName: n % 2 ? 'Aisha Rahman' : null,
+  services: null,
+  product: null,
+  appointmentAt: null,
 });
 
 const counts = { all: 6, unreviewed: 2, mql: 2, sql: 1, not_qualified: 1 };
@@ -69,6 +74,7 @@ const clientPage = (over: Partial<Extract<LeadsPage, { view: 'client' }>> = {}):
   total: 6,
   sources: ['meta'],
   rows: [client(1), client(2, 'sql')],
+  owners: [{ id: P, name: 'Aisha Rahman', active: true }],
   ...over,
 });
 
@@ -145,11 +151,11 @@ describe('LeadsScreen, staff', () => {
 });
 
 describe('LeadsScreen, client', () => {
-  it('tabs start with Waiting for review; no Owner column or owner filter', () => {
+  it('tabs start with Waiting for review; the Owner column and filter are there (R16)', () => {
     setup(clientPage());
     expect(tabNames()).toEqual(['Waiting for review2', 'All6', 'MQL2', 'SQL1', 'Not qualified1']);
-    expect(headers()).toEqual(['Lead', 'Source', 'Campaign', 'Status', 'Received']);
-    expect(screen.queryByLabelText('Owner')).toBeNull();
+    expect(headers()).toEqual(['Lead', 'Source', 'Campaign', 'Status', 'Owner', 'Received']);
+    expect(screen.getByLabelText('Owner')).toBeTruthy();
     expect(screen.getByLabelText('Source')).toBeTruthy();
   });
 
@@ -166,7 +172,7 @@ describe('LeadsScreen, client', () => {
 
   it('shows nothing staff-only anywhere', () => {
     const { container } = setup(clientPage(), {}, true);
-    for (const word of ['Owner', 'Unassigned', 'Aisha']) {
+    for (const word of ['Edit', 'Delete', 'Stage', 'Notes']) {
       expect(container.textContent).not.toContain(word);
     }
   });

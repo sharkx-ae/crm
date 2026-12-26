@@ -283,7 +283,11 @@ const inserts: Record<Table, (tx: Tx, p: SeededProject) => Promise<unknown>> = {
   wa_orphan_statuses: (tx, p) =>
     tx
       .insert(s.waOrphanStatuses)
-      .values({ projectId: p.projectId, waMessageId: `wamid.ORPHAN_${randomUUID()}`, status: 'read' })
+      .values({
+        projectId: p.projectId,
+        waMessageId: `wamid.ORPHAN_${randomUUID()}`,
+        status: 'read',
+      })
       .onConflictDoNothing(),
   wa_conversation_reads: (tx, p) =>
     tx
@@ -453,7 +457,7 @@ describe('what a client never sees', () => {
     }
   });
 
-  it('change_feed: a client never sees task rows', async () => {
+  it('change_feed: a client sees its own lead and task rows (R16)', async () => {
     const kinds = async (userId: string, role: 'client' | 'manager') =>
       withTenant({ userId, role }, async (tx) => {
         const r = await tx.execute(
@@ -461,7 +465,7 @@ describe('what a client never sees', () => {
         );
         return (r.rows as { kind: string }[]).map((x) => x.kind).sort();
       });
-    expect(await kinds(w.clientA, 'client')).toEqual(['lead']);
+    expect(await kinds(w.clientA, 'client')).toEqual(['lead', 'task']);
     expect(await kinds(w.manager, 'manager')).toEqual(['lead', 'task']);
   });
 
@@ -522,12 +526,96 @@ describe('project_members', () => {
     });
   });
 
-  it('a user belongs to one client only', async () => {
-    await withSystem(w.b.projectId, async (tx) => {
+  it('a user is in one project at most once', async () => {
+    await withSystem(w.a.projectId, async (tx) => {
       await expect(
-        tx.insert(s.projectMembers).values({ projectId: w.b.projectId, userId: w.clientA }),
+        tx.insert(s.projectMembers).values({ projectId: w.a.projectId, userId: w.clientA }),
       ).rejects.toThrow();
     });
+  });
+});
+
+// R17: one client user in two projects, next to a third project that is not theirs.
+describe('a client in two projects', () => {
+  let x: World;
+  let foreign: World;
+  let both: string;
+  beforeAll(async () => {
+    x = await seedWorld();
+    foreign = await seedWorld();
+    both = x.clientA;
+    await withSystem(x.b.projectId, (tx) =>
+      tx.insert(s.projectMembers).values({ projectId: x.b.projectId, userId: both }),
+    );
+    await withSystem(x.b.projectId, (tx) =>
+      tx.insert(s.notifications).values({
+        projectId: x.b.projectId,
+        userId: both,
+        kind: 'new_lead',
+        refId: x.b.leadId,
+      }),
+    );
+  });
+
+  const projectsSeen = (table: Table) =>
+    as(
+      both,
+      'client',
+    )(async (tx) => {
+      const { rows } = await tx.execute<{ id: string }>(
+        sql`select distinct ${sql.identifier(keyOf(table))}::text as id from ${sql.identifier(table)}`,
+      );
+      return rows.map((r) => r.id).sort();
+    });
+
+  // The seed gives reads and stars to the project's own client only, so B has none of this person's.
+  const OWN_ROWS_ONLY: Table[] = ['wa_conversation_reads', 'wa_conversation_stars'];
+
+  it.each((Object.keys(CLIENT_ACCESS) as Table[]).filter((t) => t !== 'integration_tokens'))(
+    '%s: exactly their projects, never the third',
+    async (table) => {
+      const own = [x.a.projectId, x.b.projectId].sort();
+      const want =
+        CLIENT_ACCESS[table] === 'none'
+          ? []
+          : OWN_ROWS_ONLY.includes(table)
+            ? [x.a.projectId]
+            : own;
+      expect(await projectsSeen(table)).toEqual(want);
+    },
+  );
+
+  it('writes in both projects, not in the third', async () => {
+    const update = (id: string) => (tx: Tx) =>
+      tx.execute(sql`update leads set updated_at = now() where project_id = ${id}::uuid`);
+    const run = as(both, 'client');
+    expect((await run(update(x.a.projectId))).rowCount).toBe(1);
+    expect((await run(update(x.b.projectId))).rowCount).toBe(1);
+    expect((await run(update(foreign.a.projectId))).rowCount).toBe(0);
+    const row = (projectId: string) => ({
+      actorKind: 'client' as const,
+      actorId: both,
+      projectId,
+      action: 'test.row',
+    });
+    await dry(run, (tx) => tx.insert(s.auditLog).values(row(x.b.projectId)));
+    await run(async (tx) => {
+      await expectDenied(tx.insert(s.auditLog).values(row(foreign.a.projectId)));
+    });
+  });
+
+  it('the other client of the second project still sees only that one', async () => {
+    const rows = await as(x.clientB, 'client')((tx) => tx.select().from(s.leads));
+    expect(rows.map((r) => r.projectId)).toEqual([x.b.projectId]);
+  });
+
+  it('losing one membership closes that project at once', async () => {
+    await withSystem(x.b.projectId, (tx) =>
+      tx.execute(
+        sql`delete from project_members where user_id = ${both}::uuid and project_id = ${x.b.projectId}::uuid`,
+      ),
+    );
+    expect(await projectsSeen('leads')).toEqual([x.a.projectId]);
   });
 });
 

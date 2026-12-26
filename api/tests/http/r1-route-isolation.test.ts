@@ -95,30 +95,32 @@ describe('client of A, every route', () => {
     }
   });
 
-  it('GET /events returns this client only, and never a task', async () => {
+  it('GET /events returns this client only, its tasks included (R16)', async () => {
     const start = await call('GET /events', 'GET', '/events');
     expect(start.statusCode).toBe(200);
     const since = start.json().cursor as string;
     const leadA = '11111111-1111-4111-8111-111111111111';
     const taskA = '22222222-2222-4222-8222-222222222222';
     const leadB = '33333333-3333-4333-8333-333333333333';
+    const taskB = '44444444-4444-4444-8444-444444444444';
     await withSystem(w.a.projectId, async (tx) => {
       await emitChange(tx, 'lead', w.a.projectId, leadA);
       await emitChange(tx, 'task', w.a.projectId, taskA);
     });
     await withSystem(w.b.projectId, async (tx) => {
       await emitChange(tx, 'lead', w.b.projectId, leadB);
+      await emitChange(tx, 'task', w.b.projectId, taskB);
     });
     const res = await call('GET /events', 'GET', `/events?since=${since}`);
     expect(res.statusCode).toBe(200);
     const ids = res.json().changes.map((c: { id: string }) => c.id);
     expect(ids).toContain(leadA);
-    expect(ids).not.toContain(taskA);
+    expect(ids).toContain(taskA);
     expect(ids).not.toContain(leadB);
+    expect(ids).not.toContain(taskB);
     expect(res.body).not.toContain(w.b.projectId);
-    for (const c of res.json().changes as { projectId: string; kind: string }[]) {
+    for (const c of res.json().changes as { projectId: string }[]) {
       expect(c.projectId).toBe(w.a.projectId);
-      expect(c.kind).not.toBe('task');
     }
   });
 
@@ -213,6 +215,27 @@ describe('client of A, every route', () => {
     expect(rows.rows.every((r) => r.website === null)).toBe(true);
   });
 
+  it('client type (R16): 403 on A, 404 on B, and B is unchanged', async () => {
+    const route = 'PATCH /projects/:id/business-type';
+    const body = (id: string) => ({ projectId: id, businessType: 'b2b' });
+    await expectForbidden(
+      route,
+      'PATCH',
+      `/projects/${w.a.projectId}/business-type`,
+      body(w.a.projectId),
+    );
+    await expectHidden(
+      route,
+      'PATCH',
+      `/projects/${w.b.projectId}/business-type`,
+      body(w.b.projectId),
+    );
+    const rows = await db.query('select business_type from projects where id = any($1)', [
+      [w.a.projectId, w.b.projectId],
+    ]);
+    expect(rows.rows.map((r) => r.business_type)).toEqual(['b2c', 'b2c']);
+  });
+
   it('edit details: 403 on A, 404 on B, and B is unchanged', async () => {
     const body = (id: string) => ({ projectId: id, name: 'Renamed', city: 'Dubai', industry: 'x' });
     await expectForbidden(
@@ -261,6 +284,12 @@ describe('client of A, every route', () => {
     expect(status.body).not.toContain(w.b.projectId);
     const still = await db.query('select status from users where id = $1', [w.clientB]);
     expect(still.rows[0].status).toBe('active');
+    // Resend an invite: the same staff gate, so a client is 403 before the id is read.
+    await expectForbidden('POST /users/:id/invite', 'POST', `/users/${w.clientB}/invite`);
+    // Delete one client user: 403 in A (even itself or a B id), 404 for B's project.
+    const del = 'DELETE /projects/:projectId/client-users/:id';
+    await expectForbidden(del, 'DELETE', `/projects/${w.a.projectId}/client-users/${w.clientB}`);
+    await expectHidden(del, 'DELETE', `/projects/${w.b.projectId}/client-users/${w.clientB}`);
     // R5 delete a manager: user.manage (super admin only) with no project id, so a client is 403 before the id is read.
     await expectForbidden('DELETE /users/:id', 'DELETE', `/users/${w.clientB}`);
     const kept = await db.query('select id from users where id = $1', [w.clientB]);
@@ -292,7 +321,7 @@ describe('client of A, every route', () => {
     const list = await call('GET /leads', 'GET', `/leads?projectId=${w.a.projectId}`);
     expect(list.statusCode).toBe(200);
     expect(list.json().view).toBe('client');
-    expectClientSafe(list.body);
+    expectClientSafe(list.body, { leadWork: true });
     expect(list.body).not.toContain(w.b.leadId);
     await expectHidden('GET /leads', 'GET', `/leads?projectId=${w.b.projectId}`);
 
@@ -303,7 +332,7 @@ describe('client of A, every route', () => {
     );
     expect(own.statusCode).toBe(200);
     expect(own.json().view).toBe('client');
-    expectClientSafe(own.body);
+    expectClientSafe(own.body, { leadWork: true });
     await expectHidden('GET /leads/:id', 'GET', `/leads/${w.b.leadId}?projectId=${w.b.projectId}`);
     await expectHidden('GET /leads/:id', 'GET', `/leads/${w.b.leadId}?projectId=${w.a.projectId}`);
 
@@ -324,21 +353,35 @@ describe('client of A, every route', () => {
     });
     expect(exported.statusCode).toBe(200);
     expect(exported.json().view).toBe('client');
-    expectClientSafe(exported.body);
+    expectClientSafe(exported.body, { leadWork: true });
     for (const row of exported.json().rows as unknown[]) {
-      expect(row).not.toHaveProperty('ownerName');
+      expect(row).toHaveProperty('ownerName');
     }
     await expectHidden('POST /leads/export', 'POST', '/leads/export', {
       projectId: w.b.projectId,
       tab: 'all',
     });
 
-    await expectForbidden('POST /leads/:id/assign', 'POST', `/leads/${w.a.leadId}/assign`, {
+    const assigned = await call('POST /leads/:id/assign', 'POST', `/leads/${w.a.leadId}/assign`, {
       projectId: w.a.projectId,
       ownerId: null,
     });
+    expect(assigned.statusCode).toBe(200);
+    // B's user is not a choice for A's lead.
+    const foreignOwner = await call(
+      'POST /leads/:id/assign',
+      'POST',
+      `/leads/${w.a.leadId}/assign`,
+      { projectId: w.a.projectId, ownerId: w.clientB },
+    );
+    expect(foreignOwner.statusCode).toBe(422);
     await expectHidden('POST /leads/:id/assign', 'POST', `/leads/${w.b.leadId}/assign`, {
       projectId: w.b.projectId,
+      ownerId: null,
+    });
+
+    await expectHidden('POST /leads/:id/assign', 'POST', `/leads/${w.b.leadId}/assign`, {
+      projectId: w.a.projectId,
       ownerId: null,
     });
 
@@ -1177,7 +1220,7 @@ describe('client of A, every route', () => {
     }
   });
 
-  it('tasks are staff-only: 403 on A, hidden on B, and no task text ever reaches the client', async () => {
+  it("tasks: open on A (R16), hidden on B, and nothing of B through A's path", async () => {
     const body = (id: string) => ({
       projectId: id,
       title: 'Sneaky',
@@ -1200,9 +1243,29 @@ describe('client of A, every route', () => {
         { projectId: id },
       ],
     ];
-    for (const [key, method, url, payload] of routes(w.a.projectId)) {
-      const res = await expectForbidden(key, method, url, payload);
-      expect(res.body, key).not.toContain('Call back');
+    const list = await call(
+      'GET /projects/:projectId/tasks',
+      'GET',
+      `/projects/${w.a.projectId}/tasks`,
+    );
+    expect(list.statusCode).toBe(200);
+    expect(list.body).not.toContain(w.b.projectId);
+    expect(list.body).not.toContain(w.b.leadId);
+    expect(list.json().tasks.length).toBeGreaterThan(0);
+    const bTask = (
+      await db.query('select id from tasks where project_id = $1 limit 1', [w.b.projectId])
+    ).rows[0].id as string;
+    for (const [method, suffix] of [
+      ['PATCH', ''],
+      ['POST', '/done'],
+    ] as const) {
+      const res = await call(
+        `${method} /projects/:projectId/tasks/:id${suffix}`,
+        method,
+        `/projects/${w.a.projectId}/tasks/${bTask}${suffix}`,
+        { projectId: w.a.projectId, ...(method === 'PATCH' ? { title: 'Sneaky' } : {}) },
+      );
+      expect(res.statusCode).toBe(404);
     }
     for (const [key, method, url, payload] of routes(w.b.projectId)) {
       const foreign = await expectHidden(key, method, url, payload);

@@ -6,7 +6,7 @@ import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { projectMembers } from '../../lib/tenant/schema.ts';
 import { audit } from '../audit/index.ts';
-import { actorOf, removeClientUsersTx } from '../auth/index.ts';
+import { actorOf, lockClientUsersTx, removeClientUsersTx } from '../auth/index.ts';
 import { users } from '../auth/schema.ts';
 import { webhookEvents } from '../webhooks/schema.ts';
 import { projects } from './schema.ts';
@@ -35,6 +35,10 @@ export async function deleteProject(
       .where(eq(projectMembers.projectId, projectId));
     // Memberships are client users only. Any other role aborts with nothing deleted.
     if (members.some((m) => m.role !== 'client')) throw new AppError('CONFLICT');
+    await lockClientUsersTx(
+      tx,
+      members.map((m) => m.id),
+    );
 
     await audit(tx, {
       actor: actorOf(session),
@@ -46,6 +50,7 @@ export async function deleteProject(
     });
     await tx.delete(webhookEvents).where(eq(webhookEvents.projectId, projectId));
     await tx.delete(projects).where(eq(projects.id, projectId)); // cascades tenant rows, memberships, tokens
+    // Whoever is also in another project keeps the account (R17).
     await removeClientUsersTx(
       tx,
       members.map((m) => m.id),

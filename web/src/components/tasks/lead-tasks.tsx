@@ -17,7 +17,7 @@ const TaskForm = dynamic(() => import('./task-form.tsx').then((m) => m.TaskForm)
 import { useTaskOverlay } from './task-overlay.ts';
 import { DoneBadge, MarkDone } from './task-row-action.tsx';
 
-/** The lead drawer's Tasks section (staff only: the client shape of the lead has no tasks at all). */
+/** The lead drawer's Tasks section. */
 export function LeadTasks({
   projectId,
   leadId,

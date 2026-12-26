@@ -1,18 +1,18 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import type { ContactProfile } from '../../contracts/contacts.ts';
 import { ltrIsolate } from '../../lib/bidi.ts';
 import { cx } from '../../lib/cx.ts';
-import { Link } from '../../lib/i18n/navigation.ts';
 import { useProjectFormat } from '../../lib/i18n/use-project-format.ts';
-import { StatusChip } from '../leads/leads-table.tsx';
-import { useProject } from '../shell/project-context.tsx';
-import { Phone, UserText } from '../ui/bidi.tsx';
+import { LeadEditForm } from '../leads/lead-edit-form.tsx';
+import { UserText } from '../ui/bidi.tsx';
 import { Button } from '../ui/button.tsx';
 import { Drawer } from '../ui/drawer.tsx';
+import { Modal } from '../ui/modal.tsx';
 import { DeleteContactModal } from './delete-contact-modal.tsx';
+import { type Person, PersonCard } from './person-card.tsx';
 
 function Section({
   title,
@@ -31,26 +31,10 @@ function Section({
   );
 }
 
-function Kv({ children }: { children: ReactNode }) {
-  return (
-    <dl className="m-0 grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-2 rail:grid-cols-[120px_minmax(0,1fr)]">
-      {children}
-    </dl>
-  );
-}
-
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <>
-    <dt className="text-role-ink-muted">
-      <UserText>{label}</UserText>
-    </dt>
-    <dd className="m-0 min-w-0 break-words">{children}</dd>
-  </>
-);
-
 /**
- * The contact drawer (mockup `openContact`) on `?contact=<id>`. Each lead opens that lead's drawer. Notes are
- * read-only; writing them arrives with F3c.
+ * The contact drawer (mockup `openContact`) on `?contact=<id>`. One card per person holds their phone, email and
+ * leads (R18); a lead opens that lead's drawer, or is edited here. Notes are read-only. For a B2B client's company (R16)
+ * there is a card for everyone in it, and it shows everything they share; deleting stays one person at a time.
  */
 export function ContactDrawer({
   profile,
@@ -66,54 +50,87 @@ export function ContactDrawer({
 }) {
   const t = useTranslations('contacts');
   const tStatus = useTranslations('common.status');
-  const tSource = useTranslations('common.source');
+  const tEdit = useTranslations('leads.edit');
   const format = useProjectFormat();
-  const project = useProject();
-  const { contact } = profile;
-  const name = contact.name ?? contact.phoneDisplay ?? t('unnamed');
-  const [confirming, setConfirming] = useState(false);
+  const { contact, company } = profile;
+  const nameOf = (who: { name: string | null; phoneDisplay: string | null }) =>
+    who.name ?? who.phoneDisplay ?? t('unnamed');
+  const name = nameOf(contact);
+  // Who is about to be deleted: always one person, also from a company's profile.
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  // One lead is edited at a time; text typed and not saved is asked about before it is thrown away.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [asking, setAsking] = useState<'cancel' | 'close' | null>(null);
+  const onDirtyChange = useCallback((next: boolean) => setDirty(next), []);
+  const people: Person[] = company?.people ?? [{ ...contact, leadCount: profile.leads.length }];
+
+  const leaveEdit = () => {
+    if (dirty) setAsking('cancel');
+    else setEditingId(null);
+  };
+  const close = () => {
+    if (editingId && dirty) setAsking('close');
+    else onClose();
+  };
+  const discard = () => {
+    const how = asking;
+    setAsking(null);
+    setEditingId(null);
+    if (how === 'close') onClose();
+  };
 
   return (
     <Drawer
       open
-      onOpenChange={(open) => !open && onClose()}
-      title={contact.name || !contact.phoneDisplay ? name : ltrIsolate(name)}
-      subtitle={<p className="text-label text-role-ink-muted">{t('drawer.subtitle')}</p>}
+      onOpenChange={(open) => !open && close()}
+      // Esc leaves the edit form first; a second Esc closes the drawer.
+      onEscapeKeyDown={(e) => {
+        if (!editingId) return;
+        e.preventDefault();
+        leaveEdit();
+      }}
+      title={
+        company
+          ? ltrIsolate(company.domain)
+          : contact.name || !contact.phoneDisplay
+            ? name
+            : ltrIsolate(name)
+      }
+      subtitle={
+        <p className="text-label text-role-ink-muted">
+          {company ? t('drawer.companySubtitle') : t('drawer.subtitle')}
+        </p>
+      }
     >
-      <Section title={t('drawer.details')} first>
-        <Kv>
-          <Row label={t('drawer.phone')}>
-            {contact.phoneDisplay ? <Phone>{contact.phoneDisplay}</Phone> : null}
-          </Row>
-          <Row label={t('drawer.email')}>
-            {contact.email ? <UserText>{contact.email}</UserText> : null}
-          </Row>
-          <Row label={t('drawer.client')}>
-            <UserText>{project.name}</UserText>
-          </Row>
-        </Kv>
-      </Section>
-      <Section title={t('drawer.leads', { n: profile.leads.length })}>
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {profile.leads.map((lead) => (
-            <li key={lead.id}>
-              <Link
-                href={`/p/${projectId}/leads?lead=${lead.id}`}
-                className="flex items-center justify-between gap-3 rounded-field border border-role-line-strong px-3 py-2 text-start no-underline hover:bg-role-page"
-              >
-                <span className="min-w-0">
-                  <span className="block font-heading text-role-ink">
-                    <UserText>{lead.campaign ?? t('drawer.noCampaign')}</UserText>
-                  </span>
-                  <span className="text-label text-role-ink-muted">
-                    {t('drawer.leadMeta', {
-                      source: tSource(lead.source),
-                      ago: format.ago(lead.createdAt),
-                    })}
-                  </span>
-                </span>
-                <StatusChip status={lead.status} />
-              </Link>
+      <Section
+        title={
+          company
+            ? t('drawer.people', { n: people.length })
+            : t('drawer.leads', { n: profile.leads.length })
+        }
+        first
+      >
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {people.map((person) => (
+            <li key={person.id}>
+              <PersonCard
+                person={person}
+                leads={profile.leads.filter((lead) => lead.contactId === person.id)}
+                projectId={projectId}
+                editingId={editingId}
+                onEdit={setEditingId}
+                onDelete={() => setDeleting({ id: person.id, name: nameOf(person) })}
+                editForm={(lead) => (
+                  <LeadEditForm
+                    lead={lead}
+                    projectId={projectId}
+                    onDone={() => setEditingId(null)}
+                    onCancel={leaveEdit}
+                    onDirtyChange={onDirtyChange}
+                  />
+                )}
+              />
             </li>
           ))}
         </ul>
@@ -176,19 +193,31 @@ export function ContactDrawer({
           </ul>
         )}
       </Section>
-      <Section title={t('drawer.danger')}>
-        <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
-          {t('drawer.delete')}
-        </Button>
-      </Section>
-      <DeleteContactModal
-        open={confirming}
-        name={name}
-        contactId={contact.id}
-        projectId={projectId}
-        onClose={() => setConfirming(false)}
-        onDeleted={onDeleted}
-      />
+      <Modal
+        open={asking !== null}
+        onOpenChange={(open) => !open && setAsking(null)}
+        title={tEdit('discard.title')}
+        footer={
+          <>
+            <Button onClick={() => setAsking(null)}>{tEdit('discard.keep')}</Button>
+            <Button variant="danger" onClick={discard}>
+              {tEdit('discard.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <p>{tEdit('discard.body')}</p>
+      </Modal>
+      {deleting ? (
+        <DeleteContactModal
+          open
+          name={deleting.name}
+          contactId={deleting.id}
+          projectId={projectId}
+          onClose={() => setDeleting(null)}
+          onDeleted={onDeleted}
+        />
+      ) : null}
     </Drawer>
   );
 }
