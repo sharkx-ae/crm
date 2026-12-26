@@ -12,6 +12,8 @@ export const emailTemplate = z.enum([
   'task_due',
   'no_reply',
   'project_access',
+  'ticket_new',
+  'ticket_resolved',
 ]);
 
 // CONTRACTS §5: pg-boss job name → payload.

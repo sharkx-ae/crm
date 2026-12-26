@@ -14,8 +14,8 @@ const sessionOf = (role: Role, stage: 'active' | 'pending_2fa' = 'active') => ({
 });
 
 describe('can()', () => {
-  it('covers the 28 actions', () => {
-    expect(actions).toHaveLength(28);
+  it('covers the 31 actions', () => {
+    expect(actions).toHaveLength(31);
   });
 
   describe.each(actions)('%s', (a) => {
