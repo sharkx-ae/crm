@@ -64,7 +64,7 @@ git grep -nIiE "dev.?login|dev.?bypass|devSignIn|__DEV__|states-demo|sheet-demo|
 
 **Keep:** test files and fixtures (they are never in a build), `localhost` in the `.env.example` files and in the `development` profile, the real empty, loading, error and offline states.
 
-**After this, local sign-in** uses a seeded person with `SEED_PASSWORD` and the real code step. Before removing the demo sign-in, write in `app/README.md` where a developer reads that code when no email service is set.
+**After this, local sign-in** uses a seeded person with `SEED_PASSWORD` and the real code step. Before removing the demo sign-in, write it down in a short `app/README.md` (new): without an email service, the local api saves every email as a file in `api/.mail/`, and the code is in the newest one.
 
 **So it cannot come back:** add `app/scripts/check-no-demo.mjs` to `pnpm lint`. It fails on the words above in `app/src` and `app/messages`, on a `REPLACE-WITH` in `eas.json`, and on an `http://` address in the `preview` or `production` profile.
 
