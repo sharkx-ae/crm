@@ -33,8 +33,8 @@ A person reads the client project's report on the phone, shares it or the lead l
 - Changing a filter keeps the old numbers on screen, dimmed, until the new ones arrive. A late answer never replaces a newer one.
 
 **Done when**
-- [ ] For the same range and filters, every number equals the web's, for staff and for a client user.
-- [ ] A client user sees no Owner choice, and the answer has no `byOwner`.
+- [ ] For the same range and filters, every number equals the web's, for staff and for a client user. (Api checked: the phone and web answers are equal, `reports-routes.test.ts`. Still to check on a phone: what is drawn.)
+- [x] A client user sees no Owner choice, and the answer has no `byOwner`. (`reports-routes.test.ts`, `reports.test.ts`)
 - [ ] 90 days of data draws without a visible stutter on a mid-range Android phone.
 
 ## S2 · Export

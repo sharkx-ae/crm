@@ -26,7 +26,7 @@ import {
 } from '../../contracts/leads.ts';
 import { projectOptionsResponse } from '../../contracts/projects.ts';
 import { type PushPrefs, pushPrefs } from '../../contracts/push.ts';
-import { overviewResponse } from '../../contracts/reports.ts';
+import { overviewResponse, reportsBreakdown } from '../../contracts/reports.ts';
 import { task, tasksResponse } from '../../contracts/tasks.ts';
 import {
   type CreateTicketRequest,
@@ -101,6 +101,20 @@ export function createEndpoints(client: ApiClient) {
 
     overview: (projectId: string) =>
       client.request(overviewResponse, `/reports/overview${scope(projectId)}`),
+
+    // M18 S1: the Reports screen. The same query as the web (range, or both dates, then the filters).
+    reportsBreakdown: (
+      projectId: string,
+      query: {
+        range?: number;
+        from?: string;
+        to?: string;
+        source?: string;
+        status?: string;
+        campaign?: string;
+      } = {},
+    ) =>
+      client.request(reportsBreakdown, `/reports/breakdown${queryString({ projectId, ...query })}`),
 
     inboxSummary: (projectId: string) =>
       client.request(inboxSummary, `/projects/${projectId}/inbox/summary`),

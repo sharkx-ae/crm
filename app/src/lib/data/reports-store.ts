@@ -1,0 +1,61 @@
+import { useSyncExternalStore } from 'react';
+import { type DimKey, type DimSort, NO_SORT } from '../reports/dimensions.ts';
+import { DEFAULT_CHOICE, type RangeChoice, type ReportsChoice } from '../reports/query.ts';
+
+// What the person chose on Reports, shared between the screen and its sheets (filters, custom dates, sort), which are
+// separate routes. In memory only (M0 decision 5): it is emptied at sign-out and when the client project changes, and
+// it holds choices and the campaign names of the last answer, never a lead. `campaigns` is the list the filter sheet
+// searches; it comes from the last answer of the api.
+type Listener = () => void;
+type State = {
+  projectId: string | null;
+  choice: ReportsChoice;
+  dim: DimKey;
+  sort: DimSort;
+  campaigns: readonly string[];
+  /** The days of the last answer, to start the custom dates from. */
+  last: { from: string; to: string } | null;
+};
+
+const EMPTY: State = {
+  projectId: null,
+  choice: DEFAULT_CHOICE,
+  dim: 'source',
+  sort: NO_SORT,
+  campaigns: [],
+  last: null,
+};
+let state: State = EMPTY;
+const listeners = new Set<Listener>();
+const set = (patch: Partial<State>) => {
+  state = { ...state, ...patch };
+  for (const l of listeners) l();
+};
+
+export const reportsStore = {
+  get: () => state,
+  /** Opening Reports for another client project starts from the defaults. */
+  enter(projectId: string) {
+    if (state.projectId !== projectId) set({ ...EMPTY, projectId });
+  },
+  setRange: (range: RangeChoice) => set({ choice: { ...state.choice, range } }),
+  setFilters: (filters: Pick<ReportsChoice, 'source' | 'status' | 'campaign'>) =>
+    set({ choice: { ...state.choice, ...filters } }),
+  clearFilters: () =>
+    set({ choice: { ...state.choice, source: null, status: null, campaign: null } }),
+  setDim: (dim: DimKey) => set({ dim }),
+  setSort: (sort: DimSort) => set({ sort }),
+  /** From an answer: the campaign list for the filter sheet and the days it covered. */
+  learn(campaigns: readonly string[], last: { from: string; to: string }) {
+    set({ campaigns, last });
+  },
+  clear() {
+    set(EMPTY);
+  },
+  subscribe(l: Listener) {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  },
+};
+
+export const useReportsStore = () => useSyncExternalStore(reportsStore.subscribe, reportsStore.get);

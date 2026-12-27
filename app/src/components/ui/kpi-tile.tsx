@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { TileLine } from '../../lib/format/overview-tiles.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { colors, fonts, space } from '../../theme/theme.ts';
 import { Card } from './card.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
@@ -21,6 +21,8 @@ export function KpiTile({
   icon,
   line = 'blue',
   accent = false,
+  caption,
+  captionSpoken,
 }: {
   label: string;
   value: string;
@@ -28,12 +30,18 @@ export function KpiTile({
   icon?: IconName;
   line?: TileLine;
   accent?: boolean;
+  /** A line under the numeral, such as the change from the period before (Reports, M18 S1). */
+  caption?: string;
+  /** What a screen reader says for the caption, when it needs more than the printed words (the direction). */
+  captionSpoken?: string;
 }) {
   return (
     <View
       style={[styles.tile, columns === 3 ? styles.third : styles.half]}
       accessible
-      accessibilityLabel={`${label}: ${value}`}
+      accessibilityLabel={
+        caption ? `${label}: ${value}. ${captionSpoken ?? caption}` : `${label}: ${value}`
+      }
     >
       <Card>
         <View style={[styles.line, { backgroundColor: LINE[line] }]} />
@@ -51,6 +59,11 @@ export function KpiTile({
         >
           {value}
         </Text>
+        {caption ? (
+          <Text variant="label" tone="muted" style={styles.caption}>
+            {caption}
+          </Text>
+        ) : null}
       </Card>
     </View>
   );
@@ -64,4 +77,6 @@ const styles = StyleSheet.create({
   line: { height: 3, borderRadius: 2, marginBottom: space[3] },
   head: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   label: { flexShrink: 1 },
+  // Sentence case small text, not the mono caps of a label: "+12.0% vs previous 30 days" is read, not scanned.
+  caption: { fontFamily: fonts.text, textTransform: 'none', letterSpacing: 0, marginTop: space[1] },
 });
