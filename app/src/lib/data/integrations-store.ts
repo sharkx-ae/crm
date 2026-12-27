@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { type ConnectionFilter, NO_CONNECTION_FILTER } from '../integrations/cards.ts';
+import { setupStore } from './setup-store.ts';
 
 // What the connectors screens share (M16 S1): a counter other screens bump when a connection was taken apart or a
 // number deleted, so the lists ask again when they come back into view; and what the staff Connections list is
@@ -21,7 +22,10 @@ export const integrationsStore = {
   bump: () => set({ version: state.version + 1 }),
   setAttention: (attention: 'needs' | 'all') => set({ attention }),
   setFilter: (filter: ConnectionFilter) => set({ filter }),
-  clear: () => set({ ...START, version: state.version + 1 }),
+  clear: () => {
+    setupStore.clear(); // a half-edited mapping is not carried to the next person or client project
+    set({ ...START, version: state.version + 1 });
+  },
   subscribe(l: Listener) {
     listeners.add(l);
     return () => listeners.delete(l);

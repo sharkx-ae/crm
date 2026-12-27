@@ -163,6 +163,10 @@ function RootStack() {
       />
       <Stack.Screen name="website-key" options={compactSheet} />
       <Stack.Screen name="whatsapp-connect" options={sheet} />
+      <Stack.Screen name="setup-choose" options={pushedHeader} />
+      <Stack.Screen name="setup-webhook" options={pushedHeader} />
+      <Stack.Screen name="setup-fields" options={pushedHeader} />
+      <Stack.Screen name="setup-target" options={sheet} />
       <Stack.Screen name="integration-disconnect" options={sheet} />
       <Stack.Screen name="number-delete" options={sheet} />
       <Stack.Screen

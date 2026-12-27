@@ -10,8 +10,11 @@ import { formSnippetResponse } from '../../contracts/forms.ts';
 import {
   connectionsResponse,
   disconnectResponse,
+  googleWebhookResponse,
   type HubPlatform,
   hubResponse,
+  leadFormsResponse,
+  listChoicesResponse,
   startConnectResponse,
 } from '../../contracts/hub.ts';
 import {
@@ -30,6 +33,7 @@ import {
   leadDetail,
   leadNotesResponse,
   leadsPage,
+  type MappingTarget,
   markLeadResponse,
   updateLeadResponse,
 } from '../../contracts/leads.ts';
@@ -153,6 +157,26 @@ export function createEndpoints(client: ApiClient) {
     rotateFormKey: (projectId: string) =>
       client.request(formSnippetResponse, `/projects/${projectId}/forms/rotate`, {
         body: { projectId },
+      }),
+    // M16 S3: the account, the forms and the fields of a connection that is signed in.
+    integrationChoices: (projectId: string, platform: HubPlatform) =>
+      client.request(
+        listChoicesResponse,
+        `/projects/${projectId}/integrations/${platform}/choices`,
+      ),
+    saveIntegrationChoices: (projectId: string, platform: HubPlatform, ids: string[]) =>
+      client.request(okResponse, `/projects/${projectId}/integrations/${platform}/choices`, {
+        method: 'PUT',
+        body: { projectId, ids },
+      }),
+    connectedForms: (projectId: string, platform: HubPlatform) =>
+      client.request(leadFormsResponse, `/projects/${projectId}/integrations/${platform}/forms`),
+    googleWebhook: (projectId: string) =>
+      client.request(googleWebhookResponse, `/projects/${projectId}/integrations/google/webhook`),
+    saveFormMapping: (formId: string, projectId: string, mapping: Record<string, MappingTarget>) =>
+      client.request(okResponse, `/lead-forms/${formId}/mapping`, {
+        method: 'PUT',
+        body: { projectId, mapping },
       }),
     waNumbers: (projectId: string) =>
       client.request(waNumbersResponse, `/projects/${projectId}/whatsapp/numbers`),
