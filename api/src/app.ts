@@ -17,7 +17,11 @@ import { csvRoutes } from './modules/integrations/csv/index.ts';
 import { hubRoutes } from './modules/integrations/hub/index.ts';
 import { websiteRoutes } from './modules/integrations/website/index.ts';
 import { leadRoutes } from './modules/leads/index.ts';
-import { mobileIntegrationRoutes, mobileRoutes } from './modules/mobile/index.ts';
+import {
+  mobileCsvImportRoutes,
+  mobileIntegrationRoutes,
+  mobileRoutes,
+} from './modules/mobile/index.ts';
 import { notificationRoutes } from './modules/notifications/index.ts';
 import { pipelineRoutes } from './modules/pipeline/index.ts';
 import { projectRoutes } from './modules/projects/index.ts';
@@ -74,6 +78,7 @@ export async function buildApp(env: ApiEnv, deps: AppDeps = {}): Promise<Fastify
   await app.register(taskRoutes);
   await app.register(mobileRoutes, { devLogin: env.MOBILE_DEV_LOGIN, appUrl: env.APP_URL });
   await app.register(mobileIntegrationRoutes, { env });
+  await app.register(mobileCsvImportRoutes, { enqueue: deps.enqueue });
   await app.register(ticketRoutes);
   await app.register(tourRoutes);
   return app;

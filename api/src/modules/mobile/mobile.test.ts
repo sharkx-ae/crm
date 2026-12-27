@@ -503,6 +503,9 @@ describe('parity with the web routes (D10)', () => {
         'GET /m/v1/reports/overview',
         'GET /m/v1/reports/breakdown',
         'POST /m/v1/leads/export',
+        'POST /m/v1/projects/:projectId/csv-imports',
+        'POST /m/v1/projects/:projectId/csv-imports/:uploadId/start',
+        'GET /m/v1/projects/:projectId/csv-imports/:uploadId',
         'GET /m/v1/connections',
         'GET /m/v1/projects/:projectId/integrations',
         'POST /m/v1/projects/:projectId/integrations/:platform/disconnect',
@@ -1068,6 +1071,37 @@ describe('M18 S2: the lead export through the phone', () => {
     );
     expect((await call('POST', '/m/v1/leads/export', { token: staff, body })).statusCode).toBe(200);
     expect((await call('POST', '/m/v1/leads/export', { body })).statusCode).toBe(401);
+  });
+});
+
+describe('M18 S3: the CSV import through the phone', () => {
+  it('stages a file for a client user of the project and reads it back; refuses a stranger and no session', async () => {
+    const raw = { 'content-type': 'application/octet-stream' };
+    const file = Buffer.from('name,phone\nAda,+971501110077\n');
+    const url = `/m/v1/projects/${project}/csv-imports`;
+    const staged = await call('POST', url, { token: client, body: file, headers: raw });
+    expect(staged.statusCode, staged.body).toBe(200);
+    const { uploadId } = staged.json();
+    expect((await call('GET', `${url}/${uploadId}`, { token: client })).statusCode).toBe(200);
+    // A start for another project than the path is refused before anything runs.
+    const mismatch = await call('POST', `${url}/${uploadId}/start`, {
+      token: client,
+      body: { projectId: other, mapping: { name: 'name', phone: 'phone' } },
+    });
+    expect(mismatch.statusCode).toBe(422);
+    expect((await call('POST', url, { token: staff, body: file, headers: raw })).statusCode).toBe(
+      200,
+    );
+    expect(
+      (
+        await call('POST', `/m/v1/projects/${other}/csv-imports`, {
+          token: client,
+          body: file,
+          headers: raw,
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect((await call('POST', url, { body: file, headers: raw })).statusCode).toBe(401);
   });
 });
 
