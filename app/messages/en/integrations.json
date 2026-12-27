@@ -214,7 +214,18 @@
       "failed": "We could not delete this number. Try again."
     },
     "loadError": "We could not load the numbers.",
-    "noNumbers": "No WhatsApp number connected yet"
+    "noNumbers": "No WhatsApp number connected yet",
+    "computer": {
+      "button": "Connect a WhatsApp number",
+      "reconnect": "Reconnect on a computer",
+      "title": "Use a computer for this step",
+      "body": "Open YAN CRM on a computer and scan the QR code with the WhatsApp Business app on this phone.",
+      "send": "Send me the link",
+      "close": "Close",
+      "shareMessage": "Open this on a computer, sign in, and scan the QR code with the WhatsApp Business app: {url}",
+      "noWebUrl": "The link cannot be made because the web address of YAN CRM is not set in this app.",
+      "after": "The number shows here after you pull down to refresh."
+    }
   },
   "offlineReason": "Not available offline",
   "unknownPlatform": "This connector is not in the app.",
@@ -223,5 +234,34 @@
     "lastLead": "Last lead",
     "covers": "Covers",
     "status": "Status"
+  },
+  "snippet": {
+    "help": "Send this script to whoever runs the website. It sends every form on the page to YAN CRM and leaves the form's own submit alone.",
+    "title": "Website form",
+    "script": "Script",
+    "share": "Share script",
+    "shareTitle": "YAN CRM form script",
+    "noWebUrl": "The script cannot be shown here because the web address of YAN CRM is not set in this app.",
+    "origins": "Site addresses",
+    "originsHint": "Start with https://. Only these sites may send the form.",
+    "placeholder": "https://www.example.com",
+    "site": "Site address {n}",
+    "removeSite": "Remove site address {n}",
+    "addMore": "Add another site",
+    "save": "Save addresses",
+    "saving": "Saving…",
+    "saved": "Site addresses saved",
+    "needOrigin": "Add at least one site address.",
+    "needHttps": "Start with https:// and write only the site, with no page after it.",
+    "rotate": "New form key",
+    "rotateTitle": "Create a new form key?",
+    "rotateBody": "The script on your site stops working until you replace it with the new one.",
+    "rotateConfirm": "Create new key",
+    "rotateCancel": "Cancel",
+    "rotating": "Creating…",
+    "rotated": "The form key changed. Share the script again.",
+    "rotateFailed": "We could not make a new key. Try again.",
+    "saveFailed": "We could not save the addresses. Try again.",
+    "openForm": "Form script and sites"
   }
 }

@@ -115,6 +115,7 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
         ...(numberId ? { numberId, label: label ?? '', last4: digits ?? '' } : {}),
       },
     });
+  const onComputer = () => router.push({ pathname: '/whatsapp-connect', params: { projectId } });
   const remove = (n: WaNumber) =>
     router.push({
       pathname: '/number-delete',
@@ -153,6 +154,7 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
               state={numbers}
               staff={staff}
               offline={offline}
+              onReconnect={onComputer}
               onDisconnect={(n) => disconnect(n.id, numberName(n), last4(n.phoneE164))}
               onDelete={remove}
             />
@@ -234,12 +236,14 @@ function Numbers({
   staff,
   offline,
   onDisconnect,
+  onReconnect,
   onDelete,
 }: {
   state: ReturnType<typeof useResource<{ numbers: WaNumber[] } | null>>;
   staff: boolean;
   offline: boolean;
   onDisconnect: (n: WaNumber) => void;
+  onReconnect: () => void;
   onDelete: (n: WaNumber) => void;
 }) {
   if (state.status === 'loading') return <LoadingState rows={2} />;
@@ -285,6 +289,9 @@ function Numbers({
             </View>
           ) : null}
           <View style={styles.actions}>
+            {n.needsReconnect ? (
+              <Button label={t('integrations.whatsapp.computer.reconnect')} onPress={onReconnect} />
+            ) : null}
             {n.health !== 'not_connected' ? (
               <Button
                 label={t('integrations.disconnect.button')}

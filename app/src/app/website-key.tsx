@@ -1,0 +1,76 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { SheetContent } from '../components/layout/sheet.tsx';
+import { Notice } from '../components/states/notice.tsx';
+import { Button } from '../components/ui/button.tsx';
+import { Text } from '../components/ui/text.tsx';
+import { useToast } from '../components/ui/toast.tsx';
+import { errorMessage } from '../lib/api/error-message.ts';
+import { integrationsStore } from '../lib/data/integrations-store.ts';
+import { t } from '../lib/i18n/index.ts';
+import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useOffline } from '../lib/net/use-offline.ts';
+import { useSession } from '../lib/session/session-context.tsx';
+
+// New form key (M16 S4): asks first, and says the script on the site must be replaced. The sheet stays open on a failure.
+function KeySheet() {
+  const { projectId } = useLocalSearchParams<{ projectId: string }>();
+  const router = useRouter();
+  const { api } = useSession();
+  const toast = useToast();
+  const offline = useOffline();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.rotateFormKey(projectId);
+      integrationsStore.bump(); // the form screen asks for the new script
+      toast(t('integrations.snippet.rotated'));
+      router.back();
+    } catch (e) {
+      setError(errorMessage(e) || t('integrations.snippet.rotateFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SheetContent
+      title={t('integrations.snippet.rotateTitle')}
+      compact
+      footer={
+        <>
+          <Button
+            variant="danger"
+            label={
+              busy ? t('integrations.snippet.rotating') : t('integrations.snippet.rotateConfirm')
+            }
+            disabled={offline || busy}
+            onPress={() => void confirm()}
+          />
+          <Button
+            label={t('integrations.snippet.rotateCancel')}
+            disabled={busy}
+            onPress={() => router.back()}
+          />
+        </>
+      }
+    >
+      <Text tone="muted">{t('integrations.snippet.rotateBody')}</Text>
+      {offline ? <Notice icon="offline" text={t('integrations.offlineReason')} /> : null}
+      {error ? <Notice icon="alert" text={error} /> : null}
+    </SheetContent>
+  );
+}
+
+export default function WebsiteKey() {
+  return (
+    <RequireRoute path="/integrations">
+      <KeySheet />
+    </RequireRoute>
+  );
+}

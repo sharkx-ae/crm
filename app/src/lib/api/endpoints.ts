@@ -5,11 +5,13 @@ import {
   meResponse,
   okResponse,
 } from '../../contracts/auth.ts';
+import { formSnippetResponse } from '../../contracts/forms.ts';
 import {
   connectionsResponse,
   disconnectResponse,
   type HubPlatform,
   hubResponse,
+  startConnectResponse,
 } from '../../contracts/hub.ts';
 import {
   type InboxTab,
@@ -127,6 +129,21 @@ export function createEndpoints(client: ApiClient) {
           body: { projectId, ...(numberId ? { numberId } : {}) },
         },
       ),
+    // M16 S4: the website form. Starting it gives the key and the saved site addresses; the phone refuses the sign-in
+    // connectors until M16 S2.
+    startWebsiteForm: (projectId: string) =>
+      client.request(startConnectResponse, `/projects/${projectId}/integrations/website/connect`, {
+        body: { projectId },
+      }),
+    saveFormOrigins: (projectId: string, origins: string[]) =>
+      client.request(formSnippetResponse, `/projects/${projectId}/forms/origins`, {
+        method: 'PUT',
+        body: { projectId, origins },
+      }),
+    rotateFormKey: (projectId: string) =>
+      client.request(formSnippetResponse, `/projects/${projectId}/forms/rotate`, {
+        body: { projectId },
+      }),
     waNumbers: (projectId: string) =>
       client.request(waNumbersResponse, `/projects/${projectId}/whatsapp/numbers`),
     waNumberDeleteCounts: (projectId: string, numberId: string) =>

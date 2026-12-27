@@ -137,6 +137,12 @@ function RootStack() {
         options={{ ...pushedHeader, title: t('integrations.title.integrations') }}
       />
       <Stack.Screen name="integrations/[platform]" options={pushedHeader} />
+      <Stack.Screen
+        name="website-form"
+        options={{ ...pushedHeader, title: t('integrations.snippet.title') }}
+      />
+      <Stack.Screen name="website-key" options={compactSheet} />
+      <Stack.Screen name="whatsapp-connect" options={sheet} />
       <Stack.Screen name="integration-disconnect" options={sheet} />
       <Stack.Screen name="number-delete" options={sheet} />
       <Stack.Screen
