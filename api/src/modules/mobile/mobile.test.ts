@@ -520,6 +520,11 @@ describe('parity with the web routes (D10)', () => {
         'POST /m/v1/projects/:projectId/whatsapp/messages/:messageId/retry',
         'POST /m/v1/projects/:projectId/tasks/:id/done',
         'GET /m/v1/projects/options',
+        'GET /m/v1/projects',
+        'POST /m/v1/projects',
+        'GET /m/v1/projects/:id',
+        'GET /m/v1/projects/:id/favicon',
+        'PATCH /m/v1/projects/:id/details',
         'POST /m/v1/auth/code/send',
         'POST /m/v1/auth/code/verify',
         'POST /m/v1/auth/login',
@@ -1145,6 +1150,25 @@ describe('M14: the pipeline through the phone', () => {
     const board = await call('GET', `${at}/pipeline`, { token: client });
     const move = await call('POST', `${at}/leads/${leadId}/stage`, { token: client, body });
     expect([board.statusCode, move.statusCode]).toEqual([403, 403]);
+  });
+});
+
+// M19 S1: the behaviour is tested in admin-routes.test.ts; here each route is reached once for the coverage check below.
+describe('M19: client projects through the phone', () => {
+  it('a client user reads its own client project and nothing of the agency', async () => {
+    const at = `/m/v1/projects/${project}`;
+    const details = { name: 'New name', city: 'Dubai', industry: 'Fitness' };
+    const codes = [
+      await call('GET', '/m/v1/projects', { token: client }),
+      await call('POST', '/m/v1/projects', { token: client, body: details }),
+      await call('PATCH', `${at}/details`, {
+        token: client,
+        body: { projectId: project, ...details },
+      }),
+      await call('GET', at, { token: client }),
+      await call('GET', `/m/v1/projects/${other}/favicon`, { token: client }),
+    ].map((res) => res.statusCode);
+    expect(codes).toEqual([403, 403, 403, 200, 404]);
   });
 });
 

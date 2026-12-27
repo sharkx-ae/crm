@@ -83,6 +83,7 @@ import {
   sendWhatsAppMessage,
   setChatStar,
 } from '../whatsapp/index.ts';
+import { mobileAdminRoutes } from './admin-routes.ts';
 import { mobileContactRoutes } from './contacts-routes.ts';
 import { mobilePipelineRoutes } from './pipeline-routes.ts';
 import { mobileReportRoutes } from './reports-routes.ts';
@@ -700,4 +701,5 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean; appUrl: stri
 
   await app.register(mobileContactRoutes); // M15
   await app.register(mobilePipelineRoutes); // M14
+  await app.register(mobileAdminRoutes, { appUrl: opts.appUrl }); // M19
 };
