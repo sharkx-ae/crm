@@ -83,6 +83,7 @@ import {
   sendWhatsAppMessage,
   setChatStar,
 } from '../whatsapp/index.ts';
+import { mobileContactRoutes } from './contacts-routes.ts';
 import { mobileReportRoutes } from './reports-routes.ts';
 
 // M2 + M3 (docs/specs/M2-M3-mobile-api-signin-leads.md). The phone's route group: the same services, the same can()
@@ -692,4 +693,6 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
     },
     async ({ body, session }) => savePrefs(session, body),
   );
+
+  await app.register(mobileContactRoutes); // M15
 };

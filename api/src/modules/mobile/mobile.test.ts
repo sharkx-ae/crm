@@ -486,6 +486,9 @@ describe('parity with the web routes (D10)', () => {
         .sort(),
     ).toEqual(
       [
+        'GET /m/v1/contacts',
+        'GET /m/v1/contacts/:id',
+        'DELETE /m/v1/contacts/:id',
         'GET /m/v1/leads',
         'GET /m/v1/leads/:id',
         'GET /m/v1/leads/:id/notes',
@@ -1114,6 +1117,21 @@ describe('M4: push registration through the phone', () => {
       token: client,
       body: { muted: false, quietStart: null, quietEnd: null, timezone: 'UTC' },
     });
+  });
+});
+
+// M15: the behaviour is tested in contacts-routes.test.ts; here each route is reached once for the coverage check below.
+describe('M15: contacts through the phone', () => {
+  it('a client user is refused on every contact route of its own client project', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    for (const [method, path] of [
+      ['GET', '/contacts'],
+      ['GET', `/contacts/${id}`],
+      ['DELETE', `/contacts/${id}`],
+    ] as const) {
+      const res = await call(method, `/m/v1${path}?projectId=${project}`, { token: client });
+      expect(res.statusCode, `${method} ${path}`).toBe(403);
+    }
   });
 });
 
