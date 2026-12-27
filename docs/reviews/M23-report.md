@@ -6,7 +6,12 @@
 |---|---|---|
 | S1, files of Dev B | Dev A (Claude Code) | Done, findings below, nothing fixed yet |
 | S1, files of Dev A (`contact-store`, `pipeline-store`, `use-move-lead`, `use-board`, `lib/clients`) | Dev B | Not started |
-| S2, S3, S4 | see the spec | Not started |
+| S2, S3: Reports, Export, Integrations, Connections, website form, sign-in, Overview, Leads, Inbox, Tasks, Support (Dev B) | Dev A (Claude Code) | Done at `ec8b964` on 2026-12-28, findings M23-16 to M23-35, nothing fixed yet |
+| S2, S3: Menu, Pipeline, Contacts, Client projects (Dev A) | Dev B | Not started |
+| S2: M1 to M9 and M12 (splash), rule by rule | Dev A | Not done: their screens were checked for S3 only |
+| S4 | see the spec | Not started |
+
+**Proposed weights of M23-16 to M23-35:** not yet confirmed by Vansh.
 
 **How it was tested:** in a browser build of the app with invented answers from a made-up api, not on a phone and not with the real api. "Read" means found by reading the code, not run.
 
@@ -31,8 +36,89 @@ Weights are the reviewer's proposal. Vansh confirmed the High ones and their own
 | M23-13 | Low | `app/src/app/integrations/[platform].tsx:115`, `:122` | A WhatsApp number's label and last four digits travel as navigation parameters. The rule is: no name or number there | Read | Pass the id and look the rest up | Open |
 | M23-14 | Low | `app/src/lib/inbox/pick.ts:35` | A picked document is copied into the app's cache folder, and nothing deletes it after sending or at sign-out. The security review says nothing is written to the phone | Read. Needs a phone | Delete after sending and at sign-out | Open |
 | M23-15 | Low | `app/src/components/ui/toast.tsx` | A message on screen at sign-out, or one that arrives just after, stays up to 3 s over the sign-in page. Dev A's client project messages hold a project name | Read | Empty it at sign-out | Open |
+| M23-16 | **High** | `app/src/app/reports.tsx:116`, `app/src/app/export-sheet.tsx:52` | The Export sheet can share **the report of another client project under the name of the open one**. Open Reports for A while its answer is slow, switch to B, wait, press Export: the screen shows B, the file is named after B and holds A's numbers and campaign names. Within one project the same fault gives a file of the wrong period: choose 90 days, then 7 days before the first answer is there, and the screen shows 7 days while the file holds 90. Same cause as M23-02, but now the data leaves the app | Yes: a file named `Harbour-Clinic-report-…csv` held only Skyline's campaign; the screen said 7 days and the file 90 | Keep an answer only when it is the latest one of the open project, and write the file from the answer on screen. Export stays off while a new answer is on its way | Open, Dev B. Close with M23-02 |
+| M23-17 | **High** | `app/src/app/connections.tsx:71`, `app/src/lib/session/project-context.tsx:131` | A row in Connections can open, and disconnect, **the connection of another client project**. The app asks for the list of client projects once, at sign-in. One that was created later is in Connections but not in that list, so choosing it is ignored without a word and the old project stays. The title does show the old project's name, the confirm sheet names none. A tapped notification uses the same choice (read) | Yes: tapped New Client, Meta; Disconnect was sent for Skyline | When the id is unknown, ask for the list again first, and open nothing until that project is the chosen one. Pass the project's id to the connector screen, and name the project in the confirm sheet | Open, Dev B |
+| M23-18 | **High** | `app/src/app/integrations/index.tsx:26`, `app/src/app/number-delete.tsx:100` | Opening Integrations with a session that has ended **crashes the screen** (blank in the browser build; a phone build has no error screen either, so the app probably closes). The person never gets the sign-in page. `/number-delete` does the same when it is opened signed out. The role is read before the session is checked | Yes. Control: with an ended session the 14 other screens go to sign-in; opened signed out, the 31 others do | Read the role inside `RequireRoute`, as `support/index.tsx` does. Add a test or a lint rule for `useMe` outside it | Open, Dev B |
+| M23-19 | Medium now, **High before M16 S2** | `app/src/app/setup-fields.tsx:70`, `:106` | Going back while "Check fields" is saving **empties the field mapping of every form not saved yet**. Closing the screen clears the drafts, and the save goes on with an empty one. New leads from those forms then arrive without name, phone and email as such: these end up among the extra answers. No button leads here yet, only a link | Yes: form 1 saved, forms 2 and 3 were sent `{}` | Take a copy of all drafts before the first save, and never send a mapping for a form without a draft | Open, Dev B |
+| M23-20 | Medium, **before push is switched on** | `app/src/app/website-form.tsx:70` | With the website form open, a tapped notification of another client project changes the project under it. The form then shows the new project's key with the old project's site addresses, and Save writes them to the new project: its own site can no longer send leads | Yes, with the tap imitated: Harbour's form was saved with Skyline's address | Fill the addresses again for another project (`key={projectId}` on the form) | Open, Dev B |
+| M23-21 | Medium | `app/src/lib/data/use-resource.ts:22`, `app/src/lib/data/use-kept-resource.ts:27` | When a refresh fails, the good content is replaced by the error page. This also happens for the quiet refresh after a save: finish a task on a weak connection and the whole list is gone, next to "Task marked as done" | Yes, in Tasks. Read for the other screens that use these two | Keep what is shown and say that it could not be refreshed | Open, Dev B |
+| M23-22 | Medium | `app/src/app/chat/[id].tsx:84`, `:137` | An open chat does not show a new message from the customer. The app looks again only while one of our own messages is on its way, and a chat has no pull to refresh, so the person must leave and come back. A message that did come in that way stays unread. The web looks again by itself | Read | Look again on a timer while the chat is on screen, and mark as read again | Open, Dev B |
+| M23-23 | Medium | `app/src/app/(tabs)/overview.tsx:75`, `:91` | A tap on a number or a source in Overview opens Leads with the old search, owner and dates still on, so the list does not match the number that was tapped. Reports clears them first | Yes: after a search for "sam", "New leads waiting" asked for new leads **and** "sam" | Clear the other filters first, as in `reports.tsx` | Open, Dev B |
+| M23-24 | Medium | `app/src/app/(tabs)/leads.tsx:108` | Leads search eats the space after a word when the person pauses: "john ", a short pause, "doe" becomes "johndoe" and finds nothing | Yes | Do not write the trimmed words back into the box | Open, Dev B |
+| M23-25 | Medium | `app/src/app/website-form.tsx` | Leaving with site addresses that are not saved asks nothing and loses them. Save is not pinned to the bottom as in the mockup, so it can be below the keyboard (M13 S2: ask first, Save stays visible) | Question: read. Place of Save: seen | `use-leave-guard.ts`, and Save in the `footer` of the screen | Open, Dev B |
+| M23-26 | Low | `app/src/app/sign-in.tsx:115` | Pressing the keyboard's Go key twice signs in twice. Each one counts for the limit, and can send its own code | Yes: 2 requests | Stop when already busy | Open, Dev B |
+| M23-27 | Low | `app/src/app/integration-disconnect.tsx:79`, `app/src/app/number-delete.tsx:57`, `app/src/app/website-key.tsx:45` | The dangerous button comes first and Cancel second. M13 S2, the mockup and the web's Disconnect have Cancel first | Seen | Swap them | Open, Dev B |
+| M23-28 | Low | `app/src/app/lead/[id].tsx:316` | When the notes of a lead cannot be loaded, the card stays empty with no message and no Try again. It looks as if there are no notes | Yes | Show the error with a retry | Open, Dev B |
+| M23-29 | Low | `app/src/app/lead-assign.tsx:26` | Opened by a link, the Assign sheet is empty. `lead-mark` loads the lead itself | Yes | Do the same as `lead-mark` | Open, Dev B |
+| M23-30 | Low | `app/src/app/support/new.tsx:144` | Staff who open `/support/new` by a link get the form, and are refused only when they send it | Form: seen. Refusal: read (`ticket.create` is for client users) | `RequireRoute` with `action="ticket.create"` | Open, Dev B |
+| M23-31 | Low | `app/src/lib/integrations/setup.ts:91` | With more than 50 forms, "Select all" switches Save off and does not say why | Read | Say that 50 is the most | Open, Dev B |
+| M23-32 | Low | `app/src/lib/session/project-context.tsx:164`, `app/src/app/connections.tsx` | Opening a row of another client project puts the Connections tab and filters back to the start. The rows are also headed by the connector's name; the mockup heads them with the client project | Tab: yes. Heading: seen | Keep this list's choices, it is not about one project. Swap the two lines | Open, Dev B |
+| M23-33 | Low | `app/src/app/integrations/[platform].tsx:179` | A broken Meta or Google connection offers only Disconnect. That reconnecting is done on the web is said only for one that was never connected | Seen | Say it for a broken one too, until M16 S2 is there | Open, Dev B |
+| M23-34 | Low | `message-bubble.tsx:76`, `project-chip.tsx:22`, `health-pill.tsx:29`, `chat-title.tsx:47` | Text runs out of its box. At normal size, 390 wide: "Sent from the WhatsApp Business app" leaves the chat bubble. At 200%: a long project name leaves the screen, the health pill leaves its card, and the chat's title covers the row under it | Seen in the browser build | Let them wrap or shrink; a font limit for the header | Open, Dev B |
+| M23-35 | Low | `app/src/app/website-form.tsx:58` | The form is loaded with the "start connecting" call, so each look at it, and each save, writes an "integration.connect_started" line in the audit log | Read | After the first time, do not start again to refresh | Open, Dev B |
 
 **Signing out while offline** ends the session on the phone only. Accepted by Vansh on 2026-12-27 and written down in the [security review](../security/mobile-review.md).
+
+## S2: does it do what the spec says?
+
+Done = built as written, by reading and in the browser build. Nothing here was checked against the real api or on a phone.
+
+| Spec | Rule | Result |
+|---|---|---|
+| M10 S1 | Mark a chat as a lead, status from the chat, a double tap makes one, off when offline | Done |
+| M10 S2 | Number filter in every tab, in the search and in paging; the state in words | Done, apart from M23-05 |
+| M10 S3 | Inbox and chat look, nothing clipped at 200% | Different: M23-34 |
+| M10 S4 | Lead card with a long name, an Arabic name, no name, no owner | Done. 1,000 leads: needs a phone |
+| M10 S5 | Overview: panels, chart as one sentence, rows open Leads | Different: M23-23. Numbers equal to the web's: not checked |
+| M10 S6, S7, S9 | What a client user sees, owner and tasks, extra fields, quick name edit | Done, apart from M23-28 and M23-29 |
+| M10 S8 | Several client projects: nothing of the old one stays | Different: M23-02, M23-16, M23-17, M23-20 |
+| M11 S2 | Raise a ticket, limits, text kept after a failure, one request id | Done, apart from the question before discarding (M23-08) |
+| M11 S3 | Staff list of every project, change status, no question of project | Done. A real push needs a phone |
+| M16 S1 | Cards, order, notes, "Coming soon", three parts in Disconnect, counts before Delete | Done. Order of the buttons: M23-27 |
+| M16 S1 | A client user can disconnect a number and has no Delete | Done on screen (Delete is not shown, its link gives "This screen does not exist") |
+| M16 S1 | A Connections row, or a push, opens the right client project | Different: M23-17 |
+| M16 S2 | Sign in to a platform from the app | Missing on purpose (needs M20 and Alex) |
+| M16 S3 | Choose the account, forms and fields | Built, but no button leads to it. M23-19 and M23-31 |
+| M16 S3 | Google: warning before a new key at Reconnect; "Setup not finished" with Continue | Missing, belongs with S2 |
+| M16 S4 | Script as on the web, share, up to 20 addresses with https, new key asks first | Done, apart from M23-20, M23-25 and M23-35 |
+| M16 S5 | WhatsApp is connected on a computer, link without a sign-in | Done. The link itself: needs a phone |
+| M18 S1 | Old numbers stay and are dimmed; a late answer never replaces a newer one | Done on screen, **not** for the filter list and the file (M23-02, M23-16) |
+| M18 S1 | Bars and rows open Leads, "Show as table", sentence for a screen reader, no Owner for a client user | Done |
+| M18 S2 | Same cells, columns, names and formula guard as the web | Done by comparing the code. The files were not compared on a phone |
+| M18 S2 | 10,000 leads at most, 20 exports per 15 minutes, progress, Cancel | Done. The api's own limit: M22-04 |
+| M18 S2 | No file stays after sharing, cancelling, failing or signing out | Done by reading. Needs a phone |
+| M18 S3 | Import leads | Missing: not built yet |
+| M13 S2 | Asks before leaving with unsaved text | Different: M23-08, M23-25 |
+| M13 S2 | Not-found screen without permission | Done, apart from M23-18 and M23-30 |
+
+Nothing extra was found that no spec asks for. The ticks in M18 point to api tests that exist; they were not run again for this review.
+
+## S3: is each screen solid?
+
+Every screen was opened in the browser build with data, empty, with an error, with a session that had ended, and signed out; at 390 wide and at 360 with 200% text, with a long, an Arabic and a missing name. Sheets were opened at 360, at 200% and signed out. The offline state and double taps were read in the code, not run, apart from the sign-in. "Good" means: every state is there, nothing is off the screen at normal size, one Spectrum button.
+
+| Screen | Result |
+|---|---|
+| Reports, with range, sort and filters | Good. M23-02, M23-16, M23-21 |
+| Export | M23-16 |
+| Integrations | M23-18 |
+| One connector, Disconnect, Delete a number, WhatsApp on a computer | M23-07, M23-18, M23-27, M23-33 |
+| Connections and its filters | M23-17, M23-32 |
+| Website form, new key | M23-20, M23-25, M23-27, M23-35 |
+| Setup: forms, fields, Google link and key | Read; only the fields step was run. M23-19, M23-31 |
+| Sign-in, code, forgot password | M23-26. The code screen was read, not opened |
+| Overview | M23-21, M23-23 |
+| Leads, filters, mark, assign, note | M23-07, M23-24, M23-29 |
+| Lead | M23-28 |
+| Inbox, numbers, chat, composer | M23-05, M23-22, M23-34 |
+| Tasks, one task | M23-06, M23-07, M23-21 |
+| Support, ticket, new ticket, status | M23-07, M23-08, M23-30 |
+| Project picker | Good, but it does not know a client project made after sign-in (M23-17) |
+| Notifications | Not opened: push is off |
+
+**Compared with the mockup (360 wide):** Reports, Integrations, Connections, WhatsApp, website form, Disconnect, Delete, Export and the staff ticket list. The differences are in M23-25, M23-27 and M23-32. Smaller ones: the health pills are outlined, not filled; Export is two buttons instead of two rows; the website form has no client project under its title; Filters is a chip instead of a button in the header. The other screens were not laid next to their mockup.
+
+**Still needs a phone:** the share sheet and the file being gone afterwards; the large numbers in the tiles at 200% text (cut in the browser, which cannot shrink them as a phone does); screen reader; keyboard over the website form and the composer; the iPhone swipe on a sheet that is saving; scrolling 1,000 leads and 90 days of report.
 
 ## Who empties what
 
@@ -66,6 +152,6 @@ Weights are the reviewer's proposal. Vansh confirmed the High ones and their own
 
 ## Not read
 
-The files of Dev A in S1 (Dev B reviews them). `push/device.ts` and `push-bridge.tsx` were read but not run: push is off. Nothing was run on a phone.
+The files of Dev A (Dev B reviews them). `push/device.ts` and `push-bridge.tsx` were read but not run: push is off. Nothing was run on a phone.
 
 **Tests for the fixes:** still to write. Sign-out, an ended session and a change of project, each with a request still open, have no automatic test today. The proofs above were throwaway scripts and are not in the project.
