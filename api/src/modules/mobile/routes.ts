@@ -86,6 +86,7 @@ import {
 import { mobileAdminRoutes } from './admin-routes.ts';
 import { mobileContactRoutes } from './contacts-routes.ts';
 import { mobilePipelineRoutes } from './pipeline-routes.ts';
+import { mobileLeadsExportRoutes } from './leads-export-routes.ts';
 import { mobileReportRoutes } from './reports-routes.ts';
 
 // M2 + M3 (docs/specs/M2-M3-mobile-api-signin-leads.md). The phone's route group: the same services, the same can()
@@ -632,6 +633,7 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean; appUrl: stri
 
   // M18 S1: the Reports breakdown (its own file, so this list stays short).
   await app.register(mobileReportRoutes);
+  await app.register(mobileLeadsExportRoutes);
 
   // ---- M4: push (phone only: the web has no push, so these four have no web twin; the parity test names them).
   // Device and preference state is the person's own and writes no audit row, like opening a chat.

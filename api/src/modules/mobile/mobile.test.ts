@@ -502,6 +502,7 @@ describe('parity with the web routes (D10)', () => {
         'GET /m/v1/projects/:projectId/tasks',
         'GET /m/v1/reports/overview',
         'GET /m/v1/reports/breakdown',
+        'POST /m/v1/leads/export',
         'GET /m/v1/connections',
         'GET /m/v1/projects/:projectId/integrations',
         'POST /m/v1/projects/:projectId/integrations/:platform/disconnect',
@@ -1056,6 +1057,17 @@ describe('M16 S4: the website form through the phone', () => {
         })
       ).statusCode,
     ).toBe(422);
+  });
+});
+
+describe('M18 S2: the lead export through the phone', () => {
+  it('gives rows to staff and to a client user of the project, and 401 with no session', async () => {
+    const body = { projectId: project, limit: 2000 };
+    expect((await call('POST', '/m/v1/leads/export', { token: client, body })).statusCode).toBe(
+      200,
+    );
+    expect((await call('POST', '/m/v1/leads/export', { token: staff, body })).statusCode).toBe(200);
+    expect((await call('POST', '/m/v1/leads/export', { body })).statusCode).toBe(401);
   });
 });
 
