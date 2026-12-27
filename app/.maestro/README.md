@@ -14,6 +14,7 @@ maestro test app/.maestro/mark-ticket.yaml    # as a manager, after raise-ticket
 maestro test app/.maestro/menu-client.yaml    # as the client user (M13)
 maestro test app/.maestro/menu-staff.yaml     # as a manager (M13)
 maestro test app/.maestro/contacts.yaml       # as a manager (M15)
+maestro test app/.maestro/pipeline.yaml       # as a manager (M14)
 ```
 
 - `CODE` is the 6-digit code from the emailed message; with "Trust this device" ticked once, later runs skip it.

@@ -2,7 +2,7 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules apply) · Web specs: [F8a](F8a-stages-kanban.md), [R11](R11-pipeline-ui.md) · Tracker: none
 
-**Requested on 2026-12-27.** Status: draft, not built. This answers question 3 of M10.
+**Requested on 2026-12-27.** Status: S1 to S3 built on `app-changes` on 2026-12-27; not run on a device. This answers question 3 of M10.
 
 ## Goal
 
@@ -20,7 +20,7 @@ Staff see the leads in each pipeline stage and move a lead to another stage with
 The routes that change the stages themselves are in M17 S5.
 
 **Done when**
-- [ ] Parity and coverage tests pass. A client user gets 403, and a lead of another client project gets 404.
+- [x] Parity and coverage tests pass. A client user gets 403, and a lead of another client project gets 404.
 
 ## S2 · The board as one stage at a time
 
@@ -54,7 +54,7 @@ No dragging in this version. It fights with scrolling on a phone and does not wo
 
 **Done when**
 - [ ] A move in the app shows on the web board and in the lead's activity, and the other way round after a refresh.
-- [ ] A failed move leaves the card and both totals as they were.
+- [x] A failed move leaves the card and both totals as they were.
 - [ ] A screen reader user can move a lead and hears the result.
 
 ## Tests

@@ -6,6 +6,7 @@ import { LeadName } from '../../components/leads/lead-name.tsx';
 import { PersonBlock } from '../../components/leads/person-block.tsx';
 import { SourceTag } from '../../components/leads/source-tag.tsx';
 import { StatusLabel } from '../../components/leads/status-label.tsx';
+import { LeadStageCard } from '../../components/pipeline/lead-stage-card.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -32,7 +33,11 @@ import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
 // (the api decides, not this screen); both see the owner and can change it (R16); staff also get notes and activity.
 // Mark lead is the one primary button, pinned to the bottom half.
 function LeadScreen() {
-  const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
+  const { id, projectId, from } = useLocalSearchParams<{
+    id: string;
+    projectId: string;
+    from?: string;
+  }>();
   const router = useRouter();
   const { api } = useSession();
   const offline = useOffline();
@@ -72,7 +77,9 @@ function LeadScreen() {
       {detail.status === 'error' && !data ? (
         <ErrorState error={detail.error} onRetry={detail.reload} />
       ) : null}
-      {data ? <LeadBody data={data} id={id} projectId={projectId} /> : null}
+      {data ? (
+        <LeadBody data={data} id={id} projectId={projectId} fromPipeline={from === 'pipeline'} />
+      ) : null}
     </Screen>
   );
 }
@@ -81,10 +88,13 @@ function LeadBody({
   data,
   id,
   projectId,
+  fromPipeline,
 }: {
   data: NonNullable<ReturnType<typeof useStoredLead>>;
   id: string;
   projectId: string;
+  /** Opened from the board: its stage is known, so it can be moved from here (M14 S3). */
+  fromPipeline: boolean;
 }) {
   const lead = data.lead;
   const answers = Object.entries(lead.answers).filter(([, v]) => v.trim() !== '');
@@ -120,6 +130,8 @@ function LeadBody({
           <Text tone="muted">{lead.reason}</Text>
         ) : null}
       </View>
+
+      {fromPipeline ? <LeadStageCard id={id} projectId={projectId} /> : null}
 
       <Card style={styles.card}>
         <Text variant="label" tone="muted">

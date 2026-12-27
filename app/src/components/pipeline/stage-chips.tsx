@@ -1,0 +1,89 @@
+import { type ComponentRef, useEffect, useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { BoardColumn } from '../../contracts/pipeline.ts';
+import { t } from '../../lib/i18n/index.ts';
+import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { Text } from '../ui/text.tsx';
+
+export const leadCount = (n: number) =>
+  t(n === 1 ? 'pipeline.leadOne' : 'pipeline.leadMany', { n });
+
+// The stages in pipeline order, each with its total (M14 S2). The chosen chip scrolls into view. A long name is cut, its
+// total never is.
+export function StageChips({
+  columns,
+  selected,
+  onSelect,
+}: {
+  columns: readonly BoardColumn[];
+  selected: string | null;
+  onSelect: (stageId: string) => void;
+}) {
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const places = useRef(new Map<string, number>());
+  const reveal = (id: string | null, animated: boolean) => {
+    const x = id === null ? undefined : places.current.get(id);
+    if (x !== undefined) scroller.current?.scrollTo({ x: Math.max(0, x - space[8]), animated });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new choice moves the row, never a render
+  useEffect(() => reveal(selected, true), [selected]);
+  return (
+    <ScrollView
+      ref={scroller}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityRole="tablist"
+      accessibilityLabel={t('pipeline.stages')}
+      style={styles.scroller}
+      contentContainerStyle={styles.row}
+    >
+      {columns.map(({ stage, total }) => {
+        const on = stage.id === selected;
+        return (
+          <View
+            key={stage.id}
+            onLayout={(e) => {
+              const known = places.current.has(stage.id);
+              places.current.set(stage.id, e.nativeEvent.layout.x);
+              if (on && !known) reveal(stage.id, false);
+            }}
+          >
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityLabel={`${stage.name}, ${leadCount(total)}`}
+              accessibilityState={{ selected: on }}
+              onPress={() => onSelect(stage.id)}
+              style={[styles.chip, on && styles.on]}
+            >
+              <Text numberOfLines={1} style={styles.name}>
+                {stage.name}
+              </Text>
+              <Text tone="muted" style={styles.total}>
+                {total}
+              </Text>
+            </Pressable>
+          </View>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroller: { flexGrow: 0 },
+  row: { gap: space[2], paddingHorizontal: space[4] },
+  chip: {
+    minHeight: MIN_TARGET,
+    maxWidth: 280,
+    paddingHorizontal: space[4],
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+  },
+  on: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  name: { flexShrink: 1 },
+  total: { flexShrink: 0 },
+});

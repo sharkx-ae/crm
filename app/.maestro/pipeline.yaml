@@ -1,0 +1,19 @@
+appId: ae.sharkx.yancrm
+---
+# M14: staff open Pipeline, move a lead, open it and check its activity. Run it signed in as a manager, on a client
+# project whose first stage with leads is not "Contacted". Written, not run yet (M7.2).
+- launchApp
+- tapOn: "Open menu"
+- tapOn: "Pipeline"
+- tapOn:
+    text: "Move .* to another stage"
+    index: 0
+- tapOn: "Contacted.*"
+- assertVisible: "Moved to Contacted. Status unchanged."
+- tapOn: "Contacted, .*"
+- tapOn:
+    text: ".*(New|MQL|SQL|Not qualified).*"
+    index: 0
+- assertVisible: "Move to"
+- scrollUntilVisible:
+    element: "Activity"

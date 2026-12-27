@@ -131,6 +131,9 @@ function RootStack() {
       />
       <Stack.Screen name="contact-filter" options={sheet} />
       <Stack.Screen name="contact-delete" options={compactSheet} />
+      <Stack.Screen name="pipeline" options={{ ...pushedHeader, title: t('pipeline.title') }} />
+      <Stack.Screen name="pipeline-filters" options={sheet} />
+      <Stack.Screen name="pipeline-move" options={sheet} />
       <Stack.Screen name="lead-filters" options={sheet} />
       <Stack.Screen name="lead-mark" options={sheet} />
       <Stack.Screen name="lead-assign" options={sheet} />

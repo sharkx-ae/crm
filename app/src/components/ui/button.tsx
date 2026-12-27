@@ -18,6 +18,7 @@ export function Button({
   loading = false,
   fullWidth = true,
   accessibilityHint,
+  accessibilityLabel = label,
   icon,
 }: {
   label: string;
@@ -27,6 +28,8 @@ export function Button({
   loading?: boolean;
   fullWidth?: boolean;
   accessibilityHint?: string;
+  /** What a screen reader says when the label alone does not say which item it is for. */
+  accessibilityLabel?: string;
   /** A 1.5 stroke icon before the label; the label still carries the meaning. */
   icon?: IconName;
 }) {
@@ -37,7 +40,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}

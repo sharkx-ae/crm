@@ -7,6 +7,7 @@ import integrations from '../../../messages/en/integrations.json';
 import leads from '../../../messages/en/leads.json';
 import notifications from '../../../messages/en/notifications.json';
 import overview from '../../../messages/en/overview.json';
+import pipeline from '../../../messages/en/pipeline.json';
 import reports from '../../../messages/en/reports.json';
 import shell from '../../../messages/en/shell.json';
 import states from '../../../messages/en/states.json';
@@ -30,4 +31,5 @@ export const t = createTranslator({
   support,
   notifications,
   contacts,
+  pipeline,
 });

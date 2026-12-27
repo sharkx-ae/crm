@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ClientLeadRow, StaffLeadRow, WaitingLeadRow } from '../../contracts/leads.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
@@ -10,7 +10,12 @@ import { SourceTag, sourceLabel } from './source-tag.tsx';
 import { StatusLabel } from './status-label.tsx';
 
 // The Overview's waiting list has no owner (WaitingLeadRow); every other list does, for a client user too (R16).
-type Row = WaitingLeadRow | ClientLeadRow | StaffLeadRow;
+// Only what the card draws, so a pipeline card fits too (M14).
+type Row = Pick<
+  WaitingLeadRow,
+  'id' | 'name' | 'source' | 'campaign' | 'status' | 'createdAt' | 'answers'
+> &
+  Partial<Pick<ClientLeadRow | StaffLeadRow, 'ownerId' | 'ownerName'>>;
 
 /** One line of context under the status: the first form answer, then the campaign. */
 export function leadContext(row: Row): string | null {
@@ -27,32 +32,35 @@ export const LeadCard = memo(function LeadCard({
   row,
   onPress,
   forClient = false,
+  action,
 }: {
   row: Row;
   onPress: (row: Row) => void;
   /** The person looking is a client user. */
   forClient?: boolean;
+  /** A button under the lead (Move to), beside the tap that opens it and never inside it: a screen reader reaches both. */
+  action?: ReactNode;
 }) {
   const name = row.name ?? t('leads.detail.unnamed');
   const when = timeAgo(row.createdAt);
   const waiting = forClient && row.status === 'new';
   const context = leadContext(row);
   const { name: sourceText, sub } = sourceLabel(row.source, row.answers);
-  return (
+  const body = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[
         name,
         sub ? `${sourceText}. ${sub}` : sourceText,
         t(`leads.status.${row.status}`),
-        'ownerName' in row ? (row.ownerName ?? t('leads.unassigned')) : null,
+        row.ownerName !== undefined ? (row.ownerName ?? t('leads.unassigned')) : null,
         when,
         waiting ? t('leads.waiting') : null,
       ]
         .filter(Boolean)
         .join('. ')}
       onPress={() => onPress(row)}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [action ? styles.inner : styles.card, pressed && styles.pressed]}
     >
       <View style={styles.top}>
         <Text variant="bodyStrong" numberOfLines={1} style={styles.name}>
@@ -80,9 +88,18 @@ export const LeadCard = memo(function LeadCard({
         <View style={styles.status}>
           <StatusLabel status={row.status} />
         </View>
-        {'ownerName' in row ? <OwnerChip ownerId={row.ownerId} ownerName={row.ownerName} /> : null}
+        {row.ownerName !== undefined ? (
+          <OwnerChip ownerId={row.ownerId ?? null} ownerName={row.ownerName} />
+        ) : null}
       </View>
     </Pressable>
+  );
+  if (!action) return body;
+  return (
+    <View style={styles.withAction}>
+      {body}
+      <View style={styles.action}>{action}</View>
+    </View>
   );
 });
 
@@ -97,6 +114,20 @@ const styles = StyleSheet.create({
     gap: space[2],
     minHeight: 64,
   },
+  withAction: {
+    backgroundColor: colors.panel,
+    borderRadius: radius.panel,
+    borderWidth: 1,
+    borderColor: colors.line,
+    overflow: 'hidden',
+  },
+  inner: {
+    paddingHorizontal: space[4],
+    paddingVertical: space[3],
+    gap: space[2],
+    minHeight: 64,
+  },
+  action: { paddingHorizontal: space[4], paddingBottom: space[3] },
   pressed: { backgroundColor: colors.hover },
   top: {
     flexDirection: 'row',

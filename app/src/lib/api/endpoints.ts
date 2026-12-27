@@ -33,6 +33,7 @@ import {
   markLeadResponse,
   updateLeadResponse,
 } from '../../contracts/leads.ts';
+import { type BoardQuery, boardResponse, moveLeadStageResponse } from '../../contracts/pipeline.ts';
 import { projectOptionsResponse } from '../../contracts/projects.ts';
 import { type PushPrefs, pushPrefs } from '../../contracts/push.ts';
 import { overviewResponse, reportsBreakdown } from '../../contracts/reports.ts';
@@ -307,5 +308,13 @@ export function createEndpoints(client: ApiClient) {
       client.request(contactProfile, `/contacts/${id}${scope(projectId)}`),
     deleteContact: (id: string, projectId: string) =>
       client.request(okResponse, `/contacts/${id}${scope(projectId)}`, { method: 'DELETE' }),
+
+    /** M14: staff only. */
+    pipeline: (projectId: string, query: BoardQuery = {}) =>
+      client.request(boardResponse, `/projects/${projectId}/pipeline${queryString(query)}`),
+    moveLead: (projectId: string, leadId: string, stageId: string) =>
+      client.request(moveLeadStageResponse, `/projects/${projectId}/leads/${leadId}/stage`, {
+        body: { projectId, stageId },
+      }),
   };
 }

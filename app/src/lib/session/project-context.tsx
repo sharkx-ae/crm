@@ -14,6 +14,7 @@ import { inboxStore } from '../data/inbox-store.ts';
 import { integrationsStore } from '../data/integrations-store.ts';
 import { leadStore } from '../data/lead-store.ts';
 import { numberFilter } from '../data/number-filter.ts';
+import { pipelineStore } from '../data/pipeline-store.ts';
 import { reportsStore } from '../data/reports-store.ts';
 import { taskStore } from '../data/task-store.ts';
 import { ticketStore } from '../data/ticket-store.ts';
@@ -67,6 +68,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       numberFilter.clear();
       contactStore.clear();
       reportsStore.clear();
+      pipelineStore.clear();
       integrationsStore.clear();
       return;
     }
@@ -149,6 +151,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       numberFilter.clear();
       contactStore.clear();
       reportsStore.clear();
+      pipelineStore.clear();
       integrationsStore.clear();
     }
     shown.current = projectId;

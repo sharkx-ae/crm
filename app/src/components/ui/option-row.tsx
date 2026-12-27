@@ -31,7 +31,7 @@ export function OptionRow({
     >
       {leading}
       <View style={styles.text}>
-        <Text variant="bodyStrong" numberOfLines={1}>
+        <Text variant="bodyStrong" numberOfLines={2}>
           {title}
         </Text>
         {hint ? (

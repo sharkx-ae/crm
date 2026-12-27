@@ -41,18 +41,19 @@ const FULL: MenuRow[] = [
 ];
 
 describe('the Menu rows', () => {
-  it('today: everyone has Reports, a client user has Support, staff have Contacts and Support tickets', () => {
+  it('today: everyone has Reports, a client user has Support, staff have Contacts, Pipeline and Support tickets', () => {
     expect(shown(client, P1)).toEqual([
       ['workspace', 'reports'],
       ['setup', 'integrations', 'support'],
     ]);
     for (const staff of [manager, superAdmin])
       expect(shown(staff, P1)).toEqual([
-        ['workspace', 'contacts', 'reports'],
+        ['workspace', 'contacts', 'pipeline', 'reports'],
         ['setup', 'integrations'],
         ['agency', 'connections', 'tickets'],
       ]);
     expect(mayOpen(client, '/contacts', P1)).toBe(false);
+    expect(mayOpen(client, '/pipeline', P1)).toBe(false);
   });
 
   it('each role sees exactly its rows, groups in order, no empty group', () => {

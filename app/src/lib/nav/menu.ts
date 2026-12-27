@@ -42,6 +42,7 @@ const CLIENT: readonly Role[] = ['client'];
 // biome-ignore format: one row, one line
 export const MENU: readonly MenuRow[] = [
   { key: 'contacts', group: 'workspace', icon: 'contact', path: '/contacts', roles: STAFF, action: 'contact.read', perProject: true },
+  { key: 'pipeline', group: 'workspace', icon: 'board', path: '/pipeline', roles: STAFF, action: 'pipeline.manage', perProject: true },
   { key: 'reports', group: 'workspace', icon: 'chart', path: '/reports', roles: [...STAFF, ...CLIENT], action: 'report.read', perProject: true },
   { key: 'integrations', group: 'setup', icon: 'plug', path: '/integrations', roles: [...STAFF, ...CLIENT], action: 'integration.manage', perProject: true },
   { key: 'support', group: 'setup', icon: 'help', path: '/support', roles: CLIENT, action: 'ticket.read', perProject: true },
