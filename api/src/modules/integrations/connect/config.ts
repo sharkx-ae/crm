@@ -12,7 +12,7 @@ import {
   type TiktokEnv,
   tiktokEnvOf,
 } from '../../../lib/env.ts';
-import type { OauthPlatform } from '../_shared/adapter.ts';
+import type { Configured, OauthPlatform } from '../_shared/adapter.ts';
 
 /** What the lead adapters (Meta, Google, TikTok) need from the environment. A null part means that feature is off. */
 export type ConnectConfig = {
@@ -43,6 +43,17 @@ export function connectConfigOf(env: ApiEnv): ConnectConfig {
     stateSecret: env.INTERNAL_API_TOKEN,
     apiUrl: (env.API_PUBLIC_URL ?? `http://localhost:${env.PORT}`).replace(/\/$/, ''),
     appUrl: env.APP_URL.replace(/\/$/, ''),
+  };
+}
+
+/** Which connectors this deployment can start (the platform's keys and the token key ring are set). One reading for the web and the phone. */
+export function configuredOf(cfg: ConnectConfig): Configured {
+  return {
+    meta: !!cfg.meta && !!cfg.ring,
+    google: !!cfg.google && !!cfg.ring,
+    tiktok: !!cfg.tiktok && !!cfg.ring,
+    linkedin: !!cfg.linkedin && !!cfg.ring,
+    snapchat: !!cfg.snapchat && !!cfg.ring,
   };
 }
 
