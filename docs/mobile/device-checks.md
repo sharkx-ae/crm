@@ -51,6 +51,28 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] Leaving the form with something typed asks first: header arrow, iPhone swipe and Android Back. (Seen in a browser build for the header arrow.)
 - [ ] Closing the edit form, the new form or the contact delete sheet while it saves, on a slow connection: the screen under it stays open, and a failure is still told. (Seen in a browser build.)
 
+## M16 · Integrations and connections (Dev B)
+
+- [ ] The connector list and one connector match the web for the same client project (status, account, last lead).
+- [ ] Disconnect asks first, names the client project, and the card changes after it. Use a test client project only.
+- [ ] Connections (staff): a row of a client project made after sign-in opens that project's connector, not the old one.
+- [ ] Website form: the script copies and shares on both phones; a form on a test site using it delivers a lead; a new key asks first.
+- [ ] WhatsApp on a computer: the link or text shared from the phone opens on a computer.
+- [ ] M16 S3 (account, forms, fields): nothing is built for it to open yet. Check it when its button and routes exist.
+
+## M18 · Reports, export and import (Dev B)
+
+- [ ] Reports: the numbers equal the web's for the same range and filters; 90 days is smooth on a mid-range Android.
+- [ ] Reports: switching the client project while an answer is slow shows nothing of the old project, in the filter list or in the exported file.
+- [ ] Export of the leads and of the report: the share sheet opens on both phones, and the file reaches Mail, WhatsApp and Files.
+- [ ] After sharing, cancelling, a failure and a force-close, no export file is left on the phone. On Android the file is removed when the app is back in front, or after 5 minutes: check the timing.
+- [ ] Two exported files equal the web's for the same filters, with a name that starts with = and one in Arabic.
+- [ ] Import: the system picker opens a CSV and an Excel file on both phones; the result equals the web's for the same files.
+- [ ] Import: a 5 MB file on a slow connection; a file over 5 MB is refused before it is sent.
+- [ ] Import: losing the network right after Start does not import twice, and the screen says what happened.
+- [ ] Import: the picker's copy of the file is gone from the phone afterwards.
+- [ ] Layout of Reports, Export, Import, the connector screens and the website form at 390 and 360 wide and at 200% text, beside the mockups.
+
 ## Maestro flows: written, not run
 
 `menu-client`, `menu-staff`, `contacts`, `pipeline`, `clients` in `app/.maestro/`.
