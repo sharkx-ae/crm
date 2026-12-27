@@ -168,6 +168,7 @@ function RootStack() {
       <Stack.Screen name="setup-webhook" options={pushedHeader} />
       <Stack.Screen name="setup-fields" options={pushedHeader} />
       <Stack.Screen name="setup-target" options={sheet} />
+      <Stack.Screen name="import-leads" options={pushedHeader} />
       <Stack.Screen name="integration-disconnect" options={sheet} />
       <Stack.Screen name="number-delete" options={sheet} />
       <Stack.Screen

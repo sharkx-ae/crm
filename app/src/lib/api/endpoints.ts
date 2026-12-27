@@ -6,6 +6,7 @@ import {
   okResponse,
 } from '../../contracts/auth.ts';
 import { type ContactsQuery, contactProfile, contactsPage } from '../../contracts/contacts.ts';
+import { type CsvMapping, csvImportResponse, csvStageResponse } from '../../contracts/csv.ts';
 import { formSnippetResponse } from '../../contracts/forms.ts';
 import {
   connectionsResponse,
@@ -317,6 +318,18 @@ export function createEndpoints(client: ApiClient) {
     completeTask: (projectId: string, id: string) =>
       client.request(task, `/projects/${projectId}/tasks/${id}/done`, { body: { projectId } }),
 
+    // M18 S3: the lead file goes up as raw bytes (checked only), then one tap starts it, then it is read until done.
+    stageCsv: (projectId: string, file: Blob) =>
+      client.request(csvStageResponse, `/projects/${projectId}/csv-imports`, {
+        raw: { body: file, contentType: 'application/octet-stream' },
+        timeoutMs: 120_000,
+      }),
+    startCsv: (projectId: string, uploadId: string, mapping: CsvMapping) =>
+      client.request(csvImportResponse, `/projects/${projectId}/csv-imports/${uploadId}/start`, {
+        body: { projectId, mapping },
+      }),
+    csvImport: (projectId: string, uploadId: string) =>
+      client.request(csvImportResponse, `/projects/${projectId}/csv-imports/${uploadId}`),
     // M18 S2: one chunk of the leads file, with the list's filters; the app asks again with the cursor until there is none.
     exportLeads: (body: LeadExportRequest) =>
       client.request(leadExportRows, '/leads/export', { body }),

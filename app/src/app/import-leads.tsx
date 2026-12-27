@@ -1,0 +1,313 @@
+import { Stack, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ProjectGate } from '../components/integrations/project-gate.tsx';
+import { Screen } from '../components/layout/screen.tsx';
+import { Notice } from '../components/states/notice.tsx';
+import { OfflineNotice } from '../components/states/offline-banner.tsx';
+import { Button } from '../components/ui/button.tsx';
+import { Card } from '../components/ui/card.tsx';
+import { Text } from '../components/ui/text.tsx';
+import type { CsvImportResponse, CsvStageResponse } from '../contracts/csv.ts';
+import { integrationsStore } from '../lib/data/integrations-store.ts';
+import { leadStore } from '../lib/data/lead-store.ts';
+import { t } from '../lib/i18n/index.ts';
+import { pickLeadFile, readFile, removeFile } from '../lib/import/file.ts';
+import {
+  FileUnreadable,
+  type Problem,
+  stageProblem,
+  startProblemText,
+} from '../lib/import/problems.ts';
+import { noAnswer, type PickedFile, stageFile, startOnce, watchImport } from '../lib/import/run.ts';
+import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useOffline } from '../lib/net/use-offline.ts';
+import { useSession } from '../lib/session/session-context.tsx';
+import { space } from '../theme/theme.ts';
+
+type Phase =
+  | { name: 'choose'; problem?: Problem }
+  | { name: 'checking' }
+  | { name: 'ready'; stage: CsvStageResponse; note?: string }
+  | { name: 'starting'; stage: CsvStageResponse; lost: boolean }
+  | { name: 'unknown'; stage: CsvStageResponse }
+  | { name: 'running'; stage: CsvStageResponse; waiting: boolean }
+  | { name: 'done'; result: CsvImportResponse }
+  | { name: 'failed'; result: CsvImportResponse };
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const rows = (n: number) =>
+  n === 1 ? t('integrations.import.rowsOne') : t('integrations.import.rowsOther', { n });
+
+// Import (M18 S3): choose a CSV or Excel file, check it (nothing is added), tap Start import, then watch it run. The
+// file is sent as it is and removed from the phone's cache after the upload, also when the upload fails. The import
+// runs on the server: leaving this screen does not stop it, and Start is never sent twice for the same upload.
+export default function ImportLeadsRoute() {
+  return (
+    <RequireRoute path="/integrations">
+      <ProjectGate>{(projectId) => <Import projectId={projectId} />}</ProjectGate>
+    </RequireRoute>
+  );
+}
+
+function Import({ projectId }: { projectId: string }) {
+  const router = useRouter();
+  const { api } = useSession();
+  const offline = useOffline();
+  const [phase, setPhase] = useState<Phase>({ name: 'choose' });
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const go = useCallback((next: Phase) => alive.current && setPhase(next), []);
+
+  const finish = useCallback(
+    (result: CsvImportResponse) => {
+      // Leads and the connector list ask again when they are next in view.
+      leadStore.touch();
+      integrationsStore.bump();
+      go(result.status === 'done' ? { name: 'done', result } : { name: 'failed', result });
+    },
+    [go],
+  );
+
+  const watch = useCallback(
+    async (stage: CsvStageResponse, recovering: boolean) => {
+      go({ name: 'running', stage, waiting: false });
+      try {
+        const last = await watchImport(() => api.csvImport(projectId, stage.uploadId), {
+          stopped: () => !alive.current,
+          wait,
+          onUpdate: () => {},
+          onWaiting: (waiting) => go({ name: 'running', stage, waiting }),
+          // While checking after a lost answer, "still waiting to start" ends the reading: Start may be tapped again.
+          until: (s) =>
+            s.status === 'done' || s.status === 'failed' || (recovering && s.status === 'staged'),
+        });
+        if (!last) return;
+        if (last.status === 'staged')
+          return go({ name: 'ready', stage, note: t('integrations.import.startFailed') });
+        finish(last);
+      } catch {
+        go({ name: 'ready', stage, note: t('integrations.import.startFailed') });
+      }
+    },
+    [api, finish, go, projectId],
+  );
+
+  const choose = async () => {
+    let file: PickedFile | null;
+    try {
+      file = await pickLeadFile();
+    } catch {
+      return go({ name: 'choose', problem: stageProblem(new FileUnreadable()) });
+    }
+    if (!file) return;
+    go({ name: 'checking' });
+    try {
+      const stage = await stageFile(file, {
+        read: readFile,
+        send: (blob) => api.stageCsv(projectId, blob),
+        remove: removeFile,
+      });
+      go({ name: 'ready', stage });
+    } catch (e) {
+      go({ name: 'choose', problem: stageProblem(e) });
+    }
+  };
+
+  const start = async (stage: CsvStageResponse) => {
+    go({ name: 'starting', stage, lost: false });
+    try {
+      const started = await startOnce({ projectId, uploadId: stage.uploadId }, stage.suggested, {
+        start: (p, u, m) => api.startCsv(p, u, m),
+        read: (p, u) => api.csvImport(p, u),
+        onLostAnswer: () => go({ name: 'starting', stage, lost: true }),
+      });
+      if (started === 'unknown') {
+        go({ name: 'unknown', stage });
+        return void watch(stage, true);
+      }
+      if (started.status === 'done' || started.status === 'failed') return finish(started);
+      void watch(stage, false);
+    } catch (e) {
+      go({
+        name: 'ready',
+        stage,
+        note: noAnswer(e) ? t('integrations.import.startFailed') : startProblemText(e),
+      });
+    }
+  };
+
+  const again = () => go({ name: 'choose' });
+  const leads = () => router.dismissTo('/leads');
+  const busy = phase.name === 'checking' || phase.name === 'starting';
+
+  return (
+    <Screen
+      edges={['bottom']}
+      header={offline ? <OfflineNotice /> : undefined}
+      footer={footerFor(phase, {
+        offline,
+        busy,
+        onChoose: () => void choose(),
+        onStart: (stage) => void start(stage),
+        onAgain: again,
+        onLeads: leads,
+      })}
+    >
+      <Stack.Screen options={{ title: t('integrations.import.title') }} />
+      {phase.name === 'choose' ? (
+        <>
+          <Text>{t('integrations.import.intro')}</Text>
+          {phase.problem ? (
+            <Card style={styles.card}>
+              <Text variant="bodyStrong">{phase.problem.title}</Text>
+              <Text>{phase.problem.text}</Text>
+            </Card>
+          ) : null}
+        </>
+      ) : null}
+      {phase.name === 'checking' ? (
+        <Text accessibilityLiveRegion="polite">{t('integrations.import.checking')}</Text>
+      ) : null}
+      {phase.name === 'ready' || phase.name === 'starting' || phase.name === 'unknown' ? (
+        <Ready phase={phase} />
+      ) : null}
+      {phase.name === 'running' ? (
+        <View style={styles.block} accessibilityLiveRegion="polite">
+          <Text variant="section">{t('integrations.import.runningTitle')}</Text>
+          <Text variant="bodyStrong">
+            {phase.stage.rowCount === 1
+              ? t('integrations.import.runningRowsOne')
+              : t('integrations.import.runningRowsOther', { n: phase.stage.rowCount })}
+          </Text>
+          <Text tone="muted">{t('integrations.import.runningHint')}</Text>
+          {phase.waiting ? <Notice icon="offline" text={t('integrations.import.waiting')} /> : null}
+        </View>
+      ) : null}
+      {phase.name === 'done' ? <Result result={phase.result} /> : null}
+      {phase.name === 'failed' ? (
+        <View style={styles.block}>
+          <Notice icon="alert" text={t('integrations.import.failedTitle')} />
+          <Text>{t('integrations.import.failedBody')}</Text>
+        </View>
+      ) : null}
+    </Screen>
+  );
+}
+
+function footerFor(
+  phase: Phase,
+  a: {
+    offline: boolean;
+    busy: boolean;
+    onChoose: () => void;
+    onStart: (stage: CsvStageResponse) => void;
+    onAgain: () => void;
+    onLeads: () => void;
+  },
+) {
+  switch (phase.name) {
+    case 'choose':
+      return (
+        <Button
+          variant="primary"
+          icon="upload"
+          label={t('integrations.import.choose')}
+          disabled={a.offline}
+          onPress={a.onChoose}
+        />
+      );
+    case 'ready':
+      return (
+        <>
+          <Button
+            variant="primary"
+            label={t('integrations.import.start')}
+            disabled={a.offline}
+            onPress={() => a.onStart(phase.stage)}
+          />
+          <Button
+            label={t('integrations.import.chooseAnother')}
+            disabled={a.offline}
+            onPress={a.onChoose}
+          />
+        </>
+      );
+    case 'starting':
+      return (
+        <Button
+          variant="primary"
+          label={t('integrations.import.starting')}
+          disabled
+          onPress={() => {}}
+        />
+      );
+    case 'done':
+    case 'failed':
+      return (
+        <>
+          <Button variant="primary" label={t('integrations.import.seeLeads')} onPress={a.onLeads} />
+          <Button label={t('integrations.import.another')} onPress={a.onAgain} />
+        </>
+      );
+    default:
+      return undefined;
+  }
+}
+
+function Ready({ phase }: { phase: Extract<Phase, { name: 'ready' | 'starting' | 'unknown' }> }) {
+  const { stage } = phase;
+  return (
+    <>
+      <Text variant="section">{t('integrations.import.readyTitle')}</Text>
+      <Card style={styles.card}>
+        <Text variant="bodyStrong">{rows(stage.rowCount)}</Text>
+        <Text variant="label" tone="muted">
+          {t('integrations.import.columnsTitle')}
+        </Text>
+        {stage.headers.map((h, i) => (
+          // Column names come from the file; the same name can appear twice.
+          // biome-ignore lint/suspicious/noArrayIndexKey: a list of names that never changes while shown
+          <Text key={`${i}-${h}`} numberOfLines={2}>
+            {h}
+          </Text>
+        ))}
+      </Card>
+      <Text tone="muted">{t('integrations.import.columnsHint')}</Text>
+      {phase.name === 'ready' && phase.note ? <Notice icon="alert" text={phase.note} /> : null}
+      {phase.name === 'starting' && phase.lost ? (
+        <Notice icon="offline" text={t('integrations.import.lostAnswer')} />
+      ) : null}
+      {phase.name === 'unknown' ? (
+        <Notice icon="offline" text={t('integrations.import.lostAnswer')} />
+      ) : null}
+    </>
+  );
+}
+
+function Result({ result }: { result: CsvImportResponse }) {
+  const { summary, skips } = result;
+  const more = summary.skipped - skips.length;
+  return (
+    <View style={styles.block} accessibilityLiveRegion="polite">
+      <Text variant="section">{t('integrations.import.doneTitle')}</Text>
+      <Text variant="bodyStrong">{t('integrations.import.summary', summary)}</Text>
+      {skips.map((s) => (
+        <Text key={s.row} tone="muted">
+          {t('integrations.import.skipLine', { row: s.row })}
+        </Text>
+      ))}
+      {more > 0 ? <Text tone="muted">{t('integrations.import.skipMore', { n: more })}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { gap: space[2] },
+  block: { gap: space[2] },
+});

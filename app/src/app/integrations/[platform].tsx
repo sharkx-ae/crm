@@ -166,6 +166,14 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
               onPress={() => router.push('/website-form')}
             />
           ) : null}
+          {platform === 'csv' ? (
+            <Button
+              variant="primary"
+              icon="upload"
+              label={t('integrations.import.button')}
+              onPress={() => router.push('/import-leads')}
+            />
+          ) : null}
           {platform === 'whatsapp' ? (
             <Button
               variant="primary"
