@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GridRow } from '../components/layout/grid-row.tsx';
 import { ProjectChip } from '../components/layout/project-chip.tsx';
+import { ProjectTitle } from '../components/layout/project-title.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { SourceMark } from '../components/leads/source-mark.tsx';
 import { sourceName } from '../components/leads/source-tag.tsx';
@@ -29,6 +30,7 @@ import { TAB_OF_STATUS } from '../lib/format/overview-panels.ts';
 import { t } from '../lib/i18n/index.ts';
 import { cardColumns, chunk, kpiColumns } from '../lib/layout/size-class.ts';
 import { useSizeClass } from '../lib/layout/use-size-class.ts';
+import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import {
   dayPoints,
@@ -53,7 +55,6 @@ import { count, minutes } from '../lib/reports/numbers.ts';
 import { filterCount, RANGE_PRESETS, toApiQuery } from '../lib/reports/query.ts';
 import { reportTiles } from '../lib/reports/tiles.ts';
 import { useProject } from '../lib/session/project-context.tsx';
-import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, space } from '../theme/theme.ts';
 
@@ -62,9 +63,10 @@ import { colors, MIN_TARGET, space } from '../theme/theme.ts';
 // numbers come from the api's breakdown and are only drawn here. Opened from the Menu (M13) or by its path, /reports.
 export default function ReportsRoute() {
   return (
-    <RequireSession>
+    <RequireRoute path="/reports">
+      <Stack.Screen options={{ headerTitle: () => <ProjectTitle title={t('reports.title')} /> }} />
       <ReportsGate />
-    </RequireSession>
+    </RequireRoute>
   );
 }
 
@@ -80,14 +82,7 @@ function ReportsGate() {
   }, [projectId, entered]);
 
   if (project.status === 'ready' && project.project && store.projectId === project.project.id) {
-    return (
-      <ReportsBody
-        projectId={project.project.id}
-        projectName={project.project.name}
-        timeZone={project.project.timezone}
-        canChoose={project.canChoose}
-      />
-    );
+    return <ReportsBody projectId={project.project.id} timeZone={project.project.timezone} />;
   }
   return (
     <Screen edges={['bottom']}>
@@ -106,17 +101,7 @@ function ReportsGate() {
   );
 }
 
-function ReportsBody({
-  projectId,
-  projectName,
-  timeZone,
-  canChoose,
-}: {
-  projectId: string;
-  projectName: string;
-  timeZone: string;
-  canChoose: boolean;
-}) {
+function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: string }) {
   const router = useRouter();
   const { api } = useSession();
   const offline = useOffline();
@@ -165,13 +150,7 @@ function ReportsBody({
       refreshing={refreshing}
       header={
         <>
-          {canChoose ? (
-            <ProjectChip />
-          ) : (
-            <Text tone="muted" numberOfLines={1}>
-              {projectName}
-            </Text>
-          )}
+          <ProjectChip />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}

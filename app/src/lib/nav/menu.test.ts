@@ -41,10 +41,19 @@ const FULL: MenuRow[] = [
 ];
 
 describe('the Menu rows', () => {
-  it('today: a client user has Support, staff have Support tickets', () => {
-    expect(shown(client, P1)).toEqual([['setup', 'support']]);
-    expect(shown(manager, P1)).toEqual([['agency', 'tickets']]);
-    expect(shown(superAdmin, P1)).toEqual([['agency', 'tickets']]);
+  it('today: everyone has Reports, a client user has Support, staff have Support tickets', () => {
+    expect(shown(client, P1)).toEqual([
+      ['workspace', 'reports'],
+      ['setup', 'support'],
+    ]);
+    expect(shown(manager, P1)).toEqual([
+      ['workspace', 'reports'],
+      ['agency', 'tickets'],
+    ]);
+    expect(shown(superAdmin, P1)).toEqual([
+      ['workspace', 'reports'],
+      ['agency', 'tickets'],
+    ]);
   });
 
   it('each role sees exactly its rows, groups in order, no empty group', () => {
