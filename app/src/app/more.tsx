@@ -8,9 +8,9 @@ import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Card } from '../components/ui/card.tsx';
 import { Icon } from '../components/ui/icon.tsx';
+import { Initials } from '../components/ui/initials.tsx';
 import { ListCard, ListRow } from '../components/ui/list-row.tsx';
 import { Text } from '../components/ui/text.tsx';
-import { initials, personColor } from '../lib/design/avatar.ts';
 import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
 import { menuFor } from '../lib/nav/menu.ts';
@@ -32,7 +32,7 @@ function MenuScreen() {
     <Screen edges={['bottom']}>
       <Card style={styles.card}>
         <View style={styles.person}>
-          <Avatar name={me.name || me.email} seed={me.userId} size={MIN_TARGET} />
+          <Initials name={me.name || me.email} seed={me.userId} size={MIN_TARGET} />
           <View style={styles.flex}>
             <Text variant="bodyStrong" numberOfLines={2}>
               {me.email}
@@ -47,7 +47,7 @@ function MenuScreen() {
             onPress={() => router.push('/project-picker')}
             style={styles.project}
           >
-            <Avatar name={project.project.name} seed={project.project.id} size={26} />
+            <Initials name={project.project.name} seed={project.project.id} size={26} />
             <Text numberOfLines={2} style={styles.flex}>
               {project.project.name}
             </Text>
@@ -124,29 +124,6 @@ function MenuScreen() {
   );
 }
 
-/** Initials in a circle. Decorative: the name or the email stands next to it. */
-function Avatar({ name, seed, size }: { name: string; seed: string; size: number }) {
-  return (
-    <View
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
-      style={[
-        styles.avatar,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: personColor(seed) },
-      ]}
-    >
-      <Text
-        variant="bodyStrong"
-        tone="onAccent"
-        allowFontScaling={false}
-        style={size < MIN_TARGET ? styles.smallInitials : undefined}
-      >
-        {initials(name)}
-      </Text>
-    </View>
-  );
-}
-
 export default function More() {
   return (
     <RequireSession>
@@ -172,7 +149,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.page,
   },
   group: { gap: space[2] },
-  avatar: { alignItems: 'center', justifyContent: 'center' },
-  smallInitials: { fontSize: 11, lineHeight: 14 },
   center: { textAlign: 'center' },
 });

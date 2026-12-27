@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import type { ProjectOption } from '../../contracts/projects.ts';
+import { faviconCache } from '../clients/favicon.ts';
 import { contactStore } from '../data/contact-store.ts';
 import { inboxStore } from '../data/inbox-store.ts';
 import { integrationsStore } from '../data/integrations-store.ts';
@@ -35,7 +36,8 @@ type ProjectApi =
       canChoose: boolean;
       /** Show another client project. An id that is not one of the options is ignored. */
       select: (id: string) => void;
-      reload: () => void;
+      /** Ask for the options again; with an id, that client project (a new one) is the one shown then. */
+      reload: (id?: string) => void;
     };
 
 const ProjectContext = createContext<ProjectApi>({ status: 'loading' });
@@ -61,6 +63,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       // Sign-out empties everything held in memory (M0 decision 5).
       setLoaded(null);
       setChosen(null);
+      faviconCache.clear();
       leadStore.clear();
       inboxStore.clear();
       taskStore.clear();
@@ -116,7 +119,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     };
   }, [signedIn, api, onNotFound]);
 
-  const reload = useCallback(() => setNonce((n) => n + 1), []);
+  const reload = useCallback((id?: string) => {
+    if (typeof id === 'string') setChosen(id); // as an onPress handler it gets an event
+    setNonce((n) => n + 1);
+  }, []);
   const select = useCallback((id: string) => {
     const known = optionsRef.current;
     if (known && !known.some((o) => o.id === id)) return;

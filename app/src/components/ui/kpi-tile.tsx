@@ -47,7 +47,7 @@ export function KpiTile({
         <View style={[styles.line, { backgroundColor: LINE[line] }]} />
         <View style={styles.head}>
           {icon ? <Icon name={icon} size={16} color={colors.inkMuted} /> : null}
-          <Text variant="label" tone="muted" numberOfLines={2} style={styles.label}>
+          <Text variant="label" tone="muted" numberOfLines={3} style={styles.label}>
             {label}
           </Text>
         </View>

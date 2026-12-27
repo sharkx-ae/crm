@@ -1,5 +1,6 @@
 import account from '../../../messages/en/account.json';
 import auth from '../../../messages/en/auth.json';
+import clients from '../../../messages/en/clients.json';
 import common from '../../../messages/en/common.json';
 import contacts from '../../../messages/en/contacts.json';
 import inbox from '../../../messages/en/inbox.json';
@@ -32,4 +33,5 @@ export const t = createTranslator({
   notifications,
   contacts,
   pipeline,
+  clients,
 });

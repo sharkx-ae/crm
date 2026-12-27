@@ -2,7 +2,9 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules apply) · Web specs: [F2b](F2b-clients-projects.md), [R5](R5-client-website-and-delete.md), [R6](R6-client-projects.md), [F1e](F1e-audit-viewer.md) · Tracker: none
 
-**Requested on 2026-12-27.** Status: draft, not built.
+**Requested on 2026-12-27.** Status: S1 built on `app-changes` on 2026-12-27, without Delete; not run on a device. S2 and S3 follow.
+
+**Decided by Vansh on 2026-12-27: deleting a client project or a manager stays on the web.** The app has no Delete for either and the api has no phone route for it. The parts below that describe it are kept for a later version only.
 
 ## Goal
 
@@ -25,7 +27,8 @@ None of these screens follows the chosen client project.
 | `GET /m/v1/projects/:id/favicon` | `project.read` |
 | `POST /m/v1/projects` | `project.create` |
 | `PATCH /m/v1/projects/:id/details` | `project.update` |
-| `DELETE /m/v1/projects/:id` | `project.delete` |
+| `GET /m/v1/projects/:id` | `project.read` |
+| `DELETE /m/v1/projects/:id` | `project.delete` (**not built**, stays on the web) |
 
 **The list, `/clients`** (Menu, Agency)
 - Four tiles: New today, Unreplied chats, Overdue follow-ups, Connections to fix. They count all projects and do not change with the search.
@@ -44,7 +47,7 @@ None of these screens follows the chosen client project.
 
 **Edit details:** name, city and industry. The rest is in Settings (M17).
 
-**Delete** (super admin)
+**Delete** (super admin; **not built**, stays on the web)
 - The sheet uses the web's text: what is removed, what stays, that it cannot be undone.
 - The person types the project's name before the button works. The web does not ask this; a phone is easier to tap by mistake. **This is new, see the question below.**
 - Then reload the project options. If the deleted project was open, move to the first one left, or show "No client projects yet".
@@ -52,8 +55,8 @@ None of these screens follows the chosen client project.
 **Done when**
 - [ ] Tiles and cards match the web for a manager and the super admin.
 - [ ] Creating with and without an email works, and creating is never done twice on a weak connection.
-- [ ] A manager sees no New and no Delete, and the api answers 403.
-- [ ] After a delete, nothing of that project stays on any tab.
+- [x] A manager sees no New and no Delete, and the api answers 403.
+- Not in this version: after a delete, nothing of that project stays on any tab.
 
 ## S2 · Team
 
@@ -61,7 +64,7 @@ Uses the user routes of M17 S1 with `kind=manager`, and two more:
 
 | Route | Action |
 |---|---|
-| `DELETE /m/v1/users/:id` | `user.manage` |
+| `DELETE /m/v1/users/:id` | `user.manage` (**not built**, stays on the web) |
 | `POST /m/v1/users/:userId/tours/:tourId/reset` | `tour.reset` |
 
 - `/team` (Menu, Admin): a card per manager with name, email, status and how long an invite still works.
@@ -99,6 +102,8 @@ Uses the user routes of M17 S1 with `kind=manager`, and two more:
 - By hand: create and delete a test client project. Never delete a real one.
 
 ## Questions for Vansh
+
+Both answered on 2026-12-27: Delete stays on the web.
 
 1. **Should deleting a client project in the app ask for its name to be typed?** Recommended: yes. It removes every lead, chat and client user, and it cannot be undone.
 2. **Should deleting a project or a manager be in the first version at all?** It is written here because you asked for these screens in full. Leaving Delete on the web would be safer and loses little.

@@ -34,7 +34,15 @@ import {
   updateLeadResponse,
 } from '../../contracts/leads.ts';
 import { type BoardQuery, boardResponse, moveLeadStageResponse } from '../../contracts/pipeline.ts';
-import { projectOptionsResponse } from '../../contracts/projects.ts';
+import {
+  type CreateProjectRequest,
+  createProjectResponse,
+  projectDetail,
+  projectFaviconResponse,
+  projectOptionsResponse,
+  projectsHomeResponse,
+  type UpdateProjectDetailsRequest,
+} from '../../contracts/projects.ts';
 import { type PushPrefs, pushPrefs } from '../../contracts/push.ts';
 import { overviewResponse, reportsBreakdown } from '../../contracts/reports.ts';
 import { task, tasksResponse } from '../../contracts/tasks.ts';
@@ -315,6 +323,19 @@ export function createEndpoints(client: ApiClient) {
     moveLead: (projectId: string, leadId: string, stageId: string) =>
       client.request(moveLeadStageResponse, `/projects/${projectId}/leads/${leadId}/stage`, {
         body: { projectId, stageId },
+      }),
+
+    /** M19 S1: staff only; creating is for the super admin. */
+    clients: (q?: string) => client.request(projectsHomeResponse, `/projects${queryString({ q })}`),
+    project: (id: string) => client.request(projectDetail, `/projects/${id}`),
+    projectFavicon: (id: string) =>
+      client.request(projectFaviconResponse, `/projects/${id}/favicon`),
+    createProject: (body: CreateProjectRequest) =>
+      client.request(createProjectResponse, '/projects', { body }),
+    updateClient: (body: UpdateProjectDetailsRequest) =>
+      client.request(projectDetail, `/projects/${body.projectId}/details`, {
+        method: 'PATCH',
+        body,
       }),
   };
 }

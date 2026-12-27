@@ -134,6 +134,16 @@ function RootStack() {
       <Stack.Screen name="pipeline" options={{ ...pushedHeader, title: t('pipeline.title') }} />
       <Stack.Screen name="pipeline-filters" options={sheet} />
       <Stack.Screen name="pipeline-move" options={sheet} />
+      <Stack.Screen name="clients" options={{ ...pushedHeader, title: t('clients.title') }} />
+      <Stack.Screen name="client-actions" options={compactSheet} />
+      <Stack.Screen
+        name="client-new"
+        options={{ ...pushedHeader, title: t('clients.form.title') }}
+      />
+      <Stack.Screen
+        name="client-edit"
+        options={{ ...pushedHeader, title: t('clients.actions.edit') }}
+      />
       <Stack.Screen name="lead-filters" options={sheet} />
       <Stack.Screen name="lead-mark" options={sheet} />
       <Stack.Screen name="lead-assign" options={sheet} />

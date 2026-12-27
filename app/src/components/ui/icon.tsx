@@ -82,6 +82,8 @@ const ICONS = {
   ),
   down: <Path d="m6 9 6 6 6-6" />,
   plus: <Path d="M12 5v14M5 12h14" />,
+  dots: <Path d="M12 5.5v.01M12 12v.01M12 18.5v.01" />,
+  up: <Path d="m6 15 6-6 6 6" />,
   trash: <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />,
   share: <Path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />,
   globe: (

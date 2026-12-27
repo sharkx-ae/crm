@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CreateProjectRequest } from '../../contracts/projects.ts';
+import { ApiError } from '../api/error.ts';
+import { createClient, findCreated } from './create.ts';
+import { faviconCache, iconUri } from './favicon.ts';
+import {
+  conflictField,
+  EMPTY_CLIENT,
+  emailOk,
+  hasBasics,
+  toCreateRequest,
+  websiteOk,
+} from './form.ts';
+
+const lost = () => new ApiError('INTERNAL', 0, { kind: 'timeout' });
+const body: CreateProjectRequest = { name: 'Palm Fitness', city: 'Dubai', industry: 'Gym' };
+const rows = [
+  { id: 'x', name: 'Palm Fitness Marina' },
+  { id: 'p', name: 'palm fitness' },
+];
+
+describe('creating a client project', () => {
+  it('an answer is used as it is, and the list is not read', async () => {
+    const clients = vi.fn();
+    const api = {
+      createProject: async () => ({ projectId: 'n', firstUserStatus: 'invited' as const }),
+      clients,
+    };
+    expect(await createClient(api, body)).toEqual({
+      kind: 'created',
+      id: 'n',
+      firstUser: 'invited',
+    });
+    expect(clients).not.toHaveBeenCalled();
+  });
+  it('a lost answer looks for the exact name instead of creating it again', async () => {
+    const createProject = vi.fn(async () => {
+      throw lost();
+    });
+    expect(await createClient({ createProject, clients: async () => ({ rows }) }, body)).toEqual({
+      kind: 'created',
+      id: 'p',
+      firstUser: null,
+    });
+    const none = { createProject, clients: async () => ({ rows: rows.slice(0, 1) }) };
+    expect(await createClient(none, body)).toEqual({ kind: 'notCreated' });
+    expect(createProject).toHaveBeenCalledTimes(2); // once per call: never repeated by itself
+  });
+  it('when the list cannot be read either, nothing is claimed', async () => {
+    const clients = async () => {
+      throw lost();
+    };
+    expect(await findCreated({ clients }, 'Palm Fitness')).toEqual({ kind: 'unknown' });
+  });
+  it('a refusal of the api reaches the form, with its field', async () => {
+    const refused = new ApiError('CONFLICT', 409, { details: { field: 'email' } });
+    const api = {
+      createProject: async () => {
+        throw refused;
+      },
+      clients: vi.fn(),
+    };
+    await expect(createClient(api, body)).rejects.toBe(refused);
+    expect(conflictField(refused)).toBe('email');
+    expect(conflictField(new ApiError('CONFLICT', 409))).toBe('name');
+    expect(conflictField(lost())).toBeNull();
+  });
+});
+
+describe('the form', () => {
+  it('leaves empty optional fields out', () => {
+    expect(toCreateRequest({ ...EMPTY_CLIENT, name: ' A ', industry: 'B', email: ' ' })).toEqual({
+      name: 'A',
+      city: 'Dubai',
+      industry: 'B',
+      businessType: 'b2c',
+    });
+    const full = { ...EMPTY_CLIENT, email: 'o@client.ae', website: 'https://client.ae' };
+    expect(toCreateRequest(full)).toMatchObject({
+      firstUser: { email: 'o@client.ae' },
+      website: 'https://client.ae',
+    });
+  });
+  it('checks what the api would refuse', () => {
+    expect(hasBasics({ name: ' ', industry: 'x' })).toBe(false);
+    expect([websiteOk(''), websiteOk('https://client.ae'), websiteOk('client.ae')]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect([emailOk(''), emailOk('a@b.ae'), emailOk('a@')]).toEqual([true, true, false]);
+  });
+});
+
+describe('icons', () => {
+  beforeEach(() => faviconCache.clear());
+  it('draws PNG, JPEG, GIF and WebP; SVG and ICO keep the initials', () => {
+    expect(iconUri({ mediaType: 'image/png', bytes: 'AA==' })).toBe('data:image/png;base64,AA==');
+    expect(iconUri({ mediaType: 'image/svg+xml', bytes: 'AA==' })).toBeNull();
+    expect(iconUri({ mediaType: 'image/x-icon', bytes: 'AA==' })).toBeNull();
+  });
+  it('asks once per version, never without an icon, and again after a failure', async () => {
+    const load = vi.fn(async () => ({ mediaType: 'image/png' as const, bytes: 'AA==' }));
+    const p = { id: 'p', hasFavicon: true, faviconAt: '2026-12-01T00:00:00.000Z' };
+    await faviconCache.get(p, load);
+    await faviconCache.get(p, load);
+    expect(load).toHaveBeenCalledTimes(1);
+    await faviconCache.get({ ...p, faviconAt: '2026-12-02T00:00:00.000Z' }, load);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(await faviconCache.get({ ...p, hasFavicon: false }, load)).toBeNull();
+    const q = { ...p, id: 'q' };
+    expect(await faviconCache.get(q, async () => Promise.reject(lost()))).toBeNull();
+    expect(await faviconCache.get(q, load)).toContain('data:');
+  });
+});

@@ -4,5 +4,16 @@
   "retry": "Try again",
   "close": "Close",
   "cancel": "Cancel",
-  "back": "Back"
+  "back": "Back",
+  "save": "Save",
+  "saveChanges": "Save changes",
+  "saving": "Saving...",
+  "discard": "Discard",
+  "unsaved": "You have unsaved changes",
+  "offlineSave": "You are offline. Connect to save.",
+  "leave": {
+    "title": "Leave without saving your changes?",
+    "stay": "Stay",
+    "leave": "Leave"
+  }
 }

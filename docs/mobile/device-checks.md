@@ -41,6 +41,15 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] After deleting a person, no tab still shows their lead, chat or task.
 - [ ] Deleting one person of a company leaves the others.
 
+## M19 S1 · Client projects
+
+- [ ] Tiles and cards match the web, for a manager and for the super admin.
+- [ ] Creating a test client project works with and without a first user's email, and the email arrives.
+- [ ] On a weak connection, creating never makes the same client project twice. (Seen in a browser build with a lost answer.)
+- [ ] A client project's icon shows when it is a PNG, JPEG, GIF or WebP, and the initials show otherwise.
+- [ ] Opening one from the list changes every tab to it.
+- [ ] Leaving the form with something typed asks first: header arrow, iPhone swipe and Android Back.
+
 ## Maestro flows: written, not run
 
-`menu-client`, `menu-staff`, `contacts`, `pipeline` in `app/.maestro/`.
+`menu-client`, `menu-staff`, `contacts`, `pipeline`, `clients` in `app/.maestro/`.
