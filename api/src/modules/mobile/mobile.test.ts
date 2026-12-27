@@ -500,6 +500,9 @@ describe('parity with the web routes (D10)', () => {
         'GET /m/v1/connections',
         'GET /m/v1/projects/:projectId/integrations',
         'POST /m/v1/projects/:projectId/integrations/:platform/disconnect',
+        'POST /m/v1/projects/:projectId/integrations/:platform/connect',
+        'PUT /m/v1/projects/:projectId/forms/origins',
+        'POST /m/v1/projects/:projectId/forms/rotate',
         'GET /m/v1/projects/:projectId/whatsapp/numbers',
         'GET /m/v1/projects/:projectId/whatsapp/numbers/:numberId/delete-counts',
         'DELETE /m/v1/projects/:projectId/whatsapp/numbers/:numberId',
@@ -1009,6 +1012,40 @@ describe('M16 S1: integrations through the phone', () => {
         })
       ).statusCode,
     ).toBe(404);
+  });
+});
+
+describe('M16 S4: the website form through the phone', () => {
+  it('starts the form, saves addresses, makes a new key, and refuses a sign-in connector', async () => {
+    const connect = await call('POST', `/m/v1/projects/${project}/integrations/website/connect`, {
+      token: client,
+      body: { projectId: project },
+    });
+    expect(connect.statusCode).toBe(200);
+    expect(
+      (
+        await call('PUT', `/m/v1/projects/${project}/forms/origins`, {
+          token: client,
+          body: { projectId: project, origins: ['https://one.example'] },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await call('POST', `/m/v1/projects/${project}/forms/rotate`, {
+          token: client,
+          body: { projectId: project },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await call('POST', `/m/v1/projects/${project}/integrations/meta/connect`, {
+          token: client,
+          body: { projectId: project },
+        })
+      ).statusCode,
+    ).toBe(422);
   });
 });
 

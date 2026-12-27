@@ -11,7 +11,13 @@ import {
   signIn,
   signInSuperAdmin,
 } from '../../../tests/helpers/http.ts';
-import { connectionsResponse, disconnectResponse, hubResponse } from '../../contracts/hub.ts';
+import { formSnippetResponse } from '../../contracts/forms.ts';
+import {
+  connectionsResponse,
+  disconnectResponse,
+  hubResponse,
+  startConnectResponse,
+} from '../../contracts/hub.ts';
 import { waNumberDeleteCounts, waNumbersResponse } from '../../contracts/whatsapp.ts';
 import { getPool } from '../../db/index.ts';
 import { CLIENTS } from '../../db/seed/data.ts';
@@ -33,7 +39,7 @@ const db = rawClient();
 const who = { super: '', manager: '', client: '', foreignClient: '' };
 
 const phone = (
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   url: string,
   token: string | null,
   body?: unknown,
@@ -45,7 +51,7 @@ const phone = (
     headers: token ? { authorization: `Bearer ${token}` } : {},
     remoteAddress: freshIp(),
   });
-const web = (method: 'GET' | 'POST' | 'DELETE', url: string, token: string, body?: unknown) =>
+const web = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, token: string, body?: unknown) =>
   app.inject({ method, url, payload: body as object | undefined, headers: asSession(token) });
 
 const auditCount = async (projectId: string, action: string) =>
@@ -261,5 +267,99 @@ describe('WhatsApp numbers', () => {
     expect(await auditCount(project, 'wa_number.deleted')).toBe(before + 1);
     expect((await numbersOf(project)).some((n) => n.id === last?.id)).toBe(false);
     expect((await phone('DELETE', url, who.manager)).statusCode).toBe(404);
+  });
+});
+
+describe('M16 S4: the website form through the phone', () => {
+  const connect = (platform: string, token: string | null, projectId = project) =>
+    phone('POST', `/projects/${projectId}/integrations/${platform}/connect`, token, { projectId });
+
+  it('are registered as mobile routes with their web twins', () => {
+    for (const label of [
+      'POST /m/v1/projects/:projectId/integrations/:platform/connect',
+      'PUT /m/v1/projects/:projectId/forms/origins',
+      'POST /m/v1/projects/:projectId/forms/rotate',
+    ]) {
+      expect(routeSpecs.get(label)?.channel, label).toBe('mobile');
+      expect(routeSpecs.has(label.replace(' /m/v1', ' ')), label).toBe(true);
+    }
+  });
+
+  it('starts the website form for every role of the project with the web\'s key and addresses', async () => {
+    for (const token of [who.super, who.manager, who.client]) {
+      const res = await connect('website', token);
+      expect(res.statusCode, res.body).toBe(200);
+      const body = startConnectResponse.parse(res.json());
+      expect(body.snippet?.key).toBeTruthy();
+      const twin = await web('POST', `/projects/${project}/integrations/website/connect`, token, {
+        projectId: project,
+      });
+      expect(body.snippet).toEqual(twin.json().snippet);
+    }
+  });
+
+  it('refuses the sign-in connectors from the phone until M16 S2 is approved, and starts nothing', async () => {
+    const before = await auditCount(project, 'integration.connect_started');
+    for (const platform of ['meta', 'google', 'tiktok', 'linkedin', 'snapchat']) {
+      const res = await connect(platform, who.manager);
+      expect(res.statusCode, platform).toBe(422);
+      expect(res.body).not.toContain('oauth');
+    }
+    expect(await auditCount(project, 'integration.connect_started')).toBe(before);
+  });
+
+  it('is 404 for a client user of another project and 401 with no session', async () => {
+    expect((await connect('website', who.foreignClient)).statusCode).toBe(404);
+    expect((await connect('website', null)).statusCode).toBe(401);
+  });
+
+  it('saves the site addresses as the web does, with one audit row, and keeps the key', async () => {
+    const key = startConnectResponse.parse((await connect('website', who.manager)).json()).snippet
+      ?.key;
+    const url = `/projects/${project}/forms/origins`;
+    const body = { projectId: project, origins: ['https://a.example', 'https://b.example'] };
+    const before = await auditCount(project, 'form.origins_saved');
+    const res = await phone('PUT', url, who.client, body);
+    expect(res.statusCode, res.body).toBe(200);
+    const saved = formSnippetResponse.parse(res.json());
+    expect(saved.origins).toEqual(body.origins);
+    expect(saved.key).toBe(key);
+    expect(await auditCount(project, 'form.origins_saved')).toBe(before + 1);
+    expect((await web('PUT', url, who.client, body)).json()).toEqual(saved);
+  });
+
+  it('refuses an address that is not an origin, none at all, and another project', async () => {
+    const url = `/projects/${project}/forms/origins`;
+    expect(
+      (await phone('PUT', url, who.manager, { projectId: project, origins: ['https://a.example/x'] }))
+        .statusCode,
+    ).toBe(422);
+    expect((await phone('PUT', url, who.manager, { projectId: project, origins: [] })).statusCode).toBe(
+      422,
+    );
+    expect(
+      (await phone('PUT', url, who.foreignClient, { projectId: project, origins: ['https://a.example'] }))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (await phone('PUT', url, who.manager, { projectId: other, origins: ['https://a.example'] }))
+        .statusCode,
+    ).toBe(422);
+  });
+
+  it('makes a new key, audits it once, and the old key is gone', async () => {
+    const old = startConnectResponse.parse((await connect('website', who.manager)).json()).snippet
+      ?.key;
+    const url = `/projects/${project}/forms/rotate`;
+    const before = await auditCount(project, 'form.key_rotated');
+    const res = await phone('POST', url, who.client, { projectId: project });
+    expect(res.statusCode, res.body).toBe(200);
+    const next = formSnippetResponse.parse(res.json());
+    expect(next.key).not.toBe(old);
+    expect(await auditCount(project, 'form.key_rotated')).toBe(before + 1);
+    const again = startConnectResponse.parse((await connect('website', who.manager)).json());
+    expect(again.snippet?.key).toBe(next.key);
+    expect((await phone('POST', url, who.foreignClient, { projectId: project })).statusCode).toBe(404);
+    expect((await phone('POST', url, null, { projectId: project })).statusCode).toBe(401);
   });
 });

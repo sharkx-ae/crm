@@ -6,7 +6,9 @@ import {
   disconnectResponse,
   hubPlatform,
   hubResponse,
+  startConnectResponse,
 } from '../../contracts/hub.ts';
+import { formSnippetResponse, saveOriginsRequest } from '../../contracts/forms.ts';
 import { waNumberDeleteCounts, waNumbersResponse } from '../../contracts/whatsapp.ts';
 import type { ApiEnv } from '../../lib/env.ts';
 import { AppError } from '../../lib/errors/index.ts';
@@ -17,7 +19,9 @@ import {
   disconnect,
   listConnections,
   listHub,
+  startConnect,
 } from '../integrations/hub/index.ts';
+import { rotateKey, saveOrigins } from '../integrations/website/index.ts';
 import {
   deleteWhatsAppNumber,
   listWaNumbers,
@@ -32,6 +36,10 @@ const projectParams = z.object({ projectId: z.uuid() });
 const platformParams = projectParams.extend({ platform: hubPlatform });
 const numberParams = projectParams.extend({ numberId: z.uuid() });
 const disconnectBody = z.object({ projectId: z.uuid() }).extend({ numberId: z.uuid().optional() });
+const startBody = z.object({ projectId: z.uuid() });
+// What the phone can start today: the website form and the CSV import (M16 S4, M18 S3). The sign-in connectors (Meta,
+// Google, TikTok, LinkedIn, Snapchat) wait for M16 S2 and M20, so the phone refuses them until those are approved.
+const PHONE_CONNECTABLE: readonly string[] = ['website', 'csv'];
 const manage = (projectId: string) => ({ action: 'integration.manage' as const, projectId });
 
 export const mobileIntegrationRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (
@@ -90,6 +98,75 @@ export const mobileIntegrationRoutes: FastifyPluginAsync<{ env: ApiEnv }> = asyn
       }
       const log = { warn: (o: Record<string, unknown>, m: string) => req.log.warn(o, m) };
       return disconnect(session, params.projectId, params.platform, cfg, log, body.numberId);
+    },
+  );
+
+  // F14b: start a connector. On the phone only the website form and the CSV import (see PHONE_CONNECTABLE).
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/projects/:projectId/integrations/:platform/connect',
+      channel: 'mobile',
+      access: 'session',
+      params: platformParams,
+      body: startBody,
+      action: ({ params }) => manage(params.projectId),
+      response: startConnectResponse,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => {
+      if (body.projectId !== params.projectId) {
+        throw new AppError('VALIDATION', { details: { path: 'projectId' } });
+      }
+      if (!PHONE_CONNECTABLE.includes(params.platform)) {
+        throw new AppError('VALIDATION', { details: { reason: 'phone' } });
+      }
+      return startConnect(session, params.projectId, params.platform, configured, cfg);
+    },
+  );
+
+  // F7: the site addresses that may send the form.
+  defineRoute(
+    app,
+    {
+      method: 'PUT',
+      url: '/m/v1/projects/:projectId/forms/origins',
+      channel: 'mobile',
+      access: 'session',
+      params: projectParams,
+      body: saveOriginsRequest,
+      action: ({ params }) => manage(params.projectId),
+      response: formSnippetResponse,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => {
+      if (body.projectId !== params.projectId) {
+        throw new AppError('VALIDATION', { details: { path: 'projectId' } });
+      }
+      return saveOrigins(session, params.projectId, body.origins, env.APP_ENV);
+    },
+  );
+
+  // F7: a new form key; the script on the site stops working until it is replaced.
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/projects/:projectId/forms/rotate',
+      channel: 'mobile',
+      access: 'session',
+      params: projectParams,
+      body: startBody,
+      action: ({ params }) => manage(params.projectId),
+      response: formSnippetResponse,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => {
+      if (body.projectId !== params.projectId) {
+        throw new AppError('VALIDATION', { details: { path: 'projectId' } });
+      }
+      return rotateKey(session, params.projectId);
     },
   );
 
