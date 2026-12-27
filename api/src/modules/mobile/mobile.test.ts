@@ -46,7 +46,7 @@ const bearer = (token: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 const call = (
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   o: { token?: string; body?: unknown; headers?: Record<string, string>; ip?: string } = {},
 ) => {
@@ -497,6 +497,12 @@ describe('parity with the web routes (D10)', () => {
         'GET /m/v1/projects/:projectId/tasks',
         'GET /m/v1/reports/overview',
         'GET /m/v1/reports/breakdown',
+        'GET /m/v1/connections',
+        'GET /m/v1/projects/:projectId/integrations',
+        'POST /m/v1/projects/:projectId/integrations/:platform/disconnect',
+        'GET /m/v1/projects/:projectId/whatsapp/numbers',
+        'GET /m/v1/projects/:projectId/whatsapp/numbers/:numberId/delete-counts',
+        'DELETE /m/v1/projects/:projectId/whatsapp/numbers/:numberId',
         'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/read',
         'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/star',
         'GET /m/v1/projects/:projectId/whatsapp/messages/:messageId/media',
@@ -970,6 +976,39 @@ describe('M5: inbox, tasks and overview on the phone', () => {
       token: client,
     });
     expect(foreign.statusCode).toBe(404);
+  });
+});
+
+// M16 S1: the role matrix and the web parity of the integration routes are in integrations-routes.test.ts; these cases are
+// the coverage touch, and check that a client user is kept out of the staff-only ones.
+describe('M16 S1: integrations through the phone', () => {
+  const numberId = '00000000-0000-4000-8000-0000000000aa';
+  it('lists the cards for a client user and the numbers, and keeps the agency list for staff', async () => {
+    expect(
+      (await call('GET', `/m/v1/projects/${project}/integrations`, { token: client })).statusCode,
+    ).toBe(200);
+    expect(
+      (await call('GET', `/m/v1/projects/${project}/whatsapp/numbers`, { token: client }))
+        .statusCode,
+    ).toBe(200);
+    expect((await call('GET', '/m/v1/connections', { token: client })).statusCode).toBe(403);
+    expect((await call('GET', '/m/v1/connections', { token: staff })).statusCode).toBe(200);
+  });
+
+  it('answers 404 for a number that is not there, and 403 to a client user for the staff-only ones', async () => {
+    const base = `/m/v1/projects/${project}/whatsapp/numbers/${numberId}`;
+    expect((await call('GET', `${base}/delete-counts`, { token: client })).statusCode).toBe(403);
+    expect((await call('DELETE', base, { token: client })).statusCode).toBe(403);
+    expect((await call('GET', `${base}/delete-counts`, { token: staff })).statusCode).toBe(404);
+    expect((await call('DELETE', base, { token: staff })).statusCode).toBe(404);
+    expect(
+      (
+        await call('POST', `/m/v1/projects/${project}/integrations/whatsapp/disconnect`, {
+          token: client,
+          body: { projectId: project, numberId },
+        })
+      ).statusCode,
+    ).toBe(404);
   });
 });
 
