@@ -42,6 +42,9 @@ Read again before handing over: `lib/http/route.ts` (a mobile route is never `pu
 - #6 (no version gate): accept for v1, as written. `/m/v1` stays backward compatible and a breaking change goes to `/m/v2`.
 - #1 (600 requests a minute per address): keep. A busy list screen makes a handful of calls a second, so 600 stops a flood and not a person; one NAT address shared by an office would still fit.
 
+## Decisions
+- **2026-12-27, Vansh: signing out while offline is accepted.** Signing out without a connection ends the session on the phone only: the token leaves the phone's memory and its Keychain or Keystore. The api is not told, so on the server the session stays valid until it expires (12 h without use, 7 days at most). Someone would need a copy of the token to use it. To end it at once, disable the user or reset the password on the web (finding 5).
+
 ## To do before the beta
 Alex reviews `lib/http/route.ts`, `plugin.ts`, `modules/auth/index.ts`, `dev-login.ts`; one pass with a proxy on a real phone to confirm no token or body in any log or URL; decide #4 and #6, and confirm the number in #1.
 

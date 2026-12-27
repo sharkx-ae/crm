@@ -12,7 +12,7 @@
 
 ## Findings
 
-Weights are the reviewer's proposal. Vansh and the author confirm them.
+Weights are the reviewer's proposal. Vansh confirmed the High ones and their owners on 2026-12-27. The reviewer closes each finding after reading its fix.
 
 | ID | Weight | File and line | What happens, and how | Proved? | Fix | Status |
 |---|---|---|---|---|---|---|
@@ -25,14 +25,14 @@ Weights are the reviewer's proposal. Vansh and the author confirm them.
 | M23-07 | Medium | `lead-mark`, `lead-assign`, `lead-note`, `task/[id]`, `integration-disconnect`, `number-delete`, `website-key`, `ticket-status`, `support/new`, `whatsapp-connect` (all in `app/src/app`) | Closing a sheet or form while it saves can also close the screen under it, and a failure is then never told | Read here. The same pattern was proved and fixed in Dev A's screens (`cb398cf`) | `lib/nav/use-still-open.ts` | Open, Dev B |
 | M23-08 | Medium | `app/src/app/support/new.tsx:58` | The question about unsaved text never appears: this version of the router no longer sends the `beforeRemove` event, so what was typed is lost without a word | Read. Dev A's own guard had the same fault: proved and fixed in `cb398cf` | `lib/nav/use-leave-guard.ts` | Open, Dev B |
 | M23-09 | Medium, push is off | `app/src/lib/push/push-state.ts:4` | The push token is emptied at sign-out but not when a session ends by itself. The next person sees push as on, and the old registration stays. See M22 S3 | Read | Empty it in both cases | Open, before push is switched on |
-| M23-10 | Low | `app/src/app/task/[id].tsx:34`, `:67`, `app/src/lib/data/use-move-lead.ts:45` | An answer that arrives after sign-out is written into the emptied task or lead store and stays in memory. No screen shows it to the next person | Read | A life counter as in `pipeline-store` | Open. The last file is Dev A's |
+| M23-10 | Low | `app/src/app/task/[id].tsx:34`, `:67`, `app/src/lib/data/use-move-lead.ts:45` | An answer that arrives after sign-out is written into the emptied task or lead store and stays in memory. No screen shows it to the next person | Read | A life counter as in `pipeline-store` | `use-move-lead.ts`: fixed in `e365ac6` with a test, **Dev B to close**. `task/[id].tsx`: open, Dev B |
 | M23-11 | Low | `app/src/lib/session/project-context.tsx:62`, `:152` | The list of stores to empty is written twice. A new store is easily forgotten in one | Read | One shared list, and a test that fails for a store that is not on it | Open |
 | M23-12 | Low | `app/src/lib/data/task-store.ts:30` | `clear()` keeps the old time zone. Until the next list arrives, a due time could be shown in the old project's zone | Read | Reset it | Open |
 | M23-13 | Low | `app/src/app/integrations/[platform].tsx:115`, `:122` | A WhatsApp number's label and last four digits travel as navigation parameters. The rule is: no name or number there | Read | Pass the id and look the rest up | Open |
 | M23-14 | Low | `app/src/lib/inbox/pick.ts:35` | A picked document is copied into the app's cache folder, and nothing deletes it after sending or at sign-out. The security review says nothing is written to the phone | Read. Needs a phone | Delete after sending and at sign-out | Open |
 | M23-15 | Low | `app/src/components/ui/toast.tsx` | A message on screen at sign-out, or one that arrives just after, stays up to 3 s over the sign-in page. Dev A's client project messages hold a project name | Read | Empty it at sign-out | Open |
 
-**Question for Vansh:** signing out while offline ends the session on the phone only. On the server it stays valid until it expires (12 h without use). The code says so; the security review does not. Accept it, and write it down?
+**Signing out while offline** ends the session on the phone only. Accepted by Vansh on 2026-12-27 and written down in the [security review](../security/mobile-review.md).
 
 ## Who empties what
 
