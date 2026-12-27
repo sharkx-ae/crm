@@ -97,9 +97,11 @@ export const pipelineStore = {
     set({ board: next.board, notice: null });
     return { ...next.move, key: state.key, life };
   },
+  /** False once the board was emptied (sign-out, another client project): a late answer changes nothing. */
+  current: (started: Started) => started.life === life,
   /** The api answered. `failure`: put the card back and say why; `reload`: what is on screen may be out of date. */
   endMove(started: Started, failure?: { notice: string; reload: boolean }) {
-    if (started.life !== life) return;
+    if (!pipelineStore.current(started)) return;
     epoch += 1;
     pending -= 1;
     const patch: Partial<PipelineState> = {};
