@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ConnectorCard } from '../components/integrations/connector-card.tsx';
@@ -11,6 +11,7 @@ import { Chip } from '../components/ui/chip.tsx';
 import { Segmented } from '../components/ui/segmented.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { integrationsStore, useIntegrations } from '../lib/data/integrations-store.ts';
+import { latestGate } from '../lib/data/latest-gate.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { timeAgo } from '../lib/format/time-ago.ts';
 import { t } from '../lib/i18n/index.ts';
@@ -71,9 +72,23 @@ function Connections() {
 
   // The row's client project must be the chosen one before its connector opens: one made after sign-in is not in the
   // list yet, so the list is asked for again first. The connector screen gets the project's id (M23-17).
+  // Only the latest tap may choose a project and open a screen, and none may once the person has left this screen.
+  const taps = useRef(latestGate()).current;
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        taps.next(); // leaving the screen ends every tap still waiting
+      },
+      [taps],
+    ),
+  );
   const open = async (projectId: string, platform: string) => {
     if (project.status !== 'ready') return;
-    if (!(await project.open(projectId))) {
+    const mine = taps.next();
+    const stillWanted = () => taps.isLatest(mine);
+    const ok = await project.open(projectId, stillWanted);
+    if (!stillWanted()) return;
+    if (!ok) {
       toast(t('integrations.connections.openFailed'));
       return;
     }

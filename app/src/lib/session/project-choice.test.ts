@@ -67,3 +67,39 @@ describe('openProject', () => {
     expect(await openProject([A], 'c', fetchOptions)).toEqual({ ok: false, options: null });
   });
 });
+
+// Review of M23-17: an answer that comes late is dropped when the session changed, or when it is not the latest tap.
+describe('openProject: late answers', () => {
+  it('drops the list when the session changed while it loaded (sign-out, then another person signs in)', async () => {
+    const C = option('c');
+    let same = true;
+    const fetchOptions = vi.fn(async () => {
+      same = false; // the person signed out and someone else signed in during the call
+      return [A, B, C];
+    });
+    expect(await openProject([A], 'c', fetchOptions, () => same)).toEqual({
+      ok: false,
+      options: null,
+    });
+  });
+
+  it('chooses nothing for a tap that is no longer the latest, even for a project in the list', async () => {
+    expect(await openProject([A, B], 'b', vi.fn(), () => false)).toEqual({
+      ok: false,
+      options: null,
+    });
+  });
+
+  it('chooses nothing when the person left the screen while the list loaded', async () => {
+    const C = option('c');
+    let onScreen = true;
+    const fetchOptions = vi.fn(async () => {
+      onScreen = false;
+      return [A, C];
+    });
+    expect(await openProject([A], 'c', fetchOptions, () => onScreen)).toEqual({
+      ok: false,
+      options: null,
+    });
+  });
+});

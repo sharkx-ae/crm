@@ -19,15 +19,21 @@ export const sameOptionIds = (a: readonly ProjectOption[], b: readonly ProjectOp
  * Makes sure a client project can be the chosen one before anything opens for it (M23-17). A project that is in the list
  * is chosen at once. One that is not (made after sign-in) makes the list load again first; when it is there then, it is
  * chosen, and when it is not (or the list cannot be loaded) nothing opens. `options` is the new list when one was loaded.
+ * `isCurrent` says whether the answer is still wanted: false when the session changed, or the tap is no longer the
+ * latest, or the person left the screen. It is asked before anything is chosen and again after the list came, and a late
+ * answer is then dropped whole: no list is taken and nothing is chosen.
  */
 export async function openProject(
   known: readonly ProjectOption[] | null,
   id: string,
   fetchOptions: () => Promise<ProjectOption[]>,
+  isCurrent: () => boolean = () => true,
 ): Promise<{ ok: boolean; options: ProjectOption[] | null }> {
+  if (!isCurrent()) return { ok: false, options: null };
   if (known?.some((o) => o.id === id)) return { ok: true, options: null };
   try {
     const options = await fetchOptions();
+    if (!isCurrent()) return { ok: false, options: null };
     return { ok: options.some((o) => o.id === id), options };
   } catch {
     return { ok: false, options: null };

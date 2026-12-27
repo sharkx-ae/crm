@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { loadNotifications, pushPossible, reRegister } from '../../lib/push/device.ts';
 import { projectOfPush, routeForPush } from '../../lib/push/route-for-push.ts';
+import { createSettled } from '../../lib/push/when-settled.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 
@@ -13,9 +14,10 @@ export function PushBridge() {
   const router = useRouter();
   const { state, api } = useSession();
   const project = useProject();
-  // The newest `open`, kept in a ref so a tap never re-subscribes the listener below.
-  const openProject = useRef<(id: string) => Promise<boolean>>(async () => false);
-  openProject.current = project.status === 'ready' ? project.open : async () => false;
+  // The newest project state, so a tap never re-subscribes the listener below. A tap that starts the app arrives while
+  // the client project list is still loading: it waits for the list and is then handled (M23-17).
+  const settled = useRef(createSettled<typeof project>((p) => p.status !== 'loading')).current;
+  settled.set(project);
   const signedIn = state.status === 'signedIn';
   const handled = useRef<string | null>(null);
 
@@ -39,9 +41,12 @@ export function PushBridge() {
       const projectId = projectOfPush(data);
       // A client project made after sign-in is not in the list yet: the list is asked for again first, and nothing opens
       // for a project that did not become the chosen one (M23-17).
-      if (projectId && !(await openProject.current(projectId))) {
-        router.navigate('/overview');
-        return;
+      if (projectId) {
+        const list = await settled.wait();
+        if (list.status !== 'ready' || !(await list.open(projectId))) {
+          router.navigate('/overview');
+          return;
+        }
       }
       if (target.pathname === '/inbox' || target.pathname === '/overview') {
         router.navigate(target.pathname);
@@ -62,7 +67,7 @@ export function PushBridge() {
       live = false;
       stop?.();
     };
-  }, [signedIn, router]);
+  }, [signedIn, router, settled]);
 
   return null;
 }

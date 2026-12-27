@@ -482,5 +482,10 @@
     "rateLimited": "You have imported too many files. Try again in {minutes} minutes.",
     "noProject": "Choose a client project first.",
     "progressLost": "We could not read how the import is going. It may still be running. Check the Leads tab before you import again."
+  },
+  "wrongProject": {
+    "title": "This is not the client project you chose",
+    "body": "Another client project is open now. Go back and choose the connection again.",
+    "back": "Go back"
   }
 }

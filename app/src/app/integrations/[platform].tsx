@@ -66,6 +66,10 @@ function Detail({ platform, wanted }: { platform: HubCard['platform']; wanted?: 
   if (project.status === 'ready' && project.project && (!wanted || project.project.id === wanted)) {
     return <Loaded projectId={project.project.id} platform={platform} />;
   }
+  if (project.status === 'ready' && project.project) {
+    // Another client project is open than the one this was opened for: say so, and the way back.
+    return <WrongProject />;
+  }
   return (
     <Screen edges={['bottom']}>
       {project.status === 'error' ? (
@@ -79,6 +83,21 @@ function Detail({ platform, wanted }: { platform: HubCard['platform']; wanted?: 
       ) : (
         <LoadingState rows={2} />
       )}
+    </Screen>
+  );
+}
+
+function WrongProject() {
+  const router = useRouter();
+  return (
+    <Screen edges={['bottom']}>
+      <EmptyState
+        icon="plug"
+        title={t('integrations.wrongProject.title')}
+        body={t('integrations.wrongProject.body')}
+        actionLabel={t('integrations.wrongProject.back')}
+        onAction={() => (router.canGoBack() ? router.back() : router.replace('/integrations'))}
+      />
     </Screen>
   );
 }

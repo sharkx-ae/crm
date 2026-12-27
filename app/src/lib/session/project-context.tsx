@@ -42,7 +42,7 @@ type ProjectApi =
        * at once; if not, the list is asked for again first. True only when that project is now the chosen one, so
        * nothing opens for it before that (M23-17).
        */
-      open: (id: string) => Promise<boolean>;
+      open: (id: string, isCurrent?: () => boolean) => Promise<boolean>;
       /** Ask for the options again; with an id, that client project (a new one) is the one shown then. */
       reload: (id?: string) => void;
     };
@@ -132,12 +132,21 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     if (typeof id === 'string') setChosen(id); // as an onPress handler it gets an event
     setNonce((n) => n + 1);
   }, []);
+  // Moves on at every sign-in and sign-out, so an answer asked for by an earlier session is never used.
+  const sessionEpoch = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `signedIn` is the trigger
+  useEffect(() => {
+    sessionEpoch.current += 1;
+  }, [signedIn]);
   const open = useCallback(
-    async (id: string) => {
+    async (id: string, isCurrent: () => boolean = () => true) => {
+      const epoch = sessionEpoch.current;
+      const current = () => epoch === sessionEpoch.current && isCurrent();
       const res = await openProject(
         optionsRef.current,
         id,
         async () => (await api.projects()).options,
+        current,
       );
       if (res.options) {
         optionsRef.current = res.options;
