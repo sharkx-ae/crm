@@ -5,6 +5,7 @@ import {
   meResponse,
   okResponse,
 } from '../../contracts/auth.ts';
+import { type ContactsQuery, contactProfile, contactsPage } from '../../contracts/contacts.ts';
 import { formSnippetResponse } from '../../contracts/forms.ts';
 import {
   connectionsResponse,
@@ -298,5 +299,13 @@ export function createEndpoints(client: ApiClient) {
       client.request(leadNotesResponse, `/leads/${id}/notes${scope(projectId)}`),
     addNote: (id: string, body: { projectId: string; text: string }) =>
       client.request(addNoteResponse, `/leads/${id}/notes`, { body }),
+
+    /** M15: staff only. */
+    contacts: (query: Partial<ContactsQuery> & { projectId: string }) =>
+      client.request(contactsPage, `/contacts${queryString({ limit: 20, ...query })}`),
+    contact: (id: string, projectId: string) =>
+      client.request(contactProfile, `/contacts/${id}${scope(projectId)}`),
+    deleteContact: (id: string, projectId: string) =>
+      client.request(okResponse, `/contacts/${id}${scope(projectId)}`, { method: 'DELETE' }),
   };
 }

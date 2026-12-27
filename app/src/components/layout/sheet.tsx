@@ -46,12 +46,15 @@ export function SheetContent({
   title,
   children,
   footer,
+  action,
   compact = false,
 }: {
   title: string;
   children: ReactNode;
   /** The sheet's one primary action, pinned to the bottom. */
   footer?: ReactNode;
+  /** A small control at the end of the title row, such as Clear. */
+  action?: ReactNode;
   /** Pair with `compactSheetOptionsFor` on the route: the body takes its content's height instead of filling the sheet. */
   compact?: boolean;
 }) {
@@ -107,7 +110,12 @@ export function SheetContent({
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <Text variant="section">{title}</Text>
+          <View style={styles.titleRow}>
+            <Text variant="section" style={styles.title}>
+              {title}
+            </Text>
+            {action}
+          </View>
           {children}
         </ScrollView>
         {footer ? (
@@ -130,6 +138,8 @@ const styles = StyleSheet.create({
   pageFit: { backgroundColor: colors.panel },
   sheetBody: { flex: 1 },
   content: { padding: space[5], gap: space[4] },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  title: { flex: 1 },
   footer: { paddingHorizontal: space[5], paddingTop: space[3], gap: space[2] },
   scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.scrim },
   dialog: {

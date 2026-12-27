@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { initials, personColor } from '../../lib/design/avatar.ts';
 import { t } from '../../lib/i18n/index.ts';
@@ -14,6 +15,8 @@ export function PersonBlock({
   phone,
   phoneLabel,
   email,
+  title,
+  trailing,
 }: {
   /** Picks the circle's colour; the same id gives the same colour on web and phone. */
   seed: string;
@@ -22,24 +25,30 @@ export function PersonBlock({
   /** The phone as the web writes it. */
   phoneLabel: string | null;
   email: string | null;
+  /** The name above the phone and email, where the header does not say it already (a contact's profile, M15). */
+  title?: string;
+  /** A control at the end of the block. */
+  trailing?: ReactNode;
 }) {
   return (
-    <View style={styles.block}>
+    <View style={[styles.block, title ? styles.top : null]}>
       <View
         style={[styles.avatar, { backgroundColor: personColor(seed) }]}
         importantForAccessibility="no-hide-descendants"
       >
-        <Text variant="bodyStrong" tone="onAccent">
+        <Text variant="bodyStrong" tone="onAccent" allowFontScaling={false}>
           {initials(name ?? phoneLabel ?? email ?? '')}
         </Text>
       </View>
       <View style={styles.lines}>
+        {title ? <Text variant="section">{title}</Text> : null}
         {phone ? (
           <Line
             icon="phone"
             text={phoneLabel ?? phone}
             label={t('leads.detail.call', { phone: phoneLabel ?? phone })}
             url={`tel:${phone}`}
+            linked={Boolean(title)}
           />
         ) : null}
         {email ? (
@@ -48,10 +57,12 @@ export function PersonBlock({
             text={email}
             label={t('leads.detail.emailTo', { email })}
             url={`mailto:${email}`}
+            linked={Boolean(title)}
           />
         ) : null}
         {!phone && !email ? <Text tone="muted">{t('leads.detail.noContact')}</Text> : null}
       </View>
+      {trailing}
     </View>
   );
 }
@@ -61,11 +72,14 @@ function Line({
   text,
   label,
   url,
+  linked,
 }: {
   icon: IconName;
   text: string;
   label: string;
   url: string;
+  /** Drawn as a link and never cut, on a profile; muted on a lead (M10 S9). */
+  linked: boolean;
 }) {
   return (
     <Pressable
@@ -74,8 +88,12 @@ function Line({
       onPress={() => void Linking.openURL(url)}
       style={styles.line}
     >
-      <Icon name={icon} size={18} color={colors.inkMuted} />
-      <Text tone="muted" numberOfLines={1} style={styles.flex}>
+      <Icon name={icon} size={18} color={linked ? colors.link : colors.inkMuted} />
+      <Text
+        tone={linked ? 'link' : 'muted'}
+        numberOfLines={linked ? undefined : 2}
+        style={styles.flex}
+      >
         {text}
       </Text>
     </Pressable>
@@ -91,6 +109,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  top: { alignItems: 'flex-start' },
   lines: { flex: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 40 },
   flex: { flex: 1 },

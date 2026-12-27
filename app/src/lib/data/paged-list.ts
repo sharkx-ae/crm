@@ -52,7 +52,9 @@ export function pagedReducer<Row extends { id: string }, Extra>(
         ...s,
         rows: e.page === 1 ? fresh : [...s.rows, ...fresh],
         page: e.page,
-        total: e.total,
+        // Rows shift while the person scrolls, and one seen twice is dropped, so the count can end below the api's total.
+        // An empty page is the end, whatever the total says: without this the list would ask for more forever.
+        total: e.page > 1 && e.rows.length === 0 ? s.rows.length : e.total,
         extra: e.extra,
         status: 'ready',
         more: 'idle',

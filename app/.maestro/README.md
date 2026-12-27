@@ -1,6 +1,6 @@
 # Smoke flows (Maestro)
 
-Seven short flows for a beta build, written for [Maestro](https://maestro.mobile.dev). **They have not been run:** Maestro and a
+Eight short flows for a beta build, written for [Maestro](https://maestro.mobile.dev). **They have not been run:** Maestro and a
 device were not available when they were written, so treat the first run as part of M7.2 and fix the selectors it finds.
 
 Run against a build installed on a phone or emulator that points at a **staging** api with a seeded **client user**:
@@ -13,6 +13,7 @@ maestro test app/.maestro/raise-ticket.yaml   # as the client user (M11)
 maestro test app/.maestro/mark-ticket.yaml    # as a manager, after raise-ticket (M11)
 maestro test app/.maestro/menu-client.yaml    # as the client user (M13)
 maestro test app/.maestro/menu-staff.yaml     # as a manager (M13)
+maestro test app/.maestro/contacts.yaml       # as a manager (M15)
 ```
 
 - `CODE` is the 6-digit code from the emailed message; with "Trust this device" ticked once, later runs skip it.

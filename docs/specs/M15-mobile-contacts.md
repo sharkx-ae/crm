@@ -2,7 +2,7 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules apply) · Web specs: [F4b](F4b-leads-ui.md), [R16](R16-client-owners-and-b2b.md), [R18](R18-contact-cards-and-lead-fields.md) · Tracker: none
 
-**Requested on 2026-12-27.** Status: draft, not built. This answers question 4 of M10.
+**Requested on 2026-12-27.** Status: S1 to S4 built on `app-changes` on 2026-12-27; not run on a device. This answers question 4 of M10.
 
 ## Goal
 
@@ -21,7 +21,7 @@ Staff find a person or a company, call or email them, and see all their leads, c
 Declare them exactly as the web routes in `api/src/modules/contacts/routes.ts`.
 
 **Done when**
-- [ ] Parity and coverage tests pass. A client user gets 403, and a contact of another client project gets 404.
+- [x] Parity and coverage tests pass. A client user gets 403, and a contact of another client project gets 404.
 
 ## S2 · The list
 

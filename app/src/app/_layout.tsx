@@ -124,6 +124,13 @@ function RootStack() {
         options={{ ...pushedHeader, title: t('support.detail.title') }}
       />
       <Stack.Screen name="ticket-status" options={compactSheet} />
+      <Stack.Screen name="contacts" options={{ ...pushedHeader, title: t('contacts.title') }} />
+      <Stack.Screen
+        name="contact/[id]"
+        options={{ ...pushedHeader, title: t('contacts.profile.title') }}
+      />
+      <Stack.Screen name="contact-filter" options={sheet} />
+      <Stack.Screen name="contact-delete" options={compactSheet} />
       <Stack.Screen name="lead-filters" options={sheet} />
       <Stack.Screen name="lead-mark" options={sheet} />
       <Stack.Screen name="lead-assign" options={sheet} />

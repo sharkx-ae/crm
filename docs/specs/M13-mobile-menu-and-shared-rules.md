@@ -82,7 +82,7 @@ Top to bottom:
 
 **Done when**
 - [ ] A client user, a manager and the super admin each see exactly their rows.
-- [ ] Opening a screen by link without permission shows the app's not-found screen, not an empty page.
+- [x] Opening a screen by link without permission shows the app's not-found screen, not an empty page. (Checked in a browser build with Contacts as a client user.)
 - [x] Changing the project in the Menu changes it on every tab and screen. (Checked in a browser build 2026-12-27; still to do on a phone.)
 
 ## S2 · Rules for every screen in M14 to M19

@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { DayBars } from '../../components/charts/day-bars.tsx';
 import { GridRow } from '../../components/layout/grid-row.tsx';
@@ -21,6 +21,7 @@ import { Card } from '../../components/ui/card.tsx';
 import { KpiTile } from '../../components/ui/kpi-tile.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import type { LeadTab } from '../../contracts/leads.ts';
+import { useLeadVersion } from '../../lib/data/lead-store.ts';
 import { useLeadsQuery } from '../../lib/data/leads-query.tsx';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { dayStats, plainDay } from '../../lib/format/overview-days.ts';
@@ -52,6 +53,18 @@ function OverviewBody({ projectId, timeZone }: { projectId: string; timeZone: st
     await data.refresh();
     setRefreshing(false);
   }, [data.refresh]);
+
+  // A lead was marked, moved or deleted elsewhere in the app: the numbers and the recent leads follow, quietly.
+  const version = useLeadVersion();
+  const seen = useRef(version);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current !== version) {
+        seen.current = version;
+        void data.refresh();
+      }
+    }, [version, data.refresh]),
+  );
 
   const { sizeClass } = useSizeClass();
   const tileColumns = kpiColumns(sizeClass);

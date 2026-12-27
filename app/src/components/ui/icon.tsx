@@ -155,6 +155,8 @@ const ICONS = {
     </>
   ),
   list: <Path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
+  move: <Path d="M4 12h15M14 7l5 5-5 5M4 6v12" />,
+  building: <Path d="M5 21V5l8-2v18M13 9h6v12M3 21h18M8 8h2M8 12h2M8 16h2" />,
   bell: <Path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0" />,
 } satisfies Record<string, ReactNode>;
 

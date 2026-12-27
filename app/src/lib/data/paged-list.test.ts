@@ -21,6 +21,17 @@ describe('pagedReducer', () => {
     expect(hasMore(s)).toBe(true); // 3 of 4
   });
 
+  it('rows that shifted: an empty page ends the list even when the total says there is more', () => {
+    const s = run(
+      start(),
+      { type: 'loaded', key: 'a', page: 1, rows: rows('1', '2'), total: 4, extra: { n: 1 } },
+      { type: 'loaded', key: 'a', page: 2, rows: rows('2', '3'), total: 4, extra: { n: 1 } },
+      { type: 'loaded', key: 'a', page: 3, rows: [], total: 4, extra: { n: 1 } },
+    );
+    expect(s.rows).toHaveLength(3);
+    expect(hasMore(s)).toBe(false);
+  });
+
   it('ignores an answer for a filter that is no longer on screen', () => {
     const s = run(
       start(),

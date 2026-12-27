@@ -1,0 +1,20 @@
+appId: ae.sharkx.yancrm
+---
+# M15: staff search a contact, open it, open a lead from it and go back. Run it signed in as a manager. Not run yet (M7.2).
+- launchApp
+- tapOn: "Open menu"
+- tapOn: "Contacts"
+- tapOn: "Search name, phone, email"
+- inputText: "a"
+- hideKeyboard
+- tapOn:
+    text: "Open .*"
+    index: 0
+- assertVisible: "Status changes"
+- tapOn:
+    text: "Open lead.*"
+    index: 0
+- back
+- assertVisible: "Status changes"
+- back
+- assertVisible: "Search name, phone, email"

@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import type { ProjectOption } from '../../contracts/projects.ts';
+import { contactStore } from '../data/contact-store.ts';
 import { inboxStore } from '../data/inbox-store.ts';
 import { integrationsStore } from '../data/integrations-store.ts';
 import { leadStore } from '../data/lead-store.ts';
@@ -64,6 +65,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       taskStore.clear();
       ticketStore.clear();
       numberFilter.clear();
+      contactStore.clear();
       reportsStore.clear();
       integrationsStore.clear();
       return;
@@ -145,6 +147,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       taskStore.clear();
       ticketStore.clear();
       numberFilter.clear();
+      contactStore.clear();
       reportsStore.clear();
       integrationsStore.clear();
     }
