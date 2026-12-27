@@ -489,6 +489,8 @@ describe('parity with the web routes (D10)', () => {
         'GET /m/v1/contacts',
         'GET /m/v1/contacts/:id',
         'DELETE /m/v1/contacts/:id',
+        'GET /m/v1/projects/:projectId/pipeline',
+        'POST /m/v1/projects/:projectId/leads/:leadId/stage',
         'GET /m/v1/leads',
         'GET /m/v1/leads/:id',
         'GET /m/v1/leads/:id/notes',
@@ -1132,6 +1134,17 @@ describe('M15: contacts through the phone', () => {
       const res = await call(method, `/m/v1${path}?projectId=${project}`, { token: client });
       expect(res.statusCode, `${method} ${path}`).toBe(403);
     }
+  });
+});
+
+// M14: the behaviour is tested in pipeline-routes.test.ts; here each route is reached once for the coverage check below.
+describe('M14: the pipeline through the phone', () => {
+  it('a client user is refused on both routes of its own client project', async () => {
+    const at = `/m/v1/projects/${project}`;
+    const body = { projectId: project, stageId: '00000000-0000-4000-8000-000000000001' };
+    const board = await call('GET', `${at}/pipeline`, { token: client });
+    const move = await call('POST', `${at}/leads/${leadId}/stage`, { token: client, body });
+    expect([board.statusCode, move.statusCode]).toEqual([403, 403]);
   });
 });
 

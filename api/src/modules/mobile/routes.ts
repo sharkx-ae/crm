@@ -84,6 +84,7 @@ import {
   setChatStar,
 } from '../whatsapp/index.ts';
 import { mobileContactRoutes } from './contacts-routes.ts';
+import { mobilePipelineRoutes } from './pipeline-routes.ts';
 import { mobileReportRoutes } from './reports-routes.ts';
 
 // M2 + M3 (docs/specs/M2-M3-mobile-api-signin-leads.md). The phone's route group: the same services, the same can()
@@ -104,7 +105,10 @@ const photoParams = z.object({ projectId: z.uuid(), messageId: z.uuid() });
 const taskParams = z.object({ projectId: z.uuid(), id: z.uuid() });
 const chatRead = (projectId: string) => ({ action: 'chat.read' as const, projectId });
 
-export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (app, opts) => {
+export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean; appUrl: string }> = async (
+  app,
+  opts,
+) => {
   // DEVELOPMENT ONLY and absent unless MOBILE_DEV_LOGIN=true (the api cannot start with it outside APP_ENV=local).
   // It has no web twin on purpose, so the parity test names it as the one allowed exception.
   if (opts.devLogin) {
@@ -695,4 +699,5 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
   );
 
   await app.register(mobileContactRoutes); // M15
+  await app.register(mobilePipelineRoutes); // M14
 };
