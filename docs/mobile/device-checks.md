@@ -48,7 +48,8 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] On a weak connection, creating never makes the same client project twice. (Seen in a browser build with a lost answer.)
 - [ ] A client project's icon shows when it is a PNG, JPEG, GIF or WebP, and the initials show otherwise.
 - [ ] Opening one from the list changes every tab to it.
-- [ ] Leaving the form with something typed asks first: header arrow, iPhone swipe and Android Back.
+- [ ] Leaving the form with something typed asks first: header arrow, iPhone swipe and Android Back. (Seen in a browser build for the header arrow.)
+- [ ] Closing the edit form, the new form or the contact delete sheet while it saves, on a slow connection: the screen under it stays open, and a failure is still told. (Seen in a browser build.)
 
 ## Maestro flows: written, not run
 

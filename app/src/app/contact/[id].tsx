@@ -56,10 +56,10 @@ function ProfileScreen() {
       if (seen.current === version) return;
       seen.current = version;
       const next = data && deleted ? profileAfterDelete(peopleOf(data), id, deleted) : id;
-      if (next === null) return; // no one remains, so the delete sheet goes back to the list itself
+      if (next === null) return router.dismissTo('/contacts'); // no one remains (the sheet was closed while deleting)
       if (next !== id) setId(next);
       else void profile.refresh();
-    }, [version, deleted, data, id, profile.refresh]),
+    }, [version, deleted, data, id, profile.refresh, router]),
   );
 
   // Gone (deleted elsewhere, or a link to another client project's contact): back to the list, which asks again.

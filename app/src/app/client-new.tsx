@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { BasicsFields } from '../components/clients/basics-fields.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { Notice } from '../components/states/notice.tsx';
@@ -24,6 +24,7 @@ import { clientsChanged } from '../lib/data/signal.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -45,6 +46,10 @@ function NewClient() {
   /** The answer was lost and the list could not be read: the button only looks again. */
   const [unsure, setUnsure] = useState(false);
   const leave = useLeaveGuard(JSON.stringify(form) !== JSON.stringify(EMPTY_CLIENT));
+  const stillOpen = useStillOpen();
+  /** The answer came after the form was closed: there is no form to show it in. */
+  const say = (text: string) =>
+    stillOpen() ? setNotice(text) : Alert.alert(form.name.trim(), text);
   const change = (patch: Partial<ClientForm>) => {
     setForm((f) => ({ ...f, ...patch }));
     setConflict(null);
@@ -55,10 +60,10 @@ function NewClient() {
   const finish = (res: CreateResult) => {
     if (res.kind === 'unknown') {
       setUnsure(true);
-      return setNotice(t('clients.form.unknown'));
+      return say(t('clients.form.unknown'));
     }
     setUnsure(false);
-    if (res.kind === 'notCreated') return setNotice(t('clients.form.notCreated'));
+    if (res.kind === 'notCreated') return say(t('clients.form.notCreated'));
     const params = { name: form.name.trim(), email: form.email.trim() };
     toast(
       res.firstUser
@@ -69,7 +74,9 @@ function NewClient() {
         : t('clients.form.createdOnly', params),
     );
     clientsChanged.bump();
-    if (project.status === 'ready') project.reload(res.id);
+    // Someone who left the form stays where they are, in the client project they are in.
+    if (project.status === 'ready') project.reload(stillOpen() ? res.id : undefined);
+    if (!stillOpen()) return;
     leave();
     router.dismissTo('/overview');
   };
@@ -85,8 +92,10 @@ function NewClient() {
       );
     } catch (e) {
       const field = conflictField(e);
-      if (field) setConflict(field);
-      else setNotice(errorMessage(e));
+      if (field && stillOpen()) setConflict(field);
+      else if (field)
+        say(t(field === 'name' ? 'clients.form.nameTaken' : 'clients.form.emailTaken'));
+      else say(errorMessage(e));
     } finally {
       setBusy(false);
     }

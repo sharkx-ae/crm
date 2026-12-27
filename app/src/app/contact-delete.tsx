@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Alert } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
@@ -14,6 +15,7 @@ import { leadStore } from '../lib/data/lead-store.ts';
 import { taskStore } from '../lib/data/task-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 
@@ -25,6 +27,7 @@ function DeleteSheet() {
   const toast = useToast();
   const offline = useOffline();
   const target = useDeleteTarget();
+  const stillOpen = useStillOpen();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!target) return null;
@@ -35,6 +38,7 @@ function DeleteSheet() {
     leadStore.clear();
     inboxStore.clear();
     taskStore.clear();
+    if (!stillOpen()) return; // swiped away while deleting: the profile decides for itself where to go
     // A company's profile stays open while someone is left in it.
     if (profileAfterDelete(target.people, target.id, target.id)) router.back();
     else router.dismissTo('/contacts');
@@ -49,6 +53,7 @@ function DeleteSheet() {
       done(t('contacts.toast.deleted'));
     } catch (e) {
       if (e instanceof ApiError && e.code === 'NOT_FOUND') return done(t('contacts.toast.gone'));
+      if (!stillOpen()) return Alert.alert(t('contacts.delete.title'), errorMessage(e));
       setError(errorMessage(e));
       setBusy(false);
     }

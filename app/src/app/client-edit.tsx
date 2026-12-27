@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { type Basics, BasicsFields } from '../components/clients/basics-fields.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { ErrorState } from '../components/states/error-state.tsx';
@@ -17,6 +17,7 @@ import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -57,6 +58,7 @@ function EditForm({ project: saved }: { project: ProjectDetail }) {
   const [notice, setNotice] = useState<string | null>(null);
   const dirty = JSON.stringify(form) !== JSON.stringify(basicsOf(saved));
   const leave = useLeaveGuard(dirty);
+  const stillOpen = useStillOpen();
 
   const save = async () => {
     if (busy || !hasBasics(form)) return;
@@ -72,9 +74,15 @@ function EditForm({ project: saved }: { project: ProjectDetail }) {
       toast(t('clients.edit.saved', { name: next.name }));
       clientsChanged.bump();
       if (project.status === 'ready') project.reload(); // the name is shown on every screen
+      if (!stillOpen()) return;
       leave();
       router.back();
     } catch (e) {
+      if (!stillOpen())
+        return Alert.alert(
+          t('clients.edit.title', { name: saved.name }),
+          conflictField(e) ? t('clients.form.nameTaken') : errorMessage(e),
+        );
       if (conflictField(e)) setTaken(true);
       else setNotice(errorMessage(e));
       setBusy(false);
