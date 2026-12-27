@@ -199,6 +199,67 @@ describe('too many rows', () => {
   });
 });
 
+// The web asks for 1,000 rows at a time and sends each `nextCursor` back (web/src/app/api/export/[kind]/route.ts).
+describe('an export in pages', () => {
+  const paged = randomUUID();
+  const TOTAL = 2_500;
+  beforeAll(async () => {
+    await db.query('insert into projects (id, name) values ($1, $2)', [paged, `Paged ${paged}`]);
+    await db.query(
+      `insert into contacts (project_id, name, phone_e164)
+       select $1, 'Person ' || g, '+9715' || lpad(g::text, 8, '0') from generate_series(1, $2::int) g`,
+      [paged, TOTAL],
+    );
+    // Seven leads share each instant and the instants are 1 microsecond apart: a cursor cut to milliseconds, or one that forgets
+    // the id, would skip or repeat rows.
+    await db.query(
+      `insert into leads (project_id, contact_id, source, created_at)
+       select $1, id, 'website',
+              '2026-12-01T10:00:00Z'::timestamptz + (row_number() over (order by id) / 7) * interval '1 microsecond'
+       from contacts where project_id = $1`,
+      [paged],
+    );
+  });
+  afterAll(async () => {
+    await db.query('delete from projects where id = $1', [paged]);
+  });
+
+  const pageOf = (cursor?: unknown) =>
+    app.inject({
+      method: 'POST',
+      url: '/leads/export',
+      headers: asSession(managerToken),
+      payload: { projectId: paged, limit: 1_000, ...(cursor ? { cursor } : {}) },
+    });
+
+  it('a limit below the number of leads gives a next page, and every lead comes exactly once', async () => {
+    const sizes: number[] = [];
+    const phones: (string | null)[] = [];
+    let cursor: unknown;
+    do {
+      const res = await pageOf(cursor);
+      expect(res.statusCode, `page ${sizes.length + 1}: ${res.body.slice(0, 300)}`).toBe(200);
+      const page = leadExportRows.parse(res.json());
+      sizes.push(page.rows.length);
+      phones.push(...page.rows.map((r) => r.phone));
+      cursor = page.nextCursor;
+    } while (cursor && sizes.length < 10);
+    expect(sizes).toEqual([1_000, 1_000, 500]);
+    expect(new Set(phones).size).toBe(TOTAL);
+    expect(phones).toHaveLength(TOTAL);
+  });
+
+  it('a limit equal to the number of rows has no next page', async () => {
+    const narrowed = await app.inject({
+      method: 'POST',
+      url: '/leads/export',
+      headers: asSession(managerToken),
+      payload: { projectId: paged, limit: 1, q: 'Person 2500' },
+    });
+    expect(leadExportRows.parse(narrowed.json()).nextCursor ?? null).toBeNull();
+  });
+});
+
 describe('request and route', () => {
   it('needs a session and a client id', async () => {
     expect((await exportOf({}, 'nope')).statusCode).toBe(401);
