@@ -33,7 +33,8 @@ type Phase =
   | { name: 'unknown'; stage: CsvStageResponse }
   | { name: 'running'; stage: CsvStageResponse; waiting: boolean }
   | { name: 'done'; result: CsvImportResponse }
-  | { name: 'failed'; result: CsvImportResponse };
+  | { name: 'failed'; result: CsvImportResponse }
+  | { name: 'lost' };
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const rows = (n: number) =>
@@ -56,6 +57,8 @@ function Import({ projectId }: { projectId: string }) {
   const offline = useOffline();
   const [phase, setPhase] = useState<Phase>({ name: 'choose' });
   const alive = useRef(true);
+  // A second tap before the screen has drawn the state of the first must not open a second picker or send a second Start.
+  const working = useRef(false);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -92,54 +95,66 @@ function Import({ projectId }: { projectId: string }) {
           return go({ name: 'ready', stage, note: t('integrations.import.startFailed') });
         finish(last);
       } catch {
-        go({ name: 'ready', stage, note: t('integrations.import.startFailed') });
+        // The progress cannot be read (an api answer, not a dropped connection). The import may be running, so Start is not offered.
+        go({ name: 'lost' });
       }
     },
     [api, finish, go, projectId],
   );
 
   const choose = async () => {
-    let file: PickedFile | null;
+    if (working.current) return;
+    working.current = true;
     try {
-      file = await pickLeadFile();
-    } catch {
-      return go({ name: 'choose', problem: stageProblem(new FileUnreadable()) });
-    }
-    if (!file) return;
-    go({ name: 'checking' });
-    try {
-      const stage = await stageFile(file, {
-        read: readFile,
-        send: (blob) => api.stageCsv(projectId, blob),
-        remove: removeFile,
-      });
-      go({ name: 'ready', stage });
-    } catch (e) {
-      go({ name: 'choose', problem: stageProblem(e) });
+      let file: PickedFile | null;
+      try {
+        file = await pickLeadFile();
+      } catch {
+        return go({ name: 'choose', problem: stageProblem(new FileUnreadable()) });
+      }
+      if (!file) return;
+      go({ name: 'checking' });
+      try {
+        const stage = await stageFile(file, {
+          read: readFile,
+          send: (blob) => api.stageCsv(projectId, blob),
+          remove: removeFile,
+        });
+        go({ name: 'ready', stage });
+      } catch (e) {
+        go({ name: 'choose', problem: stageProblem(e) });
+      }
+    } finally {
+      working.current = false;
     }
   };
 
   const start = async (stage: CsvStageResponse) => {
+    if (working.current) return;
+    working.current = true;
     go({ name: 'starting', stage, lost: false });
+    let started: CsvImportResponse | 'unknown';
     try {
-      const started = await startOnce({ projectId, uploadId: stage.uploadId }, stage.suggested, {
+      started = await startOnce({ projectId, uploadId: stage.uploadId }, stage.suggested, {
         start: (p, u, m) => api.startCsv(p, u, m),
         read: (p, u) => api.csvImport(p, u),
         onLostAnswer: () => go({ name: 'starting', stage, lost: true }),
       });
-      if (started === 'unknown') {
-        go({ name: 'unknown', stage });
-        return void watch(stage, true);
-      }
-      if (started.status === 'done' || started.status === 'failed') return finish(started);
-      void watch(stage, false);
     } catch (e) {
-      go({
+      working.current = false;
+      return go({
         name: 'ready',
         stage,
         note: noAnswer(e) ? t('integrations.import.startFailed') : startProblemText(e),
       });
     }
+    working.current = false; // Start has been sent once; from here the screen only reads
+    if (started === 'unknown') {
+      go({ name: 'unknown', stage });
+      return void watch(stage, true);
+    }
+    if (started.status === 'done' || started.status === 'failed') return finish(started);
+    void watch(stage, false);
   };
 
   const again = () => go({ name: 'choose' });
@@ -190,6 +205,11 @@ function Import({ projectId }: { projectId: string }) {
         </View>
       ) : null}
       {phase.name === 'done' ? <Result result={phase.result} /> : null}
+      {phase.name === 'lost' ? (
+        <View style={styles.block}>
+          <Notice icon="alert" text={t('integrations.import.progressLost')} />
+        </View>
+      ) : null}
       {phase.name === 'failed' ? (
         <View style={styles.block}>
           <Notice icon="alert" text={t('integrations.import.failedTitle')} />
@@ -249,6 +269,7 @@ function footerFor(
       );
     case 'done':
     case 'failed':
+    case 'lost':
       return (
         <>
           <Button variant="primary" label={t('integrations.import.seeLeads')} onPress={a.onLeads} />

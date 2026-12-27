@@ -478,6 +478,7 @@
     "startFailed": "We could not start the import. Try again.",
     "rateLimitedOne": "You have imported too many files. Try again in 1 minute.",
     "rateLimited": "You have imported too many files. Try again in {minutes} minutes.",
-    "noProject": "Choose a client project first."
+    "noProject": "Choose a client project first.",
+    "progressLost": "We could not read how the import is going. It may still be running. Check the Leads tab before you import again."
   }
 }
