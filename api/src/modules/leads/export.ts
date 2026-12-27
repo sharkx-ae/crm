@@ -22,8 +22,12 @@ import { leads } from './schema.ts';
 
 export const EXPORT_MAX_ROWS = 10_000;
 
-/** Postgres microsecond timestamptz as an ISO-8601 UTC string (preserves µs that `Date.toISOString()` drops). */
-const createdAtIso = sql<string>`trim(both '"' from to_jsonb(${leads.createdAt})::text)`;
+/**
+ * Postgres microsecond timestamptz as an ISO-8601 UTC string with a Z (preserves the µs that `Date.toISOString()` drops).
+ * Not `to_jsonb(...)`: that prints the session's offset ("+00:00"), which the contract's `iso` does not accept, so a page with
+ * a next page failed its own response check.
+ */
+const createdAtIso = sql<string>`to_char(${leads.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 export async function exportLeads(
   session: ResolvedSession,
