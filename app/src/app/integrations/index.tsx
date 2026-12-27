@@ -23,24 +23,31 @@ import { space } from '../../theme/theme.ts';
 // Integrations for staff, Connectors for a client user (M16 S1, as on the web): one card per connector, in the web's
 // order, with its health, its account and last lead, and the note in plain words. A card opens that connector.
 export default function IntegrationsRoute() {
-  const role = useMe().role;
   return (
     <RequireRoute path="/integrations">
-      <Stack.Screen
-        options={{
-          headerTitle: () => (
-            <ProjectTitle
-              title={t(
-                role === 'client'
-                  ? 'integrations.title.connectors'
-                  : 'integrations.title.integrations',
-              )}
-            />
-          ),
-        }}
-      />
+      <Title />
       <IntegrationsGate />
     </RequireRoute>
+  );
+}
+
+// The role is read here, inside the guard: with an ended session the guard sends the person to sign-in first (M23-18).
+function Title() {
+  const role = useMe().role;
+  return (
+    <Stack.Screen
+      options={{
+        headerTitle: () => (
+          <ProjectTitle
+            title={t(
+              role === 'client'
+                ? 'integrations.title.connectors'
+                : 'integrations.title.integrations',
+            )}
+          />
+        ),
+      }}
+    />
   );
 }
 

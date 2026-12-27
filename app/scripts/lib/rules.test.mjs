@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { findColorLiteral, findConsole, findHardcoded, findPhysical } from './rules.mjs';
+import {
+  findColorLiteral,
+  findConsole,
+  findHardcoded,
+  findPhysical,
+  findUseMeOutsideGuard,
+} from './rules.mjs';
 
 describe('findPhysical', () => {
   it.each([
@@ -65,5 +71,40 @@ describe('findConsole', () => {
     expect(findConsole('// console.log(x) was here')).toBeNull();
     expect(findConsole('const consoleLike = 1;')).toBeNull();
     expect(findConsole('logger.log(x)')).toBeNull();
+  });
+});
+
+describe('findUseMeOutsideGuard (M23-18)', () => {
+  it('flags useMe in the component that renders RequireRoute', () => {
+    const src = `export default function Route() {
+  const role = useMe().role;
+  return <RequireRoute path="/x"><Body role={role} /></RequireRoute>;
+}`;
+    expect(findUseMeOutsideGuard(src)).toEqual([{ line: 2 }]);
+  });
+
+  it('flags useMe next to RequireSession too', () => {
+    const src = `export default function Route() {
+  const staff = useMe().role !== 'client';
+  return <RequireSession>{staff ? <A /> : <B />}</RequireSession>;
+}`;
+    expect(findUseMeOutsideGuard(src)).toHaveLength(1);
+  });
+
+  it('allows useMe in a component that the guard wraps', () => {
+    const src = `export default function Route() {
+  return <RequireRoute path="/x"><Body /></RequireRoute>;
+}
+function Body() {
+  const role = useMe().role;
+  return <Text>{role}</Text>;
+}`;
+    expect(findUseMeOutsideGuard(src)).toEqual([]);
+  });
+
+  it('allows a screen without a guard of its own', () => {
+    expect(
+      findUseMeOutsideGuard('function Sheet() { const me = useMe(); return <View />; }'),
+    ).toEqual([]);
   });
 });

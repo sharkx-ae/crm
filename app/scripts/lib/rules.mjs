@@ -88,3 +88,51 @@ export function findConsole(line) {
   const m = /\bconsole\.(log|info|warn|error|debug|trace|dir)\s*\(/.exec(code);
   return m ? m[0] : null;
 }
+
+const GUARDS = new Set(['RequireRoute', 'RequireSession']);
+
+/**
+ * `useMe()` called in the same component that renders `<RequireRoute>` or `<RequireSession>`: the role is then read before
+ * the session is checked, and `useMe` throws when the session has ended, so the screen crashes instead of going to sign-in
+ * (M23-18). The role must be read in a component inside the guard. Returns `[{ line, name }]`.
+ */
+export function findUseMeOutsideGuard(source) {
+  const sf = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const hits = [];
+  const isFn = (n) =>
+    ts.isFunctionDeclaration(n) ||
+    ts.isFunctionExpression(n) ||
+    ts.isArrowFunction(n) ||
+    ts.isMethodDeclaration(n);
+  const check = (fn) => {
+    let useMe = null;
+    let guarded = false;
+    const walk = (n) => {
+      if (n !== fn && isFn(n)) return; // a nested component is another component
+      if (
+        ts.isCallExpression(n) &&
+        ts.isIdentifier(n.expression) &&
+        n.expression.text === 'useMe'
+      ) {
+        useMe ??= n;
+      }
+      if (
+        (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) &&
+        GUARDS.has(n.tagName.getText(sf))
+      ) {
+        guarded = true;
+      }
+      ts.forEachChild(n, walk);
+    };
+    walk(fn);
+    if (useMe && guarded) {
+      hits.push({ line: sf.getLineAndCharacterOfPosition(useMe.getStart(sf)).line + 1 });
+    }
+  };
+  const visit = (n) => {
+    if (isFn(n)) check(n);
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return hits;
+}

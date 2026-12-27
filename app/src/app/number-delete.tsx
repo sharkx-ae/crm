@@ -96,9 +96,16 @@ function DeleteSheet() {
 }
 
 export default function NumberDelete() {
-  // Deleting a number is staff only (`contact.delete`): a client user who opens this link finds nothing.
-  const staff = useMe().role !== 'client';
   return (
-    <RequireRoute path="/integrations">{staff ? <DeleteSheet /> : <NotFoundScreen />}</RequireRoute>
+    <RequireRoute path="/integrations">
+      <StaffOnly />
+    </RequireRoute>
   );
+}
+
+// Deleting a number is staff only (`contact.delete`): a client user who opens this link finds nothing. The role is read
+// inside the guard, so a session that has ended goes to sign-in first (M23-18).
+function StaffOnly() {
+  const staff = useMe().role !== 'client';
+  return staff ? <DeleteSheet /> : <NotFoundScreen />;
 }
