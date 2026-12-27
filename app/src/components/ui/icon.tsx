@@ -116,6 +116,44 @@ const ICONS = {
       <Path d="M12 11v5M12 8v.01" />
     </>
   ),
+  // The Menu (M13 S1), as drawn in docs/mobile/mockups.html.
+  contact: (
+    <>
+      <Rect x="4" y="3" width="16" height="18" rx="2" />
+      <Circle cx="12" cy="10" r="2.5" />
+      <Path d="M8 17a4 4 0 0 1 8 0" />
+    </>
+  ),
+  board: (
+    <>
+      <Rect x="3" y="4" width="5" height="16" rx="1.5" />
+      <Rect x="10" y="4" width="5" height="10" rx="1.5" />
+      <Rect x="17" y="4" width="4" height="13" rx="1.5" />
+    </>
+  ),
+  chart: <Path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6" />,
+  plug: <Path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" />,
+  gear: (
+    <>
+      <Circle cx="12" cy="12" r="3" />
+      <Path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+    </>
+  ),
+  briefcase: (
+    <>
+      <Rect x="3" y="7" width="18" height="13" rx="2" />
+      <Path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" />
+    </>
+  ),
+  pulse: <Path d="M3 12h4l3-8 4 16 3-8h4" />,
+  help: (
+    <>
+      <Circle cx="12" cy="12" r="9" />
+      <Path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5v.01" />
+    </>
+  ),
+  list: <Path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
+  bell: <Path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

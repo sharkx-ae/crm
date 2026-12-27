@@ -2,7 +2,7 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parents: [M0](M0-mobile-app.md), [M0d](M0d-mobile-design.md) · Tracker: none (do not invent an id)
 
-**Requested by Vansh on 2026-12-27.** Status: draft, not built. This replaces M0's "Out (stay on web)" for the areas below.
+**Requested by Vansh on 2026-12-27.** Status: S1 built on `app-changes` on 2026-12-27 (rows are added as their screens arrive); not run on a device. This replaces M0's "Out (stay on web)" for the areas below.
 
 ## Goal
 
@@ -83,7 +83,7 @@ Top to bottom:
 **Done when**
 - [ ] A client user, a manager and the super admin each see exactly their rows.
 - [ ] Opening a screen by link without permission shows the app's not-found screen, not an empty page.
-- [ ] Changing the project in the Menu changes it on every tab and screen.
+- [x] Changing the project in the Menu changes it on every tab and screen. (Checked in a browser build 2026-12-27; still to do on a phone.)
 
 ## S2 · Rules for every screen in M14 to M19
 

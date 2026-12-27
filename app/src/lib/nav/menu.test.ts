@@ -1,0 +1,114 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import type { Role } from '../../contracts/common.ts';
+import { MENU, type MenuRow, mayOpen, menuFor } from './menu.ts';
+import { menuLabel } from './menu-label.ts';
+
+const P1 = '00000000-0000-4000-8000-000000000001';
+const P2 = '00000000-0000-4000-8000-000000000002';
+const person = (role: Role, projectIds: string[] = []) => ({
+  role,
+  projectIds,
+  stage: 'active' as const,
+});
+const client = person('client', [P1]);
+const manager = person('manager');
+const superAdmin = person('super_admin');
+
+const shown = (me: ReturnType<typeof person>, projectId: string | null, menu?: MenuRow[]) =>
+  menuFor(me, projectId, menu).map((g) => [g.group, ...g.rows.map((r) => r.key)]);
+
+// Rows of screens that are not built yet, to prove the rules of every group.
+const STAFF: Role[] = ['super_admin', 'manager'];
+const ALL: Role[] = [...STAFF, 'client'];
+const row = (r: Pick<MenuRow, 'key' | 'group' | 'roles' | 'action' | 'perProject'>): MenuRow => ({
+  icon: 'list',
+  path: `/${r.key}`,
+  ...r,
+});
+const FULL: MenuRow[] = [
+  row({ key: 'team', group: 'admin', roles: ALL, action: 'user.manage', perProject: false }),
+  row({
+    key: 'pipeline',
+    group: 'workspace',
+    roles: STAFF,
+    action: 'pipeline.manage',
+    perProject: true,
+  }),
+  row({ key: 'reports', group: 'workspace', roles: ALL, action: 'report.read', perProject: true }),
+  row({ key: 'clients', group: 'agency', roles: STAFF, action: 'agency.read', perProject: false }),
+];
+
+describe('the Menu rows', () => {
+  it('today: a client user has Support, staff have Support tickets', () => {
+    expect(shown(client, P1)).toEqual([['setup', 'support']]);
+    expect(shown(manager, P1)).toEqual([['agency', 'tickets']]);
+    expect(shown(superAdmin, P1)).toEqual([['agency', 'tickets']]);
+  });
+
+  it('each role sees exactly its rows, groups in order, no empty group', () => {
+    expect(shown(client, P1, FULL)).toEqual([['workspace', 'reports']]);
+    expect(shown(manager, P1, FULL)).toEqual([
+      ['workspace', 'pipeline', 'reports'],
+      ['agency', 'clients'],
+    ]);
+    expect(shown(superAdmin, P1, FULL)).toEqual([
+      ['workspace', 'pipeline', 'reports'],
+      ['agency', 'clients'],
+      ['admin', 'team'],
+    ]);
+  });
+
+  it('can() decides: a row that lists a role without the action stays hidden', () => {
+    expect(shown(client, P1, FULL).flat()).not.toContain('team');
+    expect(mayOpen(manager, '/team', P1, FULL)).toBe(false);
+  });
+
+  it('no client project: Workspace and Setup are hidden', () => {
+    expect(shown(manager, null, FULL)).toEqual([['agency', 'clients']]);
+    expect(shown(client, null)).toEqual([]);
+  });
+
+  it("another project's row is hidden from a client user", () => {
+    expect(shown(client, P2, FULL)).toEqual([]);
+  });
+});
+
+describe('mayOpen', () => {
+  it('a screen without a row for this person is refused, also while the projects load', () => {
+    expect(mayOpen(client, '/pipeline', P1, FULL)).toBe(false);
+    expect(mayOpen(client, '/pipeline', null, FULL)).toBe(false);
+    expect(mayOpen(manager, '/pipeline', P1, FULL)).toBe(true);
+    expect(mayOpen(client, '/nowhere', P1, FULL)).toBe(false);
+  });
+
+  it('while the projects load, a person with the row reaches the screen and its own loading state', () => {
+    expect(mayOpen(client, '/reports', null, FULL)).toBe(true);
+    expect(mayOpen(client, '/reports', P2, FULL)).toBe(false);
+  });
+
+  it('Support opens for every role through its own row', () => {
+    for (const me of [client, manager, superAdmin]) expect(mayOpen(me, '/support', P1)).toBe(true);
+  });
+});
+
+describe('the table', () => {
+  it('every row has a screen', () => {
+    const app = fileURLToPath(new URL('../../app', import.meta.url).href);
+    for (const { path } of MENU) {
+      const found = [`${app}${path}.tsx`, `${app}${path}/index.tsx`].some((f) => existsSync(f));
+      expect(found, path).toBe(true);
+    }
+  });
+
+  it('no row twice', () => {
+    expect(new Set(MENU.map((r) => r.key)).size).toBe(MENU.length);
+  });
+
+  it('a client user reads Connectors, staff read Integrations', () => {
+    expect(menuLabel('integrations', 'client')).toBe('Connectors');
+    expect(menuLabel('integrations', 'manager')).toBe('Integrations');
+    expect(menuLabel('reports', 'client')).toBe('Reports');
+  });
+});

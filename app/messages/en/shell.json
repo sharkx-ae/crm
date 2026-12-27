@@ -6,7 +6,7 @@
     "tasks": "Tasks"
   },
   "header": {
-    "account": "Account"
+    "account": "Open menu"
   },
   "signIn": {
     "unavailable": "Sign-in is not available in this build yet.",
@@ -30,6 +30,31 @@
       "emptyTitle": "No tasks yet",
       "emptyBody": "Tasks you are assigned appear here."
     }
+  },
+  "nav": {
+    "contacts": "Contacts",
+    "pipeline": "Pipeline",
+    "reports": "Reports",
+    "integrations": "Integrations",
+    "settings": "Settings",
+    "support": "Support",
+    "clients": "Client projects",
+    "connections": "Connections",
+    "tickets": "Support tickets",
+    "team": "Team",
+    "audit": "Audit log"
+  },
+  "navClient": {
+    "integrations": "Connectors"
+  },
+  "group": {
+    "workspace": "Workspace",
+    "setup": "Setup",
+    "agency": "Agency",
+    "admin": "Admin"
+  },
+  "menu": {
+    "chooseProject": "Client project: {name}. Change"
   },
   "notFound": {
     "title": "This screen does not exist",

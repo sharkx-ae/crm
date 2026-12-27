@@ -1,0 +1,10 @@
+appId: ae.sharkx.yancrm
+---
+# M13: the Menu as a client user, and one screen from it. Run it signed in as a client user. Not run yet (M7.2).
+- launchApp
+- tapOn: "Open menu"
+- assertVisible: "Setup"
+- assertNotVisible: "Agency"
+- assertNotVisible: "Admin"
+- tapOn: "Support"
+- assertVisible: "New ticket"

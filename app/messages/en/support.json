@@ -1,8 +1,6 @@
 {
   "title": "Support",
   "titleStaff": "Support tickets",
-  "openButton": "Support",
-  "openButtonStaff": "Support tickets",
   "newTicket": "New ticket",
   "tabs": {
     "all": "All",

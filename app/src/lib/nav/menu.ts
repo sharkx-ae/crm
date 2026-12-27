@@ -1,0 +1,85 @@
+import type { IconName } from '../../components/ui/icon.tsx';
+import type { Role } from '../../contracts/common.ts';
+import { type Action, can, type Session } from '../../contracts/session.ts';
+
+// The one table behind the Menu and the screen guard (M13 S1), the phone's copy of web/src/lib/nav/routes.ts. Pure, so
+// the tests run it without a screen.
+export type MenuKey =
+  | 'contacts'
+  | 'pipeline'
+  | 'reports'
+  | 'integrations'
+  | 'settings'
+  | 'support'
+  | 'clients'
+  | 'connections'
+  | 'tickets'
+  | 'team'
+  | 'audit';
+
+export type MenuGroup = 'workspace' | 'setup' | 'agency' | 'admin';
+
+export type MenuRow = {
+  key: MenuKey;
+  group: MenuGroup;
+  icon: IconName;
+  /** The screen's path: its file under src/app must exist (tested). */
+  path: string;
+  /** Who has the row. `can()` still decides: this only narrows it, as on the web. */
+  roles: readonly Role[];
+  action: Action;
+  /** Follows the chosen client project; hidden while there is none. */
+  perProject: boolean;
+};
+
+const STAFF: readonly Role[] = ['super_admin', 'manager'];
+const CLIENT: readonly Role[] = ['client'];
+
+/**
+ * ADD A ROW HERE, in the order the Menu shows it, and only when its screen exists. Names (shell.json `nav`) and icons of
+ * all M13 rows are already in place. Wrap the screen in `<RequireRoute path="...">` so a link obeys the same row.
+ */
+// biome-ignore format: one row, one line
+export const MENU: readonly MenuRow[] = [
+  { key: 'support', group: 'setup', icon: 'help', path: '/support', roles: CLIENT, action: 'ticket.read', perProject: true },
+  { key: 'tickets', group: 'agency', icon: 'help', path: '/support', roles: STAFF, action: 'ticket.read', perProject: false },
+];
+
+const GROUPS: readonly MenuGroup[] = ['workspace', 'setup', 'agency', 'admin'];
+
+type Person = Pick<Session, 'role' | 'projectIds' | 'stage'>;
+
+const allowed = (me: Person, row: MenuRow, projectId: string | null) =>
+  row.roles.includes(me.role) &&
+  (row.perProject ? projectId !== null && can(me, row.action, projectId) : can(me, row.action));
+
+/** The groups this person sees, in order; a group with no rows is left out. */
+export function menuFor(
+  me: Person,
+  projectId: string | null,
+  menu: readonly MenuRow[] = MENU,
+): { group: MenuGroup; rows: MenuRow[] }[] {
+  return GROUPS.map((group) => ({
+    group,
+    rows: menu.filter((row) => row.group === group && allowed(me, row, projectId)),
+  })).filter((g) => g.rows.length > 0);
+}
+
+/**
+ * May this person open the screen at `path` (also by a link)? Without a client project yet (still loading, or none), only
+ * the role is checked: the screen then shows its own loading or "no client project" state, and the api has the last word.
+ */
+export function mayOpen(
+  me: Person,
+  path: string,
+  projectId: string | null,
+  menu: readonly MenuRow[] = MENU,
+): boolean {
+  return menu.some(
+    (row) =>
+      row.path === path &&
+      (row.perProject && projectId === null
+        ? row.roles.includes(me.role)
+        : allowed(me, row, projectId)),
+  );
+}

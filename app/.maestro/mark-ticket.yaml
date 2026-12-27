@@ -2,7 +2,7 @@ appId: ae.sharkx.yancrm
 ---
 # M11: staff open Support tickets, open a ticket and mark it Resolved. Run it signed in as a manager. Not run yet (M7.2).
 - launchApp
-- tapOn: "Account"
+- tapOn: "Open menu"
 - tapOn: "Support tickets"
 - assertVisible: "Open"
 - tapOn:

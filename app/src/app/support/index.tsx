@@ -1,8 +1,9 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { contentColumn } from '../../components/layout/column.ts';
 import { ProjectChip } from '../../components/layout/project-chip.tsx';
+import { ProjectTitle } from '../../components/layout/project-title.tsx';
 import { Screen } from '../../components/layout/screen.tsx';
 import { EmptyState } from '../../components/states/empty-state.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
@@ -15,9 +16,9 @@ import type { TicketRow } from '../../contracts/tickets.ts';
 import { useTicketVersion } from '../../lib/data/ticket-store.ts';
 import { usePagedList } from '../../lib/data/use-paged-list.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
-import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useMe, useSession } from '../../lib/session/session-context.tsx';
 import {
   canRaise,
@@ -205,11 +206,26 @@ function SupportList({
 
 const Gap = () => <View style={{ height: space[3] }} />;
 
+/** Setup for a client user (the client project's name under the title), Agency for staff (every client project). */
+function Header() {
+  const staff = useMe().role !== 'client';
+  return (
+    <Stack.Screen
+      options={
+        staff
+          ? { title: t('support.titleStaff') }
+          : { headerTitle: () => <ProjectTitle title={t('support.title')} /> }
+      }
+    />
+  );
+}
+
 export default function Support() {
   return (
-    <RequireSession>
+    <RequireRoute path="/support">
+      <Header />
       <SupportScreen />
-    </RequireSession>
+    </RequireRoute>
   );
 }
 
