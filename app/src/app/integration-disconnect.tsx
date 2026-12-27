@@ -1,0 +1,120 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { SheetContent } from '../components/layout/sheet.tsx';
+import { Notice } from '../components/states/notice.tsx';
+import { Button } from '../components/ui/button.tsx';
+import { Text } from '../components/ui/text.tsx';
+import { useToast } from '../components/ui/toast.tsx';
+import { errorMessage } from '../lib/api/error-message.ts';
+import { integrationsStore } from '../lib/data/integrations-store.ts';
+import { t } from '../lib/i18n/index.ts';
+import { platformOf } from '../lib/integrations/cards.ts';
+import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useOffline } from '../lib/net/use-offline.ts';
+import { useSession } from '../lib/session/session-context.tsx';
+import { space } from '../theme/theme.ts';
+
+type ByPlatform = 'google' | 'tiktok' | 'linkedin' | 'whatsapp';
+const BY_PLATFORM: readonly string[] = ['google', 'tiktok', 'linkedin', 'whatsapp'];
+
+// Disconnect (M16 S1): the web's confirmation in three parts (what is removed, what stays, what happens after) and a
+// plain "Disconnect" that does not close until the api answered. A failure keeps the sheet open with its message.
+function DisconnectSheet() {
+  const params = useLocalSearchParams<{
+    projectId: string;
+    platform: string;
+    numberId?: string;
+    label?: string;
+    last4?: string;
+  }>();
+  const platform = platformOf(String(params.platform ?? ''));
+  const router = useRouter();
+  const { api } = useSession();
+  const toast = useToast();
+  const offline = useOffline();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!platform) return null;
+
+  const name = t(`integrations.platform.${platform}`);
+  const group = (BY_PLATFORM.includes(platform) ? platform : null) as ByPlatform | null;
+  const words = group
+    ? {
+        removes: t(`integrations.disconnect.byPlatform.${group}.removes`),
+        stays: t(`integrations.disconnect.byPlatform.${group}.stays`),
+        after: t(`integrations.disconnect.byPlatform.${group}.after`),
+      }
+    : {
+        removes: t('integrations.disconnect.removes'),
+        stays: t('integrations.disconnect.stays'),
+        after: t('integrations.disconnect.after'),
+      };
+  const title = params.numberId
+    ? t('integrations.disconnect.numberTitle', {
+        label: params.label || name,
+        last4: params.last4 ?? '',
+      })
+    : t('integrations.disconnect.title', { platform: name });
+
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.disconnectIntegration(params.projectId, platform, params.numberId || undefined);
+      integrationsStore.bump(); // the cards and the list ask again
+      toast(t('integrations.disconnect.done', { platform: name }));
+      router.back();
+    } catch (e) {
+      setError(errorMessage(e) || t('integrations.disconnect.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SheetContent
+      title={title}
+      footer={
+        <>
+          <Button
+            variant="danger"
+            label={
+              busy ? t('integrations.disconnect.working') : t('integrations.disconnect.confirm')
+            }
+            disabled={offline || busy}
+            onPress={() => void confirm()}
+          />
+          <Button
+            label={t('integrations.disconnect.cancel')}
+            disabled={busy}
+            onPress={() => router.back()}
+          />
+        </>
+      }
+    >
+      <View style={styles.part}>
+        <Text variant="bodyStrong">{t('integrations.disconnect.removesTitle')}</Text>
+        <Text tone="muted">{words.removes}</Text>
+      </View>
+      <View style={styles.part}>
+        <Text variant="bodyStrong">{t('integrations.disconnect.staysTitle')}</Text>
+        <Text tone="muted">{words.stays}</Text>
+      </View>
+      <Text tone="muted">{words.after}</Text>
+      {offline ? <Notice icon="offline" text={t('integrations.offlineReason')} /> : null}
+      {error ? <Notice icon="alert" text={error} /> : null}
+    </SheetContent>
+  );
+}
+
+export default function IntegrationDisconnect() {
+  return (
+    <RequireRoute path="/integrations">
+      <DisconnectSheet />
+    </RequireRoute>
+  );
+}
+
+const styles = StyleSheet.create({ part: { gap: space[1] } });

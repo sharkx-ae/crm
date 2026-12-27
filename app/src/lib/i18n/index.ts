@@ -2,6 +2,7 @@ import account from '../../../messages/en/account.json';
 import auth from '../../../messages/en/auth.json';
 import common from '../../../messages/en/common.json';
 import inbox from '../../../messages/en/inbox.json';
+import integrations from '../../../messages/en/integrations.json';
 import leads from '../../../messages/en/leads.json';
 import notifications from '../../../messages/en/notifications.json';
 import overview from '../../../messages/en/overview.json';
@@ -22,6 +23,7 @@ export const t = createTranslator({
   leads,
   overview,
   reports,
+  integrations,
   inbox,
   tasks,
   support,

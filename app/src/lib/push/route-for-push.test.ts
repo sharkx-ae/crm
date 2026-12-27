@@ -22,10 +22,17 @@ describe('routeForPush', () => {
     });
   });
 
-  it('a connection alert, an unknown kind or no data opens the Overview', () => {
+  it('a connection alert opens the connectors of its client project, and the Overview without one (M16 S1)', () => {
     expect(routeForPush({ kind: 'connection_issue', projectId: P, refId: R })).toEqual({
+      pathname: '/integrations',
+    });
+    expect(routeForPush({ kind: 'connection_issue', projectId: 'nope', refId: R })).toEqual({
       pathname: '/overview',
     });
+    expect(projectOfPush({ kind: 'connection_issue', projectId: P, refId: R })).toBe(P);
+  });
+
+  it('an unknown kind or no data opens the Overview', () => {
     expect(routeForPush({ kind: 'something_new', projectId: P, refId: R })).toEqual({
       pathname: '/overview',
     });

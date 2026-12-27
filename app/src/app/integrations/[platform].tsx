@@ -1,0 +1,329 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { HealthPill } from '../../components/integrations/health-pill.tsx';
+import { NotFoundScreen } from '../../components/layout/not-found.tsx';
+import { ProjectTitle } from '../../components/layout/project-title.tsx';
+import { Screen } from '../../components/layout/screen.tsx';
+import { SourceMark } from '../../components/leads/source-mark.tsx';
+import { EmptyState } from '../../components/states/empty-state.tsx';
+import { ErrorState } from '../../components/states/error-state.tsx';
+import { LoadingState } from '../../components/states/loading-state.tsx';
+import { OfflineNotice } from '../../components/states/offline-banner.tsx';
+import { Button } from '../../components/ui/button.tsx';
+import { Card } from '../../components/ui/card.tsx';
+import { Text } from '../../components/ui/text.tsx';
+import type { HubCard } from '../../contracts/hub.ts';
+import type { WaNumber } from '../../contracts/whatsapp.ts';
+import { useIntegrations } from '../../lib/data/integrations-store.ts';
+import { useResource } from '../../lib/data/use-resource.ts';
+import { timeAgo } from '../../lib/format/time-ago.ts';
+import { t } from '../../lib/i18n/index.ts';
+import {
+  canDisconnect,
+  last4,
+  noteText,
+  numberName,
+  platformOf,
+  reasonText,
+} from '../../lib/integrations/cards.ts';
+import { RequireRoute } from '../../lib/nav/require-route.tsx';
+import { useOffline } from '../../lib/net/use-offline.ts';
+import { useProject } from '../../lib/session/project-context.tsx';
+import { useMe, useSession } from '../../lib/session/session-context.tsx';
+import { colors, space } from '../../theme/theme.ts';
+
+// One connector (M16 S1): its health and note, the facts, and Disconnect. WhatsApp lists its numbers, each with its own
+// Disconnect and, for staff, Delete. Connecting, reconnecting and changing the forms arrive with M16 S2 to S5.
+export default function IntegrationRoute() {
+  const { platform: raw } = useLocalSearchParams<{ platform: string }>();
+  const platform = platformOf(String(raw ?? ''));
+  return (
+    <RequireRoute path="/integrations">
+      {platform ? (
+        <>
+          <Stack.Screen
+            options={{
+              headerTitle: () => <ProjectTitle title={t(`integrations.platform.${platform}`)} />,
+            }}
+          />
+          <Detail platform={platform} />
+        </>
+      ) : (
+        <NotFoundScreen />
+      )}
+    </RequireRoute>
+  );
+}
+
+function Detail({ platform }: { platform: HubCard['platform'] }) {
+  const project = useProject();
+  if (project.status === 'ready' && project.project) {
+    return <Loaded projectId={project.project.id} platform={platform} />;
+  }
+  return (
+    <Screen edges={['bottom']}>
+      {project.status === 'error' ? (
+        <ErrorState error={project.error} onRetry={project.reload} />
+      ) : project.status === 'ready' ? (
+        <EmptyState
+          icon="leads"
+          title={t('leads.picker.noneTitle')}
+          body={t('leads.picker.noneBody')}
+        />
+      ) : (
+        <LoadingState rows={2} />
+      )}
+    </Screen>
+  );
+}
+
+function Loaded({ projectId, platform }: { projectId: string; platform: HubCard['platform'] }) {
+  const router = useRouter();
+  const { api } = useSession();
+  const offline = useOffline();
+  const staff = useMe().role !== 'client';
+  const { version } = useIntegrations();
+  const hub = useResource(`${projectId}:${platform}`, () => api.integrations(projectId));
+  const numbers = useResource(`${projectId}:${platform}:numbers`, () =>
+    platform === 'whatsapp'
+      ? api.waNumbers(projectId).then((r) => ({ numbers: r.numbers }))
+      : Promise.resolve(null),
+  );
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await Promise.all([hub.refresh(), numbers.refresh()]);
+    setRefreshing(false);
+  }, [hub.refresh, numbers.refresh]);
+  const seen = useRef(version);
+  useEffect(() => {
+    if (seen.current !== version) {
+      seen.current = version;
+      void hub.refresh();
+      void numbers.refresh();
+    }
+  }, [version, hub.refresh, numbers.refresh]);
+
+  const card = hub.status === 'ready' ? hub.data.cards.find((c) => c.platform === platform) : null;
+  const disconnect = (numberId?: string, label?: string, digits?: string) =>
+    router.push({
+      pathname: '/integration-disconnect',
+      params: {
+        projectId,
+        platform,
+        ...(numberId ? { numberId, label: label ?? '', last4: digits ?? '' } : {}),
+      },
+    });
+  const remove = (n: WaNumber) =>
+    router.push({
+      pathname: '/number-delete',
+      params: { projectId, numberId: n.id, label: numberName(n), last4: last4(n.phoneE164) },
+    });
+
+  return (
+    <Screen
+      edges={['bottom']}
+      onRefresh={refresh}
+      refreshing={refreshing}
+      header={offline ? <OfflineNotice /> : undefined}
+    >
+      {hub.status === 'loading' ? <LoadingState rows={2} /> : null}
+      {hub.status === 'error' ? <ErrorState error={hub.error} onRetry={hub.reload} /> : null}
+      {hub.status === 'ready' && !card ? (
+        <EmptyState icon="info" title={t('integrations.unknownPlatform')} body="" />
+      ) : null}
+      {card ? (
+        <>
+          <Card style={styles.head}>
+            <View style={styles.row}>
+              <SourceMark source={card.platform} size={48} />
+              <View style={styles.flex}>
+                <Text variant="bodyStrong" numberOfLines={2}>
+                  {t(`integrations.platform.${card.platform}`)}
+                </Text>
+                <HealthPill status={card.status} />
+              </View>
+            </View>
+            <Note card={card} />
+          </Card>
+          <Facts card={card} />
+          {platform === 'whatsapp' ? (
+            <Numbers
+              state={numbers}
+              staff={staff}
+              offline={offline}
+              onDisconnect={(n) => disconnect(n.id, numberName(n), last4(n.phoneE164))}
+              onDelete={remove}
+            />
+          ) : null}
+          {card.status === 'not_connected' &&
+          card.connectEnabled &&
+          !['website', 'csv'].includes(card.platform) ? (
+            <Text tone="muted">{t('integrations.hub.connectOnWeb')}</Text>
+          ) : null}
+          {canDisconnect(card) ? (
+            <View style={styles.actions}>
+              <Button
+                variant="danger"
+                label={t('integrations.disconnect.button')}
+                disabled={offline}
+                accessibilityHint={offline ? t('integrations.offlineReason') : undefined}
+                onPress={() => disconnect()}
+              />
+              {offline ? <Text tone="muted">{t('integrations.offlineReason')}</Text> : null}
+            </View>
+          ) : null}
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+function Note({ card }: { card: HubCard }) {
+  const line = noteText(card.note) ?? (card.connectEnabled ? null : reasonText(card.reasonKey));
+  return line ? <Text tone="muted">{line}</Text> : null;
+}
+
+/** The mockup's facts: Account, Last lead, and what one sign-in covers (Meta, Google). */
+function Facts({ card }: { card: HubCard }) {
+  const covers = card.platform === 'meta' || card.platform === 'google' ? card.platform : null;
+  const rows: { key: string; label: string; value: string }[] = [
+    ...(card.accountLabel
+      ? [{ key: 'account', label: t('integrations.fact.account'), value: card.accountLabel }]
+      : []),
+    {
+      key: 'last',
+      label: t('integrations.fact.lastLead'),
+      value: card.lastDataAt ? timeAgo(card.lastDataAt) : t('integrations.hub.noDataShort'),
+    },
+    ...(covers
+      ? [
+          {
+            key: 'covers',
+            label: t('integrations.fact.covers'),
+            value:
+              covers === 'meta'
+                ? `${t('integrations.hub.covers.facebook')}, ${t('integrations.hub.covers.instagram')}`
+                : `${t('integrations.hub.covers.googleAds')}, ${t('integrations.hub.covers.youtube')}`,
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Card style={styles.facts}>
+      {rows.map((r, i) => (
+        <View
+          key={r.key}
+          accessible
+          accessibilityLabel={`${r.label}: ${r.value}`}
+          style={[styles.fact, i > 0 && styles.line]}
+        >
+          <Text tone="muted">{r.label}</Text>
+          <Text style={styles.value} numberOfLines={2}>
+            {r.value}
+          </Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function Numbers({
+  state,
+  staff,
+  offline,
+  onDisconnect,
+  onDelete,
+}: {
+  state: ReturnType<typeof useResource<{ numbers: WaNumber[] } | null>>;
+  staff: boolean;
+  offline: boolean;
+  onDisconnect: (n: WaNumber) => void;
+  onDelete: (n: WaNumber) => void;
+}) {
+  if (state.status === 'loading') return <LoadingState rows={2} />;
+  if (state.status === 'error') return <ErrorState error={state.error} onRetry={state.reload} />;
+  const list = state.data?.numbers ?? [];
+  if (list.length === 0) {
+    return (
+      <EmptyState
+        icon="inbox"
+        title={t('integrations.whatsapp.table.empty')}
+        body={t('integrations.whatsapp.table.emptyBody')}
+      />
+    );
+  }
+  return (
+    <View style={styles.list}>
+      {list.map((n) => (
+        <Card key={n.id} style={styles.number}>
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <Text variant="bodyStrong" numberOfLines={2}>
+                {numberName(n)}
+              </Text>
+              {n.label?.trim() ? <Text tone="muted">{n.phoneE164}</Text> : null}
+            </View>
+          </View>
+          <HealthPill status={n.health} />
+          {n.healthReason ? (
+            <Text tone="muted">{t(`integrations.whatsapp.healthReason.${n.healthReason}`)}</Text>
+          ) : null}
+          <Text tone="muted">
+            {t('integrations.whatsapp.table.sync')}:{' '}
+            {t(`integrations.whatsapp.sync.${n.syncState}`, { pct: n.syncPct })}
+          </Text>
+          {n.syncState === 'syncing' ? (
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityValue={{ min: 0, max: 100, now: n.syncPct }}
+              style={styles.track}
+            >
+              <View style={[styles.fill, { width: `${n.syncPct}%` }]} />
+            </View>
+          ) : null}
+          <View style={styles.actions}>
+            {n.health !== 'not_connected' ? (
+              <Button
+                label={t('integrations.disconnect.button')}
+                disabled={offline}
+                onPress={() => onDisconnect(n)}
+              />
+            ) : null}
+            {staff ? (
+              <Button
+                variant="danger"
+                label={t('integrations.whatsapp.delete.button')}
+                disabled={offline}
+                onPress={() => onDelete(n)}
+              />
+            ) : null}
+          </View>
+        </Card>
+      ))}
+      {offline ? <Text tone="muted">{t('integrations.offlineReason')}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { gap: space[3] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  flex: { flex: 1, gap: space[1] },
+  facts: { paddingVertical: space[2] },
+  fact: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space[3],
+    paddingVertical: space[3],
+  },
+  line: { borderTopWidth: 1, borderTopColor: colors.line },
+  value: { flexShrink: 1, flexBasis: '60%' },
+  list: { gap: space[3] },
+  number: { gap: space[3] },
+  actions: { gap: space[2] },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.hover, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+});

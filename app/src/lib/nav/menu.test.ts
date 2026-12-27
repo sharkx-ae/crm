@@ -44,15 +44,17 @@ describe('the Menu rows', () => {
   it('today: everyone has Reports, a client user has Support, staff have Support tickets', () => {
     expect(shown(client, P1)).toEqual([
       ['workspace', 'reports'],
-      ['setup', 'support'],
+      ['setup', 'integrations', 'support'],
     ]);
     expect(shown(manager, P1)).toEqual([
       ['workspace', 'reports'],
-      ['agency', 'tickets'],
+      ['setup', 'integrations'],
+      ['agency', 'connections', 'tickets'],
     ]);
     expect(shown(superAdmin, P1)).toEqual([
       ['workspace', 'reports'],
-      ['agency', 'tickets'],
+      ['setup', 'integrations'],
+      ['agency', 'connections', 'tickets'],
     ]);
   });
 

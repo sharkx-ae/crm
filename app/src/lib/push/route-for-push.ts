@@ -5,7 +5,7 @@ export type PushTarget =
   | { pathname: '/lead/[id]'; params: { id: string; projectId: string } }
   | { pathname: '/task/[id]'; params: { id: string; projectId: string } }
   | { pathname: '/support/[id]'; params: { id: string; projectId: string } }
-  | { pathname: '/inbox' | '/overview' };
+  | { pathname: '/inbox' | '/overview' | '/integrations' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
@@ -43,6 +43,9 @@ export function routeForPush(data: PushData | null | undefined): PushTarget {
         : { pathname: '/overview' };
     case 'new_message':
       return { pathname: '/inbox' };
+    case 'connection_issue':
+      // the client project is selected first (projectOfPush), then its connectors open (M16 S1)
+      return isId(projectId) ? { pathname: '/integrations' } : { pathname: '/overview' };
     default:
       return { pathname: '/overview' };
   }

@@ -6,6 +6,12 @@ import {
   okResponse,
 } from '../../contracts/auth.ts';
 import {
+  connectionsResponse,
+  disconnectResponse,
+  type HubPlatform,
+  hubResponse,
+} from '../../contracts/hub.ts';
+import {
   type InboxTab,
   inboxChatsPage,
   inboxSummary,
@@ -35,7 +41,12 @@ import {
   ticketDetail,
   ticketsPage,
 } from '../../contracts/tickets.ts';
-import { waMediaResponse, waSendResponse } from '../../contracts/whatsapp.ts';
+import {
+  waMediaResponse,
+  waNumberDeleteCounts,
+  waNumbersResponse,
+  waSendResponse,
+} from '../../contracts/whatsapp.ts';
 import type { ApiClient } from './client.ts';
 
 // Every call the app makes, typed with the shared contracts (the very schemas the api answers with). Paths are
@@ -101,6 +112,32 @@ export function createEndpoints(client: ApiClient) {
 
     overview: (projectId: string) =>
       client.request(overviewResponse, `/reports/overview${scope(projectId)}`),
+
+    // M16 S1: the connectors of a client project, the staff list of every client project's connectors, taking one
+    // connection apart, and the WhatsApp numbers (disconnect, and for staff the counts and the delete).
+    integrations: (projectId: string) =>
+      client.request(hubResponse, `/projects/${projectId}/integrations`),
+    connections: (attention: 'needs' | 'all') =>
+      client.request(connectionsResponse, `/connections${queryString({ attention })}`),
+    disconnectIntegration: (projectId: string, platform: HubPlatform, numberId?: string) =>
+      client.request(
+        disconnectResponse,
+        `/projects/${projectId}/integrations/${platform}/disconnect`,
+        {
+          body: { projectId, ...(numberId ? { numberId } : {}) },
+        },
+      ),
+    waNumbers: (projectId: string) =>
+      client.request(waNumbersResponse, `/projects/${projectId}/whatsapp/numbers`),
+    waNumberDeleteCounts: (projectId: string, numberId: string) =>
+      client.request(
+        waNumberDeleteCounts,
+        `/projects/${projectId}/whatsapp/numbers/${numberId}/delete-counts`,
+      ),
+    deleteWaNumber: (projectId: string, numberId: string) =>
+      client.request(waNumberDeleteCounts, `/projects/${projectId}/whatsapp/numbers/${numberId}`, {
+        method: 'DELETE',
+      }),
 
     // M18 S1: the Reports screen. The same query as the web (range, or both dates, then the filters).
     reportsBreakdown: (

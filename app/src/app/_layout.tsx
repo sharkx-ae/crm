@@ -132,6 +132,18 @@ function RootStack() {
       <Stack.Screen name="reports-filters" options={sheet} />
       <Stack.Screen name="reports-range" options={compactSheet} />
       <Stack.Screen name="reports-sort" options={sheet} />
+      <Stack.Screen
+        name="integrations/index"
+        options={{ ...pushedHeader, title: t('integrations.title.integrations') }}
+      />
+      <Stack.Screen name="integrations/[platform]" options={pushedHeader} />
+      <Stack.Screen name="integration-disconnect" options={sheet} />
+      <Stack.Screen name="number-delete" options={sheet} />
+      <Stack.Screen
+        name="connections"
+        options={{ ...pushedHeader, title: t('integrations.connections.title') }}
+      />
+      <Stack.Screen name="connections-filters" options={sheet} />
       <Stack.Screen name="project-picker" options={sheet} />
       <Stack.Screen name="inbox-numbers" options={sheet} />
       <Stack.Screen

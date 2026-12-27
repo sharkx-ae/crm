@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { ProjectOption } from '../../contracts/projects.ts';
 import { inboxStore } from '../data/inbox-store.ts';
+import { integrationsStore } from '../data/integrations-store.ts';
 import { leadStore } from '../data/lead-store.ts';
 import { numberFilter } from '../data/number-filter.ts';
 import { reportsStore } from '../data/reports-store.ts';
@@ -64,6 +65,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       ticketStore.clear();
       numberFilter.clear();
       reportsStore.clear();
+      integrationsStore.clear();
       return;
     }
     let live = true;
@@ -144,6 +146,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       ticketStore.clear();
       numberFilter.clear();
       reportsStore.clear();
+      integrationsStore.clear();
     }
     shown.current = projectId;
   }, [projectId]);

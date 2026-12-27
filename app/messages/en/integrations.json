@@ -1,0 +1,227 @@
+{
+  "title": {
+    "integrations": "Integrations",
+    "connectors": "Connectors"
+  },
+  "hub": {
+    "kind": {
+      "messaging": "Messaging",
+      "leads": "Lead source"
+    },
+    "lastDataLabel": "Last lead",
+    "noDataShort": "No leads yet",
+    "account": "Account",
+    "covers": {
+      "label": "Covers",
+      "meta": "One Facebook sign-in reads lead forms from both.",
+      "google": "One Google sign-in reads Search, YouTube and Demand Gen lead forms.",
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "googleAds": "Google Ads",
+      "youtube": "YouTube"
+    },
+    "connectOnWeb": "To connect this, open YAN CRM on the web for now.",
+    "loadError": "We could not load the connectors.",
+    "emptyTitle": "No connectors yet",
+    "open": "Open {name}",
+    "lastLead": "Last lead {time}"
+  },
+  "health": {
+    "connected": "Connected",
+    "needs_attention": "Needs attention",
+    "broken": "Broken",
+    "not_connected": "Not connected"
+  },
+  "release": {
+    "live": "Live",
+    "fixture": "Fixture-verified",
+    "awaiting": "Awaiting access"
+  },
+  "platform": {
+    "whatsapp": "WhatsApp",
+    "meta": "Meta Lead Ads",
+    "google": "Google",
+    "tiktok": "TikTok",
+    "linkedin": "LinkedIn",
+    "snapchat": "Snapchat",
+    "website": "Website form",
+    "csv": "CSV import"
+  },
+  "note": {
+    "expires_in_7_days": "The sign-in ends in 7 days. Select Reconnect to renew it.",
+    "expires_in_6_days": "The sign-in ends in 6 days. Select Reconnect to renew it.",
+    "expires_in_5_days": "The sign-in ends in 5 days. Select Reconnect to renew it.",
+    "expires_in_4_days": "The sign-in ends in 4 days. Select Reconnect to renew it.",
+    "expires_in_3_days": "The sign-in ends in 3 days. Select Reconnect to renew it.",
+    "expires_in_2_days": "The sign-in ends in 2 days. Select Reconnect to renew it.",
+    "expires_in_1_days": "The sign-in ends within a day. Select Reconnect to renew it.",
+    "token_expired": "This sign-in has ended. Select Reconnect to sign in again.",
+    "webhook_off": "TikTok did not accept the live lead link, so new leads arrive every 15 minutes instead of at once.",
+    "tiktok_access": "TikTok no longer accepts this connection. Select Reconnect to sign in again.",
+    "zip_skipped": "One TikTok form could not be read because its file is too large. Leads from the other forms still arrive.",
+    "linkedin_access": "LinkedIn no longer accepts this connection. Select Reconnect to sign in again.",
+    "linkedin_version": "LinkedIn has retired the version SharkX uses to read leads, so new leads are paused. Nothing already saved was lost. SharkX has to update the connection. Select Reconnect after that update.",
+    "snapchat_access": "Snapchat no longer accepts this connection. Select Reconnect to sign in again.",
+    "snapchat_webhook_missing": "A chosen Snapchat form is not sending leads to YAN CRM yet. Save the forms again so delivery can start.",
+    "page_access": "Facebook no longer accepts this connection. Select Reconnect to sign in again."
+  },
+  "reason": {
+    "awaiting": "Coming soon.",
+    "platform_role": "You need to be an admin on that platform (Facebook Page, Google Ads, or Snapchat organization) before this connection can finish.",
+    "not_configured": "This connection is not set up on this environment yet. Ask the SharkX team.",
+    "denied": "Sign-in was cancelled, so nothing was connected. Select Connect to try again.",
+    "code_expired": "The sign-in expired before it finished. Try again.",
+    "page_role_missing": "You need to be an admin of that Facebook Page to connect it. Ask the Page owner to add you, then try again.",
+    "no_pages": "That Facebook account does not manage any Page. Sign in again with the account that manages the client project's Page.",
+    "subscribe_failed": "Facebook did not accept the Page. Wait a minute, then try again.",
+    "form_taken": "That form is already connected to another client project. Ask whoever manages it to disconnect it there, or contact SharkX support.",
+    "signin_expired": "Your sign-in has expired. Sign in again to carry on.",
+    "page_access_lost": "Facebook no longer lets SharkX use this Page. Sign in again to give access back.",
+    "graph_unavailable": "Facebook is not responding right now. Nothing was changed. Try again in a minute.",
+    "invalid_customer": "A Google Ads customer ID has 10 digits, for example 123-456-7890.",
+    "google_unavailable": "Google is not responding right now. Nothing was changed. Try again in a minute.",
+    "advertiser_missing": "Your TikTok account did not share any ad account. Sign in with a user who has access to the client project's TikTok ad account.",
+    "tiktok_unavailable": "TikTok is not responding right now. Nothing was changed. Try again in a minute.",
+    "leads_permission_missing": "TikTok has not given SharkX permission to read leads for this ad account. Ask the person who owns the ad account to allow it, then try again.",
+    "linkedin_account_missing": "Your LinkedIn account did not share any ad account. Sign in with a user who has access to the client project's LinkedIn ad account.",
+    "linkedin_permission_missing": "LinkedIn has not given SharkX permission to read lead gen forms for this ad account. The person who signs in needs a role on the ad account and on the company page linked to it (for example Lead Gen Forms Manager), and the app must be approved for Lead Sync. Ask the ad account's admin, then try again.",
+    "linkedin_unavailable": "LinkedIn is not responding right now. Nothing was changed. Try again in a minute.",
+    "snapchat_org_admin_missing": "Snapchat shows no ad account for this user. Sign in as an Organization Admin of the client project's Snapchat ad account.",
+    "snapchat_unavailable": "Snapchat is not responding right now. Nothing was changed. Try again in a minute.",
+    "snapchat_webhook_taken": "That form already sends its leads to another address. Remove that webhook in Snapchat Ads Manager, then save the form here again."
+  },
+  "disconnect": {
+    "button": "Disconnect",
+    "removesTitle": "This removes",
+    "removes": "The saved access for this connection, and the lead forms you chose.",
+    "staysTitle": "This stays",
+    "stays": "Every lead and contact you already received. Nothing is deleted from the CRM.",
+    "after": "New leads from that connection stop arriving here. You can connect again any time.",
+    "numberTitle": "Disconnect {label} ({last4})?",
+    "byPlatform": {
+      "google": {
+        "removes": "The saved Google sign-in and the webhook key.",
+        "stays": "Every lead and contact already received.",
+        "after": "New Google leads stop being accepted here. In Google Ads, remove the webhook from the lead form. Until you do, Google may still try to send leads, and they will be refused. Connect again for a new webhook key."
+      },
+      "tiktok": {
+        "removes": "The saved TikTok sign-in and the lead subscription for this advertiser.",
+        "stays": "Every lead and contact already received.",
+        "after": "New TikTok leads stop being accepted here. The lead subscription for this advertiser is cancelled. You can connect again any time."
+      },
+      "linkedin": {
+        "removes": "The saved LinkedIn sign-in.",
+        "stays": "Every lead and contact already received.",
+        "after": "Polling stops, so new LinkedIn leads are not read here. Connect again starts a fresh window."
+      },
+      "whatsapp": {
+        "removes": "New messages from this number arriving here, and the history sync.",
+        "stays": "Every chat and message already in the CRM. Nothing is deleted.",
+        "after": "To also end the link on the phone, open WhatsApp Business, Settings, Account, Business Platform."
+      }
+    },
+    "cancel": "Cancel",
+    "confirm": "Disconnect",
+    "working": "Disconnecting…",
+    "title": "Disconnect {platform}?",
+    "done": "{platform} disconnected. Your leads were kept.",
+    "failed": "We could not disconnect this. Check your connection and try again."
+  },
+  "connections": {
+    "needs": "Needs attention",
+    "all": "All connections",
+    "empty": "Nothing needs attention",
+    "emptyBody": "Every connector is quiet. Open all connections to see the rest.",
+    "allClients": "All client projects",
+    "allConnectors": "All connectors",
+    "allStatuses": "All health statuses",
+    "noMatch": "No connections match these filters",
+    "clear": "Clear filters",
+    "client": "Client project",
+    "connector": "Connector",
+    "health": "Health status",
+    "title": "Connections",
+    "filters": "Filters",
+    "showAll": "Show all connections",
+    "loadError": "We could not load the connections.",
+    "projectFilter": "Client project",
+    "connectorFilter": "Connector",
+    "statusFilter": "Health status",
+    "show": "Show results",
+    "needsCount": "Needs attention {n}"
+  },
+  "whatsapp": {
+    "title": "WhatsApp",
+    "intro": "Connect the WhatsApp Business app number your team already uses. Scan a QR code in the app; the number then appears here.",
+    "table": {
+      "number": "Number",
+      "label": "Label",
+      "sync": "Chat history",
+      "connectedOn": "Connected on {date}",
+      "empty": "No WhatsApp number connected yet",
+      "emptyBody": "Connect the number your team uses in the WhatsApp Business app."
+    },
+    "sync": {
+      "none": "Not started",
+      "syncing": "Syncing {pct}%",
+      "done": "Done",
+      "missed": "Reconnect needed",
+      "declined": "History not shared"
+    },
+    "health": {
+      "connected": "Connected",
+      "needs_attention": "Needs attention",
+      "broken": "Broken",
+      "not_connected": "Not connected"
+    },
+    "healthReason": {
+      "disconnected": "Disconnected from the Business app",
+      "re_registered": "Registered again on another device",
+      "number_changed": "The number was changed",
+      "downgraded": "Moved off the Business app",
+      "inactivity": "The Business app was not opened for about 14 days",
+      "companion_inactivity": "A linked device was inactive for about 30 days",
+      "offboarded": "Offboarded from the connection",
+      "restricted": "Restricted by WhatsApp",
+      "deleted": "The account was deleted",
+      "token_rejected": "The connection was rejected",
+      "token_expired": "The connection expired",
+      "token_expiring": "The connection expires soon",
+      "permission_removed": "A permission was removed",
+      "disconnected_by_user": "Disconnected from the CRM"
+    },
+    "reconnect": "Reconnect",
+    "reconnectHint": "Disconnect the number in the WhatsApp Business app first (Settings -> Account -> Business Platform), then connect again.",
+    "delete": {
+      "button": "Delete",
+      "title": "Delete {label} ({last4})?",
+      "body": "This removes {chats}, {messages}, {files} and {contacts}. This cannot be undone.",
+      "chatOne": "1 chat",
+      "chatOther": "{n} chats",
+      "messageOne": "1 message",
+      "messageOther": "{n} messages",
+      "fileOne": "1 file",
+      "fileOther": "{n} files",
+      "contactOne": "1 contact",
+      "contactOther": "{n} contacts",
+      "counting": "Counting what will be removed…",
+      "countsError": "The counts could not load. Close this window and try again.",
+      "note": "People who also chat on another number of this client stay. Your audit log is kept.",
+      "cancel": "Cancel",
+      "confirm": "Delete",
+      "working": "Deleting…",
+      "done": "Number deleted.",
+      "failed": "We could not delete this number. Try again."
+    },
+    "loadError": "We could not load the numbers.",
+    "noNumbers": "No WhatsApp number connected yet"
+  },
+  "offlineReason": "Not available offline",
+  "unknownPlatform": "This connector is not in the app.",
+  "fact": {
+    "account": "Account",
+    "lastLead": "Last lead",
+    "covers": "Covers",
+    "status": "Status"
+  }
+}
