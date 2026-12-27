@@ -496,6 +496,7 @@ describe('parity with the web routes (D10)', () => {
         'GET /m/v1/projects/:projectId/inbox/summary',
         'GET /m/v1/projects/:projectId/tasks',
         'GET /m/v1/reports/overview',
+        'GET /m/v1/reports/breakdown',
         'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/read',
         'POST /m/v1/projects/:projectId/inbox/chats/:conversationId/star',
         'GET /m/v1/projects/:projectId/whatsapp/messages/:messageId/media',
@@ -953,6 +954,19 @@ describe('M5: inbox, tasks and overview on the phone', () => {
     });
     expect(staffView.json().view).toBe('staff');
     const foreign = await call('GET', `/m/v1/reports/overview?projectId=${other}`, {
+      token: client,
+    });
+    expect(foreign.statusCode).toBe(404);
+  });
+
+  // M18 S1: the full role matrix and the numbers are in reports-routes.test.ts; this case is the coverage touch.
+  it('the report breakdown answers a client user for its own project, and 404s a foreign one', async () => {
+    const mine = await call('GET', `/m/v1/reports/breakdown?projectId=${project}`, {
+      token: client,
+    });
+    expect(mine.statusCode).toBe(200);
+    expect(mine.json().byOwner).toBeUndefined();
+    const foreign = await call('GET', `/m/v1/reports/breakdown?projectId=${other}`, {
       token: client,
     });
     expect(foreign.statusCode).toBe(404);

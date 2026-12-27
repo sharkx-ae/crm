@@ -83,6 +83,7 @@ import {
   sendWhatsAppMessage,
   setChatStar,
 } from '../whatsapp/index.ts';
+import { mobileReportRoutes } from './reports-routes.ts';
 
 // M2 + M3 (docs/specs/M2-M3-mobile-api-signin-leads.md). The phone's route group: the same services, the same can()
 // rules, the same response schemas and the same audit rows as the web routes of the same name, reached without the
@@ -622,6 +623,9 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean }> = async (a
       return getOverview(session, query.projectId);
     },
   );
+
+  // M18 S1: the Reports breakdown (its own file, so this list stays short).
+  await app.register(mobileReportRoutes);
 
   // ---- M4: push (phone only: the web has no push, so these four have no web twin; the parity test names them).
   // Device and preference state is the person's own and writes no audit row, like opening a chat.
