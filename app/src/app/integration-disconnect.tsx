@@ -12,6 +12,7 @@ import { t } from '../lib/i18n/index.ts';
 import { platformOf } from '../lib/integrations/cards.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
+import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { space } from '../theme/theme.ts';
 
@@ -33,6 +34,12 @@ function DisconnectSheet() {
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
+  const project = useProject();
+  // The confirmation names the client project it is for, read from the list by id (never passed as text).
+  const projectName =
+    project.status === 'ready'
+      ? project.options.find((o) => o.id === params.projectId)?.name
+      : undefined;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!platform) return null;
@@ -83,7 +90,7 @@ function DisconnectSheet() {
             label={
               busy ? t('integrations.disconnect.working') : t('integrations.disconnect.confirm')
             }
-            disabled={offline || busy}
+            disabled={offline || busy || !projectName}
             onPress={() => void confirm()}
           />
           <Button
@@ -94,6 +101,11 @@ function DisconnectSheet() {
         </>
       }
     >
+      {projectName ? (
+        <Text variant="bodyStrong">
+          {t('integrations.disconnect.forProject', { name: projectName })}
+        </Text>
+      ) : null}
       <View style={styles.part}>
         <Text variant="bodyStrong">{t('integrations.disconnect.removesTitle')}</Text>
         <Text tone="muted">{words.removes}</Text>

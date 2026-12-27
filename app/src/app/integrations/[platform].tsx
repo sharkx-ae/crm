@@ -36,7 +36,10 @@ import { colors, space } from '../../theme/theme.ts';
 // One connector (M16 S1): its health and note, the facts, and Disconnect. WhatsApp lists its numbers, each with its own
 // Disconnect and, for staff, Delete. Connecting, reconnecting and changing the forms arrive with M16 S2 to S5.
 export default function IntegrationRoute() {
-  const { platform: raw } = useLocalSearchParams<{ platform: string }>();
+  const { platform: raw, projectId: wanted } = useLocalSearchParams<{
+    platform: string;
+    projectId?: string;
+  }>();
   const platform = platformOf(String(raw ?? ''));
   return (
     <RequireRoute path="/integrations">
@@ -47,7 +50,7 @@ export default function IntegrationRoute() {
               headerTitle: () => <ProjectTitle title={t(`integrations.platform.${platform}`)} />,
             }}
           />
-          <Detail platform={platform} />
+          <Detail platform={platform} wanted={wanted} />
         </>
       ) : (
         <NotFoundScreen />
@@ -56,9 +59,11 @@ export default function IntegrationRoute() {
   );
 }
 
-function Detail({ platform }: { platform: HubCard['platform'] }) {
+// `wanted` is the client project the person opened this from (a row in Connections). Its connector is shown only once
+// that project is the chosen one: never the old project's under another name (M23-17).
+function Detail({ platform, wanted }: { platform: HubCard['platform']; wanted?: string }) {
   const project = useProject();
-  if (project.status === 'ready' && project.project) {
+  if (project.status === 'ready' && project.project && (!wanted || project.project.id === wanted)) {
     return <Loaded projectId={project.project.id} platform={platform} />;
   }
   return (

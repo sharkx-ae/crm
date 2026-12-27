@@ -125,7 +125,8 @@
     "working": "Disconnecting…",
     "title": "Disconnect {platform}?",
     "done": "{platform} disconnected. Your leads were kept.",
-    "failed": "We could not disconnect this. Check your connection and try again."
+    "failed": "We could not disconnect this. Check your connection and try again.",
+    "forProject": "Client project: {name}"
   },
   "connections": {
     "needs": "Needs attention",
@@ -148,7 +149,8 @@
     "connectorFilter": "Connector",
     "statusFilter": "Health status",
     "show": "Show results",
-    "needsCount": "Needs attention {n}"
+    "needsCount": "Needs attention {n}",
+    "openFailed": "We could not open this client project. Pull down to refresh the list and try again."
   },
   "whatsapp": {
     "title": "WhatsApp",

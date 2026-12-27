@@ -9,6 +9,7 @@ import { LoadingState } from '../components/states/loading-state.tsx';
 import { OfflineNotice } from '../components/states/offline-banner.tsx';
 import { Chip } from '../components/ui/chip.tsx';
 import { Segmented } from '../components/ui/segmented.tsx';
+import { useToast } from '../components/ui/toast.tsx';
 import { integrationsStore, useIntegrations } from '../lib/data/integrations-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { timeAgo } from '../lib/format/time-ago.ts';
@@ -41,6 +42,7 @@ function Connections() {
   const { api } = useSession();
   const project = useProject();
   const offline = useOffline();
+  const toast = useToast();
   const { version, attention, filter } = useIntegrations();
   const data = useResource(attention, () => api.connections(attention));
   const [refreshing, setRefreshing] = useState(false);
@@ -67,9 +69,15 @@ function Connections() {
         )
       : [];
 
-  const open = (projectId: string, platform: string) => {
-    if (project.status === 'ready') project.select(projectId);
-    router.push({ pathname: '/integrations/[platform]', params: { platform } });
+  // The row's client project must be the chosen one before its connector opens: one made after sign-in is not in the
+  // list yet, so the list is asked for again first. The connector screen gets the project's id (M23-17).
+  const open = async (projectId: string, platform: string) => {
+    if (project.status !== 'ready') return;
+    if (!(await project.open(projectId))) {
+      toast(t('integrations.connections.openFailed'));
+      return;
+    }
+    router.push({ pathname: '/integrations/[platform]', params: { platform, projectId } });
   };
 
   return (
@@ -135,7 +143,7 @@ function Connections() {
               name={t(`integrations.platform.${row.platform}`)}
               line={[row.projectName, cardLine(row, timeAgo)].filter(Boolean).join(' · ')}
               status={row.status}
-              onPress={() => open(row.projectId, row.platform)}
+              onPress={() => void open(row.projectId, row.platform)}
               hint={row.projectName}
             />
           ))}

@@ -20,7 +20,7 @@ import { reportsStore } from '../data/reports-store.ts';
 import { taskStore } from '../data/task-store.ts';
 import { ticketStore } from '../data/ticket-store.ts';
 import { removeExports } from '../export/temp-file.ts';
-import { canChoose, resolveProject, sameOptionIds } from './project-choice.ts';
+import { canChoose, openProject, resolveProject, sameOptionIds } from './project-choice.ts';
 import { useSession } from './session-context.tsx';
 
 // Which client project the tabs show (R6 wording: the tenant is a "client project"). Staff see every client project; a
@@ -37,6 +37,12 @@ type ProjectApi =
       canChoose: boolean;
       /** Show another client project. An id that is not one of the options is ignored. */
       select: (id: string) => void;
+      /**
+       * Show a client project that may be new (a row in Connections, a tapped notification): in the list it is chosen
+       * at once; if not, the list is asked for again first. True only when that project is now the chosen one, so
+       * nothing opens for it before that (M23-17).
+       */
+      open: (id: string) => Promise<boolean>;
       /** Ask for the options again; with an id, that client project (a new one) is the one shown then. */
       reload: (id?: string) => void;
     };
@@ -126,6 +132,22 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     if (typeof id === 'string') setChosen(id); // as an onPress handler it gets an event
     setNonce((n) => n + 1);
   }, []);
+  const open = useCallback(
+    async (id: string) => {
+      const res = await openProject(
+        optionsRef.current,
+        id,
+        async () => (await api.projects()).options,
+      );
+      if (res.options) {
+        optionsRef.current = res.options;
+        setLoaded({ options: res.options });
+      }
+      if (res.ok) setChosen(id);
+      return res.ok;
+    },
+    [api],
+  );
   const select = useCallback((id: string) => {
     const known = optionsRef.current;
     if (known && !known.some((o) => o.id === id)) return;
@@ -142,9 +164,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       project,
       canChoose: canChoose(loaded.options),
       select,
+      open,
       reload,
     };
-  }, [loaded, chosen, select, reload]);
+  }, [loaded, chosen, select, open, reload]);
 
   // Another client project: nothing of the old one may stay in memory on any tab (M10 S8). This also covers a project
   // that was taken away. The leads filters reset on the same change (see LeadsQueryProvider).

@@ -14,3 +14,22 @@ export const canChoose = (options: readonly ProjectOption[]): boolean => options
 
 export const sameOptionIds = (a: readonly ProjectOption[], b: readonly ProjectOption[]): boolean =>
   a.length === b.length && a.every((o, i) => o.id === b[i]?.id);
+
+/**
+ * Makes sure a client project can be the chosen one before anything opens for it (M23-17). A project that is in the list
+ * is chosen at once. One that is not (made after sign-in) makes the list load again first; when it is there then, it is
+ * chosen, and when it is not (or the list cannot be loaded) nothing opens. `options` is the new list when one was loaded.
+ */
+export async function openProject(
+  known: readonly ProjectOption[] | null,
+  id: string,
+  fetchOptions: () => Promise<ProjectOption[]>,
+): Promise<{ ok: boolean; options: ProjectOption[] | null }> {
+  if (known?.some((o) => o.id === id)) return { ok: true, options: null };
+  try {
+    const options = await fetchOptions();
+    return { ok: options.some((o) => o.id === id), options };
+  } catch {
+    return { ok: false, options: null };
+  }
+}
