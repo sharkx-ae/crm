@@ -159,6 +159,20 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
               onDelete={remove}
             />
           ) : null}
+          {platform === 'website' ? (
+            <Button
+              variant="primary"
+              label={t('integrations.snippet.openForm')}
+              onPress={() => router.push('/website-form')}
+            />
+          ) : null}
+          {platform === 'whatsapp' ? (
+            <Button
+              variant="primary"
+              label={t('integrations.whatsapp.computer.button')}
+              onPress={onComputer}
+            />
+          ) : null}
           {card.status === 'not_connected' &&
           card.connectEnabled &&
           !['website', 'csv'].includes(card.platform) ? (
