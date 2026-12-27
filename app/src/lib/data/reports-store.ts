@@ -18,7 +18,13 @@ type State = {
   last: { from: string; to: string } | null;
   /** The last answer itself: the Export sheet writes the file from it, without asking again. Counts and names, no lead. */
   answer: ReportsBreakdown | null;
+  /** What the answer was asked for (`reportKey`). It is the file only while this is still what is chosen. */
+  answerKey: string | null;
 };
+
+/** What one answer is for: the client project and the choices (range and filters). The screen loads by it too. */
+export const reportKey = (projectId: string, choice: ReportsChoice): string =>
+  JSON.stringify([projectId, choice]);
 
 const EMPTY: State = {
   projectId: null,
@@ -28,6 +34,7 @@ const EMPTY: State = {
   campaigns: [],
   last: null,
   answer: null,
+  answerKey: null,
 };
 let state: State = EMPTY;
 const listeners = new Set<Listener>();
@@ -49,13 +56,24 @@ export const reportsStore = {
     set({ choice: { ...state.choice, source: null, status: null, campaign: null } }),
   setDim: (dim: DimKey) => set({ dim }),
   setSort: (sort: DimSort) => set({ sort }),
-  /** From an answer: the campaign list for the filter sheet and the days it covered. */
-  learn(
-    campaigns: readonly string[],
-    last: { from: string; to: string },
-    answer: ReportsBreakdown | null = null,
-  ) {
-    set({ campaigns, last, answer });
+  /**
+   * From an answer: the campaign list for the filter sheet, the days it covered and the answer itself. An answer is kept
+   * only when it is for what is chosen right now (same client project, same range and filters). A slow answer of
+   * another project, of an older period, or one that arrives after sign-out, is dropped (M23-02, M23-16).
+   */
+  learn(key: string, answer: ReportsBreakdown) {
+    if (!state.projectId || key !== reportKey(state.projectId, state.choice)) return;
+    set({
+      campaigns: answer.campaigns,
+      last: { from: answer.from, to: answer.to },
+      answer,
+      answerKey: key,
+    });
+  },
+  /** The answer a file may be written from: the one for this project and for what is chosen now, else null. */
+  exportable(projectId: string): ReportsBreakdown | null {
+    if (state.projectId !== projectId || !state.answer) return null;
+    return state.answerKey === reportKey(projectId, state.choice) ? state.answer : null;
   },
   clear() {
     set(EMPTY);

@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import type { LeadExportRequest } from '../contracts/leads.ts';
 import { useLeadsQuery } from '../lib/data/leads-query.tsx';
-import { reportsStore } from '../lib/data/reports-store.ts';
+import { reportsStore, useReportsStore } from '../lib/data/reports-store.ts';
 import { getEnv } from '../lib/env.ts';
 import { reportCsvText } from '../lib/export/build-report.ts';
 import { exportErrorText } from '../lib/export/errors.ts';
@@ -49,7 +49,9 @@ function ExportSheet() {
   const webUrl = getEnv().webUrl;
 
   const current = project.status === 'ready' ? project.project : null;
-  const answer = reportsStore.get().answer;
+  // Only the answer for this project and for what is chosen now; null while a new one is loading.
+  useReportsStore(); // the sheet follows the store: a new answer arriving turns Export off or on
+  const answer = current ? reportsStore.exportable(current.id) : null;
 
   useEffect(() => {
     alive.current = true;

@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { reportsStore } from './reports-store.ts';
+import type { ReportsBreakdown } from '../../contracts/reports.ts';
+import { reportKey, reportsStore } from './reports-store.ts';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
+
+// Only what the store reads from an answer.
+const answerOf = (campaigns: string[], from = '2026-10-01', to = '2026-12-26') =>
+  ({ campaigns, from, to }) as unknown as ReportsBreakdown;
 
 describe('the Reports choices', () => {
   beforeEach(() => reportsStore.clear());
@@ -29,7 +34,7 @@ describe('the Reports choices', () => {
   it('are dropped, with the campaign names, when the client project changes', () => {
     reportsStore.enter(A);
     reportsStore.setRange({ kind: 'preset', days: 90 });
-    reportsStore.learn(['Two-bedroom launch'], { from: '2026-10-01', to: '2026-12-26' });
+    reportsStore.learn(reportKey(A, reportsStore.get().choice), answerOf(['Two-bedroom launch']));
     reportsStore.enter(B);
     expect(reportsStore.get().choice.range).toEqual({ kind: 'preset', days: 30 });
     expect(reportsStore.get().campaigns).toEqual([]);
@@ -38,7 +43,7 @@ describe('the Reports choices', () => {
 
   it('are emptied at sign-out', () => {
     reportsStore.enter(A);
-    reportsStore.learn(['x'], { from: '2026-10-01', to: '2026-10-02' });
+    reportsStore.learn(reportKey(A, reportsStore.get().choice), answerOf(['x']));
     reportsStore.clear();
     expect(reportsStore.get().projectId).toBeNull();
     expect(reportsStore.get().campaigns).toEqual([]);
@@ -54,5 +59,51 @@ describe('the Reports choices', () => {
     off();
     reportsStore.setDim('status');
     expect(n).toBe(2);
+  });
+});
+
+describe('a late answer (M23-02, M23-16)', () => {
+  beforeEach(() => reportsStore.clear());
+  const keyNow = (p: string) => reportKey(p, reportsStore.get().choice);
+
+  it("of the old client project never lands in the new one's filter list or file", () => {
+    reportsStore.enter(A);
+    const oldKey = keyNow(A);
+    reportsStore.enter(B);
+    reportsStore.learn(oldKey, answerOf(["A's campaign"]));
+    expect(reportsStore.get().campaigns).toEqual([]);
+    expect(reportsStore.get().answer).toBeNull();
+    expect(reportsStore.exportable(B)).toBeNull();
+  });
+
+  it('after sign-out is dropped', () => {
+    reportsStore.enter(A);
+    const key = keyNow(A);
+    reportsStore.clear();
+    reportsStore.learn(key, answerOf(['x']));
+    expect(reportsStore.get().campaigns).toEqual([]);
+    expect(reportsStore.get().answer).toBeNull();
+  });
+
+  it('for an older period is dropped, so the file is never of another period', () => {
+    reportsStore.enter(A);
+    reportsStore.setRange({ kind: 'preset', days: 90 });
+    const slow = keyNow(A);
+    reportsStore.setRange({ kind: 'preset', days: 7 });
+    reportsStore.learn(slow, answerOf(['ninety days'], '2026-09-27', '2026-12-26'));
+    expect(reportsStore.get().answer).toBeNull();
+    expect(reportsStore.exportable(A)).toBeNull();
+    const now = keyNow(A);
+    reportsStore.learn(now, answerOf(['seven days'], '2026-12-20', '2026-12-26'));
+    expect(reportsStore.exportable(A)?.from).toBe('2026-12-20');
+  });
+
+  it('is not exportable while the next answer is on its way, nor for another project', () => {
+    reportsStore.enter(A);
+    reportsStore.learn(keyNow(A), answerOf(['x']));
+    expect(reportsStore.exportable(A)).not.toBeNull();
+    expect(reportsStore.exportable(B)).toBeNull();
+    reportsStore.setFilters({ source: 'meta', status: null, campaign: null });
+    expect(reportsStore.exportable(A)).toBeNull(); // the choice moved, the held answer is of the old one
   });
 });

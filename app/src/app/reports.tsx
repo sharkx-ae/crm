@@ -24,7 +24,7 @@ import { Text } from '../components/ui/text.tsx';
 import type { LeadStatus } from '../contracts/common.ts';
 import type { ReportsBreakdown } from '../contracts/reports.ts';
 import { NO_FILTERS, useLeadsQuery } from '../lib/data/leads-query.tsx';
-import { reportsStore, useReportsStore } from '../lib/data/reports-store.ts';
+import { reportKey, reportsStore, useReportsStore } from '../lib/data/reports-store.ts';
 import { useKeptResource } from '../lib/data/use-kept-resource.ts';
 import { TAB_OF_STATUS } from '../lib/format/overview-panels.ts';
 import { t } from '../lib/i18n/index.ts';
@@ -82,7 +82,13 @@ function ReportsGate() {
   }, [projectId, entered]);
 
   if (project.status === 'ready' && project.project && store.projectId === project.project.id) {
-    return <ReportsBody projectId={project.project.id} timeZone={project.project.timezone} />;
+    return (
+      <ReportsBody
+        key={project.project.id}
+        projectId={project.project.id}
+        timeZone={project.project.timezone}
+      />
+    );
   }
   return (
     <Screen edges={['bottom']}>
@@ -110,10 +116,10 @@ function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: str
   const { choice } = store;
   const { sizeClass } = useSizeClass();
 
-  const key = JSON.stringify([projectId, choice]);
+  const key = reportKey(projectId, choice);
   const data = useKeptResource(key, async () => {
     const answer = await api.reportsBreakdown(projectId, toApiQuery(choice));
-    reportsStore.learn(answer.campaigns, { from: answer.from, to: answer.to }, answer);
+    reportsStore.learn(key, answer); // dropped when it is no longer what is chosen
     return answer;
   });
   const [refreshing, setRefreshing] = useState(false);
@@ -126,6 +132,8 @@ function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: str
   const filters = filterCount(choice);
   const ready = data.state.status === 'ready' ? data.state.data : null;
   const pending = data.state.status === 'ready' && data.state.pending;
+  // The file is written from the answer that is for what is chosen now; while a new one loads, Export is off.
+  const canExport = reportsStore.exportable(projectId) !== null && !pending;
 
   // A tap on a bar or a row opens Leads with that one filter (the web's links do the same), clearing the others.
   const openLeads = (open: DimOpen) => {
@@ -188,8 +196,8 @@ function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: str
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('reports.export.button')}
-                accessibilityState={{ disabled: !ready }}
-                disabled={!ready}
+                accessibilityState={{ disabled: !canExport }}
+                disabled={!canExport}
                 hitSlop={4}
                 onPress={() =>
                   router.push({ pathname: '/export-sheet', params: { kind: 'report' } })
