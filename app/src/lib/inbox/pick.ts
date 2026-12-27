@@ -10,6 +10,9 @@ export async function pickPhotoOrVideo(): Promise<Attachment | null> {
     mediaTypes: ['images', 'videos'],
     allowsMultipleSelection: false,
     quality: 0.8,
+    // iPhone videos are HEVC in a QuickTime file by default, which WhatsApp does not take: have them exported as H.264 + AAC
+    // at 720p, which is also what keeps most under the 16 MB limit.
+    videoExportPreset: Picker.VideoExportPreset.H264_1280x720,
   });
   const a = res.canceled ? null : res.assets[0];
   if (!a) return null;

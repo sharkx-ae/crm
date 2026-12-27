@@ -42,4 +42,27 @@ describe('ticketSender', () => {
     expect(seen).toEqual(['id-1', 'id-1', 'id-1']); // three attempts, one id: the api makes one ticket
     expect(sender.currentId()).toBe('id-2');
   });
+
+  it('makes a new request id when the text is edited after a failed send, so the edit is not dropped', async () => {
+    let n = 0;
+    const seen: { id: string; subject: string }[] = [];
+    let fail = true;
+    const sender = ticketSender(
+      async (body) => {
+        seen.push({ id: body.clientRequestId, subject: body.subject });
+        if (fail) throw new Error('timeout');
+        return body;
+      },
+      () => `id-${++n}`,
+    );
+    await expect(sender.send('p', 'Hepl', 'Message')).rejects.toThrow();
+    await expect(sender.send('p', 'Hepl', 'Message')).rejects.toThrow(); // same text: same id
+    fail = false;
+    await sender.send('p', 'Help', 'Message'); // the typo fixed: a new id
+    expect(seen).toEqual([
+      { id: 'id-1', subject: 'Hepl' },
+      { id: 'id-1', subject: 'Hepl' },
+      { id: 'id-2', subject: 'Help' },
+    ]);
+  });
 });

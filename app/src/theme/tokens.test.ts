@@ -88,7 +88,9 @@ describe('contrast of the dark roles (the only theme in v1)', () => {
 });
 
 describe('type and touch rules of M0d', () => {
-  it('body is at least 16 and labels at least 12, in the brand families', () => {
+  it('body is at least 15 and labels at least 12, in the brand families', () => {
+    // The guide's app scale says 16 (M0d). Vansh chose 15 on 2026-12-27 so a screen shows more (four lead cards); the floor
+    // is held at 15 here so the scale cannot drift lower without this line being changed on purpose.
     expect(typography.body.fontSize).toBeGreaterThanOrEqual(15);
     expect(typography.bodyStrong.fontSize).toBeGreaterThanOrEqual(15);
     expect(typography.label.fontSize).toBeGreaterThanOrEqual(12);

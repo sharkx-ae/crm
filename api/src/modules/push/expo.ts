@@ -12,8 +12,13 @@ type FetchLike = (
   init: { method: string; headers: Record<string, string>; body: string },
 ) => Promise<{
   ok: boolean;
+  status?: number;
   json(): Promise<unknown>;
 }>;
+
+/** Expo says "too many requests" or has a fault of its own: nothing was sent and a later try can work. */
+const transient = (status: number | undefined) =>
+  status !== undefined && (status === 429 || status >= 500);
 
 export async function sendExpoPush(
   messages: PushMessage[],
@@ -34,15 +39,21 @@ export async function sendExpoPush(
         },
         body: JSON.stringify(chunk),
       });
-      const body = (await res.json()) as {
-        data?: { status?: string; details?: { error?: string } }[];
-      };
-      tickets = chunk.map((_, idx) => {
-        const t = body.data?.[idx];
-        if (t?.status === 'ok') return { status: 'ok' };
-        return { status: 'error', error: t?.details?.error ?? null };
-      });
-      if (!res.ok) tickets = chunk.map(() => ({ status: 'error', error: null }));
+      if (!res.ok && transient(res.status)) {
+        // A 429 or a 5xx: the same as an unreachable service, so the rows stay for the next minute.
+        tickets = chunk.map(() => ({ status: 'error', error: 'network' }));
+      } else {
+        const body = (await res.json()) as {
+          data?: { status?: string; details?: { error?: string } }[];
+        };
+        tickets = chunk.map((_, idx) => {
+          const t = body.data?.[idx];
+          if (t?.status === 'ok') return { status: 'ok' };
+          return { status: 'error', error: t?.details?.error ?? null };
+        });
+        // Any other refusal (a 400, a 401) will not pass by waiting: the rows are closed.
+        if (!res.ok) tickets = chunk.map(() => ({ status: 'error', error: null }));
+      }
     } catch {
       // The service is unreachable: nothing was sent, and the caller decides (here: leave the rows to expire).
       tickets = chunk.map(() => ({ status: 'error', error: 'network' }));

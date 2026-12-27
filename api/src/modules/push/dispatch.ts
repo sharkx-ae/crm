@@ -108,16 +108,12 @@ export async function dispatchPush(
     const token = messages[i]?.to;
     if (token && t.status === 'error' && t.error === 'DeviceNotRegistered') dead.add(token);
   });
-  // An outage at Expo: the row stays unpushed and the next minute tries again, inside the window.
+  // An outage at Expo: the row stays unpushed and the next minute tries again, inside the window. Only a row that no
+  // phone received is retried: if one of its phones got the push, trying again would send that phone a second one.
   const retry = new Set<string>();
   for (const [rowId, idxs] of messagesOfRow) {
-    if (
-      idxs.some(
-        (i) =>
-          (tickets[i] as { status: string; error?: string | null } | undefined)?.error ===
-          'network',
-      )
-    ) {
+    const of = (i: number) => tickets[i] as { status: string; error?: string | null } | undefined;
+    if (idxs.some((i) => of(i)?.error === 'network') && !idxs.some((i) => of(i)?.status === 'ok')) {
       retry.add(rowId);
     }
   }

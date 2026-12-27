@@ -5,7 +5,7 @@ import { getPool } from '../../db/index.ts';
 import { notify } from '../notifications/index.ts';
 import { getPrefs, registerDevice, removeDevice, savePrefs } from './devices.ts';
 import { dispatchPush } from './dispatch.ts';
-import type { Ticket } from './expo.ts';
+import { sendExpoPush, type Ticket } from './expo.ts';
 import { buildPush, type PushMessage } from './payload.ts';
 import { inQuietHours } from './quiet-hours.ts';
 
@@ -135,6 +135,47 @@ describe('devices and preferences', () => {
   });
 });
 
+describe('sending through Expo', () => {
+  const msg = (to: string): PushMessage => ({
+    to,
+    title: 'x',
+    body: '',
+    sound: 'default',
+    data: { kind: 'new_lead', projectId: randomUUID(), refId: null },
+  });
+  const answer = (status: number, body: unknown) => async () => ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+  });
+
+  it.each([429, 500, 503])(
+    'a %i from Expo is an outage: the rows stay for the next minute',
+    async (status) => {
+      const out = await sendExpoPush([msg('a'), msg('b')], answer(status, {}));
+      expect(out).toEqual([
+        { status: 'error', error: 'network' },
+        { status: 'error', error: 'network' },
+      ]);
+    },
+  );
+
+  it('a 400 or 401 will not pass by waiting: it is an error with no retry code', async () => {
+    const out = await sendExpoPush([msg('a')], answer(401, {}));
+    expect(out).toEqual([{ status: 'error', error: null }]);
+  });
+
+  it('a 200 reads one ticket per message, in order', async () => {
+    const out = await sendExpoPush(
+      [msg('a'), msg('b')],
+      answer(200, {
+        data: [{ status: 'ok' }, { status: 'error', details: { error: 'DeviceNotRegistered' } }],
+      }),
+    );
+    expect(out).toEqual([{ status: 'ok' }, { status: 'error', error: 'DeviceNotRegistered' }]);
+  });
+});
+
 describe('dispatch', () => {
   it("sends a new bell row to each of the person's phones once, and never again", async () => {
     const [a, b] = [tok(), tok()];
@@ -208,6 +249,21 @@ describe('dispatch', () => {
     expect(await pushedAt(row.id)).toBeNull();
     const up = await dispatchPush({ now: new Date(), send: async (m) => ok(m.length) });
     expect(up).toMatchObject({ handled: 1, sent: 1 });
+    expect(await pushedAt(row.id)).not.toBeNull();
+  });
+
+  it('a row is retried only while no phone of its recipient got the push', async () => {
+    await registerDevice({ userId: w.manager }, { token: tok(), platform: 'ios' });
+    await registerDevice({ userId: w.manager }, { token: tok(), platform: 'android' });
+    const row = await bell(w.manager);
+    const half = await dispatchPush({
+      now: new Date(),
+      send: async (m) =>
+        m.map((_, i) =>
+          i === 0 ? { status: 'ok' as const } : { status: 'error' as const, error: 'network' },
+        ),
+    });
+    expect(half.handled).toBe(1); // one phone has it: closed, not sent to that phone twice
     expect(await pushedAt(row.id)).not.toBeNull();
   });
 
