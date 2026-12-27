@@ -118,8 +118,9 @@ function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: str
 
   const key = reportKey(projectId, choice);
   const data = useKeptResource(key, async () => {
+    const asked = reportsStore.generation(); // an answer asked for before a sign-out is never kept
     const answer = await api.reportsBreakdown(projectId, toApiQuery(choice));
-    reportsStore.learn(key, answer); // dropped when it is no longer what is chosen
+    reportsStore.learn(key, answer, asked); // dropped when it is no longer what is chosen
     return answer;
   });
   const [refreshing, setRefreshing] = useState(false);

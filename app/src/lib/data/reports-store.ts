@@ -37,6 +37,9 @@ const EMPTY: State = {
   answerKey: null,
 };
 let state: State = EMPTY;
+// Moves on at every `clear()` (sign-out, change of client project). An answer asked for before it is never kept: the
+// next person may open the same project and period, and an earlier person's answer can hold more than they may see.
+let generation = 0;
 const listeners = new Set<Listener>();
 const set = (patch: Partial<State>) => {
   state = { ...state, ...patch };
@@ -47,7 +50,10 @@ export const reportsStore = {
   get: () => state,
   /** Opening Reports for another client project starts from the defaults. */
   enter(projectId: string) {
-    if (state.projectId !== projectId) set({ ...EMPTY, projectId });
+    if (state.projectId !== projectId) {
+      generation += 1;
+      set({ ...EMPTY, projectId });
+    }
   },
   setRange: (range: RangeChoice) => set({ choice: { ...state.choice, range } }),
   setFilters: (filters: Pick<ReportsChoice, 'source' | 'status' | 'campaign'>) =>
@@ -61,7 +67,8 @@ export const reportsStore = {
    * only when it is for what is chosen right now (same client project, same range and filters). A slow answer of
    * another project, of an older period, or one that arrives after sign-out, is dropped (M23-02, M23-16).
    */
-  learn(key: string, answer: ReportsBreakdown) {
+  learn(key: string, answer: ReportsBreakdown, asked: number) {
+    if (asked !== generation) return;
     if (!state.projectId || key !== reportKey(state.projectId, state.choice)) return;
     set({
       campaigns: answer.campaigns,
@@ -76,8 +83,11 @@ export const reportsStore = {
     return state.answerKey === reportKey(projectId, state.choice) ? state.answer : null;
   },
   clear() {
+    generation += 1;
     set(EMPTY);
   },
+  /** Taken when an answer is asked for, and given back to `learn`. */
+  generation: () => generation,
   subscribe(l: Listener) {
     listeners.add(l);
     return () => listeners.delete(l);

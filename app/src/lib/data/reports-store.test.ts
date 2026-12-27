@@ -34,7 +34,11 @@ describe('the Reports choices', () => {
   it('are dropped, with the campaign names, when the client project changes', () => {
     reportsStore.enter(A);
     reportsStore.setRange({ kind: 'preset', days: 90 });
-    reportsStore.learn(reportKey(A, reportsStore.get().choice), answerOf(['Two-bedroom launch']));
+    reportsStore.learn(
+      reportKey(A, reportsStore.get().choice),
+      answerOf(['Two-bedroom launch']),
+      reportsStore.generation(),
+    );
     reportsStore.enter(B);
     expect(reportsStore.get().choice.range).toEqual({ kind: 'preset', days: 30 });
     expect(reportsStore.get().campaigns).toEqual([]);
@@ -43,7 +47,11 @@ describe('the Reports choices', () => {
 
   it('are emptied at sign-out', () => {
     reportsStore.enter(A);
-    reportsStore.learn(reportKey(A, reportsStore.get().choice), answerOf(['x']));
+    reportsStore.learn(
+      reportKey(A, reportsStore.get().choice),
+      answerOf(['x']),
+      reportsStore.generation(),
+    );
     reportsStore.clear();
     expect(reportsStore.get().projectId).toBeNull();
     expect(reportsStore.get().campaigns).toEqual([]);
@@ -70,7 +78,7 @@ describe('a late answer (M23-02, M23-16)', () => {
     reportsStore.enter(A);
     const oldKey = keyNow(A);
     reportsStore.enter(B);
-    reportsStore.learn(oldKey, answerOf(["A's campaign"]));
+    reportsStore.learn(oldKey, answerOf(["A's campaign"]), reportsStore.generation());
     expect(reportsStore.get().campaigns).toEqual([]);
     expect(reportsStore.get().answer).toBeNull();
     expect(reportsStore.exportable(B)).toBeNull();
@@ -80,7 +88,7 @@ describe('a late answer (M23-02, M23-16)', () => {
     reportsStore.enter(A);
     const key = keyNow(A);
     reportsStore.clear();
-    reportsStore.learn(key, answerOf(['x']));
+    reportsStore.learn(key, answerOf(['x']), reportsStore.generation());
     expect(reportsStore.get().campaigns).toEqual([]);
     expect(reportsStore.get().answer).toBeNull();
   });
@@ -90,20 +98,47 @@ describe('a late answer (M23-02, M23-16)', () => {
     reportsStore.setRange({ kind: 'preset', days: 90 });
     const slow = keyNow(A);
     reportsStore.setRange({ kind: 'preset', days: 7 });
-    reportsStore.learn(slow, answerOf(['ninety days'], '2026-09-27', '2026-12-26'));
+    reportsStore.learn(
+      slow,
+      answerOf(['ninety days'], '2026-09-27', '2026-12-26'),
+      reportsStore.generation(),
+    );
     expect(reportsStore.get().answer).toBeNull();
     expect(reportsStore.exportable(A)).toBeNull();
     const now = keyNow(A);
-    reportsStore.learn(now, answerOf(['seven days'], '2026-12-20', '2026-12-26'));
+    reportsStore.learn(
+      now,
+      answerOf(['seven days'], '2026-12-20', '2026-12-26'),
+      reportsStore.generation(),
+    );
     expect(reportsStore.exportable(A)?.from).toBe('2026-12-20');
   });
 
   it('is not exportable while the next answer is on its way, nor for another project', () => {
     reportsStore.enter(A);
-    reportsStore.learn(keyNow(A), answerOf(['x']));
+    reportsStore.learn(keyNow(A), answerOf(['x']), reportsStore.generation());
     expect(reportsStore.exportable(A)).not.toBeNull();
     expect(reportsStore.exportable(B)).toBeNull();
     reportsStore.setFilters({ source: 'meta', status: null, campaign: null });
     expect(reportsStore.exportable(A)).toBeNull(); // the choice moved, the held answer is of the old one
+  });
+});
+
+describe('an answer asked for before the last sign-out (M23-16, found again by the reviewer)', () => {
+  beforeEach(() => reportsStore.clear());
+
+  it('is dropped even when the same project and period are open again for the next person', () => {
+    reportsStore.enter(A);
+    const key = reportKey(A, reportsStore.get().choice);
+    const asked = reportsStore.generation(); // staff asked for Reports, slowly
+    reportsStore.clear(); // staff signed out
+    reportsStore.enter(A); // a client user of the same project opened Reports
+    reportsStore.learn(key, answerOf(['Owner rows the client must not see']), asked);
+    expect(reportsStore.get().answer).toBeNull();
+    expect(reportsStore.get().campaigns).toEqual([]);
+    expect(reportsStore.exportable(A)).toBeNull();
+    // The client's own answer, asked for after the sign-out, is kept.
+    reportsStore.learn(key, answerOf(['mine']), reportsStore.generation());
+    expect(reportsStore.exportable(A)?.campaigns).toEqual(['mine']);
   });
 });
