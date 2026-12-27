@@ -32,6 +32,7 @@ The phone routes and push are not live: they are not on `master` or `main`. **M2
 | M22-11 | Low | `api/src/modules/push/expo.ts:33` | The call to Expo has no time limit of its own. An answer that arrives broken counts as "not sent", so the same push can go out again each minute, for ten minutes | Read | A time limit, and do not repeat after a 200 | Open, Dev B. Before push is switched on |
 | M22-12 | Low | `api/src/modules/push/devices.ts:10` | A person can register any number of phones. One bell row then makes as many messages | Read | A limit per person | Open, Dev B. Before push is switched on |
 | M22-14 | Low | `api/railway.worker.json` | The new worker code writes the column `pushed_at`. The migration runs before the api starts, but nothing makes the worker wait for it. A worker that starts first cannot write bell rows, and the work around them fails until it is tried again | Read | At the release: deploy the api first, then the worker. Write it in the release steps (M21 S3) | Open, Alex |
+| M22-15 | Medium | `api/src/lib/http/plugin.ts:75`, `app/src/lib/api/endpoints.ts:325` | Import from the phone: the api cuts off every request that takes longer than 30 to 60 seconds, but the app allows 120 for the file. A 4 MB file on a slow network always fails, and the person reads "Check your connection". No lead is added | Yes, with the real api on this computer: 4 MB in 56 s arrives, slower than that is cut off at 60 s (408). Not tried behind Railway | A longer limit for this one route, or a message that says the file is too large for this connection. The limit is in Alex's part | Open, Dev B with Alex |
 
 **When (Vansh, 2026-12-28):** M22-09 and M22-10 are fixed before the merge to `master`, because the job runs even while push is off. The other push findings (M22-06, 07, 08, 11, 12, and M23-09) are fixed before push is switched on. The High ones, M22-01 and M22-13, come before the merge in any case.
 
@@ -87,6 +88,9 @@ Every route in `routes.ts`, `integrations-routes.ts`, `reports-routes.ts` and `l
 | `POST …/conversations/:conversationId/messages` | 404 | 404 |  |
 | `POST …/conversations/:conversationId/media` | 404 | 404 | M22-01 |
 | `POST …/messages/:messageId/retry` | 404 | 404 |  |
+| `POST …/csv-imports` | 404 | no other id | M22-01, M22-15 |
+| `POST …/csv-imports/:uploadId/start` | 404 | 404 |  |
+| `GET …/csv-imports/:uploadId` | 404 | 404 |  |
 | `GET …/integrations` | 404 | own list only |  |
 | `POST …/integrations/:platform/connect` | 404 | no other id | See below |
 | `POST …/integrations/:platform/disconnect` | 404 | 404 |  |
@@ -107,6 +111,10 @@ The sign-in routes are in S1. "Ids of another project" was tried by a manager an
 - **Logic in `modules/mobile`:** none, apart from the refusals named here.
 - **Star:** the removal as the system is limited to the project, the chat and the person's own id, after a check with the person's own rights. Clean. Alex still has to agree.
 - **Connect:** refused before anything is stored, and a new platform is refused by default. Clean.
+
+**Import routes (M18 S3), read on 2026-12-28 at `723160d`.** Action, audit, schemas, service and the limit of 20 an hour equal the web's, and the limit is shared with it. Dev B's tests cover the super admin, a manager, a client user of the project and one of another project; they were run again here (64 passed, with `mobile.test.ts`). An upload of one project asked through another gives 404. A refused file stores nothing and writes no audit row. The answer never holds the rows, only the first one as a sample, as on the web. The larger body limit holds for the upload route only.
+
+**Question:** `a14d486` adds three exports to `integrations/csv/index.ts` and registers the routes in `app.ts`. Do John and Alex know?
 
 ## S3: push
 
