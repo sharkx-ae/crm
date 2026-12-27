@@ -30,6 +30,7 @@ export {
   toWaitingLead,
   visibleTo,
 } from './projection.ts';
+export { getQualification, saveQualification } from './qualification.ts';
 export { leadRoutes } from './routes.ts';
 export { type By, changeStatus, markLead } from './status.ts';
 export { updateLead } from './update.ts';

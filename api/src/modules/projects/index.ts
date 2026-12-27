@@ -4,6 +4,7 @@ export {
   createProject,
   DEFAULT_STAGES,
   nameFromEmail,
+  updateProjectBusinessType,
   updateProjectDetails,
   updateProjectSettings,
   updateProjectWebsite,
