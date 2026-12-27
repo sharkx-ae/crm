@@ -149,6 +149,7 @@ function RootStack() {
       <Stack.Screen name="lead-assign" options={sheet} />
       <Stack.Screen name="lead-note" options={sheet} />
       <Stack.Screen name="reports" options={{ ...pushedHeader, title: t('reports.title') }} />
+      <Stack.Screen name="export-sheet" options={sheet} />
       <Stack.Screen name="reports-filters" options={sheet} />
       <Stack.Screen name="reports-range" options={compactSheet} />
       <Stack.Screen name="reports-sort" options={sheet} />

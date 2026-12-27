@@ -19,6 +19,7 @@ import { pipelineStore } from '../data/pipeline-store.ts';
 import { reportsStore } from '../data/reports-store.ts';
 import { taskStore } from '../data/task-store.ts';
 import { ticketStore } from '../data/ticket-store.ts';
+import { removeExports } from '../export/temp-file.ts';
 import { canChoose, resolveProject, sameOptionIds } from './project-choice.ts';
 import { useSession } from './session-context.tsx';
 
@@ -73,6 +74,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       reportsStore.clear();
       pipelineStore.clear();
       integrationsStore.clear();
+      // Also the first run after the app starts: an export file left by a force-close goes now (M18 S2).
+      removeExports();
       return;
     }
     let live = true;

@@ -113,7 +113,7 @@ function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: str
   const key = JSON.stringify([projectId, choice]);
   const data = useKeptResource(key, async () => {
     const answer = await api.reportsBreakdown(projectId, toApiQuery(choice));
-    reportsStore.learn(answer.campaigns, { from: answer.from, to: answer.to });
+    reportsStore.learn(answer.campaigns, { from: answer.from, to: answer.to }, answer);
     return answer;
   });
   const [refreshing, setRefreshing] = useState(false);
@@ -184,11 +184,26 @@ function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: str
       <Stack.Screen
         options={{
           headerRight: () => (
-            <FilterButton
-              count={filters}
-              onPress={() => router.push('/reports-filters')}
-              disabled={!ready && data.state.status !== 'error'}
-            />
+            <View style={styles.headerButtons}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('reports.export.button')}
+                accessibilityState={{ disabled: !ready }}
+                disabled={!ready}
+                hitSlop={4}
+                onPress={() =>
+                  router.push({ pathname: '/export-sheet', params: { kind: 'report' } })
+                }
+                style={styles.filterButton}
+              >
+                <Icon name="share" size={22} />
+              </Pressable>
+              <FilterButton
+                count={filters}
+                onPress={() => router.push('/reports-filters')}
+                disabled={!ready && data.state.status !== 'error'}
+              />
+            </View>
           ),
         }}
       />
@@ -554,6 +569,7 @@ function SortButton({ column }: { column: string }) {
 }
 
 const styles = StyleSheet.create({
+  headerButtons: { flexDirection: 'row', alignItems: 'center' },
   chips: { flexDirection: 'row', gap: space[2], paddingVertical: space[1] },
   sentence: { textTransform: 'none', letterSpacing: 0 },
   body: { gap: space[4] },

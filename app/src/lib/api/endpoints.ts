@@ -29,8 +29,10 @@ import {
 import {
   addNoteResponse,
   assignLeadResponse,
+  type LeadExportRequest,
   type LeadTab,
   leadDetail,
+  leadExportRows,
   leadNotesResponse,
   leadsPage,
   type MappingTarget,
@@ -315,6 +317,9 @@ export function createEndpoints(client: ApiClient) {
     completeTask: (projectId: string, id: string) =>
       client.request(task, `/projects/${projectId}/tasks/${id}/done`, { body: { projectId } }),
 
+    // M18 S2: one chunk of the leads file, with the list's filters; the app asks again with the cursor until there is none.
+    exportLeads: (body: LeadExportRequest) =>
+      client.request(leadExportRows, '/leads/export', { body }),
     leads: (query: LeadsQuery) =>
       client.request(leadsPage, `/leads${queryString({ limit: 20, ...query })}`),
     lead: (id: string, projectId: string) =>

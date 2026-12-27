@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { ReportsBreakdown } from '../../contracts/reports.ts';
 import { type DimKey, type DimSort, NO_SORT } from '../reports/dimensions.ts';
 import { DEFAULT_CHOICE, type RangeChoice, type ReportsChoice } from '../reports/query.ts';
 
@@ -15,6 +16,8 @@ type State = {
   campaigns: readonly string[];
   /** The days of the last answer, to start the custom dates from. */
   last: { from: string; to: string } | null;
+  /** The last answer itself: the Export sheet writes the file from it, without asking again. Counts and names, no lead. */
+  answer: ReportsBreakdown | null;
 };
 
 const EMPTY: State = {
@@ -24,6 +27,7 @@ const EMPTY: State = {
   sort: NO_SORT,
   campaigns: [],
   last: null,
+  answer: null,
 };
 let state: State = EMPTY;
 const listeners = new Set<Listener>();
@@ -46,8 +50,12 @@ export const reportsStore = {
   setDim: (dim: DimKey) => set({ dim }),
   setSort: (sort: DimSort) => set({ sort }),
   /** From an answer: the campaign list for the filter sheet and the days it covered. */
-  learn(campaigns: readonly string[], last: { from: string; to: string }) {
-    set({ campaigns, last });
+  learn(
+    campaigns: readonly string[],
+    last: { from: string; to: string },
+    answer: ReportsBreakdown | null = null,
+  ) {
+    set({ campaigns, last, answer });
   },
   clear() {
     set(EMPTY);

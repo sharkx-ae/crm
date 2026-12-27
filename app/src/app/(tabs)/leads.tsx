@@ -235,6 +235,14 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
             </View>
           ) : null}
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('reports.export.button')}
+          onPress={() => router.push({ pathname: '/export-sheet', params: { kind: 'leads' } })}
+          style={styles.filterBtn}
+        >
+          <Icon name="share" size={22} />
+        </Pressable>
       </View>
       {wide ? (
         <View style={styles.chipsWrap}>{tabChips}</View>
