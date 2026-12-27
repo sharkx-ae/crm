@@ -104,9 +104,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (!parsed.success) throw new ApiError('INTERNAL', res.status, { kind: 'contract' });
       const { code, details, retryAfterSec } = parsed.data.error;
       // Once per token, however many calls were in flight when it expired.
+      // A 401 belongs to the session that sent the call. It ends the session in use only when that is still the same
+      // one: an answer that comes late, after a sign-out or a new sign-in, must not end the next person's session (M23-01).
       if (res.status === 401 && sentToken && sentToken !== expiredToken) {
         expiredToken = sentToken;
-        options.onUnauthorized?.();
+        if ((await options.getToken()) === sentToken) options.onUnauthorized?.();
       }
       if (res.status === 404) options.onNotFound?.();
       throw new ApiError(code, res.status, { details, retryAfterSec });

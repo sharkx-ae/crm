@@ -175,3 +175,63 @@ describe('expired session', () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });
+
+// M23-01: a 401 belongs to the session that sent it. It ends the session in use only if that is still the same one.
+describe('a late 401 (M23-01)', () => {
+  const lateClient = (current: () => string | null, release: { fn: () => void }) => {
+    const onUnauthorized = vi.fn();
+    const client = createApiClient({
+      baseUrl: 'https://api.example.com',
+      getToken: current,
+      onUnauthorized,
+      fetch: (async () => {
+        await new Promise<void>((resolve) => {
+          release.fn = resolve;
+        });
+        return json(errBody('UNAUTHENTICATED'), 401);
+      }) as unknown as typeof fetch,
+      timeoutMs: 1000,
+    });
+    return { client, onUnauthorized };
+  };
+
+  it('of an old session does not end the new one (a slow request open at sign-out)', async () => {
+    let token: string | null = 'old';
+    const release = { fn: () => {} };
+    const { client, onUnauthorized } = lateClient(() => token, release);
+    const pending = client.request(schema, '/slow');
+    await Promise.resolve();
+    await Promise.resolve();
+    token = null; // signed out ...
+    token = 'new'; // ... and someone signed in
+    release.fn();
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('of the sign-out call itself (its session had already ended) does not end the next sign-in', async () => {
+    let token: string | null = 'old';
+    const release = { fn: () => {} };
+    const { client, onUnauthorized } = lateClient(() => token, release);
+    const logout = client.request(schema, '/auth/logout', { body: {} });
+    await Promise.resolve();
+    await Promise.resolve();
+    token = null; // the phone signs out at once, without waiting for the call
+    release.fn();
+    await expect(logout).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    token = 'next'; // and the next person's session is untouched
+    expect(token).toBe('next');
+  });
+
+  it('of the session still in use ends it, as before', async () => {
+    const release = { fn: () => {} };
+    const { client, onUnauthorized } = lateClient(() => 'same', release);
+    const pending = client.request(schema, '/slow');
+    await Promise.resolve();
+    await Promise.resolve();
+    release.fn();
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+});
