@@ -66,6 +66,12 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] "Try again" on the start error shows the start screen, not the sign-in form, while the old session is checked.
 - [ ] A task that cannot be finished shows an error with the alert icon, not the check.
 - [ ] New ticket: with text typed, the header Back, the iPhone swipe and Android Back each ask before the text is lost.
+- [ ] A failed refresh (pull down with the network off) keeps the list on screen and shows an error toast, not an empty or error screen.
+- [ ] An open chat shows a new customer message within about 10 s without leaving, and marks it read; it stops looking when the app is in the background or another screen is in front.
+- [ ] A tap on a number or a source in Overview opens Leads with only that filter, even after a search, owner or dates were set on Leads.
+- [ ] Leads search: typing "anna " keeps the space, and a second word can be typed; Clear empties the box.
+- [ ] Website form: with a changed address, the header Back, the iPhone swipe and Android Back each ask before leaving; Save stays in view with the keyboard open.
+- [ ] Field mappings: going back while "Save" is running does not send an empty mapping.
 - [ ] M16 S3 (account, forms, fields): nothing is built for it to open yet. Check it when its button and routes exist.
 
 ## M18 · Reports, export and import (Dev B)
