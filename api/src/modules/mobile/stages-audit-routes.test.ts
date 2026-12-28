@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rawClient } from '../../../tests/helpers/db.ts';
 import { asSession, freshIp } from '../../../tests/helpers/http.ts';
 import { buildPhone, type PhoneRole } from '../../../tests/helpers/mobile.ts';

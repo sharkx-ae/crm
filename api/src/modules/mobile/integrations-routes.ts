@@ -31,8 +31,8 @@ import {
 import { mobileSetupRoutes } from './setup-routes.ts';
 
 // M16 S1: the phone twins of the web's integrations hub (F14b, L6, R4) and WhatsApp number routes (R7). The same
-// services, actions, schemas and audit declarations: nothing here decides anything. The connect and sign-in routes of
-// M16 S2 to S4 come later (they need expo-web-browser and M20).
+// services, actions, schemas and audit declarations: nothing here decides anything. Choosing the account, forms and
+// fields and the Google key (M16 S3) are in setup-routes.ts. Signing in (M16 S2) comes later: it needs expo-web-browser and M20.
 const projectParams = z.object({ projectId: z.uuid() });
 const platformParams = projectParams.extend({ platform: hubPlatform });
 const numberParams = projectParams.extend({ numberId: z.uuid() });
