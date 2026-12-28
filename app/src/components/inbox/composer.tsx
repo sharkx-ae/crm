@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { InboxChat } from '../../contracts/inbox.ts';
 import { keyboardPadding } from '../../lib/a11y/keyboard-padding.ts';
 import { useKeyboardHeight } from '../../lib/a11y/use-keyboard-height.ts';
+import { removePicked } from '../../lib/files/leftovers.ts';
 import { t } from '../../lib/i18n/index.ts';
 import {
   type Attachment,
@@ -80,6 +81,7 @@ export function Composer({
         const problem = attachmentProblem(picked);
         if (problem) setError(t(`inbox.attach.error.${problem}`));
         else {
+          if (file) removePicked(file.uri); // the one it replaces
           setFile(picked);
           requestId.current = newRequestId(); // a different message from here on
         }
@@ -113,6 +115,7 @@ export function Composer({
           text,
           requestId.current,
         );
+        removePicked(file.uri); // sent: the phone keeps no copy
         setFile(null);
       } else {
         await api.sendMessage(projectId, chat.conversationId, text, requestId.current);
@@ -156,7 +159,10 @@ export function Composer({
               accessibilityLabel={t('inbox.attach.remove', { name: file.name })}
               disabled={busy}
               hitSlop={8}
-              onPress={() => setFile(null)}
+              onPress={() => {
+                removePicked(file.uri);
+                setFile(null);
+              }}
               style={styles.remove}
             >
               <Icon name="close" size={20} />
