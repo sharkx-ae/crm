@@ -9,6 +9,10 @@
     "hours": "Business hours",
     "stages": "Pipeline stages"
   },
+  "hint": {
+    "qualification": "MQL, SQL and the reasons",
+    "conversion": "What is sent to Meta and Google"
+  },
   "clientType": {
     "title": "Client type",
     "help": "Decides how Contacts groups people.",

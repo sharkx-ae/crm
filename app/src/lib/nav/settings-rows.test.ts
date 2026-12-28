@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Role } from '../../contracts/common.ts';
+import { t } from '../i18n/index.ts';
 import { GUARDED, MENU, mayOpen } from './menu.ts';
 import { SETTINGS } from './settings-rows.ts';
 
@@ -36,6 +37,13 @@ describe('who may open Settings, Team and Audit log (M17, M19)', () => {
       expect(mayOpen(manager, path, P1), path).toBe(false);
       expect(mayOpen(client, path, P1), path).toBe(false);
     }
+  });
+});
+
+describe('the second line of a Settings row', () => {
+  it('Conversion feedback says what it is about, as drawn in the mockup', () => {
+    const hint = SETTINGS.find((r) => r.key === 'conversion')?.hint;
+    expect(hint && t(hint)).toBe('What is sent to Meta and Google');
   });
 });
 

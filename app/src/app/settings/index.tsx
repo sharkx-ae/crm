@@ -37,6 +37,7 @@ function SettingsList() {
             first={i === 0}
             icon={row.icon}
             title={t(`projectSettings.row.${row.key}`)}
+            {...(row.hint ? { hint: t(row.hint) } : {})}
             onPress={() => router.push(row.path as Href)}
           />
         ))}
