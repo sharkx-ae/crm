@@ -31,6 +31,7 @@ import {
   accountsIn,
   needsAccountCheck,
   needsFormCount,
+  needsSignIn,
   offersDisconnect,
   type SetupEntry,
   setupEntry,
@@ -143,6 +144,10 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
       : Promise.resolve(null),
   );
   const checking = unsure && accounts.status === 'loading';
+  // The list could not be read. A sign-in the platform refuses is still kept: the web is the way, and it can be taken apart
+  // here. Any other failure says nothing about the sign-in, so the screen offers to look again, not to connect anew.
+  const checkError = unsure && accounts.status === 'error' ? accounts.error : null;
+  const refused = needsSignIn(checkError);
   // A count that could not be read still offers Change; while it is being read nothing is offered, so no button changes
   // its word under a finger.
   const known = counted && forms.status === 'ready' ? forms.data : null;
@@ -251,13 +256,17 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
           card.connectEnabled &&
           !entry &&
           !checking &&
+          (!checkError || refused) &&
           !['website', 'csv'].includes(card.platform) ? (
             <Text tone="muted">{t('integrations.hub.connectOnWeb')}</Text>
+          ) : null}
+          {checkError && !refused ? (
+            <ErrorState error={checkError} onRetry={accounts.reload} />
           ) : null}
           {reconnectOnWeb(card) ? (
             <Text tone="muted">{t('integrations.hub.reconnectOnWeb')}</Text>
           ) : null}
-          {offersDisconnect(card, entry) ? (
+          {offersDisconnect(card, entry) || refused ? (
             <View style={styles.actions}>
               <Button
                 variant="danger"
