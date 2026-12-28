@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { statusColor } from '../components/leads/status-label.tsx';
@@ -11,8 +11,8 @@ import { Chip } from '../components/ui/chip.tsx';
 import { OptionRow } from '../components/ui/option-row.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { leadStore, useStoredLead } from '../lib/data/lead-store.ts';
-import { useResource } from '../lib/data/use-resource.ts';
+import { leadStore } from '../lib/data/lead-store.ts';
+import { useSheetLead } from '../lib/data/use-sheet-lead.ts';
 import { t } from '../lib/i18n/index.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
 import { saveThen } from '../lib/nav/save-then.ts';
@@ -32,15 +32,8 @@ function MarkSheet() {
   const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
-  const stored = useStoredLead(id);
   // Opened from a chat, the lead was never loaded: the sheet loads it itself (M10 S1).
-  const loaded = useResource(`mark|${id}|${projectId}`, () =>
-    stored ? Promise.resolve(stored) : api.lead(id, projectId),
-  );
-  useEffect(() => {
-    if (!stored && loaded.status === 'ready') leadStore.set(id, loaded.data);
-  }, [stored, loaded.status, loaded.data, id]);
-  const lead = stored ?? (loaded.status === 'ready' ? loaded.data : undefined);
+  const { lead, failed, error: loadError, reload } = useSheetLead('mark', id, projectId);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [reason, setReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,11 +42,7 @@ function MarkSheet() {
   if (!lead) {
     return (
       <SheetContent title={t('leads.mark.title')}>
-        {loaded.status === 'error' ? (
-          <ErrorState error={loaded.error} onRetry={loaded.reload} />
-        ) : (
-          <LoadingState rows={3} />
-        )}
+        {failed ? <ErrorState error={loadError} onRetry={reload} /> : <LoadingState rows={3} />}
       </SheetContent>
     );
   }

@@ -1,11 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { SheetContent } from '../components/layout/sheet.tsx';
+import { ErrorState } from '../components/states/error-state.tsx';
+import { LoadingState } from '../components/states/loading-state.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { OptionRow } from '../components/ui/option-row.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { leadStore, useStoredLead } from '../lib/data/lead-store.ts';
+import { leadStore } from '../lib/data/lead-store.ts';
+import { useSheetLead } from '../lib/data/use-sheet-lead.ts';
 import { t } from '../lib/i18n/index.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
 import { saveThen } from '../lib/nav/save-then.ts';
@@ -21,12 +24,18 @@ function AssignSheet() {
   const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
-  const data = useStoredLead(id);
+  const { lead: data, failed, error: loadError, reload } = useSheetLead('assign', id, projectId);
   const [owner, setOwner] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <SheetContent title={t('leads.assign.title')}>
+        {failed ? <ErrorState error={loadError} onRetry={reload} /> : <LoadingState rows={3} />}
+      </SheetContent>
+    );
+  }
   const current = owner === undefined ? data.lead.ownerId : owner;
   const changed = owner !== undefined && owner !== data.lead.ownerId;
 
