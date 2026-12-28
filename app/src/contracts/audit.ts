@@ -104,6 +104,16 @@ export const auditPage = z.object({
   nextCursor: z.string().nullable(),
 });
 
+// M19 S3: what the phone gets. The web takes `meta` out on its own server before the page is sent; the phone has no such
+// step, so its route answers with a shape that has no `meta` at all.
+export const phoneAuditEntry = auditEntry.omit({ meta: true });
+export const phoneAuditPage = z.object({
+  entries: z.array(phoneAuditEntry),
+  nextCursor: z.string().nullable(),
+});
+
 export type AuditQuery = z.infer<typeof auditQuery>;
 export type AuditEntry = z.infer<typeof auditEntry>;
 export type AuditPage = z.infer<typeof auditPage>;
+export type PhoneAuditEntry = z.infer<typeof phoneAuditEntry>;
+export type PhoneAuditPage = z.infer<typeof phoneAuditPage>;
