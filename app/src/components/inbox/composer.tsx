@@ -22,6 +22,7 @@ import {
   WA_MAX_TEXT,
 } from '../../lib/inbox/composer.ts';
 import { pickDocument, pickPhotoOrVideo, readFile } from '../../lib/inbox/pick.ts';
+import { messageRequestIds } from '../../lib/inbox/request-ids.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { contentColumn } from '../layout/column.ts';
@@ -56,7 +57,8 @@ export function Composer({
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<Attachment | null>(null);
   const [menu, setMenu] = useState(false);
-  const requestId = useRef(newRequestId());
+  // One id per message while it is tried again; a new one when the text or file changed after a failure (M23-45).
+  const ids = useRef(messageRequestIds(newRequestId)).current;
 
   if (block) {
     return (
@@ -83,7 +85,7 @@ export function Composer({
         else {
           if (file) removePicked(file.uri); // the one it replaces
           setFile(picked);
-          requestId.current = newRequestId(); // a different message from here on
+          ids.fresh(); // a different message from here on
         }
       })
       .catch(() => setError(t('inbox.attach.error.pick')));
@@ -106,6 +108,7 @@ export function Composer({
     setBusy(true);
     setError(null);
     try {
+      const requestId = ids.idFor([chat.conversationId, text, file?.uri ?? '']);
       if (file) {
         const body = await readFile(file.uri);
         await api.sendMedia(
@@ -113,15 +116,15 @@ export function Composer({
           chat.conversationId,
           { body, name: file.name },
           text,
-          requestId.current,
+          requestId,
         );
         removePicked(file.uri); // sent: the phone keeps no copy
         setFile(null);
       } else {
-        await api.sendMessage(projectId, chat.conversationId, text, requestId.current);
+        await api.sendMessage(projectId, chat.conversationId, text, requestId);
       }
       setText('');
-      requestId.current = newRequestId();
+      ids.sent();
       onSent();
     } catch (e) {
       // The text, the file and the request id stay, so Send tries the same message again.
