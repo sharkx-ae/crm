@@ -89,17 +89,17 @@ function DisconnectSheet() {
       footer={
         <>
           <Button
+            label={t('integrations.disconnect.cancel')}
+            disabled={busy}
+            onPress={() => router.back()}
+          />
+          <Button
             variant="danger"
             label={
               busy ? t('integrations.disconnect.working') : t('integrations.disconnect.confirm')
             }
             disabled={offline || busy || !projectName || !number.ready}
             onPress={() => void confirm()}
-          />
-          <Button
-            label={t('integrations.disconnect.cancel')}
-            disabled={busy}
-            onPress={() => router.back()}
           />
         </>
       }

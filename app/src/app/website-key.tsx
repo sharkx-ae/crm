@@ -51,17 +51,17 @@ function KeySheet() {
       footer={
         <>
           <Button
+            label={t('integrations.snippet.rotateCancel')}
+            disabled={busy}
+            onPress={() => router.back()}
+          />
+          <Button
             variant="danger"
             label={
               busy ? t('integrations.snippet.rotating') : t('integrations.snippet.rotateConfirm')
             }
             disabled={offline || busy}
             onPress={() => void confirm()}
-          />
-          <Button
-            label={t('integrations.snippet.rotateCancel')}
-            disabled={busy}
-            onPress={() => router.back()}
           />
         </>
       }

@@ -65,6 +65,11 @@ function DeleteSheet() {
       footer={
         <>
           <Button
+            label={t('integrations.whatsapp.delete.cancel')}
+            disabled={busy}
+            onPress={() => router.back()}
+          />
+          <Button
             variant="danger"
             label={
               busy
@@ -73,11 +78,6 @@ function DeleteSheet() {
             }
             disabled={offline || busy || counts.status !== 'ready' || !number.ready}
             onPress={() => void confirm()}
-          />
-          <Button
-            label={t('integrations.whatsapp.delete.cancel')}
-            disabled={busy}
-            onPress={() => router.back()}
           />
         </>
       }
