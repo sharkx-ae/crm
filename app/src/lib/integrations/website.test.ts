@@ -87,3 +87,15 @@ describe('sitesChanged and the website form screen (M23-25)', () => {
     expect(src).toMatch(/footer=\{[\s\S]*integrations\.snippet\.save[\s\S]*\}\s*>/);
   });
 });
+
+describe('the website form follows the client project and keeps the audit log short (M23-20, M23-35)', () => {
+  const src = readFileSync('src/app/website-form.tsx', 'utf8');
+
+  it('starts afresh for another client project, so its addresses are never saved to a project they are not for', () => {
+    expect(src).toMatch(/<Form\s+key=\{project\.project\.id\}/);
+  });
+
+  it('does not start the form again for the refresh that its own save causes', () => {
+    expect(src).toMatch(/integrationsStore\.bump\(\);[\s\S]{0,200}seen\.current = integrationsStore\.get\(\)\.version/);
+  });
+});

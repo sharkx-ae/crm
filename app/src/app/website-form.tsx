@@ -43,7 +43,9 @@ export default function WebsiteFormRoute() {
 
 function Gate() {
   const project = useProject();
-  if (project.status === 'ready' && project.project) return <Form projectId={project.project.id} />;
+  // A key with the project: another client project starts the form afresh (M23-20).
+  if (project.status === 'ready' && project.project)
+    return <Form key={project.project.id} projectId={project.project.id} />;
   return (
     <Screen edges={['bottom']}>
       {project.status === 'error' ? (
@@ -128,6 +130,8 @@ function Form({ projectId }: { projectId: string }) {
       setSites(sitesToEdit(result.origins));
       setSaved(result.origins);
       integrationsStore.bump(); // the cards show the form as connected
+      // The form screen is what changed: its own refresh would start the form again and write one more audit line (M23-35).
+      seen.current = integrationsStore.get().version;
       toast(t('integrations.snippet.saved'));
     } catch (e) {
       setFailed(errorMessage(e) || t('integrations.snippet.saveFailed'));
