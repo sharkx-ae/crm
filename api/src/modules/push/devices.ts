@@ -15,10 +15,13 @@ export const MAX_DEVICES = 5;
 // request. A token already on another account moves to this one (the phone changed hands), so a push never reaches
 // the previous owner. These are device and preference state, not business changes, so they write no audit row.
 export async function registerDevice(
-  session: Pick<ResolvedSession, 'userId'>,
+  // The route always has a session id; it is optional only for callers without one.
+  session: Pick<ResolvedSession, 'userId'> & Partial<Pick<ResolvedSession, 'sessionId'>>,
   input: RegisterDeviceRequest,
   now: Date = new Date(),
 ): Promise<void> {
+  // The phone belongs to the session that registered it, so it stops being pushed to when that session ends (M22-08).
+  const sessionId = session.sessionId ?? null;
   await withSystem(null, async (tx) => {
     // One registration of a person at a time, or two at once would both see room and leave one phone too many.
     await tx.execute(
@@ -28,13 +31,14 @@ export async function registerDevice(
       .insert(deviceTokens)
       .values({
         userId: session.userId,
+        sessionId,
         token: input.token,
         platform: input.platform,
         lastSeenAt: now,
       })
       .onConflictDoUpdate({
         target: deviceTokens.token,
-        set: { userId: session.userId, platform: input.platform, lastSeenAt: now },
+        set: { userId: session.userId, sessionId, platform: input.platform, lastSeenAt: now },
       });
     const over = tx
       .select({ id: deviceTokens.id })
