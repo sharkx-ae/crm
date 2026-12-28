@@ -2,7 +2,7 @@
 
 One running list for M13 to M19 and M22. Everything here is built and passes its automatic tests, but nobody has tried it on a phone. Tick a line only after doing it, and write the phone and the date behind it. When a line also stands under "Done when" in its spec, tick it there too.
 
-Use a test client project, never a real client's data. M20 adds its own checks when it is built.
+Use a test client project, never a real client's data.
 
 **Phones:** one iPhone and one Android phone, plus the smallest supported size (iPhone SE, or an Android phone 360 wide).
 
@@ -125,7 +125,33 @@ Account, forms and fields (M16 S3), with test accounts only:
 - [ ] Google: a customer ID typed with spaces saves; press and hold copies the whole link and key; a test lead sent with that key arrives.
 - [ ] Two forms with different fields: a test lead of each arrives with the right fields.
 - [ ] Back, the iPhone swipe and Android Back with unsaved ticks, customer ID or fields ask first.
+- [ ] A failed setup save because one form was deleted: Back still asks about the fields that are not saved.
+- [ ] The session ended on another phone during a setup save: the sign-in page shows, without a message over it.
 - [ ] A tapped notification of another client project on a setup screen shows "not the client project you chose".
+
+## M16 S2, M20 · Sign in to a platform from the app (switched off until S0 passes)
+
+**S0 first**, with a made-up code, on real phones. While it has not passed, `MOBILE_PLATFORM_CONNECT` stays unset and the app shows "Connect on the web".
+
+- [ ] iPhone, iOS 17.4 or later: the sign-in window hands the `https` address back to the app. Note which entry Apple needs: `applinks`, `webcredentials` or both.
+- [ ] Android 12 or later, with Chrome and with Samsung Internet as the default: the address opens the app and the browser closes over it. `adb shell pm get-app-links <package>` says `verified`.
+- [ ] Without the app, the link shows our page in the browser, and the code is gone from the address bar.
+- [ ] A second test app that claims the same address does not get the link.
+- [ ] Other pages of tech.sharkx.ae still open in the browser, not in the app.
+
+Then, with test accounts and a test client project only:
+- [ ] Switched off: every connector shows "Connect on the web", and it opens that client project's integrations.
+- [ ] iOS below 17.4 and Android 11: also "Connect on the web".
+- [ ] Each platform that is open: sign in, choose the account, and the web shows the same.
+- [ ] Cancel, and close the browser: the connector is as before, and Connect works again.
+- [ ] Android: a sign-in that worked is never told as cancelled; switching to an authenticator app and back does not end it; Back and the recent apps list behave.
+- [ ] No network when coming back, and more than ten minutes at the platform: a clear message, nothing connected.
+- [ ] The app killed during the sign-in: it says that the sign-in must start again. Nothing is connected.
+- [ ] A return link copied into a mail or chat and tapped: nothing is connected.
+- [ ] Sign out, or change the client project, while the browser is open: nothing is connected.
+- [ ] No "not found" screen flashes when the link arrives.
+- [ ] Google Reconnect warns about the new key first; the old key stops and the new one works.
+- [ ] The Railway request logs do not keep the part after `?` of `/api/oauth/...` addresses.
 
 ## M18 · Reports, export and import (Dev B)
 
@@ -160,17 +186,25 @@ Account, forms and fields (M16 S3), with test accounts only:
 - [ ] The website form opened, then a tapped notification of another client project: the form starts afresh and does not save one project's addresses to the other (M23-20).
 - [ ] The Go key pressed twice on the sign-in page sends one request (M23-26).
 - [ ] Lead sheets (Mark, Assign) opened from a chat or a link load the lead and show it (M23-29).
+- [ ] iPhone on its side, and 200% text: the chat title stays inside the header (M23-34).
+- [ ] iPhone: after sending a file picked from Files, no copy is left in the app's `tmp/<app id>-Inbox` folder (M23-37).
+- [ ] A lead deleted on the web, then a refresh in the app: it leaves the screen, also on the Pipeline board (M23-21).
+- [ ] As a client user: "New ticket" opens and sends (M23-30).
 
 ## M22-01 · Uploads without a session (try behind the real host)
 
 - [ ] With an expired session, send a file of almost 16 MB in a chat: the app signs out and does not say "check your connection". The same with an import file of almost 5 MB.
 - [ ] With a valid session both uploads still work.
+- [ ] Sign the person out on another device during a slow upload: the file is refused.
 
 ## Push, before it is switched on (needs a build with push)
 
 - [ ] App closed: tap a push of a lead, task, new message, connector and ticket. Each opens its own screen, not Overview. The same when the session has ended: sign in, then that screen opens.
 - [ ] After sign-out, also offline, and after the session has ended by itself: the phone gets no push, and Notifications does not show "on" for the next person.
 - [ ] A push arrives once, also while the worker is being redeployed.
+- [ ] One person on two phones, one signed out: only the other gets the push.
+- [ ] Android: tap a push, then Back, then open the app from the recent apps: the push does not open again.
+- [ ] App not opened for more than 12 hours: no push arrives. This is how it is built today; Vansh decides if it stays.
 
 ## Maestro flows: written, not run
 

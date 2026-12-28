@@ -2,7 +2,7 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules apply) · Web specs: [F14b](F14b-hub-ui.md), [L6](L6-meta-disconnect-and-connect-flow.md), [R4](R4-disconnect-all-connectors.md), [R7](R7-whatsapp-photos-and-number-delete.md) · Tracker: none
 
-**Requested on 2026-12-27.** Status: S1, S3, S4 and S5 built on `app-changes`, not run on a device. **S2 is approved and being built.** Report: [M16 to M20](../reviews/M16-M20-report.md).
+**Requested on 2026-12-27.** Status: S1 to S5 built on `app-changes`, not run on a device. **S2 is switched off** until M20 S0 passes on real phones. Report: [M16 to M20](../reviews/M16-M20-report.md).
 
 ## Goal
 

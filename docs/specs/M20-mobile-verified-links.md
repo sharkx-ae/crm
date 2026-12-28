@@ -2,7 +2,7 @@
 
 Owner: M (mobile), with Alex for the web callback and the state · Branch: `app-changes` · Parents: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules), [M16](M16-mobile-integrations.md) S2 (the sign-in this protects) · Tracker: none
 
-**Requested by Vansh on 2026-12-27.** Status: S1 to S4 approved and being built; S0 needs real phones.
+**Requested by Vansh on 2026-12-27.** Status: S1 to S4 built and reviewed on `app-changes`, **switched off**. S0 needs real phones and is still to do. Report: [M16 to M20](../reviews/M16-M20-report.md).
 
 **Decided by Vansh on 2026-12-28:** S1 to S4 may be built before the phone test of S0, but switched off (one optional api setting, off by default; the app then shows "Connect on the web"). The setting is switched on only after S0 has passed on real phones. `expo-web-browser` is approved for this and nothing else. **Go-ahead (Vansh, 2026-12-28):** all developers have agreed; build it now on `app-changes`, switched off, without waiting for Alex.
 
