@@ -52,6 +52,7 @@ export const MENU: readonly MenuRow[] = [
   { key: 'connections', group: 'agency', icon: 'plug', path: '/connections', roles: STAFF, action: 'agency.read', perProject: false },
   { key: 'tickets', group: 'agency', icon: 'help', path: '/support', roles: STAFF, action: 'ticket.read', perProject: false },
   { key: 'team', group: 'admin', icon: 'leads', path: '/team', roles: SUPER, action: 'user.manage', perProject: false },
+  { key: 'audit', group: 'admin', icon: 'list', path: '/audit', roles: SUPER, action: 'audit.read', perProject: false },
 ];
 
 /**
@@ -67,7 +68,6 @@ export const GUARDED: readonly Guarded[] = [
   { path: '/settings/client-type', roles: STAFF, action: 'project.update', perProject: true },
   { path: '/settings/hours', roles: STAFF, action: 'project.update', perProject: true },
   { path: '/settings/stages', roles: STAFF, action: 'pipeline.manage', perProject: true },
-  { path: '/audit', roles: SUPER, action: 'audit.read', perProject: false },
 ];
 
 const GROUPS: readonly MenuGroup[] = ['workspace', 'setup', 'agency', 'admin'];

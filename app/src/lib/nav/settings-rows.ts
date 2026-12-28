@@ -35,4 +35,5 @@ export const SETTINGS: readonly SettingsRow[] = [
   },
   { key: 'clientType', icon: 'briefcase', path: '/settings/client-type' },
   { key: 'hours', icon: 'clock', path: '/settings/hours' },
+  { key: 'stages', icon: 'board', path: '/settings/stages' },
 ];
