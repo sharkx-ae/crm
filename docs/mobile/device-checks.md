@@ -58,6 +58,14 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] Connections (staff): a row of a client project made after sign-in opens that project's connector, not the old one.
 - [ ] Website form: the script copies and shares on both phones; a form on a test site using it delivers a lead; a new key asks first.
 - [ ] WhatsApp on a computer: the link or text shared from the phone opens on a computer.
+- [ ] Connections: two quick taps on two rows open only the last one; leaving Connections while a row is opening opens nothing; a client project made after sign-in opens its own connectors (Disconnect names it).
+- [ ] A tapped notification that starts the app (killed, then tapped) opens its lead, task, chat list or connectors, not Overview.
+- [ ] Sign out and sign in as another person while a request is slow (weak network): nothing of the first person shows, and no "session ended" message appears for the second.
+- [ ] A call whose answer stops half way ends with a retry after the time limit, and does not load for ever.
+- [ ] Closing a sheet (swipe or Back) while it saves leaves the screen under it open, and a failure after that is told with an alert.
+- [ ] "Try again" on the start error shows the start screen, not the sign-in form, while the old session is checked.
+- [ ] A task that cannot be finished shows an error with the alert icon, not the check.
+- [ ] New ticket: with text typed, the header Back, the iPhone swipe and Android Back each ask before the text is lost.
 - [ ] M16 S3 (account, forms, fields): nothing is built for it to open yet. Check it when its button and routes exist.
 
 ## M18 · Reports, export and import (Dev B)
