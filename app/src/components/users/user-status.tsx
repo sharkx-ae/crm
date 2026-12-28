@@ -1,0 +1,52 @@
+import { StyleSheet, View } from 'react-native';
+import type { UserSummary } from '../../contracts/auth.ts';
+import { t } from '../../lib/i18n/index.ts';
+import { statusLine } from '../../lib/users/view.ts';
+import { colors, radius, space } from '../../theme/theme.ts';
+import { Text } from '../ui/text.tsx';
+
+const DOT = {
+  active: colors.yan.blue,
+  invited: colors.yan.rose,
+  disabled: colors.inkFaint,
+  expired: colors.danger,
+} as const;
+
+/** The words of a person's state, for the card, the sheet and screen readers. */
+export function statusWords(user: UserSummary, now: number) {
+  const line = statusLine(user, now);
+  return {
+    pill: line.pill,
+    status: t(`users.status.${line.pill}`),
+    detail: line.detail ? t(`users.${line.detail.key}`, { n: line.detail.n }) : null,
+  };
+}
+
+/** A dot and the word, never colour alone, then how long the invite still works. */
+export function UserStatus({ user, now }: { user: UserSummary; now: number }) {
+  const { pill, status, detail } = statusWords(user, now);
+  return (
+    <View style={styles.row}>
+      <View style={styles.pill}>
+        <View style={[styles.dot, { backgroundColor: DOT[pill] }]} />
+        <Text>{status}</Text>
+      </View>
+      {detail ? <Text tone="muted">{detail}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
+  pill: {
+    minHeight: 26,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingHorizontal: space[3],
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.raised,
+  },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+});

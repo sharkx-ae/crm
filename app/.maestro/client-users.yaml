@@ -1,0 +1,18 @@
+appId: ae.sharkx.yancrm
+---
+# M17 S1: staff invite a client user. Run it signed in as a manager, against staging, with an EMAIL that has no account:
+# maestro test -e INVITE_EMAIL=nadia.test@example.com app/.maestro/client-users.yaml
+# Written, not run yet (M7.2).
+- launchApp
+- tapOn: "Open menu"
+- tapOn: "Settings"
+- tapOn: "Client users"
+- tapOn: "Invite client user"
+- tapOn: "Full name"
+- inputText: "Nadia Rahman"
+- tapOn: "Email"
+- inputText: ${INVITE_EMAIL}
+- hideKeyboard
+- tapOn: "Send invite"
+- assertVisible: "Invite sent to.*"
+- assertVisible: "Nadia Rahman"
