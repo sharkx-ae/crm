@@ -1,4 +1,5 @@
 import { faviconCache } from '../clients/favicon.ts';
+import { toastBus } from '../ui/toast-bus.ts';
 import { contactStore } from './contact-store.ts';
 import { inboxStore } from './inbox-store.ts';
 import { integrationsStore } from './integrations-store.ts';
@@ -46,4 +47,5 @@ export function clearForProjectChange(): void {
 export function clearForSignOut(): void {
   for (const s of SIGN_OUT_ONLY) s.clear();
   clearForProjectChange();
+  toastBus.clear(); // a message on screen can name a client project (M23-15)
 }

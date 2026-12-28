@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +12,7 @@ import { Animated, PanResponder, StyleSheet, useWindowDimensions, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../../lib/i18n/index.ts';
 import { DIALOG_MAX_WIDTH } from '../../lib/layout/size-class.ts';
+import { toastBus } from '../../lib/ui/toast-bus.ts';
 import { type ToastKind, toastLook } from '../../lib/ui/toast-kind.ts';
 import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { Icon } from './icon.tsx';
@@ -39,6 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (timer.current) clearTimeout(timer.current);
     setToast(null);
   }, []);
+  useEffect(() => toastBus.register(dismiss), [dismiss]); // sign-out empties it (M23-15)
   const value = useMemo(() => show, [show]);
   return (
     <Ctx.Provider value={value}>
