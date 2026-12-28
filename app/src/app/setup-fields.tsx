@@ -17,6 +17,7 @@ import type { LeadFormsResponse } from '../contracts/hub.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { setupStore, useSetup } from '../lib/data/setup-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { saveMappings } from '../lib/integrations/save-mappings.ts';
 import {
   readMapping,
   type SetupPlatform,
@@ -100,21 +101,22 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
     if (busy || !forms) return;
     setBusy(true);
     setProblem(null);
-    // One save per form, in order; the first failure stops here and names the form.
-    for (const f of forms) {
-      try {
-        await api.saveFormMapping(f.id, projectId, setupStore.get().drafts[f.id] ?? {});
-      } catch (error) {
-        if (alive.current) {
-          setBusy(false);
-          setProblem({
-            title: t('integrations.source.error.saveFields', { form: f.name }),
-            error,
-            retry: () => void saveAll(),
-          });
-        }
-        return;
+    // One save per form, in order, from a copy of the drafts taken now (M23-19); the first failure stops here and names the form.
+    const res = await saveMappings({
+      forms,
+      drafts: setupStore.get().drafts,
+      save: (id, mapping) => api.saveFormMapping(id, projectId, mapping),
+    });
+    if (!res.ok) {
+      if (alive.current) {
+        setBusy(false);
+        setProblem({
+          title: t('integrations.source.error.saveFields', { form: res.form.name }),
+          error: res.error,
+          retry: () => void saveAll(),
+        });
       }
+      return;
     }
     integrationsStore.bump();
     toast(t('integrations.source.mapping.saved'));
