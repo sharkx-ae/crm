@@ -276,3 +276,51 @@ describe('reply with a file (M5 7c)', () => {
     expect(calls[0]?.url).not.toContain('caption');
   });
 });
+
+// M23-46: the calls the dangerous actions make. Each must name the client project in its address and its body, and a
+// disconnect of one number must carry that number's id and no other: otherwise the whole connector goes.
+describe('the calls that change or remove something (M23-46)', () => {
+  const failing = () => setup(() => json({}, 500));
+  const body = (c?: { init: RequestInit }) => JSON.parse((c?.init.body as string) ?? 'null');
+
+  it('disconnects one WhatsApp number with its id, and a connector without one', async () => {
+    const one = failing();
+    await one.api.disconnectIntegration(PROJECT, 'whatsapp', ID).catch(() => undefined);
+    expect(one.calls[0]?.url).toBe(
+      `https://api.example.com/m/v1/projects/${PROJECT}/integrations/whatsapp/disconnect`,
+    );
+    expect(one.calls[0]?.init.method).toBe('POST');
+    expect(body(one.calls[0])).toEqual({ projectId: PROJECT, numberId: ID });
+
+    const all = failing();
+    await all.api.disconnectIntegration(PROJECT, 'meta').catch(() => undefined);
+    expect(all.calls[0]?.url).toContain(`/projects/${PROJECT}/integrations/meta/disconnect`);
+    expect(body(all.calls[0])).toEqual({ projectId: PROJECT }); // no numberId: not one number's call
+  });
+
+  it('deletes a number under its own client project, and finishes a task under its own too', async () => {
+    const del = failing();
+    await del.api.deleteWaNumber(PROJECT, ID).catch(() => undefined);
+    expect(del.calls[0]?.url).toBe(
+      `https://api.example.com/m/v1/projects/${PROJECT}/whatsapp/numbers/${ID}`,
+    );
+    expect(del.calls[0]?.init.method).toBe('DELETE');
+    const task = failing();
+    await task.api.completeTask(PROJECT, ID).catch(() => undefined);
+    expect(task.calls[0]?.url).toBe(
+      `https://api.example.com/m/v1/projects/${PROJECT}/tasks/${ID}/done`,
+    );
+    expect(body(task.calls[0])).toEqual({ projectId: PROJECT });
+  });
+
+  it('assigns a lead with the client project and the owner, and signs out with the bearer', async () => {
+    const assign = failing();
+    await assign.api.assignLead(ID, { projectId: PROJECT, ownerId: null }).catch(() => undefined);
+    expect(assign.calls[0]?.url).toBe(`https://api.example.com/m/v1/leads/${ID}/assign`);
+    expect(body(assign.calls[0])).toEqual({ projectId: PROJECT, ownerId: null });
+    const out = failing();
+    await out.api.logout().catch(() => undefined);
+    expect(out.calls[0]?.url).toBe('https://api.example.com/m/v1/auth/logout');
+    expect(headers(out.calls[0]).authorization).toBe('Bearer tok');
+  });
+});

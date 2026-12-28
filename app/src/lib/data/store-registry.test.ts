@@ -1,6 +1,21 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { projectStoreNames, signOutStoreNames } from './store-registry.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { faviconCache } from '../clients/favicon.ts';
+import { contactStore } from './contact-store.ts';
+import { inboxStore } from './inbox-store.ts';
+import { integrationsStore } from './integrations-store.ts';
+import { leadStore } from './lead-store.ts';
+import { numberFilter } from './number-filter.ts';
+import { pipelineStore } from './pipeline-store.ts';
+import { reportsStore } from './reports-store.ts';
+import {
+  clearForProjectChange,
+  clearForSignOut,
+  projectStoreNames,
+  signOutStoreNames,
+} from './store-registry.ts';
+import { taskStore } from './task-store.ts';
+import { ticketStore } from './ticket-store.ts';
 
 // What is emptied through another store, so it is not on the list itself.
 const THROUGH_ANOTHER = new Map([
@@ -55,5 +70,49 @@ describe('the list of stores that sign-out and a change of client project empty 
     expect(src).not.toMatch(
       /(leadStore|inboxStore|taskStore|reportsStore|pipelineStore)\.clear\(\)/,
     );
+  });
+});
+
+// M23-46: the two functions must really call every store's own clear, in the right place. Reading the list is not enough:
+// an entry that empties nothing, or the two swapped, passed every test before.
+describe('what the two functions really empty (M23-46)', () => {
+  const spies = () => ({
+    lead: vi.spyOn(leadStore, 'clear'),
+    inbox: vi.spyOn(inboxStore, 'clear'),
+    task: vi.spyOn(taskStore, 'clear'),
+    ticket: vi.spyOn(ticketStore, 'clear'),
+    numberFilter: vi.spyOn(numberFilter, 'clear'),
+    contact: vi.spyOn(contactStore, 'clear'),
+    reports: vi.spyOn(reportsStore, 'clear'),
+    pipeline: vi.spyOn(pipelineStore, 'clear'),
+    integrationsProject: vi.spyOn(integrationsStore, 'forProjectChange'),
+    integrationsAll: vi.spyOn(integrationsStore, 'clear'),
+    favicon: vi.spyOn(faviconCache, 'clear'),
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('a change of client project empties every client project store, and keeps the favicons and the Connections choices', () => {
+    const s = spies();
+    clearForProjectChange();
+    for (const key of [
+      'lead',
+      'inbox',
+      'task',
+      'ticket',
+      'numberFilter',
+      'contact',
+      'reports',
+      'pipeline',
+      'integrationsProject',
+    ] as const)
+      expect(s[key], key).toHaveBeenCalledTimes(1);
+    expect(s.favicon).not.toHaveBeenCalled();
+    expect(s.integrationsAll).not.toHaveBeenCalled();
+  });
+
+  it('sign-out empties all of them, the favicons and the Connections choices too', () => {
+    const s = spies();
+    clearForSignOut();
+    for (const [key, spy] of Object.entries(s)) expect(spy, key).toHaveBeenCalled();
   });
 });
