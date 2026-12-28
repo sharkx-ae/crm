@@ -9,6 +9,7 @@ import { StatusLabel } from '../../components/leads/status-label.tsx';
 import { LeadStageCard } from '../../components/pipeline/lead-stage-card.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
+import { Notice } from '../../components/states/notice.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Card } from '../../components/ui/card.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
@@ -313,6 +314,12 @@ function StaffPart({
         <Text variant="label" tone="muted">
           {t('leads.detail.notes')}
         </Text>
+        {notes.status === 'error' ? (
+          <>
+            <Notice icon="alert" text={t('leads.detail.notesError')} />
+            <Button label={t('common.retry')} onPress={notes.reload} />
+          </>
+        ) : null}
         {notes.status === 'ready' && notes.data.notes.length === 0 ? (
           <Text tone="muted">{t('leads.detail.noNotes')}</Text>
         ) : null}

@@ -74,6 +74,7 @@
     "owner": "Owner",
     "notes": "Notes",
     "noNotes": "No notes yet",
+    "notesError": "We could not load the notes.",
     "addNote": "Add a note",
     "activity": "Activity",
     "whatsapp": "WhatsApp",
