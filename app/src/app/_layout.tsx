@@ -186,7 +186,7 @@ function RootStack() {
       />
       <Stack.Screen name="user-invite" options={{ ...pushedHeader, title: t('users.title') }} />
       <Stack.Screen name="user-actions" options={compactSheet} />
-      <Stack.Screen name="user-confirm" options={sheet} />
+      <Stack.Screen name="user-confirm" options={compactSheet} />
       <Stack.Screen name="team" options={{ ...pushedHeader, title: t('users.team.title') }} />
       <Stack.Screen
         name="settings/qualification"

@@ -16,6 +16,8 @@ maestro test app/.maestro/menu-staff.yaml     # as a manager (M13)
 maestro test app/.maestro/contacts.yaml       # as a manager (M15)
 maestro test app/.maestro/pipeline.yaml       # as a manager (M14)
 maestro test app/.maestro/clients.yaml        # as a manager (M19)
+maestro test -e INVITE_EMAIL=... app/.maestro/client-users.yaml   # as a manager (M17)
+maestro test app/.maestro/business-hours.yaml # as a manager (M17)
 ```
 
 - `CODE` is the 6-digit code from the emailed message; with "Trust this device" ticked once, later runs skip it.

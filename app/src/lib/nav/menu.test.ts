@@ -51,6 +51,7 @@ describe('the Menu rows', () => {
         ['workspace', 'contacts', 'pipeline', 'reports'],
         ['setup', 'integrations', 'settings'],
         ['agency', 'clients', 'connections', 'tickets'],
+        ...(staff.role === 'super_admin' ? [['admin', 'team']] : []),
       ]);
     expect(mayOpen(client, '/contacts', P1)).toBe(false);
     expect(mayOpen(client, '/pipeline', P1)).toBe(false);

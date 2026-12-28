@@ -34,6 +34,7 @@ export type MenuRow = {
 
 const STAFF: readonly Role[] = ['super_admin', 'manager'];
 const CLIENT: readonly Role[] = ['client'];
+const SUPER: readonly Role[] = ['super_admin'];
 
 /**
  * ADD A ROW HERE, in the order the Menu shows it, and only when its screen exists. Names (shell.json `nav`) and icons of
@@ -50,6 +51,7 @@ export const MENU: readonly MenuRow[] = [
   { key: 'clients', group: 'agency', icon: 'briefcase', path: '/clients', roles: STAFF, action: 'agency.read', perProject: false },
   { key: 'connections', group: 'agency', icon: 'plug', path: '/connections', roles: STAFF, action: 'agency.read', perProject: false },
   { key: 'tickets', group: 'agency', icon: 'help', path: '/support', roles: STAFF, action: 'ticket.read', perProject: false },
+  { key: 'team', group: 'admin', icon: 'leads', path: '/team', roles: SUPER, action: 'user.manage', perProject: false },
 ];
 
 /**
@@ -57,7 +59,6 @@ export const MENU: readonly MenuRow[] = [
  * The Settings screens are opened from the Settings list (lib/nav/settings-rows.ts), each with its own action, as the web's tabs.
  */
 export type Guarded = Pick<MenuRow, 'path' | 'roles' | 'action' | 'perProject'>;
-const SUPER: readonly Role[] = ['super_admin'];
 // biome-ignore format: one row, one line
 export const GUARDED: readonly Guarded[] = [
   { path: '/settings/client-users', roles: STAFF, action: 'clientuser.manage', perProject: true },
@@ -66,7 +67,6 @@ export const GUARDED: readonly Guarded[] = [
   { path: '/settings/client-type', roles: STAFF, action: 'project.update', perProject: true },
   { path: '/settings/hours', roles: STAFF, action: 'project.update', perProject: true },
   { path: '/settings/stages', roles: STAFF, action: 'pipeline.manage', perProject: true },
-  { path: '/team', roles: SUPER, action: 'user.manage', perProject: false },
   { path: '/audit', roles: SUPER, action: 'audit.read', perProject: false },
 ];
 

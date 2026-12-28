@@ -14,6 +14,7 @@ export type SettingsKey =
   | 'stages';
 
 export const SETTINGS: readonly SettingsRow[] = [
+  { key: 'clientUsers', icon: 'leads', path: '/settings/client-users' },
   { key: 'qualification', icon: 'shield', path: '/settings/qualification' },
   { key: 'conversion', icon: 'zap', path: '/settings/conversion' },
   { key: 'clientType', icon: 'briefcase', path: '/settings/client-type' },
