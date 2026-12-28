@@ -10,10 +10,10 @@ import type { TicketStatus } from '../contracts/tickets.ts';
 import { ticketStore } from '../lib/data/ticket-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
+import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
-import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { TICKET_STATUSES } from '../lib/support/status.ts';
 import { colors } from '../theme/theme.ts';
@@ -80,9 +80,9 @@ function StatusSheet() {
 
 export default function TicketStatusSheet() {
   return (
-    <RequireSession>
+    <RequireRoute path="/support" action="ticket.manage">
       <StatusSheet />
-    </RequireSession>
+    </RequireRoute>
   );
 }
 

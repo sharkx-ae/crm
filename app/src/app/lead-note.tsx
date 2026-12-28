@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
+import { NotFoundScreen } from '../components/layout/not-found.tsx';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
@@ -11,7 +12,7 @@ import { alertGone } from '../lib/nav/alert-gone.ts';
 import { saveThen } from '../lib/nav/save-then.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
-import { useSession } from '../lib/session/session-context.tsx';
+import { useMe, useSession } from '../lib/session/session-context.tsx';
 
 // Staff only. The note's text goes to the api and nowhere else: never to a log, an audit row or the device.
 function NoteSheet() {
@@ -69,10 +70,16 @@ function NoteSheet() {
   );
 }
 
+// Notes are staff only (`chat.note`): a client user who opens this by a link finds nothing.
+function StaffOnly() {
+  const staff = useMe().role !== 'client';
+  return staff ? <NoteSheet /> : <NotFoundScreen />;
+}
+
 export default function LeadNote() {
   return (
     <RequireSession>
-      <NoteSheet />
+      <StaffOnly />
     </RequireSession>
   );
 }
