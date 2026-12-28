@@ -53,6 +53,24 @@ describe('saving the site addresses', () => {
     expect(phone.api.saveFormOrigins).toHaveBeenCalledTimes(2);
   });
 
+  it('while it saves the list cannot be changed, so the answer overwrites nothing', async () => {
+    const a = answered();
+    const screen = await open(() => a.promise);
+    const trash = t('integrations.snippet.removeSite', { n: 1 });
+    const add = t('integrations.snippet.addMore');
+    screen.press(SAVE);
+    const editable = () => screen.find('TextInput').map((e) => e.props.editable);
+    expect(() => screen.press(trash)).toThrow('is disabled');
+    expect(() => screen.press(add)).toThrow('is disabled');
+    expect(editable()).toEqual([false]);
+    a.ok({ key: 'k1', origins: [SITE] });
+    await settle();
+    expect(editable()).toEqual([true]);
+    screen.press(add);
+    screen.press(trash);
+    expect(screen.find('TextInput').map((e) => e.props.value)).toEqual(['']);
+  });
+
   it('a save that works stays on the form, says so, and does not start the form again (M23-35)', async () => {
     const screen = await open(async () => ({ key: 'k1', origins: [SITE] }));
     screen.press(SAVE);

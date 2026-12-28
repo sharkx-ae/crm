@@ -226,9 +226,11 @@ function Form({ projectId }: { projectId: string }) {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t('integrations.snippet.removeSite', { n: i + 1 })}
+                  accessibilityState={{ disabled: saving }}
                   hitSlop={6}
+                  disabled={saving} // the answer fills the list again: a change made meanwhile would be lost
                   onPress={() => remove(i)}
-                  style={styles.trash}
+                  style={[styles.trash, saving && styles.off]}
                 >
                   <Icon name="trash" size={22} color={colors.inkMuted} />
                 </Pressable>
@@ -268,4 +270,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  off: { opacity: 0.5 },
 });
