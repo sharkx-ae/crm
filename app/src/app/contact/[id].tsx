@@ -66,7 +66,7 @@ function ProfileScreen() {
   const gone = profile.status === 'error' && isNotFound(profile.error);
   useEffect(() => {
     if (!gone) return;
-    toast(t('contacts.toast.gone'));
+    toast(t('contacts.toast.gone'), 'error');
     contactStore.bump();
     router.dismissTo('/contacts');
   }, [gone, toast, router]);

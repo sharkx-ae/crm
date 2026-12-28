@@ -18,6 +18,7 @@ import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
+import type { ToastKind } from '../lib/ui/toast-kind.ts';
 
 // Delete one person (M15 S4), with the web's words and Cancel first. Their leads, chats and tasks go with them, so every
 // list that could show one asks again. A person who is already gone ends the same way, with its own sentence.
@@ -32,8 +33,8 @@ function DeleteSheet() {
   const [error, setError] = useState<string | null>(null);
   if (!target) return null;
 
-  const done = (message: string) => {
-    toast(message);
+  const done = (message: string, kind?: ToastKind) => {
+    toast(message, kind);
     contactStore.deleted(target.id);
     leadStore.clear();
     inboxStore.clear();
@@ -53,7 +54,8 @@ function DeleteSheet() {
       done(t('contacts.toast.deleted'));
     } catch (e) {
       if (isStale(e)) return; // the session changed meanwhile: nothing to tell the next person
-      if (e instanceof ApiError && e.code === 'NOT_FOUND') return done(t('contacts.toast.gone'));
+      if (e instanceof ApiError && e.code === 'NOT_FOUND')
+        return done(t('contacts.toast.gone'), 'error');
       if (!stillOpen()) return Alert.alert(t('contacts.delete.title'), errorMessage(e));
       setError(errorMessage(e));
       setBusy(false);

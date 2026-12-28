@@ -15,6 +15,14 @@ describe('where an error is told with a toast', () => {
     expect(src).toMatch(/toast\(message, 'error'\)/);
   });
 
+  it('a contact that is gone is an error, on its profile and after Delete', () => {
+    const read = (f: string) => readFileSync(`src/app/${f}`, 'utf8');
+    expect(read('contact/[id].tsx')).toContain("toast(t('contacts.toast.gone'), 'error')");
+    const sheet = read('contact-delete.tsx');
+    expect(sheet).toContain("done(t('contacts.toast.gone'), 'error')");
+    expect(sheet).toContain('toast(message, kind)');
+  });
+
   it('the toast host passes the kind to its card', () => {
     const src = readFileSync('src/components/ui/toast.tsx', 'utf8');
     expect(src).toContain('toastLook(');
