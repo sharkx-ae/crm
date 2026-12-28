@@ -9,6 +9,9 @@
       "leads": "Lead source"
     },
     "lastDataLabel": "Last lead",
+    "unfinished": "Setup not finished",
+    "change": "Change",
+    "continue": "Continue",
     "noDataShort": "No leads yet",
     "account": "Account",
     "covers": {

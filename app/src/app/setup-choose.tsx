@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ProjectGate } from '../components/integrations/project-gate.tsx';
+import { SetupGate } from '../components/integrations/setup-gate.tsx';
 import { SetupProblem } from '../components/integrations/setup-problem.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
 import { Screen } from '../components/layout/screen.tsx';
@@ -16,16 +16,22 @@ import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import type { Choice } from '../contracts/functions.ts';
+import { isStale } from '../lib/api/error.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import {
   accountsIn,
+  answerLost,
   canSave,
+  choiceDirty,
   formsIn,
   formsSavedText,
+  isGone,
   MAX_PICKED,
+  markSaved,
   needsSearch,
   overLimit,
+  problemDetail,
   type SetupPlatform,
   savedForms,
   searchForms,
@@ -39,6 +45,8 @@ import {
   wordsOf,
 } from '../lib/integrations/setup.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, radius, space } from '../theme/theme.ts';
@@ -47,12 +55,15 @@ import { colors, MIN_TARGET, radius, space } from '../theme/theme.ts';
 // for Google the customer ID. Same rules as the web's wizard. A connection started on the web opens here at the step it
 // reached; nothing is saved until the person presses the button.
 export default function SetupChooseRoute() {
-  const { platform: raw } = useLocalSearchParams<{ platform: string }>();
+  const { platform: raw, projectId: wanted } = useLocalSearchParams<{
+    platform: string;
+    projectId?: string;
+  }>();
   const platform = setupPlatformOf(String(raw ?? ''));
   return (
     <RequireRoute path="/integrations">
       {platform ? (
-        <ProjectGate>
+        <SetupGate wanted={wanted}>
           {(projectId) =>
             platform === 'google' ? (
               <Customer projectId={projectId} />
@@ -60,7 +71,7 @@ export default function SetupChooseRoute() {
               <AccountThenForms projectId={projectId} platform={platform} />
             )
           }
-        </ProjectGate>
+        </SetupGate>
       ) : (
         <NotFoundScreen />
       )}
@@ -103,52 +114,62 @@ function Pick({
   );
 }
 
+type SaveProblem = { title: string; error: unknown; lost: boolean };
+
 function AccountThenForms({ projectId, platform }: { projectId: string; platform: TwoPart }) {
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
+  const stillOpen = useStillOpen();
   const w = wordsOf(platform);
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [stage, setStage] = useState<'account' | 'forms'>('account');
   const [picked, setPicked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<{
+  const [loadProblem, setLoadProblem] = useState<{
     title: string;
     error: unknown;
     retry: () => void;
   } | null>(null);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
+  const [saveProblem, setSaveProblem] = useState<SaveProblem | null>(null);
+  // Two taps in one frame both see `busy` false; this one is already true for the second.
+  const saving = useRef(false);
+  const latest = useRef(0);
+  useLeaveGuard(choices !== null && choiceDirty(choices, picked));
+
+  const show = useCallback(
+    (res: { choices: Choice[]; stage?: 'account' | 'forms' | undefined }) => {
+      setChoices(res.choices);
+      setStage(stageOf(res));
+      setPicked(savedForms(res.choices));
+    },
+    [],
+  );
 
   // `afterAccount`: the account is saved, so what is loaded is its forms (a failure then is about forms).
   const load = useCallback(
     async (afterAccount: boolean) => {
-      setProblem(null);
+      latest.current += 1;
+      const mine = latest.current;
+      setLoadProblem(null);
+      setSaveProblem(null);
       setChoices(null);
       try {
         const res = await api.integrationChoices(projectId, platform);
-        if (!alive.current) return;
-        setChoices(res.choices);
-        setStage(stageOf(res));
-        setPicked(savedForms(res.choices));
+        if (mine === latest.current) show(res);
       } catch (error) {
-        if (!alive.current) return;
+        if (mine !== latest.current || isStale(error)) return;
         setChoices([]);
-        setProblem({
+        setLoadProblem({
           title: afterAccount ? w.loadForms : w.loadFirst,
           error,
           retry: () => void load(afterAccount),
         });
       }
     },
-    [api, projectId, platform, w.loadForms, w.loadFirst],
+    [api, projectId, platform, show, w.loadForms, w.loadFirst],
   );
   useEffect(() => {
     void load(false);
@@ -160,33 +181,68 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
   const shown = single ? accounts : searchForms(forms, query);
   const step = stepLabel(platform, single ? 'account' : 'forms');
 
+  const toFields = () =>
+    router.push({ pathname: '/setup-fields', params: { platform, projectId } });
+
   const save = async () => {
-    if (busy || !canSave(picked)) return;
+    if (saving.current || offline || !canSave(picked)) return;
+    saving.current = true;
+    const sent = [...picked];
     setBusy(true);
-    setProblem(null);
+    setSaveProblem(null);
     try {
-      await api.saveIntegrationChoices(projectId, platform, picked);
+      await api.saveIntegrationChoices(projectId, platform, sent);
       integrationsStore.bump(); // the card shows the new account or forms
-      if (!alive.current) return;
+      toast(single ? w.saved : formsSavedText(sent.length));
+      if (!stillOpen()) return;
       if (single) {
-        toast(w.saved);
         await load(true); // a saved account reveals its forms
       } else {
-        toast(formsSavedText(picked.length));
-        router.push({ pathname: '/setup-fields', params: { platform } });
+        setChoices((now) => now && markSaved(now, sent));
+        toFields();
       }
     } catch (error) {
-      if (alive.current)
-        setProblem({ title: single ? w.saveFirst : w.saveForms, error, retry: () => void save() });
+      if (isStale(error)) return; // the session changed meanwhile: nothing to tell
+      const title = single ? w.saveFirst : w.saveForms;
+      if (stillOpen() && !isGone(error)) {
+        setSaveProblem({ title, error, lost: answerLost(error) });
+        return;
+      }
+      toast(`${title} ${problemDetail(error)}`, 'error');
+      if (!isGone(error)) return;
+      integrationsStore.bump();
+      if (stillOpen()) router.dismissTo(connector(platform, projectId));
     } finally {
-      if (alive.current) setBusy(false);
+      saving.current = false;
+      if (stillOpen()) setBusy(false);
     }
+  };
+
+  // The answer to "connect this account" was lost: it may be connected already, and then sending it again is refused.
+  // So look first.
+  const retrySave = async () => {
+    if (!single || !saveProblem?.lost) return save();
+    try {
+      const res = await api.integrationChoices(projectId, platform);
+      if (!stillOpen()) return;
+      if (stageOf(res) === 'forms') {
+        setSaveProblem(null);
+        integrationsStore.bump();
+        show(res);
+        return;
+      }
+    } catch (error) {
+      if (!isStale(error) && stillOpen()) setSaveProblem({ ...saveProblem, error });
+      return;
+    }
+    await save();
   };
 
   const everyPicked = forms.length > 0 && forms.every((f) => picked.includes(f.id));
   const footer =
     choices && shown.length + (single ? 0 : forms.length) > 0 ? (
       <>
+        {offline ? <Notice icon="offline" text={t('common.offlineSave')} /> : null}
         <Button
           variant="primary"
           label={
@@ -206,7 +262,10 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
           <Button
             label={t('integrations.source.skip')}
             disabled={busy}
-            onPress={() => router.push({ pathname: '/setup-fields', params: { platform } })}
+            onPress={() => {
+              setPicked(savedForms(choices)); // skipped: the new ticks are let go
+              toFields();
+            }}
           />
         )}
       </>
@@ -226,17 +285,30 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
           <Text tone="muted">{w.loading}</Text>
         </>
       ) : null}
-      {problem ? (
-        <SetupProblem title={problem.title} error={problem.error} onRetry={problem.retry} />
+      {loadProblem ? (
+        <SetupProblem
+          title={loadProblem.title}
+          error={loadProblem.error}
+          onRetry={loadProblem.retry}
+        />
       ) : null}
-      {choices && !problem ? (
+      {saveProblem ? (
+        <SetupProblem
+          title={saveProblem.title}
+          error={saveProblem.error}
+          onRetry={() => void retrySave()}
+        />
+      ) : null}
+      {choices && !loadProblem ? (
         <>
           {overLimit(picked) ? (
             <Notice icon="alert" text={t('integrations.source.tooMany', { max: MAX_PICKED })} />
           ) : null}
           <Text variant="section">{single ? w.heading : t('integrations.source.forms')}</Text>
           {single || !accounts[0] ? null : <Text tone="muted">{w.from(accounts[0].label)}</Text>}
-          {single ? null : <Text tone="muted">{t('integrations.source.pageLocked')}</Text>}
+          {single || platform !== 'meta' ? null : (
+            <Text tone="muted">{t('integrations.source.pageLocked')}</Text>
+          )}
           {shown.length === 0 && (single || forms.length === 0) ? (
             <EmptyState
               icon="inbox"
@@ -260,6 +332,7 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
                   accessibilityRole="button"
                   accessibilityLabel={t('integrations.source.selectAll', { n: forms.length })}
                   accessibilityState={{ selected: everyPicked }}
+                  disabled={busy}
                   onPress={() => setPicked(toggleAll(picked, forms))}
                   style={styles.all}
                 >
@@ -285,7 +358,9 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
                 // A form that is already connected stays ticked: this step only adds forms, it never takes one away.
                 locked={!single && c.saved === true}
                 hint={!single && c.saved ? t('integrations.source.alreadyConnected') : undefined}
-                onPress={() => setPicked(single ? [c.id] : toggleForm(picked, c))}
+                onPress={() => {
+                  if (!busy) setPicked(single ? [c.id] : toggleForm(picked, c));
+                }}
               />
             ))}
           </View>
@@ -301,28 +376,48 @@ function Customer({ projectId }: { projectId: string }) {
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
+  const stillOpen = useStillOpen();
   const platform: SetupPlatform = 'google';
   const [customer, setCustomer] = useState('');
+  const [saved, setSaved] = useState('');
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ error: unknown } | null>(null);
+  const saving = useRef(false);
+  useLeaveGuard(customer.trim() !== saved);
   const valid = validCustomer(customer);
   const empty = customer.trim() === '';
   const fieldError = touched && !empty && !valid ? t('integrations.reason.invalid_customer') : null;
+  const toWebhook = () =>
+    router.push({ pathname: '/setup-webhook', params: { platform, projectId } });
 
   const save = async () => {
-    if (busy || !valid) return;
+    if (saving.current || offline || !valid) return;
+    saving.current = true;
+    const sent = customer.trim();
     setBusy(true);
     setProblem(null);
     try {
-      await api.saveIntegrationChoices(projectId, platform, [customer.trim()]);
+      await api.saveIntegrationChoices(projectId, platform, [sent]);
       integrationsStore.bump();
       toast(t('integrations.source.google.customerSaved'));
-      router.push({ pathname: '/setup-webhook', params: { platform } });
+      if (!stillOpen()) return;
+      setSaved(sent);
+      toWebhook();
     } catch (error) {
-      setProblem({ error });
+      if (isStale(error)) return;
+      const title = t('integrations.source.error.saveCustomer');
+      if (stillOpen() && !isGone(error)) {
+        setProblem({ error });
+        return;
+      }
+      toast(`${title} ${problemDetail(error)}`, 'error');
+      if (!isGone(error)) return;
+      integrationsStore.bump();
+      if (stillOpen()) router.dismissTo(connector(platform, projectId));
     } finally {
-      setBusy(false);
+      saving.current = false;
+      if (stillOpen()) setBusy(false);
     }
   };
 
@@ -332,6 +427,7 @@ function Customer({ projectId }: { projectId: string }) {
       header={offline ? <OfflineNotice /> : undefined}
       footer={
         <>
+          {offline ? <Notice icon="offline" text={t('common.offlineSave')} /> : null}
           <Button
             variant="primary"
             label={busy ? t('integrations.snippet.saving') : t('integrations.source.saveContinue')}
@@ -341,7 +437,10 @@ function Customer({ projectId }: { projectId: string }) {
           <Button
             label={t('integrations.source.skip')}
             disabled={busy}
-            onPress={() => router.push({ pathname: '/setup-webhook', params: { platform } })}
+            onPress={() => {
+              setCustomer(saved); // skipped: what was typed is let go
+              toWebhook();
+            }}
           />
         </>
       }
@@ -376,10 +475,12 @@ function Customer({ projectId }: { projectId: string }) {
           onRetry={() => void save()}
         />
       ) : null}
-      {offline ? <Notice icon="offline" text={t('integrations.offlineReason')} /> : null}
     </Screen>
   );
 }
+
+const connector = (platform: SetupPlatform, projectId: string) =>
+  ({ pathname: '/integrations/[platform]', params: { platform, projectId } }) as const;
 
 const styles = StyleSheet.create({
   list: { gap: space[2] },

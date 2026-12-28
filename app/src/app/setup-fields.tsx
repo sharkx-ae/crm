@@ -1,12 +1,13 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ProjectGate } from '../components/integrations/project-gate.tsx';
+import { SetupGate } from '../components/integrations/setup-gate.tsx';
 import { SetupProblem } from '../components/integrations/setup-problem.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { EmptyState } from '../components/states/empty-state.tsx';
 import { LoadingState } from '../components/states/loading-state.tsx';
+import { Notice } from '../components/states/notice.tsx';
 import { OfflineNotice } from '../components/states/offline-banner.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Card } from '../components/ui/card.tsx';
@@ -14,11 +15,15 @@ import { Icon } from '../components/ui/icon.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import type { LeadFormsResponse } from '../contracts/hub.ts';
+import { isStale } from '../lib/api/error.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { setupStore, useSetup } from '../lib/data/setup-store.ts';
 import { t } from '../lib/i18n/index.ts';
-import { saveMappings } from '../lib/integrations/save-mappings.ts';
+import { saveMappings, saveOutcome } from '../lib/integrations/save-mappings.ts';
 import {
+  type Mapping,
+  mappingChanged,
+  problemDetail,
   readMapping,
   type SetupPlatform,
   setupPlatformOf,
@@ -27,22 +32,27 @@ import {
   targetOf,
 } from '../lib/integrations/setup.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, space } from '../theme/theme.ts';
 
 // The last step of setting up a connection (M16 S3): one card per form, each question a row that opens a sheet of targets.
 // "Skip for now" is allowed. Everything is saved with one press, one form after another; the first failure stops and
-// names the form.
+// names the form (after the screen was left, the others are still saved and the failure is told in a message).
 export default function SetupFieldsRoute() {
-  const { platform: raw } = useLocalSearchParams<{ platform: string }>();
+  const { platform: raw, projectId: wanted } = useLocalSearchParams<{
+    platform: string;
+    projectId?: string;
+  }>();
   const platform = setupPlatformOf(String(raw ?? ''));
   return (
     <RequireRoute path="/integrations">
       {platform ? (
-        <ProjectGate>
+        <SetupGate wanted={wanted}>
           {(projectId) => <Fields projectId={projectId} platform={platform} />}
-        </ProjectGate>
+        </SetupGate>
       ) : (
         <NotFoundScreen />
       )}
@@ -62,26 +72,38 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
     error: unknown;
     retry: () => void;
   } | null>(null);
+  const [saveProblem, setSaveProblem] = useState<{ title: string; error: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
+  const saving = useRef(false);
+  const stored = useRef<Record<string, Mapping>>({});
+  const latest = useRef(0);
+  const stillOpen = useStillOpen();
+  const unlock = useLeaveGuard(
+    (forms ?? []).some((f) => {
+      const was = stored.current[f.id] ?? {};
+      return mappingChanged(was, drafts[f.id] ?? was);
+    }),
+  );
+  useEffect(
+    () => () => {
       setupStore.clear(); // the drafts are not kept after the screen closes
-    };
-  }, []);
+    },
+    [],
+  );
 
   const load = useCallback(async () => {
+    latest.current += 1;
+    const mine = latest.current;
     setProblem(null);
     setForms(null);
     try {
       const res = await api.connectedForms(projectId, platform);
-      if (!alive.current) return;
-      setupStore.load(Object.fromEntries(res.forms.map((f) => [f.id, readMapping(f.mapping)])));
+      if (mine !== latest.current || !stillOpen()) return;
+      stored.current = Object.fromEntries(res.forms.map((f) => [f.id, readMapping(f.mapping)]));
+      setupStore.load(stored.current);
       setForms(res.forms);
     } catch (error) {
-      if (!alive.current) return;
+      if (mine !== latest.current || !stillOpen() || isStale(error)) return;
       setForms([]);
       setProblem({
         title: t('integrations.source.error.loadFields'),
@@ -89,41 +111,50 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
         retry: () => void load(),
       });
     }
-  }, [api, projectId, platform]);
+  }, [api, projectId, platform, stillOpen]);
   useEffect(() => {
     void load();
   }, [load]);
 
   const leave = () =>
-    router.dismissTo({ pathname: '/integrations/[platform]', params: { platform } });
+    router.dismissTo({ pathname: '/integrations/[platform]', params: { platform, projectId } });
 
   const saveAll = async () => {
-    if (busy || !forms) return;
+    if (saving.current || offline || !forms) return;
+    saving.current = true;
     setBusy(true);
-    setProblem(null);
-    // One save per form, in order, from a copy of the drafts taken now (M23-19); the first failure stops here and names the form.
+    setSaveProblem(null);
+    // One save per form, in order, from a copy of the drafts taken now (M23-19). The first failure stops here and names
+    // the form; once the screen is left nobody can retry, so the other forms are still saved.
     const res = await saveMappings({
       forms,
       drafts: setupStore.get().drafts,
       save: (id, mapping) => api.saveFormMapping(id, projectId, mapping),
+      keepGoing: () => !stillOpen(),
     });
-    if (!res.ok) {
-      if (alive.current) {
-        setBusy(false);
-        setProblem({
-          title: t('integrations.source.error.saveFields', { form: res.form.name }),
-          error: res.error,
-          retry: () => void saveAll(),
-        });
-      }
+    saving.current = false;
+    const open = stillOpen();
+    if (open) setBusy(false);
+    const outcome = saveOutcome(res, open);
+    if (outcome === 'silent') return; // the session changed meanwhile: nothing to tell
+    if (res.ok) {
+      integrationsStore.bump();
+      toast(t('integrations.source.mapping.saved'));
+      if (!open) return;
+      unlock(); // all saved: leaving does not ask
+      leave();
       return;
     }
-    integrationsStore.bump();
-    toast(t('integrations.source.mapping.saved'));
-    if (alive.current) {
-      setBusy(false);
-      leave();
+    const title = t('integrations.source.error.saveFields', { form: res.form.name });
+    if (outcome === 'inline') {
+      setSaveProblem({ title, error: res.error });
+      return;
     }
+    toast(`${title} ${problemDetail(res.error)}`, 'error');
+    if (outcome !== 'gone') return;
+    integrationsStore.bump();
+    unlock(); // the form is gone: there is nothing left to save
+    leave();
   };
 
   const none = forms !== null && forms.length === 0 && !problem;
@@ -134,6 +165,7 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
       footer={
         forms && forms.length > 0 ? (
           <>
+            {offline ? <Notice icon="offline" text={t('common.offlineSave')} /> : null}
             <Button
               variant="primary"
               label={
@@ -159,6 +191,13 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
       ) : null}
       {problem ? (
         <SetupProblem title={problem.title} error={problem.error} onRetry={problem.retry} />
+      ) : null}
+      {saveProblem ? (
+        <SetupProblem
+          title={saveProblem.title}
+          error={saveProblem.error}
+          onRetry={() => void saveAll()}
+        />
       ) : null}
       {none ? (
         <EmptyState icon="inbox" title={t('integrations.source.mapping.none')} body="" />

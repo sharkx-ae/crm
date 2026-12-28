@@ -1,7 +1,10 @@
 import type { Choice } from '../../contracts/functions.ts';
-import type { HubPlatform } from '../../contracts/hub.ts';
+import type { HubCard, HubPlatform } from '../../contracts/hub.ts';
 import type { MappingTarget } from '../../contracts/leads.ts';
+import { ApiError } from '../api/error.ts';
+import { errorMessage } from '../api/error-message.ts';
 import { t } from '../i18n/index.ts';
+import { reasonText } from './cards.ts';
 
 // Choosing the account, the forms and the fields on the phone (M16 S3), with the web's rules
 // (web/src/components/integrations/lead-source-steps.tsx). Pure, so the tests run it without a screen.
@@ -17,21 +20,24 @@ export const setupPlatformOf = (value: string): SetupPlatform | null =>
 export const isSetupPlatform = (p: HubPlatform): p is SetupPlatform =>
   (SETUP_PLATFORMS as readonly string[]).includes(p);
 
-export type SetupStep = 'account' | 'forms' | 'fields' | 'customer' | 'webhook';
+export type SetupStep = 'signin' | 'account' | 'forms' | 'fields' | 'customer' | 'webhook';
 
-/** The steps of a platform, in order. Each is one pushed screen; "Step {n} of {total}" counts them. */
+// The web's stages (wizard.tsx), sign-in first. That one was done on the web, so the phone starts at 2, as a dialog
+// resumed on the web does. Google's customer ID and its link and key are one stage there.
+const STAGES: Readonly<Record<'google' | 'other', readonly SetupStep[]>> = {
+  google: ['signin', 'account', 'fields'],
+  other: ['signin', 'account', 'forms', 'fields'],
+};
+
+/** The stages of a platform, in order: "Step {n} of {total}" counts them. */
 export const stepsOf = (platform: SetupPlatform): readonly SetupStep[] =>
-  platform === 'google' ? ['customer', 'webhook', 'fields'] : ['account', 'forms', 'fields'];
+  STAGES[platform === 'google' ? 'google' : 'other'];
 
 export const stepNumber = (platform: SetupPlatform, step: SetupStep): number =>
-  stepsOf(platform).indexOf(step) + 1;
+  stepsOf(platform).indexOf(step === 'customer' || step === 'webhook' ? 'account' : step) + 1;
 
 export const stepLabel = (platform: SetupPlatform, step: SetupStep): string =>
   t('integrations.setup.step', { n: stepNumber(platform, step), total: stepsOf(platform).length });
-
-/** The step after this one, or null after the last. */
-export const stepAfter = (platform: SetupPlatform, step: SetupStep): SetupStep | null =>
-  stepsOf(platform)[stepNumber(platform, step)] ?? null;
 
 /** What the api calls the first list: a Page for Meta, an ad account for the others. */
 export const accountKind = (platform: TwoPart): Choice['kind'] =>
@@ -213,4 +219,82 @@ export function mappingChanged(stored: Readonly<Mapping>, draft: Readonly<Mappin
   const keys = new Set([...Object.keys(stored), ...Object.keys(draft)]);
   for (const k of keys) if (targetOf(stored, k) !== targetOf(draft, k)) return true;
   return false;
+}
+
+// --- the way in, for a connection that was signed in on the web ------------------------------------------------------
+
+/**
+ * What a connector's screen offers for a connection that is signed in: the setup steps that need no new sign-in. Nothing
+ * for one that is not connected or whose sign-in is broken (signing in from the phone is M16 S2). `forms` is how many forms
+ * are connected, or null when that could not be read; Google has none until its first lead, so there the customer ID tells.
+ */
+export type SetupEntry = {
+  platform: SetupPlatform;
+  /** 'continue' = the account or the forms are still to be chosen ("Setup not finished"). */
+  kind: 'change' | 'continue';
+  /** Google with a customer ID: the link and key can be opened by themselves. */
+  linkAndKey: boolean;
+};
+
+type EntryCard = Pick<HubCard, 'platform' | 'status' | 'connectEnabled' | 'accountLabel'>;
+
+export function setupEntry(card: EntryCard, forms: number | null): SetupEntry | null {
+  const { platform, status } = card;
+  if (!isSetupPlatform(platform) || !card.connectEnabled) return null;
+  if (status !== 'connected' && status !== 'needs_attention') return null;
+  // Google's account line is "email · customer ID" once the ID is saved (googleSaveAccount).
+  const unfinished =
+    platform === 'google' ? !/ · \d{10}$/.test(card.accountLabel ?? '') : forms === 0;
+  return {
+    platform,
+    kind: unfinished ? 'continue' : 'change',
+    linkAndKey: platform === 'google' && !unfinished,
+  };
+}
+
+/** The connected forms decide between Continue and Change for these; Google's own account line does. */
+export const needsFormCount = (card: EntryCard): boolean =>
+  card.platform !== 'google' && setupEntry(card, null) !== null;
+
+// --- the choose step's state -----------------------------------------------------------------------------------------
+
+/** True when the ticks differ from what is saved: leaving then asks first. */
+export function choiceDirty(choices: readonly Choice[], picked: readonly string[]): boolean {
+  const saved = new Set(savedForms(choices));
+  return picked.length !== saved.size || picked.some((id) => !saved.has(id));
+}
+
+/** The list after these forms were saved: they are ticked for good now. */
+export const markSaved = (choices: readonly Choice[], ids: readonly string[]): Choice[] =>
+  choices.map((c) => (c.kind === 'form' && ids.includes(c.id) ? { ...c, saved: true } : c));
+
+// --- failures ---------------------------------------------------------------------------------------------------------
+
+/** The save may or may not have arrived: the answer was lost on the way. */
+export const answerLost = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  (error.kind === 'network' || error.kind === 'timeout' || error.kind === 'contract');
+
+/** The connection or the form is not there any more. */
+export const isGone = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 404;
+
+/** The platform's reason in plain words (`details.reason`), when the catalog has words for it. */
+export function reasonOf(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const reason = error.details?.reason;
+  return typeof reason === 'string' ? reasonText(reason) : null;
+}
+
+/**
+ * The sentence under a step's own title: the platform's reason, else what the app says for a lost connection, a refusal
+ * or too many requests, else the web's general line. Never the app's "We could not load this": these follow a save too.
+ */
+export function problemDetail(error: unknown): string {
+  const reason = reasonOf(error);
+  if (reason) return reason;
+  const own =
+    answerLost(error) || (error instanceof ApiError && [403, 404, 429].includes(error.status));
+  const said = own ? errorMessage(error) : '';
+  return said && said !== t('states.error.generic') ? said : t('integrations.source.error.generic');
 }

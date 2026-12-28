@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { ProjectGate } from '../components/integrations/project-gate.tsx';
+import { SetupGate } from '../components/integrations/setup-gate.tsx';
 import { SetupProblem } from '../components/integrations/setup-problem.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
 import { Screen } from '../components/layout/screen.tsx';
@@ -11,6 +11,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Card } from '../components/ui/card.tsx';
 import { Text } from '../components/ui/text.tsx';
 import type { GoogleWebhookResponse } from '../contracts/hub.ts';
+import { isStale } from '../lib/api/error.ts';
 import { t } from '../lib/i18n/index.ts';
 import { stepLabel } from '../lib/integrations/setup.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
@@ -22,11 +23,14 @@ import { fonts, space } from '../theme/theme.ts';
 // this screen opens, shown here as text that can be selected and copied, and held only in this screen's own state, so it
 // is gone from the app when the screen closes. It is never put in a store, a log or a route parameter.
 export default function SetupWebhookRoute() {
-  const { platform } = useLocalSearchParams<{ platform: string }>();
+  const { platform, projectId: wanted } = useLocalSearchParams<{
+    platform: string;
+    projectId?: string;
+  }>();
   return (
     <RequireRoute path="/integrations">
       {platform === 'google' ? (
-        <ProjectGate>{(projectId) => <Webhook projectId={projectId} />}</ProjectGate>
+        <SetupGate wanted={wanted}>{(projectId) => <Webhook projectId={projectId} />}</SetupGate>
       ) : (
         <NotFoundScreen />
       )}
@@ -47,7 +51,7 @@ function Webhook({ projectId }: { projectId: string }) {
     try {
       setInfo(await api.googleWebhook(projectId));
     } catch (error) {
-      setProblem({ error });
+      if (!isStale(error)) setProblem({ error });
     }
   }, [api, projectId]);
   useEffect(() => {
@@ -62,7 +66,9 @@ function Webhook({ projectId }: { projectId: string }) {
         <Button
           variant="primary"
           label={t('integrations.setup.next')}
-          onPress={() => router.push({ pathname: '/setup-fields', params: { platform: 'google' } })}
+          onPress={() =>
+            router.push({ pathname: '/setup-fields', params: { platform: 'google', projectId } })
+          }
         />
       }
     >

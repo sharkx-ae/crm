@@ -1,20 +1,29 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Choice } from '../../contracts/functions.ts';
+import type { HubCard } from '../../contracts/hub.ts';
+import { ApiError } from '../api/error.ts';
+import { t } from '../i18n/index.ts';
 import {
   accountsIn,
+  answerLost,
   canSave,
+  choiceDirty,
   formsIn,
   formsSavedText,
+  isGone,
   MAX_PICKED,
   mappingChanged,
+  markSaved,
+  needsFormCount,
   needsSearch,
   overLimit,
+  problemDetail,
   readMapping,
   savedForms,
   searchForms,
+  setupEntry,
   stageOf,
-  stepAfter,
   stepLabel,
   stepsOf,
   toggleAll,
@@ -32,18 +41,16 @@ const form = (id: string, label = id, saved?: boolean): Choice => ({
 const page = (id: string): Choice => ({ id, label: `Page ${id}`, kind: 'page' });
 
 describe('the steps', () => {
-  it('count three screens for every platform, in the web order', () => {
-    expect(stepsOf('meta')).toEqual(['account', 'forms', 'fields']);
-    expect(stepsOf('snapchat')).toEqual(['account', 'forms', 'fields']);
-    expect(stepsOf('google')).toEqual(['customer', 'webhook', 'fields']);
-  });
-
-  it('say "Step n of total" and know what comes next', () => {
-    expect(stepLabel('meta', 'forms')).toBe('Step 2 of 3');
+  it("counts the web's stages, the sign-in done on the web being the first", () => {
+    expect(stepsOf('meta')).toHaveLength(4);
+    expect(stepsOf('snapchat')).toHaveLength(4);
+    expect(stepsOf('google')).toHaveLength(3);
+    expect(stepLabel('meta', 'account')).toBe('Step 2 of 4');
+    expect(stepLabel('tiktok', 'forms')).toBe('Step 3 of 4');
+    expect(stepLabel('linkedin', 'fields')).toBe('Step 4 of 4');
+    expect(stepLabel('google', 'customer')).toBe('Step 2 of 3');
     expect(stepLabel('google', 'webhook')).toBe('Step 2 of 3');
-    expect(stepAfter('meta', 'account')).toBe('forms');
-    expect(stepAfter('google', 'customer')).toBe('webhook');
-    expect(stepAfter('meta', 'fields')).toBeNull();
+    expect(stepLabel('google', 'fields')).toBe('Step 3 of 3');
   });
 });
 
@@ -149,5 +156,112 @@ describe('more forms picked than the api takes (M23-31)', () => {
     expect(readFileSync('src/app/setup-choose.tsx', 'utf8')).toContain(
       'integrations.source.tooMany',
     );
+  });
+});
+
+const card = (over: Partial<HubCard> = {}): HubCard => ({
+  platform: 'meta',
+  release: 'live',
+  status: 'connected',
+  accountLabel: 'Skyline',
+  lastDataAt: null,
+  note: null,
+  connectEnabled: true,
+  reasonKey: null,
+  ...over,
+});
+
+describe('the way in for a connection signed in on the web', () => {
+  it('offers Change with forms connected, Continue with none', () => {
+    expect(setupEntry(card(), 2)).toEqual({ platform: 'meta', kind: 'change', linkAndKey: false });
+    expect(setupEntry(card(), 0)?.kind).toBe('continue');
+    expect(setupEntry(card(), null)?.kind).toBe('change');
+    expect(setupEntry(card({ status: 'needs_attention', platform: 'snapchat' }), 1)?.kind).toBe(
+      'change',
+    );
+  });
+
+  it('offers nothing for one that is not connected, broken, switched off or has no sign-in', () => {
+    expect(setupEntry(card({ status: 'not_connected' }), 0)).toBeNull();
+    expect(setupEntry(card({ status: 'broken' }), 2)).toBeNull();
+    expect(setupEntry(card({ connectEnabled: false }), 2)).toBeNull();
+    for (const platform of ['website', 'csv', 'whatsapp'] as const)
+      expect(setupEntry(card({ platform }), 0), platform).toBeNull();
+  });
+
+  it("reads Google's customer ID from the account line, not the forms", () => {
+    const google = (accountLabel: string | null) =>
+      setupEntry(card({ platform: 'google', accountLabel }), null);
+    expect(google('ads@example.test')).toMatchObject({ kind: 'continue', linkAndKey: false });
+    expect(google(null)?.kind).toBe('continue');
+    expect(google('ads@example.test · 1234567890')).toMatchObject({
+      kind: 'change',
+      linkAndKey: true,
+    });
+  });
+
+  it('asks for the forms only where they decide', () => {
+    expect(needsFormCount(card())).toBe(true);
+    expect(needsFormCount(card({ platform: 'google' }))).toBe(false);
+    expect(needsFormCount(card({ status: 'not_connected' }))).toBe(false);
+    expect(needsFormCount(card({ platform: 'csv' }))).toBe(false);
+  });
+});
+
+describe('leaving and losing answers', () => {
+  const list: Choice[] = [form('a', 'A', true), form('b')];
+
+  it('is dirty only when the ticks differ from what is saved', () => {
+    expect(choiceDirty(list, ['a'])).toBe(false);
+    expect(choiceDirty(list, ['a', 'b'])).toBe(true);
+    expect(choiceDirty(list, [])).toBe(true);
+    expect(choiceDirty([page('p')], [])).toBe(false);
+    expect(choiceDirty([page('p')], ['p'])).toBe(true);
+    expect(choiceDirty(markSaved(list, ['b']), ['a', 'b'])).toBe(false);
+  });
+
+  it('knows a lost answer and a thing that is gone from a refusal', () => {
+    const lost = new ApiError('INTERNAL', 0, { kind: 'network' });
+    const refused = new ApiError('VALIDATION', 422, { details: { reason: 'choose_one_page' } });
+    const gone = new ApiError('NOT_FOUND', 404);
+    expect([lost, refused, gone].map(answerLost)).toEqual([true, false, false]);
+    expect([lost, refused, gone].map(isGone)).toEqual([false, false, true]);
+  });
+
+  it("says the platform's reason, a lost connection or a refusal in words", () => {
+    const network = new ApiError('INTERNAL', 0, { kind: 'network' });
+    expect(problemDetail(network)).toBe(t('states.error.network'));
+    expect(problemDetail(new ApiError('FORBIDDEN', 403))).toBe(t('states.error.forbidden'));
+    const expired = new ApiError('VALIDATION', 422, { details: { reason: 'signin_expired' } });
+    expect(problemDetail(expired)).toBe(t('integrations.reason.signin_expired'));
+  });
+
+  it('never tells a failed save that something could not be loaded', () => {
+    for (const error of [
+      new ApiError('INTERNAL', 500),
+      new ApiError('INTERNAL', 200, { kind: 'contract' }),
+      new ApiError('RATE_LIMITED', 429),
+      new Error('x'),
+    ])
+      expect(problemDetail(error)).toBe(t('integrations.source.error.generic'));
+    for (const platform of ['meta', 'tiktok', 'linkedin', 'snapchat'] as const) {
+      const w = wordsOf(platform);
+      expect(`${w.saveFirst} ${w.saveForms}`).not.toMatch(/could not load/);
+    }
+  });
+});
+
+describe('the setup screens', () => {
+  const screen = (name: string) => readFileSync(`src/app/${name}.tsx`, 'utf8');
+
+  it('belong to the client project they were opened for, and hand it on', () => {
+    for (const name of ['setup-choose', 'setup-fields', 'setup-webhook']) {
+      expect(screen(name), name).toContain('<SetupGate wanted={wanted}>');
+      expect(screen(name), name).not.toMatch(/params: \{ platform(: 'google')? \}/);
+    }
+  });
+
+  it('keeps the Google key in the screen only: no store and no parameter', () => {
+    expect(screen('setup-webhook')).not.toMatch(/Store\b|params: \{[^}]*key/);
   });
 });

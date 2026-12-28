@@ -28,6 +28,7 @@ import {
   reconnectOnWeb,
 } from '../../lib/integrations/cards.ts';
 import { connectorView } from '../../lib/integrations/open-connection.ts';
+import { needsFormCount, type SetupEntry, setupEntry } from '../../lib/integrations/setup.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
@@ -35,7 +36,8 @@ import { useMe, useSession } from '../../lib/session/session-context.tsx';
 import { colors, space } from '../../theme/theme.ts';
 
 // One connector (M16 S1): its health and note, the facts, and Disconnect. WhatsApp lists its numbers, each with its own
-// Disconnect and, for staff, Delete. Connecting, reconnecting and changing the forms arrive with M16 S2 to S5.
+// Disconnect and, for staff, Delete. A connection signed in on the web offers its setup steps here (M16 S3); signing in and
+// reconnecting from the phone arrive with M16 S2.
 export default function IntegrationRoute() {
   const { platform: raw, projectId: wanted } = useLocalSearchParams<{
     platform: string;
@@ -114,22 +116,39 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
       ? api.waNumbers(projectId).then((r) => ({ numbers: r.numbers }))
       : Promise.resolve(null),
   );
+  const card = hub.status === 'ready' ? hub.data.cards.find((c) => c.platform === platform) : null;
+  // How many forms are connected tells "Continue" from "Change" (M16 S3). Asked for only where a setup can be offered.
+  const counted = card ? needsFormCount(card) : false;
+  const forms = useResource(`${projectId}:${platform}:forms:${counted}`, () =>
+    counted
+      ? api.connectedForms(projectId, platform).then((r) => ({ count: r.forms.length }))
+      : Promise.resolve(null),
+  );
+  // A count that could not be read still offers Change; while it is being read nothing is offered, so no button changes
+  // its word under a finger.
+  const known = counted && forms.status === 'ready' ? forms.data : null;
+  const entry =
+    card && (!counted || known || forms.status === 'error')
+      ? setupEntry(card, known?.count ?? null)
+      : null;
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([hub.refresh(), numbers.refresh()]);
+    await Promise.all([hub.refresh(), numbers.refresh(), forms.refresh()]);
     setRefreshing(false);
-  }, [hub.refresh, numbers.refresh]);
+  }, [hub.refresh, numbers.refresh, forms.refresh]);
   const seen = useRef(version);
   useEffect(() => {
     if (seen.current !== version) {
       seen.current = version;
       void hub.refresh();
       void numbers.refresh();
+      void forms.refresh();
     }
-  }, [version, hub.refresh, numbers.refresh]);
+  }, [version, hub.refresh, numbers.refresh, forms.refresh]);
 
-  const card = hub.status === 'ready' ? hub.data.cards.find((c) => c.platform === platform) : null;
+  const openSetup = (screen: '/setup-choose' | '/setup-webhook') =>
+    router.push({ pathname: screen, params: { platform, projectId } });
   const disconnect = (numberId?: string) =>
     router.push({
       pathname: '/integration-disconnect',
@@ -164,11 +183,15 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
                   {t(`integrations.platform.${card.platform}`)}
                 </Text>
                 <HealthPill status={card.status} />
+                {entry?.kind === 'continue' ? (
+                  <Text tone="muted">{t('integrations.hub.unfinished')}</Text>
+                ) : null}
               </View>
             </View>
             <Note card={card} />
           </Card>
           <Facts card={card} />
+          {entry ? <Setup entry={entry} onOpen={openSetup} /> : null}
           {platform === 'whatsapp' ? (
             <Numbers
               state={numbers}
@@ -224,6 +247,31 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
         </>
       ) : null}
     </Screen>
+  );
+}
+
+/** The steps of a signed-in connection that need no new sign-in (M16 S3). */
+function Setup({
+  entry,
+  onOpen,
+}: {
+  entry: SetupEntry;
+  onOpen: (screen: '/setup-choose' | '/setup-webhook') => void;
+}) {
+  return (
+    <View style={styles.actions}>
+      <Button
+        variant={entry.kind === 'continue' ? 'primary' : 'secondary'}
+        label={t(`integrations.hub.${entry.kind}`)}
+        onPress={() => onOpen('/setup-choose')}
+      />
+      {entry.linkAndKey ? (
+        <Button
+          label={t('integrations.setup.name.webhook')}
+          onPress={() => onOpen('/setup-webhook')}
+        />
+      ) : null}
+    </View>
   );
 }
 

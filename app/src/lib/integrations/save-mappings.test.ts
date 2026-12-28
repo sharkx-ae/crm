@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/error.ts';
 import { setupStore } from '../data/setup-store.ts';
-import { saveMappings } from './save-mappings.ts';
+import { saveMappings, saveOutcome } from './save-mappings.ts';
 
 const forms = [
   { id: 'f1', name: 'Form 1' },
@@ -56,6 +57,45 @@ describe('saveMappings (M23-19)', () => {
     const res = await saveMappings({ forms, drafts, save });
     expect(res).toEqual({ ok: false, form: forms[1], error: boom });
     expect(save).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a failure after the screen was left', () => {
+  const failSecond = (error: unknown) =>
+    vi.fn(async (id: string) => {
+      if (id === 'f2') throw error;
+    });
+
+  it('still saves the later forms, and reports the one that failed', async () => {
+    const boom = new ApiError('INTERNAL', 500);
+    const save = failSecond(boom);
+    const res = await saveMappings({ forms, drafts, save, keepGoing: () => true });
+    expect(save).toHaveBeenCalledTimes(3);
+    expect(res).toEqual({ ok: false, form: forms[1], error: boom });
+    expect(saveOutcome(res, false)).toBe('toast');
+  });
+
+  it('stops at the failure while the screen is open, and shows it there', async () => {
+    const save = failSecond(new ApiError('INTERNAL', 500));
+    const res = await saveMappings({ forms, drafts, save, keepGoing: () => false });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(saveOutcome(res, true)).toBe('inline');
+  });
+
+  it('sends nothing more and says nothing once the session changed', async () => {
+    const save = failSecond(new ApiError('INTERNAL', 0, { kind: 'stale' }));
+    const res = await saveMappings({ forms, drafts, save, keepGoing: () => true });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(saveOutcome(res, false)).toBe('silent');
+  });
+
+  it('leaves for a form that is gone', async () => {
+    const res = await saveMappings({
+      forms,
+      drafts,
+      save: failSecond(new ApiError('NOT_FOUND', 404)),
+    });
+    expect(saveOutcome(res, true)).toBe('gone');
   });
 });
 
