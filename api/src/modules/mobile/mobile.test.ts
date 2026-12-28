@@ -278,12 +278,17 @@ describe('the channel guard', () => {
 
   it('every phone route answers no-store, asked without a session and asked with one (M22-03)', async () => {
     const id = '00000000-0000-4000-8000-000000000001';
+    // A session of its own, so asking the routes cannot end the one the other tests use.
+    const spare = (
+      await mobileSignIn((await seedUser({ role: 'client', projectId: project })).email)
+    ).active.sessionToken;
     const asked: string[] = [];
     for (const [key, spec] of routeSpecs) {
       if (spec.channel !== 'mobile') continue;
       const [method, pattern] = key.split(' ') as [string, string];
       const url = pattern.replace(/:[A-Za-z]+/g, id);
-      for (const token of [undefined, client]) {
+      for (const token of [undefined, spare]) {
+        if (token && key === 'POST /m/v1/auth/logout') continue; // it would end the session the next routes use
         const res = await app.inject({
           method: method as 'GET',
           url,
@@ -1239,6 +1244,135 @@ describe('M19: client projects through the phone', () => {
       await call('GET', `/m/v1/projects/${other}/favicon`, { token: client }),
     ].map((res) => res.statusCode);
     expect(codes).toEqual([403, 403, 403, 200, 404]);
+  });
+});
+
+// M22-05: a client user of `project` asks every route that names a client project for `other`: never data, always the
+// route guard's 404. One table, and the coverage check below it fails for a project route that is neither here nor listed
+// as not about a client project, so a new route cannot slip in with a single case of its own.
+const NO_PROJECT_ROUTES = new Set([
+  'POST /m/v1/auth/dev-login',
+  'POST /m/v1/auth/login',
+  'POST /m/v1/auth/code/verify',
+  'POST /m/v1/auth/code/send',
+  'POST /m/v1/auth/logout',
+  'GET /m/v1/me',
+  'GET /m/v1/projects',
+  'POST /m/v1/projects', // creates a client project (staff only)
+  'GET /m/v1/projects/options',
+  'GET /m/v1/connections', // staff, across every client project
+  'POST /m/v1/devices',
+  'POST /m/v1/devices/remove',
+  'GET /m/v1/notification-prefs',
+  'PUT /m/v1/notification-prefs',
+]);
+describe('M22-05: a client user of another client project is never given anything', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  type Row = [method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown];
+  const table = (): Row[] => {
+    const at = `/m/v1/projects/${other}`;
+    const q = `?projectId=${other}`;
+    return [
+      ['GET', `${at}`],
+      ['GET', `${at}/favicon`],
+      [
+        'PATCH',
+        `${at}/details`,
+        { projectId: other, name: 'x', city: 'Dubai', industry: 'Fitness' },
+      ],
+      ['GET', `/m/v1/contacts${q}`],
+      ['GET', `/m/v1/contacts/${id}${q}`],
+      ['DELETE', `/m/v1/contacts/${id}${q}`],
+      ['GET', `${at}/pipeline`],
+      ['POST', `${at}/leads/${otherLeadId}/stage`, { projectId: other, stageId: id }],
+      ['GET', `/m/v1/leads${q}`],
+      ['GET', `/m/v1/leads/${otherLeadId}${q}`],
+      ['POST', `/m/v1/leads/${otherLeadId}/status`, { projectId: other, to: 'mql' }],
+      ['POST', `/m/v1/leads/${otherLeadId}/assign`, { projectId: other, ownerId: null }],
+      ['PATCH', `/m/v1/leads/${otherLeadId}`, { projectId: other, name: 'Someone' }],
+      ['GET', `/m/v1/leads/${otherLeadId}/notes${q}`],
+      ['POST', `/m/v1/leads/${otherLeadId}/notes`, { projectId: other, text: 'x' }],
+      ['POST', '/m/v1/leads/export', { projectId: other }],
+      ['GET', `/m/v1/reports/overview${q}`],
+      ['GET', `/m/v1/reports/breakdown${q}&dimension=source`],
+      ['GET', `${at}/integrations`],
+      ['POST', `${at}/integrations/meta/disconnect`, { projectId: other }],
+      ['POST', `${at}/integrations/meta/connect`, { projectId: other }],
+      ['PUT', `${at}/forms/origins`, { projectId: other, origins: ['https://example.com'] }],
+      ['POST', `${at}/forms/rotate`, { projectId: other }],
+      ['GET', `${at}/whatsapp/numbers`],
+      ['GET', `${at}/whatsapp/numbers/${id}/delete-counts`],
+      ['DELETE', `${at}/whatsapp/numbers/${id}`, { projectId: other, name: 'x' }],
+      ['POST', `${at}/csv-imports`, Buffer.from('name,phone\nA,+971500000000\n')],
+      ['POST', `${at}/csv-imports/${id}/start`, { projectId: other, mapping: { name: 'name' } }],
+      ['GET', `${at}/csv-imports/${id}`],
+      ['GET', `${at}/inbox/summary`],
+      ['GET', `${at}/inbox/chats`],
+      ['GET', `${at}/inbox/chats/${id}/messages`],
+      ['POST', `${at}/inbox/chats/${id}/read`, { readUpTo: '2026-01-01T00:00:00.000Z' }],
+      ['POST', `${at}/inbox/chats/${id}/star`, { projectId: other, starred: true }],
+      ['GET', `${at}/whatsapp/messages/${id}/media`],
+      ['POST', `${at}/whatsapp/conversations/${id}/messages`, { text: 'x', clientRequestId: id }],
+      [
+        'POST',
+        `${at}/whatsapp/conversations/${id}/media?clientRequestId=${id}&fileName=a.png`,
+        Buffer.from('x'),
+      ],
+      ['POST', `${at}/whatsapp/conversations/${id}/lead`, { projectId: other }],
+      ['POST', `${at}/whatsapp/messages/${id}/retry`, { projectId: other }],
+      ['GET', `${at}/tasks`],
+      ['POST', `${at}/tasks/${id}/done`, { projectId: other }],
+      ['GET', `/m/v1/tickets${q}`],
+      ['GET', `/m/v1/tickets/${id}${q}`],
+      [
+        'POST',
+        '/m/v1/tickets',
+        {
+          projectId: other,
+          clientRequestId: id,
+          subject: 'A question for support',
+          message: 'Hello',
+        },
+      ],
+      ['POST', `/m/v1/tickets/${id}/status`, { projectId: other, status: 'resolved' }],
+    ];
+  };
+  const asked = new Set<string>();
+
+  it('answers 404 on every route, and never 200', async () => {
+    const wrong: string[] = [];
+    for (const [method, url, body] of table()) {
+      const path = url.split('?')[0] ?? '';
+      for (const key of routeSpecs.keys()) {
+        const [m, pattern] = key.split(' ') as [string, string];
+        if (m === method && new RegExp(`^${pattern.replace(/:[A-Za-z]+/g, '[^/]+')}$`).test(path))
+          asked.add(key);
+      }
+      const res = await app.inject({
+        method,
+        url,
+        payload: body as object | Buffer | undefined,
+        headers: {
+          ...bearer(client),
+          ...(Buffer.isBuffer(body) ? { 'content-type': 'application/octet-stream' } : {}),
+        },
+        remoteAddress: freshIp(),
+      });
+      if (res.statusCode !== 404)
+        wrong.push(`${method} ${url.replace(other, 'OTHER')} -> ${res.statusCode}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('has a case for every route that names a client project, so a new route cannot be missed', () => {
+    const missing = [...routeSpecs.keys()].filter((key) => {
+      const spec = routeSpecs.get(key);
+      return spec?.channel === 'mobile' && !asked.has(key) && !NO_PROJECT_ROUTES.has(key);
+    });
+    expect(
+      missing,
+      'add it to the table, or to NO_PROJECT_ROUTES if it names no client project',
+    ).toEqual([]);
   });
 });
 
