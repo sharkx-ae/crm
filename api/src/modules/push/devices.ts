@@ -3,7 +3,7 @@ import type { PushPrefs, RegisterDeviceRequest } from '../../contracts/push.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
-import { sessions } from '../auth/schema.ts';
+import { sessions, users } from '../auth/schema.ts';
 import { deviceTokens, pushPrefs } from './schema.ts';
 
 /**
@@ -24,7 +24,14 @@ export async function registerDevice(
 ): Promise<void> {
   const { sessionId } = session;
   await withSystem(null, async (tx) => {
-    // The session is held first, before any phone: a sign-out in the same moment either waits and then takes this phone
+    // The person first, as deleting a person does (person, then their sessions and phones): the new phone's link to the
+    // person needs this row anyway, and asking for it with the session already held was a deadlock.
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, session.userId))
+      .for('key share');
+    // Then the session, before any phone: a sign-out in the same moment either waits and then takes this phone
     // with it, or was first, and then this is the 401 any call after a sign-out gets. The same order as a sign-out
     // (session, then its phones), so the two cannot block each other.
     const [held] = await tx

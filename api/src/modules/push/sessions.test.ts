@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { rawClient, seedWorld, type World } from '../../../tests/helpers/db.ts';
+import { seedUser } from '../../../tests/helpers/http.ts';
 import { getPool } from '../../db/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { createSession, revokeAllSessions, revokeSession } from '../auth/sessions.ts';
@@ -138,6 +139,28 @@ describe('a sign-out in the same moment as the registration', () => {
         input(tok()),
       ).catch((e: unknown) => e);
       await new Promise((r) => setTimeout(r, 100));
+      await out.query('commit');
+      expect(await registering).toMatchObject({ code: 'UNAUTHENTICATED' });
+    } finally {
+      await out.end();
+    }
+    expect(await rows()).toEqual([]);
+  });
+
+  it('deleting the person and a registration do not block each other: the deletion wins, the phone gets a 401', async () => {
+    const { id } = await seedUser({ role: 'manager' });
+    const session = await signIn(id);
+    const out = rawClient();
+    await out.connect();
+    try {
+      // As `deleteManager` does it: the person is held first, then deleted with their sessions.
+      await out.query('begin');
+      await out.query('select id from users where id = $1 for update', [id]);
+      const registering = registerDevice({ userId: id, sessionId: session.id }, input(tok())).catch(
+        (e: unknown) => e,
+      );
+      await new Promise((r) => setTimeout(r, 100));
+      await out.query('delete from users where id = $1', [id]);
       await out.query('commit');
       expect(await registering).toMatchObject({ code: 'UNAUTHENTICATED' });
     } finally {
