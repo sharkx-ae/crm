@@ -32,6 +32,7 @@ import { t } from '../../lib/i18n/index.ts';
 import { anchorRow } from '../../lib/layout/dialog.ts';
 import { cardColumns, chunk, isWide } from '../../lib/layout/size-class.ts';
 import { useSizeClass } from '../../lib/layout/use-size-class.ts';
+import { boxAfterQuery, needsQuery, searchWords } from '../../lib/leads/search-box.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
@@ -102,10 +103,14 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
 
   // The search box types freely; the list follows 400 ms after the last key.
   useEffect(() => {
-    const id = setTimeout(() => search !== filters.q && set({ q: search.trim() }), 400);
+    const id = setTimeout(
+      () => needsQuery(search, filters.q) && set({ q: searchWords(search) }),
+      400,
+    );
     return () => clearTimeout(id);
   }, [search, filters.q, set]);
-  useEffect(() => setSearch(filters.q), [filters.q]);
+  // Follow the list only when its query changed from outside (Clear, a tap from Overview); never rewrite what is typed.
+  useEffect(() => setSearch((typed) => boxAfterQuery(typed, filters.q)), [filters.q]);
 
   const range = useMemo(
     () => receivedRange(filters.received, timeZone),
