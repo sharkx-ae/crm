@@ -1,0 +1,13 @@
+{
+  "title": "Settings",
+  "row": {
+    "clientUsers": "Client users",
+    "qualification": "Lead qualification",
+    "conversion": "Conversion feedback",
+    "clientType": "Client type",
+    "hours": "Business hours",
+    "stages": "Pipeline stages"
+  },
+  "clientType": { "title": "Client type" },
+  "hours": { "title": "Business hours" }
+}

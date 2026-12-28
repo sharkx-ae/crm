@@ -67,6 +67,13 @@ import {
   waSendResponse,
 } from '../../contracts/whatsapp.ts';
 import type { ApiClient } from './client.ts';
+import { conversionEndpoints } from './conversion-endpoints.ts';
+import { projectSettingsEndpoints } from './project-settings-endpoints.ts';
+import { queryString } from './query-string.ts';
+import { stagesAuditEndpoints } from './stages-audit-endpoints.ts';
+import { usersEndpoints } from './users-endpoints.ts';
+
+export { queryString };
 
 // Every call the app makes, typed with the shared contracts (the very schemas the api answers with). Paths are
 // relative to /m/v1. Nothing here caches: the lists live in memory in the screens (M0 decision 5).
@@ -81,14 +88,6 @@ export type LeadsQuery = {
   page?: number;
   limit?: number;
 };
-
-/** `?a=1&b=2` from the defined values only. */
-export function queryString(params: Record<string, string | number | undefined>): string {
-  const parts = Object.entries(params)
-    .filter(([, v]) => v !== undefined && v !== '')
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
-  return parts.length ? `?${parts.join('&')}` : '';
-}
 
 export type Endpoints = ReturnType<typeof createEndpoints>;
 
@@ -379,5 +378,11 @@ export function createEndpoints(client: ApiClient) {
         method: 'PATCH',
         body,
       }),
+
+    // Settings, Team and Audit log: each area keeps its calls in its own file.
+    ...usersEndpoints(client),
+    ...projectSettingsEndpoints(client),
+    ...conversionEndpoints(client),
+    ...stagesAuditEndpoints(client),
   };
 }

@@ -176,6 +176,45 @@ function RootStack() {
         options={{ ...pushedHeader, title: t('integrations.connections.title') }}
       />
       <Stack.Screen name="connections-filters" options={sheet} />
+      <Stack.Screen
+        name="settings/index"
+        options={{ ...pushedHeader, title: t('projectSettings.title') }}
+      />
+      <Stack.Screen
+        name="settings/client-users"
+        options={{ ...pushedHeader, title: t('users.title') }}
+      />
+      <Stack.Screen name="user-invite" options={{ ...pushedHeader, title: t('users.title') }} />
+      <Stack.Screen name="user-actions" options={compactSheet} />
+      <Stack.Screen name="user-confirm" options={sheet} />
+      <Stack.Screen name="team" options={{ ...pushedHeader, title: t('users.team.title') }} />
+      <Stack.Screen
+        name="settings/qualification"
+        options={{ ...pushedHeader, title: t('qualification.title') }}
+      />
+      <Stack.Screen
+        name="settings/client-type"
+        options={{ ...pushedHeader, title: t('projectSettings.clientType.title') }}
+      />
+      <Stack.Screen
+        name="settings/hours"
+        options={{ ...pushedHeader, title: t('projectSettings.hours.title') }}
+      />
+      <Stack.Screen name="hours-time" options={sheet} />
+      <Stack.Screen name="hours-zone" options={sheet} />
+      <Stack.Screen
+        name="settings/conversion"
+        options={{ ...pushedHeader, title: t('conversion.title') }}
+      />
+      <Stack.Screen
+        name="settings/stages"
+        options={{ ...pushedHeader, title: t('stages.title') }}
+      />
+      <Stack.Screen name="stage-edit" options={sheet} />
+      <Stack.Screen name="stage-actions" options={compactSheet} />
+      <Stack.Screen name="stage-delete" options={sheet} />
+      <Stack.Screen name="audit" options={{ ...pushedHeader, title: t('audit.title') }} />
+      <Stack.Screen name="audit-filters" options={sheet} />
       <Stack.Screen name="project-picker" options={sheet} />
       <Stack.Screen name="inbox-numbers" options={sheet} />
       <Stack.Screen

@@ -51,11 +51,30 @@ export const MENU: readonly MenuRow[] = [
   { key: 'tickets', group: 'agency', icon: 'help', path: '/support', roles: STAFF, action: 'ticket.read', perProject: false },
 ];
 
+/**
+ * Screens that no Menu row opens directly, or not yet: `RequireRoute` obeys these rules, and the Menu never shows them.
+ * The Settings screens are opened from the Settings list (lib/nav/settings-rows.ts), each with its own action, as the web's tabs.
+ */
+export type Guarded = Pick<MenuRow, 'path' | 'roles' | 'action' | 'perProject'>;
+const SUPER: readonly Role[] = ['super_admin'];
+// biome-ignore format: one row, one line
+export const GUARDED: readonly Guarded[] = [
+  { path: '/settings', roles: STAFF, action: 'project.update', perProject: true },
+  { path: '/settings/client-users', roles: STAFF, action: 'clientuser.manage', perProject: true },
+  { path: '/settings/qualification', roles: STAFF, action: 'qualification.manage', perProject: true },
+  { path: '/settings/conversion', roles: STAFF, action: 'conversion.manage', perProject: true },
+  { path: '/settings/client-type', roles: STAFF, action: 'project.update', perProject: true },
+  { path: '/settings/hours', roles: STAFF, action: 'project.update', perProject: true },
+  { path: '/settings/stages', roles: STAFF, action: 'pipeline.manage', perProject: true },
+  { path: '/team', roles: SUPER, action: 'user.manage', perProject: false },
+  { path: '/audit', roles: SUPER, action: 'audit.read', perProject: false },
+];
+
 const GROUPS: readonly MenuGroup[] = ['workspace', 'setup', 'agency', 'admin'];
 
 type Person = Pick<Session, 'role' | 'projectIds' | 'stage'>;
 
-const allowed = (me: Person, row: MenuRow, projectId: string | null) =>
+const allowed = (me: Person, row: Guarded, projectId: string | null) =>
   row.roles.includes(me.role) &&
   (row.perProject ? projectId !== null && can(me, row.action, projectId) : can(me, row.action));
 
@@ -79,7 +98,7 @@ export function mayOpen(
   me: Person,
   path: string,
   projectId: string | null,
-  menu: readonly MenuRow[] = MENU,
+  menu: readonly Guarded[] = [...MENU, ...GUARDED],
 ): boolean {
   return menu.some(
     (row) =>

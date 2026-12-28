@@ -85,9 +85,13 @@ import {
 } from '../whatsapp/index.ts';
 import { mobileAdminRoutes } from './admin-routes.ts';
 import { mobileContactRoutes } from './contacts-routes.ts';
-import { mobilePipelineRoutes } from './pipeline-routes.ts';
+import { mobileConversionRoutes } from './conversion-routes.ts';
 import { mobileLeadsExportRoutes } from './leads-export-routes.ts';
+import { mobilePipelineRoutes } from './pipeline-routes.ts';
+import { mobileProjectSettingsRoutes } from './project-settings-routes.ts';
 import { mobileReportRoutes } from './reports-routes.ts';
+import { mobileStagesAuditRoutes } from './stages-audit-routes.ts';
+import { mobileUsersRoutes } from './users-routes.ts';
 
 // M2 + M3 (docs/specs/M2-M3-mobile-api-signin-leads.md). The phone's route group: the same services, the same can()
 // rules, the same response schemas and the same audit rows as the web routes of the same name, reached without the
@@ -704,4 +708,8 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean; appUrl: stri
   await app.register(mobileContactRoutes); // M15
   await app.register(mobilePipelineRoutes); // M14
   await app.register(mobileAdminRoutes, { appUrl: opts.appUrl }); // M19
+  await app.register(mobileUsersRoutes, { appUrl: opts.appUrl }); // M17 S1, M19 S2
+  await app.register(mobileProjectSettingsRoutes); // M17 S2, S4
+  await app.register(mobileConversionRoutes); // M17 S3
+  await app.register(mobileStagesAuditRoutes); // M17 S5, M19 S3
 };

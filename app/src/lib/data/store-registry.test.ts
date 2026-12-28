@@ -1,13 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { faviconCache } from '../clients/favicon.ts';
+import { auditStore } from './audit-store.ts';
 import { contactStore } from './contact-store.ts';
+import { hoursStore } from './hours-store.ts';
 import { inboxStore } from './inbox-store.ts';
 import { integrationsStore } from './integrations-store.ts';
 import { leadStore } from './lead-store.ts';
 import { numberFilter } from './number-filter.ts';
 import { pipelineStore } from './pipeline-store.ts';
 import { reportsStore } from './reports-store.ts';
+import { stageStore } from './stage-store.ts';
 import {
   clearForProjectChange,
   clearForSignOut,
@@ -16,6 +19,7 @@ import {
 } from './store-registry.ts';
 import { taskStore } from './task-store.ts';
 import { ticketStore } from './ticket-store.ts';
+import { userStore } from './user-store.ts';
 
 // What is emptied through another store, so it is not on the list itself.
 const THROUGH_ANOTHER = new Map([
@@ -85,6 +89,10 @@ describe('what the two functions really empty (M23-46)', () => {
     contact: vi.spyOn(contactStore, 'clear'),
     reports: vi.spyOn(reportsStore, 'clear'),
     pipeline: vi.spyOn(pipelineStore, 'clear'),
+    user: vi.spyOn(userStore, 'clear'),
+    stage: vi.spyOn(stageStore, 'clear'),
+    hours: vi.spyOn(hoursStore, 'clear'),
+    audit: vi.spyOn(auditStore, 'clear'),
     integrationsProject: vi.spyOn(integrationsStore, 'forProjectChange'),
     integrationsAll: vi.spyOn(integrationsStore, 'clear'),
     favicon: vi.spyOn(faviconCache, 'clear'),
@@ -103,6 +111,10 @@ describe('what the two functions really empty (M23-46)', () => {
       'contact',
       'reports',
       'pipeline',
+      'user',
+      'stage',
+      'hours',
+      'audit',
       'integrationsProject',
     ] as const)
       expect(s[key], key).toHaveBeenCalledTimes(1);

@@ -24,6 +24,15 @@ import { setEmailTransport } from '../../lib/email/index.ts';
 import { defineRoute, routeSpecs } from '../../lib/http/route.ts';
 import { hit, rateKey, rules } from '../../lib/rate-limit/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
+import { conversionCases } from './conversion-cases.ts';
+import { projectSettingsCases } from './project-settings-cases.ts';
+import { setupCases } from './setup-cases.ts';
+import { stagesAuditCases } from './stages-audit-cases.ts';
+import { usersCases } from './users-cases.ts';
+
+// The lists below hold the routes up to M19 S1; a newer file of routes keeps its own cases beside it.
+const CASES = [usersCases, projectSettingsCases, conversionCases, stagesAuditCases, setupCases];
+const NARROWER_RESPONSE = new Set(CASES.flatMap((c) => c.narrowerResponse));
 
 // M2 + M3: the phone's /m/v1 group. Real Postgres and the real services; the app is the same one web talks to.
 const { now } = JSON.parse(readFileSync('tests/fixtures/seed/expected.json', 'utf8')) as {
@@ -573,6 +582,7 @@ describe('parity with the web routes (D10)', () => {
         'POST /m/v1/leads/:id/assign',
         'POST /m/v1/leads/:id/notes',
         'POST /m/v1/leads/:id/status',
+        ...CASES.flatMap((c) => c.routes),
       ].sort(),
     );
     for (const [label, spec] of routeSpecs) {
@@ -609,6 +619,7 @@ describe('parity with the web routes (D10)', () => {
       expect(spec.audit, label).toEqual(web.audit);
       for (const part of ['response', 'body', 'query', 'params'] as const) {
         if (part === 'body' && NARROWER_BODY.has(label)) continue; // checked by its own test below
+        if (part === 'response' && NARROWER_RESPONSE.has(label)) continue; // checked in its own file
         const m = (spec as unknown as Record<string, z.ZodType | undefined>)[part];
         const w = (web as unknown as Record<string, z.ZodType | undefined>)[part];
         expect(shape(m), `${label} ${part}`).toEqual(shape(w));
@@ -1265,6 +1276,7 @@ const NO_PROJECT_ROUTES = new Set([
   'POST /m/v1/devices/remove',
   'GET /m/v1/notification-prefs',
   'PUT /m/v1/notification-prefs',
+  ...CASES.flatMap((c) => c.noProject),
 ]);
 describe('M22-05: a client user of another client project is never given anything', () => {
   const id = '00000000-0000-4000-8000-000000000001';
@@ -1335,6 +1347,7 @@ describe('M22-05: a client user of another client project is never given anythin
         },
       ],
       ['POST', `/m/v1/tickets/${id}/status`, { projectId: other, status: 'resolved' }],
+      ...CASES.flatMap((c) => c.foreign(other)),
     ];
   };
   const asked = new Set<string>();
@@ -1381,7 +1394,9 @@ describe('coverage of the mobile routes', () => {
   it('every registered mobile route was requested', () => {
     const missing = [...routeSpecs.entries()]
       .filter(([key, spec]) => spec.channel === 'mobile' && !touched.has(key))
-      .map(([key]) => key);
+      .map(([key]) => key)
+      // Asked as all four people in the test beside their own file (its cases file lists them).
+      .filter((key) => !CASES.some((c) => c.routes.includes(key)));
     expect(missing, 'add a case for each new mobile route').toEqual([]);
   });
 });

@@ -19,3 +19,10 @@ export function createSignal() {
 
 /** A client project was created or edited (M19 S1). */
 export const clientsChanged = createSignal();
+
+/** A client user or a manager was invited, disabled, enabled or removed (M17 S1, M19 S2). */
+export const usersChanged = createSignal();
+/** The client type, hours or website of the open client project was saved (M17 S4). */
+export const projectSettingsChanged = createSignal();
+/** A pipeline stage was added, renamed, moved or deleted (M17 S5). */
+export const stagesChanged = createSignal();

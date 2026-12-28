@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { formSnippetResponse, saveOriginsRequest } from '../../contracts/forms.ts';
 import {
   connectionsQuery,
   connectionsResponse,
@@ -8,7 +9,6 @@ import {
   hubResponse,
   startConnectResponse,
 } from '../../contracts/hub.ts';
-import { formSnippetResponse, saveOriginsRequest } from '../../contracts/forms.ts';
 import { waNumberDeleteCounts, waNumbersResponse } from '../../contracts/whatsapp.ts';
 import type { ApiEnv } from '../../lib/env.ts';
 import { AppError } from '../../lib/errors/index.ts';
@@ -28,6 +28,7 @@ import {
   previewNumberDelete,
   waConfigOf,
 } from '../whatsapp/index.ts';
+import { mobileSetupRoutes } from './setup-routes.ts';
 
 // M16 S1: the phone twins of the web's integrations hub (F14b, L6, R4) and WhatsApp number routes (R7). The same
 // services, actions, schemas and audit declarations: nothing here decides anything. The connect and sign-in routes of
@@ -216,4 +217,5 @@ export const mobileIntegrationRoutes: FastifyPluginAsync<{ env: ApiEnv }> = asyn
         warn: (o, m) => req.log.warn(o, m),
       }),
   );
+  await app.register(mobileSetupRoutes, { env }); // M16 S3
 };
