@@ -10,6 +10,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { type ProjectDetail, projectCity } from '../contracts/projects.ts';
+import { isStale } from '../lib/api/error.ts';
 import { errorMessage } from '../lib/api/error-message.ts';
 import { conflictField, hasBasics } from '../lib/clients/form.ts';
 import { clientsChanged } from '../lib/data/signal.ts';
@@ -78,6 +79,7 @@ function EditForm({ project: saved }: { project: ProjectDetail }) {
       leave();
       router.back();
     } catch (e) {
+      if (isStale(e)) return; // the session changed meanwhile: nothing to tell the next person
       if (!stillOpen())
         return Alert.alert(
           t('clients.edit.title', { name: saved.name }),

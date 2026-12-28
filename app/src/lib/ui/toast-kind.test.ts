@@ -36,3 +36,15 @@ describe('what may be shown, and what a dropped answer says (M23-49)', () => {
     expect(readFileSync('src/components/ui/toast.tsx', 'utf8')).toContain('hasText(');
   });
 });
+
+describe('a save whose session changed before the answer (M23-50)', () => {
+  it.each(['client-new.tsx', 'client-edit.tsx', 'contact-delete.tsx'])(
+    '%s stops first of all: no message, no alert, no way back',
+    (file) => {
+      const src = readFileSync(`src/app/${file}`, 'utf8');
+      const catches = src.match(/catch\b[^{]*\{\s*[^\n]*/g) ?? [];
+      expect(catches).toHaveLength(1);
+      expect(catches[0]).toMatch(/\{\s*if \(isStale\(e\)\) return;/);
+    },
+  );
+});

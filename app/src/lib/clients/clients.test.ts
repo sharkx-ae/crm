@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type { CreateProjectRequest } from '../../contracts/projects.ts';
+import { createApiClient } from '../api/client.ts';
 import { ApiError } from '../api/error.ts';
 import { createClient, findCreated } from './create.ts';
 import { faviconCache, iconUri } from './favicon.ts';
@@ -64,6 +66,42 @@ describe('creating a client project', () => {
     expect(conflictField(refused)).toBe('email');
     expect(conflictField(new ApiError('CONFLICT', 409))).toBe('name');
     expect(conflictField(lost())).toBeNull();
+  });
+});
+
+describe('the session changed while a client project was being created (M23-50)', () => {
+  const stale = { kind: 'stale' };
+
+  it('an answer that did arrive is dropped, and the next person’s session is not used for a look', async () => {
+    let token = 'super-admin';
+    const client = createApiClient({
+      baseUrl: 'https://api.example.com',
+      getToken: () => token,
+      fetch: (async () => {
+        token = 'next-person'; // signed out and in again before the answer
+        return new Response(JSON.stringify({ projectId: 'n' }), {
+          status: 200,
+        });
+      }) as unknown as typeof fetch,
+    });
+    const clients = vi.fn(async () => ({ rows }));
+    const createProject = () =>
+      client.request(z.object({ projectId: z.string() }), '/projects', {
+        body,
+      });
+    await expect(createClient({ createProject, clients }, body)).rejects.toMatchObject(stale);
+    expect(clients).not.toHaveBeenCalled();
+  });
+
+  it('a look that is dropped claims nothing, not even "we do not know"', async () => {
+    const clients = async () => {
+      throw new ApiError('INTERNAL', 0, { kind: 'stale' });
+    };
+    await expect(findCreated({ clients }, body.name)).rejects.toMatchObject(stale);
+    const createProject = async () => {
+      throw lost();
+    };
+    await expect(createClient({ createProject, clients }, body)).rejects.toMatchObject(stale);
   });
 });
 

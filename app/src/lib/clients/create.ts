@@ -1,5 +1,5 @@
 import type { CreateProjectRequest, CreateProjectResponse } from '../../contracts/projects.ts';
-import { ApiError } from '../api/error.ts';
+import { ApiError, isStale } from '../api/error.ts';
 
 // Creating a client project has no request id, so a lost answer must not lead to a second try that repeats it (M19 S1):
 // the list is read again and the new name looked for before the person may press the button again.
@@ -24,12 +24,16 @@ export async function findCreated(api: Pick<Api, 'clients'>, name: string): Prom
     const { rows } = await api.clients(name.trim().slice(0, 100));
     const row = rows.find((r) => r.name.trim().toLowerCase() === wanted);
     return row ? { kind: 'created', id: row.id, firstUser: null } : { kind: 'notCreated' };
-  } catch {
+  } catch (e) {
+    if (isStale(e)) throw e;
     return { kind: 'unknown' };
   }
 }
 
-/** An answer of the api (a name in use, no permission) is thrown for the form to show. */
+/**
+ * An answer of the api (a name in use, no permission) is thrown for the form to show. An answer dropped because the session
+ * changed is thrown too, never looked up: that look would use the next person's session (M23-50).
+ */
 export async function createClient(api: Api, body: CreateProjectRequest): Promise<CreateResult> {
   try {
     const res = await api.createProject(body);
@@ -40,7 +44,7 @@ export async function createClient(api: Api, body: CreateProjectRequest): Promis
       firstUser: status === 'active' || status === 'invited' ? status : null,
     };
   } catch (e) {
-    if (answered(e)) throw e;
+    if (answered(e) || isStale(e)) throw e;
     return findCreated(api, body.name);
   }
 }
