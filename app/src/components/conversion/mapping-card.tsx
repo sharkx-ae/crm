@@ -1,0 +1,85 @@
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import type { LeadStatus } from '../../contracts/common.ts';
+import type { Draft } from '../../lib/conversion/mapping.ts';
+import { t } from '../../lib/i18n/index.ts';
+import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { StatusLabel } from '../leads/status-label.tsx';
+import { Card } from '../ui/card.tsx';
+import { TextField } from '../ui/text-field.tsx';
+
+// One lead status: the Send switch, the Meta event and the Google conversion action (M17 S3).
+export function MappingCard({
+  status,
+  draft,
+  problem,
+  disabled,
+  onChange,
+}: {
+  status: LeadStatus;
+  draft: Draft;
+  problem?: { meta?: true; google?: true } | undefined;
+  disabled: boolean;
+  onChange: (patch: Partial<Draft>) => void;
+}) {
+  const name = t(`conversion.status.${status}`);
+  return (
+    <Card style={styles.card}>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={t('conversion.mapping.sendLabel', { status: name })}
+        accessibilityState={{ checked: draft.enabled, disabled }}
+        disabled={disabled}
+        onPress={() => onChange({ enabled: !draft.enabled })}
+        style={styles.row}
+      >
+        <StatusLabel status={status} />
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Switch
+            value={draft.enabled}
+            disabled={disabled}
+            trackColor={{ false: colors.raised, true: colors.accent }}
+            thumbColor={colors.ink}
+          />
+        </View>
+      </Pressable>
+      <TextField
+        label={t('conversion.mapping.sendToMeta')}
+        accessibilityLabel={t('conversion.mapping.metaLabel', { status: name })}
+        value={draft.metaEvent}
+        placeholder={t('conversion.mapping.metaOff')}
+        maxLength={50}
+        autoCorrect={false}
+        editable={!disabled}
+        error={problem?.meta ? t('conversion.mapping.metaInvalid') : null}
+        onChangeText={(metaEvent) => onChange({ metaEvent })}
+      />
+      <TextField
+        label={t('conversion.mapping.google')}
+        accessibilityLabel={t('conversion.mapping.googleLabel', { status: name })}
+        value={draft.googleEvent}
+        placeholder={t('conversion.mapping.googleOff')}
+        maxLength={20}
+        keyboardType="number-pad"
+        editable={!disabled}
+        error={problem?.google ? t('conversion.mapping.googleInvalid') : null}
+        onChangeText={(googleEvent) => onChange({ googleEvent })}
+      />
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { gap: space[3] },
+  row: {
+    minHeight: MIN_TARGET,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[3],
+  },
+});
