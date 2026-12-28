@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { loadNotifications, pushPossible, reRegister } from '../../lib/push/device.ts';
+import { pushState } from '../../lib/push/push-state.ts';
 import { projectOfPush, routeForPush } from '../../lib/push/route-for-push.ts';
 import { createSettled } from '../../lib/push/when-settled.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
@@ -24,6 +25,11 @@ export function PushBridge() {
   useEffect(() => {
     if (signedIn) void reRegister(api).catch(() => undefined); // push is optional: never block the app
   }, [signedIn, api]);
+
+  // However the session ended, by sign-out or by itself (M23-09).
+  useEffect(() => {
+    if (!signedIn) pushState.set(null);
+  }, [signedIn]);
 
   useEffect(() => {
     if (!signedIn || !pushPossible()) return;

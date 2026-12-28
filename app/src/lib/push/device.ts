@@ -62,9 +62,10 @@ async function register(N: Notifications, api: Api): Promise<void> {
       importance: N.AndroidImportance.DEFAULT,
     });
   }
+  const mark = pushState.mark();
   const { data } = await N.getExpoPushTokenAsync({ projectId: projectId() });
   await api.registerDevice(data, Platform.OS === 'ios' ? 'ios' : 'android');
-  pushState.set(data);
+  pushState.setSince(mark, data);
 }
 
 /** The person turns notifications on: ask permission (once), then register this phone. */
