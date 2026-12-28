@@ -4,7 +4,7 @@ import type { MappingTarget } from '../../contracts/leads.ts';
 import { ApiError } from '../api/error.ts';
 import { saveErrorMessage } from '../api/error-message.ts';
 import { t } from '../i18n/index.ts';
-import { reasonText } from './cards.ts';
+import { canDisconnect, reasonText } from './cards.ts';
 
 // Choosing the account, the forms and the fields on the phone (M16 S3), with the web's rules
 // (web/src/components/integrations/lead-source-steps.tsx). Pure, so the tests run it without a screen.
@@ -43,16 +43,34 @@ export const stepLabel = (platform: SetupPlatform, step: SetupStep): string =>
 export const accountKind = (platform: TwoPart): Choice['kind'] =>
   platform === 'meta' ? 'page' : 'account';
 
+export type ChooseStage = 'account' | 'forms';
+
 /**
- * Which part of the choose step the api's answer is for. The api says it (`stage`); without it the stage is guessed as the
- * web does: it is the forms part once any form is listed.
+ * Which part of the choose step the api's answer is for. Only Meta's answer says it (`stage`). TikTok, LinkedIn and
+ * Snapchat answer with accounts or with forms, and an EMPTY answer means either "no account" or "this account has no form":
+ * `accountSaved` tells the two apart, as the web's `pageSaved` does.
  */
-export function stageOf(res: {
-  choices: readonly Choice[];
-  stage?: 'account' | 'forms' | undefined;
-}): 'account' | 'forms' {
+export function stageOf(
+  res: { choices: readonly Choice[]; stage?: ChooseStage | undefined },
+  accountSaved = false,
+): ChooseStage {
   if (res.stage) return res.stage;
-  return res.choices.some((c) => c.kind === 'form') ? 'forms' : 'account';
+  if (res.choices.some((c) => c.kind === 'form')) return 'forms';
+  return accountSaved && res.choices.length === 0 ? 'forms' : 'account';
+}
+
+/**
+ * After a save of the account that did not end well: is the account connected all the same (the answer was lost, or someone
+ * else connected it meanwhile)? Then sending it again is refused, because the api now reads the id as a form's. Returns the
+ * forms part to show, or null when the account is still to be chosen. The card is read only for an empty list.
+ */
+export async function connectedMeanwhile<
+  R extends { choices: readonly Choice[]; stage?: ChooseStage | undefined },
+>(o: { choices: () => Promise<R>; isConnected: () => Promise<boolean> }): Promise<R | null> {
+  const res = await o.choices();
+  if (stageOf(res) === 'forms') return res;
+  if (res.stage || res.choices.length > 0) return null;
+  return (await o.isConnected()) ? res : null;
 }
 
 export const formsIn = (choices: readonly Choice[]): Choice[] =>
@@ -92,16 +110,28 @@ export function searchForms(forms: readonly Choice[], query: string): Choice[] {
   return q === '' ? [...forms] : forms.filter((f) => f.label.toLowerCase().includes(q));
 }
 
+/**
+ * What one save sends: the ticked forms that are not connected yet. The connected ones stay whatever is sent, and they cannot
+ * be unticked, so counting them against the limit would block a Page with 50 connected forms for good.
+ */
+export const newlyPicked = (choices: readonly Choice[], picked: readonly string[]): string[] => {
+  const saved = new Set(savedForms(choices));
+  return picked.filter((id) => !saved.has(id));
+};
+
 /** More forms ticked than the api takes in one save: Save is off, and the screen says why (M23-31). */
 export const overLimit = (picked: readonly string[]): boolean => picked.length > MAX_PICKED;
 
-/** Save needs at least one choice, and the api takes at most {@link MAX_PICKED}. */
-export const canSave = (picked: readonly string[]): boolean =>
-  picked.length > 0 && picked.length <= MAX_PICKED;
+/** Save needs at least one choice, and the api takes at most {@link MAX_PICKED} new ones. */
+export const canSave = (picked: readonly string[], fresh = picked): boolean =>
+  picked.length > 0 && !overLimit(fresh);
 
-/** A Google Ads customer id is 10 digits, written with or without dashes (123-456-7890). */
-export const validCustomer = (value: string): boolean =>
-  /^\d{10}$/.test(value.replace(/[\s-]/g, ''));
+/**
+ * A Google Ads customer id is 10 digits, written with or without dashes or spaces (123-456-7890). The digits alone are sent:
+ * the api takes dashes out but not spaces.
+ */
+export const customerDigits = (value: string): string => value.replace(/[\s-]/g, '');
+export const validCustomer = (value: string): boolean => /^\d{10}$/.test(customerDigits(value));
 
 /** The words of the choose step, by platform: the web's keys (`source.*` for Meta, `source.<platform>.*` for the others). */
 export function wordsOf(platform: TwoPart) {
@@ -225,11 +255,15 @@ export function mappingChanged(stored: Readonly<Mapping>, draft: Readonly<Mappin
 
 /**
  * What a connector's screen offers for a connection that is signed in: the setup steps that need no new sign-in. Nothing
- * for one that is not connected or whose sign-in is broken (signing in from the phone is M16 S2). `forms` is how many forms
- * are connected, or null when that could not be read; Google has none until its first lead, so there the customer ID tells.
+ * for one whose sign-in is broken or missing (signing in from the phone is M16 S2). `forms` is how many forms are connected,
+ * or null when that could not be read; Google has none until its first lead, so there the customer ID tells.
+ * Meta, TikTok, LinkedIn and Snapchat stay `not_connected` until the account is chosen: `accountsWaiting` says that the
+ * api holds a sign-in with accounts to choose from (the web's card says "Setup not finished" then too).
  */
 export type SetupEntry = {
   platform: SetupPlatform;
+  /** Where the choose screen starts: the account is still to be chosen, or it is saved and its forms are next. */
+  step: ChooseStage;
   /** 'continue' = the account or the forms are still to be chosen ("Setup not finished"). */
   kind: 'change' | 'continue';
   /** Google with a customer ID: the link and key can be opened by themselves. */
@@ -238,15 +272,25 @@ export type SetupEntry = {
 
 type EntryCard = Pick<HubCard, 'platform' | 'status' | 'connectEnabled' | 'accountLabel'>;
 
-export function setupEntry(card: EntryCard, forms: number | null): SetupEntry | null {
+export function setupEntry(
+  card: EntryCard,
+  forms: number | null,
+  accountsWaiting = false,
+): SetupEntry | null {
   const { platform, status } = card;
   if (!isSetupPlatform(platform) || !card.connectEnabled) return null;
+  if (needsAccountCheck(card)) {
+    return accountsWaiting
+      ? { platform, step: 'account', kind: 'continue', linkAndKey: false }
+      : null;
+  }
   if (status !== 'connected' && status !== 'needs_attention') return null;
   // Google's account line is "email · customer ID" once the ID is saved (googleSaveAccount).
   const unfinished =
     platform === 'google' ? !/ · \d{10}$/.test(card.accountLabel ?? '') : forms === 0;
   return {
     platform,
+    step: platform === 'google' ? 'account' : 'forms',
     kind: unfinished ? 'continue' : 'change',
     linkAndKey: platform === 'google' && !unfinished,
   };
@@ -255,6 +299,21 @@ export function setupEntry(card: EntryCard, forms: number | null): SetupEntry | 
 /** The connected forms decide between Continue and Change for these; Google's own account line does. */
 export const needsFormCount = (card: EntryCard): boolean =>
   card.platform !== 'google' && setupEntry(card, null) !== null;
+
+/** Not connected, but perhaps signed in on the web with the account still to choose: only the api's list can tell. */
+export const needsAccountCheck = (
+  card: Pick<HubCard, 'platform' | 'status' | 'connectEnabled'>,
+): boolean =>
+  isSetupPlatform(card.platform) &&
+  card.platform !== 'google' && // Google is connected from its sign-in on
+  card.connectEnabled &&
+  card.status === 'not_connected';
+
+/** Disconnect is offered for a connection, and, as on the web, for one whose setup was left before the account. */
+export const offersDisconnect = (
+  card: Pick<HubCard, 'platform' | 'status'>,
+  entry: SetupEntry | null,
+): boolean => canDisconnect(card) || entry !== null;
 
 // --- the choose step's state -----------------------------------------------------------------------------------------
 
@@ -278,6 +337,17 @@ export const answerLost = (error: unknown): boolean =>
 /** The connection or the form is not there any more. */
 export const isGone = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 404;
+
+/**
+ * Reasons whose answer is a fresh sign-in, not a retry: the web's list, and `code_expired`, which TikTok, LinkedIn and
+ * Snapchat answer when the stored sign-in is refused ("Try again" alone would never help there).
+ */
+const SIGN_IN_REASONS = new Set(['signin_expired', 'page_access_lost', 'code_expired']);
+
+export const needsSignIn = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  typeof error.details?.reason === 'string' &&
+  SIGN_IN_REASONS.has(error.details.reason);
 
 /** The platform's reason in plain words (`details.reason`), when the catalog has words for it. */
 export function reasonOf(error: unknown): string | null {

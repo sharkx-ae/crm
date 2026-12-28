@@ -177,6 +177,35 @@ describe('reading the choices, the forms and the Google link and key', () => {
   });
 });
 
+describe('a sign-in left on the web before the account was chosen', () => {
+  // The card says "not connected" until then; only the list of accounts tells the phone that there is something to finish.
+  it('the phone reads the accounts that wait, for this client project only', async () => {
+    const { a } = world;
+    await withSystem(a.projectId, async (tx) => {
+      const { id } = await ensureIntegration(tx, a.projectId, 'meta', 'fixture');
+      await putToken(tx, parseKeyring(TEST_ENC_KEY), {
+        projectId: a.projectId,
+        integrationId: id,
+        accountRef: '900001',
+        value: JSON.stringify({ t: 'fixture-page-token', n: 'Example Page' }),
+        expiresAt: null,
+      });
+    });
+    const hub = await phone('client', 'GET', base(a.projectId));
+    expect(hub.json().cards.find((c: { platform: string }) => c.platform === 'meta').status).toBe(
+      'not_connected',
+    );
+    const res = await phone('client', 'GET', `${base(a.projectId)}/meta/choices`);
+    expect(res.json()).toEqual({
+      choices: [{ id: '900001', label: 'Example Page', kind: 'page' }],
+      stage: 'account',
+    });
+    expect(res.body).not.toContain('fixture-page-token');
+    const other = await phone('otherClient', 'GET', `${base(a.projectId)}/meta/choices`);
+    expect(other.statusCode).toBe(404);
+  });
+});
+
 describe('PUT /m/v1/projects/:projectId/integrations/:platform/choices', () => {
   const path = (projectId: string) => `${base(projectId)}/google/choices`;
 

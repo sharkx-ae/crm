@@ -22,14 +22,18 @@ import { t } from '../lib/i18n/index.ts';
 import {
   accountsIn,
   answerLost,
+  type ChooseStage,
   canSave,
   choiceDirty,
+  connectedMeanwhile,
+  customerDigits,
   formsIn,
   formsSavedText,
   isGone,
   MAX_PICKED,
   markSaved,
   needsSearch,
+  newlyPicked,
   overLimit,
   problemDetail,
   type SetupPlatform,
@@ -55,9 +59,15 @@ import { colors, MIN_TARGET, radius, space } from '../theme/theme.ts';
 // for Google the customer ID. Same rules as the web's wizard. A connection started on the web opens here at the step it
 // reached; nothing is saved until the person presses the button.
 export default function SetupChooseRoute() {
-  const { platform: raw, projectId: wanted } = useLocalSearchParams<{
+  const {
+    platform: raw,
+    projectId: wanted,
+    step,
+  } = useLocalSearchParams<{
     platform: string;
     projectId?: string;
+    /** 'forms' when the account is saved already (the connector screen knows it). */
+    step?: string;
   }>();
   const platform = setupPlatformOf(String(raw ?? ''));
   return (
@@ -68,7 +78,11 @@ export default function SetupChooseRoute() {
             platform === 'google' ? (
               <Customer projectId={projectId} />
             ) : (
-              <AccountThenForms projectId={projectId} platform={platform} />
+              <AccountThenForms
+                projectId={projectId}
+                platform={platform}
+                accountSaved={step === 'forms'}
+              />
             )
           }
         </SetupGate>
@@ -114,9 +128,17 @@ function Pick({
   );
 }
 
-type SaveProblem = { title: string; error: unknown; lost: boolean };
+type SaveProblem = { title: string; error: unknown };
 
-function AccountThenForms({ projectId, platform }: { projectId: string; platform: TwoPart }) {
+function AccountThenForms({
+  projectId,
+  platform,
+  accountSaved,
+}: {
+  projectId: string;
+  platform: TwoPart;
+  accountSaved: boolean;
+}) {
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
@@ -124,7 +146,7 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
   const stillOpen = useStillOpen();
   const w = wordsOf(platform);
   const [choices, setChoices] = useState<Choice[] | null>(null);
-  const [stage, setStage] = useState<'account' | 'forms'>('account');
+  const [stage, setStage] = useState<ChooseStage>(accountSaved ? 'forms' : 'account');
   const [picked, setPicked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
@@ -140,9 +162,9 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
   useLeaveGuard(choices !== null && choiceDirty(choices, picked));
 
   const show = useCallback(
-    (res: { choices: Choice[]; stage?: 'account' | 'forms' | undefined }) => {
+    (res: { choices: Choice[]; stage?: ChooseStage | undefined }, afterAccount: boolean) => {
       setChoices(res.choices);
-      setStage(stageOf(res));
+      setStage(stageOf(res, afterAccount));
       setPicked(savedForms(res.choices));
     },
     [],
@@ -156,9 +178,11 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
       setLoadProblem(null);
       setSaveProblem(null);
       setChoices(null);
+      setPicked([]); // what was picked is saved or is about the old list: it does not hold the person back
+      if (afterAccount) setStage('forms');
       try {
         const res = await api.integrationChoices(projectId, platform);
-        if (mine === latest.current) show(res);
+        if (mine === latest.current) show(res, afterAccount);
       } catch (error) {
         if (mine !== latest.current || isStale(error)) return;
         setChoices([]);
@@ -172,8 +196,8 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
     [api, projectId, platform, show, w.loadForms, w.loadFirst],
   );
   useEffect(() => {
-    void load(false);
-  }, [load]);
+    void load(accountSaved);
+  }, [load, accountSaved]);
 
   const single = stage === 'account';
   const accounts = choices ? accountsIn(choices, platform) : [];
@@ -184,10 +208,12 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
   const toFields = () =>
     router.push({ pathname: '/setup-fields', params: { platform, projectId } });
 
+  const fresh = newlyPicked(choices ?? [], picked);
   const save = async () => {
-    if (saving.current || offline || !canSave(picked)) return;
+    if (saving.current || offline || !canSave(picked, fresh)) return;
+    if (fresh.length === 0) return toFields(); // every ticked form is connected already: there is nothing to save
     saving.current = true;
-    const sent = [...picked];
+    const sent = [...fresh];
     setBusy(true);
     setSaveProblem(null);
     try {
@@ -203,9 +229,10 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
       }
     } catch (error) {
       if (isStale(error)) return; // the session changed meanwhile: nothing to tell
+      if (answerLost(error)) integrationsStore.bump(); // it may have been saved: the card asks
       const title = single ? w.saveFirst : w.saveForms;
       if (stillOpen() && !isGone(error)) {
-        setSaveProblem({ title, error, lost: answerLost(error) });
+        setSaveProblem({ title, error });
         return;
       }
       toast(`${title} ${problemDetail(error)}`, 'error');
@@ -218,24 +245,35 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
     }
   };
 
-  // The answer to "connect this account" was lost: it may be connected already, and then sending it again is refused.
-  // So look first.
-  const retrySave = async () => {
-    if (!single || !saveProblem?.lost) return save();
+  // After "connect this account" went wrong it may be connected all the same, and then sending it again is refused. So look
+  // first, whichever button is pressed.
+  const submit = async () => {
+    if (!single || !saveProblem) return save();
+    if (saving.current || offline) return;
+    saving.current = true;
+    setBusy(true);
+    let again = false;
     try {
-      const res = await api.integrationChoices(projectId, platform);
+      const res = await connectedMeanwhile({
+        choices: () => api.integrationChoices(projectId, platform),
+        isConnected: async () =>
+          (await api.integrations(projectId)).cards.some(
+            (c) => c.platform === platform && c.status !== 'not_connected',
+          ),
+      });
       if (!stillOpen()) return;
-      if (stageOf(res) === 'forms') {
+      if (res) {
         setSaveProblem(null);
         integrationsStore.bump();
-        show(res);
-        return;
-      }
+        show(res, true);
+      } else again = true;
     } catch (error) {
       if (!isStale(error) && stillOpen()) setSaveProblem({ ...saveProblem, error });
-      return;
+    } finally {
+      saving.current = false;
+      if (stillOpen()) setBusy(false);
     }
-    await save();
+    if (again) await save();
   };
 
   const everyPicked = forms.length > 0 && forms.every((f) => picked.includes(f.id));
@@ -243,6 +281,9 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
     choices && shown.length + (single ? 0 : forms.length) > 0 ? (
       <>
         {offline ? <Notice icon="offline" text={t('common.offlineSave')} /> : null}
+        {picked.length === 0 ? (
+          <Text tone="muted">{single ? w.need : t('integrations.source.needForm')}</Text>
+        ) : null}
         <Button
           variant="primary"
           label={
@@ -252,11 +293,8 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
                 ? w.connect
                 : t('integrations.source.saveContinue')
           }
-          disabled={offline || busy || !canSave(picked)}
-          accessibilityHint={
-            picked.length === 0 ? (single ? w.need : t('integrations.source.needForm')) : undefined
-          }
-          onPress={() => void save()}
+          disabled={offline || busy || !canSave(picked, fresh)}
+          onPress={() => void submit()}
         />
         {single ? null : (
           <Button
@@ -282,7 +320,7 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
       {choices === null ? (
         <>
           <LoadingState rows={3} />
-          <Text tone="muted">{w.loading}</Text>
+          <Text tone="muted">{single ? w.loading : t('integrations.source.loadingForms')}</Text>
         </>
       ) : null}
       {loadProblem ? (
@@ -296,12 +334,12 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
         <SetupProblem
           title={saveProblem.title}
           error={saveProblem.error}
-          onRetry={() => void retrySave()}
+          onRetry={() => void submit()}
         />
       ) : null}
       {choices && !loadProblem ? (
         <>
-          {overLimit(picked) ? (
+          {overLimit(fresh) ? (
             <Notice icon="alert" text={t('integrations.source.tooMany', { max: MAX_PICKED })} />
           ) : null}
           <Text variant="section">{single ? w.heading : t('integrations.source.forms')}</Text>
@@ -313,7 +351,7 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
             <EmptyState
               icon="inbox"
               title={single ? w.none : w.noForms}
-              body={single ? w.noneHint : w.noFormsHint}
+              body={single ? `${w.noneHint} ${t('integrations.setup.signInOnWeb')}` : w.noFormsHint}
               actionLabel={t('integrations.source.checkAgain')}
               onAction={() => void load(!single)}
             />
@@ -398,7 +436,7 @@ function Customer({ projectId }: { projectId: string }) {
     setBusy(true);
     setProblem(null);
     try {
-      await api.saveIntegrationChoices(projectId, platform, [sent]);
+      await api.saveIntegrationChoices(projectId, platform, [customerDigits(sent)]);
       integrationsStore.bump();
       toast(t('integrations.source.google.customerSaved'));
       if (!stillOpen()) return;

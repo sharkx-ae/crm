@@ -20,7 +20,6 @@ import { useResource } from '../../lib/data/use-resource.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import {
-  canDisconnect,
   noteText,
   numberName,
   platformOf,
@@ -28,7 +27,15 @@ import {
   reconnectOnWeb,
 } from '../../lib/integrations/cards.ts';
 import { connectorView } from '../../lib/integrations/open-connection.ts';
-import { needsFormCount, type SetupEntry, setupEntry } from '../../lib/integrations/setup.ts';
+import {
+  accountsIn,
+  needsAccountCheck,
+  needsFormCount,
+  offersDisconnect,
+  type SetupEntry,
+  setupEntry,
+  type TwoPart,
+} from '../../lib/integrations/setup.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
@@ -68,7 +75,8 @@ function Detail({ platform, wanted }: { platform: HubCard['platform']; wanted?: 
   const project = useProject();
   const view = connectorView(project, wanted);
   if (view === 'show' && project.status === 'ready' && project.project) {
-    return <Loaded projectId={project.project.id} platform={platform} />;
+    const id = project.project.id;
+    return <Loaded key={id} projectId={id} platform={platform} />;
   }
   // Another client project is open than the one this was opened for: say so, and the way back.
   if (view === 'wrongProject') return <WrongProject />;
@@ -124,19 +132,30 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
       ? api.connectedForms(projectId, platform).then((r) => ({ count: r.forms.length }))
       : Promise.resolve(null),
   );
+  // Signed in on the web, but the account not chosen yet: the api still says "not connected", and only its list of accounts
+  // tells. No sign-in, or one the platform no longer accepts: nothing to continue here, and the web is the way.
+  const unsure = card ? needsAccountCheck(card) : false;
+  const accounts = useResource(`${projectId}:${platform}:accounts:${unsure}`, () =>
+    unsure
+      ? api
+          .integrationChoices(projectId, platform)
+          .then((r) => ({ waiting: accountsIn(r.choices, platform as TwoPart).length > 0 }))
+      : Promise.resolve(null),
+  );
+  const checking = unsure && accounts.status === 'loading';
   // A count that could not be read still offers Change; while it is being read nothing is offered, so no button changes
   // its word under a finger.
   const known = counted && forms.status === 'ready' ? forms.data : null;
   const entry =
     card && (!counted || known || forms.status === 'error')
-      ? setupEntry(card, known?.count ?? null)
+      ? setupEntry(card, known?.count ?? null, accounts.data?.waiting)
       : null;
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([hub.refresh(), numbers.refresh(), forms.refresh()]);
+    await Promise.all([hub.refresh(), numbers.refresh(), forms.refresh(), accounts.refresh()]);
     setRefreshing(false);
-  }, [hub.refresh, numbers.refresh, forms.refresh]);
+  }, [hub.refresh, numbers.refresh, forms.refresh, accounts.refresh]);
   const seen = useRef(version);
   useEffect(() => {
     if (seen.current !== version) {
@@ -144,11 +163,15 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
       void hub.refresh();
       void numbers.refresh();
       void forms.refresh();
+      void accounts.refresh();
     }
-  }, [version, hub.refresh, numbers.refresh, forms.refresh]);
+  }, [version, hub.refresh, numbers.refresh, forms.refresh, accounts.refresh]);
 
   const openSetup = (screen: '/setup-choose' | '/setup-webhook') =>
-    router.push({ pathname: screen, params: { platform, projectId } });
+    router.push({
+      pathname: screen,
+      params: { platform, projectId, ...(entry ? { step: entry.step } : {}) },
+    });
   const disconnect = (numberId?: string) =>
     router.push({
       pathname: '/integration-disconnect',
@@ -226,13 +249,15 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
           ) : null}
           {card.status === 'not_connected' &&
           card.connectEnabled &&
+          !entry &&
+          !checking &&
           !['website', 'csv'].includes(card.platform) ? (
             <Text tone="muted">{t('integrations.hub.connectOnWeb')}</Text>
           ) : null}
           {reconnectOnWeb(card) ? (
             <Text tone="muted">{t('integrations.hub.reconnectOnWeb')}</Text>
           ) : null}
-          {canDisconnect(card) ? (
+          {offersDisconnect(card, entry) ? (
             <View style={styles.actions}>
               <Button
                 variant="danger"

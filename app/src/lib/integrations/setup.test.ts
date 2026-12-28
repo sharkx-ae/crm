@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Choice } from '../../contracts/functions.ts';
 import type { HubCard } from '../../contracts/hub.ts';
 import { ApiError } from '../api/error.ts';
@@ -9,14 +9,20 @@ import {
   answerLost,
   canSave,
   choiceDirty,
+  connectedMeanwhile,
+  customerDigits,
   formsIn,
   formsSavedText,
   isGone,
   MAX_PICKED,
   mappingChanged,
   markSaved,
+  needsAccountCheck,
   needsFormCount,
   needsSearch,
+  needsSignIn,
+  newlyPicked,
+  offersDisconnect,
   overLimit,
   problemDetail,
   readMapping,
@@ -64,6 +70,15 @@ describe('which part of the choose step it is', () => {
     expect(stageOf({ choices: [page('1')], stage: 'forms' })).toBe('forms');
   });
 
+  it('reads an empty list without a stage as "no form" once the account is saved (TikTok, LinkedIn, Snapchat)', () => {
+    expect(stageOf({ choices: [] })).toBe('account');
+    expect(stageOf({ choices: [] }, true)).toBe('forms');
+    // The account list came back after all: it is the account that is to be chosen.
+    const account: Choice = { id: 'a', label: 'Ad', kind: 'account' };
+    expect(stageOf({ choices: [account] }, true)).toBe('account');
+    expect(stageOf({ choices: [page('1')], stage: 'account' }, true)).toBe('account');
+  });
+
   it("splits the accounts from the forms, by the platform's own kind", () => {
     const list: Choice[] = [page('p'), { id: 'a', label: 'Ad', kind: 'account' }, form('f')];
     expect(accountsIn(list, 'meta').map((c) => c.id)).toEqual(['p']);
@@ -102,6 +117,19 @@ describe('choosing forms', () => {
     expect(canSave(Array.from({ length: 51 }, (_, i) => String(i)))).toBe(false);
   });
 
+  it('sends and counts only the forms that are not connected yet', () => {
+    const many = Array.from({ length: 60 }, (_, i) => form(String(i), String(i), i < 55));
+    const picked = [...savedForms(many), '57'];
+    expect(newlyPicked(many, picked)).toEqual(['57']);
+    // 56 ticked, 55 of them locked: this must not be "untick some to save".
+    expect(overLimit(newlyPicked(many, picked))).toBe(false);
+    expect(canSave(picked, newlyPicked(many, picked))).toBe(true);
+    expect(canSave([], [])).toBe(false);
+    const src = readFileSync('src/app/setup-choose.tsx', 'utf8');
+    expect(src).toContain('overLimit(fresh)');
+    expect(src).toContain('const sent = [...fresh]');
+  });
+
   it('says one form or many', () => {
     expect(formsSavedText(1)).toBe('1 form saved');
     expect(formsSavedText(3)).toBe('3 forms saved');
@@ -125,6 +153,11 @@ describe('the Google customer id', () => {
     expect(validCustomer('12345678901')).toBe(false);
     expect(validCustomer('abcdefghij')).toBe(false);
     expect(validCustomer('')).toBe(false);
+  });
+
+  it('is sent as digits only: the api refuses the spaces that the field accepts', () => {
+    expect(customerDigits(' 123 456-7890 ')).toBe('1234567890');
+    expect(readFileSync('src/app/setup-choose.tsx', 'utf8')).toContain('[customerDigits(sent)]');
   });
 });
 
@@ -173,12 +206,37 @@ const card = (over: Partial<HubCard> = {}): HubCard => ({
 
 describe('the way in for a connection signed in on the web', () => {
   it('offers Change with forms connected, Continue with none', () => {
-    expect(setupEntry(card(), 2)).toEqual({ platform: 'meta', kind: 'change', linkAndKey: false });
+    expect(setupEntry(card(), 2)).toEqual({
+      platform: 'meta',
+      step: 'forms',
+      kind: 'change',
+      linkAndKey: false,
+    });
     expect(setupEntry(card(), 0)?.kind).toBe('continue');
     expect(setupEntry(card(), null)?.kind).toBe('change');
     expect(setupEntry(card({ status: 'needs_attention', platform: 'snapchat' }), 1)?.kind).toBe(
       'change',
     );
+  });
+
+  it('offers Continue at the account for a sign-in that was left before the account was chosen', () => {
+    for (const platform of ['meta', 'tiktok', 'linkedin', 'snapchat'] as const) {
+      const left = card({ platform, status: 'not_connected', accountLabel: null });
+      expect(needsAccountCheck(left), platform).toBe(true);
+      const entry = setupEntry(left, null, true);
+      expect(entry, platform).toMatchObject({ kind: 'continue', step: 'account' });
+      expect(offersDisconnect(left, entry), platform).toBe(true); // as on the web
+      expect(setupEntry(left, null, false), platform).toBeNull();
+      expect(offersDisconnect(left, null), platform).toBe(false);
+    }
+  });
+
+  it('asks for the accounts only where a sign-in can be waiting', () => {
+    expect(needsAccountCheck(card())).toBe(false);
+    expect(needsAccountCheck(card({ status: 'broken' }))).toBe(false);
+    for (const platform of ['google', 'whatsapp', 'website', 'csv'] as const)
+      expect(needsAccountCheck(card({ platform, status: 'not_connected' })), platform).toBe(false);
+    expect(needsAccountCheck(card({ status: 'not_connected', connectEnabled: false }))).toBe(false);
   });
 
   it('offers nothing for one that is not connected, broken, switched off or has no sign-in', () => {
@@ -218,6 +276,31 @@ describe('leaving and losing answers', () => {
     expect(choiceDirty([page('p')], [])).toBe(false);
     expect(choiceDirty([page('p')], ['p'])).toBe(true);
     expect(choiceDirty(markSaved(list, ['b']), ['a', 'b'])).toBe(false);
+  });
+
+  it('finds the account connected after a failed save, and does not send it again', async () => {
+    const isConnected = vi.fn(async () => true);
+    const look = (res: { choices: Choice[]; stage?: 'account' | 'forms' }) =>
+      connectedMeanwhile({ choices: async () => res, isConnected });
+    // Meta says it; forms in the list say it too.
+    expect(await look({ choices: [page('1')], stage: 'forms' })).not.toBeNull();
+    expect(await look({ choices: [form('f')] })).not.toBeNull();
+    expect(await look({ choices: [page('1')], stage: 'account' })).toBeNull();
+    expect(await look({ choices: [{ id: 'a', label: 'Ad', kind: 'account' }] })).toBeNull();
+    expect(isConnected).not.toHaveBeenCalled();
+    // TikTok's empty list: the card tells.
+    expect(await look({ choices: [] })).toEqual({ choices: [] });
+    isConnected.mockResolvedValue(false);
+    expect(await look({ choices: [] })).toBeNull();
+  });
+
+  it('points to the web for a sign-in that the platform refuses', () => {
+    const because = (reason: string) =>
+      new ApiError('INTEGRATION_ERROR', 502, { details: { reason } });
+    for (const r of ['signin_expired', 'page_access_lost', 'code_expired'])
+      expect(needsSignIn(because(r)), r).toBe(true);
+    expect(needsSignIn(because('graph_unavailable'))).toBe(false);
+    expect(needsSignIn(new Error('x'))).toBe(false);
   });
 
   it('knows a lost answer and a thing that is gone from a refusal', () => {
@@ -263,5 +346,15 @@ describe('the setup screens', () => {
 
   it('keeps the Google key in the screen only: no store and no parameter', () => {
     expect(screen('setup-webhook')).not.toMatch(/Store\b|params: \{[^}]*key/);
+  });
+
+  it('looks first, whichever button sends the account again', () => {
+    expect(screen('setup-choose').match(/void submit\(\)/g)).toHaveLength(2);
+  });
+
+  it('starts at the part the connector screen knows, and a new client project starts it anew', () => {
+    const connector = screen('integrations/[platform]');
+    expect(connector).toContain('step: entry.step');
+    expect(connector).toContain('<Loaded key={id}');
   });
 });
