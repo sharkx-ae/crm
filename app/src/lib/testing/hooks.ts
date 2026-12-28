@@ -1,7 +1,7 @@
 // A small stand-in for React's hooks, for tests only: the app has no component renderer, and a rule that lives in a hook
 // must still be able to fail a test. Use it with
 //   vi.mock('react', async (load) => (await import('../testing/hooks.ts')).fakeReact(await load()));
-// and run the hook with `mount`. It renders again at every changed state and runs effects after each render.
+// and run the hook with `mount`. It renders again after a changed state and runs effects after each render.
 
 type Slot = { value?: unknown; deps?: readonly unknown[] | undefined; cleanup?: unknown };
 type Mounted = { slots: Slot[]; at: number; effects: (() => void)[]; again: () => void };
@@ -76,53 +76,150 @@ export const fakeReact = (real: object) => ({
   useSyncExternalStore,
 });
 
-/** Runs `render` as a component does. `now()` is what the latest render returned. */
-export function mount<T>(render: () => T) {
-  let result: T;
-  let rendering = false;
+export type El = { type: unknown; key?: unknown; props: Record<string, unknown> };
+type Part = Mounted & { type: unknown; seen: boolean };
+type Component = (props: unknown) => unknown;
+
+const isEl = (node: unknown): node is El =>
+  typeof node === 'object' && node !== null && 'type' in node && 'props' in node;
+/** The function behind a component, also one wrapped in memo or forwardRef. */
+const componentOf = (type: unknown): Component | null => {
+  if (typeof type === 'function') return type as Component;
+  if (typeof type !== 'object' || type === null) return null;
+  if ('render' in type)
+    return (props) => (type.render as (p: unknown, r: null) => unknown)(props, null);
+  return 'type' in type ? componentOf(type.type) : null;
+};
+
+/**
+ * Draws what `make` returns, with every component in it, and draws again at each changed state. A component keeps its
+ * state as long as it stays in the same place with the same key, as in React.
+ */
+export function draw(make: () => unknown) {
+  const parts = new Map<string, Part>();
+  let els: El[] = [];
+  let words: string[] = [];
+  let effects: (() => void)[] = [];
+  let drawing = false;
   let due = false;
   let gone = false;
-  const me: Mounted = { slots: [], at: 0, effects: [], again: () => draw() };
-  const draw = () => {
-    if (gone) return;
-    due = true;
-    if (rendering) return;
-    rendering = true;
-    for (let i = 0; due; i++) {
-      if (i > 50) throw new Error('renders for ever');
-      due = false;
-      const before = current;
-      current = me;
-      me.at = 0;
-      try {
-        result = render();
-      } finally {
-        current = before;
-      }
-      for (const effect of me.effects.splice(0)) effect();
-    }
-    rendering = false;
+
+  const end = (part: Part) => {
+    for (const s of part.slots) if (typeof s.cleanup === 'function') s.cleanup();
   };
-  draw();
+  const walk = (node: unknown, at: string): void => {
+    if (typeof node === 'string' || typeof node === 'number') {
+      words.push(String(node));
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach((n, i) => {
+        walk(n, `${at}/${isEl(n) && n.key != null ? `k${n.key}` : i}`);
+      });
+      return;
+    }
+    if (!isEl(node)) return;
+    els.push(node);
+    const type = node.type as { _currentValue?: unknown };
+    if (typeof type === 'object' && type !== null && '_currentValue' in type) {
+      const before = type._currentValue;
+      type._currentValue = node.props.value;
+      walk(node.props.children, `${at}/c`);
+      type._currentValue = before;
+      return;
+    }
+    const component = componentOf(type);
+    if (!component) {
+      walk(node.props.children, `${at}/c${node.key ?? ''}`);
+      return;
+    }
+    const id = `${at}<${node.key ?? ''}>`;
+    let part = parts.get(id);
+    if (part && part.type !== type) {
+      end(part);
+      part = undefined;
+    }
+    part ??= { slots: [], at: 0, effects: [], again, type, seen: true };
+    parts.set(id, part);
+    part.seen = true;
+    const before = current;
+    current = part;
+    part.at = 0;
+    let result: unknown;
+    try {
+      result = component(node.props);
+    } finally {
+      current = before;
+    }
+    walk(result, id);
+    effects.push(...part.effects.splice(0)); // the inner ones first
+  };
+  // As in React, changes made in one go are drawn together a moment later; whoever looks at the screen sees them drawn.
+  function again() {
+    due = true;
+    queueMicrotask(flush);
+  }
+  function flush() {
+    if (gone || drawing || !due) return;
+    drawing = true;
+    try {
+      for (let i = 0; due; i++) {
+        if (i > 50) throw new Error('renders for ever');
+        due = false;
+        els = [];
+        words = [];
+        effects = [];
+        for (const part of parts.values()) part.seen = false;
+        walk(make(), '');
+        for (const [id, part] of parts) {
+          if (part.seen) continue;
+          parts.delete(id);
+          end(part);
+        }
+        for (const effect of effects) effect();
+      }
+    } finally {
+      drawing = false;
+    }
+  }
+  const render = () => {
+    due = true;
+    flush();
+  };
+  render();
   return {
-    now: () => result,
-    render: draw,
+    /** Every element on screen, outer before inner. */
+    all: () => {
+      flush();
+      return els;
+    },
+    /** Every text on screen, in order. */
+    words: () => {
+      flush();
+      return words;
+    },
+    render,
     unmount: () => {
       gone = true;
-      for (const s of me.slots) if (typeof s.cleanup === 'function') s.cleanup();
+      for (const part of parts.values()) end(part);
     },
   };
 }
 
-export type El = { type: unknown; props: Record<string, unknown> };
-/** Every element of what a component returned, in order, with the components in it opened too. */
-export const elements = (node: unknown): El[] => {
-  if (Array.isArray(node)) return node.flatMap(elements);
-  if (!node || typeof node !== 'object' || !('props' in node)) return [];
-  const el = node as El;
-  const inner =
-    typeof el.type === 'function'
-      ? mount(() => (el.type as (p: unknown) => unknown)(el.props)).now()
-      : null;
-  return [el, ...elements(inner), ...elements(el.props.children)];
-};
+/** Runs one hook, or one component without what is in it. `now()` is what the latest render returned. */
+export function mount<T>(render: () => T) {
+  let result: T;
+  const host = () => {
+    result = render();
+    return null;
+  };
+  const tree = draw(() => ({ type: host, props: {} }));
+  const now = (): T => {
+    tree.all();
+    return result;
+  };
+  return { now, render: tree.render, unmount: tree.unmount };
+}
+
+/** Every element of what a component returned, with the components in it opened too. */
+export const elements = (node: unknown): El[] => draw(() => node).all();

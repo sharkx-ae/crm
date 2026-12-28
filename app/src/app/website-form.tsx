@@ -12,7 +12,6 @@ import { Icon } from '../components/ui/icon.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { saveErrorMessage } from '../lib/api/error-message.ts';
 import { integrationsStore, useIntegrations } from '../lib/data/integrations-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { getEnv } from '../lib/env.ts';
@@ -24,8 +23,11 @@ import {
   sitesChanged,
   sitesToEdit,
 } from '../lib/integrations/website.ts';
+import { alertGone } from '../lib/nav/alert-gone.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { saveThen } from '../lib/nav/save-then.ts';
 import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -73,6 +75,7 @@ function Form({ projectId }: { projectId: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   const loaded = useRef(false);
   const seen = useRef(version);
+  const stillOpen = useStillOpen();
 
   const snippet = data.status === 'ready' ? data.data.snippet : undefined;
 
@@ -125,19 +128,24 @@ function Form({ projectId }: { projectId: string }) {
     }
     setSaving(true);
     setFailed(null);
-    try {
-      const result = await api.saveFormOrigins(projectId, check.origins);
-      setSites(sitesToEdit(result.origins));
-      setSaved(result.origins);
-      integrationsStore.bump(); // the cards show the form as connected
-      // The form screen is what changed: its own refresh would start the form again and write one more audit line (M23-35).
-      seen.current = integrationsStore.get().version;
-      toast(t('integrations.snippet.saved'));
-    } catch (e) {
-      setFailed(saveErrorMessage(e, t('integrations.snippet.saveFailed')));
-    } finally {
-      setSaving(false);
-    }
+    await saveThen({
+      save: async () => {
+        const result = await api.saveFormOrigins(projectId, check.origins);
+        integrationsStore.bump(); // the cards show the form as connected
+        // The form screen is what changed: its own refresh would start the form again and write one more audit line (M23-35).
+        seen.current = integrationsStore.get().version;
+        toast(t('integrations.snippet.saved'));
+        if (!stillOpen()) return;
+        setSites(sitesToEdit(result.origins));
+        setSaved(result.origins);
+      },
+      stillOpen,
+      leave: () => undefined, // the form stays: the script and the key are here too
+      failed: t('integrations.snippet.saveFailed'),
+      inSheet: setFailed,
+      gone: alertGone(t('integrations.snippet.title')),
+      end: () => setSaving(false),
+    });
   };
 
   return (
