@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkSites, computerLink, formScript, sitesToEdit } from './website.ts';
+import { checkSites, computerLink, formScript, sitesChanged, sitesToEdit } from './website.ts';
 
 describe('the form script', () => {
   it("is the web wizard's template, character for character", () => {
@@ -63,5 +63,27 @@ describe('the link for a computer', () => {
     expect(computerLink('https://app.example.com/', 'p-1')).toBe(
       'https://app.example.com/p/p-1/integrations',
     );
+  });
+});
+
+describe('sitesChanged and the website form screen (M23-25)', () => {
+  it('is false for the saved list, blank rows and spaces', () => {
+    expect(sitesChanged(['https://a.com'], ['https://a.com'])).toBe(false);
+    expect(sitesChanged(['https://a.com', ''], ['https://a.com'])).toBe(false);
+    expect(sitesChanged([' https://a.com '], ['https://a.com'])).toBe(false);
+    expect(sitesChanged([''], [])).toBe(false);
+  });
+
+  it('is true for an added, edited or removed address', () => {
+    expect(sitesChanged(['https://a.com', 'https://b.com'], ['https://a.com'])).toBe(true);
+    expect(sitesChanged(['https://c.com'], ['https://a.com'])).toBe(true);
+    expect(sitesChanged([''], ['https://a.com'])).toBe(true);
+  });
+
+  it('the screen asks before leaving and pins Save in the footer', () => {
+    const src = readFileSync('src/app/website-form.tsx', 'utf8');
+    expect(src).toContain('useLeaveGuard(');
+    expect(src).toContain('footer={');
+    expect(src).toMatch(/footer=\{[\s\S]*integrations\.snippet\.save[\s\S]*\}\s*>/);
   });
 });

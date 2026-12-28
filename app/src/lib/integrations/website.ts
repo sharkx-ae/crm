@@ -37,6 +37,17 @@ export function checkSites(typed: readonly string[]): SitesCheck {
 export const sitesToEdit = (saved: readonly string[]): string[] =>
   saved.length > 0 ? [...saved] : [''];
 
+/**
+ * Are the addresses on screen different from the saved ones? Blank rows and spaces around an address do not count, so an
+ * added empty row alone does not ask "leave without saving?" (M23-25).
+ */
+export const sitesChanged = (typed: readonly string[], saved: readonly string[]): boolean => {
+  const clean = (list: readonly string[]) => list.map((x) => x.trim()).filter((x) => x !== '');
+  const a = clean(typed);
+  const b = clean(saved);
+  return a.length !== b.length || a.some((x, i) => x !== b[i]);
+};
+
 /** The page a person opens on a computer to scan the QR code of a WhatsApp number (M16 S5). It holds no sign-in. */
 export const computerLink = (webUrl: string, projectId: string): string =>
   `${webUrl.replace(/\/+$/, '')}/p/${projectId}/integrations`;

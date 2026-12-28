@@ -17,8 +17,15 @@ import { integrationsStore, useIntegrations } from '../lib/data/integrations-sto
 import { useResource } from '../lib/data/use-resource.ts';
 import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
-import { checkSites, formScript, MAX_SITES, sitesToEdit } from '../lib/integrations/website.ts';
+import {
+  checkSites,
+  formScript,
+  MAX_SITES,
+  sitesChanged,
+  sitesToEdit,
+} from '../lib/integrations/website.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -57,6 +64,8 @@ function Form({ projectId }: { projectId: string }) {
   const webUrl = getEnv().webUrl;
   const data = useResource(projectId, () => api.startWebsiteForm(projectId));
   const [sites, setSites] = useState<string[]>(['']);
+  // What the server has: leaving with anything else on screen asks first (M23-25).
+  const [saved, setSaved] = useState<string[]>([]);
   const [error, setError] = useState<{ index: number; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -70,6 +79,7 @@ function Form({ projectId }: { projectId: string }) {
     if (snippet && !loaded.current) {
       loaded.current = true;
       setSites(sitesToEdit(snippet.origins));
+      setSaved(snippet.origins);
     }
   }, [snippet]);
   useEffect(() => {
@@ -78,6 +88,8 @@ function Form({ projectId }: { projectId: string }) {
       void data.refresh();
     }
   }, [version, data.refresh]);
+
+  useLeaveGuard(snippet !== undefined && !saving && sitesChanged(sites, saved));
 
   const script = snippet && webUrl ? formScript(webUrl, snippet.key) : null;
 
@@ -112,8 +124,9 @@ function Form({ projectId }: { projectId: string }) {
     setSaving(true);
     setFailed(null);
     try {
-      const saved = await api.saveFormOrigins(projectId, check.origins);
-      setSites(sitesToEdit(saved.origins));
+      const result = await api.saveFormOrigins(projectId, check.origins);
+      setSites(sitesToEdit(result.origins));
+      setSaved(result.origins);
       integrationsStore.bump(); // the cards show the form as connected
       toast(t('integrations.snippet.saved'));
     } catch (e) {
@@ -124,7 +137,23 @@ function Form({ projectId }: { projectId: string }) {
   };
 
   return (
-    <Screen edges={['bottom']} header={offline ? <OfflineNotice /> : undefined}>
+    <Screen
+      edges={['bottom']}
+      header={offline ? <OfflineNotice /> : undefined}
+      footer={
+        snippet ? (
+          <>
+            {failed ? <Notice icon="alert" text={failed} /> : null}
+            <Button
+              variant="primary"
+              label={saving ? t('integrations.snippet.saving') : t('integrations.snippet.save')}
+              disabled={offline || saving}
+              onPress={() => void save()}
+            />
+          </>
+        ) : undefined
+      }
+    >
       {data.status === 'loading' ? <LoadingState rows={3} /> : null}
       {data.status === 'error' ? <ErrorState error={data.error} onRetry={data.reload} /> : null}
       {snippet ? (
@@ -192,13 +221,6 @@ function Form({ projectId }: { projectId: string }) {
               disabled={saving}
             />
           ) : null}
-          {failed ? <Notice icon="alert" text={failed} /> : null}
-          <Button
-            variant="primary"
-            label={saving ? t('integrations.snippet.saving') : t('integrations.snippet.save')}
-            disabled={offline || saving}
-            onPress={() => void save()}
-          />
           <Button
             label={t('integrations.snippet.rotate')}
             disabled={offline || saving}
