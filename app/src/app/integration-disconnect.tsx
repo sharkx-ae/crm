@@ -10,6 +10,7 @@ import { errorMessage } from '../lib/api/error-message.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { platformOf } from '../lib/integrations/cards.ts';
+import { disconnectProjectName } from '../lib/integrations/open-connection.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
@@ -37,9 +38,7 @@ function DisconnectSheet() {
   const project = useProject();
   // The confirmation names the client project it is for, read from the list by id (never passed as text).
   const projectName =
-    project.status === 'ready'
-      ? project.options.find((o) => o.id === params.projectId)?.name
-      : undefined;
+    project.status === 'ready' ? disconnectProjectName(project.options, params.projectId) : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!platform) return null;

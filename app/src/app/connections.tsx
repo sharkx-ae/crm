@@ -22,6 +22,7 @@ import {
   NO_CONNECTION_FILTER,
   orderCards,
 } from '../lib/integrations/cards.ts';
+import { openConnection } from '../lib/integrations/open-connection.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
@@ -82,17 +83,18 @@ function Connections() {
       [taps],
     ),
   );
-  const open = async (projectId: string, platform: string) => {
-    if (project.status !== 'ready') return;
+  const open = (projectId: string, platform: string) => {
+    if (project.status !== 'ready') return Promise.resolve();
     const mine = taps.next();
-    const stillWanted = () => taps.isLatest(mine);
-    const ok = await project.open(projectId, stillWanted);
-    if (!stillWanted()) return;
-    if (!ok) {
-      toast(t('integrations.connections.openFailed'));
-      return;
-    }
-    router.push({ pathname: '/integrations/[platform]', params: { platform, projectId } });
+    return openConnection(
+      { projectId, platform },
+      {
+        open: project.open,
+        isCurrent: () => taps.isLatest(mine),
+        push: (params) => router.push({ pathname: '/integrations/[platform]', params }),
+        failed: () => toast(t('integrations.connections.openFailed')),
+      },
+    );
   };
 
   return (

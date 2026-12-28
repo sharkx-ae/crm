@@ -27,6 +27,7 @@ import {
   platformOf,
   reasonText,
 } from '../../lib/integrations/cards.ts';
+import { connectorView } from '../../lib/integrations/open-connection.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
@@ -63,13 +64,12 @@ export default function IntegrationRoute() {
 // that project is the chosen one: never the old project's under another name (M23-17).
 function Detail({ platform, wanted }: { platform: HubCard['platform']; wanted?: string }) {
   const project = useProject();
-  if (project.status === 'ready' && project.project && (!wanted || project.project.id === wanted)) {
+  const view = connectorView(project, wanted);
+  if (view === 'show' && project.status === 'ready' && project.project) {
     return <Loaded projectId={project.project.id} platform={platform} />;
   }
-  if (project.status === 'ready' && project.project) {
-    // Another client project is open than the one this was opened for: say so, and the way back.
-    return <WrongProject />;
-  }
+  // Another client project is open than the one this was opened for: say so, and the way back.
+  if (view === 'wrongProject') return <WrongProject />;
   return (
     <Screen edges={['bottom']}>
       {project.status === 'error' ? (
