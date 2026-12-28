@@ -34,13 +34,44 @@ function storesWithClear(): string[] {
     for (const file of readdirSync(dir)) {
       if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
       const src = readFileSync(`${dir}/${file}`, 'utf8');
-      for (const m of src.matchAll(/^export const (\w+) = \{([\s\S]*?)^\};/gm)) {
+      for (const m of src.matchAll(/^export const (\w+)(?:: [^=]+)? = \{([\s\S]*?)^\};/gm)) {
         if (/^\s*clear\b/m.test(m[2] ?? '')) names.push(m[1] as string);
       }
     }
   }
   return names;
 }
+
+// What else is kept in memory outside a component, and why no list has to empty it.
+const KEPT_ON_PURPOSE = new Map([
+  ['src/lib/env.ts', 'the settings of the build'],
+  ['src/lib/inbox/thread-days.ts', 'date formatters'],
+  ['src/lib/push/device.ts', 'the loaded notifications module'],
+  ['src/lib/push/push-state.ts', "this phone's own push token; sign-out takes it off the api"],
+  ['src/lib/session/secure-token-store.ts', 'the session itself; the session provider clears it'],
+  ['src/lib/ui/toast-bus.ts', 'the way to close a message; clearForSignOut calls it'],
+]);
+
+/** Module-level state: a `let`, an empty list, map or set, an object that is written to, or something a `create...` made. */
+function stateIn(src: string): string[] {
+  const names = [
+    ...src.matchAll(/^(?:export )?let (\w+)/gm),
+    ...src.matchAll(
+      /^(?:export )?const (\w+)[^=\n]*= (?:new (?:Map|Set|WeakMap)(?:<.*>)?\(\)|\[\]|\{\});?$/gm,
+    ),
+    ...src.matchAll(
+      /^(?:export )?const (\w+)[^=\n]*= create(?!Signal|Context|Translator|SecureTokenStore)\w+(?:<.*>)?\(/gm,
+    ),
+    ...[...src.matchAll(/^(?:export )?const (\w+)[^=\n]*= \{/gm)].filter(({ 1: name }) =>
+      new RegExp(`^\\s+${name}\\.\\w+ = `, 'm').test(src),
+    ),
+  ].map((m) => m[1] as string);
+  return names.filter((n) => n !== 'listeners'); // who follows a store, not what is in it
+}
+const sources = () =>
+  readdirSync('src', { recursive: true, encoding: 'utf8' })
+    .map((f) => `src/${f.replaceAll('\\', '/')}`)
+    .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.test.ts') && !f.includes('/testing/'));
 
 describe('the list of stores that sign-out and a change of client project empty (M23-11)', () => {
   it('holds every store that has a clear(), except those emptied through another one', () => {
@@ -59,6 +90,31 @@ describe('the list of stores that sign-out and a change of client project empty 
         );
       }
     }
+  });
+
+  it('nothing else keeps something in memory without being on a list (M23-46)', () => {
+    const emptied = new Set([...signOutStoreNames(), ...THROUGH_ANOTHER.keys()]);
+    const found = sources().filter((f) => stateIn(readFileSync(f, 'utf8')).length > 0);
+    expect(found.length).toBeGreaterThan(15); // the scan itself works
+    for (const file of found) {
+      if (KEPT_ON_PURPOSE.has(file)) continue;
+      const stores = [...readFileSync(file, 'utf8').matchAll(/^export const (\w+)/gm)];
+      expect(
+        stores.some((m) => emptied.has(m[1] as string)),
+        `${file} keeps ${stateIn(readFileSync(file, 'utf8')).join(', ')} in memory: add its store to store-registry.ts, or say here why it may stay`,
+      ).toBe(true);
+    }
+    for (const file of KEPT_ON_PURPOSE.keys()) expect(found, file).toContain(file);
+  });
+
+  it.each([
+    'export const leadNames: Store = {\n  names: [],\n};\nconst add = () => {\n  leadNames.names = [];\n};',
+    'const names: string[] = [];',
+    'const byId = new Map<string, Lead>();',
+    'let last: Lead | null = null;',
+    'export const names = createStore<string[]>([]);',
+  ])('sees a store written as %j', (src) => {
+    expect(stateIn(src)).toHaveLength(1);
   });
 
   it('empties the favicons at sign-out only, and every other store at both moments', () => {
