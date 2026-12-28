@@ -12,6 +12,7 @@ import type { ActiveSessionResponse } from '../../contracts/auth.ts';
 import { ApiError, createApiClient } from '../api/client.ts';
 import { createEndpoints, type Endpoints } from '../api/endpoints.ts';
 import { isStale } from '../api/error.ts';
+import { latestGate } from '../data/latest-gate.ts';
 import { getEnv } from '../env.ts';
 import { pushState } from '../push/push-state.ts';
 import { secureDeviceStore, secureTokenStore } from './secure-token-store.ts';
@@ -65,17 +66,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // Only the latest start-up check may decide what is shown: a sign-in made meanwhile ends an older check (M23-03).
+  const bootGate = useRef(latestGate()).current;
   const boot = useCallback(async () => {
+    const mine = bootGate.next();
     const stored = await secureTokenStore.get();
+    if (!bootGate.isLatest(mine)) return;
     if (!stored) {
       dispatch({ type: 'restored', me: null });
       return;
     }
     token.current = stored;
     try {
-      dispatch({ type: 'restored', me: await api.me({ timeoutMs: BOOT_TIMEOUT_MS }) });
+      const me = await api.me({ timeoutMs: BOOT_TIMEOUT_MS });
+      if (bootGate.isLatest(mine)) dispatch({ type: 'restored', me });
     } catch (e) {
-      if (isStale(e)) return; // the person signed in or out meanwhile: this check is of a session that is gone
+      if (isStale(e) || !bootGate.isLatest(mine)) return; // the person signed in or out meanwhile: this check is of a session that is gone
       if (e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout')) {
         dispatch({ type: 'bootFailed' }); // keep the token: the person is probably just offline
         return;
@@ -84,21 +90,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await secureTokenStore.clear();
       dispatch({ type: 'restored', me: null });
     }
-  }, [api]);
+  }, [api, bootGate]);
 
   useEffect(() => {
     void boot();
   }, [boot]);
 
-  const finish = useCallback(async (res: ActiveSessionResponse) => {
-    token.current = res.sessionToken;
-    await secureTokenStore.set(res.sessionToken);
-    if (res.deviceToken) await secureDeviceStore.set(res.deviceToken);
-    dispatch({ type: 'signedIn', me: res.me });
-  }, []);
+  const finish = useCallback(
+    async (res: ActiveSessionResponse) => {
+      bootGate.next(); // an older start-up check no longer counts
+      token.current = res.sessionToken;
+      await secureTokenStore.set(res.sessionToken);
+      if (res.deviceToken) await secureDeviceStore.set(res.deviceToken);
+      dispatch({ type: 'signedIn', me: res.me });
+    },
+    [bootGate],
+  );
 
   const signIn = useCallback(
     async (email: string, password: string) => {
+      bootGate.next(); // a start-up check still on its way no longer counts
       const device = await secureDeviceStore.get();
       const res = await api.login({ email, password }, device ?? undefined);
       token.current = res.sessionToken; // the pending token is the bearer for the code step
@@ -108,7 +119,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await finish(res);
       }
     },
-    [api, finish],
+    [api, finish, bootGate],
   );
 
   const devSignIn = useCallback(
@@ -147,7 +158,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [api]);
 
   const retryBoot = useCallback(() => {
-    dispatch({ type: 'signedOut' }); // back to the splash-like state is the booting screen; see _layout
+    dispatch({ type: 'retrying' }); // the start screen again, while the old session is checked (M23-03)
     void boot();
   }, [boot]);
 

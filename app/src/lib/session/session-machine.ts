@@ -16,6 +16,7 @@ export type SessionState =
 export type SessionEvent =
   | { type: 'restored'; me: Me | null }
   | { type: 'bootFailed' }
+  | { type: 'retrying' }
   | { type: 'needCode'; maskedEmail: string; expiresAt: string }
   | { type: 'codeSent'; expiresAt: string }
   | { type: 'signedIn'; me: Me }
@@ -31,6 +32,9 @@ export function sessionReducer(state: SessionState, event: SessionEvent): Sessio
         : { status: 'signedOut' };
     case 'bootFailed':
       return { status: 'bootError' };
+    case 'retrying':
+      // "Try again": the start screen again while the old session is checked, never the sign-in form (M23-03).
+      return state.status === 'bootError' ? { status: 'booting' } : state;
     case 'needCode':
       return { status: 'code', maskedEmail: event.maskedEmail, expiresAt: event.expiresAt };
     case 'codeSent':

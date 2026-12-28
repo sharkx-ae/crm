@@ -36,6 +36,17 @@ describe('sessionReducer', () => {
     expect(run({ status: 'booting' }, { type: 'bootFailed' })).toEqual({ status: 'bootError' });
   });
 
+  // M23-03: after "Try again" the old session is still being checked (up to 10 s). The sign-in form must not show meanwhile.
+  it('Try again goes back to the start screen, not to sign-in, while the old session is checked', () => {
+    expect(run({ status: 'bootError' }, { type: 'retrying' })).toEqual({ status: 'booting' });
+    expect(homeFor(run({ status: 'bootError' }, { type: 'retrying' }))).toBeNull();
+  });
+
+  it('retrying does nothing outside the start error', () => {
+    const out = { status: 'signedOut' } as const;
+    expect(run(out, { type: 'retrying' })).toEqual(out);
+  });
+
   it('password → code → signed in, and a resend only moves the expiry', () => {
     const s = run(
       { status: 'signedOut' },
