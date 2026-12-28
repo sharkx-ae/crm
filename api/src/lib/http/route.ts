@@ -4,6 +4,7 @@ import { type Action, can, type Session } from '../../contracts/session.ts';
 import { getContext } from '../context/index.ts';
 import { AppError } from '../errors/index.ts';
 import { chargeMobileAddress } from './mobile-limit.ts';
+import { stopReading } from './unread-body.ts';
 
 // The only way to register an api route. Access level, authorisation, validation and auditing are declared
 // next to the handler, and the plugin refuses any route registered without going through here (plan §4.1).
@@ -30,6 +31,36 @@ export function sessionTokenOf(
   const raw = headers['x-session-token'];
   return typeof raw === 'string' ? raw : undefined;
 }
+
+/** The session a `pending` or `session` route needs, or the 401 it answers without one. */
+export async function requireSession(
+  app: FastifyInstance,
+  req: FastifyRequest,
+  access: RouteAccess,
+  channel: RouteChannel | undefined,
+): Promise<ResolvedSession> {
+  const raw = sessionTokenOf(req.headers, channel);
+  const resolved = raw ? await app.sessionResolver(raw) : null;
+  if (!resolved) throw new AppError('UNAUTHENTICATED');
+  if (access === 'session' && resolved.stage !== 'active') {
+    throw new AppError('UNAUTHENTICATED', { details: { stage: resolved.stage } });
+  }
+  return resolved;
+}
+
+// M22-01: the phone's routes are on the open internet, so who is asking is settled before their body is read (16 MB
+// for a file). Runs as the route's own `onRequest`, after the app's hooks (request id, context, address).
+const admitPhone = (access: RouteAccess) =>
+  async function admit(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+    try {
+      // Capped per address before the token is even looked up.
+      await chargeMobileAddress(req.sx.ip);
+      req.sx.phoneSession = await requireSession(req.server, req, access, 'mobile');
+    } catch (e) {
+      stopReading(req, reply);
+      throw e;
+    }
+  };
 
 /** What `resolveSession` returns: the contract session plus what the auth module needs to rotate and revoke. */
 export type ResolvedSession = Session & { sessionId: string; name: string; email: string };
@@ -130,7 +161,8 @@ declare module 'fastify' {
     sharkxAssertAudit: boolean;
   }
   interface FastifyRequest {
-    sx: { ip: string; userId?: string };
+    /** `phoneSession`: who a phone request is, resolved in `onRequest`, before its body was read (M22-01). */
+    sx: { ip: string; userId?: string; phoneSession?: ResolvedSession };
   }
 }
 
@@ -192,6 +224,7 @@ export function defineRoute<
     }
   }
   routeSpecs.set(label, spec);
+  const needsSession = spec.access === 'pending' || spec.access === 'session';
 
   const config: RouteConfig = { sharkx: true, access: spec.access, channel: spec.channel, spec };
 
@@ -200,20 +233,20 @@ export function defineRoute<
     url: spec.url,
     config,
     ...(spec.bodyLimit ? { bodyLimit: spec.bodyLimit } : {}),
+    // M22-01: a phone route says no before Fastify reads the body. Web routes get no such hook and keep their order.
+    ...(spec.channel === 'mobile' && needsSession ? { onRequest: admitPhone(spec.access) } : {}),
     handler: async (req, reply) => {
       // 1. who is asking (before anything about the input is revealed)
       let session: ResolvedSession | null = null;
-      if (spec.access === 'pending' || spec.access === 'session') {
-        // The phone's routes are on the open internet: cap them per address before the token is even looked up.
-        if (spec.channel === 'mobile') await chargeMobileAddress(req.sx.ip);
-        const raw = sessionTokenOf(req.headers, spec.channel);
-        const resolved = raw ? await app.sessionResolver(raw) : null;
-        if (!resolved) throw new AppError('UNAUTHENTICATED');
-        if (spec.access === 'session' && resolved.stage !== 'active') {
-          throw new AppError('UNAUTHENTICATED', { details: { stage: resolved.stage } });
+      if (needsSession) {
+        if (spec.channel === 'mobile') {
+          // Charged and resolved already (`admitPhone`). Nothing kept means the hook did not run: refuse.
+          session = req.sx.phoneSession ?? null;
+          if (!session) throw new AppError('UNAUTHENTICATED');
+        } else {
+          session = await requireSession(app, req, spec.access, spec.channel);
         }
-        session = resolved;
-        req.sx.userId = resolved.userId;
+        req.sx.userId = session.userId;
       }
 
       // 2. what they sent
