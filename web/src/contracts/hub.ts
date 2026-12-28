@@ -28,7 +28,12 @@ export const hubCard = z.object({
   connectEnabled: z.boolean(),
   reasonKey: z.string().nullable(),
 });
-export const hubResponse = z.object({ cards: z.array(hubCard) });
+// `phoneSignIn` (M16 S2): sent by the phone route alone, and only as true, when this api lets a sign-in be started and
+// finished from the app (MOBILE_PLATFORM_CONNECT). Absent means the app says "Connect on the web".
+export const hubResponse = z.object({
+  cards: z.array(hubCard),
+  phoneSignIn: z.boolean().optional(),
+});
 
 export const connectionsQuery = z.object({
   attention: z.enum(['needs', 'all']).default('needs'),
