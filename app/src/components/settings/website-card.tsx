@@ -39,9 +39,13 @@ export function WebsiteCard({
   const project = useProject();
   const toast = useToast();
   const stillOpen = useStillOpen();
-  const { busy, notice, save } = useSettingSave(t('projectSettings.website.title'), onMissing);
-  const [checked, setChecked] = useState(false);
   const dirty = websiteChanged(value, saved);
+  const { busy, notice, save } = useSettingSave(
+    t('projectSettings.website.title'),
+    dirty,
+    onMissing,
+  );
+  const [checked, setChecked] = useState(false);
 
   const submit = () => {
     setChecked(true);

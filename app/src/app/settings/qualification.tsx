@@ -64,7 +64,7 @@ function QualificationForm({
   const dirty = qualificationChanged(form, saved);
   // A reason typed but not added yet is also lost by leaving.
   const leave = useLeaveGuard(dirty || draft.trim() !== '');
-  const { busy, notice, save } = useSettingSave(t('qualification.title'), () => {
+  const { busy, notice, save } = useSettingSave(t('qualification.title'), dirty, () => {
     leave();
     router.back();
   });

@@ -30,7 +30,6 @@ export function SaveBar({
   onDiscard: () => void;
 }) {
   const offline = useOffline();
-  // A save that failed leaves the form changed: once it is not, its message is old.
   if (!dirty) return null;
   return (
     <View style={styles.bar}>

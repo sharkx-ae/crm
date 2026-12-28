@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError, isStale } from '../../lib/api/error.ts';
 import { errorMessage } from '../../lib/api/error-message.ts';
 import { alertGone } from '../../lib/nav/alert-gone.ts';
@@ -10,11 +10,15 @@ import { useToast } from '../ui/toast.tsx';
  * One save of a settings form: one request however often the button is tapped, never repeated by itself. A failure is
  * said on the screen and what was typed stays; a client project that is gone (404) sends the person back.
  */
-export function useSettingSave(title: string, onMissing: () => void) {
+export function useSettingSave(title: string, dirty: boolean, onMissing: () => void) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const running = useRef(false);
   const stillOpen = useStillOpen();
+  // Discarded: the message is about a change that is gone, and must not come back with the next one.
+  useEffect(() => {
+    if (!dirty) setNotice(null);
+  }, [dirty]);
   const toast = useToast();
 
   const save = async (send: () => Promise<void>) => {

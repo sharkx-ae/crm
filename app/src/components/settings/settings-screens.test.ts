@@ -15,3 +15,10 @@ describe('after a new time zone or website the client project is read again (M17
     );
   });
 });
+
+it('the message of a failed save goes with the change it was about', () => {
+  // Discard, then another change: the old failure must not be shown for a save that was never sent.
+  expect(read('components/settings/use-setting-save.ts')).toMatch(
+    /useEffect\(\(\) => \{\s*if \(!dirty\) setNotice\(null\);\s*\}, \[dirty\]\)/,
+  );
+});

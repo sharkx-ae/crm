@@ -43,10 +43,14 @@ function ClientTypeForm({ projectId, initial }: { projectId: string; initial: Bu
   const [value, setValue] = useState(initial);
   const dirty = value !== saved;
   const leave = useLeaveGuard(dirty);
-  const { busy, notice, save } = useSettingSave(t('projectSettings.clientType.title'), () => {
-    leave();
-    router.back();
-  });
+  const { busy, notice, save } = useSettingSave(
+    t('projectSettings.clientType.title'),
+    dirty,
+    () => {
+      leave();
+      router.back();
+    },
+  );
 
   const submit = () =>
     void save(async () => {

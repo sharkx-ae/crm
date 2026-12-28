@@ -63,7 +63,7 @@ function HoursScreen({ projectId, initial }: { projectId: string; initial: Proje
     leave();
     router.back();
   };
-  const { busy, notice, save } = useSettingSave(t('projectSettings.hours.title'), back);
+  const { busy, notice, save } = useSettingSave(t('projectSettings.hours.title'), dirty, back);
   const request = hoursRequest(projectId, form);
 
   // The sheets write into this form; nothing may hold it after the screen is gone.
