@@ -10,12 +10,12 @@ import { ticketStore } from '../../lib/data/ticket-store.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { newRequestId } from '../../lib/inbox/composer.ts';
 import { alertGone } from '../../lib/nav/alert-gone.ts';
+import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { saveThen } from '../../lib/nav/save-then.ts';
 import { useLeaveGuard } from '../../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
-import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import {
   canSendTicket,
@@ -126,9 +126,9 @@ function NewTicket() {
 
 export default function NewTicketScreen() {
   return (
-    <RequireSession>
+    <RequireRoute path="/support" action="ticket.create">
       <NewTicket />
-    </RequireSession>
+    </RequireRoute>
   );
 }
 

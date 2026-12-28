@@ -18,3 +18,11 @@ describe('the confirmation sheets (M23-27)', () => {
     expect(cancel).toBeLessThan(danger);
   });
 });
+
+describe('the new-ticket screen is for those who may create a ticket (M23-30)', () => {
+  it('is wrapped in RequireRoute with ticket.create, so staff who open the link find nothing', () => {
+    const src = readFileSync('src/app/support/new.tsx', 'utf8');
+    expect(src).toMatch(/<RequireRoute path="\/support" action="ticket\.create">/);
+    expect(src).not.toContain('RequireSession');
+  });
+});
