@@ -15,7 +15,7 @@ Claude Code built and reviewed everything here. Each part was read by an agent t
 | E | M16 S3 Account, forms and fields | Built, reviewed |
 | F | M22-01: a phone request is refused before its body is read | Built, reviewed, @@F@@ |
 | G | M22-06, 07, 08, 11, 12 and M23-09, 44: push | Built, reviewed. **Push is still switched off** |
-| H | M16 S2, M20 S1 to S4: connect a platform from the app | **Not started.** Waits for Alex |
+| H | M16 S2, M20 S1 to S4: connect a platform from the app | Approved by Vansh on 2026-12-28, being built |
 
 ## Findings of the reviews
 

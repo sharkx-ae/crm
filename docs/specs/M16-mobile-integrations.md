@@ -2,7 +2,7 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules apply) · Web specs: [F14b](F14b-hub-ui.md), [L6](L6-meta-disconnect-and-connect-flow.md), [R4](R4-disconnect-all-connectors.md), [R7](R7-whatsapp-photos-and-number-delete.md) · Tracker: none
 
-**Requested on 2026-12-27.** Status: S1, S3, S4 and S5 built on `app-changes`, not run on a device. **S2 is not built: it waits for Alex.** Report: [M16 to M20](../reviews/M16-M20-report.md).
+**Requested on 2026-12-27.** Status: S1, S3, S4 and S5 built on `app-changes`, not run on a device. **S2 is approved and being built.** Report: [M16 to M20](../reviews/M16-M20-report.md).
 
 ## Goal
 
@@ -11,7 +11,7 @@ A person sees whether each lead source works, fixes a broken one from the phone,
 **Who:** everyone for their own client project (`integration.manage`); a client user reads "Connectors". The Connections list of all client projects is staff only (`agency.read`).
 
 **Decided by Vansh on 2026-12-28:**
-- S2 may be built before the phone test of M20 S0, but **switched off**: one optional api setting, off by default. While it is off, the api refuses to start a sign-in from a phone and the app shows "Connect on the web". It is switched on only after S0 has passed on real phones. S2 still waits for Alex's agreement.
+- S2 may be built before the phone test of M20 S0, but **switched off**: one optional api setting, off by default. While it is off, the api refuses to start a sign-in from a phone and the app shows "Connect on the web". It is switched on only after S0 has passed on real phones. **Go-ahead (Vansh, 2026-12-28):** all developers have agreed; build it now on `app-changes`, switched off, without waiting for Alex.
 - `expo-web-browser` is approved, for S2 only. No other new package.
 
 ## What a phone can do
