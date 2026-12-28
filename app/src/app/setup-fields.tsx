@@ -19,7 +19,7 @@ import { isStale } from '../lib/api/error.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { setupStore, useSetup } from '../lib/data/setup-store.ts';
 import { t } from '../lib/i18n/index.ts';
-import { saveMappings, saveOutcome } from '../lib/integrations/save-mappings.ts';
+import { saveFailure, saveMappings, saveOutcome } from '../lib/integrations/save-mappings.ts';
 import {
   type Mapping,
   mappingChanged,
@@ -130,6 +130,9 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
       forms,
       drafts: setupStore.get().drafts,
       save: (id, mapping) => api.saveFormMapping(id, projectId, mapping),
+      onSaved: (id, mapping) => {
+        stored.current[id] = mapping; // saved: leaving after a later failure does not ask about this one
+      },
       keepGoing: () => !stillOpen(),
     });
     saving.current = false;
@@ -145,15 +148,16 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
       leave();
       return;
     }
-    const title = t('integrations.source.error.saveFields', { form: res.form.name });
+    const { names, error } = saveFailure(res.failed);
+    const title = t('integrations.source.error.saveFields', { form: names });
     if (outcome === 'inline') {
-      setSaveProblem({ title, error: res.error });
+      setSaveProblem({ title, error });
       return;
     }
-    toast(`${title} ${problemDetail(res.error)}`, 'error');
+    toast(`${title} ${problemDetail(error)}`, 'error');
     if (outcome !== 'gone') return;
     integrationsStore.bump();
-    unlock(); // the form is gone: there is nothing left to save
+    unlock(); // the form is gone and the others are saved: there is nothing left to save
     leave();
   };
 

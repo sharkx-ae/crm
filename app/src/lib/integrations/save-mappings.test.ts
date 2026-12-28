@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/error.ts';
 import { setupStore } from '../data/setup-store.ts';
-import { saveMappings, saveOutcome } from './save-mappings.ts';
+import { saveFailure, saveMappings, saveOutcome } from './save-mappings.ts';
 
 const forms = [
   { id: 'f1', name: 'Form 1' },
@@ -49,13 +49,29 @@ describe('saveMappings (M23-19)', () => {
     expect(save.mock.calls).toEqual([['f2', { A: 'name' }]]);
   });
 
+  it('sends nothing for a form without questions: a first lead may have added them meanwhile', async () => {
+    const save = vi.fn(async () => undefined);
+    const res = await saveMappings({ forms, drafts: { f1: {}, f2: { A: 'name' } }, save });
+    expect(res).toEqual({ ok: true, saved: 1 });
+    expect(save.mock.calls).toEqual([['f2', { A: 'name' }]]);
+  });
+
+  it('tells which forms are saved when a later one fails', async () => {
+    const onSaved = vi.fn();
+    const save = async (id: string) => {
+      if (id === 'f2') throw new ApiError('INTERNAL', 500);
+    };
+    await saveMappings({ forms, drafts, save, onSaved });
+    expect(onSaved.mock.calls).toEqual([['f1', drafts.f1]]);
+  });
+
   it('stops at the first failure and names that form', async () => {
     const boom = new Error('x');
     const save = vi.fn(async (id: string) => {
       if (id === 'f2') throw boom;
     });
     const res = await saveMappings({ forms, drafts, save });
-    expect(res).toEqual({ ok: false, form: forms[1], error: boom });
+    expect(res).toEqual({ ok: false, failed: [{ form: forms[1], error: boom }] });
     expect(save).toHaveBeenCalledTimes(2);
   });
 });
@@ -71,7 +87,7 @@ describe('a failure after the screen was left', () => {
     const save = failSecond(boom);
     const res = await saveMappings({ forms, drafts, save, keepGoing: () => true });
     expect(save).toHaveBeenCalledTimes(3);
-    expect(res).toEqual({ ok: false, form: forms[1], error: boom });
+    expect(res).toEqual({ ok: false, failed: [{ form: forms[1], error: boom }] });
     expect(saveOutcome(res, false)).toBe('toast');
   });
 
@@ -87,6 +103,37 @@ describe('a failure after the screen was left', () => {
     const res = await saveMappings({ forms, drafts, save, keepGoing: () => true });
     expect(save).toHaveBeenCalledTimes(2);
     expect(saveOutcome(res, false)).toBe('silent');
+  });
+
+  it('names every form that was not saved, not only the first', async () => {
+    const save = vi.fn(async () => {
+      throw new ApiError('INTERNAL', 0, { kind: 'network' });
+    });
+    const res = await saveMappings({ forms, drafts, save, keepGoing: () => true });
+    expect(res.ok ? null : saveFailure(res.failed).names).toBe('Form 1, Form 2, Form 3');
+  });
+
+  it('a form that is gone does not take the other forms with it', async () => {
+    const gone = new ApiError('NOT_FOUND', 404);
+    const save = failSecond(gone);
+    const res = await saveMappings({ forms, drafts, save });
+    expect(save).toHaveBeenCalledTimes(3); // Form 3 is still saved, with the screen open
+    expect(saveOutcome(res, true)).toBe('gone');
+    // Gone first, then a failure that a retry can solve: the screen stays, with what was typed.
+    const down = new ApiError('INTERNAL', 500);
+    const mixed = await saveMappings({
+      forms,
+      drafts,
+      save: async (id) => {
+        if (id === 'f1') throw gone;
+        if (id === 'f3') throw down;
+      },
+    });
+    expect(saveOutcome(mixed, true)).toBe('inline');
+    expect(mixed.ok ? null : saveFailure(mixed.failed)).toEqual({
+      names: 'Form 1, Form 3',
+      error: down,
+    });
   });
 
   it('leaves for a form that is gone', async () => {
