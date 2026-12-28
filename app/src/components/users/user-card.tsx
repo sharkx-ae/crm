@@ -41,7 +41,10 @@ export function UserCard({
           onPress={() => onActions(user)}
         />
       </View>
-      <UserStatus user={user} now={now} />
+      {/* Already in the label above: not read a second time. */}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <UserStatus user={user} now={now} />
+      </View>
     </Card>
   );
 }

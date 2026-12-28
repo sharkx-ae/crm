@@ -7,7 +7,6 @@ import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { GoneSheet } from '../components/users/gone-sheet.tsx';
-import { usersChanged } from '../lib/data/signal.ts';
 import { type UserTarget, useUserStore } from '../lib/data/user-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
@@ -15,6 +14,7 @@ import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
+import { afterUserChange } from '../lib/users/changed.ts';
 import { deleteTexts, disableBody, usersPath } from '../lib/users/view.ts';
 import { onceAtATime, userWrite } from '../lib/users/write.ts';
 
@@ -53,7 +53,7 @@ function ConfirmSheet({ target, kind }: { target: UserTarget; kind: 'disable' | 
               ? t('users.toast.disabled', { name: user.name })
               : t(`users.${del}.done`),
           ),
-        changed: usersChanged.bump,
+        changed: () => afterUserChange(kind === 'disable' ? 'status' : 'delete'),
         stillOpen,
         leave: () => router.back(),
         inSheet: setError,

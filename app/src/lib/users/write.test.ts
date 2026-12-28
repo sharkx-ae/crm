@@ -42,7 +42,7 @@ describe('a change from a sheet', () => {
   it('a person who is gone: back to the list with an error message', async () => {
     const o = await run(api('NOT_FOUND', 404), true, 'delete');
     expect(o.done).not.toHaveBeenCalled();
-    expect(o.tell).toHaveBeenCalledWith(t('states.error.notFound'));
+    expect(o.tell).toHaveBeenCalledWith('This person is no longer in the list.');
     expect(o.leave).toHaveBeenCalled();
     expect(o.changed).toHaveBeenCalled();
   });
@@ -61,6 +61,11 @@ describe('a change from a sheet', () => {
       close: true,
     });
     expect(writeFailure(api('CONFLICT', 409), 'delete').close).toBe(false);
+    // Disabled already, for example by a first tap whose answer was lost.
+    expect(writeFailure(api('CONFLICT', 409), 'status')).toEqual({
+      text: 'Their status has already changed. The list shows it now.',
+      close: true,
+    });
     expect(writeFailure(api('INTEGRATION_ERROR', 502), 'resend').text).toContain('that email');
   });
 });

@@ -11,7 +11,6 @@ import { useToast } from '../components/ui/toast.tsx';
 import { ActionRow } from '../components/users/action-row.tsx';
 import { GoneSheet } from '../components/users/gone-sheet.tsx';
 import { statusWords } from '../components/users/user-status.tsx';
-import { usersChanged } from '../lib/data/signal.ts';
 import { type UserTarget, useUserStore } from '../lib/data/user-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
@@ -19,6 +18,7 @@ import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
+import { afterUserChange } from '../lib/users/changed.ts';
 import { type UserAction, userActions, usersPath } from '../lib/users/view.ts';
 import { onceAtATime, userWrite, type WriteKind } from '../lib/users/write.ts';
 
@@ -53,7 +53,7 @@ function ActionsSheet({ target }: { target: UserTarget }) {
         kind,
         call,
         done: () => toast(done),
-        changed: usersChanged.bump,
+        changed: () => afterUserChange(kind),
         stillOpen,
         leave: () => router.back(),
         inSheet: setError,

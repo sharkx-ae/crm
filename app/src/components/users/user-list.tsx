@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import type { UserSummary } from '../../contracts/auth.ts';
@@ -49,6 +49,8 @@ export function UserList({ projectId }: { projectId: string | null }) {
     api.users(projectId === null ? { kind: 'manager' } : { kind: 'client', projectId }),
   );
   useRefreshOnReturn(usersChanged.use(), refresh);
+  // The sheets are closed when this list is in view: nobody stays held for a link to open.
+  useFocusEffect(useCallback(() => userStore.clear(), []));
   const [pulling, setPulling] = useState(false);
   const users = state.status === 'ready' ? state.data.users : null;
   const rows = useMemo(() => chunk(users ?? [], columns), [users, columns]);

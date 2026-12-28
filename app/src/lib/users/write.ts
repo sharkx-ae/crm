@@ -6,13 +6,21 @@ import { t } from '../i18n/index.ts';
 
 export type WriteKind = 'resend' | 'status' | 'delete' | 'reset';
 
+// A change of status is refused when the person already has it: also after an answer that was lost and a second tap.
+const CONFLICT = {
+  resend: 'users.error.notInvited',
+  status: 'users.error.statusChanged',
+  delete: 'users.error.conflict',
+  reset: 'users.error.conflict',
+} as const;
+
 /** `close`: the sheet has nothing left to offer, so it goes back to the list and the message is told there. */
 export function writeFailure(error: unknown, kind: WriteKind): { text: string; close: boolean } {
   if (error instanceof ApiError) {
-    if (error.code === 'NOT_FOUND') return { text: t('states.error.notFound'), close: true };
+    if (error.code === 'NOT_FOUND') return { text: t('users.gone'), close: true };
     if (error.code === 'CONFLICT')
       return {
-        text: t(kind === 'resend' ? 'users.error.notInvited' : 'users.error.conflict'),
+        text: t(CONFLICT[kind]),
         close: kind !== 'delete',
       };
     if (error.code === 'INTEGRATION_ERROR')
