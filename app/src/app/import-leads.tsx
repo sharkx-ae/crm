@@ -428,5 +428,5 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
   column: { flexDirection: 'row', justifyContent: 'space-between', gap: space[3] },
   header: { flex: 1 },
-  target: { flexShrink: 0, maxWidth: '50%', textAlign: 'right' },
+  target: { flexShrink: 0, maxWidth: '50%', textAlign: 'auto' },
 });
