@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useToast } from '../../components/ui/toast.tsx';
 import { isStale } from '../api/error.ts';
-import { hasMore, initialPaged, type PagedState, pagedReducer } from './paged-list.ts';
+import { t } from '../i18n/index.ts';
+import { useStillOpen } from '../nav/use-still-open.ts';
+import {
+  hasMore,
+  initialPaged,
+  isFailedRefresh,
+  type PagedState,
+  pagedReducer,
+} from './paged-list.ts';
 
-type Page<Row, Extra> = { rows: Row[]; total: number; extra: Extra };
+type Page<Row, Extra> = { rows: Row[]; total: number; more?: boolean; extra: Extra };
 
 // A list that loads page 1 when `key` changes, appends the next page on demand, and refreshes on request.
 // `fetchPage` is read through a ref, so passing a new closure each render does not reload anything.
@@ -18,16 +27,27 @@ export function usePagedList<Row extends { id: string }, Extra>(
   const keyRef = useRef(key);
   keyRef.current = key;
 
-  const load = useCallback(async (page: number) => {
-    const k = keyRef.current;
-    try {
-      const res = await fetchRef.current(page);
-      dispatch({ type: 'loaded', key: k, page, ...res });
-    } catch (error) {
-      if (isStale(error)) return;
-      dispatch({ type: 'failed', key: k, page, error });
-    }
-  }, []);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const toast = useToast();
+  const stillOpen = useStillOpen();
+
+  const load = useCallback(
+    async (page: number) => {
+      const k = keyRef.current;
+      try {
+        const res = await fetchRef.current(page);
+        dispatch({ type: 'loaded', key: k, page, ...res });
+      } catch (error) {
+        if (isStale(error)) return;
+        if (stillOpen() && isFailedRefresh(stateRef.current, { key: k, page })) {
+          toast(t('states.error.refreshFailed'), 'error');
+        }
+        dispatch({ type: 'failed', key: k, page, error });
+      }
+    },
+    [toast, stillOpen],
+  );
 
   const first = useRef(true);
   useEffect(() => {

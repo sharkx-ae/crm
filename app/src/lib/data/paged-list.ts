@@ -15,7 +15,16 @@ export type PagedState<Row, Extra> = {
 export type PagedEvent<Row, Extra> =
   | { type: 'reset'; key: string }
   | { type: 'refresh' }
-  | { type: 'loaded'; key: string; page: number; rows: Row[]; total: number; extra: Extra }
+  | {
+      type: 'loaded';
+      key: string;
+      page: number;
+      rows: Row[];
+      total: number;
+      /** Set by a list with cursors: whether a next page exists. The count of rows cannot tell (see 'loaded' below). */
+      more?: boolean;
+      extra: Extra;
+    }
   | { type: 'failed'; key: string; page: number; error: unknown }
   | { type: 'nextStarted' }
   | { type: 'merged'; key: string; rows: Row[]; extra: Extra };
@@ -48,13 +57,17 @@ export function pagedReducer<Row extends { id: string }, Extra>(
       if (e.key !== s.key) return s; // a slow answer to a filter that is no longer on screen
       const seen = new Set(e.page === 1 ? [] : s.rows.map((r) => r.id));
       const fresh = e.rows.filter((r) => !seen.has(r.id));
+      const rows = e.page === 1 ? fresh : [...s.rows, ...fresh];
+      // With cursors the api says itself whether more follows. Its "total" counts only the pages, not the rows folded in
+      // since (a message that arrived in an open chat), so with it the older messages could no longer be reached.
+      const total = e.more === undefined ? e.total : rows.length + (e.more ? 1 : 0);
       return {
         ...s,
-        rows: e.page === 1 ? fresh : [...s.rows, ...fresh],
+        rows,
         page: e.page,
         // Rows shift while the person scrolls, and one seen twice is dropped, so the count can end below the api's total.
         // An empty page is the end, whatever the total says: without this the list would ask for more forever.
-        total: e.page > 1 && e.rows.length === 0 ? s.rows.length : e.total,
+        total: e.page > 1 && e.rows.length === 0 ? s.rows.length : total,
         extra: e.extra,
         status: 'ready',
         more: 'idle',
@@ -77,6 +90,9 @@ export function pagedReducer<Row extends { id: string }, Extra>(
     }
     case 'failed':
       if (e.key !== s.key) return s;
+      // A failed refresh changes nothing on screen; the person is told by a message (M23-21), and "Retry" at the end of the
+      // list stays what it is: the next page again.
+      if (isFailedRefresh(s, e)) return { ...s, status: 'ready', more: 'idle', error: null };
       // A failed first page leaves an error screen; a failed next page keeps the rows and offers Retry at the end.
       return e.page === 1 && s.rows.length === 0
         ? { ...s, status: 'error', more: 'idle', error: e.error }
@@ -85,6 +101,10 @@ export function pagedReducer<Row extends { id: string }, Extra>(
       return s;
   }
 }
+
+/** Page 1 failed while its rows are on screen: a pull to refresh, or the quiet refresh after a change. */
+export const isFailedRefresh = <R, E>(s: PagedState<R, E>, e: { key: string; page: number }) =>
+  e.key === s.key && e.page === 1 && s.rows.length > 0;
 
 export const hasMore = <R, E>(s: PagedState<R, E>) =>
   s.status !== 'loading' && s.rows.length < s.total;

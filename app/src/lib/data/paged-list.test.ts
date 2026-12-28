@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { hasMore, initialPaged, type PagedState, pagedReducer } from './paged-list.ts';
+import {
+  hasMore,
+  initialPaged,
+  isFailedRefresh,
+  type PagedState,
+  pagedReducer,
+} from './paged-list.ts';
 
 type Row = { id: string };
 type State = PagedState<Row, { n: number }>;
@@ -79,6 +85,74 @@ describe('pagedReducer', () => {
     expect(next.rows).toHaveLength(1);
   });
 
+  it('a failed refresh keeps the rows and the pages, and is not a failed next page', () => {
+    const loaded = run(
+      start(),
+      { type: 'loaded', key: 'a', page: 1, rows: rows('1'), total: 5, extra: { n: 1 } },
+      { type: 'loaded', key: 'a', page: 2, rows: rows('2'), total: 5, extra: { n: 1 } },
+    );
+    const s = run(
+      loaded,
+      { type: 'refresh' },
+      { type: 'failed', key: 'a', page: 1, error: 'offline' },
+    );
+    expect(s).toEqual(loaded); // "Retry" at the end would ask for page 3 and look as if the refresh had worked
+    expect(isFailedRefresh(loaded, { key: 'a', page: 1 })).toBe(true);
+    expect(isFailedRefresh(loaded, { key: 'a', page: 3 })).toBe(false);
+    expect(isFailedRefresh(loaded, { key: 'b', page: 1 })).toBe(false);
+    expect(isFailedRefresh(start(), { key: 'a', page: 1 })).toBe(false);
+  });
+
+  it('a list with cursors: rows folded in meanwhile do not hide the older pages, and the last page ends it', () => {
+    const chat = run(
+      start(),
+      {
+        type: 'loaded',
+        key: 'a',
+        page: 1,
+        rows: rows('9', '8'),
+        total: 3,
+        more: true,
+        extra: { n: 1 },
+      },
+      { type: 'merged', key: 'a', rows: rows('11', '10', '9'), extra: { n: 1 } },
+      {
+        type: 'loaded',
+        key: 'a',
+        page: 2,
+        rows: rows('7', '6'),
+        total: 5,
+        more: true,
+        extra: { n: 1 },
+      },
+    );
+    expect(chat.rows).toHaveLength(6); // more than the 5 the pages count
+    expect(hasMore(chat)).toBe(true);
+    // The other way round: a row seen twice makes the list shorter than the count, and there is no page 3.
+    const end = run(
+      start(),
+      {
+        type: 'loaded',
+        key: 'a',
+        page: 1,
+        rows: rows('3', '2'),
+        total: 3,
+        more: true,
+        extra: { n: 1 },
+      },
+      {
+        type: 'loaded',
+        key: 'a',
+        page: 2,
+        rows: rows('2', '1'),
+        total: 4,
+        more: false,
+        extra: { n: 1 },
+      },
+    );
+    expect(hasMore(end)).toBe(false);
+  });
+
   it('knows when there is nothing more', () => {
     const s = run(start(), {
       type: 'loaded',
@@ -141,5 +215,16 @@ describe('pagedReducer', () => {
     expect(
       pagedReducer(ready, { type: 'merged', key: 'b', rows: rows('2'), extra: { n: 2 } }),
     ).toBe(ready);
+  });
+});
+
+// The hook cannot be rendered here: check that a failed refresh is told, by the same rule the list follows (M23-21).
+describe('usePagedList', () => {
+  it('says that a refresh failed, but only while the list is still open', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/lib/data/use-paged-list.ts', 'utf8');
+    expect(src).toMatch(
+      /stillOpen\(\) && isFailedRefresh\(stateRef\.current, \{ key: k, page \}\)\) \{\s*toast\(t\('states\.error\.refreshFailed'\), 'error'\)/,
+    );
   });
 });

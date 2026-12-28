@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isStale } from '../api/error.ts';
 import { createCursorPager } from './cursor-pager.ts';
 
 type Row = { id: string };
@@ -59,6 +60,68 @@ describe('createCursorPager (M23-05)', () => {
       return page([], null);
     });
     expect(next).toEqual(['new']);
+  });
+
+  it('a refresh that fails with several pages loaded keeps the place where the list goes on', async () => {
+    const pager = createCursorPager();
+    await pager.fetch<Row, null>('all', 1, async () => page(['a'], 'c-1'));
+    await pager.fetch<Row, null>('all', 2, async () => page(['b'], 'c-2'));
+    const offline = new Error('offline');
+    await expect(pager.fetch('all', 1, () => Promise.reject(offline))).rejects.toBe(offline);
+    const asked: (string | undefined)[] = [];
+    const third = await pager.fetch<Row, null>('all', 3, async (cursor) => {
+      asked.push(cursor);
+      return page(['c'], null);
+    });
+    expect(asked).toEqual(['c-2']); // not undefined: that is page 1 again
+    expect(third.more).toBe(false);
+  });
+
+  it('a next page asked for before a refresh and answered after it is dropped, also when it failed', async () => {
+    for (const outcome of ['answers', 'fails'] as const) {
+      const pager = createCursorPager();
+      await pager.fetch<Row, null>('all', 1, async () => page(['a'], 'old'));
+      let settle: (() => void) | undefined;
+      const late = pager.fetch<Row, null>(
+        'all',
+        2,
+        () =>
+          new Promise((resolve, reject) => {
+            settle = () =>
+              outcome === 'answers' ? resolve(page(['b'], 'old-2')) : reject(new Error('x'));
+          }),
+      );
+      await pager.fetch<Row, null>('all', 1, async () => page(['z'], 'new'));
+      settle?.();
+      expect(isStale(await late.catch((e: unknown) => e)), outcome).toBe(true);
+      const asked: (string | undefined)[] = [];
+      await pager.fetch<Row, null>('all', 2, async (cursor) => {
+        asked.push(cursor);
+        return page([], null);
+      });
+      expect(asked).toEqual(['new']);
+    }
+  });
+
+  it('late first pages of lists that were left never push out the list on screen', async () => {
+    const pager = createCursorPager();
+    const release: (() => void)[] = [];
+    const late = ['l1', 'l2', 'l3', 'l4'].map((key) =>
+      pager.fetch<Row, null>(
+        key,
+        1,
+        () => new Promise((resolve) => release.push(() => resolve(page([key], key)))),
+      ),
+    );
+    await pager.fetch<Row, null>('shown', 1, async () => page(['a'], 'shown-1'));
+    for (const r of release) r();
+    await Promise.all(late);
+    const asked: (string | undefined)[] = [];
+    await pager.fetch<Row, null>('shown', 2, async (cursor) => {
+      asked.push(cursor);
+      return page([], null);
+    });
+    expect(asked).toEqual(['shown-1']);
   });
 });
 
