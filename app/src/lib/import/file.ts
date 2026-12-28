@@ -10,6 +10,7 @@ const TYPES = [
   'application/csv',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.spreadsheet', // .ods, which the web takes too
 ];
 
 /** One file from the phone's files, copied to the app's cache so it can be read. Null when the person cancels. */

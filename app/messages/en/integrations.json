@@ -438,7 +438,8 @@
   "import": {
     "title": "Import leads",
     "button": "Import leads",
-    "intro": "Choose a CSV or Excel file. Any columns work, but each row needs at least an email or a phone. Nothing is added until you tap Start import.",
+    "intro": "Choose a CSV, Excel or OpenDocument file. Any columns work, but each row needs at least an email or a phone. Nothing is added until you tap Start import.",
+    "limits": "Up to 5 MB, 10,000 leads and 50 columns.",
     "choose": "Choose a file",
     "chooseAnother": "Choose another file",
     "checking": "Checking the file...",
@@ -474,8 +475,14 @@
     "runningHint": "The import runs on our servers. You can leave this screen and it keeps going.",
     "waiting": "Waiting for the connection to check the import...",
     "doneTitle": "Import finished",
-    "summary": "Created {created}, joined {merged}, and skipped {skipped}.",
-    "skipLine": "Row {row} skipped: no phone or email.",
+    "tile": {
+      "created": "Created",
+      "merged": "Joined",
+      "skipped": "Skipped",
+      "already": "Already there"
+    },
+    "skippedTitle": "Skipped rows",
+    "skipLine": "Row {row}: no phone or email",
     "skipMore": "And {n} more rows skipped.",
     "seeLeads": "See the leads",
     "another": "Import another file",

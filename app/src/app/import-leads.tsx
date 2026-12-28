@@ -7,8 +7,10 @@ import { Notice } from '../components/states/notice.tsx';
 import { OfflineNotice } from '../components/states/offline-banner.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Card } from '../components/ui/card.tsx';
+import { KpiTile } from '../components/ui/kpi-tile.tsx';
 import { Text } from '../components/ui/text.tsx';
 import type { CsvImportResponse, CsvStageResponse } from '../contracts/csv.ts';
+import { useAnnounce } from '../lib/a11y/use-announce.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { leadStore } from '../lib/data/lead-store.ts';
 import { t } from '../lib/i18n/index.ts';
@@ -20,6 +22,7 @@ import {
   stageProblem,
   startProblemText,
 } from '../lib/import/problems.ts';
+import { resultTiles, skippedNotListed } from '../lib/import/result.ts';
 import {
   noAnswer,
   type PickedFile,
@@ -28,6 +31,8 @@ import {
   startOnce,
   watchImport,
 } from '../lib/import/run.ts';
+import { kpiColumns } from '../lib/layout/size-class.ts';
+import { useSizeClass } from '../lib/layout/use-size-class.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
@@ -178,6 +183,8 @@ function Import({ projectId }: { projectId: string }) {
     void watch(stage, false);
   };
 
+  useAnnounce(announcement(phase)); // a message that appears in place is read out by a screen reader
+
   const again = () => go({ name: 'choose' });
   const leads = () => router.dismissTo('/leads');
   const busy = phase.name === 'checking' || phase.name === 'starting';
@@ -199,11 +206,14 @@ function Import({ projectId }: { projectId: string }) {
       {phase.name === 'choose' ? (
         <>
           <Text>{t('integrations.import.intro')}</Text>
+          <Text tone="muted">{t('integrations.import.limits')}</Text>
           {phase.problem ? (
-            <Card style={styles.card}>
-              <Text variant="bodyStrong">{phase.problem.title}</Text>
-              <Text>{phase.problem.text}</Text>
-            </Card>
+            <View accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
+              <Card style={styles.card}>
+                <Text variant="bodyStrong">{phase.problem.title}</Text>
+                <Text>{phase.problem.text}</Text>
+              </Card>
+            </View>
           ) : null}
         </>
       ) : null}
@@ -237,18 +247,34 @@ function Import({ projectId }: { projectId: string }) {
       ) : null}
       {phase.name === 'done' ? <Result result={phase.result} /> : null}
       {phase.name === 'lost' ? (
-        <View style={styles.block}>
+        <View style={styles.block} accessibilityLiveRegion="assertive">
           <Notice icon="alert" text={t('integrations.import.progressLost')} />
         </View>
       ) : null}
       {phase.name === 'failed' ? (
-        <View style={styles.block}>
+        <View style={styles.block} accessibilityLiveRegion="assertive">
           <Notice icon="alert" text={t('integrations.import.failedTitle')} />
           <Text>{t('integrations.import.failedBody')}</Text>
         </View>
       ) : null}
     </Screen>
   );
+}
+
+/** What a screen reader says when the screen changes in place, or null when nothing needs saying. */
+function announcement(phase: Phase): string | null {
+  switch (phase.name) {
+    case 'choose':
+      return phase.problem ? `${phase.problem.title} ${phase.problem.text}` : null;
+    case 'done':
+      return t('integrations.import.doneTitle');
+    case 'failed':
+      return `${t('integrations.import.failedTitle')} ${t('integrations.import.failedBody')}`;
+    case 'lost':
+      return t('integrations.import.progressLost');
+    default:
+      return null;
+  }
 }
 
 function footerFor(
@@ -368,17 +394,29 @@ function Ready({
 }
 
 function Result({ result }: { result: CsvImportResponse }) {
-  const { summary, skips } = result;
-  const more = summary.skipped - skips.length;
+  const { sizeClass } = useSizeClass();
+  const columns = kpiColumns(sizeClass);
+  const more = skippedNotListed(result);
   return (
     <View style={styles.block} accessibilityLiveRegion="polite">
       <Text variant="section">{t('integrations.import.doneTitle')}</Text>
-      <Text variant="bodyStrong">{t('integrations.import.summary', summary)}</Text>
-      {skips.map((s) => (
-        <Text key={s.row} tone="muted">
-          {t('integrations.import.skipLine', { row: s.row })}
-        </Text>
-      ))}
+      <View style={styles.tiles}>
+        {resultTiles(result).map((tile) => (
+          <KpiTile key={tile.key} label={tile.label} value={tile.value} columns={columns} />
+        ))}
+      </View>
+      {result.skips.length > 0 ? (
+        <>
+          <Text variant="label" tone="muted">
+            {t('integrations.import.skippedTitle')}
+          </Text>
+          <Card style={styles.card}>
+            {result.skips.map((s) => (
+              <Text key={s.row}>{t('integrations.import.skipLine', { row: s.row })}</Text>
+            ))}
+          </Card>
+        </>
+      ) : null}
       {more > 0 ? <Text tone="muted">{t('integrations.import.skipMore', { n: more })}</Text> : null}
     </View>
   );
@@ -386,7 +424,8 @@ function Result({ result }: { result: CsvImportResponse }) {
 
 const styles = StyleSheet.create({
   card: { gap: space[2] },
-  block: { gap: space[2] },
+  block: { gap: space[3] },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
   column: { flexDirection: 'row', justifyContent: 'space-between', gap: space[3] },
   header: { flex: 1 },
   target: { flexShrink: 0, maxWidth: '50%', textAlign: 'right' },
