@@ -22,8 +22,15 @@ export const integrationsStore = {
   bump: () => set({ version: state.version + 1 }),
   setAttention: (attention: 'needs' | 'all') => set({ attention }),
   setFilter: (filter: ConnectionFilter) => set({ filter }),
+  /** Another client project: the lists ask again and a half-edited mapping goes, but the Connections tab and filters stay,
+   * because that list is about every client project (M23-32). */
+  forProjectChange: () => {
+    setupStore.clear(); // a half-edited mapping is not carried to another client project
+    set({ version: state.version + 1 });
+  },
+  /** Sign-out: everything, including the tab and filters. */
   clear: () => {
-    setupStore.clear(); // a half-edited mapping is not carried to the next person or client project
+    setupStore.clear(); // a half-edited mapping is not carried to the next person
     set({ ...START, version: state.version + 1 });
   },
   subscribe(l: Listener) {

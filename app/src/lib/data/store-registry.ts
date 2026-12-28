@@ -26,12 +26,14 @@ const PROJECT_STORES: readonly Emptiable[] = [
   { name: 'contactStore', clear: () => contactStore.clear() },
   { name: 'reportsStore', clear: () => reportsStore.clear() },
   { name: 'pipelineStore', clear: () => pipelineStore.clear() },
-  { name: 'integrationsStore', clear: () => integrationsStore.clear() }, // also the half-edited field mapping
+  // Also the half-edited field mapping. The Connections tab and filters stay (about every client project): they go at sign-out.
+  { name: 'integrationsStore', clear: () => integrationsStore.forProjectChange() },
 ];
 
 /** Only at sign-out: one icon per client project, kept on purpose when the client project changes. */
 const SIGN_OUT_ONLY: readonly Emptiable[] = [
   { name: 'faviconCache', clear: () => faviconCache.clear() },
+  { name: 'integrationsChoices', clear: () => integrationsStore.clear() }, // the Connections tab and filters
 ];
 
 export const projectStoreNames = (): string[] => PROJECT_STORES.map((s) => s.name);
