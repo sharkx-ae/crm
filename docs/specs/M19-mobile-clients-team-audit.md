@@ -2,7 +2,7 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules apply) · Web specs: [F2b](F2b-clients-projects.md), [R5](R5-client-website-and-delete.md), [R6](R6-client-projects.md), [F1e](F1e-audit-viewer.md) · Tracker: none
 
-**Requested on 2026-12-27.** Status: S1 built on `app-changes` on 2026-12-27, without Delete; not run on a device. S2 and S3 follow.
+**Requested on 2026-12-27.** Status: S1 (without Delete), S2 and S3 built on `app-changes`; not run on a device. Report of S2 and S3: [M16 to M20](../reviews/M16-M20-report.md).
 
 **Decided by Vansh on 2026-12-27: deleting a client project or a manager stays on the web.** The app has no Delete for either and the api has no phone route for it. The parts below that describe it are kept for a later version only. Confirmed again on 2026-12-28.
 
@@ -76,7 +76,7 @@ Uses the user routes of M17 S1 with `kind=manager`, and two more:
 
 **Done when**
 - [ ] Every action shows the same result on the web, and a disabled manager is signed out of the app.
-- [ ] A manager has no Team row, and `kind=manager` answers 403.
+- [x] A manager has no Team row, and `kind=manager` answers 403.
 
 ## S3 · Audit log
 
@@ -91,8 +91,8 @@ Uses the user routes of M17 S1 with `kind=manager`, and two more:
 
 **Done when**
 - [ ] The same filters give the same entries as the web, also around midnight.
-- [ ] A test proves the phone's answer has no `meta`.
-- [ ] A manager and a client user get 403.
+- [x] A test proves the phone's answer has no `meta`.
+- [x] A manager and a client user get 403.
 
 ## Tests
 
