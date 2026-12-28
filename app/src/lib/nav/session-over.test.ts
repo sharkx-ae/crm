@@ -13,6 +13,7 @@ import { saveThen } from './save-then.ts';
 const phone = fakePhone();
 const { default: NewClient } = await import('../../app/client-new.tsx');
 const { default: EditClient } = await import('../../app/client-edit.tsx');
+const { default: InviteUser } = await import('../../app/user-invite.tsx');
 const { default: DeleteContact } = await import('../../app/contact-delete.tsx');
 const { contactStore } = await import('../data/contact-store.ts');
 const { useSettingSave } = await import('../../components/settings/use-setting-save.ts');
@@ -44,6 +45,14 @@ const screens = {
     await settle();
     s.type('Other name', t('clients.form.name'));
     return { s, save: () => s.press(t('common.saveChanges')) };
+  },
+  'an invited client user': (error: ApiError) => {
+    phone.params = { kind: 'client' };
+    phone.api = { inviteUser: vi.fn(async () => Promise.reject(error)) };
+    const s = phone.show(InviteUser);
+    s.type('Person', t('users.form.name'));
+    s.type('person@example.com', t('users.form.email'));
+    return { s, save: () => s.press(t('users.form.submit')) };
   },
   'a deleted contact': (error: ApiError) => {
     contactStore.askDelete({ id: 'c1', projectId: PROJECT, name: 'Layla', people: [{ id: 'c1' }] });
