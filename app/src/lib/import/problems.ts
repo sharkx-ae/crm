@@ -20,6 +20,14 @@ export class FileUnreadable extends Error {
   }
 }
 
+/** The upload ran for a long time and then broke: the api cuts a request that takes more than about 30 seconds (M22-15). */
+export class UploadTooSlow extends Error {
+  constructor() {
+    super('upload_too_slow');
+    this.name = 'UploadTooSlow';
+  }
+}
+
 const REASONS = [
   'no_contact_column',
   'encrypted',
@@ -42,6 +50,8 @@ export function stageProblem(error: unknown): Problem {
   if (error instanceof FileTooLarge)
     return { title, text: t('integrations.import.problem.file_too_large') };
   if (error instanceof FileUnreadable) return { title, text: t('integrations.import.pickFailed') };
+  if (error instanceof UploadTooSlow)
+    return { title, text: t('integrations.import.uploadTooSlow') };
   if (error instanceof ApiError && error.kind === 'api') {
     if (error.code === 'VALIDATION' && isReason(error.details?.reason)) {
       return { title, text: t(`integrations.import.problem.${error.details.reason}`) };

@@ -501,6 +501,7 @@
       "empty": "The file has no leads in it."
     },
     "pickFailed": "We could not open that file. Choose it again.",
+    "uploadTooSlow": "The file took too long to send on this connection. Try again on Wi-Fi or a faster connection, or split the file into smaller ones.",
     "uploadFailed": "We could not send the file. Check your connection and try again.",
     "startFailed": "We could not start the import. Try again.",
     "rateLimitedOne": "You have imported too many files. Try again in 1 minute.",

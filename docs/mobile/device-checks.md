@@ -85,6 +85,13 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] Import: a 5 MB file on a slow connection; a file over 5 MB is refused before it is sent.
 - [ ] Import: losing the network right after Start does not import twice, and the screen says what happened.
 - [ ] Import: the picker's copy of the file is gone from the phone afterwards.
+- [ ] Import: kill the app during the upload, open it again: the picker's copy of the file is gone (Android cache and the iPhone's own copy; the iPhone one may stay: check and report).
+- [ ] Import: tap Start with the network off: the screen says it does not know yet if the import started and asks you to stay; once back online it shows the real state.
+- [ ] Import: change the client project (a tapped notification) while the file is on screen: the screen starts afresh, with no old file or result.
+- [ ] Import: the check before Start shows the client project, the file name and each column's target, at 390 and 360 wide and at 200% text; the result shows tiles and the skipped rows.
+- [ ] Import: an .ods file can be chosen in the picker on both phones.
+- [ ] Import: a 4 MB file on a very slow connection ends with the "too long to send on this connection" message, not "check your connection". Try it behind the real host too.
+- [ ] Import: with a screen reader, a refused file, a failed import and the finished result are read out when they appear.
 - [ ] Layout of Reports, Export, Import, the connector screens and the website form at 390 and 360 wide and at 200% text, beside the mockups.
 
 ## Maestro flows: written, not run

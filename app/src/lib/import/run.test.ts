@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CsvImportResponse, CsvStageResponse } from '../../contracts/csv.ts';
 import { ApiError } from '../api/error.ts';
-import { stageProblem, startProblemText } from './problems.ts';
+import { stageProblem, startProblemText, UploadTooSlow } from './problems.ts';
 import { stageFile, startConfirmed, startOnce, watchImport } from './run.ts';
 
 const UPLOAD = '3f1d2c4e-0b1a-4c3d-8e5f-6a7b8c9d0e1f';
@@ -303,5 +303,45 @@ describe('problem texts', () => {
       '1 minute',
     );
     expect(startProblemText(offline())).toContain('could not start');
+  });
+});
+
+describe('an upload the api cut off because it was too slow (M22-15)', () => {
+  const file = { uri: 'file:///a.csv', name: 'a.csv', size: 4_000_000 };
+  const clock = (ms: number) => {
+    let n = 0;
+    return () => (n++ === 0 ? 0 : ms);
+  };
+  const run = (error: unknown, ms: number) =>
+    stageFile(file, {
+      read: async () => blobOf(4_000_000),
+      send: async () => {
+        throw error;
+      },
+      remove: () => {},
+      now: clock(ms),
+    });
+
+  it('says the file is too slow for this connection when the upload ran long and then broke', async () => {
+    await expect(run(offline(), 40_000)).rejects.toBeInstanceOf(UploadTooSlow);
+    await expect(
+      run(new ApiError('INTERNAL', 0, { kind: 'timeout' }), 120_000),
+    ).rejects.toBeInstanceOf(UploadTooSlow);
+    await expect(
+      run(new ApiError('INTERNAL', 408, { kind: 'contract' }), 31_000),
+    ).rejects.toBeInstanceOf(UploadTooSlow);
+  });
+
+  it('keeps "check your connection" for a call that failed at once', async () => {
+    await expect(run(offline(), 800)).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  it('keeps the api reasons for a file it refused', async () => {
+    const refused = new ApiError('VALIDATION', 422, { details: { reason: 'empty' } });
+    await expect(run(refused, 50_000)).rejects.toBe(refused);
+  });
+
+  it('is told in words that suggest a faster connection or a smaller file', () => {
+    expect(stageProblem(new UploadTooSlow()).text).toMatch(/Wi-Fi|faster/i);
   });
 });
