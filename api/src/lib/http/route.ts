@@ -48,20 +48,19 @@ export async function requireSession(
   return resolved;
 }
 
-// A body may take up to a minute to arrive. A session that was ended, or a person who was disabled or removed from the
-// project in that time, must not write any more, and the services trust the session they are given: when more than this
-// passed since the look before the body, the handler looks again (without charging the address a second time).
-const LOOK_AGAIN_AFTER_MS = 1000;
-
 // M22-01: the phone's routes are on the open internet, so who is asking is settled before their body is read (16 MB
 // for a file). Runs as the route's own `onRequest`, after the app's hooks (request id, context, address).
+// A body may take up to a minute to arrive. A session that was ended, or a person who was disabled or removed from the
+// project in that time, must not write any more, and the services trust the session they are given: when the body was not
+// all here at the first look, the handler looks again (without charging the address a second time).
 const admitPhone = (access: RouteAccess) =>
   async function admit(req: FastifyRequest, reply: FastifyReply): Promise<void> {
     try {
       // Capped per address before the token is even looked up.
       await chargeMobileAddress(req.sx.ip);
       const session = await requireSession(req.server, req, access, 'mobile');
-      req.sx.phone = { session, at: performance.now() };
+      // `complete` is false only for a real socket with body bytes still to come (`app.inject` has no such field).
+      req.sx.phone = { session, bodyToCome: req.raw.complete === false };
     } catch (e) {
       stopReading(req, reply);
       throw e;
@@ -167,8 +166,8 @@ declare module 'fastify' {
     sharkxAssertAudit: boolean;
   }
   interface FastifyRequest {
-    /** `phone`: who a phone request is, resolved in `onRequest` before its body was read (M22-01), and when. */
-    sx: { ip: string; userId?: string; phone?: { session: ResolvedSession; at: number } };
+    /** `phone`: who a phone request is, resolved in `onRequest` before its body was read (M22-01). */
+    sx: { ip: string; userId?: string; phone?: { session: ResolvedSession; bodyToCome: boolean } };
   }
 }
 
@@ -249,10 +248,9 @@ export function defineRoute<
           // Charged and resolved already (`admitPhone`). Nothing kept means the hook did not run: refuse.
           const kept = req.sx.phone;
           if (!kept) throw new AppError('UNAUTHENTICATED');
-          session =
-            performance.now() - kept.at > LOOK_AGAIN_AFTER_MS
-              ? await requireSession(app, req, spec.access, spec.channel)
-              : kept.session;
+          session = kept.bodyToCome
+            ? await requireSession(app, req, spec.access, spec.channel)
+            : kept.session;
         } else {
           session = await requireSession(app, req, spec.access, spec.channel);
         }

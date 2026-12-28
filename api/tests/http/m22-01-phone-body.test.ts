@@ -206,7 +206,7 @@ describe.each(uploads)('M22-01: access that ends while a $name is on its way', (
         )
       ).rows[0].n,
     );
-  /** The head and one byte, then `meanwhile`, then the rest a good second later. */
+  /** The head and one byte, then `meanwhile`, then the rest a moment later. */
   const slowly = async (meanwhile: (userId: string) => Promise<unknown>) => {
     const user = await seedUser({ role: 'client', projectId: w.a.projectId });
     const { token } = await signIn(app, mail, user.email);
@@ -214,7 +214,7 @@ describe.each(uploads)('M22-01: access that ends while a $name is on its way', (
     const later = (async () => {
       await vi.waitFor(() => expect(resolved).toBe(looks + 1));
       await meanwhile(user.id);
-      await new Promise((r) => setTimeout(r, 1200));
+      await new Promise((r) => setTimeout(r, 100));
       return u.file.subarray(1);
     })();
     const res = await upload(
