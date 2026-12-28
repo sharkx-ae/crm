@@ -1,7 +1,9 @@
 import type { ErrorCode } from '../../contracts/common.ts';
 
 // `api` = the api answered with a CONTRACTS §7 error body. The rest never reached a valid answer.
-export type ApiErrorKind = 'api' | 'network' | 'timeout' | 'contract';
+// `stale` = an answer came back for a session that is no longer the one in use (sign-out, or another sign-in, while the
+// request was open). It is dropped, success or error, and no screen says anything for it (M23-01, M23-16, M23-17).
+export type ApiErrorKind = 'api' | 'network' | 'timeout' | 'contract' | 'stale';
 
 export class ApiError extends Error {
   code: ErrorCode;
@@ -28,3 +30,6 @@ export class ApiError extends Error {
     this.retryAfterSec = opts.retryAfterSec;
   }
 }
+
+/** True for an answer that was dropped because the session changed while it was on its way. */
+export const isStale = (e: unknown): boolean => e instanceof ApiError && e.kind === 'stale';

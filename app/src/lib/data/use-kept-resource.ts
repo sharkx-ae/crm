@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isStale } from '../api/error.ts';
 import { latestGate } from './latest-gate.ts';
 
 type State<T> =
@@ -24,6 +25,7 @@ export function useKeptResource<T>(key: string, load: () => Promise<T>) {
       const data = await loadRef.current();
       if (gate.isLatest(mine)) setState({ status: 'ready', data, pending: false });
     } catch (error) {
+      if (isStale(error)) return;
       if (gate.isLatest(mine)) setState({ status: 'error', error });
     }
   }, [gate]);

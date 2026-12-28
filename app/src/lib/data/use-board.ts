@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isStale } from '../api/error.ts';
 import { errorMessage } from '../api/error-message.ts';
 import { useSession } from '../session/session-context.tsx';
 import { pipelineStore, usePipeline } from './pipeline-store.ts';
@@ -23,6 +24,7 @@ export function useBoard(projectId: string) {
       });
       pipelineStore.loaded(mine, board);
     } catch (error) {
+      if (isStale(error)) return; // the session changed while this was on its way: nothing to say
       pipelineStore.failed(mine, error, errorMessage(error));
     }
   }, [api, projectId, from, to, source, status]);

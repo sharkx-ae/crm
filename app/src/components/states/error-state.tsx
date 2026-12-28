@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { isStale } from '../../lib/api/error.ts';
 import { errorMessage } from '../../lib/api/error-message.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { colors, space } from '../../theme/theme.ts';
@@ -8,6 +9,7 @@ import { Text } from '../ui/text.tsx';
 
 // What happened and what to do, with a retry. Reads an ApiError (or anything) and never shows a code or a body.
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  if (isStale(error)) return null; // an answer of a session that is gone: nothing to show
   return (
     <View accessibilityLiveRegion="polite" style={styles.wrap}>
       <Icon name="alert" size={32} color={colors.danger} />

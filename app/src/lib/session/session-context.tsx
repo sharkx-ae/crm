@@ -11,6 +11,7 @@ import {
 import type { ActiveSessionResponse } from '../../contracts/auth.ts';
 import { ApiError, createApiClient } from '../api/client.ts';
 import { createEndpoints, type Endpoints } from '../api/endpoints.ts';
+import { isStale } from '../api/error.ts';
 import { getEnv } from '../env.ts';
 import { pushState } from '../push/push-state.ts';
 import { secureDeviceStore, secureTokenStore } from './secure-token-store.ts';
@@ -74,6 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       dispatch({ type: 'restored', me: await api.me({ timeoutMs: BOOT_TIMEOUT_MS }) });
     } catch (e) {
+      if (isStale(e)) return; // the person signed in or out meanwhile: this check is of a session that is gone
       if (e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout')) {
         dispatch({ type: 'bootFailed' }); // keep the token: the person is probably just offline
         return;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isStale } from '../api/error.ts';
 
 type State<T> =
   | { status: 'loading'; data?: undefined; error?: undefined }
@@ -19,6 +20,7 @@ export function useResource<T>(key: string, load: () => Promise<T>) {
       const data = await loadRef.current();
       if (k === keyRef.current) setState({ status: 'ready', data });
     } catch (error) {
+      if (isStale(error)) return;
       if (k === keyRef.current) setState({ status: 'error', error });
     }
   }, []);

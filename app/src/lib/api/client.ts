@@ -53,6 +53,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     init: RequestInit = {},
   ): Promise<z.infer<S>> {
     const sentToken = init.auth === false ? null : await options.getToken();
+    // Set when this very answer ended the session (a 401 for the token in use) or was a 404 to report.
+    let endedSession = false;
+    let notFound = false;
     const headers: Record<string, string> = {
       accept: 'application/json',
       'x-request-id': nextId(),
@@ -62,61 +65,81 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (init.raw) headers['content-type'] = init.raw.contentType;
     else if (init.body !== undefined) headers['content-type'] = 'application/json';
 
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(
-      () => {
-        timedOut = true;
-        controller.abort();
-      },
-      init.timeoutMs ?? options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    );
+    const run = async (): Promise<z.infer<S>> => {
+      const controller = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(
+        () => {
+          timedOut = true;
+          controller.abort();
+        },
+        init.timeoutMs ?? options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      );
 
-    let res: Response;
-    try {
-      res = await doFetch(base + path, {
-        method: init.method ?? (init.body !== undefined || init.raw ? 'POST' : 'GET'),
-        headers,
-        body: init.raw
-          ? init.raw.body
-          : init.body !== undefined
-            ? JSON.stringify(init.body)
-            : undefined,
-        signal: controller.signal,
-      });
-    } catch {
-      throw new ApiError('INTERNAL', 0, { kind: timedOut ? 'timeout' : 'network' });
-    } finally {
-      clearTimeout(timer);
-    }
-
-    let payload: unknown;
-    if (res.status !== 204) {
+      let res: Response;
       try {
-        payload = await res.json();
+        res = await doFetch(base + path, {
+          method: init.method ?? (init.body !== undefined || init.raw ? 'POST' : 'GET'),
+          headers,
+          body: init.raw
+            ? init.raw.body
+            : init.body !== undefined
+              ? JSON.stringify(init.body)
+              : undefined,
+          signal: controller.signal,
+        });
       } catch {
-        throw new ApiError('INTERNAL', res.status, { kind: 'contract' });
+        throw new ApiError('INTERNAL', 0, { kind: timedOut ? 'timeout' : 'network' });
+      } finally {
+        clearTimeout(timer);
       }
-    }
 
-    if (!res.ok) {
-      const parsed = errorBody.safeParse(payload);
-      if (!parsed.success) throw new ApiError('INTERNAL', res.status, { kind: 'contract' });
-      const { code, details, retryAfterSec } = parsed.data.error;
-      // Once per token, however many calls were in flight when it expired.
-      // A 401 belongs to the session that sent the call. It ends the session in use only when that is still the same
-      // one: an answer that comes late, after a sign-out or a new sign-in, must not end the next person's session (M23-01).
-      if (res.status === 401 && sentToken && sentToken !== expiredToken) {
-        expiredToken = sentToken;
-        if ((await options.getToken()) === sentToken) options.onUnauthorized?.();
+      let payload: unknown;
+      if (res.status !== 204) {
+        try {
+          payload = await res.json();
+        } catch {
+          throw new ApiError('INTERNAL', res.status, { kind: 'contract' });
+        }
       }
-      if (res.status === 404) options.onNotFound?.();
-      throw new ApiError(code, res.status, { details, retryAfterSec });
-    }
 
-    const ok = schema.safeParse(payload);
-    if (!ok.success) throw new ApiError('INTERNAL', res.status, { kind: 'contract' });
-    return ok.data;
+      if (!res.ok) {
+        const parsed = errorBody.safeParse(payload);
+        if (!parsed.success) throw new ApiError('INTERNAL', res.status, { kind: 'contract' });
+        const { code, details, retryAfterSec } = parsed.data.error;
+        // Once per token, however many calls were in flight when it expired. A 401 ends the session only when the token it
+        // was sent with is still the one in use (M23-01).
+        if (res.status === 401 && sentToken && sentToken !== expiredToken) {
+          expiredToken = sentToken;
+          if ((await options.getToken()) === sentToken) {
+            endedSession = true;
+            options.onUnauthorized?.();
+          }
+        }
+        notFound = res.status === 404;
+        throw new ApiError(code, res.status, { details, retryAfterSec });
+      }
+
+      const ok = schema.safeParse(payload);
+      if (!ok.success) throw new ApiError('INTERNAL', res.status, { kind: 'contract' });
+      return ok.data;
+    };
+
+    let outcome: { value: z.infer<S> } | { error: unknown };
+    try {
+      outcome = { value: await run() };
+    } catch (error) {
+      outcome = { error };
+    }
+    // An answer for a session that is no longer the one in use is dropped, success or error (M23-01, M23-16, M23-17): the
+    // person signed out, or someone signed in, while the request was open. It never changes what is on screen, ends a
+    // session or shows a message. An answer that itself ended the session is the one exception.
+    if (!endedSession && sentToken && (await options.getToken()) !== sentToken) {
+      throw new ApiError('INTERNAL', 0, { kind: 'stale' });
+    }
+    if (notFound) options.onNotFound?.();
+    if ('error' in outcome) throw outcome.error;
+    return outcome.value;
   }
 
   return { request };

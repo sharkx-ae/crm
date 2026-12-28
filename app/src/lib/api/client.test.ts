@@ -176,62 +176,118 @@ describe('expired session', () => {
   });
 });
 
-// M23-01: a 401 belongs to the session that sent it. It ends the session in use only if that is still the same one.
-describe('a late 401 (M23-01)', () => {
-  const lateClient = (current: () => string | null, release: { fn: () => void }) => {
+// M23-01, M23-16, M23-17: an answer belongs to the session that sent the request. When the token in use is no longer the
+// one it was sent with (a sign-out, or another sign-in, while it was open) the answer is dropped, success or error, with
+// a "stale" error that no screen shows, and it never ends the session in use.
+describe('an answer for a session that is no longer in use (stale)', () => {
+  const held = (status: number, body: unknown, current: { token: string | null }) => {
+    const release = { fn: () => {} };
     const onUnauthorized = vi.fn();
+    const onNotFound = vi.fn();
     const client = createApiClient({
       baseUrl: 'https://api.example.com',
-      getToken: current,
+      getToken: () => current.token,
       onUnauthorized,
+      onNotFound,
       fetch: (async () => {
         await new Promise<void>((resolve) => {
           release.fn = resolve;
         });
-        return json(errBody('UNAUTHENTICATED'), 401);
+        return json(body, status);
       }) as unknown as typeof fetch,
       timeoutMs: 1000,
     });
-    return { client, onUnauthorized };
+    const tick = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    return { client, release, onUnauthorized, onNotFound, tick };
   };
+  const stale = { kind: 'stale' };
 
-  it('of an old session does not end the new one (a slow request open at sign-out)', async () => {
-    let token: string | null = 'old';
-    const release = { fn: () => {} };
-    const { client, onUnauthorized } = lateClient(() => token, release);
-    const pending = client.request(schema, '/slow');
-    await Promise.resolve();
-    await Promise.resolve();
-    token = null; // signed out ...
-    token = 'new'; // ... and someone signed in
-    release.fn();
-    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
-    expect(onUnauthorized).not.toHaveBeenCalled();
+  it('drops a success answer after a sign-out and a sign-in of another person', async () => {
+    const cur = { token: 'old' as string | null };
+    const h = held(200, { ok: true }, cur);
+    const req = h.client.request(schema, '/slow');
+    await h.tick();
+    cur.token = null;
+    cur.token = 'other-person';
+    h.release.fn();
+    await expect(req).rejects.toMatchObject(stale);
   });
 
-  it('of the sign-out call itself (its session had already ended) does not end the next sign-in', async () => {
-    let token: string | null = 'old';
-    const release = { fn: () => {} };
-    const { client, onUnauthorized } = lateClient(() => token, release);
-    const logout = client.request(schema, '/auth/logout', { body: {} });
-    await Promise.resolve();
-    await Promise.resolve();
-    token = null; // the phone signs out at once, without waiting for the call
-    release.fn();
-    await expect(logout).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
-    expect(onUnauthorized).not.toHaveBeenCalled();
-    token = 'next'; // and the next person's session is untouched
-    expect(token).toBe('next');
+  it('drops a success answer after the same person signed out and in again (a new token)', async () => {
+    const cur = { token: 'first' as string | null };
+    const h = held(200, { ok: true }, cur);
+    const req = h.client.request(schema, '/slow');
+    await h.tick();
+    cur.token = null;
+    cur.token = 'second';
+    h.release.fn();
+    await expect(req).rejects.toMatchObject(stale);
   });
 
-  it('of the session still in use ends it, as before', async () => {
-    const release = { fn: () => {} };
-    const { client, onUnauthorized } = lateClient(() => 'same', release);
-    const pending = client.request(schema, '/slow');
-    await Promise.resolve();
-    await Promise.resolve();
-    release.fn();
-    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  it('drops an error answer too, and reports no 404 and no 401 for it', async () => {
+    for (const [status, code] of [
+      [401, 'UNAUTHENTICATED'],
+      [404, 'NOT_FOUND'],
+      [500, 'INTERNAL'],
+    ] as const) {
+      const cur = { token: 'old' as string | null };
+      const h = held(status, errBody(code), cur);
+      const req = h.client.request(schema, '/slow');
+      await h.tick();
+      cur.token = 'new';
+      h.release.fn();
+      await expect(req).rejects.toMatchObject(stale);
+      expect(h.onUnauthorized).not.toHaveBeenCalled();
+      expect(h.onNotFound).not.toHaveBeenCalled();
+    }
+  });
+
+  it('drops the answer of the sign-out call itself, which the phone does not wait for', async () => {
+    const cur = { token: 'old' as string | null };
+    const h = held(401, errBody('UNAUTHENTICATED'), cur);
+    const logout = h.client.request(schema, '/auth/logout', { body: {} });
+    await h.tick();
+    cur.token = null;
+    h.release.fn();
+    await expect(logout).rejects.toMatchObject(stale);
+    expect(h.onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('still answers a call whose token is the one in use, and still ends the session on its own 401', async () => {
+    const cur = { token: 'same' as string | null };
+    const ok = held(200, { ok: true }, cur);
+    const req = ok.client.request(schema, '/slow');
+    await ok.tick();
+    ok.release.fn();
+    await expect(req).resolves.toEqual({ ok: true });
+
+    const gone = held(401, errBody('UNAUTHENTICATED'), cur);
+    const expired = gone.client.request(schema, '/slow');
+    await gone.tick();
+    gone.release.fn();
+    await expect(expired).rejects.toMatchObject({ code: 'UNAUTHENTICATED', kind: 'api' });
+    expect(gone.onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps sign-in working: a call made without a session is never stale', async () => {
+    const cur = { token: null as string | null };
+    const h = held(200, { ok: true }, cur);
+    const login = h.client.request(schema, '/auth/login', { body: {}, auth: false });
+    await h.tick();
+    cur.token = 'pending'; // another call set the pending token meanwhile
+    h.release.fn();
+    await expect(login).resolves.toEqual({ ok: true });
+  });
+
+  it('keeps the code step working: the pending token is still the one in use when its answer arrives', async () => {
+    const cur = { token: 'pending' as string | null };
+    const h = held(200, { ok: true }, cur);
+    const verify = h.client.request(schema, '/auth/code/verify', { body: {} });
+    await h.tick();
+    h.release.fn(); // the app swaps in the real token only after this answer
+    await expect(verify).resolves.toEqual({ ok: true });
   });
 });

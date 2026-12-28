@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { isStale } from '../api/error.ts';
 import { hasMore, initialPaged, type PagedState, pagedReducer } from './paged-list.ts';
 
 type Page<Row, Extra> = { rows: Row[]; total: number; extra: Extra };
@@ -23,6 +24,7 @@ export function usePagedList<Row extends { id: string }, Extra>(
       const res = await fetchRef.current(page);
       dispatch({ type: 'loaded', key: k, page, ...res });
     } catch (error) {
+      if (isStale(error)) return;
       dispatch({ type: 'failed', key: k, page, error });
     }
   }, []);
