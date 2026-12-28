@@ -1,8 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { SetupFinished } from '../components/integrations/setup-finished.tsx';
 import { SetupGate } from '../components/integrations/setup-gate.tsx';
 import { SetupProblem } from '../components/integrations/setup-problem.tsx';
+import { StepHead } from '../components/integrations/step-head.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { EmptyState } from '../components/states/empty-state.tsx';
@@ -27,7 +29,6 @@ import {
   readMapping,
   type SetupPlatform,
   setupPlatformOf,
-  stepLabel,
   targetLabel,
   targetOf,
 } from '../lib/integrations/setup.ts';
@@ -42,16 +43,23 @@ import { colors, MIN_TARGET, space } from '../theme/theme.ts';
 // "Skip for now" is allowed. Everything is saved with one press, one form after another; each form that could not be saved
 // is named (in a message when the screen was left meanwhile).
 export default function SetupFieldsRoute() {
-  const { platform: raw, projectId: wanted } = useLocalSearchParams<{
+  const {
+    platform: raw,
+    projectId: wanted,
+    first,
+  } = useLocalSearchParams<{
     platform: string;
     projectId?: string;
+    first?: string;
   }>();
   const platform = setupPlatformOf(String(raw ?? ''));
   return (
     <RequireRoute path="/integrations">
       {platform ? (
         <SetupGate wanted={wanted}>
-          {(projectId) => <Fields projectId={projectId} platform={platform} />}
+          {(projectId) => (
+            <Fields projectId={projectId} platform={platform} first={first === '1'} />
+          )}
         </SetupGate>
       ) : (
         <NotFoundScreen />
@@ -60,7 +68,15 @@ export default function SetupFieldsRoute() {
   );
 }
 
-function Fields({ projectId, platform }: { projectId: string; platform: SetupPlatform }) {
+function Fields({
+  projectId,
+  platform,
+  first,
+}: {
+  projectId: string;
+  platform: SetupPlatform;
+  first: boolean;
+}) {
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
@@ -74,6 +90,7 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
   } | null>(null);
   const [saveProblem, setSaveProblem] = useState<{ title: string; error: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [finished, setFinished] = useState(false);
   const saving = useRef(false);
   const stored = useRef<Record<string, Mapping>>({});
   const latest = useRef(0);
@@ -118,6 +135,13 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
 
   const leave = () =>
     router.dismissTo({ pathname: '/integrations/[platform]', params: { platform, projectId } });
+  // The end of the steps. A first setup says that the platform is connected, but only when that is so: without a form
+  // nothing arrives, and the connector then says "Setup not finished". Google's forms appear with their first lead.
+  const finish = () => {
+    if (first && !problem && (platform === 'google' || (forms ?? []).length > 0)) {
+      setFinished(true);
+    } else leave();
+  };
 
   const saveAll = async () => {
     if (saving.current || offline || !forms) return;
@@ -144,7 +168,7 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
       toast(t('integrations.source.mapping.saved'));
       if (!open) return;
       unlock(); // all saved: leaving does not ask
-      leave();
+      finish();
       return;
     }
     const { names, error } = saveFailure(res.failed);
@@ -159,6 +183,27 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
     unlock(); // the form is gone and the others are saved: there is nothing left to save
     leave();
   };
+
+  if (finished) {
+    return (
+      <Screen
+        edges={['bottom']}
+        footer={
+          <Button
+            variant="primary"
+            label={t('integrations.wizard.done.button')}
+            onPress={() => {
+              unlock(); // skipped fields are let go
+              leave();
+            }}
+          />
+        }
+      >
+        <Stack.Screen options={{ title: t(`integrations.platform.${platform}`) }} />
+        <SetupFinished platform={platform} />
+      </Screen>
+    );
+  }
 
   const none = forms !== null && forms.length === 0 && !problem;
   return (
@@ -177,15 +222,15 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
               disabled={offline || busy}
               onPress={() => void saveAll()}
             />
-            <Button label={t('integrations.source.skip')} disabled={busy} onPress={leave} />
+            <Button label={t('integrations.source.skip')} disabled={busy} onPress={finish} />
           </>
         ) : none ? (
-          <Button variant="primary" label={t('integrations.setup.done')} onPress={leave} />
+          <Button variant="primary" label={t('integrations.setup.done')} onPress={finish} />
         ) : undefined
       }
     >
       <Stack.Screen options={{ title: t('integrations.setup.name.fields') }} />
-      <Text tone="muted">{stepLabel(platform, 'fields')}</Text>
+      <StepHead platform={platform} step="fields" />
       {forms === null ? (
         <>
           <LoadingState rows={3} />
@@ -193,10 +238,18 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
         </>
       ) : null}
       {problem ? (
-        <SetupProblem title={problem.title} error={problem.error} onRetry={problem.retry} />
+        <SetupProblem
+          platform={platform}
+          projectId={projectId}
+          title={problem.title}
+          error={problem.error}
+          onRetry={problem.retry}
+        />
       ) : null}
       {saveProblem ? (
         <SetupProblem
+          platform={platform}
+          projectId={projectId}
           title={saveProblem.title}
           error={saveProblem.error}
           onRetry={() => void saveAll()}

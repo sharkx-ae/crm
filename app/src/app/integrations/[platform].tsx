@@ -1,8 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { ConnectOnWeb } from '../../components/integrations/connect-on-web.tsx';
 import { HealthPill } from '../../components/integrations/health-pill.tsx';
-import { SignIn } from '../../components/integrations/sign-in.tsx';
 import { NotFoundScreen } from '../../components/layout/not-found.tsx';
 import { ProjectTitle } from '../../components/layout/project-title.tsx';
 import { Screen } from '../../components/layout/screen.tsx';
@@ -30,10 +30,9 @@ import {
   offersDisconnect,
   type SetupEntry,
   setupEntry,
-  setupPlatformOf,
   type TwoPart,
 } from '../../lib/integrations/setup.ts';
-import { signInOffer } from '../../lib/integrations/sign-in.ts';
+import { canSignInHere, signInOffer } from '../../lib/integrations/sign-in.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
@@ -153,13 +152,17 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
       ? setupEntry(card, known?.count ?? null, accounts.data?.waiting)
       : null;
   // Signing in (M16 S2): Connect, or Reconnect where the web offers it.
-  const oauth = card ? setupPlatformOf(card.platform) : null;
   const offer = card
     ? signInOffer(card, {
         continues: entry?.kind === 'continue',
         unknown: checking || (checkError !== null && !refused),
       })
     : null;
+  // Switched on in the api, and a phone that can be sure of the way back (M20 S4). Else the web.
+  const inApp =
+    hub.status === 'ready' &&
+    hub.data.phoneSignIn === true &&
+    canSignInHere(Platform.OS, Platform.Version);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -180,7 +183,12 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
   const openSetup = (screen: '/setup-choose' | '/setup-webhook') =>
     router.push({
       pathname: screen,
-      params: { platform, projectId, ...(entry ? { step: entry.step } : {}) },
+      params: {
+        platform,
+        projectId,
+        ...(entry ? { step: entry.step } : {}),
+        ...(entry?.kind === 'continue' ? { first: '1' } : {}), // a first setup ends with "is connected"
+      },
     });
   const disconnect = (numberId?: string) =>
     router.push({
@@ -260,14 +268,18 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
           {checkError && !refused ? (
             <ErrorState error={checkError} onRetry={accounts.reload} />
           ) : null}
-          {offer && oauth ? (
-            <SignIn
-              projectId={projectId}
-              platform={oauth}
-              kind={offer}
-              enabled={hub.status === 'ready' && hub.data.phoneSignIn === true}
-              offline={offline}
+          {offer && inApp ? (
+            <Button
+              variant={entry?.kind === 'continue' ? 'secondary' : 'primary'}
+              label={t(`integrations.signIn.${offer}`)}
+              disabled={offline}
+              accessibilityHint={offline ? t('integrations.offlineReason') : undefined}
+              onPress={() =>
+                router.push({ pathname: '/setup-sign-in', params: { platform, projectId } })
+              }
             />
+          ) : offer ? (
+            <ConnectOnWeb projectId={projectId} kind={offer} />
           ) : null}
           {offersDisconnect(card, entry) || refused ? (
             <View style={styles.actions}>

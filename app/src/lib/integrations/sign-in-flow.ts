@@ -1,22 +1,13 @@
 import { isSessionOver } from '../api/error.ts';
 import { integrationsStore } from '../data/integrations-store.ts';
-import type { SetupPlatform } from './setup.ts';
-import { judgeLink, readLink, returnAddress, stateOf } from './sign-in.ts';
+import { answerLost, type SetupPlatform } from './setup.ts';
+import { judgeLink, type Outcome, readLink, returnAddress, stateOf } from './sign-in.ts';
 
 // One sign-in from the first tap to the api's answer (M16 S2, M20 S3). The link can come back two ways, from the sign-in
 // window itself or from the phone opening the app (Android): whichever is first is used, once.
 
 /** After the window closes, how long a link may still arrive before this counts as cancelled (Android's order). */
 export const LINK_GRACE_MS = 1000;
-
-export type Outcome =
-  | { kind: 'connected' }
-  | { kind: 'cancelled' }
-  | { kind: 'failed'; reason: string | null }
-  | { kind: 'notStarted' }
-  | { kind: 'error'; error: unknown }
-  /** A second tap, or an answer after sign-out, another client project or another person: nothing happens. */
-  | { kind: 'ignored' };
 
 export async function runSignIn(o: {
   platform: SetupPlatform;
@@ -28,7 +19,7 @@ export async function runSignIn(o: {
     state: string;
     code?: string;
     error?: string;
-  }) => Promise<{ connected: boolean; reason: string | null }>;
+  }) => Promise<{ connected: boolean; reason: string | null; projectId: string | null }>;
   wait?: (ms: number) => Promise<unknown>;
 }): Promise<Outcome> {
   const wait = o.wait ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)));
@@ -40,6 +31,7 @@ export async function runSignIn(o: {
   });
   if (!mine) return { kind: 'ignored' };
   const gone = () => !integrationsStore.isSigningIn(mine);
+  let sent = false;
   try {
     const { oauthUrl } = await o.connect();
     if (gone()) return { kind: 'ignored' };
@@ -58,16 +50,25 @@ export async function runSignIn(o: {
     const url = await Promise.race([linked, returned]);
     if (gone()) return { kind: 'ignored' };
     if (url === null) return { kind: 'cancelled' };
-    const verdict = judgeLink(readLink(url), mine, o.userId, integrationsStore.spent());
+    const verdict = judgeLink(
+      readLink(url),
+      mine,
+      o.userId,
+      integrationsStore.endedSignIn()?.state,
+    );
     if (!verdict.ok) return { kind: 'notStarted' };
     integrationsStore.spend(state);
+    sent = true;
     const res = await o.complete(verdict.body);
     if (gone()) return { kind: 'ignored' };
     if (res.connected) return { kind: 'connected' };
-    return res.reason === 'denied' ? { kind: 'cancelled' } : { kind: 'failed', reason: res.reason };
+    if (res.reason !== 'denied') return { kind: 'failed', reason: res.reason };
+    // The api says `denied` for two things. With a project: the platform's own Cancel. Without one: it did not accept the
+    // state, as after its ten minutes, and that was no cancelling.
+    return res.projectId ? { kind: 'cancelled' } : { kind: 'failed', reason: 'code_expired' };
   } catch (error) {
     if (gone() || isSessionOver(error)) return { kind: 'ignored' };
-    return { kind: 'error', error };
+    return sent && answerLost(error) ? { kind: 'lost' } : { kind: 'error', error };
   } finally {
     integrationsStore.endSignIn(mine);
   }
@@ -88,9 +89,16 @@ export function takeReturnLink(
   const nowhere = initial ? '/' : '';
   if (link.kind === 'lookalike') return nowhere;
   const waiting = integrationsStore.signIn();
-  if (waiting && waiting.state === link.state && waiting.platform === link.platform) {
+  const ended = integrationsStore.endedSignIn();
+  if (waiting?.state && waiting.state === link.state && waiting.platform === link.platform) {
     waiting.take(url);
-  } else if (link.state === null || link.state !== integrationsStore.spent()) {
+  } else if (ended && link.state === ended.state) {
+    // Ours, but over. Only one dropped for another client project was not spoken of yet.
+    if (ended.tell) {
+      integrationsStore.spend(ended.state); // once
+      say('expired');
+    }
+  } else {
     // Started the app with nothing kept: the app was closed while the person signed in.
     say(initial && !waiting ? 'expired' : 'notStarted');
   }

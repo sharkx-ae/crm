@@ -125,6 +125,7 @@ describe('what is opened and what is said', () => {
     expect(signInOffer(card('needs_attention'), plain)).toBe('reconnect');
     expect(signInOffer(card('connected'), plain)).toBeNull();
     expect(signInOffer(card('not_connected'), { ...plain, continues: true })).toBeNull();
+    expect(signInOffer(card('needs_attention'), { ...plain, continues: true })).toBe('reconnect');
     expect(signInOffer(card('not_connected'), { ...plain, unknown: true })).toBeNull();
     expect(signInOffer({ ...card('broken'), connectEnabled: false }, plain)).toBeNull();
     for (const platform of ['website', 'csv', 'whatsapp'] as const) {

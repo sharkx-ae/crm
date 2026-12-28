@@ -1,5 +1,7 @@
-import { t } from '../i18n/index.ts';
 import type { HubCard } from '../../contracts/hub.ts';
+import { ApiError } from '../api/error.ts';
+import { saveErrorMessage } from '../api/error-message.ts';
+import { t } from '../i18n/index.ts';
 import { reasonText, reconnectOnWeb } from './cards.ts';
 import { type SetupPlatform, setupPlatformOf } from './setup.ts';
 
@@ -102,7 +104,7 @@ export function judgeLink(
   link: ReturnLink,
   waiting: Waiting | null,
   userId: string,
-  spent: string | null = null,
+  spent?: string | null,
 ): Verdict {
   if (link.kind !== 'ours' || !waiting) return { ok: false };
   if (waiting.userId !== userId || waiting.platform !== link.platform) return { ok: false };
@@ -126,8 +128,10 @@ export function signInOffer(
 ): 'connect' | 'reconnect' | null {
   if (!setupPlatformOf(card.platform) || !card.connectEnabled) return null;
   // While the accounts are being read, or could not be, and when a setup only has to be continued: no new sign-in.
-  if (o.unknown || o.continues) return null;
+  // One that needs attention is offered Reconnect beside Continue: its setup cannot be finished once the sign-in ends.
+  if (o.unknown) return null;
   if (reconnectOnWeb(card)) return 'reconnect'; // broken or needing attention, as the web says
+  if (o.continues) return null;
   return card.status === 'not_connected' ? 'connect' : null;
 }
 
@@ -147,4 +151,58 @@ export function failureText(reason: string | null): string {
   if (reason === 'denied') return t('integrations.signIn.cancelled');
   if (reason === 'phone_sign_in_off') return t('integrations.hub.connectOnWeb');
   return reasonText(reason) ?? t('integrations.source.failed');
+}
+
+/** How one sign-in ended (`runSignIn`). */
+export type Outcome =
+  | { kind: 'connected' }
+  | { kind: 'cancelled' }
+  | { kind: 'failed'; reason: string | null }
+  | { kind: 'notStarted' }
+  | { kind: 'error'; error: unknown }
+  /** The api's last answer did not arrive: it may have connected all the same. */
+  | { kind: 'lost' }
+  /** A second tap, or an answer after sign-out, another client project or another person: nothing happens. */
+  | { kind: 'ignored' };
+
+export type Problem = {
+  text: string;
+  /** Say "Nothing was changed." too: true, and not in the sentence already. */
+  unchanged: boolean;
+  /** The connector's card may not be right any more. */
+  lookAgain: boolean;
+  /** Trying again here cannot help: the web is the way. */
+  onWeb: boolean;
+};
+
+/** What a sign-in that did not end well says, or null when it did (or there is nothing to tell). */
+export function problemOf(outcome: Outcome): Problem | null {
+  const plain = (text: string) => ({ text, unchanged: false, lookAgain: false, onWeb: false });
+  switch (outcome.kind) {
+    case 'connected':
+    case 'ignored':
+      return null;
+    case 'cancelled':
+      return plain(t('integrations.signIn.cancelled'));
+    case 'notStarted':
+      return plain(t('integrations.signIn.notStarted'));
+    case 'lost':
+      return { ...plain(t('integrations.signIn.lost')), lookAgain: true };
+    case 'failed': {
+      const text = failureText(outcome.reason);
+      return { ...plain(text), unchanged: !/nothing was/i.test(text) };
+    }
+    case 'error': {
+      const { error } = outcome;
+      const reason = error instanceof ApiError ? error.details?.reason : undefined;
+      if (reason === 'phone_sign_in_off') {
+        return { ...plain(failureText(reason)), lookAgain: true, onWeb: true };
+      }
+      return plain(
+        typeof reason === 'string'
+          ? failureText(reason)
+          : saveErrorMessage(error, t('integrations.source.failed')),
+      );
+    }
+  }
 }

@@ -71,7 +71,7 @@ describe.each(['meta', 'tiktok', 'linkedin', 'snapchat'])('%s, not connected', (
       s.press(words.go);
       expect(phone.router.push).toHaveBeenLastCalledWith({
         pathname: '/setup-choose',
-        params: { platform, projectId: PROJECT, step: 'account' },
+        params: { platform, projectId: PROJECT, step: 'account', first: '1' },
       });
       s.press(words.off);
       expect(phone.router.push).toHaveBeenLastCalledWith({

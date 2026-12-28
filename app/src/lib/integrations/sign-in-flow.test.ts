@@ -23,7 +23,9 @@ function start(o: { state?: string; complete?: () => Promise<unknown> } = {}) {
   const connect = vi.fn(async () => ({
     oauthUrl: `https://platform.example/dialog?state=${o.state ?? 'S'}`,
   }));
-  const complete = vi.fn(o.complete ?? (async () => ({ connected: true, reason: null })));
+  const complete = vi.fn(
+    o.complete ?? (async () => ({ connected: true, reason: null, projectId: 'P' })),
+  );
   const done = runSignIn({
     platform: 'meta',
     projectId: 'P',
@@ -91,7 +93,7 @@ describe('one sign-in (M16 S2)', () => {
     const held = new Promise<void>((done) => {
       arrive = done;
     });
-    const complete = vi.fn(async () => ({ connected: true, reason: null }));
+    const complete = vi.fn(async () => ({ connected: true, reason: null, projectId: 'P' }));
     const done = runSignIn({
       platform: 'meta',
       projectId: 'P',
@@ -167,26 +169,77 @@ describe('one sign-in (M16 S2)', () => {
     s.close({ type: 'success', url: link() });
     await settle();
     leave();
-    answer({ connected: true, reason: null });
+    answer({ connected: true, reason: null, projectId: 'P' });
     expect(await s.done).toEqual({ kind: 'ignored' });
   });
 
   it('keeps the api’s reason, calls a cancelled platform sign-in cancelled, and hands on a failed call', async () => {
-    for (const [reason, expected] of [
-      ['no_pages', { kind: 'failed', reason: 'no_pages' }],
-      ['denied', { kind: 'cancelled' }],
+    for (const [reason, projectId, expected] of [
+      ['no_pages', 'P', { kind: 'failed', reason: 'no_pages' }],
+      ['denied', 'P', { kind: 'cancelled' }],
+      // The api did not accept the state: ten minutes went by. The person cancelled nothing.
+      ['denied', null, { kind: 'failed', reason: 'code_expired' }],
     ] as const) {
-      const s = start({ complete: async () => ({ connected: false, reason }) });
+      const s = start({ complete: async () => ({ connected: false, reason, projectId }) });
       await settle();
       s.close({ type: 'success', url: link() });
       expect(await s.done).toEqual(expected);
       clearForSignOut();
     }
-    const error = new ApiError('INTERNAL', 0, { kind: 'network' });
+    const error = new ApiError('INTERNAL', 500);
     const s = start({ complete: async () => Promise.reject(error) });
     await settle();
     s.close({ type: 'success', url: link() });
     expect(await s.done).toEqual({ kind: 'error', error });
     expect(s.complete).toHaveBeenCalledTimes(1); // never tried again by itself
+  });
+
+  it('an answer that never came is lost, not refused; before anything was sent it is a plain failure', async () => {
+    const error = new ApiError('INTERNAL', 0, { kind: 'timeout' });
+    const s = start({ complete: async () => Promise.reject(error) });
+    await settle();
+    s.close({ type: 'success', url: link() });
+    expect(await s.done).toEqual({ kind: 'lost' });
+    const failed = runSignIn({
+      platform: 'meta',
+      projectId: 'P',
+      userId: ME,
+      connect: async () => Promise.reject(error),
+      open: s.open,
+      complete: s.complete as never,
+    });
+    expect(await failed).toEqual({ kind: 'error', error });
+  });
+
+  it('its own link, arriving after the end, never says that it did not start here', async () => {
+    const say = vi.fn();
+    const cancelled = start();
+    await settle();
+    cancelled.close({ type: 'cancel' });
+    await cancelled.done;
+    takeReturnLink(link(), false, say);
+    // Signed out meanwhile: nothing is said over the sign-in page.
+    start({ state: 'S2' });
+    await settle();
+    clearForSignOut();
+    takeReturnLink(link('S2'), false, say);
+    expect(say).not.toHaveBeenCalled();
+    // Another client project meanwhile: said once, because nothing else told the person.
+    start({ state: 'S3' });
+    await settle();
+    clearForProjectChange();
+    takeReturnLink(link('S3'), false, say);
+    takeReturnLink(link('S3'), false, say);
+    expect(say).toHaveBeenCalledExactlyOnceWith('expired');
+  });
+
+  it('a link without a state is refused aloud while the api is still being asked', async () => {
+    const s = start();
+    const say = vi.fn();
+    takeReturnLink('https://tech.sharkx.ae/api/oauth/meta/app?code=C', false, say);
+    expect(say).toHaveBeenCalledExactlyOnceWith('notStarted');
+    await settle();
+    s.close({ type: 'cancel' });
+    await s.done;
   });
 });

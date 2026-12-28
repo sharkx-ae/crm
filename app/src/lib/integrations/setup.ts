@@ -266,7 +266,7 @@ export function mappingChanged(stored: Readonly<Mapping>, draft: Readonly<Mappin
 
 /**
  * What a connector's screen offers for a connection that is signed in: the setup steps that need no new sign-in. Nothing
- * for one whose sign-in is broken or missing (signing in from the phone is M16 S2). `forms` is how many forms are connected,
+ * for one whose sign-in is broken or missing (signing in is `signInOffer`, M16 S2). `forms` is how many forms are connected,
  * or null when that could not be read; Google has none until its first lead, so there the customer ID tells.
  * Meta, TikTok, LinkedIn and Snapchat stay `not_connected` until the account is chosen: `accountsWaiting` says that the
  * api holds a sign-in with accounts to choose from (the web's card says "Setup not finished" then too).

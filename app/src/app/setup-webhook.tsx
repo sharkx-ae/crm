@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SetupGate } from '../components/integrations/setup-gate.tsx';
 import { SetupProblem } from '../components/integrations/setup-problem.tsx';
+import { StepHead } from '../components/integrations/step-head.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { LoadingState } from '../components/states/loading-state.tsx';
@@ -13,7 +14,6 @@ import { Text } from '../components/ui/text.tsx';
 import type { GoogleWebhookResponse } from '../contracts/hub.ts';
 import { isStale } from '../lib/api/error.ts';
 import { t } from '../lib/i18n/index.ts';
-import { stepLabel } from '../lib/integrations/setup.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -23,14 +23,21 @@ import { fonts, space } from '../theme/theme.ts';
 // this screen opens, shown here as text that can be selected and copied, and held only in this screen's own state, so it
 // is gone from the app when the screen closes. It is never put in a store, a log or a route parameter.
 export default function SetupWebhookRoute() {
-  const { platform, projectId: wanted } = useLocalSearchParams<{
+  const {
+    platform,
+    projectId: wanted,
+    first,
+  } = useLocalSearchParams<{
     platform: string;
     projectId?: string;
+    first?: string;
   }>();
   return (
     <RequireRoute path="/integrations">
       {platform === 'google' ? (
-        <SetupGate wanted={wanted}>{(projectId) => <Webhook projectId={projectId} />}</SetupGate>
+        <SetupGate wanted={wanted}>
+          {(projectId) => <Webhook projectId={projectId} first={first} />}
+        </SetupGate>
       ) : (
         <NotFoundScreen />
       )}
@@ -38,7 +45,7 @@ export default function SetupWebhookRoute() {
   );
 }
 
-function Webhook({ projectId }: { projectId: string }) {
+function Webhook({ projectId, first }: { projectId: string; first?: string }) {
   const router = useRouter();
   const { api } = useSession();
   const offline = useOffline();
@@ -67,17 +74,22 @@ function Webhook({ projectId }: { projectId: string }) {
           variant="primary"
           label={t('integrations.setup.next')}
           onPress={() =>
-            router.push({ pathname: '/setup-fields', params: { platform: 'google', projectId } })
+            router.push({
+              pathname: '/setup-fields',
+              params: { platform: 'google', projectId, ...(first ? { first } : {}) },
+            })
           }
         />
       }
     >
       <Stack.Screen options={{ title: t('integrations.setup.name.webhook') }} />
-      <Text tone="muted">{stepLabel('google', 'webhook')}</Text>
+      <StepHead platform="google" step="webhook" />
       <Text variant="section">{t('integrations.source.google.webhookTitle')}</Text>
       <Text tone="muted">{t('integrations.source.google.how')}</Text>
       {problem ? (
         <SetupProblem
+          platform="google"
+          projectId={projectId}
           title={t('integrations.source.error.loadWebhook')}
           error={problem.error}
           onRetry={() => void load()}

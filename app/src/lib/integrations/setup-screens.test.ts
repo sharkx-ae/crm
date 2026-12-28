@@ -219,3 +219,70 @@ describe('the fields', () => {
     expect(phone.toast).not.toHaveBeenCalled();
   });
 });
+
+// The mockup's "done" (M13): the first setup ends with it, and it is only said when it is so.
+describe('the end of a first setup', () => {
+  const DONE = t('integrations.wizard.done.button');
+  const open = async (platform: string, forms: string[], first = true) => {
+    phone.params = { platform, projectId: PROJECT, ...(first ? { first: '1' } : {}) };
+    phone.api = {
+      connectedForms: vi.fn(async () => ({
+        forms: forms.map((id) => ({ id, name: id, mapping: { Q: 'custom' } })),
+      })),
+      saveFormMapping: vi.fn(async () => undefined),
+    };
+    const s = phone.show(Fields);
+    await settle();
+    return s;
+  };
+  const connected = (platform: 'meta' | 'google') =>
+    t('integrations.wizard.done.title', { platform: t(`integrations.platform.${platform}`) });
+
+  it.each([t('integrations.source.mapping.save'), t('integrations.source.skip')])(
+    '%s: says that the platform is connected, and Done goes to the connector',
+    async (button) => {
+      const s = await open('meta', ['f1']);
+      s.press(button);
+      await settle();
+      expect(s.text()).toContain(connected('meta'));
+      expect(phone.router.dismissTo).not.toHaveBeenCalled();
+      s.press(DONE);
+      expect(phone.router.dismissTo).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('no form was chosen: nothing arrives, so it is not called connected', async () => {
+    const s = await open('meta', []);
+    s.press(t('integrations.setup.done'));
+    expect(s.text()).not.toContain(connected('meta'));
+    expect(phone.router.dismissTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('Google has no form before its first lead, and is connected', async () => {
+    const s = await open('google', []);
+    s.press(t('integrations.setup.done'));
+    expect(s.text()).toContain(connected('google'));
+  });
+
+  it('a later change of the fields goes straight back', async () => {
+    const s = await open('meta', ['f1'], false);
+    s.press(t('integrations.source.skip'));
+    expect(phone.router.dismissTo).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('a sign-in the platform no longer accepts: Sign in again opens step 1 from here', async () => {
+  phone.params = { platform: 'meta', projectId: PROJECT, step: 'forms' };
+  phone.api = {
+    integrationChoices: async () => {
+      throw new ApiError('INTEGRATION_ERROR', 502, { details: { reason: 'page_access_lost' } });
+    },
+  };
+  const s = phone.show(Choose);
+  await settle();
+  s.press(t('integrations.source.signInAgain'));
+  expect(phone.router.replace).toHaveBeenCalledExactlyOnceWith({
+    pathname: '/setup-sign-in',
+    params: { platform: 'meta', projectId: PROJECT },
+  });
+});

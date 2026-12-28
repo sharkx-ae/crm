@@ -338,7 +338,7 @@ describe('the setup screens', () => {
   const screen = (name: string) => readFileSync(`src/app/${name}.tsx`, 'utf8');
 
   it('belong to the client project they were opened for, and hand it on', () => {
-    for (const name of ['setup-choose', 'setup-fields', 'setup-webhook']) {
+    for (const name of ['setup-sign-in', 'setup-choose', 'setup-fields', 'setup-webhook']) {
       expect(screen(name), name).toContain('<SetupGate wanted={wanted}>');
       expect(screen(name), name).not.toMatch(/params: \{ platform(: 'google')? \}/);
     }

@@ -406,6 +406,7 @@
   "setup": {
     "step": "Step {n} of {total}",
     "name": {
+      "signin": "Sign in",
       "account": "Choose account",
       "forms": "Choose forms",
       "fields": "Check fields",
@@ -422,7 +423,7 @@
     "chooseTarget": "Where does this answer go?",
     "targetTitle": "Lead field",
     "noQuestions": "No questions seen yet. They appear after the first lead.",
-    "signInOnWeb": "Sign in again from the connector screen or in YAN CRM on the web, then come back and check again.",
+    "signInAgain": "Sign in again, or check again when that was done on the web.",
     "pageLockedShort": "This Page is already saved.",
     "search": "Search forms",
     "noMatch": "No form matches your search.",
@@ -519,11 +520,24 @@
   "signIn": {
     "connect": "Connect",
     "reconnect": "Reconnect",
+    "title": {
+      "connect": "Connect {platform}",
+      "reconnect": "Reconnect {platform}"
+    },
+    "unchanged": "Nothing was changed.",
+    "lost": "We did not get the answer, so the sign-in may have worked. Look at the connector before you try again.",
     "browser": "Your browser opens for the sign-in, then brings you back here.",
     "onWeb": "Connect on the web",
     "cancelled": "Sign-in was cancelled, so nothing was connected.",
     "notStarted": "That sign-in did not start in this app. Nothing was connected.",
     "newKey": "You will get a new webhook key. New leads are refused until you paste it into each lead form in Google Ads."
+  },
+  "wizard": {
+    "done": {
+      "title": "{platform} is connected",
+      "body": "New leads will appear in Leads. You can change this from Integrations at any time.",
+      "button": "Done"
+    }
   },
   "wrongProject": {
     "title": "This is not the client project you chose",

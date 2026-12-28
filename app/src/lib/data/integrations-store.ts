@@ -21,13 +21,18 @@ const set = (patch: Partial<State>) => {
 /** `take` hands the flow the link that came back, or null when the sign-in was dropped. */
 export type SignIn = Waiting & { take: (url: string | null) => void };
 let signIn: SignIn | null = null;
-/** The state already used: the same link arriving again does nothing (M20 S3). */
-let spent: string | null = null;
+/**
+ * The last sign-in that is over (used, cancelled or dropped): its link may still arrive and never does anything (M20 S3).
+ * `tell`: the person was not told yet that it ended.
+ */
+let ended: { state: string; tell: boolean } | null = null;
 
-const dropSignIn = () => {
+const dropSignIn = (tell: boolean) => {
   const open = signIn;
+  if (!open) return;
   signIn = null;
-  open?.take(null);
+  if (open.state) ended = { state: open.state, tell };
+  open.take(null);
 };
 
 export const integrationsStore = {
@@ -46,24 +51,26 @@ export const integrationsStore = {
   /** Whether this is still the sign-in under way: false after sign-out or another client project. */
   isSigningIn: (mine: SignIn): boolean => signIn === mine,
   endSignIn: (mine: SignIn) => {
-    if (signIn === mine) signIn = null;
+    if (signIn !== mine) return;
+    signIn = null;
+    if (mine.state) ended = { state: mine.state, tell: false };
   },
   spend: (state: string) => {
-    spent = state;
+    ended = { state, tell: false };
   },
-  spent: (): string | null => spent,
+  endedSignIn: () => ended,
   /** Another client project: the lists ask again and a half-edited mapping goes, but the Connections tab and filters stay,
    * because that list is about every client project (M23-32). */
   forProjectChange: () => {
     setupStore.clear(); // a half-edited mapping is not carried to another client project
-    dropSignIn(); // nor a sign-in started for the old one
+    dropSignIn(true); // nor a sign-in started for the old one
     set({ version: state.version + 1 });
   },
   /** Sign-out: everything, including the tab and filters. */
   clear: () => {
     setupStore.clear(); // a half-edited mapping is not carried to the next person
-    dropSignIn(); // and no sign-in of the last person is finished by the next
-    spent = null;
+    ended = null;
+    dropSignIn(false); // and no sign-in of the last person is finished by the next, nor spoken of over the sign-in page
     set({ ...START, version: state.version + 1 });
   },
   subscribe(l: Listener) {

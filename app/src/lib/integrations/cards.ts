@@ -86,8 +86,8 @@ export function canDisconnect(card: Pick<HubCard, 'platform' | 'status'>): boole
 }
 
 /**
- * A sign-in connector (Meta, Google, TikTok, LinkedIn, Snapchat) that broke or needs attention can only be signed in again on
- * the web for now: the phone says so beside Disconnect, until M16 S2 brings Reconnect (M23-33).
+ * A sign-in connector (Meta, Google, TikTok, LinkedIn, Snapchat) that broke or needs attention is signed in again: with
+ * Reconnect here (M16 S2), or on the web where the app cannot (M23-33).
  */
 export function reconnectOnWeb(
   card: Pick<HubCard, 'platform' | 'status' | 'connectEnabled'>,

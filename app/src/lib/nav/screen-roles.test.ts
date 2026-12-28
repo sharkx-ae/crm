@@ -46,6 +46,7 @@ const NEEDS: [file: string, action: Action, params?: Record<string, string>][] =
   ['settings/stages', 'pipeline.manage'],
   ['setup-choose', 'integration.manage'],
   ['setup-fields', 'integration.manage'],
+  ['setup-sign-in', 'integration.manage'],
   ['setup-target', 'integration.manage'],
   ['setup-webhook', 'integration.manage'],
   ['stage-actions', 'pipeline.manage'],

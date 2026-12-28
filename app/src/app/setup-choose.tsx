@@ -2,7 +2,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SetupGate } from '../components/integrations/setup-gate.tsx';
-import { SetupProblem } from '../components/integrations/setup-problem.tsx';
+import { SetupProblem, SignInAgain } from '../components/integrations/setup-problem.tsx';
+import { StepHead } from '../components/integrations/step-head.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { EmptyState } from '../components/states/empty-state.tsx';
@@ -42,7 +43,6 @@ import {
   searchForms,
   setupPlatformOf,
   stageOf,
-  stepLabel,
   type TwoPart,
   toggleAll,
   toggleForm,
@@ -64,11 +64,14 @@ export default function SetupChooseRoute() {
     platform: raw,
     projectId: wanted,
     step,
+    first,
   } = useLocalSearchParams<{
     platform: string;
     projectId?: string;
     /** 'forms' when the account is saved already (the connector screen knows it). */
     step?: string;
+    /** '1' in a first setup: its last step says that the platform is connected. */
+    first?: string;
   }>();
   const platform = setupPlatformOf(String(raw ?? ''));
   return (
@@ -77,12 +80,13 @@ export default function SetupChooseRoute() {
         <SetupGate wanted={wanted}>
           {(projectId) =>
             platform === 'google' ? (
-              <Customer projectId={projectId} />
+              <Customer projectId={projectId} first={first} />
             ) : (
               <AccountThenForms
                 projectId={projectId}
                 platform={platform}
                 accountSaved={step === 'forms'}
+                first={first}
               />
             )
           }
@@ -135,10 +139,12 @@ function AccountThenForms({
   projectId,
   platform,
   accountSaved,
+  first,
 }: {
   projectId: string;
   platform: TwoPart;
   accountSaved: boolean;
+  first?: string;
 }) {
   const router = useRouter();
   const { api } = useSession();
@@ -216,10 +222,12 @@ function AccountThenForms({
   const accounts = choices ? accountsIn(choices, platform) : [];
   const forms = choices ? formsIn(choices) : [];
   const shown = single ? accounts : searchForms(forms, query);
-  const step = stepLabel(platform, single ? 'account' : 'forms');
 
   const toFields = () =>
-    router.push({ pathname: '/setup-fields', params: { platform, projectId } });
+    router.push({
+      pathname: '/setup-fields',
+      params: { platform, projectId, ...(first ? { first } : {}) },
+    });
 
   const fresh = newlyPicked(choices ?? [], picked);
   const save = async () => {
@@ -326,7 +334,7 @@ function AccountThenForms({
           title: t(single ? 'integrations.setup.name.account' : 'integrations.setup.name.forms'),
         }}
       />
-      <Text tone="muted">{step}</Text>
+      <StepHead platform={platform} step={single ? 'account' : 'forms'} />
       {choices === null ? (
         <>
           <LoadingState rows={3} />
@@ -335,6 +343,8 @@ function AccountThenForms({
       ) : null}
       {loadProblem ? (
         <SetupProblem
+          platform={platform}
+          projectId={projectId}
           title={loadProblem.title}
           error={loadProblem.error}
           onRetry={loadProblem.retry}
@@ -342,6 +352,8 @@ function AccountThenForms({
       ) : null}
       {saveProblem ? (
         <SetupProblem
+          platform={platform}
+          projectId={projectId}
           title={saveProblem.title}
           error={saveProblem.error}
           onRetry={() => void submit()}
@@ -361,10 +373,13 @@ function AccountThenForms({
             <EmptyState
               icon="inbox"
               title={single ? w.none : w.noForms}
-              body={single ? `${w.noneHint} ${t('integrations.setup.signInOnWeb')}` : w.noFormsHint}
+              body={single ? `${w.noneHint} ${t('integrations.setup.signInAgain')}` : w.noFormsHint}
               actionLabel={t('integrations.source.checkAgain')}
               onAction={() => void load(!single)}
             />
+          ) : null}
+          {shown.length === 0 && single ? (
+            <SignInAgain platform={platform} projectId={projectId} />
           ) : null}
           {!single && forms.length > 0 ? (
             <>
@@ -419,7 +434,7 @@ function AccountThenForms({
 }
 
 // Google has no pick-list: the 10-digit customer ID, then the link and the key on the next screen.
-function Customer({ projectId }: { projectId: string }) {
+function Customer({ projectId, first }: { projectId: string; first?: string }) {
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
@@ -437,7 +452,10 @@ function Customer({ projectId }: { projectId: string }) {
   const empty = customer.trim() === '';
   const fieldError = touched && !empty && !valid ? t('integrations.reason.invalid_customer') : null;
   const toWebhook = () =>
-    router.push({ pathname: '/setup-webhook', params: { platform, projectId } });
+    router.push({
+      pathname: '/setup-webhook',
+      params: { platform, projectId, ...(first ? { first } : {}) },
+    });
 
   const save = async () => {
     if (saving.current || offline || !valid) return;
@@ -494,7 +512,7 @@ function Customer({ projectId }: { projectId: string }) {
       }
     >
       <Stack.Screen options={{ title: t('integrations.setup.name.customer') }} />
-      <Text tone="muted">{stepLabel(platform, 'customer')}</Text>
+      <StepHead platform={platform} step="customer" />
       <TextField
         label={t('integrations.source.google.customer')}
         value={customer}
@@ -518,6 +536,8 @@ function Customer({ projectId }: { projectId: string }) {
       )}
       {problem ? (
         <SetupProblem
+          platform={platform}
+          projectId={projectId}
           title={t('integrations.source.error.saveCustomer')}
           error={problem.error}
           onRetry={() => void save()}

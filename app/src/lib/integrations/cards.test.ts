@@ -139,7 +139,11 @@ describe('reconnecting a broken connection (M23-33)', () => {
 
   it('the connector screen shows the sentence through its sign-in part (M16 S2)', () => {
     // Drawn in connector-screen.test.ts; here only that the screen and the offer still go by this rule.
-    expect(readFileSync('src/app/integrations/[platform].tsx', 'utf8')).toContain('signInOffer(card');
-    expect(readFileSync('src/lib/integrations/sign-in.ts', 'utf8')).toContain('reconnectOnWeb(card)');
+    expect(readFileSync('src/app/integrations/[platform].tsx', 'utf8')).toContain(
+      'signInOffer(card',
+    );
+    expect(readFileSync('src/lib/integrations/sign-in.ts', 'utf8')).toContain(
+      'reconnectOnWeb(card)',
+    );
   });
 });
