@@ -94,6 +94,20 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] Import: with a screen reader, a refused file, a failed import and the finished result are read out when they appear.
 - [ ] Layout of Reports, Export, Import, the connector screens and the website form at 390 and 360 wide and at 200% text, beside the mockups.
 
+## M23 Low findings (Dev B)
+
+- [ ] Chat: send a photo, then a document: after sending, no copy of either is left in the app's cache; take a picked file off with the X and the same.
+- [ ] Sending a video from the library still works with no camera, microphone or Face ID question, on both phones (M23-47). A fresh install asks for the photo library only.
+- [ ] Chat: a failed send, then a corrected text: the customer gets the corrected text, not the first one (M23-45).
+- [ ] Sign-out with a message on screen: the message is gone before the sign-in page shows (M23-15).
+- [ ] The disconnect, delete and new-key sheets show Cancel first and the red button second (M23-27); the number's name and last digits appear in the title of the first two after a moment, with no name in the address (M23-13).
+- [ ] Layout at 390 wide and at 200% text: the time under a chat bubble, a long client project name in the chip, the health pill in a connector card and the chat title in the header all stay inside their boxes (M23-34).
+- [ ] Connections: a row is headed by the client project with the connector under it; opening a row of another client project keeps the tab and filters (M23-32).
+- [ ] A broken Meta or Google connection says that signing in again is done on the web (M23-33).
+- [ ] The website form opened, then a tapped notification of another client project: the form starts afresh and does not save one project's addresses to the other (M23-20).
+- [ ] The Go key pressed twice on the sign-in page sends one request (M23-26).
+- [ ] Lead sheets (Mark, Assign) opened from a chat or a link load the lead and show it (M23-29).
+
 ## Maestro flows: written, not run
 
 `menu-client`, `menu-staff`, `contacts`, `pipeline`, `clients` in `app/.maestro/`.
