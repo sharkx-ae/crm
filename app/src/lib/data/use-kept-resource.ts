@@ -35,7 +35,7 @@ export function useKeptResource<T>(key: string, load: () => Promise<T>) {
         if (gate.isLatest(mine)) setState({ status: 'ready', data, pending: false });
       } catch (error) {
         if (isStale(error) || !gate.isLatest(mine)) return;
-        if (onLoadFailure(statusRef.current, refreshing) === 'keep') {
+        if (onLoadFailure(statusRef.current, refreshing, error) === 'keep') {
           setState((cur) => (cur.status === 'ready' ? { ...cur, pending: false } : cur));
           toast(t('states.error.refreshFailed'), 'error');
         } else {

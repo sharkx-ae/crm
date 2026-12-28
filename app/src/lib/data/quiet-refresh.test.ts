@@ -67,6 +67,15 @@ describe.each(Object.entries(hooks))('%s: a refresh that fails (M23-21)', (_name
     expect(toast).not.toHaveBeenCalled();
   });
 
+  it('takes away what is deleted, or not for this person any more', async () => {
+    const { screen, load } = await open();
+    const gone = new ApiError('NOT_FOUND', 404);
+    load.mockRejectedValueOnce(gone);
+    await screen.now().refresh();
+    expect(screen.now().state).toMatchObject({ status: 'error', error: gone });
+    expect(toast).not.toHaveBeenCalled();
+  });
+
   it('says nothing for an answer of a session that is gone', async () => {
     const { screen, load } = await open();
     load.mockRejectedValueOnce(new ApiError('INTERNAL', 0, { kind: 'stale' }));
