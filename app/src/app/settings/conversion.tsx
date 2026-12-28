@@ -16,7 +16,7 @@ import { Segmented } from '../../components/ui/segmented.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import { ApiError } from '../../lib/api/error.ts';
-import { errorMessage } from '../../lib/api/error-message.ts';
+import { saveErrorMessage } from '../../lib/api/error-message.ts';
 import { logKey, STATE_FILTERS, type StateFilter } from '../../lib/conversion/log.ts';
 import { savedToast, shownDraft } from '../../lib/conversion/mapping.ts';
 import { useMappings } from '../../lib/conversion/use-mappings.ts';
@@ -56,7 +56,7 @@ function Conversion({ projectId, timeZone }: { projectId: string; timeZone: stri
     const message = [
       t('conversion.mapping.failed', {
         status: t(`conversion.status.${outcome.status}`),
-        reason: errorMessage(outcome.error),
+        reason: saveErrorMessage(outcome.error, t('conversion.mapping.again')),
       }),
       outcome.before > 0 ? t('conversion.mapping.othersSaved') : '',
     ]

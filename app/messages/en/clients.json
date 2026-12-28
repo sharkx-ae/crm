@@ -66,6 +66,7 @@
     "created": "{name} created. Invite sent to {email}.",
     "createdAdded": "{name} created. {email} now has access.",
     "createdOnly": "{name} created",
+    "failed": "We could not create this client project. Try again, and tell SHARKX if it keeps happening.",
     "notCreated": "The connection was lost and the project was not created. Try again.",
     "unknown": "The connection was lost, so we do not know if the project was created. Check again before you make another one."
   },

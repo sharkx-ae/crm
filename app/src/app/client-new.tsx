@@ -10,7 +10,7 @@ import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { isStale } from '../lib/api/error.ts';
-import { errorMessage } from '../lib/api/error-message.ts';
+import { saveErrorMessage } from '../lib/api/error-message.ts';
 import { type CreateResult, createClient, findCreated } from '../lib/clients/create.ts';
 import {
   type ClientForm,
@@ -97,7 +97,7 @@ function NewClient() {
       if (field && stillOpen()) setConflict(field);
       else if (field)
         say(t(field === 'name' ? 'clients.form.nameTaken' : 'clients.form.emailTaken'));
-      else say(errorMessage(e));
+      else say(saveErrorMessage(e, t('clients.form.failed')));
     } finally {
       setBusy(false);
     }

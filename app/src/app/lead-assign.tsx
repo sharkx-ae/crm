@@ -50,7 +50,7 @@ function AssignSheet() {
       },
       stillOpen,
       leave: () => router.back(),
-      failed: t('states.error.generic'),
+      failed: t('leads.assign.failed'),
       inSheet: setError,
       gone: alertGone(t('states.error.title')),
       end: () => setBusy(false),

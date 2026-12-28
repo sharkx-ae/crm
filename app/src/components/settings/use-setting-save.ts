@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, isStale } from '../../lib/api/error.ts';
-import { errorMessage } from '../../lib/api/error-message.ts';
+import { saveErrorMessage } from '../../lib/api/error-message.ts';
+import { t } from '../../lib/i18n/index.ts';
 import { alertGone } from '../../lib/nav/alert-gone.ts';
 import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { saveFailure } from '../../lib/settings/save-failure.ts';
@@ -35,7 +36,7 @@ export function useSettingSave(title: string, dirty: boolean, onMissing: () => v
         stillOpen(),
       );
       if (what === 'nothing') return;
-      const message = errorMessage(e);
+      const message = saveErrorMessage(e, t('common.saveFailed'));
       if (what === 'alert') alertGone(title)(message);
       else if (what === 'back') {
         toast(message, 'error');

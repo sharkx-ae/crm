@@ -35,7 +35,7 @@ function NoteSheet() {
       },
       stillOpen,
       leave: () => router.back(),
-      failed: t('states.error.generic'),
+      failed: t('leads.note.failed'),
       inSheet: setError,
       gone: alertGone(t('states.error.title')),
       end: () => setBusy(false),

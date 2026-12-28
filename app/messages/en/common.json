@@ -8,6 +8,7 @@
   "save": "Save",
   "saveChanges": "Save changes",
   "saving": "Saving...",
+  "saveFailed": "We could not save this. Try again, and tell SHARKX if it keeps happening.",
   "discard": "Discard",
   "unsaved": "You have unsaved changes",
   "offlineSave": "You are offline. Connect to save.",

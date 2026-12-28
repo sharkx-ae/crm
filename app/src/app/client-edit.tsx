@@ -11,7 +11,7 @@ import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { type ProjectDetail, projectCity } from '../contracts/projects.ts';
 import { isStale } from '../lib/api/error.ts';
-import { errorMessage } from '../lib/api/error-message.ts';
+import { saveErrorMessage } from '../lib/api/error-message.ts';
 import { conflictField, hasBasics } from '../lib/clients/form.ts';
 import { clientsChanged } from '../lib/data/signal.ts';
 import { useResource } from '../lib/data/use-resource.ts';
@@ -83,10 +83,12 @@ function EditForm({ project: saved }: { project: ProjectDetail }) {
       if (!stillOpen())
         return Alert.alert(
           t('clients.edit.title', { name: saved.name }),
-          conflictField(e) ? t('clients.form.nameTaken') : errorMessage(e),
+          conflictField(e)
+            ? t('clients.form.nameTaken')
+            : saveErrorMessage(e, t('common.saveFailed')),
         );
       if (conflictField(e)) setTaken(true);
-      else setNotice(errorMessage(e));
+      else setNotice(saveErrorMessage(e, t('common.saveFailed')));
       setBusy(false);
     }
   };

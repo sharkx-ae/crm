@@ -1,5 +1,5 @@
-import { errorMessage } from '../api/error-message.ts';
 import { ApiError } from '../api/error.ts';
+import { saveErrorMessage } from '../api/error-message.ts';
 import { t } from '../i18n/index.ts';
 
 /** What the person reads when the password step fails. A wrong password and an unknown email read the same. */
@@ -11,7 +11,7 @@ export function signInError(error: unknown): string {
       return t('auth.signIn.locked', { minutes });
     }
   }
-  return errorMessage(error);
+  return saveErrorMessage(error, t('auth.failed'));
 }
 
 /** The code step: the api says how many tries are left, or that a new code is needed (details of VALIDATION). */
@@ -27,8 +27,8 @@ export function codeError(error: unknown): { message: string; needNewCode: boole
       return { message: t('auth.code.wrong'), needNewCode: false };
     }
     if (error.code === 'RATE_LIMITED') {
-      return { message: errorMessage(error), needNewCode: false };
+      return { message: saveErrorMessage(error, t('auth.failed')), needNewCode: false };
     }
   }
-  return { message: errorMessage(error), needNewCode: false };
+  return { message: saveErrorMessage(error, t('auth.failed')), needNewCode: false };
 }

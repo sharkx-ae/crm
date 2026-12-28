@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { InboxChat } from '../../contracts/inbox.ts';
-import { errorMessage } from '../../lib/api/error-message.ts';
+import { saveErrorMessage } from '../../lib/api/error-message.ts';
 import { inboxStore } from '../../lib/data/inbox-store.ts';
 import { leadStore } from '../../lib/data/lead-store.ts';
 import { t } from '../../lib/i18n/index.ts';
@@ -46,7 +46,7 @@ export function LeadBar({
       leadStore.touch(); // the Leads list reloads the next time it is shown
       onChanged();
     } catch (e) {
-      setError(errorMessage(e) || t('inbox.thread.markFailed'));
+      setError(saveErrorMessage(e, t('inbox.thread.markFailed')));
     } finally {
       setBusy(false);
     }

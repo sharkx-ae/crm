@@ -65,6 +65,7 @@
     "saved": "Changes saved",
     "notAll": "Not all changes were saved. Open Conversion feedback again to check them.",
     "failed": "{status} was not saved. {reason}",
+    "again": "Try again, and tell SHARKX if it keeps happening.",
     "othersSaved": "The changes saved before it stay saved."
   }
 }

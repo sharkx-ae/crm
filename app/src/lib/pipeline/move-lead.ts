@@ -1,6 +1,6 @@
 import type { LeadDetail } from '../../contracts/leads.ts';
 import { ApiError } from '../api/error.ts';
-import { errorMessage } from '../api/error-message.ts';
+import { knownReason } from '../api/error-message.ts';
 import { leadStore } from '../data/lead-store.ts';
 import { pipelineStore } from '../data/pipeline-store.ts';
 import { t } from '../i18n/index.ts';
@@ -8,13 +8,10 @@ import { t } from '../i18n/index.ts';
 const stageIsGone = (e: unknown) =>
   e instanceof ApiError && e.code === 'VALIDATION' && e.details?.reason === 'stage';
 
-// The general sentence speaks of loading; a move that failed says so.
 const why = (e: unknown) => {
   if (stageIsGone(e)) return t('pipeline.stageGone');
-  const known =
-    e instanceof ApiError &&
-    (e.kind === 'network' || e.kind === 'timeout' || e.code !== 'INTERNAL');
-  return known ? `${t('pipeline.notMoved')} ${errorMessage(e)}` : t('pipeline.moveFailed');
+  const reason = knownReason(e);
+  return reason ? `${t('pipeline.notMoved')} ${reason}` : t('pipeline.moveFailed');
 };
 
 type Api = {

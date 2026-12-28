@@ -78,6 +78,7 @@
   "error": {
     "notInvited": "They already joined or were disabled",
     "statusChanged": "Their status has already changed. The list shows it now.",
+    "failed": "That did not work. Try again, and tell SHARKX if it keeps happening.",
     "conflict": "That conflicts with something that already exists.",
     "emailFailed": "We could not send that email. Try again in a moment."
   },

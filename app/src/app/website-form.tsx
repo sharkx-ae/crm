@@ -12,7 +12,7 @@ import { Icon } from '../components/ui/icon.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { errorMessage } from '../lib/api/error-message.ts';
+import { saveErrorMessage } from '../lib/api/error-message.ts';
 import { integrationsStore, useIntegrations } from '../lib/data/integrations-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { getEnv } from '../lib/env.ts';
@@ -134,7 +134,7 @@ function Form({ projectId }: { projectId: string }) {
       seen.current = integrationsStore.get().version;
       toast(t('integrations.snippet.saved'));
     } catch (e) {
-      setFailed(errorMessage(e) || t('integrations.snippet.saveFailed'));
+      setFailed(saveErrorMessage(e, t('integrations.snippet.saveFailed')));
     } finally {
       setSaving(false);
     }

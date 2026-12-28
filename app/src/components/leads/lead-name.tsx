@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { LeadDetail } from '../../contracts/leads.ts';
-import { errorMessage } from '../../lib/api/error-message.ts';
+import { saveErrorMessage } from '../../lib/api/error-message.ts';
 import { inboxStore } from '../../lib/data/inbox-store.ts';
 import { leadStore } from '../../lib/data/lead-store.ts';
 import { t } from '../../lib/i18n/index.ts';
@@ -61,7 +61,7 @@ export function LeadName({
       toast(t('leads.detail.nameSaved'));
       setEditing(false);
     } catch (e) {
-      setError(errorMessage(e) || t('leads.detail.nameFailed')); // the field stays open with what was typed
+      setError(saveErrorMessage(e, t('leads.detail.nameFailed'))); // the field stays open with what was typed
     } finally {
       setBusy(false);
     }

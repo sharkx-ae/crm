@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { ApiError, isStale } from '../lib/api/error.ts';
-import { errorMessage } from '../lib/api/error-message.ts';
+import { saveErrorMessage } from '../lib/api/error-message.ts';
 import { profileAfterDelete } from '../lib/contacts/view.ts';
 import { contactStore, useDeleteTarget } from '../lib/data/contact-store.ts';
 import { inboxStore } from '../lib/data/inbox-store.ts';
@@ -56,8 +56,12 @@ function DeleteSheet() {
       if (isStale(e)) return; // the session changed meanwhile: nothing to tell the next person
       if (e instanceof ApiError && e.code === 'NOT_FOUND')
         return done(t('contacts.toast.gone'), 'error');
-      if (!stillOpen()) return Alert.alert(t('contacts.delete.title'), errorMessage(e));
-      setError(errorMessage(e));
+      if (!stillOpen())
+        return Alert.alert(
+          t('contacts.delete.title'),
+          saveErrorMessage(e, t('contacts.delete.failed')),
+        );
+      setError(saveErrorMessage(e, t('contacts.delete.failed')));
       setBusy(false);
     }
   };

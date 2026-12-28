@@ -13,7 +13,7 @@ import { Chip } from '../../components/ui/chip.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import type { Task } from '../../contracts/tasks.ts';
-import { errorMessage } from '../../lib/api/error-message.ts';
+import { saveErrorMessage } from '../../lib/api/error-message.ts';
 import { taskStore, useTaskVersion } from '../../lib/data/task-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { type TaskGroup, taskGroup } from '../../lib/format/due.ts';
@@ -71,7 +71,7 @@ function TasksBody({ projectId }: { projectId: string }) {
         toast(t('tasks.detail.saved'));
         await data.refresh();
       } catch (e) {
-        const message = errorMessage(e); // empty for an answer of a session that is gone
+        const message = saveErrorMessage(e, t('tasks.detail.failed')); // empty for an answer of a session that is gone
         if (message) toast(message, 'error');
       } finally {
         setBusyId(null);

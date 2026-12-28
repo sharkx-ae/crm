@@ -65,6 +65,7 @@
     "body": "{name} and all their leads, notes, tasks and WhatsApp chats will be deleted. Conversions already sent to Meta or Google are not recalled. This cannot be undone.",
     "cancel": "Cancel",
     "confirm": "Delete contact",
+    "failed": "We could not delete this contact. Try again, and tell SHARKX if it keeps happening.",
     "offline": "Not available offline"
   }
 }

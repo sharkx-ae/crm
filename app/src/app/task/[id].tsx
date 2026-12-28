@@ -73,7 +73,7 @@ function TaskScreen() {
       },
       stillOpen,
       leave: () => router.back(),
-      failed: t('states.error.generic'),
+      failed: t('tasks.detail.failed'),
       inSheet: setError,
       gone: alertGone(t('states.error.title')),
       end: () => setBusy(false),

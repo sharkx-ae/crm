@@ -52,6 +52,18 @@ describe('saveThen (M23-07)', () => {
     expect(calls.gone).not.toHaveBeenCalled();
   });
 
+  it('says what could not be saved for a server error, in the words of the sheet (M23-06)', async () => {
+    const save = async () => {
+      throw new ApiError('INTERNAL', 500);
+    };
+    const open = run({ save });
+    await open.done;
+    expect(open.calls.inSheet).toHaveBeenCalledWith('We could not save this.');
+    const closed = run({ save, open: () => false });
+    await closed.done;
+    expect(closed.calls.gone).toHaveBeenCalledWith('We could not save this.');
+  });
+
   it('tells a failure that comes after the sheet was closed, instead of losing it', async () => {
     const { calls, done } = run({
       open: () => false,

@@ -1,5 +1,5 @@
 import { isStale } from '../api/error.ts';
-import { errorMessage } from '../api/error-message.ts';
+import { saveErrorMessage } from '../api/error-message.ts';
 
 /**
  * The end of a sheet or form that saves, and then goes back (M23-07). A sheet that was swiped or closed while it saved
@@ -12,7 +12,7 @@ export async function saveThen<T>(o: {
   stillOpen: () => boolean;
   /** Goes back. Only called when the sheet is still open after a save. */
   leave: () => void;
-  /** The text when the error has none of its own. */
+  /** What did not work, for an error without a known reason (a server error). */
   failed: string;
   /** Shows the message inside the open sheet (the text typed stays). */
   inSheet: (message: string) => void;
@@ -26,7 +26,7 @@ export async function saveThen<T>(o: {
     if (o.stillOpen()) o.leave();
   } catch (e) {
     if (isStale(e)) return; // the session changed meanwhile: nothing to tell
-    const message = errorMessage(e) || o.failed;
+    const message = saveErrorMessage(e, o.failed);
     if (o.stillOpen()) o.inSheet(message);
     else o.gone(message);
   } finally {

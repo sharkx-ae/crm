@@ -1,5 +1,5 @@
 import { ApiError, isStale } from '../api/error.ts';
-import { errorMessage } from '../api/error-message.ts';
+import { saveErrorMessage } from '../api/error-message.ts';
 import { t } from '../i18n/index.ts';
 
 // The end of every change to a person (M17 S1, M19 S2). Nothing is ever sent twice by itself.
@@ -26,7 +26,7 @@ export function writeFailure(error: unknown, kind: WriteKind): { text: string; c
     if (error.code === 'INTEGRATION_ERROR')
       return { text: t('users.error.emailFailed'), close: false };
   }
-  return { text: errorMessage(error), close: false };
+  return { text: saveErrorMessage(error, t('users.error.failed')), close: false };
 }
 
 export type InviteFailure =
@@ -37,14 +37,15 @@ export type InviteFailure =
   | { text: string };
 
 export function inviteFailure(error: unknown): InviteFailure {
-  if (!(error instanceof ApiError)) return { text: errorMessage(error) };
+  if (!(error instanceof ApiError))
+    return { text: saveErrorMessage(error, t('users.error.failed')) };
   if (error.code === 'NOT_FOUND') return { gone: t('states.error.notFound') };
   if (error.code === 'CONFLICT') return { field: 'users.form.taken' };
   if (error.code === 'VALIDATION') return { field: 'users.form.emailError' };
   if (error.code === 'INTEGRATION_ERROR') return { text: t('users.error.emailFailed') };
   // The answer never arrived, so the invite may have gone out: say so instead of "try again".
   if (error.kind !== 'api' || error.code === 'INTERNAL') return { text: t('users.form.unknown') };
-  return { text: errorMessage(error) };
+  return { text: saveErrorMessage(error, t('users.error.failed')) };
 }
 
 /** One call at a time: two fast taps on one button send one request. */
