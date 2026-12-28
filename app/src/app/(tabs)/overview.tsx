@@ -31,6 +31,7 @@ import { t } from '../../lib/i18n/index.ts';
 import { clockIn } from '../../lib/inbox/thread-days.ts';
 import { cardColumns, chunk, kpiColumns } from '../../lib/layout/size-class.ts';
 import { useSizeClass } from '../../lib/layout/use-size-class.ts';
+import { onlyFilter } from '../../lib/leads/filters.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { space } from '../../theme/theme.ts';
 
@@ -72,7 +73,7 @@ function OverviewBody({ projectId, timeZone }: { projectId: string; timeZone: st
 
   // A panel that points at leads sets the Leads tab, then shows it: the list opens already filtered.
   const openLeads = (tab: LeadTab) => {
-    set({ tab });
+    set(onlyFilter({ tab })); // only this filter: an old search or owner would make the list differ from the number
     router.navigate('/leads');
   };
 
@@ -88,7 +89,7 @@ function OverviewBody({ projectId, timeZone }: { projectId: string; timeZone: st
 
   // A tap on a source opens Leads filtered by it.
   const openSource = (source: string) => {
-    set({ source });
+    set(onlyFilter({ source }));
     router.navigate('/leads');
   };
 

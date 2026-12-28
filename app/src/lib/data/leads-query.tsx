@@ -7,27 +7,11 @@ import {
   useMemo,
   useState,
 } from 'react';
-import type { LeadTab } from '../../contracts/leads.ts';
-import type { ReceivedPreset } from '../format/day-range.ts';
+import { type LeadFilters, NO_FILTERS } from '../leads/filters.ts';
 import { useProject } from '../session/project-context.tsx';
 
 // The Leads tab's search, tab and filters, shared with the filters sheet (a separate route). In memory only.
-export type LeadFilters = {
-  tab: LeadTab;
-  q: string;
-  source: string | null;
-  /** staff only: a manager id, or 'unassigned' */
-  owner: string | null;
-  received: ReceivedPreset;
-};
-
-export const NO_FILTERS: LeadFilters = {
-  tab: 'all',
-  q: '',
-  source: null,
-  owner: null,
-  received: 'all',
-};
+export { type LeadFilters, NO_FILTERS, onlyFilter } from '../leads/filters.ts';
 
 /** Filters that are set besides the tab and the search words (what the filter button's badge counts). */
 export const activeFilterCount = (f: LeadFilters) =>

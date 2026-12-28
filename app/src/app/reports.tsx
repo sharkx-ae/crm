@@ -23,13 +23,14 @@ import { KpiTile } from '../components/ui/kpi-tile.tsx';
 import { Text } from '../components/ui/text.tsx';
 import type { LeadStatus } from '../contracts/common.ts';
 import type { ReportsBreakdown } from '../contracts/reports.ts';
-import { NO_FILTERS, useLeadsQuery } from '../lib/data/leads-query.tsx';
+import { useLeadsQuery } from '../lib/data/leads-query.tsx';
 import { reportKey, reportsStore, useReportsStore } from '../lib/data/reports-store.ts';
 import { useKeptResource } from '../lib/data/use-kept-resource.ts';
 import { TAB_OF_STATUS } from '../lib/format/overview-panels.ts';
 import { t } from '../lib/i18n/index.ts';
 import { cardColumns, chunk, kpiColumns } from '../lib/layout/size-class.ts';
 import { useSizeClass } from '../lib/layout/use-size-class.ts';
+import { onlyFilter } from '../lib/leads/filters.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import {
@@ -146,7 +147,7 @@ function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: str
           : open.kind === 'campaign'
             ? { q: open.value }
             : { owner: open.value };
-    leads.set({ ...NO_FILTERS, ...patch });
+    leads.set(onlyFilter(patch));
     router.navigate('/leads');
   };
 
