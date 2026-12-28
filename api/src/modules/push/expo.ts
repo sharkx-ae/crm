@@ -4,6 +4,8 @@ import type { PushMessage } from './payload.ts';
 // stored in EAS. The service answers one "ticket" per message, in order.
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const CHUNK = 100; // Expo accepts up to 100 messages per request
+/** Above the 10 s fetch itself waits for a connection, so a server nobody reaches still counts as unreachable. */
+export const EXPO_TIMEOUT_MS = 15_000;
 
 export type Ticket = { status: 'ok' } | { status: 'error'; error: string | null };
 
@@ -16,7 +18,7 @@ const codeOf = (value: unknown, fallback: string): string =>
 
 type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body: string },
+  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
 ) => Promise<{
   ok: boolean;
   status?: number;
@@ -32,11 +34,15 @@ export async function sendExpoPush(
   fetchImpl: FetchLike = fetch as unknown as FetchLike,
   accessToken?: string,
   onRefused: OnRefused = () => undefined,
+  timeoutMs: number = EXPO_TIMEOUT_MS,
 ): Promise<Ticket[]> {
   const out: Ticket[] = [];
   for (let i = 0; i < messages.length; i += CHUNK) {
     const chunk = messages.slice(i, i + CHUNK);
     let tickets: Ticket[];
+    const signal = AbortSignal.timeout(timeoutMs);
+    // Set once Expo answered 200: it has the messages, so nothing after that may send them again (M22-11).
+    let accepted = false;
     try {
       const res = await fetchImpl(EXPO_PUSH_URL, {
         method: 'POST',
@@ -46,7 +52,9 @@ export async function sendExpoPush(
           ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
         },
         body: JSON.stringify(chunk),
+        signal,
       });
+      accepted = res.ok;
       if (!res.ok && transient(res.status)) {
         // A 429 or a 5xx: the same as an unreachable service, so the rows stay for the next minute.
         const body = (await res.json().catch(() => null)) as {
@@ -55,7 +63,10 @@ export async function sendExpoPush(
         onRefused(codeOf(body?.errors?.[0]?.code, `HTTP_${res.status}`), chunk.length);
         tickets = chunk.map(() => ({ status: 'error', error: 'network' }));
       } else {
-        const body = (await res.json()) as {
+        const body = ((await res.json().catch((err: unknown) => {
+          if (res.ok) throw err;
+          return {}; // a refusal without a readable body is still a refusal
+        })) ?? {}) as {
           data?: { status?: string; details?: { error?: string } }[];
           errors?: { code?: unknown }[];
         };
@@ -81,9 +92,15 @@ export async function sendExpoPush(
         }
       }
     } catch {
-      // The service is unreachable: nothing was sent, and the caller decides (here: leave the rows to expire).
-      onRefused('UNREACHABLE', chunk.length);
-      tickets = chunk.map(() => ({ status: 'error', error: 'network' }));
+      if (accepted || signal.aborted) {
+        // A broken answer after a 200, or none in time: Expo may have the messages, so they are not sent again.
+        onRefused(accepted ? 'BAD_ANSWER' : 'TIMEOUT', chunk.length);
+        tickets = chunk.map(() => ({ status: 'error', error: null }));
+      } else {
+        // The service is unreachable: nothing was sent, and the caller decides (here: leave the rows to expire).
+        onRefused('UNREACHABLE', chunk.length);
+        tickets = chunk.map(() => ({ status: 'error', error: 'network' }));
+      }
     }
     out.push(...tickets);
   }

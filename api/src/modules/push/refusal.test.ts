@@ -98,3 +98,43 @@ describe('a refusal is logged with its code (M22-07)', () => {
     expect(await open()).toBe(0);
   });
 });
+
+describe('a slow or broken Expo (M22-11)', () => {
+  /** Answers only when the call is given up, as fetch does with its signal. */
+  const silent =
+    (calls: { n: number }): Fake =>
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        calls.n += 1;
+        init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      });
+
+  it('the call has a time limit, and a push that may have arrived is not sent again', async () => {
+    await bell();
+    const calls = { n: 0 };
+    await run(silent(calls), 50);
+    expect(await open()).toBe(0);
+    await run(silent(calls), 50);
+    expect(calls.n).toBe(1);
+    expect((await logged()).map((r) => r.fingerprint)).toEqual(['job:push.dispatch:TIMEOUT']);
+  }, 5000);
+
+  it.each([200, 201])('a broken body after a %i is not repeated', async (status) => {
+    await bell();
+    await run(
+      answer(status, async () => {
+        throw new SyntaxError('Unexpected end of JSON input');
+      }),
+    );
+    expect(await open()).toBe(0);
+    expect((await logged()).map((r) => r.fingerprint)).toEqual(['job:push.dispatch:BAD_ANSWER']);
+  });
+
+  it('an Expo nobody can reach is tried again', async () => {
+    await bell();
+    await run(async () => {
+      throw new TypeError('fetch failed');
+    });
+    expect(await open()).toBe(1);
+  });
+});
