@@ -2,7 +2,7 @@
 
 **Branch:** `app-changes` · **Date:** 2026-12-28 · Specs: [M16](../specs/M16-mobile-integrations.md), [M17](../specs/M17-mobile-project-settings.md), [M19](../specs/M19-mobile-clients-team-audit.md), [M20](../specs/M20-mobile-verified-links.md)
 
-Claude Code built and reviewed everything here. Each part was read by an agent that did not build it. Every High fix, and all of F, was checked again by another agent that had neither built nor reviewed it. **Nothing was run on a phone.** What to try there: [device-checks.md](../mobile/device-checks.md).
+Claude Code built and reviewed everything here. Each part was read by an agent that did not build it. Every High fix, and all of F and H, was checked again by another agent that had neither built nor reviewed it. **Nothing was run on a phone.** What to try there: [device-checks.md](../mobile/device-checks.md).
 
 ## Parts
 
@@ -15,7 +15,7 @@ Claude Code built and reviewed everything here. Each part was read by an agent t
 | E | M16 S3 Account, forms and fields | Built, reviewed |
 | F | M22-01: a phone request is refused before its body is read | Built, reviewed, checked again and closed |
 | G | M22-06, 07, 08, 11, 12 and M23-09, 44: push | Built, reviewed. **Push is still switched off** |
-| H | M16 S2, M20 S1 to S4: connect a platform from the app | Approved by Vansh on 2026-12-28, being built |
+| H | M16 S2, M20 S1 to S4: connect a platform from the app | Built, reviewed, @@H@@. **Switched off** (`MOBILE_PLATFORM_CONNECT`) until M20 S0 passes on real phones |
 
 ## Findings of the reviews
 
@@ -51,6 +51,13 @@ Hashes are commits on `app-changes`.
 | R-G5 | Medium | A sign-out in the same moment as the registration gave a server error | Fixed, `86d372b` |
 | R-G6 to R-G9 | Low | A phone without a session got pushes; missing tests; a tap was used twice | Fixed, `86d372b`, `7bfedaa` |
 | R-X1 | **High** | **No client user could open "New ticket"** in the app since `7871098` (the fix of M23-30) | Fixed, `b30beb1`, `845e13a`. Checked again and closed: every screen is now tested for each role |
+| R-H1 | **High** | The last answer of a sign-in was lost on the way: the app said "failed" although the platform may be connected, and did not look again. After a Google Reconnect the old key may already be dead | Fixed, `1490493`. @@H1@@ |
+| R-H2 | **High** | Switched off in the middle of a sign-in: only "Try again", which could never work | Fixed, `1490493`. @@H2@@ |
+| R-H3 | **High** | The setup said "sign in again", but the connector screen offered no sign-in | Fixed, `1490493`. @@H3@@ |
+| R-H4, R-H5 | Medium | A sign-in of more than ten minutes was called "cancelled"; the app's own link that came late was called foreign, also over the sign-in page | Fixed, `1490493` |
+| R-H6, R-H7 | Medium | Drawn screens were missing (step 1, failed, done); no Reconnect beside an unfinished setup | Fixed, `1490493` |
+| R-H8 | Medium | Some refusals were tested on one platform only, or not at all | Fixed, `b9623dc` |
+| R-H9 to R-H12 | Low | A failure after leaving the screen was silent; a link without a state was swallowed; a missing test; a wrong comment | Fixed, `1490493`, `b9623dc` |
 
 **Found by the second checkers and fixed** (each read by another agent afterwards):
 
@@ -77,7 +84,15 @@ Hashes are commits on `app-changes`.
 
 ## Is the web unharmed?
 
-Compared with `origin/master` (`3713a3b`). **`web/` differs only in the generated contracts**: new types for the phone, and a time zone check that gives the same answer on Node.
+Compared with `origin/master` (`3713a3b`). Outside the generated contracts (new types for the phone, and a time zone check that gives the same answer on Node), `web/` differs only in what H needs:
+
+| File in `web/` | What changed | Why today's web is safe |
+|---|---|---|
+| `app/api/oauth/[platform]/callback/route.ts` | A state marked as "phone" is sent on to a fixed page | A state without the mark takes the same path as before; its tests pass unchanged |
+| `app/api/oauth/[platform]/app/route.ts` | New page: "open the app" | New address, asks the api nothing |
+| `app/.well-known/*` | Two new public files | 404 until their settings are filled in |
+| `lib/env.ts`, `.env.example` | Two optional settings | A wrong value gives a 404 for that file, and the web still starts |
+| `messages/*/common.json` | Words for the new page | Only added |
 
 **`master`'s own api tests, unchanged, against the new code: 2913 passed, 6 failed.** All six are lists that must name every route, limit or job, and the phone's are new:
 
@@ -100,7 +115,8 @@ The branch's versions of these tests check the web routes as before, and the pho
 | `app.ts`, `worker/registry.ts`, `lib/queue/policy.ts`, `lib/rate-limit/index.ts`, `lib/env.ts`, `.env.example` | The phone routes, the push job, a limit and a setting are added | Nothing existing changed. The dev sign-in is off, and the api does not start with it on staging or production |
 | `modules/leads/export.ts` | **On purpose:** the export of more than 1,000 leads works again (M22-13), and each page checks the 10,000 limit (M22-04) | Exports that failed now work; others answer as before |
 | `modules/whatsapp/inbox/star.ts` | **On purpose:** a client user can take a star off. Before, nothing happened | Only the person's own star in that project |
-| `modules/integrations/hub/routes.ts`, `connect/config.ts` | The same five lines moved into a function | Same answer |
+| `modules/integrations/hub/routes.ts`, `connect/config.ts` *(config.ts: here)* | The same five lines moved into a function; an optional mark for the phone | Same answer |
+| `integrations/connect/state.ts`, `meta/service.ts`, `google/service.ts`, `tiktok/service.ts`, `_shared/account-forms.ts` *(here)* | The signed state can carry "phone" | A web state is the same byte for byte; a state without the mark means web |
 | `modules/reports/routes.ts` and the `index.ts` files of auth, conversion, csv, google, hub, website, leads, pipeline, projects, reports, tasks, whatsapp *(google and hub: here)* | Only more exports | None |
 | `modules/notifications/schema.ts`, `db/schema/index.ts`, migrations 0031 and 0032 *(0032: here)* | One new column and an index on `notifications`, two new tables, one column in a new table | Additions only. M22-14 stays with Alex: the worker must start after the migration |
 | `contracts/*` *(audit.ts: here)* | New shapes; the time zone check also works on phones | Same answer on Node |
@@ -118,7 +134,8 @@ The branch's versions of these tests check the web routes as before, and the pho
 4. Opening the website form writes an audit row each time, on the web too. Keep it?
 5. The app offers every time zone the api accepts, the web only Dubai and Casablanca. Good?
 6. Second lines in Settings ("3 people", "6 stages") as in the mockup need extra data. Wanted?
-7. Setup ends with "Fields saved" and goes back to the connector. The mockup has a "Done" screen. Wanted?
+7. The first setup now ends with the "Done" screen of the mockup. Keep it?
+8. The sign-in says "SharkX only reads the leads", as the web does; the mockup says "YAN CRM". Change both?
 
 ## Before push is switched on
 

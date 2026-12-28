@@ -150,6 +150,9 @@ Then, with test accounts and a test client project only:
 - [ ] A return link copied into a mail or chat and tapped: nothing is connected.
 - [ ] Sign out, or change the client project, while the browser is open: nothing is connected.
 - [ ] No "not found" screen flashes when the link arrives.
+- [ ] Flight mode just after approving at the platform: it says that the sign-in may have worked, and the card is right after a refresh.
+- [ ] A push of another client project tapped while the browser is open: nothing of the first project is shown under the second.
+- [ ] 200% text on step 1 and on the last screen: "Continue to ..." can still be understood.
 - [ ] Google Reconnect warns about the new key first; the old key stops and the new one works.
 - [ ] The Railway request logs do not keep the part after `?` of `/api/oauth/...` addresses.
 
