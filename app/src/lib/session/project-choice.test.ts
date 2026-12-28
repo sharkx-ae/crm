@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectOption } from '../../contracts/projects.ts';
-import { canChoose, openProject, resolveProject, sameOptionIds } from './project-choice.ts';
+import {
+  canChoose,
+  openProject,
+  resolveProject,
+  sameOptionIds,
+  settledProject,
+} from './project-choice.ts';
 
 const option = (id: string) => ({ id, name: id }) as unknown as ProjectOption;
 const A = option('a');
@@ -101,5 +108,33 @@ describe('openProject: late answers', () => {
       ok: false,
       options: null,
     });
+  });
+});
+
+describe('the client project a form or the Leads filters belong to (M17 S4)', () => {
+  const at = (status: 'loading' | 'error' | 'ready', projectId: string | null = null) => ({
+    signedIn: true,
+    status,
+    projectId,
+  });
+
+  it('stays while the same one is read again, also when that fails', () => {
+    expect(settledProject('a', at('loading'))).toBe('a');
+    expect(settledProject('a', at('error'))).toBe('a');
+    expect(settledProject('a', at('ready', 'a'))).toBe('a');
+  });
+
+  it('changes with another project (picked, tapped, or taken away), with none left, and at sign-out', () => {
+    expect(settledProject('a', at('ready', 'b'))).toBe('b');
+    expect(settledProject('a', at('ready', null))).toBeNull();
+    expect(settledProject('a', { ...at('loading'), signedIn: false })).toBeNull();
+    expect(settledProject(null, at('loading'))).toBeNull();
+  });
+
+  it('a settings form starts anew for another project, and the Leads filters follow the same rule', () => {
+    const kept = readFileSync('src/components/settings/kept-project.tsx', 'utf8');
+    expect(kept).toContain('<Fragment key={held.current}>{children(held.current)}</Fragment>');
+    const leads = readFileSync('src/lib/data/leads-query.tsx', 'utf8');
+    expect(leads).toMatch(/if \(next === owner\.current\) return;[\s\S]*setFilters\(NO_FILTERS\)/);
   });
 });

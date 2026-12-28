@@ -1,5 +1,5 @@
-import { errorMessage } from '../api/error-message.ts';
 import { ApiError } from '../api/error.ts';
+import { errorMessage } from '../api/error-message.ts';
 import { t } from '../i18n/index.ts';
 
 /** What the person reads when the password step fails. A wrong password and an unknown email read the same. */

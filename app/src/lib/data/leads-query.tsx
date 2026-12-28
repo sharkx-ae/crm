@@ -5,10 +5,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { type LeadFilters, NO_FILTERS } from '../leads/filters.ts';
+import { settledProject } from '../session/project-choice.ts';
 import { useProject } from '../session/project-context.tsx';
+import { useSession } from '../session/session-context.tsx';
 
 // The Leads tab's search, tab and filters, shared with the filters sheet (a separate route). In memory only.
 export { type LeadFilters, NO_FILTERS, onlyFilter } from '../leads/filters.ts';
@@ -43,14 +46,18 @@ export function LeadsQueryProvider({ children }: { children: ReactNode }) {
   );
   const clear = useCallback(() => setFilters(NO_FILTERS), []);
   // Another client project starts with clean filters, whoever changed it: the picker, a tapped notification, or a
-  // project that was taken away (M10 S8).
+  // project that was taken away (M10 S8). Reading the same one again (a saved time zone or website, M17 S4) keeps them.
+  const signedIn = useSession().state.status === 'signedIn';
   const project = useProject();
   const projectId = project.status === 'ready' ? (project.project?.id ?? null) : null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new project id is the trigger
+  const owner = useRef<string | null>(null);
   useEffect(() => {
+    const next = settledProject(owner.current, { signedIn, status: project.status, projectId });
+    if (next === owner.current) return;
+    owner.current = next;
     setFilters(NO_FILTERS);
     setPage(NO_PAGE);
-  }, [projectId]);
+  }, [signedIn, project.status, projectId]);
   const value = useMemo(
     () => ({ filters, set, clear, page, reportPage: setPage }),
     [filters, set, clear, page],

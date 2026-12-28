@@ -39,3 +39,20 @@ export async function openProject(
     return { ok: false, options: null };
   }
 }
+
+/**
+ * The client project something on screen belongs to: a form, the Leads filters. Asking for the options again (a new time
+ * zone or website) passes through `loading`, and may fail: neither is a change of project, so the last known one stays.
+ * Another id, no project at all and a sign-out are changes.
+ */
+export const settledProject = (
+  last: string | null,
+  now: {
+    signedIn: boolean;
+    status: 'loading' | 'error' | 'ready';
+    projectId: string | null;
+  },
+): string | null => {
+  if (!now.signedIn) return null;
+  return now.status === 'ready' ? now.projectId : last;
+};

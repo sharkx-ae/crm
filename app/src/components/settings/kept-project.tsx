@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, useRef } from 'react';
 import { t } from '../../lib/i18n/index.ts';
+import { settledProject } from '../../lib/session/project-choice.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { Screen } from '../layout/screen.tsx';
 import { EmptyState } from '../states/empty-state.tsx';
@@ -13,7 +14,11 @@ import { LoadingState } from '../states/loading-state.tsx';
 export function KeptProject({ children }: { children: (projectId: string) => ReactNode }) {
   const project = useProject();
   const held = useRef<string | null>(null);
-  if (project.status === 'ready') held.current = project.project?.id ?? null;
+  held.current = settledProject(held.current, {
+    signedIn: true, // RequireRoute takes the screen away at sign-out, and this ref with it
+    status: project.status,
+    projectId: project.status === 'ready' ? (project.project?.id ?? null) : null,
+  });
   if (held.current) return <Fragment key={held.current}>{children(held.current)}</Fragment>;
   return (
     <Screen edges={['bottom']}>
