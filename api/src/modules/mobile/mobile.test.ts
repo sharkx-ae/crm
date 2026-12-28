@@ -276,6 +276,30 @@ describe('the channel guard', () => {
     expect(res.headers['cache-control']).toBe('no-store');
   });
 
+  it('every phone route answers no-store, asked without a session and asked with one (M22-03)', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const asked: string[] = [];
+    for (const [key, spec] of routeSpecs) {
+      if (spec.channel !== 'mobile') continue;
+      const [method, pattern] = key.split(' ') as [string, string];
+      const url = pattern.replace(/:[A-Za-z]+/g, id);
+      for (const token of [undefined, client]) {
+        const res = await app.inject({
+          method: method as 'GET',
+          url,
+          headers: token ? bearer(token) : {},
+          remoteAddress: freshIp(),
+        });
+        expect(res.headers['cache-control'], `${key} ${token ? 'with' : 'without'} a session`).toBe(
+          'no-store',
+        );
+      }
+      asked.push(key);
+    }
+    // Not an empty loop: the table of routes is the one the coverage check below reads.
+    expect(asked.length).toBeGreaterThan(50);
+  });
+
   it('defineRoute refuses a mobile url outside /m/v1 and a web url inside it', () => {
     const fake = {} as FastifyInstance;
     const ok = { method: 'GET', access: 'anon', response: {} } as const;
