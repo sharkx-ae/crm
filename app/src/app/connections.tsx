@@ -92,7 +92,7 @@ function Connections() {
         open: project.open,
         isCurrent: () => taps.isLatest(mine),
         push: (params) => router.push({ pathname: '/integrations/[platform]', params }),
-        failed: () => toast(t('integrations.connections.openFailed')),
+        failed: () => toast(t('integrations.connections.openFailed'), 'error'),
       },
     );
   };

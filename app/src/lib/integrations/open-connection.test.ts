@@ -129,3 +129,11 @@ describe('the screens use the decisions above (M23-17, M23-36)', () => {
     expect(s).toMatch(/disabled=\{offline \|\| busy \|\| !projectName \|\| !number\.ready\}/);
   });
 });
+
+describe('a client project that cannot be opened is an error, not a success (M23-42)', () => {
+  it('Connections tells it as an error toast, with the alert icon, not the check', () => {
+    expect(readFileSync('src/app/connections.tsx', 'utf8')).toMatch(
+      /toast\(t\('integrations\.connections\.openFailed'\), 'error'\)/,
+    );
+  });
+});
