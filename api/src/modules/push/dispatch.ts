@@ -1,7 +1,9 @@
-import { and, gt, inArray, isNull, lt } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { PushPrefs } from '../../contracts/push.ts';
 import { reportError } from '../../lib/errors/index.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
+import { projectMembers } from '../../lib/tenant/schema.ts';
+import { users } from '../auth/schema.ts';
 import { notifications } from '../notifications/schema.ts';
 import { projects } from '../projects/schema.ts';
 import { type OnRefused, sendExpoPush, type Ticket } from './expo.ts';
@@ -47,9 +49,17 @@ type Row = {
   kind: NotificationKind;
   refId: string | null;
 };
+/** A claimed row, and whether its recipient belongs to the row's client project. */
+type Claimed = Row & { member: boolean };
 
 /** Takes up to `limit` open rows of this client project, oldest first; rows another run holds are passed over. */
-async function claim(tx: Tx, since: Date, now: Date, limit: number): Promise<Row[]> {
+async function claim(
+  tx: Tx,
+  projectId: string,
+  since: Date,
+  now: Date,
+  limit: number,
+): Promise<Claimed[]> {
   const open = await tx
     .select({
       id: notifications.id,
@@ -63,7 +73,7 @@ async function claim(tx: Tx, since: Date, now: Date, limit: number): Promise<Row
     .orderBy(notifications.createdAt)
     .limit(limit)
     .for('update', { skipLocked: true });
-  if (open.length === 0) return open;
+  if (open.length === 0) return [];
   await tx
     .update(notifications)
     .set({ pushedAt: now })
@@ -73,7 +83,21 @@ async function claim(tx: Tx, since: Date, now: Date, limit: number): Promise<Row
         open.map((r) => r.id),
       ),
     );
-  return open;
+  // Who of them is still in this client project (M22-08): a client user can have been removed since the row was made.
+  const members = await tx
+    .select({ userId: projectMembers.userId })
+    .from(projectMembers)
+    .where(
+      and(
+        eq(projectMembers.projectId, projectId),
+        inArray(
+          projectMembers.userId,
+          open.map((r) => r.userId),
+        ),
+      ),
+    );
+  const inProject = new Set(members.map((m) => m.userId));
+  return open.map((r) => ({ ...r, member: inProject.has(r.userId) }));
 }
 
 /** Gives claimed rows back (nothing reached a phone), so the next run takes them again. */
@@ -140,14 +164,14 @@ export async function dispatchPush(
 
   // 1. claim the open rows, per client project. 2. read what their recipients want and where they can be reached.
   // Nothing has been sent yet, so a failure in either gives the claimed rows back.
-  const rows: Row[] = [];
-  const { devices, prefs } = await (async () => {
+  const rows: Claimed[] = [];
+  const { people, devices, prefs } = await (async () => {
     const more: string[] = [];
     for (const projectId of projectIds) {
       // Also when the run is full: the old rows of every project are still closed.
       const limit = Math.min(share, maxRows - rows.length);
       const round = await withSystem(projectId, async (tx) => {
-        const taken = limit > 0 ? await claim(tx, since, now, limit) : [];
+        const taken = limit > 0 ? await claim(tx, projectId, since, now, limit) : [];
         // Rows that fell out of the window are closed unsent, so the "unpushed" index stays small (first batch here).
         return { taken, closed: await closeOld(tx, since, now, closeBatch) };
       });
@@ -162,13 +186,17 @@ export async function dispatchPush(
     for (const projectId of more) {
       const limit = Math.min(perProject - share, maxRows - rows.length);
       if (limit <= 0) break;
-      rows.push(...(await withSystem(projectId, (tx) => claim(tx, since, now, limit))));
+      rows.push(...(await withSystem(projectId, (tx) => claim(tx, projectId, since, now, limit))));
     }
 
     // Devices and preferences belong to a person, not to a client project.
     const userIds = [...new Set(rows.map((r) => r.userId))];
-    if (userIds.length === 0) return { devices: [], prefs: [] };
+    if (userIds.length === 0) return { people: [], devices: [], prefs: [] };
     return withSystem(null, async (tx) => ({
+      people: await tx
+        .select({ id: users.id, role: users.role, status: users.status })
+        .from(users)
+        .where(inArray(users.id, userIds)),
       devices: await tx.select().from(deviceTokens).where(inArray(deviceTokens.userId, userIds)),
       prefs: await tx.select().from(pushPrefs).where(inArray(pushPrefs.userId, userIds)),
     }));
@@ -176,6 +204,7 @@ export async function dispatchPush(
     await release(rows);
     throw err;
   });
+  const personOf = new Map(people.map((p) => [p.id, p]));
   const prefsOf = new Map<string, PushPrefs>(
     prefs.map((p) => [
       p.userId,
@@ -192,7 +221,11 @@ export async function dispatchPush(
   for (const r of rows) {
     const p = prefsOf.get(r.userId);
     const tokens = tokensOf.get(r.userId) ?? [];
-    if (tokens.length === 0 || p?.muted || (p && inQuietHours(p, now))) {
+    // A disabled person gets nothing, and a client user only about a client project they are still in (M22-08). Staff
+    // see every project.
+    const who = personOf.get(r.userId);
+    const allowed = who?.status === 'active' && (who.role !== 'client' || r.member);
+    if (!allowed || tokens.length === 0 || p?.muted || (p && inQuietHours(p, now))) {
       skipped += 1;
       continue;
     }
