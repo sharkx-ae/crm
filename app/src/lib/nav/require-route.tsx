@@ -27,7 +27,10 @@ export function RequireRoute({ path, action, children }: Props) {
 
 function Guard({ path, action, children }: Props) {
   const { me, projectId } = useAccess();
-  if (mayOpen(me, path, projectId) && (!action || can(me, action))) return children;
+  // A client user may do a thing only in a client project, so `can` must hear which one. While the list is still loading it
+  // is one of the sign-in's, as `mayOpen` does not refuse then either.
+  const where = projectId ?? me.projectIds[0];
+  if (mayOpen(me, path, projectId) && (!action || can(me, action, where))) return children;
   return (
     <>
       <Stack.Screen options={{ title: t('common.appName'), headerTitle: undefined }} />

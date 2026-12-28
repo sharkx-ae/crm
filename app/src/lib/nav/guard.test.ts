@@ -45,6 +45,8 @@ describe('the guard of a screen (M23-46)', () => {
     ['manager', '/clients', 'project.create', false],
     ['super_admin', '/clients', 'project.create', true],
     ['manager', '/team', undefined, false],
+    ['client', '/support', 'ticket.create', true],
+    ['manager', '/support', 'ticket.create', false],
   ] as const)('a %s who opens %s (needs %s) by a link: shown = %s', (role, path, action, shown) => {
     phone.session = null;
     phone.me = person(role);
@@ -52,6 +54,20 @@ describe('the guard of a screen (M23-46)', () => {
     const s = phone.show(RequireRoute, { path, action, children: { type: inside, props: {} } });
     expect(inside).toHaveBeenCalledTimes(shown ? 1 : 0);
     expect(s.text().includes(t('shell.notFound.title'))).toBe(!shown);
+  });
+
+  it('a client user is not turned away while the client projects are still loading', () => {
+    phone.session = null;
+    phone.me = person('client');
+    const ready = phone.project;
+    phone.project = { status: 'loading', reload: () => undefined };
+    const s = phone.show(RequireRoute, {
+      path: '/support',
+      action: 'ticket.create',
+      children: 'inside',
+    });
+    expect(s.words()).toEqual(['inside']);
+    phone.project = ready;
   });
 
   it('finds the screens', () => {
