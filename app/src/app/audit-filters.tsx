@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SelectField } from '../components/audit/select-field.tsx';
 import { SheetContent } from '../components/layout/sheet.tsx';
+import { LoadingState } from '../components/states/loading-state.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
@@ -10,7 +11,7 @@ import { TextField } from '../components/ui/text-field.tsx';
 import { TextLink } from '../components/ui/text-link.tsx';
 import { knownAuditActions } from '../contracts/audit.ts';
 import { auditZone, isDay } from '../lib/audit/days.ts';
-import { actionText, peopleList } from '../lib/audit/present.ts';
+import { actionText, peopleList, withCurrent } from '../lib/audit/present.ts';
 import { type AuditFilters, auditStore } from '../lib/data/audit-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
@@ -45,12 +46,14 @@ function FiltersSheet() {
     return peopleList([{ id: me.userId, name: me.name }], managers.users, clients.users);
   });
   const listed = people.status === 'ready' ? people.data : [{ id: me.userId, name: me.name }];
-  const users = [
-    { value: '', label: t('audit.allUsers') },
-    ...listed.map((p) => ({ value: p.id, label: p.name })),
-  ];
-  if (draft.userId && !users.some((u) => u.value === draft.userId))
-    users.push({ value: draft.userId, label: t('audit.selectedUser') });
+  const users = withCurrent(
+    [
+      { value: '', label: t('audit.allUsers') },
+      ...listed.map((p) => ({ value: p.id, label: p.name })),
+    ],
+    draft.userId,
+    t('audit.selectedUser'),
+  );
 
   const apply = () => {
     const [a, b] = [cleanDay(from), cleanDay(to)];
@@ -86,6 +89,7 @@ function FiltersSheet() {
         options={users}
         onChange={(userId) => set({ userId })}
       />
+      {people.status === 'loading' ? <LoadingState rows={1} /> : null}
       {people.status === 'error' ? (
         <>
           <Notice icon="alert" text={t('audit.peopleFailed')} />
@@ -104,10 +108,14 @@ function FiltersSheet() {
       <SelectField
         label={t('audit.client')}
         value={draft.projectId ?? ''}
-        options={[
-          { value: '', label: t('audit.allClients') },
-          ...projects.map((p) => ({ value: p.id, label: p.name })),
-        ]}
+        options={withCurrent(
+          [
+            { value: '', label: t('audit.allClients') },
+            ...projects.map((p) => ({ value: p.id, label: p.name })),
+          ],
+          draft.projectId,
+          t('audit.selectedClient'),
+        )}
         onChange={(projectId) => set({ projectId })}
       />
       <View style={styles.days}>

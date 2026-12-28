@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { knownAuditActions, type PhoneAuditEntry } from '../../contracts/audit.ts';
 import { auditQueryFor, auditZone, dayBounds } from './days.ts';
-import { actionIcon, actionText, auditItems, filterCount, peopleList, whoLine } from './present.ts';
+import {
+  actionIcon,
+  actionText,
+  auditItems,
+  filterCount,
+  peopleList,
+  whoLine,
+  withCurrent,
+} from './present.ts';
 
 describe('filter days to instants', () => {
   it('a Dubai day starts at 20:00 UTC the day before and ends just before 20:00', () => {
@@ -67,10 +75,11 @@ const entry = (over: Partial<PhoneAuditEntry>): PhoneAuditEntry => ({
 });
 
 describe('how an entry reads', () => {
-  it('has a sentence for every known action, and shows an unknown code as the web does', () => {
+  it('has a sentence for every known action, and a readable form of an unknown code', () => {
     for (const action of knownAuditActions) expect(actionText(action)).not.toBe(action);
     expect(actionText('lead.status_changed')).toBe('Marked a lead');
-    expect(actionText('invoice.sent')).toBe('invoice.sent');
+    expect(actionText('invoice.sent')).toBe('Invoice sent');
+    expect(actionText('wa_call.was_missed')).toBe('Wa call was missed');
   });
   it('picks an icon by the action', () => {
     expect(
@@ -105,6 +114,27 @@ describe('how an entry reads', () => {
       '1 Dec 2026',
       '3 14:00',
     ]);
+  });
+  it('Yesterday is the calendar day before, also in the hour after a 23-hour day', () => {
+    // London, 30 March 00:30: 24 hours earlier is still 28 March.
+    const items = auditItems(
+      [
+        entry({ id: '1', at: '2026-03-29T12:00:00.000Z' }),
+        entry({ id: '2', at: '2026-03-28T12:00:00.000Z' }),
+      ],
+      'Europe/London',
+      new Date('2026-03-29T23:30:00.000Z'),
+    );
+    expect(items.flatMap((i) => ('day' in i ? [i.day] : []))).toEqual(['Yesterday', '28 Mar 2026']);
+  });
+  it('a filter that is set keeps a name when its client project is not listed', () => {
+    const all = [{ value: '', label: 'All' }];
+    expect(withCurrent(all, 'gone', 'Selected')).toEqual([
+      ...all,
+      { value: 'gone', label: 'Selected' },
+    ]);
+    expect(withCurrent(all, undefined, 'Selected')).toEqual(all);
+    expect(withCurrent(all, '', 'Selected')).toEqual(all);
   });
   it('lists each person once and counts the filters that are set', () => {
     const a = { id: 'a', name: 'A' };

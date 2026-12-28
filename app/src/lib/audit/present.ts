@@ -27,9 +27,15 @@ export function whoLine(entry: Actor): string {
 
 const LABELLED = new Set<string>(knownAuditActions);
 
-/** The sentence, or, like the web, the raw `noun.verb` for an action this build has no sentence for. */
+/**
+ * The sentence, or a readable form of the code ("Invoice sent") for an action this build has no sentence for (M19 S3).
+ * An installed app is often older than the api, so this happens here more than on the web, which shows the raw code.
+ */
 export function actionText(action: string): string {
-  if (!LABELLED.has(action)) return action;
+  if (!LABELLED.has(action)) {
+    const words = action.replace(/[._]+/g, ' ').trim();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
   return t(`audit.actions.${action}` as Parameters<typeof t>[0]);
 }
 
@@ -72,10 +78,16 @@ export function timeIn(timeZone: string, iso: string): string {
   }).format(new Date(iso));
 }
 
+/** The calendar day before, on the calendar: 24 hours back is the wrong day around a clock change. */
+function dayBefore(day: string): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+}
+
 function dayHeading(timeZone: string, iso: string, now: Date): string {
   const day = dayIn(timeZone, new Date(iso));
-  if (day === dayIn(timeZone, now)) return t('audit.today');
-  if (day === dayIn(timeZone, new Date(now.getTime() - 86_400_000))) return t('audit.yesterday');
+  const today = dayIn(timeZone, now);
+  if (day === today) return t('audit.today');
+  if (day === dayBefore(today)) return t('audit.yesterday');
   return new Intl.DateTimeFormat('en-GB', {
     timeZone,
     day: 'numeric',
@@ -112,6 +124,14 @@ export function peopleList(...groups: (readonly Person[])[]): Person[] {
   const seen = new Map<string, Person>();
   for (const { id, name } of groups.flat()) if (!seen.has(id)) seen.set(id, { id, name });
   return [...seen.values()];
+}
+
+type Option = { value: string; label: string };
+
+/** A filter that is set always has a name in its field, also when its person or client project is not listed (any more). */
+export function withCurrent(options: Option[], value: string | undefined, label: string): Option[] {
+  if (!value || options.some((o) => o.value === value)) return options;
+  return [...options, { value, label }];
 }
 
 export const filterCount = (f: AuditFilters | null): number =>
