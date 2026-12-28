@@ -9,16 +9,7 @@ import {
   useState,
 } from 'react';
 import type { ProjectOption } from '../../contracts/projects.ts';
-import { faviconCache } from '../clients/favicon.ts';
-import { contactStore } from '../data/contact-store.ts';
-import { inboxStore } from '../data/inbox-store.ts';
-import { integrationsStore } from '../data/integrations-store.ts';
-import { leadStore } from '../data/lead-store.ts';
-import { numberFilter } from '../data/number-filter.ts';
-import { pipelineStore } from '../data/pipeline-store.ts';
-import { reportsStore } from '../data/reports-store.ts';
-import { taskStore } from '../data/task-store.ts';
-import { ticketStore } from '../data/ticket-store.ts';
+import { clearForProjectChange, clearForSignOut } from '../data/store-registry.ts';
 import { removeExports } from '../export/temp-file.ts';
 import { canChoose, openProject, resolveProject, sameOptionIds } from './project-choice.ts';
 import { useSession } from './session-context.tsx';
@@ -70,16 +61,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       // Sign-out empties everything held in memory (M0 decision 5).
       setLoaded(null);
       setChosen(null);
-      faviconCache.clear();
-      leadStore.clear();
-      inboxStore.clear();
-      taskStore.clear();
-      ticketStore.clear();
-      numberFilter.clear();
-      contactStore.clear();
-      reportsStore.clear();
-      pipelineStore.clear();
-      integrationsStore.clear();
+      clearForSignOut(); // the one list: lib/data/store-registry.ts
       // Also the first run after the app starts: an export file left by a force-close goes now (M18 S2).
       removeExports();
       return;
@@ -185,15 +167,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!projectId) return;
     if (shown.current && shown.current !== projectId) {
-      leadStore.clear();
-      inboxStore.clear();
-      taskStore.clear();
-      ticketStore.clear();
-      numberFilter.clear();
-      contactStore.clear();
-      reportsStore.clear();
-      pipelineStore.clear();
-      integrationsStore.clear();
+      clearForProjectChange(); // the one list: lib/data/store-registry.ts
     }
     shown.current = projectId;
   }, [projectId]);
