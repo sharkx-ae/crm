@@ -225,6 +225,13 @@
       "when": 1798316065948,
       "tag": "0031_push_devices_and_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798482330434,
+      "tag": "0032_push_device_session",
+      "breakpoints": true
     }
   ]
 }

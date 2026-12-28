@@ -1,6 +1,6 @@
 import { boolean, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, pk, tstz } from '../../db/schema/columns.ts';
-import { users } from '../auth/schema.ts';
+import { sessions, users } from '../auth/schema.ts';
 
 // M4. Both tables belong to a person, not to a client project (no project_id), and are system-only by grants like
 // `sessions` and `trusted_devices`: the web roles never read them, the api reaches them through withSystem.
@@ -14,12 +14,18 @@ export const deviceTokens = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    // The session that registered this phone: when it is deleted (sign-out, disabled), the phone goes with it (M22-08).
+    // Empty for a phone registered before this column existed; its next start fills it.
+    sessionId: uuid('session_id').references(() => sessions.id, { onDelete: 'cascade' }),
     token: text('token').notNull().unique(),
     platform: text('platform').notNull(),
     lastSeenAt: tstz('last_seen_at').notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index('device_tokens_user_idx').on(t.userId)],
+  (t) => [
+    index('device_tokens_user_idx').on(t.userId),
+    index('device_tokens_session_idx').on(t.sessionId),
+  ],
 );
 
 // Pause and quiet hours, per person. No row means the defaults: notifications on, no quiet hours.
