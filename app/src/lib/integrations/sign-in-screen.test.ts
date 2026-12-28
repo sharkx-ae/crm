@@ -10,7 +10,8 @@ const { Platform, Linking } = await import('react-native');
 const { default: Connector } = await import('../../app/integrations/[platform].tsx');
 const { redirectSystemPath } = await import('../../app/+native-intent.ts');
 const { default: SignIn } = await import('../../app/setup-sign-in.tsx');
-const { integrationsStore } = await import('../data/integrations-store.ts');
+const { useLinkWords } = await import('./use-link-words.ts');
+const { integrationsStore, linkWords } = await import('../data/integrations-store.ts');
 
 const card = (platform: string, over: Partial<HubCard> = {}) => ({
   platform,
@@ -305,6 +306,35 @@ it('Android 12 signs in from the app', async () => {
 
 // Every link that opens the app goes through here before the router sees it (M20 S3).
 describe('+native-intent', () => {
+  const session = (status: string) =>
+    phone.show(({ status: now }: { status: 'signedIn' }) => useLinkWords(now) as never, { status });
+  const link = 'https://tech.sharkx.ae/api/oauth/meta/app?code=C&state=OLD';
+  beforeEach(() => {
+    session('signedIn');
+  });
+
+  it.each(['signedOut', 'code'])('says nothing over the sign-in page (%s)', (status) => {
+    session(status);
+    expect(redirectSystemPath({ path: link, initial: false })).toBe('');
+    session('signedIn'); // and it is not kept for after the sign-in
+    expect(phone.alert).not.toHaveBeenCalled();
+  });
+
+  it.each(['signedIn', 'signedOut'])(
+    'a link that starts the app is spoken of after the session check (%s)',
+    (status) => {
+      linkWords.wait();
+      session('booting');
+      redirectSystemPath({ path: link, initial: true });
+      expect(phone.alert).not.toHaveBeenCalled();
+      session(status);
+      session('signedIn');
+      expect(phone.alert.mock.calls).toEqual(
+        status === 'signedIn' ? [[t('integrations.reason.code_expired')]] : [],
+      );
+    },
+  );
+
   it('keeps a sign-in link from the router and says why, without its code or state', () => {
     const secret = 'https://tech.sharkx.ae/api/oauth/meta/app?code=SECRET-CODE&state=SECRET-STATE';
     expect(redirectSystemPath({ path: secret, initial: false })).toBe('');

@@ -13,6 +13,7 @@ import { ToastProvider } from '../components/ui/toast.tsx';
 import { ApiError } from '../lib/api/error.ts';
 import { LeadsQueryProvider } from '../lib/data/leads-query.tsx';
 import { t } from '../lib/i18n/index.ts';
+import { useLinkWords } from '../lib/integrations/use-link-words.ts';
 import { useSizeClass } from '../lib/layout/use-size-class.ts';
 import { useAppShield } from '../lib/privacy/use-app-shield.ts';
 import { PUSH_ENABLED } from '../lib/push/flag.ts';
@@ -50,6 +51,7 @@ export default function RootLayout() {
 function Gate() {
   const { state, retryBoot } = useSession();
   const booting = state.status === 'booting';
+  useLinkWords(state.status);
   const [splash, setSplash] = useState(true);
   const hideNative = useCallback(() => void SplashScreen.hideAsync().catch(() => undefined), []);
   const done = useCallback(() => setSplash(false), []);

@@ -79,5 +79,27 @@ export const integrationsStore = {
   },
 };
 
+/** Why a sign-in link did nothing (M20 S3). */
+export type LinkWord = 'notStarted' | 'expired';
+let hear: ((why: LinkWord) => void) | null = null;
+let unsaid: LinkWord | null = null;
+/** Between the link, which arrives outside every screen, and the session, which knows whether anyone may be told. */
+export const linkWords = {
+  say: (why: LinkWord) => {
+    if (hear) hear(why);
+    else unsaid = why;
+  },
+  /** The session is not known yet: hold the last word. */
+  wait: () => {
+    hear = null;
+  },
+  hear: (listener: (why: LinkWord) => void) => {
+    hear = listener;
+    const why = unsaid;
+    unsaid = null;
+    if (why) listener(why);
+  },
+};
+
 export const useIntegrations = () =>
   useSyncExternalStore(integrationsStore.subscribe, integrationsStore.get);

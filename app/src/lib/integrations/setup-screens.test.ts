@@ -48,6 +48,12 @@ describe.each(['tiktok', 'linkedin', 'snapchat'] as const)('choosing for %s', (p
     const s = await open('account', [[]]);
     expect(s.text()).toContain(w.none);
     expect(s.text()).not.toContain(w.noForms);
+    // The way on is another account: back to step 1.
+    s.press(t('integrations.source.signInAgain'));
+    expect(phone.router.replace).toHaveBeenCalledExactlyOnceWith({
+      pathname: '/setup-sign-in',
+      params: { platform, projectId: PROJECT },
+    });
   });
 
   it('somebody else connected the account meanwhile, and it has no form: says so, at opening and after Check again', async () => {
