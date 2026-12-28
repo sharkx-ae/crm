@@ -1,0 +1,15 @@
+appId: ae.sharkx.yancrm
+---
+# M19 S3: the super admin opens the audit log and filters it. Run it signed in as the super admin. Written, not run yet
+# (M7.2).
+- launchApp
+- tapOn: "Open menu"
+- tapOn: "Audit log"
+- assertVisible: "Times are in Asia/Dubai."
+- tapOn: "Filters"
+- tapOn: "Action: All actions"
+- scrollUntilVisible:
+    element: "Signed in"
+- tapOn: "Signed in"
+- tapOn: "Show results"
+- assertVisible: "Signed in"

@@ -1,0 +1,30 @@
+import { StyleSheet, View } from 'react-native';
+import type { PhoneAuditEntry } from '../../contracts/audit.ts';
+import { actionIcon, actionText, whoLine } from '../../lib/audit/present.ts';
+import { colors, space } from '../../theme/theme.ts';
+import { Card } from '../ui/card.tsx';
+import { Icon } from '../ui/icon.tsx';
+import { Text } from '../ui/text.tsx';
+
+/** One audit entry: what happened, who and for which client project, and the time. Read only. */
+export function EntryCard({ entry, time }: { entry: PhoneAuditEntry; time: string }) {
+  const what = actionText(entry.action);
+  const who = whoLine(entry);
+  return (
+    <Card>
+      <View accessible accessibilityLabel={`${what}. ${who}. ${time}`} style={styles.row}>
+        <Icon name={actionIcon(entry.action)} size={22} color={colors.accent} />
+        <View style={styles.text}>
+          <Text variant="bodyStrong">{what}</Text>
+          <Text tone="muted">{who}</Text>
+        </View>
+        <Text tone="muted">{time}</Text>
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  text: { flex: 1 },
+});
