@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leadTitle, logKey, reasonText, stateQuery } from './log.ts';
+import { leadTitle, logKey, reasonText, stateIcon, stateQuery } from './log.ts';
 
 describe('the reason of a log row', () => {
   it('has words for every code the api writes', () => {
@@ -26,6 +26,18 @@ describe('the reason of a log row', () => {
   it('names an unknown code, and says nothing without one', () => {
     expect(reasonText('http_400_code_100')).toBe('The platform refused it (http_400_code_100)');
     expect(reasonText(null)).toBe('');
+  });
+});
+
+describe('the mark of a state', () => {
+  it('a failed event has the alert icon, not a dot like one that is still waiting', () => {
+    expect((['sent', 'failed', 'pending', 'retrying', 'skipped'] as const).map(stateIcon)).toEqual([
+      'check',
+      'alert',
+      null,
+      null,
+      null,
+    ]);
   });
 });
 

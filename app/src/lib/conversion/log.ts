@@ -11,6 +11,10 @@ export const stateQuery = (f: StateFilter) => (f === 'all' ? undefined : f);
 /** One list per client project and filter: the rows of one are never shown under another. */
 export const logKey = (projectId: string, f: StateFilter): string => `${projectId}|${f}`;
 
+/** What stands before the word of a state: a check, the danger icon of the mockup, or (null) a dot. */
+export const stateIcon = (state: ConversionEventRow['state']): 'check' | 'alert' | null =>
+  state === 'sent' ? 'check' : state === 'failed' ? 'alert' : null;
+
 const KNOWN = [
   'no dataset',
   'no identifier',
