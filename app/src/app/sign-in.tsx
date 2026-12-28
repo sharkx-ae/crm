@@ -30,34 +30,42 @@ export default function SignIn() {
     null,
   );
   const [busy, setBusy] = useState(false);
+  // The Go key can be pressed twice before the screen has drawn `busy`: a ref stops the second one (M23-26).
+  const working = useRef(false);
 
   if (state.status === 'signedIn') return <Redirect href="/overview" />;
   if (state.status === 'code') return <Redirect href="/code" />;
 
   const submit = async () => {
+    if (working.current) return;
     const address = email.trim();
     if (!looksLikeEmail(address))
       return setError({ field: 'email', text: t('auth.signIn.invalidEmail') });
     if (!password) return setError({ field: 'password', text: t('auth.signIn.missingPassword') });
     setError(null);
+    working.current = true;
     setBusy(true);
     try {
       await signIn(address, password);
     } catch (e) {
       setError({ field: 'form', text: signInError(e) });
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };
 
   const dev = async (as: 'client' | 'staff') => {
+    if (working.current) return;
     setError(null);
+    working.current = true;
     setBusy(true);
     try {
       await devSignIn(as);
     } catch {
       setError({ field: 'form', text: t('auth.dev.failed') });
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };
