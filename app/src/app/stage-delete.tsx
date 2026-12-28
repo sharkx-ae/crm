@@ -11,7 +11,7 @@ import { OptionRow } from '../components/ui/option-row.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import type { Stage } from '../contracts/pipeline.ts';
-import { isStale } from '../lib/api/error.ts';
+import { isSessionOver } from '../lib/api/error.ts';
 import { stageStore } from '../lib/data/stage-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
@@ -110,7 +110,7 @@ function Confirm({
       toast(t('stages.deleted'));
       if (stillOpen()) router.back();
     } catch (e) {
-      if (isStale(e)) return; // the session changed meanwhile: nothing to tell the next person
+      if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell the next person
       if (isGone(e)) {
         stagesSaved();
         toast(stageError(e), 'error');

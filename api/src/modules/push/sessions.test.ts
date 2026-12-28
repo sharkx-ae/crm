@@ -105,10 +105,72 @@ describe('a phone and its session (M22-08)', () => {
     expect(await pushedTo(w.manager)).toEqual([before.token]);
   });
 
-  it('a phone registered before the column has no session and is still pushed to', async () => {
-    const token = tok();
-    await registerDevice({ userId: w.manager }, { token, platform: 'ios' });
-    await withSystem(null, (tx) => revokeAllSessions(tx, w.manager));
-    expect(await pushedTo(w.manager)).toEqual([token]);
+  it('a phone registered before the column has no session to end, so it gets nothing until it registers again', async () => {
+    const p = await phone(w.manager);
+    await db.query('update device_tokens set session_id = null');
+    expect(await pushedTo(w.manager)).toEqual([]);
+    await phone(w.manager, p.token);
+    expect(await pushedTo(w.manager)).toEqual([p.token]);
+  });
+});
+
+describe('a sign-out in the same moment as the registration', () => {
+  const input = (token: string) => ({ token, platform: 'ios' as const });
+
+  it('is refused like any call after a sign-out, and leaves no phone', async () => {
+    const session = await signIn(w.manager);
+    await withSystem(null, (tx) => revokeSession(tx, session.id));
+    await expect(
+      registerDevice({ userId: w.manager, sessionId: session.id }, input(tok())),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(await rows()).toEqual([]);
+  });
+
+  it('a registration that waits for the sign-out is refused too', async () => {
+    const session = await signIn(w.manager);
+    const out = rawClient();
+    await out.connect();
+    try {
+      await out.query('begin');
+      await out.query('delete from sessions where id = $1', [session.id]);
+      const registering = registerDevice(
+        { userId: w.manager, sessionId: session.id },
+        input(tok()),
+      ).catch((e: unknown) => e);
+      await new Promise((r) => setTimeout(r, 100));
+      await out.query('commit');
+      expect(await registering).toMatchObject({ code: 'UNAUTHENTICATED' });
+    } finally {
+      await out.end();
+    }
+    expect(await rows()).toEqual([]);
+  });
+
+  it('revoking all sessions and a phone moving between two of them do not block each other', async () => {
+    const before = await phone(w.manager);
+    const after = await signIn(w.manager);
+    const out = rawClient();
+    await out.connect();
+    try {
+      // Another registration of this person is still open, so the one below stops in the middle, where it used to hold
+      // nothing yet. The revoke then comes in.
+      await out.query('begin');
+      await out.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `push-devices:${w.manager}`,
+      ]);
+      const registering = registerDevice(
+        { userId: w.manager, sessionId: after.id },
+        input(before.token),
+      ).catch((e: unknown) => e);
+      await new Promise((r) => setTimeout(r, 100));
+      const revoking = withSystem(null, (tx) => revokeAllSessions(tx, w.manager));
+      await new Promise((r) => setTimeout(r, 100));
+      await out.query('commit');
+      await revoking;
+      expect(await registering).toBeUndefined(); // it was first; the revoke waited for it
+    } finally {
+      await out.end();
+    }
+    expect(await rows()).toEqual([]);
   });
 });

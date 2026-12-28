@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { PushPrefs } from '../../contracts/push.ts';
 import { reportError } from '../../lib/errors/index.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
@@ -6,7 +6,7 @@ import { projectMembers } from '../../lib/tenant/schema.ts';
 import { sessions, users } from '../auth/schema.ts';
 import { notifications } from '../notifications/schema.ts';
 import { projects } from '../projects/schema.ts';
-import { type OnRefused, sendExpoPush, type Ticket } from './expo.ts';
+import { type OnRefused, sendExpoPush, type Ticket, UNCERTAIN } from './expo.ts';
 import { buildPush, type NotificationKind, type PushMessage } from './payload.ts';
 import { inQuietHours } from './quiet-hours.ts';
 import { deviceTokens, pushPrefs } from './schema.ts';
@@ -16,9 +16,10 @@ import { deviceTokens, pushPrefs } from './schema.ts';
 // skip locked`, so two workers at once (a deploy) never take the same row (M22-06). That is at-most-once: if the process
 // dies between the claim and Expo's answer, the pushes of the claimed rows are lost (the bell rows stay, unread, in the
 // app). Muted people, people in quiet hours and people with no phone stay claimed: skipped, not retried. Only when Expo
-// could not be reached is the claim given back, for the next minute. Rows older than the window are never sent late (a push for something from an hour ago is noise). Bell rows are tenant rows, so they are read and closed one
-// client project at a time, like every other cross-project job (conversion.sweep); devices and preferences belong to a
-// person, not a project, and are read once.
+// could not be reached, or said there were too many messages, is the claim given back, for the next minute. Rows older
+// than the window are never sent late (a push for something from an hour ago is noise). Bell rows are tenant rows, so
+// they are read and closed one client project at a time, like every other cross-project job (conversion.sweep); devices
+// and preferences belong to a person, not a project, and are read once. No lock is held while Expo is asked.
 //
 // The job runs every minute, also while push is off, so it is built to cost almost nothing then (M22-09): with no phone
 // registered anywhere it does one small read and stops, and with phones it opens one transaction per client project (the
@@ -111,17 +112,24 @@ async function release(rows: Row[]): Promise<void> {
   }
 }
 
-/** Closes up to `batch` rows older than the window, unsent. Returns how many it closed. */
+/**
+ * Closes up to `batch` rows older than the window, unsent. Returns how many it closed. Rows someone else holds (another
+ * worker, a person marking all as read) are left for the next run: waiting for them would hold this project's claim open.
+ */
 async function closeOld(tx: Tx, since: Date, now: Date, batch: number): Promise<number> {
-  const stale = tx
-    .select({ id: notifications.id })
-    .from(notifications)
-    .where(and(isNull(notifications.pushedAt), lt(notifications.createdAt, since)))
-    .limit(batch);
+  const stale = tx.$with('stale').as(
+    tx
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(and(isNull(notifications.pushedAt), lt(notifications.createdAt, since)))
+      .limit(batch)
+      .for('update', { skipLocked: true }),
+  );
   const done = await tx
+    .with(stale)
     .update(notifications)
     .set({ pushedAt: now })
-    .where(inArray(notifications.id, stale))
+    .where(inArray(notifications.id, tx.select({ id: stale.id }).from(stale)))
     .returning({ id: notifications.id });
   return done.length;
 }
@@ -198,29 +206,24 @@ export async function dispatchPush(
         .from(users)
         .where(inArray(users.id, userIds)),
       // Only phones whose session still stands (M22-08): sign-out deletes the session and the phone with it, but one
-      // that has run out stays in the table until the night's clean-up. No session on the row: registered before the
-      // column, kept until that phone starts the app again.
+      // that has run out stays in the table until the night's clean-up. No session on the row (registered before the
+      // column existed): nothing would ever end those pushes, so it gets none until that phone starts the app again.
       devices: await tx
         .select({ userId: deviceTokens.userId, token: deviceTokens.token })
         .from(deviceTokens)
-        .leftJoin(sessions, eq(sessions.id, deviceTokens.sessionId))
+        .innerJoin(sessions, eq(sessions.id, deviceTokens.sessionId))
         .where(
           and(
             inArray(deviceTokens.userId, userIds),
-            or(
-              isNull(deviceTokens.sessionId),
-              and(
-                eq(sessions.stage, 'active'),
-                gt(sessions.expiresAt, now),
-                gt(sessions.idleExpiresAt, now),
-              ),
-            ),
+            eq(sessions.stage, 'active'),
+            gt(sessions.expiresAt, now),
+            gt(sessions.idleExpiresAt, now),
           ),
         ),
       prefs: await tx.select().from(pushPrefs).where(inArray(pushPrefs.userId, userIds)),
     }));
   })().catch(async (err: unknown) => {
-    await release(rows);
+    await release(rows).catch(() => undefined); // the first failure is the one to report
     throw err;
   });
   const personOf = new Map(people.map((p) => [p.id, p]));
@@ -264,17 +267,17 @@ export async function dispatchPush(
     const token = messages[i]?.to;
     if (token && t.status === 'error' && t.error === 'DeviceNotRegistered') dead.add(token);
   });
-  // Expo could not be reached, or too many messages: the claim is given back and the next minute tries again, inside the window. Only a row that no
-  // phone received is retried: if one of its phones got the push, trying again would send that phone a second one.
+  // Expo could not be reached, or too many messages: the claim is given back and the next minute tries again, inside the
+  // window. Only a row that no phone received is retried, and none that a phone may have received: trying again would
+  // send that phone a second one.
   const retry = new Set<string>();
   for (const [rowId, idxs] of messagesOfRow) {
-    const of = (i: number) => tickets[i] as { status: string; error?: string | null } | undefined;
-    if (
-      idxs.some((i) => RETRY.has(of(i)?.error ?? '')) &&
-      !idxs.some((i) => of(i)?.status === 'ok')
-    ) {
-      retry.add(rowId);
-    }
+    const of = idxs.map((i) => tickets[i]);
+    const again = of.some((t) => t?.status === 'error' && RETRY.has(t.error ?? ''));
+    const mayHaveArrived = of.some(
+      (t) => t?.status === 'ok' || (t?.status === 'error' && t.error === UNCERTAIN),
+    );
+    if (again && !mayHaveArrived) retry.add(rowId);
   }
   await release(rows.filter((r) => retry.has(r.id)));
   // Without this, wrong credentials lose every push and nobody knows (M22-07). One row per code and run; the alert

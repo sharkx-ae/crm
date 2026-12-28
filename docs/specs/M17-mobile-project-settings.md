@@ -2,7 +2,7 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules apply) · Web specs: [R12](R12-settings-tab-ui.md), [F10a](F10a-client-workspace.md), [F10b](F10b-marking-settings.md), [F11a](F11a-outbox-meta-capi.md), [F11b](F11b-google-dm-mapping.md), [F8a](F8a-stages-kanban.md), [R16](R16-client-owners-and-b2b.md), [R17](R17-client-in-many-projects.md) · Tracker: none
 
-**Requested on 2026-12-27.** Status: draft, not built.
+**Requested on 2026-12-27.** Status: S1 to S5 built and reviewed on `app-changes` on 2026-12-28; not run on a device. Report: [M16 to M20](../reviews/M16-M20-report.md).
 
 **Decided by Vansh on 2026-12-28:** deleting a client project or a manager stays on the web. Removing or deleting a **client user** (S1) is part of the app.
 
@@ -78,7 +78,7 @@ The Meta dataset id and token have an api route but no screen on the web, so the
 
 **Done when**
 - [ ] A changed event is used for the next lead that is marked, and its row appears in the log.
-- [ ] Every error code in the web's list has its text, and an unknown one reads "The platform refused it ({code})".
+- [x] Every error code in the web's list has its text, and an unknown one reads "The platform refused it ({code})".
 
 ## S4 · Client type, business hours and website
 

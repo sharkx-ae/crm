@@ -1,0 +1,118 @@
+# M16 to M20 report: the last screens of the phone app
+
+**Branch:** `app-changes` · **Date:** 2026-12-28 · Specs: [M16](../specs/M16-mobile-integrations.md), [M17](../specs/M17-mobile-project-settings.md), [M19](../specs/M19-mobile-clients-team-audit.md), [M20](../specs/M20-mobile-verified-links.md)
+
+Claude Code built and reviewed everything here. Each part was read by an agent that did not build it. Every High fix, and all of F, was checked again by another agent that had neither built nor reviewed it. **Nothing was run on a phone.** What to try there: [device-checks.md](../mobile/device-checks.md).
+
+## Parts
+
+| Part | What | State |
+|---|---|---|
+| A | M17 S1 Client users, M19 S2 Team | Built, reviewed |
+| B | M17 S2 Lead qualification, M17 S4 Client type, business hours, website | Built, reviewed |
+| C | M17 S3 Conversion feedback | Built, reviewed |
+| D | M17 S5 Pipeline stages, M19 S3 Audit log | Built, reviewed |
+| E | M16 S3 Account, forms and fields | Built, reviewed |
+| F | M22-01: a phone request is refused before its body is read | Built, reviewed, @@F@@ |
+| G | M22-06, 07, 08, 11, 12 and M23-09, 44: push | Built, reviewed. **Push is still switched off** |
+| H | M16 S2, M20 S1 to S4: connect a platform from the app | Approved by Vansh on 2026-12-28, being built |
+
+## Findings of the reviews
+
+Hashes are commits on `app-changes`.
+
+| ID | Weight | What happened | State |
+|---|---|---|---|
+| R-A1 | Medium | No test saw a wrong permission on routes whose rule depends on the input (client user or manager) | Fixed, `1fef50c` |
+| R-A2 | Medium | After a client user was removed, Leads and Tasks went on showing them as owner | Fixed, `ccfe7b1` |
+| R-A3 to R-A6 | Low | An old person could be opened again by a link; unclear words for someone gone or already changed; status read out twice | Fixed, `ccfe7b1` |
+| R-B1 | Medium | Saving a time zone or website cleared the search and filters of Leads | Fixed, `ec6ab23` |
+| R-B2 | Medium | A new time zone saved right after the website did not reach the other screens | Fixed, `c29c1c9` |
+| R-B3 | Medium | A double tap in the time sheets went back twice, out of the form | Fixed, `2818f0f` |
+| R-B4 to R-B8 | Low | An old failure message came back; the time wheel opened wrong late in the day; a zone the phone does not know blocked Save without a reason; "Kolkata" and "Kyiv" were not found; a test checked a copy of the rule | Fixed, `f63d339`, `3c8c35a`, `7d6ae75`, `e833e07` |
+| R-C1 | Medium | After a failed refresh, older rows of a long list could not be reached. Also in Inbox, Leads, Contacts and Support | Fixed, `479c701` |
+| R-C2 | Medium | After a new message in an open chat, the older history ended too early | Fixed, `479c701` |
+| R-C3 | Medium | A failed refresh was told only at the end of the list | Fixed, `479c701` |
+| R-C4 to R-C7 | Low | A late page mixed into new rows; wrong icon on a failed event; a missing second line in Settings; statuses not sent after a project change were not told | Fixed, `479c701`, `b05a0ba`, `e3207a2`, `bf720dd` |
+| R-D1 | Medium | A failed change of a stage said "We could not load this" | Fixed, `558617e` |
+| R-D2 | Medium | When the chosen target stage was gone, Delete asked the same question again without a reason | Fixed, `558617e` |
+| R-D3 to R-D8 | Low | Words for test leads; a double move after a project change; a promise made too early; raw action names; "Yesterday" around a clock change; an empty filter field | Fixed, `558617e`, `83e47d3` |
+| R-E1 | **High** | Someone who signed in on the web and stopped before choosing the account could not go on in the app | Fixed, `d0fb743`. @@E1@@ |
+| R-E2 | **High** | TikTok, LinkedIn and Snapchat: an account without forms was shown as "no ad account" | Fixed, `d0fb743`. @@E2@@ |
+| R-E3 | **High** | When one form was gone, the unsaved fields of the other forms were lost | Fixed, `64f93eb`. @@E3@@ |
+| R-E4 to R-E7 | Medium | A lost answer led to a false failure; more than 50 forms could never be saved; a customer ID with spaces was refused; a form without questions could wipe new ones | Fixed, `d0fb743`, `64f93eb` |
+| R-E8 to R-E12 | Low | Messages, texts and one frame of the old project | Fixed, `d0fb743`, `64f93eb` |
+| R-F1 | Medium | Someone whose access ended during a slow upload could still finish it | Fixed, `cce94e8` |
+| R-F2 | Low | An older test, `api/tests/http/meta-disconnect.test.ts`, fails in some run orders. It is the same on `master` and has no link with F | **Open**, Alex: use the test's own form id |
+| R-F3 | Low | A phone that is still sending may see "connection lost" instead of the refusal | **Open**, check on a phone |
+| R-F4 | Low | A signed-in person without the right still has the whole file read before the refusal | **Open**, Vansh or Alex |
+| R-G1 to R-G3 | Medium | A push could be sent twice when a request timed out or broke; a slow Expo held the job up beyond ten minutes | Fixed, `d9b458d` |
+| R-G4 | Medium | Closing old rows waited for another worker | Fixed, `d9b458d` |
+| R-G5 | Medium | A sign-out in the same moment as the registration gave a server error | Fixed, `86d372b` |
+| R-G6 to R-G9 | Low | A phone without a session got pushes; missing tests; a tap was used twice | Fixed, `86d372b`, `7bfedaa` |
+| R-X1 | **High** | **No client user could open "New ticket"** in the app since `7871098` (the fix of M23-30) | Fixed, `b30beb1`. @@X1@@ |
+
+@@EXTRA@@
+
+## The one migration
+
+`0032_push_device_session`: one optional column `device_tokens.session_id`, its link to `sessions` and an index. Nothing is dropped, renamed or changed. Adding the link blocks writes to `sessions` for a moment when it runs.
+
+## Found in today's web, not changed
+
+1. **Every pipeline stage shows "0 leads" in the web's settings**, and by reading the code a stage with leads cannot be deleted there. Cause: the count in `loadStages`, `api/src/modules/pipeline/service.ts`, compares the wrong column. The app works around it and stays right after a fix.
+2. The web's audit log shows client projects in `Asia/Kolkata`, `Europe/Kyiv` and `UTC` in Dubai time.
+3. The web's conversion log says "The platform refused it (in_flight)" for an event that is being sent.
+4. The web's setup has the faults of R-E3, R-E6, R-E7 and R-E9.
+
+## Is the web unharmed?
+
+Compared with `origin/master` (`3713a3b`). **`web/` differs only in the generated contracts**: new types for the phone, and a time zone check that gives the same answer on Node.
+
+**`master`'s own api tests, unchanged, against the new code: 2913 passed, 6 failed.** All six are lists that must name every route, limit or job, and the phone's are new:
+
+| Test | Why it fails |
+|---|---|
+| `negative.test.ts`, "answers 404 without the internal token" | It asks every route. A phone route has no internal token |
+| `negative.test.ts`, "a pending (code step) session" | It sends the session the web's way. A phone route reads another header, so it answers 401 without a stage |
+| `r1-route-isolation.test.ts`, "every registered route was requested" | The phone routes are not on its list. They have their own list in `mobile.test.ts` |
+| `inbox-boundaries.test.ts`, "exactly the inbox routes" | The five phone copies are new |
+| `queue.test.ts`, "creates every queue" | The job `push.dispatch` is new |
+| `rate-limit/index.test.ts`, "the plan's rules" | The limit `mobileAddress` is new |
+
+The branch's versions of these tests check the web routes as before, and the phone routes beside them.
+
+**Existing api files that changed on the branch, and why each is safe.** The packages of this report changed only the ones marked *here*; the rest came with M2 to M22.
+
+| File | What changed | Web |
+|---|---|---|
+| `lib/http/route.ts`, `lib/http/plugin.ts` *(route.ts: here)* | A second kind of route for the phone; the early refusal is a hook on phone routes only | Same order and answers: 110 web routes asked in about 5,200 ways, old against new, and pinned in `m22-01-web-order.test.ts` |
+| `app.ts`, `worker/registry.ts`, `lib/queue/policy.ts`, `lib/rate-limit/index.ts`, `lib/env.ts`, `.env.example` | The phone routes, the push job, a limit and a setting are added | Nothing existing changed. The dev sign-in is off, and the api does not start with it on staging or production |
+| `modules/leads/export.ts` | **On purpose:** the export of more than 1,000 leads works again (M22-13), and each page checks the 10,000 limit (M22-04) | Exports that failed now work; others answer as before |
+| `modules/whatsapp/inbox/star.ts` | **On purpose:** a client user can take a star off. Before, nothing happened | Only the person's own star in that project |
+| `modules/integrations/hub/routes.ts`, `connect/config.ts` | The same five lines moved into a function | Same answer |
+| `modules/reports/routes.ts` and the `index.ts` files of auth, conversion, csv, google, hub, website, leads, pipeline, projects, reports, tasks, whatsapp *(google and hub: here)* | Only more exports | None |
+| `modules/notifications/schema.ts`, `db/schema/index.ts`, migrations 0031 and 0032 *(0032: here)* | One new column and an index on `notifications`, two new tables, one column in a new table | Additions only. M22-14 stays with Alex: the worker must start after the migration |
+| `contracts/*` *(audit.ts: here)* | New shapes; the time zone check also works on phones | Same answer on Node |
+
+
+## Full check
+
+@@CHECK@@
+
+## Questions for Vansh
+
+1. **Push and the 12 hours.** A session ends after 12 hours without use, and a phone without a session gets no push. So nobody gets a push in the morning after a quiet night. Accept, or give push a longer limit?
+2. Fix the "0 leads" count? It changes the live web.
+3. Should disabling a manager ask first? Today it acts at once, on the web and in the app.
+4. Opening the website form writes an audit row each time, on the web too. Keep it?
+5. The app offers every time zone the api accepts, the web only Dubai and Casablanca. Good?
+6. Second lines in Settings ("3 people", "6 stages") as in the mockup need extra data. Wanted?
+7. Setup ends with "Fields saved" and goes back to the connector. The mockup has a "Done" screen. Wanted?
+
+## Before push is switched on
+
+- The question about the 12 hours.
+- Push is off only because the app never registers a phone; the api has no switch of its own.
+- One push token of a foreign Expo project may make Expo refuse a whole group of 100. Not tested.
+- If "enhanced security" is switched on at Expo, the job needs an access token.

@@ -18,7 +18,8 @@ export type TapRouter = {
 };
 
 /** Has the start page, or the sign-in, handed over to the app's own screens? */
-export const pastStartPage = (pathname: string) => !['', '/', '/sign-in', '/code'].includes(pathname);
+export const pastStartPage = (pathname: string) =>
+  !['', '/', '/sign-in', '/code', '/forgot-password'].includes(pathname);
 
 export function createTapOpener() {
   const screen = createSettled<string>(pastStartPage);

@@ -1,21 +1,20 @@
 import type { MappingTarget } from '../../contracts/leads.ts';
-import { isStale } from '../api/error.ts';
+import { isSessionOver } from '../api/error.ts';
 import { isGone } from './setup.ts';
 
 type Mapping = Record<string, MappingTarget>;
 
 type Failure = { form: { id: string; name: string }; error: unknown };
 
-/** `failed` holds every form that was not saved for a reason of its own, in order. */
+/** `failed` holds every form that was not saved, in order. */
 export type SaveMappingsResult = { ok: true; saved: number } | { ok: false; failed: Failure[] };
 
 /**
  * Saves the field mapping of every connected form, one at a time, in order (M16 S3). The drafts are COPIED first (M23-19):
  * going back while it saves closes the screen and empties the drafts, and a save that read them afterwards would send an
  * empty mapping for every form not saved yet, so new leads would arrive without name, phone and email as such. A form that
- * has no draft, or no questions yet, is never sent at all. The first failure stops here, unless nothing would be left to
- * retry it with: `keepGoing` says the screen was left, and a form that is gone cannot be saved again and must not take the
- * other forms' changes with it. A stale answer (the session changed) always stops.
+ * has no draft, or no questions yet, is never sent at all. A form that fails does not stop
+ * the ones after it, so what the message names is exactly what is not saved. Only the end of the session stops here.
  */
 export async function saveMappings(o: {
   forms: readonly { id: string; name: string }[];
@@ -24,7 +23,6 @@ export async function saveMappings(o: {
   save: (formId: string, mapping: Mapping) => Promise<unknown>;
   /** This form is saved, also when a later one fails. */
   onSaved?: (formId: string, mapping: Mapping) => void;
-  keepGoing?: () => boolean;
 }): Promise<SaveMappingsResult> {
   const copy: Record<string, Mapping> = {};
   for (const [id, mapping] of Object.entries(o.drafts)) copy[id] = { ...mapping };
@@ -39,9 +37,8 @@ export async function saveMappings(o: {
       saved += 1;
       o.onSaved?.(form.id, mapping);
     } catch (error) {
-      if (isStale(error)) return { ok: false, failed: [{ form, error }] };
+      if (isSessionOver(error)) return { ok: false, failed: [{ form, error }] };
       failed.push({ form, error });
-      if (!isGone(error) && !o.keepGoing?.()) break;
     }
   }
   return failed.length > 0 ? { ok: false, failed } : { ok: true, saved };
@@ -64,7 +61,7 @@ export function saveOutcome(
   stillOpen: boolean,
 ): 'saved' | 'silent' | 'gone' | 'toast' | 'inline' {
   if (res.ok) return 'saved';
-  if (res.failed.some((f) => isStale(f.error))) return 'silent';
+  if (res.failed.some((f) => isSessionOver(f.error))) return 'silent';
   if (!stillOpen) return 'toast';
   return res.failed.every((f) => isGone(f.error)) ? 'gone' : 'inline';
 }

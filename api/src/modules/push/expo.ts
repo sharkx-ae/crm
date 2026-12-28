@@ -9,6 +9,9 @@ export const EXPO_TIMEOUT_MS = 15_000;
 
 export type Ticket = { status: 'ok' } | { status: 'error'; error: string | null };
 
+/** The `error` of a message Expo may have taken although it never said so: it must not be sent again. */
+export const UNCERTAIN = 'uncertain';
+
 /** Told about every message Expo did not take: its code (never a token or a text) and how many messages. */
 export type OnRefused = (code: string, messages: number) => void;
 
@@ -25,9 +28,24 @@ type FetchLike = (
   json(): Promise<unknown>;
 }>;
 
-/** Expo says "too many requests" or has a fault of its own: nothing was sent and a later try can work. */
+/** Expo says "too many requests" or has a fault of its own: nothing was sent and a later try can work. A 504 is not one
+ * of these: something in between gave up waiting, and Expo may have the messages. */
 const transient = (status: number | undefined) =>
-  status !== undefined && (status === 429 || status >= 500);
+  status !== undefined && (status === 429 || (status >= 500 && status !== 504));
+
+/** Faults from before a connection was there, so nothing can have been sent. Any other fault (the line fell away while
+ * waiting for the answer) says nothing about whether Expo has the messages. */
+const NOT_CONNECTED = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+const neverConnected = (err: unknown): boolean =>
+  NOT_CONNECTED.has((err as { cause?: { code?: string } } | null)?.cause?.code ?? '');
 
 export async function sendExpoPush(
   messages: PushMessage[],
@@ -43,6 +61,9 @@ export async function sendExpoPush(
     const signal = AbortSignal.timeout(timeoutMs);
     // Set once Expo answered 200: it has the messages, so nothing after that may send them again (M22-11).
     let accepted = false;
+    // Set when asking on in this run is pointless: the messages not yet asked for wait for the next run.
+    let stop = false;
+    const left = () => messages.length - i;
     try {
       const res = await fetchImpl(EXPO_PUSH_URL, {
         method: 'POST',
@@ -60,7 +81,11 @@ export async function sendExpoPush(
         const body = (await res.json().catch(() => null)) as {
           errors?: { code?: unknown }[];
         } | null;
-        onRefused(codeOf(body?.errors?.[0]?.code, `HTTP_${res.status}`), chunk.length);
+        stop = res.status === 429;
+        onRefused(
+          codeOf(body?.errors?.[0]?.code, `HTTP_${res.status}`),
+          stop ? left() : chunk.length,
+        );
         tickets = chunk.map(() => ({ status: 'error', error: 'network' }));
       } else {
         const body = ((await res.json().catch((err: unknown) => {
@@ -73,10 +98,14 @@ export async function sendExpoPush(
         tickets = chunk.map((_, idx) => {
           const t = body.data?.[idx];
           if (t?.status === 'ok') return { status: 'ok' };
-          return { status: 'error', error: t?.details?.error ?? null };
+          // No ticket at all for a message in an accepted request: it may have been taken.
+          return { status: 'error', error: t ? (t.details?.error ?? null) : UNCERTAIN };
         });
         // Any other refusal (a 400, a 401) will not pass by waiting: the rows are closed.
-        if (!res.ok) tickets = chunk.map(() => ({ status: 'error', error: null }));
+        if (!res.ok) {
+          const error = res.status === 504 ? UNCERTAIN : null;
+          tickets = chunk.map(() => ({ status: 'error', error }));
+        }
         // Why it was refused: one code for the whole request, or one per message. A dead token is no fault (it is deleted).
         if (!res.ok || !body.data) {
           onRefused(
@@ -86,23 +115,30 @@ export async function sendExpoPush(
         } else {
           for (const t of tickets) {
             if (t.status === 'error' && t.error !== 'DeviceNotRegistered') {
-              onRefused(codeOf(t.error, 'UNKNOWN'), 1);
+              onRefused(t.error === UNCERTAIN ? 'BAD_ANSWER' : codeOf(t.error, 'UNKNOWN'), 1);
             }
           }
         }
       }
-    } catch {
-      if (accepted || signal.aborted) {
-        // A broken answer after a 200, or none in time: Expo may have the messages, so they are not sent again.
-        onRefused(accepted ? 'BAD_ANSWER' : 'TIMEOUT', chunk.length);
-        tickets = chunk.map(() => ({ status: 'error', error: null }));
-      } else {
-        // The service is unreachable: nothing was sent, and the caller decides (here: leave the rows to expire).
-        onRefused('UNREACHABLE', chunk.length);
+    } catch (err) {
+      stop = !accepted;
+      if (!accepted && !signal.aborted && neverConnected(err)) {
+        // The service is unreachable: nothing was sent, and the caller decides (here: try again next minute).
+        onRefused('UNREACHABLE', left());
         tickets = chunk.map(() => ({ status: 'error', error: 'network' }));
+      } else {
+        // A broken answer after a 200, none in time, or a line that fell away: Expo may have the messages.
+        onRefused(accepted ? 'BAD_ANSWER' : signal.aborted ? 'TIMEOUT' : 'NO_ANSWER', chunk.length);
+        tickets = chunk.map(() => ({ status: 'error', error: UNCERTAIN }));
       }
     }
     out.push(...tickets);
+    if (stop) {
+      // Too many, or an Expo that does not answer: fifty more calls of 15 s each would hold the job up for longer than
+      // the rows may wait. The rest was never sent, so the next run takes it.
+      while (out.length < messages.length) out.push({ status: 'error', error: 'network' });
+      break;
+    }
   }
   return out;
 }

@@ -56,23 +56,26 @@ describe('saveMappings (M23-19)', () => {
     expect(save.mock.calls).toEqual([['f2', { A: 'name' }]]);
   });
 
-  it('tells which forms are saved when a later one fails', async () => {
+  it('tells which forms are saved when one of them fails', async () => {
     const onSaved = vi.fn();
     const save = async (id: string) => {
       if (id === 'f2') throw new ApiError('INTERNAL', 500);
     };
     await saveMappings({ forms, drafts, save, onSaved });
-    expect(onSaved.mock.calls).toEqual([['f1', drafts.f1]]);
+    expect(onSaved.mock.calls).toEqual([
+      ['f1', drafts.f1],
+      ['f3', drafts.f3],
+    ]);
   });
 
-  it('stops at the first failure and names that form', async () => {
+  it('a form that fails does not stop the ones after it, and is named', async () => {
     const boom = new Error('x');
     const save = vi.fn(async (id: string) => {
       if (id === 'f2') throw boom;
     });
     const res = await saveMappings({ forms, drafts, save });
     expect(res).toEqual({ ok: false, failed: [{ form: forms[1], error: boom }] });
-    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -85,22 +88,21 @@ describe('a failure after the screen was left', () => {
   it('still saves the later forms, and reports the one that failed', async () => {
     const boom = new ApiError('INTERNAL', 500);
     const save = failSecond(boom);
-    const res = await saveMappings({ forms, drafts, save, keepGoing: () => true });
+    const res = await saveMappings({ forms, drafts, save });
     expect(save).toHaveBeenCalledTimes(3);
     expect(res).toEqual({ ok: false, failed: [{ form: forms[1], error: boom }] });
     expect(saveOutcome(res, false)).toBe('toast');
   });
 
-  it('stops at the failure while the screen is open, and shows it there', async () => {
+  it('shows the failure in the screen while that is open', async () => {
     const save = failSecond(new ApiError('INTERNAL', 500));
-    const res = await saveMappings({ forms, drafts, save, keepGoing: () => false });
-    expect(save).toHaveBeenCalledTimes(2);
+    const res = await saveMappings({ forms, drafts, save });
     expect(saveOutcome(res, true)).toBe('inline');
   });
 
   it('sends nothing more and says nothing once the session changed', async () => {
     const save = failSecond(new ApiError('INTERNAL', 0, { kind: 'stale' }));
-    const res = await saveMappings({ forms, drafts, save, keepGoing: () => true });
+    const res = await saveMappings({ forms, drafts, save });
     expect(save).toHaveBeenCalledTimes(2);
     expect(saveOutcome(res, false)).toBe('silent');
   });
@@ -109,7 +111,7 @@ describe('a failure after the screen was left', () => {
     const save = vi.fn(async () => {
       throw new ApiError('INTERNAL', 0, { kind: 'network' });
     });
-    const res = await saveMappings({ forms, drafts, save, keepGoing: () => true });
+    const res = await saveMappings({ forms, drafts, save });
     expect(res.ok ? null : saveFailure(res.failed).names).toBe('Form 1, Form 2, Form 3');
   });
 

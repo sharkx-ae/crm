@@ -16,10 +16,11 @@ import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import type { Choice } from '../contracts/functions.ts';
-import { isStale } from '../lib/api/error.ts';
+import { isSessionOver } from '../lib/api/error.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import {
+  accountConnected,
   accountsIn,
   answerLost,
   type ChooseStage,
@@ -170,6 +171,14 @@ function AccountThenForms({
     [],
   );
 
+  const isConnected = useCallback(
+    async () =>
+      (await api.integrations(projectId)).cards.some(
+        (c) => c.platform === platform && c.status !== 'not_connected',
+      ),
+    [api, projectId, platform],
+  );
+
   // `afterAccount`: the account is saved, so what is loaded is its forms (a failure then is about forms).
   const load = useCallback(
     async (afterAccount: boolean) => {
@@ -182,9 +191,13 @@ function AccountThenForms({
       if (afterAccount) setStage('forms');
       try {
         const res = await api.integrationChoices(projectId, platform);
-        if (mine === latest.current) show(res, afterAccount);
+        // Somebody else may have connected the account since the connector screen was drawn.
+        const connected = afterAccount || (await accountConnected(res, isConnected));
+        if (mine !== latest.current) return;
+        if (connected && !afterAccount) integrationsStore.bump(); // the card does not show it yet
+        show(res, connected);
       } catch (error) {
-        if (mine !== latest.current || isStale(error)) return;
+        if (mine !== latest.current || isSessionOver(error)) return;
         setChoices([]);
         setLoadProblem({
           title: afterAccount ? w.loadForms : w.loadFirst,
@@ -193,7 +206,7 @@ function AccountThenForms({
         });
       }
     },
-    [api, projectId, platform, show, w.loadForms, w.loadFirst],
+    [api, projectId, platform, show, isConnected, w.loadForms, w.loadFirst],
   );
   useEffect(() => {
     void load(accountSaved);
@@ -228,7 +241,7 @@ function AccountThenForms({
         toFields();
       }
     } catch (error) {
-      if (isStale(error)) return; // the session changed meanwhile: nothing to tell
+      if (isSessionOver(error)) return; // the session changed meanwhile: nothing to tell
       if (answerLost(error)) integrationsStore.bump(); // it may have been saved: the card asks
       const title = single ? w.saveFirst : w.saveForms;
       if (stillOpen() && !isGone(error)) {
@@ -256,10 +269,7 @@ function AccountThenForms({
     try {
       const res = await connectedMeanwhile({
         choices: () => api.integrationChoices(projectId, platform),
-        isConnected: async () =>
-          (await api.integrations(projectId)).cards.some(
-            (c) => c.platform === platform && c.status !== 'not_connected',
-          ),
+        isConnected,
       });
       if (!stillOpen()) return;
       if (res) {
@@ -268,7 +278,7 @@ function AccountThenForms({
         show(res, true);
       } else again = true;
     } catch (error) {
-      if (!isStale(error) && stillOpen()) setSaveProblem({ ...saveProblem, error });
+      if (!isSessionOver(error) && stillOpen()) setSaveProblem({ ...saveProblem, error });
     } finally {
       saving.current = false;
       if (stillOpen()) setBusy(false);
@@ -443,7 +453,7 @@ function Customer({ projectId }: { projectId: string }) {
       setSaved(sent);
       toWebhook();
     } catch (error) {
-      if (isStale(error)) return;
+      if (isSessionOver(error)) return;
       const title = t('integrations.source.error.saveCustomer');
       if (stillOpen() && !isGone(error)) {
         setProblem({ error });

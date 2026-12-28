@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { rawClient, seedWorld, type World } from '../../../tests/helpers/db.ts';
+import { registerPhone } from '../../../tests/helpers/push.ts';
 import { getPool } from '../../db/index.ts';
-import { MAX_DEVICES, registerDevice } from './devices.ts';
+import { MAX_DEVICES } from './devices.ts';
 
 // M22-12: a limit of phones per person.
 const db = rawClient();
@@ -28,11 +29,7 @@ const tokensOf = async (userId: string) =>
     ])
   ).rows.map((r) => r.token);
 const register = (userId: string, token: string, minute: number) =>
-  registerDevice(
-    { userId },
-    { token, platform: 'ios' },
-    new Date(Date.UTC(2026, 11, 1, 10, minute)),
-  );
+  registerPhone(userId, { token, platform: 'ios' }, new Date(Date.UTC(2026, 11, 1, 10, minute)));
 
 describe('phones per person (M22-12)', () => {
   it('past the limit the phone that registered longest ago goes, not the newest and not a re-registered one', async () => {

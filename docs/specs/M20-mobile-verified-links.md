@@ -2,9 +2,9 @@
 
 Owner: M (mobile), with Alex for the web callback and the state · Branch: `app-changes` · Parents: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules), [M16](M16-mobile-integrations.md) S2 (the sign-in this protects) · Tracker: none
 
-**Requested by Vansh on 2026-12-27.** Status: draft, not built. **Alex must agree before S2 is built.**
+**Requested by Vansh on 2026-12-27.** Status: S1 to S4 approved and being built; S0 needs real phones.
 
-**Decided by Vansh on 2026-12-28:** S1 to S4 may be built before the phone test of S0, but switched off (one optional api setting, off by default; the app then shows "Connect on the web"). The setting is switched on only after S0 has passed on real phones. `expo-web-browser` is approved for this and nothing else. Alex must still agree before the build starts.
+**Decided by Vansh on 2026-12-28:** S1 to S4 may be built before the phone test of S0, but switched off (one optional api setting, off by default; the app then shows "Connect on the web"). The setting is switched on only after S0 has passed on real phones. `expo-web-browser` is approved for this and nothing else. **Go-ahead (Vansh, 2026-12-28):** all developers have agreed; build it now on `app-changes`, switched off, without waiting for Alex.
 
 ## Goal
 
@@ -144,7 +144,7 @@ If S0 fails on one system, that system keeps "Connect on the web" and the other 
 
 | Who | What |
 |---|---|
-| Alex | Yes or no to this design, and to the risk that is left |
+| Alex | ~~Yes or no to this design~~ Agreed, told by Vansh on 2026-12-28. Alex reads the risk that is left before the setting is switched on |
 | Vansh | ~~Approve `expo-web-browser` (M16)~~ Approved 2026-12-28, for M16 S2 only |
 | Vansh | The Apple Team ID (Apple Developer, Membership) and the Play App Signing fingerprint, once both accounts exist |
 

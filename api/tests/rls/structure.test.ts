@@ -116,6 +116,8 @@ describe('row-level security structure', () => {
     for (const t of [
       'sessions',
       'auth_tokens',
+      'device_tokens',
+      'push_prefs',
       'rate_limits',
       'error_log',
       'webhook_events',

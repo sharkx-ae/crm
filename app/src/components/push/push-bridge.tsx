@@ -1,6 +1,11 @@
 import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { loadNotifications, pushPossible, reRegister } from '../../lib/push/device.ts';
+import {
+  loadNotifications,
+  type Notifications,
+  pushPossible,
+  reRegister,
+} from '../../lib/push/device.ts';
 import { createTapOpener } from '../../lib/push/open-tap.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
@@ -16,9 +21,11 @@ export function PushBridge() {
   const project = useProject();
   // One for the life of the app, told about every change, so a tap never re-subscribes the listener below (open-tap.ts).
   const opener = useRef(createTapOpener()).current;
-  opener.see(pathname, project);
   const signedIn = state.status === 'signedIn';
   const handled = useRef<string | null>(null);
+
+  // Before the effects below, so a tap always finds what is on screen now.
+  useEffect(() => opener.see(pathname, project), [opener, pathname, project]);
 
   useEffect(() => {
     if (signedIn) void reRegister(api).catch(() => undefined); // push is optional: never block the app
@@ -33,20 +40,24 @@ export function PushBridge() {
     if (!signedIn || !pushPossible()) return;
     let live = true;
     let stop: (() => void) | undefined;
-    const open = (response: {
-      notification: { request: { identifier: string; content: { data?: unknown } } };
-    }) => {
-      const id = response.notification.request.identifier;
-      if (handled.current === id) return;
-      handled.current = id;
-      void opener.open(response.notification.request.content.data as never, router);
-    };
+    const open =
+      (N: Notifications) =>
+      (response: {
+        notification: { request: { identifier: string; content: { data?: unknown } } };
+      }) => {
+        const id = response.notification.request.identifier;
+        if (handled.current === id) return;
+        handled.current = id;
+        // The phone keeps the last tap, also when only this part of the app starts again: it is used once.
+        N.clearLastNotificationResponse();
+        void opener.open(response.notification.request.content.data as never, router);
+      };
     loadNotifications()
       .then((N) => {
         if (!live) return;
         const last = N.getLastNotificationResponse();
-        if (last) open(last);
-        const sub = N.addNotificationResponseReceivedListener(open);
+        if (last) open(N)(last);
+        const sub = N.addNotificationResponseReceivedListener(open(N));
         stop = () => sub.remove();
       })
       .catch(() => undefined);

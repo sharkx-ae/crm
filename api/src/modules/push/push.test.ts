@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { rawClient, seedWorld, type World } from '../../../tests/helpers/db.ts';
+import { registerPhone } from '../../../tests/helpers/push.ts';
 import { getPool } from '../../db/index.ts';
 import { notify } from '../notifications/index.ts';
-import { getPrefs, registerDevice, removeDevice, savePrefs } from './devices.ts';
+import { getPrefs, removeDevice, savePrefs } from './devices.ts';
 import { dispatchPush } from './dispatch.ts';
 import { sendExpoPush, type Ticket } from './expo.ts';
 import { buildPush, type PushMessage } from './payload.ts';
@@ -110,8 +111,8 @@ describe('what a push says', () => {
 describe('devices and preferences', () => {
   it('a token moves to the account that registers it, and only its owner can remove it', async () => {
     const token = tok();
-    await registerDevice({ userId: w.manager }, { token, platform: 'android' });
-    await registerDevice({ userId: w.clientA }, { token, platform: 'ios' }); // the phone changed hands
+    await registerPhone(w.manager, { token, platform: 'android' });
+    await registerPhone(w.clientA, { token, platform: 'ios' }); // the phone changed hands
     const owner = () =>
       db.query<{ user_id: string }>('select user_id from device_tokens where token = $1', [token]);
     expect((await owner()).rows.map((r) => r.user_id)).toEqual([w.clientA]);
@@ -179,8 +180,8 @@ describe('sending through Expo', () => {
 describe('dispatch', () => {
   it("sends a new bell row to each of the person's phones once, and never again", async () => {
     const [a, b] = [tok(), tok()];
-    await registerDevice({ userId: w.manager }, { token: a, platform: 'ios' });
-    await registerDevice({ userId: w.manager }, { token: b, platform: 'android' });
+    await registerPhone(w.manager, { token: a, platform: 'ios' });
+    await registerPhone(w.manager, { token: b, platform: 'android' });
     const row = await bell(w.manager);
     const seen: PushMessage[][] = [];
     const send = async (m: PushMessage[]) => (seen.push(m), ok(m.length));
@@ -199,14 +200,14 @@ describe('dispatch', () => {
   });
 
   it('a muted person, quiet hours and no phone are skipped and closed, never retried', async () => {
-    await registerDevice({ userId: w.manager }, { token: tok(), platform: 'ios' });
+    await registerPhone(w.manager, { token: tok(), platform: 'ios' });
     await savePrefs(
       { userId: w.manager },
       { muted: true, quietStart: null, quietEnd: null, timezone: 'UTC' },
     );
     const muted = await bell(w.manager);
 
-    await registerDevice({ userId: w.clientA }, { token: tok(), platform: 'ios' });
+    await registerPhone(w.clientA, { token: tok(), platform: 'ios' });
     await savePrefs(
       { userId: w.clientA },
       { muted: false, quietStart: '00:00', quietEnd: '23:59', timezone: 'UTC' },
@@ -226,7 +227,7 @@ describe('dispatch', () => {
 
   it('a token Expo says is dead is deleted', async () => {
     const dead = tok();
-    await registerDevice({ userId: w.manager }, { token: dead, platform: 'android' });
+    await registerPhone(w.manager, { token: dead, platform: 'android' });
     await bell(w.manager);
     const res = await dispatchPush({
       now: new Date(),
@@ -239,7 +240,7 @@ describe('dispatch', () => {
   });
 
   it('when Expo cannot be reached the row stays for the next minute, and is sent then', async () => {
-    await registerDevice({ userId: w.manager }, { token: tok(), platform: 'ios' });
+    await registerPhone(w.manager, { token: tok(), platform: 'ios' });
     const row = await bell(w.manager);
     const down = await dispatchPush({
       now: new Date(),
@@ -253,8 +254,8 @@ describe('dispatch', () => {
   });
 
   it('a row is retried only while no phone of its recipient got the push', async () => {
-    await registerDevice({ userId: w.manager }, { token: tok(), platform: 'ios' });
-    await registerDevice({ userId: w.manager }, { token: tok(), platform: 'android' });
+    await registerPhone(w.manager, { token: tok(), platform: 'ios' });
+    await registerPhone(w.manager, { token: tok(), platform: 'android' });
     const row = await bell(w.manager);
     const half = await dispatchPush({
       now: new Date(),
@@ -268,7 +269,7 @@ describe('dispatch', () => {
   });
 
   it('a row older than ten minutes is closed and never sent late', async () => {
-    await registerDevice({ userId: w.manager }, { token: tok(), platform: 'ios' });
+    await registerPhone(w.manager, { token: tok(), platform: 'ios' });
     const row = await bell(w.manager);
     await db.query(
       "update notifications set created_at = now() - interval '20 minutes' where id = $1",
@@ -286,8 +287,8 @@ describe('dispatch', () => {
   it('a recipient only ever gets pushes for their own rows', async () => {
     const mine = tok();
     const theirs = tok();
-    await registerDevice({ userId: w.manager }, { token: mine, platform: 'ios' });
-    await registerDevice({ userId: w.clientA }, { token: theirs, platform: 'ios' });
+    await registerPhone(w.manager, { token: mine, platform: 'ios' });
+    await registerPhone(w.clientA, { token: theirs, platform: 'ios' });
     await bell(w.manager, 'task_due');
     const sent: PushMessage[] = [];
     await dispatchPush({ now: new Date(), send: async (m) => (sent.push(...m), ok(m.length)) });

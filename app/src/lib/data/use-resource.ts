@@ -30,7 +30,7 @@ export function useResource<T>(key: string, load: () => Promise<T>) {
         if (k === keyRef.current) setState({ status: 'ready', data });
       } catch (error) {
         if (isStale(error) || k !== keyRef.current) return;
-        if (onLoadFailure(statusRef.current, refreshing) === 'keep') {
+        if (onLoadFailure(statusRef.current, refreshing, error) === 'keep') {
           toast(t('states.error.refreshFailed'), 'error');
         } else {
           setState({ status: 'error', error });

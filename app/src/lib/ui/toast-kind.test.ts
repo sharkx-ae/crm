@@ -12,7 +12,9 @@ describe('toastLook (M23-06)', () => {
 describe('where an error is told with a toast', () => {
   it('Tasks tells a task that could not be finished as an error, not as a success', () => {
     const src = readFileSync('src/app/(tabs)/tasks.tsx', 'utf8');
-    expect(src).toMatch(/toast\(message, 'error'\)/);
+    expect(src).toMatch(
+      /if \(isSessionOver\(e\)\) return;[^\n]*\n\s*toast\(saveErrorMessage\(e, [^\n]*, 'error'\)/,
+    );
   });
 
   it('a contact that is gone is an error, on its profile and after Delete', () => {
@@ -39,7 +41,7 @@ describe('what may be shown, and what a dropped answer says (M23-49)', () => {
   it('the screens that alert for a failed save say nothing for an answer of a session that is gone', () => {
     const read = (f: string) => readFileSync(`src/app/${f}`, 'utf8');
     for (const file of ['chat/[id].tsx', 'notifications.tsx']) {
-      expect(read(file), file).toContain('isStale(');
+      expect(read(file), file).toContain('isSessionOver(');
     }
     expect(readFileSync('src/components/ui/toast.tsx', 'utf8')).toContain('hasText(');
   });
