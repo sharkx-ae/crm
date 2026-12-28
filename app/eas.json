@@ -12,7 +12,10 @@
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-PRODUCTION-API-URL" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.tech.sharkx.ae",
+        "EXPO_PUBLIC_WEB_URL": "https://tech.sharkx.ae"
+      }
     }
   }
 }

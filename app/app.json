@@ -35,6 +35,7 @@
       "bundleIdentifier": "ae.sharkx.yancrm",
       "supportsTablet": true,
       "requireFullScreen": false,
+      "associatedDomains": ["applinks:tech.sharkx.ae", "webcredentials:tech.sharkx.ae"],
       "infoPlist": {
         "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
         "UISupportedInterfaceOrientations~ipad": [
@@ -54,6 +55,20 @@
         "backgroundColor": "#292B6F"
       },
       "allowBackup": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/meta/app" },
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/google/app" },
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/tiktok/app" },
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/linkedin/app" },
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/snapchat/app" }
+          ]
+        }
+      ],
       "blockedPermissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
