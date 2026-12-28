@@ -25,6 +25,7 @@ import {
   numberName,
   platformOf,
   reasonText,
+  reconnectOnWeb,
 } from '../../lib/integrations/cards.ts';
 import { connectorView } from '../../lib/integrations/open-connection.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
@@ -204,6 +205,9 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
           card.connectEnabled &&
           !['website', 'csv'].includes(card.platform) ? (
             <Text tone="muted">{t('integrations.hub.connectOnWeb')}</Text>
+          ) : null}
+          {reconnectOnWeb(card) ? (
+            <Text tone="muted">{t('integrations.hub.reconnectOnWeb')}</Text>
           ) : null}
           {canDisconnect(card) ? (
             <View style={styles.actions}>

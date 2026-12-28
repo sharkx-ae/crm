@@ -85,6 +85,20 @@ export function canDisconnect(card: Pick<HubCard, 'platform' | 'status'>): boole
   );
 }
 
+/**
+ * A sign-in connector (Meta, Google, TikTok, LinkedIn, Snapchat) that broke or needs attention can only be signed in again on
+ * the web for now: the phone says so beside Disconnect, until M16 S2 brings Reconnect (M23-33).
+ */
+export function reconnectOnWeb(
+  card: Pick<HubCard, 'platform' | 'status' | 'connectEnabled'>,
+): boolean {
+  return (
+    card.connectEnabled &&
+    (DISCONNECTABLE as readonly string[]).includes(card.platform) &&
+    (card.status === 'broken' || card.status === 'needs_attention')
+  );
+}
+
 /** The last four digits of a number, for "Disconnect Sales line (0100)?". */
 export const last4 = (phone: string): string => phone.replace(/\D/g, '').slice(-4);
 

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { HubCard } from '../../contracts/hub.ts';
 import {
@@ -14,6 +15,7 @@ import {
   orderCards,
   platformOf,
   reasonText,
+  reconnectOnWeb,
 } from './cards.ts';
 
 const card = (over: Partial<HubCard> = {}): HubCard => ({
@@ -104,5 +106,40 @@ describe('the Connections filters', () => {
     ).toHaveLength(1);
     expect(connectionFilterCount(NO_CONNECTION_FILTER)).toBe(0);
     expect(connectionFilterCount({ projectId: 'a', platform: null, status: 'broken' })).toBe(2);
+  });
+});
+
+describe('reconnecting a broken connection (M23-33)', () => {
+  it('is said to be on the web for the sign-in connectors that are broken or need attention, until M16 S2', () => {
+    for (const platform of ['meta', 'google', 'tiktok', 'linkedin', 'snapchat'] as const) {
+      expect(reconnectOnWeb({ platform, status: 'broken', connectEnabled: true })).toBe(true);
+      expect(reconnectOnWeb({ platform, status: 'needs_attention', connectEnabled: true })).toBe(
+        true,
+      );
+    }
+  });
+
+  it('is not said for a healthy or never connected one, or one that is not a sign-in', () => {
+    expect(reconnectOnWeb({ platform: 'meta', status: 'connected', connectEnabled: true })).toBe(
+      false,
+    );
+    expect(
+      reconnectOnWeb({ platform: 'meta', status: 'not_connected', connectEnabled: true }),
+    ).toBe(false);
+    expect(reconnectOnWeb({ platform: 'website', status: 'broken', connectEnabled: true })).toBe(
+      false,
+    );
+    expect(reconnectOnWeb({ platform: 'whatsapp', status: 'broken', connectEnabled: true })).toBe(
+      false,
+    );
+    expect(reconnectOnWeb({ platform: 'meta', status: 'broken', connectEnabled: false })).toBe(
+      false,
+    );
+  });
+
+  it('the connector screen shows the sentence', () => {
+    expect(readFileSync('src/app/integrations/[platform].tsx', 'utf8')).toContain(
+      'reconnectOnWeb(card)',
+    );
   });
 });

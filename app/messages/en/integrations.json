@@ -21,6 +21,7 @@
       "youtube": "YouTube"
     },
     "connectOnWeb": "To connect this, open YAN CRM on the web for now.",
+    "reconnectOnWeb": "To sign in again, open YAN CRM on the web for now. You can also disconnect it here.",
     "loadError": "We could not load the connectors.",
     "emptyTitle": "No connectors yet",
     "open": "Open {name}",
