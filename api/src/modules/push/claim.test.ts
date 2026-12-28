@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { rawClient, seedWorld, type World } from '../../../tests/helpers/db.ts';
+import { registerPhone } from '../../../tests/helpers/push.ts';
 import { getPool } from '../../db/index.ts';
 import { notify } from '../notifications/index.ts';
-import { registerDevice } from './devices.ts';
 import { dispatchPush } from './dispatch.ts';
 import type { Ticket } from './expo.ts';
 import type { PushMessage } from './payload.ts';
@@ -26,7 +26,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query('update notifications set pushed_at = now() where pushed_at is null');
   await db.query('delete from device_tokens');
-  await registerDevice({ userId: w.manager }, { token: tok(), platform: 'ios' });
+  await registerPhone(w.manager, { token: tok(), platform: 'ios' });
 });
 
 const bells = async (n: number) => {
@@ -90,6 +90,39 @@ describe('two runs at once (M22-06)', () => {
       await other.end();
     }
     expect(await open()).toBe(1); // left for the next run
+  });
+
+  it('an old row another connection holds does not hold up the pushes: it is closed by a later run', async () => {
+    const [old, fresh] = (await bells(2)) as [string, string];
+    await db.query(
+      "update notifications set created_at = now() - interval '2 hours' where ref_id = $1",
+      [old],
+    );
+    const other = rawClient();
+    await other.connect();
+    try {
+      await other.query('begin');
+      await other.query('select id from notifications where ref_id = $1 for update', [old]);
+      const sent: PushMessage[] = [];
+      await dispatchPush({ send: async (m) => (sent.push(...m), ok(m.length)) });
+      expect(sent.map((m) => m.data.refId)).toEqual([fresh]);
+    } finally {
+      await other.query('rollback');
+      await other.end();
+    }
+    await dispatchPush({ send: async (m) => ok(m.length) });
+    expect(await open()).toBe(0);
+  }, 5000);
+
+  it('no lock is held and no transaction is open while Expo is asked', async () => {
+    const [ref] = (await bells(1)) as [string];
+    await dispatchPush({
+      send: async (m) => {
+        await db.query('select id from notifications where ref_id = $1 for update nowait', [ref]);
+        expect(getPool().totalCount).toBe(getPool().idleCount);
+        return ok(m.length);
+      },
+    });
   });
 
   it('a run that dies after the claim does not send again: at most once', async () => {
