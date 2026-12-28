@@ -453,6 +453,8 @@
     "runningTitle": "Importing",
     "runningRowsOne": "Importing 1 row...",
     "runningRowsOther": "Importing {n} rows...",
+    "runningUnsureTitle": "Checking the import",
+    "runningUnsureHint": "We do not know yet if the import started. Stay on this screen until we hear back.",
     "runningHint": "The import runs on our servers. You can leave this screen and it keeps going.",
     "waiting": "Waiting for the connection to check the import...",
     "doneTitle": "Import finished",

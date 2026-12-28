@@ -9,3 +9,10 @@ describe('the import screen follows the client project (M23-39)', () => {
     expect(screen).toMatch(/<Import\s+key=\{projectId\}/);
   });
 });
+
+describe('the import screen does not promise before it knows (M23-38)', () => {
+  it('shows "you can leave" only for a confirmed start', () => {
+    expect(screen).toContain('startConfirmed(');
+    expect(screen).toMatch(/confirmed\s*\?[\s\S]*runningHint[\s\S]*runningUnsureHint/);
+  });
+});

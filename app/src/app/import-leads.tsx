@@ -19,7 +19,14 @@ import {
   stageProblem,
   startProblemText,
 } from '../lib/import/problems.ts';
-import { noAnswer, type PickedFile, stageFile, startOnce, watchImport } from '../lib/import/run.ts';
+import {
+  noAnswer,
+  type PickedFile,
+  stageFile,
+  startConfirmed,
+  startOnce,
+  watchImport,
+} from '../lib/import/run.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -31,7 +38,7 @@ type Phase =
   | { name: 'ready'; stage: CsvStageResponse; note?: string }
   | { name: 'starting'; stage: CsvStageResponse; lost: boolean }
   | { name: 'unknown'; stage: CsvStageResponse }
-  | { name: 'running'; stage: CsvStageResponse; waiting: boolean }
+  | { name: 'running'; stage: CsvStageResponse; waiting: boolean; confirmed: boolean }
   | { name: 'done'; result: CsvImportResponse }
   | { name: 'failed'; result: CsvImportResponse }
   | { name: 'lost' };
@@ -80,13 +87,19 @@ function Import({ projectId }: { projectId: string }) {
 
   const watch = useCallback(
     async (stage: CsvStageResponse, recovering: boolean) => {
-      go({ name: 'running', stage, waiting: false });
+      // After a lost answer the server has not yet said that the import began: until it does, the person must stay (M23-38).
+      let confirmed = !recovering;
+      go({ name: 'running', stage, waiting: false, confirmed });
       try {
         const last = await watchImport(() => api.csvImport(projectId, stage.uploadId), {
           stopped: () => !alive.current,
           wait,
-          onUpdate: () => {},
-          onWaiting: (waiting) => go({ name: 'running', stage, waiting }),
+          onUpdate: (s) => {
+            if (confirmed || !startConfirmed(s)) return;
+            confirmed = true;
+            go({ name: 'running', stage, waiting: false, confirmed });
+          },
+          onWaiting: (waiting) => go({ name: 'running', stage, waiting, confirmed }),
           // While checking after a lost answer, "still waiting to start" ends the reading: Start may be tapped again.
           until: (s) =>
             s.status === 'done' || s.status === 'failed' || (recovering && s.status === 'staged'),
@@ -195,13 +208,23 @@ function Import({ projectId }: { projectId: string }) {
       ) : null}
       {phase.name === 'running' ? (
         <View style={styles.block} accessibilityLiveRegion="polite">
-          <Text variant="section">{t('integrations.import.runningTitle')}</Text>
-          <Text variant="bodyStrong">
-            {phase.stage.rowCount === 1
-              ? t('integrations.import.runningRowsOne')
-              : t('integrations.import.runningRowsOther', { n: phase.stage.rowCount })}
+          <Text variant="section">
+            {phase.confirmed
+              ? t('integrations.import.runningTitle')
+              : t('integrations.import.runningUnsureTitle')}
           </Text>
-          <Text tone="muted">{t('integrations.import.runningHint')}</Text>
+          {phase.confirmed ? (
+            <Text variant="bodyStrong">
+              {phase.stage.rowCount === 1
+                ? t('integrations.import.runningRowsOne')
+                : t('integrations.import.runningRowsOther', { n: phase.stage.rowCount })}
+            </Text>
+          ) : null}
+          <Text tone="muted">
+            {phase.confirmed
+              ? t('integrations.import.runningHint')
+              : t('integrations.import.runningUnsureHint')}
+          </Text>
           {phase.waiting ? <Notice icon="offline" text={t('integrations.import.waiting')} /> : null}
         </View>
       ) : null}
