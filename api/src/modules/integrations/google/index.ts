@@ -26,3 +26,5 @@ export const googleAdapter: LeadAdapter = {
     googleHealth(projectId, integrationId, cfg, now),
   refresh: ({ projectId, integrationId }, cfg) => googleRefresh(projectId, integrationId, cfg),
 };
+
+export { googleWebhookInfo, listConnectedForms } from './service.ts';
