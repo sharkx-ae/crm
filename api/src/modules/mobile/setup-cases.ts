@@ -8,6 +8,7 @@ export const setupCases: PhoneCases = {
     'GET /m/v1/projects/:projectId/integrations/:platform/forms',
     'GET /m/v1/projects/:projectId/integrations/google/webhook',
     'PUT /m/v1/lead-forms/:id/mapping',
+    'POST /m/v1/oauth/:platform/complete',
   ],
   foreign: (other) => [
     ['GET', `/m/v1/projects/${other}/integrations/meta/choices`],
@@ -20,6 +21,7 @@ export const setupCases: PhoneCases = {
       { projectId: other, mapping: {} },
     ],
   ],
-  noProject: [],
+  // M16 S2: names no client project (the signed state does); who may finish a sign-in is in integrations-routes.test.ts.
+  noProject: ['POST /m/v1/oauth/:platform/complete'],
   narrowerResponse: [],
 };

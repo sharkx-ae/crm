@@ -316,3 +316,20 @@ describe('MOBILE_DEV_LOGIN (a sign-in without a password, development only)', ()
     );
   });
 });
+
+describe('MOBILE_PLATFORM_CONNECT (signing in to a platform from the phone, M16 S2)', () => {
+  const withFlag = (extra: Record<string, string>) =>
+    parseEnv(apiSchema, { ...base, ...extra }, 'api');
+
+  it('is off by default and only the exact word true turns it on', () => {
+    expect(withFlag({}).MOBILE_PLATFORM_CONNECT).toBe(false);
+    expect(withFlag({ MOBILE_PLATFORM_CONNECT: '' }).MOBILE_PLATFORM_CONNECT).toBe(false);
+    expect(withFlag({ MOBILE_PLATFORM_CONNECT: 'false' }).MOBILE_PLATFORM_CONNECT).toBe(false);
+    expect(withFlag({ MOBILE_PLATFORM_CONNECT: 'true' }).MOBILE_PLATFORM_CONNECT).toBe(true);
+    for (const loose of ['1', 'yes', 'TRUE', 'on']) {
+      expect(() => withFlag({ MOBILE_PLATFORM_CONNECT: loose }), loose).toThrow(
+        /MOBILE_PLATFORM_CONNECT/,
+      );
+    }
+  });
+});

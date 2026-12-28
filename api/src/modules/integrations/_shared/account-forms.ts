@@ -274,7 +274,12 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
     async start(session, projectId, cfg) {
       const { app } = appOf(cfg);
       const row = await withSystem(projectId, (tx) => ensureConnectRow(tx, projectId, platform));
-      const state = signState(cfg.stateSecret, { projectId, userId: session.userId, platform });
+      const state = signState(
+        cfg.stateSecret,
+        { projectId, userId: session.userId, platform },
+        Date.now(),
+        cfg.stateChannel,
+      );
       return {
         integrationId: row.id,
         oauthUrl: driver.authUrl(app, redirectUriOf(cfg, platform), state),
@@ -283,7 +288,9 @@ export function makeAccountFormsSlots(driver: AccountFormsDriver): AccountFormsS
 
     /** Never throws for a platform failure: a `reason` and nothing stored. The state must name this user and a project they manage. */
     async callback(cfg, session, q, log): Promise<CallbackResult> {
-      const claim = q.state ? verifyState(cfg.stateSecret, q.state, platform) : null;
+      const claim = q.state
+        ? verifyState(cfg.stateSecret, q.state, platform, Date.now(), cfg.stateChannel)
+        : null;
       if (!claim || claim.userId !== session.userId) return callbackFail(null, 'denied');
       const { projectId, userId } = claim;
       if (!can(session, 'integration.manage', projectId)) return callbackFail(null, 'denied');

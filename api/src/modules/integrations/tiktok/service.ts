@@ -101,11 +101,12 @@ export async function tiktokStart(
   const row = await withSystem(projectId, (tx) =>
     ensureIntegration(tx, projectId, 'tiktok', 'fixture'),
   );
-  const state = signState(cfg.stateSecret, {
-    projectId,
-    userId: session.userId,
-    platform: 'tiktok',
-  });
+  const state = signState(
+    cfg.stateSecret,
+    { projectId, userId: session.userId, platform: 'tiktok' },
+    Date.now(),
+    cfg.stateChannel,
+  );
   return {
     integrationId: row.id,
     oauthUrl: authUrl(app, redirectUriOf(cfg, 'tiktok'), state),
@@ -122,7 +123,9 @@ export async function tiktokCallback(
   q: OauthQuery,
   log: Log,
 ): Promise<CallbackResult> {
-  const claim = q.state ? verifyState(cfg.stateSecret, q.state, 'tiktok') : null;
+  const claim = q.state
+    ? verifyState(cfg.stateSecret, q.state, 'tiktok', Date.now(), cfg.stateChannel)
+    : null;
   if (!claim || claim.userId !== session.userId) return callbackFail(null, 'denied');
   const { projectId, userId } = claim;
   if (!can(session, 'integration.manage', projectId)) return callbackFail(null, 'denied');

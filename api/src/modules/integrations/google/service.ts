@@ -64,11 +64,12 @@ export async function googleStart(
   const row = await withSystem(projectId, (tx) =>
     ensureIntegration(tx, projectId, 'google', 'fixture'),
   );
-  const state = signState(cfg.stateSecret, {
-    projectId,
-    userId: session.userId,
-    platform: 'google',
-  });
+  const state = signState(
+    cfg.stateSecret,
+    { projectId, userId: session.userId, platform: 'google' },
+    Date.now(),
+    cfg.stateChannel,
+  );
   return {
     integrationId: row.id,
     oauthUrl: authUrl(cfg.google, redirectUriOf(cfg, 'google'), state),
@@ -82,7 +83,9 @@ export async function googleCallback(
   q: { code?: string | undefined; state?: string | undefined; error?: string | undefined },
   log: Log,
 ): Promise<CallbackResult> {
-  const claim = q.state ? verifyState(cfg.stateSecret, q.state, 'google') : null;
+  const claim = q.state
+    ? verifyState(cfg.stateSecret, q.state, 'google', Date.now(), cfg.stateChannel)
+    : null;
   if (!claim || claim.userId !== session.userId) return callbackFail(null, 'denied');
   const { projectId, userId } = claim;
   if (!can(session, 'integration.manage', projectId)) return callbackFail(null, 'denied');

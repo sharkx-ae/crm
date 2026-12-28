@@ -30,6 +30,8 @@ export type ConnectConfig = {
   apiUrl: string;
   /** The web app: where the person lands after the OAuth round trip. */
   appUrl: string;
+  /** Set by the phone's routes alone (M16 S2): the state they sign and accept is a phone's. Absent = the web. */
+  stateChannel?: 'mobile';
 };
 
 export function connectConfigOf(env: ApiEnv): ConnectConfig {

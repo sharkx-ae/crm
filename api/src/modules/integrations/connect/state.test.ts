@@ -37,6 +37,31 @@ describe('oauth state', () => {
   });
 });
 
+describe('oauth state channel (M16 S2)', () => {
+  const read = (s: string) =>
+    JSON.parse(Buffer.from(s.split('.')[0] as string, 'base64url').toString()) as object;
+
+  it('leaves a web state as it was, so a sign-in under way during a deploy still finishes', () => {
+    const now = Date.now();
+    const s = signState(SECRET, claim, now);
+    expect(Object.keys(read(s))).toEqual(['p', 'u', 'k', 'e']);
+    expect(signState(SECRET, claim, now, 'web')).toBe(s);
+    expect(verifyState(SECRET, s, 'meta', now, 'web')).toEqual(claim);
+    expect(verifyState(SECRET, s, 'meta', now, 'mobile')).toBeNull();
+  });
+
+  it('accepts a phone state on the phone channel alone, and the signature covers the mark', () => {
+    const now = Date.now();
+    const s = signState(SECRET, claim, now, 'mobile');
+    expect(verifyState(SECRET, s, 'meta', now, 'mobile')).toEqual(claim);
+    expect(verifyState(SECRET, s, 'meta', now)).toBeNull();
+    const [, sig] = s.split('.') as [string, string];
+    const unmarked = Buffer.from(JSON.stringify({ ...read(s), c: undefined })).toString('base64url');
+    expect(verifyState(SECRET, `${unmarked}.${sig}`, 'meta', now)).toBeNull();
+    expect(verifyState(SECRET, s, 'meta', now + STATE_TTL_MS + 1, 'mobile')).toBeNull();
+  });
+});
+
 describe('receivedAtOf (Meta created_time)', () => {
   it("reads Meta's +0000 offset and writes UTC", () => {
     expect(receivedAtOf('2026-11-28T10:00:00+0000', undefined)).toBe('2026-11-28T10:00:00.000Z');
