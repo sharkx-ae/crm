@@ -36,6 +36,17 @@ describe('the chat title in the system header (M23-34)', () => {
     expect(title(scale).height).toBeLessThanOrEqual(HEADER);
   });
 
+  it.each([1, 1.3, MAX_FONT_SCALE])(
+    'fits the 32 pt header of a phone on its side at text size × %s',
+    (scale) => {
+      phone.size = { width: 844, height: 390 };
+      const { height, words } = title(scale);
+      phone.size = { width: 390, height: 844 };
+      expect(height).toBeLessThanOrEqual(32);
+      expect(words).toEqual([NAME, `${NUMBER} · ${TO}`]);
+    },
+  );
+
   it('has the name, the phone number and our number under each other at the usual size', () => {
     expect(title(1).words).toEqual([NAME, NUMBER, TO]);
     expect(title(1, { phone: null }).words).toEqual([NAME, TO]);

@@ -55,6 +55,8 @@ export function fakePhone() {
     devBypass: false,
     params: {} as Record<string, string>,
     offline: false,
+    /** The window; swap the two for a phone on its side. */
+    size: { width: 390, height: 844 },
     /** How large the person has set the phone's text. */
     fontScale: 1,
     project: {
@@ -162,8 +164,7 @@ export function fakePhone() {
       TextInput: 'TextInput',
       View: 'View',
       useWindowDimensions: () => ({
-        width: 390,
-        height: 844,
+        ...it.size,
         scale: 1,
         fontScale: it.fontScale,
       }),
