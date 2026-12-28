@@ -159,7 +159,7 @@ describe.each([...over, ['a server error', server] as const])('%s, in a screen',
     expect(phone.toast).toHaveBeenCalledTimes(told);
   });
 
-  it('is told only when the session goes on: notifications turned on', async () => {
+  it('is told only when the session goes on: notifications turned on, or paused', async () => {
     push.currentStatus.mockResolvedValue('off');
     push.enablePush.mockRejectedValue(error);
     phone.api = {
@@ -169,6 +169,7 @@ describe.each([...over, ['a server error', server] as const])('%s, in a screen',
         quietEnd: null,
         timezone: 'UTC',
       }),
+      saveNotificationPrefs: vi.fn(async () => Promise.reject(error)),
     };
     const s = phone.show(Notifications);
     await settle();
@@ -176,6 +177,10 @@ describe.each([...over, ['a server error', server] as const])('%s, in a screen',
     await settle();
     expect(push.enablePush).toHaveBeenCalledTimes(1);
     expect(phone.alert).toHaveBeenCalledTimes(told);
+    for (const e of s.find('Switch')) (e.props.onValueChange as (muted: boolean) => void)(true);
+    await settle();
+    expect(phone.api.saveNotificationPrefs).toHaveBeenCalledTimes(1);
+    expect(phone.alert).toHaveBeenCalledTimes(2 * told);
   });
 });
 
