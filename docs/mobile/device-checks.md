@@ -1,8 +1,8 @@
 # YAN CRM app: what still needs a real phone
 
-One running list for M13 to M19. Everything here is built and passes its automatic tests, but nobody has tried it on a phone. Tick a line only after doing it, and write the phone and the date behind it. When a line also stands under "Done when" in its spec, tick it there too.
+One running list for M13 to M19 and M22. Everything here is built and passes its automatic tests, but nobody has tried it on a phone. Tick a line only after doing it, and write the phone and the date behind it. When a line also stands under "Done when" in its spec, tick it there too.
 
-Use a test client project, never a real client's data. M16, M18 and M20 have their own checks: Dev B adds them here.
+Use a test client project, never a real client's data. M20 adds its own checks when it is built.
 
 **Phones:** one iPhone and one Android phone, plus the smallest supported size (iPhone SE, or an Android phone 360 wide).
 
@@ -41,6 +41,42 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] After deleting a person, no tab still shows their lead, chat or task.
 - [ ] Deleting one person of a company leaves the others.
 
+## M17 · Client project settings
+
+Client users:
+- [ ] Invite a new person: the email arrives and the link works. Invite someone who already has an account: the app says they now have access.
+- [ ] Resend an invite: the old link no longer works.
+- [ ] Disable a signed-in client user: their app and web sign out. Enable: they can sign in again.
+- [ ] Remove a person who has two client projects from one: the other still works for them.
+- [ ] Delete a client user who owns a lead and a task: Leads and Tasks show them as unassigned without a manual refresh.
+- [ ] Close a person's sheet by swipe, Cancel and Android Back: "This person is no longer in the list." does not flash.
+- [ ] Airplane mode just after tapping Disable, back online, tap again: the app says the status has already changed, and the list is right.
+
+Lead qualification, client type, business hours, website:
+- [ ] A new reason for "Not qualified" shows in the Mark sheet of a lead, with the keyboard open while typing it.
+- [ ] Business hours: the time wheel opens on the saved time (also 23:59), at the normal and largest text size, on both phones.
+- [ ] Time zones: search is quick; "Kolkata" and "Kyiv" are found and can be saved, on both phones.
+- [ ] A double tap on "Set 09:00" or on a time zone closes only that sheet.
+- [ ] After a new time zone, Overview, Leads and Tasks show times in it, and the search and filters on Leads are still there.
+- [ ] Type a closing time without saving, then save the website: the typed time is still there.
+- [ ] The hours are the same on the web, also with the phone in another time zone.
+
+Conversion feedback:
+- [ ] Change an event and save: the web shows it. Mark a test lead: a row appears in the log.
+- [ ] Change two statuses on a slow connection, tap Save, then tap a notification of another client project: a message says that not all changes were saved. The same with sign-out: no message.
+- [ ] A log with more than 50 events: scroll to page 3, go offline, pull to refresh. The rows stay and a message says it could not refresh. Online again, scrolling goes on with none missing or twice. The same in Inbox, Leads, Contacts and Support.
+- [ ] A chat with more than 100 messages: receive a new one, then load earlier messages twice. The history goes back to the first message.
+
+Pipeline stages:
+- [ ] Add, rename, move and delete a stage (empty, and with leads): the web board shows the same and no lead is lost.
+- [ ] Delete a stage that holds only a test lead: it asks where the leads go, and the words mention test leads.
+- [ ] Open Delete on a stage with leads, choose a target, delete that target on the web, then tap Delete: it says the target is gone and asks again.
+- [ ] Tap Move up twice quickly: the stage moves one place.
+
+All settings screens:
+- [ ] Leaving with something changed asks first: header arrow, iPhone swipe and Android Back. Changing the client project leaves nothing of the old one on screen.
+- [ ] With no network, every Save and action is off and says why.
+
 ## M19 S1 · Client projects
 
 - [ ] Tiles and cards match the web, for a manager and for the super admin.
@@ -50,6 +86,13 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] Opening one from the list changes every tab to it.
 - [ ] Leaving the form with something typed asks first: header arrow, iPhone swipe and Android Back. (Seen in a browser build for the header arrow.)
 - [ ] Closing the edit form, the new form or the contact delete sheet while it saves, on a slow connection: the screen under it stays open, and a failure is still told. (Seen in a browser build.)
+
+## M19 S2, S3 · Team and audit log
+
+- [ ] The super admin invites, disables, enables and resends for a manager. A manager has no Team and no Audit log in the Menu, and a link to them opens nothing.
+- [ ] Audit log: the same filters give the same entries as the web, also around midnight; scrolling loads past 50.
+- [ ] Audit filters at the largest text size, with the long Action list open: every row can be read and reached.
+- [ ] Sign out with the audit log open, sign in as a manager: no entry shows.
 
 ## M16 · Integrations and connections (Dev B)
 
@@ -72,7 +115,17 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] Leads search: typing "anna " keeps the space, and a second word can be typed; Clear empties the box.
 - [ ] Website form: with a changed address, the header Back, the iPhone swipe and Android Back each ask before leaving; Save stays in view with the keyboard open.
 - [ ] Field mappings: going back while "Save" is running does not send an empty mapping.
-- [ ] M16 S3 (account, forms, fields): nothing is built for it to open yet. Check it when its button and routes exist.
+
+Account, forms and fields (M16 S3), with test accounts only:
+- [ ] A Meta connection signed in on the web: Change, choose forms, check fields, save. The app returns to the connector and the web shows the same. Back then goes to Integrations.
+- [ ] Sign in to Meta or TikTok on the web and close before choosing the account: the phone shows "Setup not finished", Continue and Disconnect, and Continue finishes it.
+- [ ] A TikTok ad account without forms says that there are no lead forms yet, not that there is no ad account.
+- [ ] Airplane mode right after "Connect this Page", back online, tap the main button: the forms appear, with no error.
+- [ ] Two forms: delete one on the web, then save the fields on the phone. The other form is saved and the message names the deleted one.
+- [ ] Google: a customer ID typed with spaces saves; press and hold copies the whole link and key; a test lead sent with that key arrives.
+- [ ] Two forms with different fields: a test lead of each arrives with the right fields.
+- [ ] Back, the iPhone swipe and Android Back with unsaved ticks, customer ID or fields ask first.
+- [ ] A tapped notification of another client project on a setup screen shows "not the client project you chose".
 
 ## M18 · Reports, export and import (Dev B)
 
@@ -108,6 +161,17 @@ Use a test client project, never a real client's data. M16, M18 and M20 have the
 - [ ] The Go key pressed twice on the sign-in page sends one request (M23-26).
 - [ ] Lead sheets (Mark, Assign) opened from a chat or a link load the lead and show it (M23-29).
 
+## M22-01 · Uploads without a session (try behind the real host)
+
+- [ ] With an expired session, send a file of almost 16 MB in a chat: the app signs out and does not say "check your connection". The same with an import file of almost 5 MB.
+- [ ] With a valid session both uploads still work.
+
+## Push, before it is switched on (needs a build with push)
+
+- [ ] App closed: tap a push of a lead, task, new message, connector and ticket. Each opens its own screen, not Overview. The same when the session has ended: sign in, then that screen opens.
+- [ ] After sign-out, also offline, and after the session has ended by itself: the phone gets no push, and Notifications does not show "on" for the next person.
+- [ ] A push arrives once, also while the worker is being redeployed.
+
 ## Maestro flows: written, not run
 
-`menu-client`, `menu-staff`, `contacts`, `pipeline`, `clients` in `app/.maestro/`.
+`menu-client`, `menu-staff`, `contacts`, `pipeline`, `clients`, `client-users`, `business-hours`, `pipeline-stages`, `audit` in `app/.maestro/`.
