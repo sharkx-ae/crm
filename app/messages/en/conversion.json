@@ -63,6 +63,7 @@
     "metaInvalid": "Up to 50 letters, numbers, spaces and _ . : -",
     "googleInvalid": "Digits only, up to 20.",
     "saved": "Changes saved",
+    "notAll": "Not all changes were saved. Open Conversion feedback again to check them.",
     "failed": "{status} was not saved. {reason}",
     "othersSaved": "The changes saved before it stay saved."
   }

@@ -6,6 +6,7 @@ import {
   type SaveConversionMappingRequest,
 } from '../../contracts/conversion.ts';
 import { isStale } from '../api/error.ts';
+import type { ToastKind } from '../ui/toast-kind.ts';
 
 // What "What is sent" decides (M17 S3), as on the web: what was typed per status, what is wrong with it, which statuses
 // changed, and how they are saved.
@@ -59,8 +60,19 @@ export type SaveOutcome =
   | { kind: 'saved' }
   /** `before` = how many were saved in this run before the one that failed. */
   | { kind: 'failed'; status: LeadStatus; before: number; error: unknown }
-  /** The session changed or the screen was closed: nothing more is sent. */
+  /** The screen was closed, or shows another client project, with statuses still to send. The session is the same. */
+  | { kind: 'left' }
+  /** The session changed (the api client marks the answer `stale`): nothing more is sent, and nothing is told. */
   | { kind: 'stopped' };
+
+/** The message after a save, or null: a failure has its own, with the status in it, and another session hears nothing. */
+export function savedToast(
+  outcome: SaveOutcome,
+): { key: 'conversion.mapping.saved' | 'conversion.mapping.notAll'; kind: ToastKind } | null {
+  if (outcome.kind === 'saved') return { key: 'conversion.mapping.saved', kind: 'success' };
+  if (outcome.kind === 'left') return { key: 'conversion.mapping.notAll', kind: 'error' };
+  return null;
+}
 
 /** One status after the other; the first failure ends the run, so what is left stays unsaved and on screen. */
 export async function saveStatuses(o: {
@@ -70,8 +82,8 @@ export async function saveStatuses(o: {
   stillOpen: () => boolean;
 }): Promise<SaveOutcome> {
   for (const [before, status] of o.statuses.entries()) {
-    // A person who left chose not to keep their changes, and a project or session change ends the run too.
-    if (before > 0 && !o.stillOpen()) return { kind: 'stopped' };
+    // The answer before this one was not stale, so the session is still the same here: only the screen is gone.
+    if (before > 0 && !o.stillOpen()) return { kind: 'left' };
     try {
       o.onSaved(await o.send(status));
     } catch (error) {

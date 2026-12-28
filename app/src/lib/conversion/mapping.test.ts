@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ConversionMappingRow } from '../../contracts/conversion.ts';
 import { ApiError } from '../api/error.ts';
-import { changedStatuses, problemsOf, requestOf, saveStatuses } from './mapping.ts';
+import { changedStatuses, problemsOf, requestOf, savedToast, saveStatuses } from './mapping.ts';
 
 const saved: ConversionMappingRow[] = [
   { status: 'new', metaEvent: 'Lead', googleEvent: null, enabled: true },
@@ -87,14 +87,29 @@ describe('saving several statuses', () => {
     expect(sent.mock.calls).toEqual([['new'], ['mql']]);
   });
 
-  it('says nothing for an answer of a session that is gone', async () => {
-    const { done } = run(async () => {
-      throw new ApiError('INTERNAL', 0, { kind: 'stale' });
-    });
-    expect(await done).toEqual({ kind: 'stopped' });
+  it('says nothing for an answer of a session that is gone, also when the screen went with it', async () => {
+    for (const goneAt of ['new', 'mql']) {
+      let open = true;
+      const { done } = run(
+        async (s) => {
+          if (s !== goneAt) return row(s);
+          open = false;
+          throw new ApiError('INTERNAL', 0, { kind: 'stale' });
+        },
+        () => open,
+      );
+      const outcome = await done;
+      expect(outcome).toEqual({ kind: 'stopped' });
+      expect(savedToast(outcome)).toBeNull();
+    }
   });
 
-  it('sends nothing more once the screen is closed', async () => {
+  it('tells a full save, and leaves a failure to its own message', () => {
+    expect(savedToast({ kind: 'saved' })?.kind).toBe('success');
+    expect(savedToast({ kind: 'failed', status: 'mql', before: 0, error: null })).toBeNull();
+  });
+
+  it('sends nothing more once the screen is closed or shows another project, and says not all was saved', async () => {
     let open = true;
     const { done, sent } = run(
       async (s) => {
@@ -103,7 +118,8 @@ describe('saving several statuses', () => {
       },
       () => open,
     );
-    expect(await done).toEqual({ kind: 'stopped' });
+    const outcome = await done;
+    expect(savedToast(outcome)).toEqual({ key: 'conversion.mapping.notAll', kind: 'error' });
     expect(sent).toHaveBeenCalledTimes(1);
   });
 });

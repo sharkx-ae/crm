@@ -18,7 +18,7 @@ import { useToast } from '../../components/ui/toast.tsx';
 import { ApiError } from '../../lib/api/error.ts';
 import { errorMessage } from '../../lib/api/error-message.ts';
 import { logKey, STATE_FILTERS, type StateFilter } from '../../lib/conversion/log.ts';
-import { shownDraft } from '../../lib/conversion/mapping.ts';
+import { savedToast, shownDraft } from '../../lib/conversion/mapping.ts';
 import { useMappings } from '../../lib/conversion/use-mappings.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
@@ -50,7 +50,8 @@ function Conversion({ projectId, timeZone }: { projectId: string; timeZone: stri
       setNotice(t('conversion.mapping.invalid'));
       return;
     }
-    if (outcome.kind === 'saved') toast(t('conversion.mapping.saved'));
+    const told = savedToast(outcome);
+    if (told) toast(t(told.key), told.kind);
     if (outcome.kind !== 'failed') return;
     const message = [
       t('conversion.mapping.failed', {
