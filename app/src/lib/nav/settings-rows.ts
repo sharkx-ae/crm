@@ -13,4 +13,6 @@ export type SettingsKey =
   | 'hours'
   | 'stages';
 
-export const SETTINGS: readonly SettingsRow[] = [];
+export const SETTINGS: readonly SettingsRow[] = [
+  { key: 'conversion', icon: 'zap', path: '/settings/conversion' },
+];

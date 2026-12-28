@@ -137,6 +137,13 @@ const ICONS = {
   ),
   chart: <Path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6" />,
   plug: <Path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" />,
+  zap: <Path d="M13 3 5 14h6l-1 7 8-11h-6z" />,
+  shield: (
+    <>
+      <Path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z" />
+      <Path d="m9 12 2 2 4-4" />
+    </>
+  ),
   gear: (
     <>
       <Circle cx="12" cy="12" r="3" />

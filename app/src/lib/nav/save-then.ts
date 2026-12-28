@@ -1,5 +1,5 @@
-import { errorMessage } from '../api/error-message.ts';
 import { isStale } from '../api/error.ts';
+import { errorMessage } from '../api/error-message.ts';
 
 /**
  * The end of a sheet or form that saves, and then goes back (M23-07). A sheet that was swiped or closed while it saved

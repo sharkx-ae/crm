@@ -49,7 +49,7 @@ describe('the Menu rows', () => {
     for (const staff of [manager, superAdmin])
       expect(shown(staff, P1)).toEqual([
         ['workspace', 'contacts', 'pipeline', 'reports'],
-        ['setup', 'integrations'],
+        ['setup', 'integrations', 'settings'],
         ['agency', 'clients', 'connections', 'tickets'],
       ]);
     expect(mayOpen(client, '/contacts', P1)).toBe(false);
