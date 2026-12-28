@@ -52,6 +52,49 @@ const listClient = async (role: PhoneRole, projectId: string) =>
   ).users;
 const staff = ['superAdmin', 'manager'] as const;
 
+describe('actions that depend on the input', () => {
+  // The parity test of mobile.test.ts asks with one kind and one id. Here every id is its own and both kinds are asked.
+  type Ask = (i: unknown) => { action: string; projectId?: string };
+  const input = (kind: string) => ({
+    body: { kind, projectId: 'body-project', to: 'mql', ownerId: null, text: 't' },
+    query: { kind, projectId: 'query-project' },
+    params: { id: 'the-id', projectId: 'path-project', userId: 'the-user' },
+  });
+  const actionOf = (label: string) => routeSpecs.get(label)?.action;
+
+  it('every phone route asks for the same action on the same project as its web twin', () => {
+    const asked: string[] = [];
+    for (const [label, spec] of routeSpecs) {
+      const web = actionOf(label.replace(' /m/v1', ' '));
+      if (spec.channel !== 'mobile' || web === undefined) continue;
+      for (const kind of ['manager', 'client']) {
+        const [m, w] = [spec.action, web].map((a) =>
+          typeof a === 'function' ? (a as Ask)(input(kind)) : a,
+        );
+        expect(m, `${label} ${kind}`).toEqual(w);
+      }
+      if (typeof web === 'function') asked.push(label);
+    }
+    for (const label of [
+      'GET /m/v1/users',
+      'POST /m/v1/users/invite',
+      'DELETE /m/v1/projects/:projectId/client-users/:id',
+    ])
+      expect(asked).toContain(label);
+  });
+
+  it('managers need user.manage; client users clientuser.manage on the project that is named', () => {
+    for (const [label, projectId] of [
+      ['GET /m/v1/users', 'query-project'],
+      ['POST /m/v1/users/invite', 'body-project'],
+    ] as const) {
+      const ask = actionOf(label) as Ask;
+      expect(ask(input('manager')), label).toEqual({ action: 'user.manage' });
+      expect(ask(input('client')), label).toEqual({ action: 'clientuser.manage', projectId });
+    }
+  });
+});
+
 describe('GET /m/v1/users', () => {
   it('staff list the client users of a project, the same answer as on the web', async () => {
     const { a, b } = phone.world;
@@ -161,6 +204,8 @@ describe('POST /m/v1/users/invite', () => {
       expect((await phone.as('manager', 'POST', '/users/invite', body)).statusCode).toBe(200);
     }
     expect((await phone.as('manager', 'POST', '/users/invite', body)).statusCode).toBe(429);
+    // Sent again and again (a lost answer): a new link each time, never a second person.
+    expect(await userRows(body.email)).toBe(1);
   });
 
   it('the limits are the web limits: 20 an hour per person', async () => {
@@ -306,6 +351,19 @@ describe('DELETE /m/v1/projects/:projectId/client-users/:id', () => {
     expect(await audits('user.removed_from_project', both.id)).toBe(1);
     expect((await listClient('manager', b.projectId)).map((u) => u.id)).toContain(both.id);
     expect((await listClient('manager', a.projectId)).map((u) => u.id)).not.toContain(both.id);
+  });
+
+  it('the number of projects is counted at the delete, not taken from the list the phone holds', async () => {
+    const { a, b } = phone.world;
+    const u = await seedUser({ role: 'client', projectId: b.projectId });
+    await phone.as('manager', 'POST', '/users/invite', clientInvite(a.projectId, u.email));
+    const held = (await listClient('manager', a.projectId)).find((x) => x.id === u.id);
+    expect(held?.otherProjects).toBe(1);
+    // Taken out of the other project meanwhile: this was the last one, so the account goes, as on the web.
+    expect((await remove('superAdmin', b.projectId, u.id)).statusCode).toBe(200);
+    expect((await remove('manager', a.projectId, u.id)).statusCode).toBe(200);
+    expect(await statusOf(u.id)).toBeUndefined();
+    expect(await audits('user.deleted', u.id)).toBe(1);
   });
 
   it('refuses a client user (403 own, 404 other) and a user of A through B (404): nothing written', async () => {
