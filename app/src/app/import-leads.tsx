@@ -46,7 +46,8 @@ const rows = (n: number) =>
 export default function ImportLeadsRoute() {
   return (
     <RequireRoute path="/integrations">
-      <ProjectGate>{(projectId) => <Import projectId={projectId} />}</ProjectGate>
+      {/* A key with the project: another client project starts the screen afresh (M23-39). */}
+      <ProjectGate>{(projectId) => <Import key={projectId} projectId={projectId} />}</ProjectGate>
     </RequireRoute>
   );
 }
