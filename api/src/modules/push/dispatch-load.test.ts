@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rawClient, seedWorld, type World } from '../../../tests/helpers/db.ts';
+import { registerPhone } from '../../../tests/helpers/push.ts';
 import { getPool } from '../../db/index.ts';
 import { notify } from '../notifications/index.ts';
-import { registerDevice } from './devices.ts';
 import { dispatchPush } from './dispatch.ts';
 import type { Ticket } from './expo.ts';
 
@@ -65,7 +65,7 @@ describe('push off: no phone registered (M22-09)', () => {
 
 describe('push on, nothing new (M22-09)', () => {
   it('uses one transaction per client project, not two', async () => {
-    await registerDevice({ userId: w.manager }, { token: tok(), platform: 'ios' });
+    await registerPhone(w.manager, { token: tok(), platform: 'ios' });
     counted.calls = 0;
     await dispatchPush({ now: new Date(), send: async (m) => ok(m.length) });
     expect(counted.calls).toBe(2 + (await projectCount())); // the phone check, the project list, then each project once
@@ -96,7 +96,7 @@ describe('closing old bell rows in batches (M22-10)', () => {
     );
 
   it('closes at most a batch at a time and finishes over the next runs, sending none of them', async () => {
-    await registerDevice({ userId: w.manager }, { token: tok(), platform: 'ios' });
+    await registerPhone(w.manager, { token: tok(), platform: 'ios' });
     await old(25);
     const send = vi.fn(async (m: unknown[]) => ok(m.length));
     const opts = { now: new Date(), send, closeBatch: 10, maxBatches: 2 };

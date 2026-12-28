@@ -1162,6 +1162,26 @@ describe('M4: push registration through the phone', () => {
     expect((await db.query('select 1 from device_tokens where token = $1', [t])).rowCount).toBe(0);
   });
 
+  it('the phone belongs to the session it was registered with: signing out removes it (M22-08)', async () => {
+    const u = await seedUser();
+    const mine = (await mobileSignIn(u.email)).active.sessionToken;
+    const t = token();
+    const reg = await call('POST', '/m/v1/devices', {
+      token: mine,
+      body: { token: t, platform: 'ios' },
+    });
+    expect(reg.statusCode).toBe(200);
+    const { rows } = await db.query(
+      `select s.token_hash = encode(sha256($2::bytea), 'hex') as own from device_tokens d
+       join sessions s on s.id = d.session_id where d.token = $1`,
+      [t, mine],
+    );
+    expect(rows).toEqual([{ own: true }]);
+    const out = await call('POST', '/m/v1/auth/logout', { token: mine, body: {} });
+    expect(out.statusCode).toBe(200);
+    expect((await db.query('select 1 from device_tokens where token = $1', [t])).rowCount).toBe(0);
+  });
+
   it("one person cannot remove another person's phone", async () => {
     const t = token();
     await call('POST', '/m/v1/devices', { token: client, body: { token: t, platform: 'ios' } });

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { rawClient, seedWorld, type World } from '../../../tests/helpers/db.ts';
+import { registerPhone } from '../../../tests/helpers/push.ts';
 import { getPool } from '../../db/index.ts';
 import { notify } from '../notifications/index.ts';
-import { registerDevice } from './devices.ts';
 import { dispatchPush } from './dispatch.ts';
 import type { PushMessage } from './payload.ts';
 
@@ -27,7 +27,7 @@ beforeEach(async () => {
 });
 
 const sentFor = async (userId: string, change: () => Promise<unknown>) => {
-  await registerDevice({ userId }, { token: tok(), platform: 'ios' });
+  await registerPhone(userId, { token: tok(), platform: 'ios' });
   await notify({
     projectId: w.a.projectId,
     userIds: [userId],

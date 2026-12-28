@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { PushPrefs } from '../../contracts/push.ts';
 import { reportError } from '../../lib/errors/index.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
@@ -206,23 +206,18 @@ export async function dispatchPush(
         .from(users)
         .where(inArray(users.id, userIds)),
       // Only phones whose session still stands (M22-08): sign-out deletes the session and the phone with it, but one
-      // that has run out stays in the table until the night's clean-up. No session on the row: registered before the
-      // column, kept until that phone starts the app again.
+      // that has run out stays in the table until the night's clean-up. No session on the row (registered before the
+      // column existed): nothing would ever end those pushes, so it gets none until that phone starts the app again.
       devices: await tx
         .select({ userId: deviceTokens.userId, token: deviceTokens.token })
         .from(deviceTokens)
-        .leftJoin(sessions, eq(sessions.id, deviceTokens.sessionId))
+        .innerJoin(sessions, eq(sessions.id, deviceTokens.sessionId))
         .where(
           and(
             inArray(deviceTokens.userId, userIds),
-            or(
-              isNull(deviceTokens.sessionId),
-              and(
-                eq(sessions.stage, 'active'),
-                gt(sessions.expiresAt, now),
-                gt(sessions.idleExpiresAt, now),
-              ),
-            ),
+            eq(sessions.stage, 'active'),
+            gt(sessions.expiresAt, now),
+            gt(sessions.idleExpiresAt, now),
           ),
         ),
       prefs: await tx.select().from(pushPrefs).where(inArray(pushPrefs.userId, userIds)),

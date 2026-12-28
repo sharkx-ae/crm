@@ -1,7 +1,9 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PushPrefs, RegisterDeviceRequest } from '../../contracts/push.ts';
+import { AppError } from '../../lib/errors/index.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
+import { sessions } from '../auth/schema.ts';
 import { deviceTokens, pushPrefs } from './schema.ts';
 
 /**
@@ -15,14 +17,22 @@ export const MAX_DEVICES = 5;
 // request. A token already on another account moves to this one (the phone changed hands), so a push never reaches
 // the previous owner. These are device and preference state, not business changes, so they write no audit row.
 export async function registerDevice(
-  // The route always has a session id; it is optional only for callers without one.
-  session: Pick<ResolvedSession, 'userId'> & Partial<Pick<ResolvedSession, 'sessionId'>>,
+  // The phone belongs to the session that registered it, so it stops being pushed to when that session ends (M22-08).
+  session: Pick<ResolvedSession, 'userId' | 'sessionId'>,
   input: RegisterDeviceRequest,
   now: Date = new Date(),
 ): Promise<void> {
-  // The phone belongs to the session that registered it, so it stops being pushed to when that session ends (M22-08).
-  const sessionId = session.sessionId ?? null;
+  const { sessionId } = session;
   await withSystem(null, async (tx) => {
+    // The session is held first, before any phone: a sign-out in the same moment either waits and then takes this phone
+    // with it, or was first, and then this is the 401 any call after a sign-out gets. The same order as a sign-out
+    // (session, then its phones), so the two cannot block each other.
+    const [held] = await tx
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.id, sessionId))
+      .for('key share');
+    if (!held) throw new AppError('UNAUTHENTICATED');
     // One registration of a person at a time, or two at once would both see room and leave one phone too many.
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`push-devices:${session.userId}`}, 0))`,
