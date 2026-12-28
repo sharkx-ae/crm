@@ -19,6 +19,7 @@ import { setEmailTransport } from '../../lib/email/index.ts';
 import { routeSpecs } from '../../lib/http/route.ts';
 import { hit, rateKey, rules } from '../../lib/rate-limit/index.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
+import { exportPageRule } from './leads-export-routes.ts';
 
 // M18 S2: `POST /m/v1/leads/export`, the phone twin of the web's `POST /leads/export`. Real Postgres and the real
 // service. The same rows for the same filter, the same audit row, the same 20-in-15-minutes bucket.
@@ -155,7 +156,7 @@ describe('POST /m/v1/leads/export', () => {
     expect((await phone(who.manager, {})).statusCode).toBe(422);
   });
 
-  it('shares the 20 in 15 minutes bucket with the web, and a cursor chunk is not charged', async () => {
+  it('shares the 20 in 15 minutes bucket with the web, and a cursor chunk is not charged to it', async () => {
     await withSystem(null, async (tx) => {
       for (let i = 0; i < rules.leadsExport.limit; i++) {
         await hit(tx, rateKey('leads_export', clientId), rules.leadsExport);
@@ -171,5 +172,27 @@ describe('POST /m/v1/leads/export', () => {
     expect((await phone(who.client, { projectId: project, limit: 5, cursor })).statusCode).toBe(
       200,
     );
+  });
+
+  it('counts the later pages too, in a bucket of their own, so a made-up cursor is not a way round the limit (M22-04)', async () => {
+    const cursor = {
+      createdAt: '2026-01-01T00:00:00.000000Z',
+      id: '00000000-0000-4000-8000-000000000001',
+    };
+    const body = { projectId: project, limit: 5, cursor };
+    const user = await seedUser({ role: 'manager' });
+    const token = (await signIn(app, mail, user.email)).token;
+    // A whole export (the 20 allowed, each of the most pages the app asks for) fits.
+    expect(exportPageRule.limit).toBeGreaterThanOrEqual(20 * 4);
+    await withSystem(null, async (tx) => {
+      for (let i = 0; i < exportPageRule.limit; i++) {
+        await hit(tx, rateKey('leads_export_page', user.id), exportPageRule);
+      }
+    });
+    // This manager has used none of the first-page bucket, and still cannot page on.
+    const refused = await phone(token, body);
+    expect(refused.statusCode).toBe(429);
+    expect(Number(refused.headers['retry-after'] ?? 1)).toBeGreaterThan(0);
+    expect((await phone(token, { projectId: project, limit: 5 })).statusCode).toBe(200);
   });
 });
