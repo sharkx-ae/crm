@@ -343,21 +343,88 @@ describe('the setting is on', () => {
     },
   );
 
-  it('a state of one platform does not finish another', async () => {
-    const state = await phoneState('meta');
-    await expectDenied(() => complete('google', who.manager, { code: 'CODE', state }));
+  it.each(PLATFORMS)('a state of %s does not finish any other platform', async (platform) => {
+    const state = await phoneState(platform);
+    for (const other of PLATFORMS.filter((p) => p !== platform)) {
+      await expectDenied(() => complete(other, who.manager, { code: 'CODE', state }));
+    }
   });
 
-  it('a client user of another project cannot finish a sign-in for this one even as the named person', async () => {
-    const foreign = await seedUser({ role: 'client', projectId: w.b.projectId });
-    const { token } = await signIn(on, mail, foreign.email);
-    const state = signState(
-      INTERNAL_TOKEN,
-      { projectId: w.a.projectId, userId: foreign.id, platform: 'meta' },
-      Date.now(),
-      'mobile',
-    );
-    await expectDenied(() => complete('meta', token, { code: 'CODE', state }));
+  it.each(PLATFORMS)(
+    '%s: a person whose access to the project ended after the start cannot finish',
+    async (platform) => {
+      const person = await seedUser({ role: 'client', projectId: w.a.projectId });
+      const { token } = await signIn(on, mail, person.email);
+      const state = await phoneState(platform, token);
+      // Still a client user, but of another project: the session goes on.
+      await raw.query('update project_members set project_id = $1 where user_id = $2', [
+        w.b.projectId,
+        person.id,
+      ]);
+      await expectDenied(() => complete(platform, token, { code: 'CODE', state }));
+    },
+  );
+
+  it('a session that ended after the start cannot finish', async () => {
+    const person = await seedUser({ role: 'client', projectId: w.a.projectId });
+    const { token } = await signIn(on, mail, person.email);
+    const state = await phoneState('meta', token);
+    const out = await phone(on, '/auth/logout', token, {});
+    expect(out.statusCode, out.body).toBeLessThan(300);
+    const before = await stored();
+    platformCalls = 0;
+    expect((await complete('meta', token, { code: 'CODE', state })).statusCode).toBe(401);
+    expect(platformCalls).toBe(0);
+    expect(await stored()).toEqual(before);
+  });
+
+  it('a good sign-in is stored for the project of the state alone; a used code stores nothing; neither is logged', async () => {
+    // Everything a request logs goes through `req.log`: a recorder in its place, on an app of its own.
+    const lines: string[] = [];
+    const note = (...line: unknown[]) => void lines.push(JSON.stringify(line));
+    const heard = await buildApp(env(true));
+    heard.addHook('onRequest', async (req) => {
+      for (const level of ['info', 'warn', 'error', 'debug'] as const) req.log[level] = note;
+    });
+    await heard.ready();
+    const codes = new Set(['CODE-ONCE-1234']);
+    setGoogleFetch(async (url, init) => {
+      if (url.includes('/userinfo')) return Response.json({ email: 'ads@example.com' });
+      const code = new URLSearchParams(String(init.body)).get('code') ?? '';
+      if (!codes.delete(code)) return refuse();
+      return Response.json({ refresh_token: 'refresh', access_token: 'access', expires_in: 3600 });
+    });
+    const tokensOf = async (projectId: string) =>
+      (
+        await raw.query<{ n: number }>(
+          'select count(*)::int as n from integration_tokens where project_id = $1',
+          [projectId],
+        )
+      ).rows[0]?.n as number;
+    try {
+      const other = await tokensOf(w.b.projectId);
+      const state = await phoneState('google');
+      const body = { code: 'CODE-ONCE-1234', state };
+      const done = await complete('google', who.manager, body, heard);
+      expect(done.json()).toEqual({ projectId: w.a.projectId, connected: true, reason: null });
+      expect(await tokensOf(w.a.projectId)).toBeGreaterThan(0);
+      expect(await tokensOf(w.b.projectId)).toBe(other);
+      const after = await stored();
+      const again = await complete('google', who.manager, body, heard);
+      expect(again.json()).toMatchObject({ connected: false, reason: 'code_expired' });
+      expect(await stored()).toEqual(after);
+      const written = `${lines.join('')}${JSON.stringify(
+        (await raw.query('select * from audit_log where project_id = $1', [w.a.projectId])).rows,
+      )}`;
+      expect(lines.join('')).toContain('google connect failed'); // the recorder was listening
+      expect(written).not.toContain('CODE-ONCE-1234');
+      expect(written).not.toContain(state);
+    } finally {
+      await heard.close();
+      await raw.query(`delete from integrations where platform = 'google' and project_id = $1`, [
+        w.a.projectId,
+      ]);
+    }
   });
 
   it('a cancelled sign-in is `denied` for its project and stores nothing', async () => {

@@ -21,7 +21,7 @@ export const setupCases: PhoneCases = {
       { projectId: other, mapping: {} },
     ],
   ],
-  // M16 S2: names no client project (the signed state does); who may finish a sign-in is in integrations-routes.test.ts.
+  // M16 S2: names no client project (the signed state does); who may finish a sign-in is in sign-in-routes.test.ts.
   noProject: ['POST /m/v1/oauth/:platform/complete'],
   narrowerResponse: [],
 };
