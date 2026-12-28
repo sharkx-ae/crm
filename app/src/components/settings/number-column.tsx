@@ -1,10 +1,9 @@
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { twoDigits } from '../../lib/settings/hours.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { WHEEL_ROWS, wheelOffset, wheelRow } from '../../lib/settings/wheel.ts';
+import { colors, radius, space } from '../../theme/theme.ts';
 import { Text } from '../ui/text.tsx';
-
-const ROW = MIN_TARGET;
-const ROWS = 5;
 
 /** One wheel of the time sheet: tap a number. It opens with the chosen one in the middle. */
 export function NumberColumn({
@@ -18,13 +17,16 @@ export function NumberColumn({
   value: number;
   onChange: (value: number) => void;
 }) {
+  const row = wheelRow(useWindowDimensions().fontScale);
+  // Only where it opens: a tap must not move the wheel under the finger.
+  const [start] = useState(() => ({ x: 0, y: wheelOffset(value, count, row) }));
   return (
     <ScrollView
       nestedScrollEnabled
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={styles.column}
-      contentOffset={{ x: 0, y: Math.max(0, value - Math.floor(ROWS / 2)) * ROW }}
+      style={[styles.column, { height: row * WHEEL_ROWS }]}
+      contentOffset={start}
     >
       {Array.from({ length: count }, (_, n) => (
         <Pressable
@@ -33,7 +35,7 @@ export function NumberColumn({
           accessibilityLabel={`${label} ${twoDigits(n)}`}
           accessibilityState={{ selected: n === value }}
           onPress={() => onChange(n)}
-          style={[styles.item, n === value && styles.on]}
+          style={[styles.item, { height: row }, n === value && styles.on]}
         >
           <Text variant={n === value ? 'section' : 'body'} tone={n === value ? 'ink' : 'muted'}>
             {twoDigits(n)}
@@ -45,9 +47,8 @@ export function NumberColumn({
 }
 
 const styles = StyleSheet.create({
-  column: { height: ROW * ROWS, minWidth: 96, flexGrow: 0 },
+  column: { minWidth: 96, flexGrow: 0 },
   item: {
-    minHeight: ROW,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.control,
