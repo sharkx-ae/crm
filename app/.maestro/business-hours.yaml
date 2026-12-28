@@ -1,0 +1,14 @@
+appId: ae.sharkx.yancrm
+---
+# M17 S4: staff change the hours of one day. Run it signed in as a manager, on a client project whose Monday is open and
+# does not already close at 17:00. Written, not run yet (M7.2).
+- launchApp
+- tapOn: "Open menu"
+- tapOn: "Settings"
+- tapOn: "Business hours"
+- tapOn: "Monday closes, .*"
+- tapOn: "Hour 17"
+- tapOn: "Minute 00"
+- tapOn: "Set 17:00"
+- tapOn: "Save changes"
+- assertVisible: "Changes saved"

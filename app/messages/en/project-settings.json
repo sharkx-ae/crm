@@ -1,5 +1,6 @@
 {
   "title": "Settings",
+  "saved": "Changes saved",
   "row": {
     "clientUsers": "Client users",
     "qualification": "Lead qualification",
@@ -8,6 +9,46 @@
     "hours": "Business hours",
     "stages": "Pipeline stages"
   },
-  "clientType": { "title": "Client type" },
-  "hours": { "title": "Business hours" }
+  "clientType": {
+    "title": "Client type",
+    "help": "Decides how Contacts groups people.",
+    "option": {
+      "b2c": "B2C, sells to people",
+      "b2b": "B2B, sells to companies"
+    },
+    "about": {
+      "b2c": "Each person is their own contact.",
+      "b2b": "People who share a company email domain, such as @abc.com, show as one contact. Gmail, Outlook, Yahoo and other public mail stay separate."
+    },
+    "safe": "Changing this only regroups the list. No contact or lead is merged or deleted."
+  },
+  "hours": {
+    "title": "Business hours",
+    "timezone": "Time zone (IANA)",
+    "timezoneHint": "All times use this time zone.",
+    "search": "Search time zones",
+    "noZone": "No time zone matches",
+    "moreZones": "Search to find more time zones.",
+    "closed": "Closed",
+    "opens": "{day} opens",
+    "closes": "{day} closes",
+    "at": "{label}, {time}",
+    "to": "to",
+    "openToggle": "{day} open",
+    "copyWeekdays": "Copy to all weekdays",
+    "timeError": "Closing time must be after opening time.",
+    "hour": "Hour",
+    "minute": "Minute",
+    "set": "Set {time}"
+  },
+  "website": {
+    "title": "Website",
+    "help": "Shown as the client project's icon in the portal. We read the icon from the site once, when you save.",
+    "placeholder": "https://client.ae",
+    "save": "Save website",
+    "saved": "Website saved. The icon is updated.",
+    "savedNoIcon": "Website saved. We could not read an icon, so the initials stay.",
+    "cleared": "Website cleared. The initials are back.",
+    "invalid": "Use a full address that starts with https://, for example https://client.ae."
+  }
 }
