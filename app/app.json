@@ -11,11 +11,15 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-secure-store",
+      ["expo-secure-store", { "faceIDPermission": false }],
       "expo-notifications",
       [
         "expo-image-picker",
-        { "photosPermission": "YAN CRM uses your photos so you can send one to a customer." }
+        {
+          "photosPermission": "YAN CRM uses your photos so you can send one to a customer.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ],
       [
         "expo-splash-screen",
@@ -49,7 +53,12 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#292B6F"
       },
-      "allowBackup": false
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "extra": {
       "eas": {
