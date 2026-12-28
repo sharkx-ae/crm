@@ -1,6 +1,6 @@
 import { and, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { PushPrefs } from '../../contracts/push.ts';
-import { withSystem } from '../../lib/tenant/index.ts';
+import { type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { notifications } from '../notifications/schema.ts';
 import { projects } from '../projects/schema.ts';
 import { sendExpoPush, type Ticket } from './expo.ts';
@@ -15,9 +15,18 @@ import { deviceTokens, pushPrefs } from './schema.ts';
 // late (a push for something from an hour ago is noise). Bell rows are tenant rows, so they are read and closed one
 // client project at a time, like every other cross-project job (conversion.sweep); devices and preferences belong to a
 // person, not a project, and are read once.
+//
+// The job runs every minute, also while push is off, so it is built to cost almost nothing then (M22-09): with no phone
+// registered anywhere it does one small read and stops, and with phones it opens one transaction per client project (the
+// open rows and the first batch of old rows are one round). Old rows that fell out of the window are closed in batches
+// (M22-10), so the first run after a release cannot hit the database's statement time limit; what is left is closed by
+// the next runs. Rows stay open while push is off, and are closed (never sent) the first minute a phone exists.
 export const PUSH_WINDOW_MS = 10 * 60 * 1000;
 const PER_PROJECT = 200;
 const MAX_ROWS = 1000;
+/** Old rows closed in one statement, and the most statements per client project in one run. */
+export const CLOSE_BATCH = 5000;
+export const CLOSE_MAX_BATCHES = 10;
 
 export type DispatchResult = {
   handled: number;
@@ -34,12 +43,35 @@ type Row = {
   refId: string | null;
 };
 
+/** Closes up to `batch` rows older than the window, unsent. Returns how many it closed. */
+async function closeOld(tx: Tx, since: Date, now: Date, batch: number): Promise<number> {
+  const stale = tx
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(and(isNull(notifications.pushedAt), lt(notifications.createdAt, since)))
+    .limit(batch);
+  const done = await tx
+    .update(notifications)
+    .set({ pushedAt: now })
+    .where(inArray(notifications.id, stale))
+    .returning({ id: notifications.id });
+  return done.length;
+}
+
 export async function dispatchPush(
-  opts: { now?: Date; send?: Sender } = {},
+  opts: { now?: Date; send?: Sender; closeBatch?: number; maxBatches?: number } = {},
 ): Promise<DispatchResult> {
   const now = opts.now ?? new Date();
   const send: Sender = opts.send ?? ((m) => sendExpoPush(m));
   const since = new Date(now.getTime() - PUSH_WINDOW_MS);
+  const closeBatch = opts.closeBatch ?? CLOSE_BATCH;
+  const maxBatches = opts.maxBatches ?? CLOSE_MAX_BATCHES;
+
+  // Nobody to push to (push is off, or nobody has signed in on a phone): nothing to read, send or close per project.
+  const anyPhone = await withSystem(null, (tx) =>
+    tx.select({ id: deviceTokens.id }).from(deviceTokens).limit(1),
+  );
+  if (anyPhone.length === 0) return { handled: 0, sent: 0, skipped: 0, removedTokens: 0 };
 
   const projectIds = (
     await withSystem(null, (tx) => tx.select({ id: projects.id }).from(projects))
@@ -49,8 +81,8 @@ export async function dispatchPush(
   const rows: Row[] = [];
   for (const projectId of projectIds) {
     if (rows.length >= MAX_ROWS) break;
-    const found = await withSystem(projectId, (tx) =>
-      tx
+    const round = await withSystem(projectId, async (tx) => {
+      const open = await tx
         .select({
           id: notifications.id,
           userId: notifications.userId,
@@ -60,9 +92,16 @@ export async function dispatchPush(
         })
         .from(notifications)
         .where(and(isNull(notifications.pushedAt), gt(notifications.createdAt, since)))
-        .limit(PER_PROJECT),
-    );
-    rows.push(...found);
+        .limit(PER_PROJECT);
+      // Rows that fell out of the window are closed unsent, so the "unpushed" index stays small (first batch here).
+      return { open, closed: await closeOld(tx, since, now, closeBatch) };
+    });
+    rows.push(...round.open);
+    // A full batch means there may be more: a few more batches now, the rest on the next runs.
+    let closed = round.closed;
+    for (let i = 1; i < maxBatches && closed >= closeBatch; i++) {
+      closed = await withSystem(projectId, (tx) => closeOld(tx, since, now, closeBatch));
+    }
   }
 
   // 2. what their recipients want, and where they can be reached (person-level, not tenant rows)
@@ -131,16 +170,6 @@ export async function dispatchPush(
   if (dead.size > 0) {
     await withSystem(null, (tx) =>
       tx.delete(deviceTokens).where(inArray(deviceTokens.token, [...dead])),
-    );
-  }
-
-  // 5. rows that fell out of the window are closed unsent, so the "unpushed" index stays small
-  for (const projectId of projectIds) {
-    await withSystem(projectId, (tx) =>
-      tx
-        .update(notifications)
-        .set({ pushedAt: now })
-        .where(and(isNull(notifications.pushedAt), lt(notifications.createdAt, since))),
     );
   }
 
