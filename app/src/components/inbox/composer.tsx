@@ -8,11 +8,11 @@ import { removePicked } from '../../lib/files/leftovers.ts';
 import { t } from '../../lib/i18n/index.ts';
 import {
   type Attachment,
-  attachmentProblem,
   attachSendProblem,
   formatSize,
   WA_MAX_CAPTION,
 } from '../../lib/inbox/attachment.ts';
+import { takePicked } from '../../lib/inbox/choose-file.ts';
 import {
   type ComposerBlock,
   NEAR_LIMIT,
@@ -80,11 +80,10 @@ export function Composer({
     pick()
       .then((picked) => {
         if (!picked) return;
-        const problem = attachmentProblem(picked);
-        if (problem) setError(t(`inbox.attach.error.${problem}`));
+        const taken = takePicked(picked, file, (uri) => removePicked(uri));
+        if ('problem' in taken) setError(t(`inbox.attach.error.${taken.problem}`));
         else {
-          if (file) removePicked(file.uri); // the one it replaces
-          setFile(picked);
+          setFile(taken.file);
           ids.fresh(); // a different message from here on
         }
       })
