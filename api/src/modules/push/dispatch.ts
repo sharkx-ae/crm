@@ -1,9 +1,10 @@
 import { and, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { PushPrefs } from '../../contracts/push.ts';
+import { reportError } from '../../lib/errors/index.ts';
 import { type Tx, withSystem } from '../../lib/tenant/index.ts';
 import { notifications } from '../notifications/schema.ts';
 import { projects } from '../projects/schema.ts';
-import { sendExpoPush, type Ticket } from './expo.ts';
+import { type OnRefused, sendExpoPush, type Ticket } from './expo.ts';
 import { buildPush, type NotificationKind, type PushMessage } from './payload.ts';
 import { inQuietHours } from './quiet-hours.ts';
 import { deviceTokens, pushPrefs } from './schema.ts';
@@ -36,7 +37,9 @@ export type DispatchResult = {
   skipped: number;
   removedTokens: number;
 };
-type Sender = (messages: PushMessage[]) => Promise<Ticket[]>;
+type Sender = (messages: PushMessage[], onRefused: OnRefused) => Promise<Ticket[]>;
+/** Worth another try inside the window: Expo could not be reached, or said there were too many messages. */
+const RETRY = new Set(['network', 'MessageRateExceeded']);
 type Row = {
   id: string;
   userId: string;
@@ -110,7 +113,8 @@ export async function dispatchPush(
   } = {},
 ): Promise<DispatchResult> {
   const now = opts.now ?? new Date();
-  const send: Sender = opts.send ?? ((m) => sendExpoPush(m));
+  const send: Sender =
+    opts.send ?? ((m, onRefused) => sendExpoPush(m, undefined, undefined, onRefused));
   const since = new Date(now.getTime() - PUSH_WINDOW_MS);
   const closeBatch = opts.closeBatch ?? CLOSE_BATCH;
   const maxBatches = opts.maxBatches ?? CLOSE_MAX_BATCHES;
@@ -197,23 +201,39 @@ export async function dispatchPush(
       messages.push(buildPush(token, r));
     }
   }
-  const tickets = messages.length > 0 ? await send(messages) : [];
+  const refused = new Map<string, number>();
+  const tickets =
+    messages.length > 0
+      ? await send(messages, (code, n) => refused.set(code, (refused.get(code) ?? 0) + n))
+      : [];
 
   const dead = new Set<string>();
   tickets.forEach((t, i) => {
     const token = messages[i]?.to;
     if (token && t.status === 'error' && t.error === 'DeviceNotRegistered') dead.add(token);
   });
-  // An outage at Expo: the claim is given back and the next minute tries again, inside the window. Only a row that no
+  // Expo could not be reached, or too many messages: the claim is given back and the next minute tries again, inside the window. Only a row that no
   // phone received is retried: if one of its phones got the push, trying again would send that phone a second one.
   const retry = new Set<string>();
   for (const [rowId, idxs] of messagesOfRow) {
     const of = (i: number) => tickets[i] as { status: string; error?: string | null } | undefined;
-    if (idxs.some((i) => of(i)?.error === 'network') && !idxs.some((i) => of(i)?.status === 'ok')) {
+    if (
+      idxs.some((i) => RETRY.has(of(i)?.error ?? '')) &&
+      !idxs.some((i) => of(i)?.status === 'ok')
+    ) {
       retry.add(rowId);
     }
   }
   await release(rows.filter((r) => retry.has(r.id)));
+  // Without this, wrong credentials lose every push and nobody knows (M22-07). One row per code and run; the alert
+  // mail is limited per code like every other alert.
+  for (const [code, n] of refused) {
+    await reportError({
+      source: 'job',
+      fingerprint: `job:push.dispatch:${code}`,
+      message: `push not accepted by Expo: ${code} (messages: ${n})`,
+    });
+  }
   if (dead.size > 0) {
     await withSystem(null, (tx) =>
       tx.delete(deviceTokens).where(inArray(deviceTokens.token, [...dead])),
