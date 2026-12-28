@@ -6,6 +6,7 @@ import { SearchField } from '../components/ui/search-field.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { type HoursPick, useHoursStore } from '../lib/data/hours-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { once } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useProject } from '../lib/session/project-context.tsx';
 import { findZones } from '../lib/settings/zone-search.ts';
@@ -27,6 +28,7 @@ function ZoneSheet() {
 
 function ZoneList({ target }: { target: HoursPick }) {
   const router = useRouter();
+  const [close] = useState(once);
   const [query, setQuery] = useState('');
   const found = useMemo(() => findZones(query, target.value), [query, target.value]);
   return (
@@ -41,10 +43,12 @@ function ZoneList({ target }: { target: HoursPick }) {
           key={zone}
           title={zone}
           selected={zone === target.value}
-          onPress={() => {
-            target.onPick(zone);
-            router.back();
-          }}
+          onPress={() =>
+            close(() => {
+              target.onPick(zone);
+              router.back();
+            })
+          }
         />
       ))}
       {found.zones.length === 0 ? (

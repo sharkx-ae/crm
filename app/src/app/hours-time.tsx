@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { type HoursPick, useHoursStore } from '../lib/data/hours-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { once } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useProject } from '../lib/session/project-context.tsx';
 import { dayName, timeParts, timeValue } from '../lib/settings/hours.ts';
@@ -30,6 +31,7 @@ function TimeSheet() {
 
 function TimePicker({ target }: { target: HoursPick }) {
   const router = useRouter();
+  const [close] = useState(once);
   const [time, setTime] = useState(() => timeParts(target.value));
   const [field, day] = target.kind.split(':');
   const value = timeValue(time.hour, time.minute);
@@ -42,10 +44,12 @@ function TimePicker({ target }: { target: HoursPick }) {
         <Button
           variant="primary"
           label={t('projectSettings.hours.set', { time: value })}
-          onPress={() => {
-            target.onPick(value);
-            router.back();
-          }}
+          onPress={() =>
+            close(() => {
+              target.onPick(value);
+              router.back();
+            })
+          }
         />
       }
     >
