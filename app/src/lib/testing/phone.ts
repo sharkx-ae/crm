@@ -3,7 +3,7 @@ import type { Me } from '../../contracts/auth.ts';
 import { draw, type El } from './hooks.ts';
 
 // Draws a real screen in a test, on a stand-in for the phone: React Native's own parts are plain names, the api and the
-// router are given by the test. For tests only. Call `fakePhone()` first and load the screen after it:
+// router are given by the test. For tests only. Call `fakePhone()` first and load the screen, and every store, after it:
 //   const phone = fakePhone();
 //   const { default: Screen } = await import('../../app/lead-mark.tsx');
 //   const screen = phone.show(Screen);
@@ -163,7 +163,8 @@ export function fakePhone() {
   }));
   vi.doMock('react-native-safe-area-context', () => ({
     SafeAreaView: 'SafeAreaView',
-    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    useSafeAreaInsets: () =>
+      Object.fromEntries(['top', 'bottom', 'left', 'right'].map((side) => [side, 0])),
   }));
   vi.doMock('expo-router', async () => {
     const { useEffect } = await import('react');

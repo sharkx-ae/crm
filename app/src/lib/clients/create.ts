@@ -1,5 +1,5 @@
 import type { CreateProjectRequest, CreateProjectResponse } from '../../contracts/projects.ts';
-import { ApiError, isStale } from '../api/error.ts';
+import { ApiError, isSessionOver } from '../api/error.ts';
 
 // Creating a client project has no request id, so a lost answer must not lead to a second try that repeats it (M19 S1):
 // the list is read again and the new name looked for before the person may press the button again.
@@ -25,7 +25,7 @@ export async function findCreated(api: Pick<Api, 'clients'>, name: string): Prom
     const row = rows.find((r) => r.name.trim().toLowerCase() === wanted);
     return row ? { kind: 'created', id: row.id, firstUser: null } : { kind: 'notCreated' };
   } catch (e) {
-    if (isStale(e)) throw e;
+    if (isSessionOver(e)) throw e;
     return { kind: 'unknown' };
   }
 }
@@ -44,7 +44,7 @@ export async function createClient(api: Api, body: CreateProjectRequest): Promis
       firstUser: status === 'active' || status === 'invited' ? status : null,
     };
   } catch (e) {
-    if (answered(e) || isStale(e)) throw e;
+    if (answered(e) || isSessionOver(e)) throw e;
     return findCreated(api, body.name);
   }
 }

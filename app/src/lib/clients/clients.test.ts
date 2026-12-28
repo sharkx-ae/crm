@@ -103,6 +103,14 @@ describe('the session changed while a client project was being created (M23-50)'
     };
     await expect(createClient({ createProject, clients }, body)).rejects.toMatchObject(stale);
   });
+
+  it('nor does a look whose answer is the 401 that ends the session', async () => {
+    const ended = new ApiError('UNAUTHENTICATED', 401);
+    const clients = async () => {
+      throw ended;
+    };
+    await expect(findCreated({ clients }, body.name)).rejects.toBe(ended);
+  });
 });
 
 describe('the form', () => {

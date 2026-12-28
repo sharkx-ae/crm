@@ -1,4 +1,4 @@
-import { ApiError, isStale } from '../api/error.ts';
+import { ApiError, isSessionOver } from '../api/error.ts';
 import { saveErrorMessage } from '../api/error-message.ts';
 import { t } from '../i18n/index.ts';
 
@@ -86,7 +86,7 @@ export async function userWrite(
   try {
     await o.call();
   } catch (e) {
-    if (isStale(e)) return; // the session changed meanwhile: nothing to tell
+    if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell
     o.changed();
     const { text, close } = writeFailure(e, o.kind);
     if (!o.stillOpen()) return o.gone(text);

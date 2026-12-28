@@ -1,4 +1,4 @@
-import { isStale } from '../api/error.ts';
+import { isSessionOver } from '../api/error.ts';
 import { saveErrorMessage } from '../api/error-message.ts';
 
 /**
@@ -25,7 +25,7 @@ export async function saveThen<T>(o: {
     await o.save();
     if (o.stillOpen()) o.leave();
   } catch (e) {
-    if (isStale(e)) return; // the session changed meanwhile: nothing to tell
+    if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell
     const message = saveErrorMessage(e, o.failed);
     if (o.stillOpen()) o.inSheet(message);
     else o.gone(message);

@@ -10,7 +10,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { isStale } from '../lib/api/error.ts';
+import { isSessionOver } from '../lib/api/error.ts';
 import { usersChanged } from '../lib/data/signal.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
@@ -60,7 +60,7 @@ function InviteForm({ projectId }: { projectId: string | null }) {
         leave();
         router.back();
       } catch (e) {
-        if (isStale(e)) return;
+        if (isSessionOver(e)) return;
         usersChanged.bump(); // an email that could not be sent, or a lost answer: the person may be listed already
         const failure = inviteFailure(e);
         if ('gone' in failure) {

@@ -33,3 +33,10 @@ export class ApiError extends Error {
 
 /** True for an answer that was dropped because the session changed while it was on its way. */
 export const isStale = (e: unknown): boolean => e instanceof ApiError && e.kind === 'stale';
+
+/**
+ * True when the session the call was made in is no longer there: its answer was dropped, or the answer itself ended it (a
+ * 401). The sign-in page is on screen then, so a save says nothing: no alert may show a name over it (M23-50).
+ */
+export const isSessionOver = (e: unknown): boolean =>
+  isStale(e) || (e instanceof ApiError && e.kind === 'api' && e.status === 401);

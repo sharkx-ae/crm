@@ -52,7 +52,7 @@ describe('a save whose session changed before the answer (M23-50)', () => {
       const src = readFileSync(`src/app/${file}`, 'utf8');
       const catches = src.match(/catch\b[^{]*\{\s*[^\n]*/g) ?? [];
       expect(catches).toHaveLength(1);
-      expect(catches[0]).toMatch(/\{\s*if \(isStale\(e\)\) return;/);
+      expect(catches[0]).toMatch(/\{\s*if \(isSessionOver\(e\)\) return;/);
     },
   );
 });

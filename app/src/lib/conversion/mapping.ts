@@ -5,7 +5,7 @@ import {
   metaEventName,
   type SaveConversionMappingRequest,
 } from '../../contracts/conversion.ts';
-import { isStale } from '../api/error.ts';
+import { isSessionOver } from '../api/error.ts';
 import type { ToastKind } from '../ui/toast-kind.ts';
 
 // What "What is sent" decides (M17 S3), as on the web: what was typed per status, what is wrong with it, which statuses
@@ -62,7 +62,7 @@ export type SaveOutcome =
   | { kind: 'failed'; status: LeadStatus; before: number; error: unknown }
   /** The screen was closed, or shows another client project, with statuses still to send. The session is the same. */
   | { kind: 'left' }
-  /** The session changed (the api client marks the answer `stale`): nothing more is sent, and nothing is told. */
+  /** The session changed (`isSessionOver`): nothing more is sent, and nothing is told. */
   | { kind: 'stopped' };
 
 /** The message after a save, or null: a failure has its own, with the status in it, and another session hears nothing. */
@@ -87,7 +87,7 @@ export async function saveStatuses(o: {
     try {
       o.onSaved(await o.send(status));
     } catch (error) {
-      return isStale(error) ? { kind: 'stopped' } : { kind: 'failed', status, before, error };
+      return isSessionOver(error) ? { kind: 'stopped' } : { kind: 'failed', status, before, error };
     }
   }
   return { kind: 'saved' };

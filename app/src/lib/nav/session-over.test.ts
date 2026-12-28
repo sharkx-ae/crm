@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/error.ts';
+import { saveStatuses } from '../conversion/mapping.ts';
+import { t } from '../i18n/index.ts';
+import { mount } from '../testing/hooks.ts';
+import { fakePhone, PROJECT, person, settle } from '../testing/phone.ts';
+import { userWrite } from '../users/write.ts';
+import { saveThen } from './save-then.ts';
+
+// The session can end while something is being saved: somebody signed out (the answer is dropped), or the answer itself is
+// the 401 that ends it. The sign-in page is then on screen, and nothing may be told over it (M23-50).
+
+const phone = fakePhone();
+const { default: NewClient } = await import('../../app/client-new.tsx');
+const { default: EditClient } = await import('../../app/client-edit.tsx');
+const { default: DeleteContact } = await import('../../app/contact-delete.tsx');
+const { contactStore } = await import('../data/contact-store.ts');
+const { useSettingSave } = await import('../../components/settings/use-setting-save.ts');
+
+const over = [
+  ['an answer dropped after a sign-out', new ApiError('INTERNAL', 0, { kind: 'stale' })],
+  ['the 401 that ends the session', new ApiError('UNAUTHENTICATED', 401)],
+] as const;
+const server = new ApiError('INTERNAL', 500);
+const NAME = 'Marina Dental';
+
+const screens = {
+  'a new client project': (error: ApiError) => {
+    phone.me = person('super_admin');
+    phone.api = { createProject: vi.fn(async () => Promise.reject(error)), clients: vi.fn() };
+    const s = phone.show(NewClient);
+    s.type(NAME, t('clients.form.name'));
+    s.type('Clinic', t('clients.form.industry'));
+    return { s, save: () => s.press(t('clients.form.submit')) };
+  },
+  'an edited client project': async (error: ApiError) => {
+    phone.params = { id: PROJECT };
+    const saved = { id: PROJECT, name: NAME, city: 'Dubai', industry: 'Clinic' };
+    phone.api = {
+      project: async () => saved,
+      updateClient: vi.fn(async () => Promise.reject(error)),
+    };
+    const s = phone.show(EditClient);
+    await settle();
+    s.type('Other name', t('clients.form.name'));
+    return { s, save: () => s.press(t('common.saveChanges')) };
+  },
+  'a deleted contact': (error: ApiError) => {
+    contactStore.askDelete({ id: 'c1', projectId: PROJECT, name: 'Layla', people: [{ id: 'c1' }] });
+    phone.api = { deleteContact: vi.fn(async () => Promise.reject(error)) };
+    const s = phone.show(DeleteContact);
+    return { s, save: () => s.press(t('contacts.delete.confirm')) };
+  },
+};
+
+describe.each(Object.entries(screens))('%s', (_name, open) => {
+  it.each(over)('%s: no alert, no toast, no message, no way back', async (_n, error) => {
+    for (const closed of [true, false]) {
+      const { s, save } = await open(error);
+      save();
+      if (closed) s.unmount();
+      await settle();
+      expect(phone.alert).not.toHaveBeenCalled();
+      expect(phone.toast).not.toHaveBeenCalled();
+      expect(phone.router.back).not.toHaveBeenCalled();
+      expect(phone.router.dismissTo).not.toHaveBeenCalled();
+      if (!closed) expect(s.all().filter((e) => e.props.icon === 'alert')).toEqual([]);
+      s.unmount();
+    }
+    expect(phone.api.clients ?? vi.fn()).not.toHaveBeenCalled(); // no look with the next session
+  });
+
+  it('a server error after it was closed is still told', async () => {
+    const { s, save } = await open(server);
+    save();
+    s.unmount();
+    await settle();
+    expect(phone.alert).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe.each(over)('%s', (_name, error) => {
+  const fail = async () => Promise.reject(error);
+  const spies = () => ({ inSheet: vi.fn(), gone: vi.fn(), leave: vi.fn(), tell: vi.fn() });
+
+  it.each([true, false])('says nothing in a sheet or form (open: %s)', async (open) => {
+    const a = spies();
+    await saveThen({ ...a, save: fail, stillOpen: () => open, failed: 'x', end: vi.fn() });
+    const b = spies();
+    await userWrite({
+      ...b,
+      kind: 'status',
+      call: fail,
+      done: vi.fn(),
+      changed: vi.fn(),
+      stillOpen: () => open,
+    });
+    for (const f of [...Object.values(a), ...Object.values(b)]) expect(f).not.toHaveBeenCalled();
+  });
+
+  it('says nothing in a settings form', async () => {
+    const missing = vi.fn();
+    const form = mount(() => useSettingSave('Business hours', true, missing));
+    await form.now().save(fail);
+    expect(form.now().notice).toBeNull();
+    form.unmount();
+    await form.now().save(fail);
+    expect(phone.alert).not.toHaveBeenCalled();
+    expect(missing).not.toHaveBeenCalled();
+  });
+
+  it('stops the saving of the conversion statuses without a word', async () => {
+    const outcome = await saveStatuses({
+      statuses: ['new', 'mql'],
+      send: fail,
+      onSaved: vi.fn(),
+      stillOpen: () => true,
+    });
+    expect(outcome).toEqual({ kind: 'stopped' });
+  });
+});

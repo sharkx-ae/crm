@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, isStale } from '../../lib/api/error.ts';
+import { ApiError, isSessionOver } from '../../lib/api/error.ts';
 import { saveErrorMessage } from '../../lib/api/error-message.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { alertGone } from '../../lib/nav/alert-gone.ts';
@@ -31,7 +31,7 @@ export function useSettingSave(title: string, dirty: boolean, onMissing: () => v
       await send();
     } catch (e) {
       const what = saveFailure(
-        isStale(e),
+        isSessionOver(e),
         e instanceof ApiError ? e.status : undefined,
         stillOpen(),
       );

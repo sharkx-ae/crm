@@ -9,7 +9,7 @@ import { OptionRow } from '../components/ui/option-row.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { isStale } from '../lib/api/error.ts';
+import { isSessionOver } from '../lib/api/error.ts';
 import { saveErrorMessage } from '../lib/api/error-message.ts';
 import { type CreateResult, createClient, findCreated } from '../lib/clients/create.ts';
 import {
@@ -92,7 +92,7 @@ function NewClient() {
         unsure ? await findCreated(api, form.name) : await createClient(api, toCreateRequest(form)),
       );
     } catch (e) {
-      if (isStale(e)) return; // the session changed meanwhile: nothing to tell the next person
+      if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell the next person
       const field = conflictField(e);
       if (field && stillOpen()) setConflict(field);
       else if (field)
