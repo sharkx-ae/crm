@@ -49,5 +49,10 @@
     "min": "{n} min",
     "h": "{n} h",
     "hMin": "{h} h {m} min"
+  },
+  "oauthApp": {
+    "title": "Go back to the YAN CRM app",
+    "body": "Go back to the YAN CRM app and try again. Nothing was connected.",
+    "open": "Open YAN CRM on the web"
   }
 }
