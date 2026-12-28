@@ -21,7 +21,6 @@ import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import {
   canDisconnect,
-  last4,
   noteText,
   numberName,
   platformOf,
@@ -130,20 +129,16 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
   }, [version, hub.refresh, numbers.refresh]);
 
   const card = hub.status === 'ready' ? hub.data.cards.find((c) => c.platform === platform) : null;
-  const disconnect = (numberId?: string, label?: string, digits?: string) =>
+  const disconnect = (numberId?: string) =>
     router.push({
       pathname: '/integration-disconnect',
-      params: {
-        projectId,
-        platform,
-        ...(numberId ? { numberId, label: label ?? '', last4: digits ?? '' } : {}),
-      },
+      params: { projectId, platform, ...(numberId ? { numberId } : {}) },
     });
   const onComputer = () => router.push({ pathname: '/whatsapp-connect', params: { projectId } });
   const remove = (n: WaNumber) =>
     router.push({
       pathname: '/number-delete',
-      params: { projectId, numberId: n.id, label: numberName(n), last4: last4(n.phoneE164) },
+      params: { projectId, numberId: n.id },
     });
 
   return (
@@ -179,7 +174,7 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
               staff={staff}
               offline={offline}
               onReconnect={onComputer}
-              onDisconnect={(n) => disconnect(n.id, numberName(n), last4(n.phoneE164))}
+              onDisconnect={(n) => disconnect(n.id)}
               onDelete={remove}
             />
           ) : null}

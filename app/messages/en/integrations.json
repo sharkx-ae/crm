@@ -194,9 +194,11 @@
     },
     "reconnect": "Reconnect",
     "reconnectHint": "Disconnect the number in the WhatsApp Business app first (Settings -> Account -> Business Platform), then connect again.",
+    "numberGone": "We could not find this number. It may have been removed. Go back and refresh the list.",
     "delete": {
       "button": "Delete",
       "title": "Delete {label} ({last4})?",
+      "titleLoading": "Delete this number?",
       "body": "This removes {chats}, {messages}, {files} and {contacts}. This cannot be undone.",
       "chatOne": "1 chat",
       "chatOther": "{n} chats",

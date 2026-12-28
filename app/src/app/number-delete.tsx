@@ -11,6 +11,7 @@ import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
 import { deleteSentence } from '../lib/integrations/cards.ts';
+import { useWaNumber } from '../lib/integrations/use-wa-number.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
@@ -21,12 +22,7 @@ import { useMe, useSession } from '../lib/session/session-context.tsx';
 // Delete a WhatsApp number with everything it brought (staff only, `contact.delete`). The counts load first; Delete stays
 // off until they are on screen, so nobody confirms a number they have not read.
 function DeleteSheet() {
-  const { projectId, numberId, label, last4 } = useLocalSearchParams<{
-    projectId: string;
-    numberId: string;
-    label: string;
-    last4: string;
-  }>();
+  const { projectId, numberId } = useLocalSearchParams<{ projectId: string; numberId: string }>();
   const router = useRouter();
   const stillOpen = useStillOpen();
   const { api } = useSession();
@@ -35,11 +31,13 @@ function DeleteSheet() {
   const counts = useResource(`${projectId}:${numberId}:counts`, () =>
     api.waNumberDeleteCounts(projectId, numberId),
   );
+  // The number's label and digits are read by its id, never passed through the address (M23-13).
+  const number = useWaNumber(projectId, numberId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const confirm = async () => {
-    if (busy || counts.status !== 'ready') return;
+    if (busy || counts.status !== 'ready' || !number.ready) return;
     setBusy(true);
     setError(null);
     await saveThen({
@@ -59,7 +57,11 @@ function DeleteSheet() {
 
   return (
     <SheetContent
-      title={t('integrations.whatsapp.delete.title', { label: label || last4, last4 })}
+      title={
+        number.line
+          ? t('integrations.whatsapp.delete.title', number.line)
+          : t('integrations.whatsapp.delete.titleLoading')
+      }
       footer={
         <>
           <Button
@@ -69,7 +71,7 @@ function DeleteSheet() {
                 ? t('integrations.whatsapp.delete.working')
                 : t('integrations.whatsapp.delete.confirm')
             }
-            disabled={offline || busy || counts.status !== 'ready'}
+            disabled={offline || busy || counts.status !== 'ready' || !number.ready}
             onPress={() => void confirm()}
           />
           <Button
@@ -95,6 +97,7 @@ function DeleteSheet() {
           <Text tone="muted">{t('integrations.whatsapp.delete.note')}</Text>
         </>
       ) : null}
+      {number.problem ? <Notice icon="alert" text={t('integrations.whatsapp.numberGone')} /> : null}
       {offline ? <Notice icon="offline" text={t('integrations.offlineReason')} /> : null}
       {error ? <Notice icon="alert" text={error} /> : null}
     </SheetContent>

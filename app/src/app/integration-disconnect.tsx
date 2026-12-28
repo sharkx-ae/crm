@@ -10,6 +10,7 @@ import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { platformOf } from '../lib/integrations/cards.ts';
 import { disconnectProjectName } from '../lib/integrations/open-connection.ts';
+import { useWaNumber } from '../lib/integrations/use-wa-number.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
@@ -29,8 +30,6 @@ function DisconnectSheet() {
     projectId: string;
     platform: string;
     numberId?: string;
-    label?: string;
-    last4?: string;
   }>();
   const platform = platformOf(String(params.platform ?? ''));
   const router = useRouter();
@@ -42,6 +41,8 @@ function DisconnectSheet() {
   // The confirmation names the client project it is for, read from the list by id (never passed as text).
   const projectName =
     project.status === 'ready' ? disconnectProjectName(project.options, params.projectId) : null;
+  // A number's label and digits are read by its id, never passed through the address (M23-13).
+  const number = useWaNumber(params.projectId, params.numberId || undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!platform) return null;
@@ -59,11 +60,8 @@ function DisconnectSheet() {
         stays: t('integrations.disconnect.stays'),
         after: t('integrations.disconnect.after'),
       };
-  const title = params.numberId
-    ? t('integrations.disconnect.numberTitle', {
-        label: params.label || name,
-        last4: params.last4 ?? '',
-      })
+  const title = number.line
+    ? t('integrations.disconnect.numberTitle', number.line)
     : t('integrations.disconnect.title', { platform: name });
 
   const confirm = async () => {
@@ -95,7 +93,7 @@ function DisconnectSheet() {
             label={
               busy ? t('integrations.disconnect.working') : t('integrations.disconnect.confirm')
             }
-            disabled={offline || busy || !projectName}
+            disabled={offline || busy || !projectName || !number.ready}
             onPress={() => void confirm()}
           />
           <Button
@@ -120,6 +118,7 @@ function DisconnectSheet() {
         <Text tone="muted">{words.stays}</Text>
       </View>
       <Text tone="muted">{words.after}</Text>
+      {number.problem ? <Notice icon="alert" text={t('integrations.whatsapp.numberGone')} /> : null}
       {offline ? <Notice icon="offline" text={t('integrations.offlineReason')} /> : null}
       {error ? <Notice icon="alert" text={error} /> : null}
     </SheetContent>

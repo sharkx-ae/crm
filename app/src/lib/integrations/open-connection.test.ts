@@ -126,6 +126,6 @@ describe('the screens use the decisions above (M23-17, M23-36)', () => {
     const s = src('integration-disconnect.tsx');
     expect(s).toContain('disconnectProjectName(');
     expect(s).toContain('integrations.disconnect.forProject');
-    expect(s).toMatch(/disabled=\{offline \|\| busy \|\| !projectName\}/);
+    expect(s).toMatch(/disabled=\{offline \|\| busy \|\| !projectName \|\| !number\.ready\}/);
   });
 });
