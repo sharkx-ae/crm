@@ -86,6 +86,9 @@ export function searchForms(forms: readonly Choice[], query: string): Choice[] {
   return q === '' ? [...forms] : forms.filter((f) => f.label.toLowerCase().includes(q));
 }
 
+/** More forms ticked than the api takes in one save: Save is off, and the screen says why (M23-31). */
+export const overLimit = (picked: readonly string[]): boolean => picked.length > MAX_PICKED;
+
 /** Save needs at least one choice, and the api takes at most {@link MAX_PICKED}. */
 export const canSave = (picked: readonly string[]): boolean =>
   picked.length > 0 && picked.length <= MAX_PICKED;

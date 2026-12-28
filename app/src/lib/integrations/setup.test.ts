@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Choice } from '../../contracts/functions.ts';
 import {
@@ -5,8 +6,10 @@ import {
   canSave,
   formsIn,
   formsSavedText,
+  MAX_PICKED,
   mappingChanged,
   needsSearch,
+  overLimit,
   readMapping,
   savedForms,
   searchForms,
@@ -131,5 +134,20 @@ describe('the fields', () => {
     expect(mappingChanged({ A: 'name' }, { A: 'name' })).toBe(false);
     expect(mappingChanged({ A: 'name' }, { A: 'phone' })).toBe(true);
     expect(mappingChanged({}, { B: 'ignore' })).toBe(true);
+  });
+});
+
+describe('more forms picked than the api takes (M23-31)', () => {
+  it('says so only above the limit', () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => String(i));
+    expect(overLimit(ids(MAX_PICKED))).toBe(false);
+    expect(overLimit(ids(MAX_PICKED + 1))).toBe(true);
+    expect(canSave(ids(MAX_PICKED + 1))).toBe(false);
+  });
+
+  it('the choose screen tells the person why Save is off', () => {
+    expect(readFileSync('src/app/setup-choose.tsx', 'utf8')).toContain(
+      'integrations.source.tooMany',
+    );
   });
 });

@@ -277,6 +277,7 @@
     "pages": "Choose the Facebook Page",
     "forms": "Choose the lead forms to import",
     "noPages": "No Page was found for that Facebook account.",
+    "tooMany": "You can connect {max} forms at most at a time. Untick some to save.",
     "noForms": "This Page has no active lead forms yet.",
     "oauth": {
       "meta": "Sign in with the Facebook account that manages the client project's Page. SharkX only reads the leads of the forms you choose.",

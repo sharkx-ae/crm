@@ -23,7 +23,9 @@ import {
   canSave,
   formsIn,
   formsSavedText,
+  MAX_PICKED,
   needsSearch,
+  overLimit,
   type SetupPlatform,
   savedForms,
   searchForms,
@@ -229,6 +231,9 @@ function AccountThenForms({ projectId, platform }: { projectId: string; platform
       ) : null}
       {choices && !problem ? (
         <>
+          {overLimit(picked) ? (
+            <Notice icon="alert" text={t('integrations.source.tooMany', { max: MAX_PICKED })} />
+          ) : null}
           <Text variant="section">{single ? w.heading : t('integrations.source.forms')}</Text>
           {single || !accounts[0] ? null : <Text tone="muted">{w.from(accounts[0].label)}</Text>}
           {single ? null : <Text tone="muted">{t('integrations.source.pageLocked')}</Text>}

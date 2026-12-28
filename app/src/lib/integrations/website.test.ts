@@ -96,6 +96,8 @@ describe('the website form follows the client project and keeps the audit log sh
   });
 
   it('does not start the form again for the refresh that its own save causes', () => {
-    expect(src).toMatch(/integrationsStore\.bump\(\);[\s\S]{0,200}seen\.current = integrationsStore\.get\(\)\.version/);
+    expect(src).toMatch(
+      /integrationsStore\.bump\(\);[\s\S]{0,200}seen\.current = integrationsStore\.get\(\)\.version/,
+    );
   });
 });
