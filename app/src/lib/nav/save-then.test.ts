@@ -104,3 +104,29 @@ describe('the sheets and forms that save end through saveThen', () => {
     expect(src).toMatch(/stillOpen\(\)/);
   });
 });
+
+// M23-08: this router no longer sends `beforeRemove`, so a listener for it is never called and unsaved text is lost
+// without a question. Every form with typed text asks through useLeaveGuard (usePreventRemove).
+describe('forms with typed text ask before they are left', () => {
+  it('the new-ticket form uses useLeaveGuard and listens for no beforeRemove', () => {
+    const src = readFileSync('src/app/support/new.tsx', 'utf8');
+    expect(src).toContain('useLeaveGuard(');
+    expect(src).not.toContain('beforeRemove');
+  });
+
+  it('no screen listens for beforeRemove', () => {
+    const { readdirSync, statSync } = require('node:fs') as typeof import('node:fs');
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = `${dir}/${name}`;
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(name) && readFileSync(path, 'utf8').includes("'beforeRemove'")) {
+          if (!path.endsWith('.test.ts')) hits.push(path);
+        }
+      }
+    };
+    walk('src/app');
+    expect(hits).toEqual([]);
+  });
+});

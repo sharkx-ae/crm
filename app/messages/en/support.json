@@ -42,10 +42,7 @@
     "subjectShort": "Write at least 3 characters.",
     "subjectLong": "Use at most 120 characters.",
     "messageEmpty": "Write a message.",
-    "messageLong": "Use at most 4,000 characters.",
-    "discardTitle": "Discard this ticket?",
-    "keep": "Keep writing",
-    "discard": "Discard"
+    "messageLong": "Use at most 4,000 characters."
   },
   "detail": {
     "title": "Ticket",
