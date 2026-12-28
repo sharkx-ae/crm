@@ -16,3 +16,12 @@ describe('the import screen does not promise before it knows (M23-38)', () => {
     expect(screen).toMatch(/confirmed\s*\?[\s\S]*runningHint[\s\S]*runningUnsureHint/);
   });
 });
+
+describe('the check before Start names what it will do (M23-40)', () => {
+  it('shows the client project, the file and where each column goes', () => {
+    expect(screen).toContain('integrations.import.goesTo');
+    expect(screen).toContain('fileName');
+    expect(screen).toContain('columnRows(');
+    expect(screen).toContain('targetLabel(');
+  });
+});

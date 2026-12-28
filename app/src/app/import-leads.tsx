@@ -12,6 +12,7 @@ import type { CsvImportResponse, CsvStageResponse } from '../contracts/csv.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { leadStore } from '../lib/data/lead-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { columnRows, targetLabel } from '../lib/import/columns.ts';
 import { pickLeadFile, readFile, removeFile } from '../lib/import/file.ts';
 import {
   FileUnreadable,
@@ -29,6 +30,7 @@ import {
 } from '../lib/import/run.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
+import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { space } from '../theme/theme.ts';
 
@@ -63,7 +65,11 @@ function Import({ projectId }: { projectId: string }) {
   const router = useRouter();
   const { api } = useSession();
   const offline = useOffline();
+  const project = useProject();
+  const projectName = project.status === 'ready' ? (project.project?.name ?? '') : '';
   const [phase, setPhase] = useState<Phase>({ name: 'choose' });
+  // The picked file's name, for the check before Start. It is shown, never logged.
+  const [fileName, setFileName] = useState('');
   const alive = useRef(true);
   // A second tap before the screen has drawn the state of the first must not open a second picker or send a second Start.
   const working = useRef(false);
@@ -134,6 +140,7 @@ function Import({ projectId }: { projectId: string }) {
           send: (blob) => api.stageCsv(projectId, blob),
           remove: removeFile,
         });
+        if (alive.current) setFileName(file.name);
         go({ name: 'ready', stage });
       } catch (e) {
         go({ name: 'choose', problem: stageProblem(e) });
@@ -204,7 +211,7 @@ function Import({ projectId }: { projectId: string }) {
         <Text accessibilityLiveRegion="polite">{t('integrations.import.checking')}</Text>
       ) : null}
       {phase.name === 'ready' || phase.name === 'starting' || phase.name === 'unknown' ? (
-        <Ready phase={phase} />
+        <Ready phase={phase} project={projectName} fileName={fileName} />
       ) : null}
       {phase.name === 'running' ? (
         <View style={styles.block} accessibilityLiveRegion="polite">
@@ -305,22 +312,47 @@ function footerFor(
   }
 }
 
-function Ready({ phase }: { phase: Extract<Phase, { name: 'ready' | 'starting' | 'unknown' }> }) {
+function Ready({
+  phase,
+  project,
+  fileName,
+}: {
+  phase: Extract<Phase, { name: 'ready' | 'starting' | 'unknown' }>;
+  project: string;
+  fileName: string;
+}) {
   const { stage } = phase;
   return (
     <>
       <Text variant="section">{t('integrations.import.readyTitle')}</Text>
+      {project ? <Text tone="muted">{t('integrations.import.goesTo', { project })}</Text> : null}
       <Card style={styles.card}>
-        <Text variant="bodyStrong">{rows(stage.rowCount)}</Text>
-        <Text variant="label" tone="muted">
-          {t('integrations.import.columnsTitle')}
+        <Text variant="bodyStrong" numberOfLines={2}>
+          {fileName}
         </Text>
-        {stage.headers.map((h, i) => (
-          // Column names come from the file; the same name can appear twice.
-          // biome-ignore lint/suspicious/noArrayIndexKey: a list of names that never changes while shown
-          <Text key={`${i}-${h}`} numberOfLines={2}>
-            {h}
-          </Text>
+        <Text tone="muted">{rows(stage.rowCount)}</Text>
+      </Card>
+      <Text variant="label" tone="muted">
+        {t('integrations.import.columnsTitle')}
+      </Text>
+      <Card style={styles.card}>
+        {columnRows(stage).map((c) => (
+          <View
+            key={c.key}
+            style={styles.column}
+            accessible
+            accessibilityLabel={t('integrations.import.columnLine', {
+              header: c.header,
+              target: targetLabel(c.target),
+            })}
+          >
+            <Text style={styles.header} numberOfLines={2}>
+              {c.header}
+            </Text>
+            <Text tone="muted" style={styles.target}>
+              {targetLabel(c.target)}
+            </Text>
+          </View>
         ))}
       </Card>
       <Text tone="muted">{t('integrations.import.columnsHint')}</Text>
@@ -355,4 +387,7 @@ function Result({ result }: { result: CsvImportResponse }) {
 const styles = StyleSheet.create({
   card: { gap: space[2] },
   block: { gap: space[2] },
+  column: { flexDirection: 'row', justifyContent: 'space-between', gap: space[3] },
+  header: { flex: 1 },
+  target: { flexShrink: 0, maxWidth: '50%', textAlign: 'right' },
 });
