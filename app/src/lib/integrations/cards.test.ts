@@ -110,7 +110,7 @@ describe('the Connections filters', () => {
 });
 
 describe('reconnecting a broken connection (M23-33)', () => {
-  it('is said to be on the web for the sign-in connectors that are broken or need attention, until M16 S2', () => {
+  it('is said to be on the web for the sign-in connectors that are broken or need attention, while the app cannot sign in', () => {
     for (const platform of ['meta', 'google', 'tiktok', 'linkedin', 'snapchat'] as const) {
       expect(reconnectOnWeb({ platform, status: 'broken', connectEnabled: true })).toBe(true);
       expect(reconnectOnWeb({ platform, status: 'needs_attention', connectEnabled: true })).toBe(
@@ -137,9 +137,9 @@ describe('reconnecting a broken connection (M23-33)', () => {
     );
   });
 
-  it('the connector screen shows the sentence', () => {
-    expect(readFileSync('src/app/integrations/[platform].tsx', 'utf8')).toContain(
-      'reconnectOnWeb(card)',
-    );
+  it('the connector screen shows the sentence through its sign-in part (M16 S2)', () => {
+    // Drawn in connector-screen.test.ts; here only that the screen and the offer still go by this rule.
+    expect(readFileSync('src/app/integrations/[platform].tsx', 'utf8')).toContain('signInOffer(card');
+    expect(readFileSync('src/lib/integrations/sign-in.ts', 'utf8')).toContain('reconnectOnWeb(card)');
   });
 });

@@ -25,6 +25,7 @@ const words = {
   off: t('integrations.disconnect.button'),
   web: t('integrations.hub.connectOnWeb'),
   retry: t('common.retry'),
+  onWeb: t('integrations.signIn.onWeb'),
 };
 const waiting = (platform: string) => ({
   choices: [{ id: 'a1', label: 'Account', kind: platform === 'meta' ? 'page' : 'account' }],
@@ -82,7 +83,7 @@ describe.each(['meta', 'tiktok', 'linkedin', 'snapchat'])('%s, not connected', (
 
   it('never signed in: the web is the way, and nothing can be taken apart', async () => {
     const s = await open(platform, async () => ({ choices: [] }));
-    expect(s.buttons()).toEqual([]);
+    expect(s.buttons()).toEqual([words.onWeb]);
     expect(s.text()).toContain(words.web);
   });
 
@@ -94,7 +95,7 @@ describe.each(['meta', 'tiktok', 'linkedin', 'snapchat'])('%s, not connected', (
 
   it('a sign-in the platform refuses: the web is the way, and it can be disconnected', async () => {
     const s = await open(platform, async () => Promise.reject(refusal('code_expired')));
-    expect(s.buttons()).toEqual([words.off]);
+    expect(s.buttons()).toEqual([words.onWeb, words.off]);
     expect(s.text()).toContain(words.web);
   });
 
@@ -124,7 +125,7 @@ describe.each(['meta', 'tiktok', 'linkedin', 'snapchat'])('%s, not connected', (
     gone = true;
     integrationsStore.bump();
     await settle();
-    expect(s.buttons()).toEqual([]);
+    expect(s.buttons()).toEqual([words.onWeb]);
   });
 });
 

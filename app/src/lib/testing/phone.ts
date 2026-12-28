@@ -83,6 +83,12 @@ export function fakePhone() {
     alert: vi.fn<(...a: Alerted) => void>(),
     announce: vi.fn<(text: string) => void>(),
     share: vi.fn(async () => undefined),
+    /** The system sign-in window (M16 S2). Closed by the person unless a test says otherwise. */
+    browser: vi.fn(
+      async (_url: string, _returnTo: string): Promise<{ type: string; url?: string }> => ({
+        type: 'cancel',
+      }),
+    ),
     /** Draws a route. */
     show: (Screen: unknown, props: object = {}) => {
       const tree = draw(() => ({ type: Screen, props }));
@@ -156,7 +162,11 @@ export function fakePhone() {
       Linking: { openURL: async () => undefined },
       Modal: 'Modal',
       PanResponder: { create: () => ({ panHandlers: {} }) },
-      Platform: { OS: 'ios', select: (o: Record<string, unknown>) => o.ios ?? o.default },
+      Platform: {
+        OS: 'ios',
+        Version: '18.0',
+        select: (o: Record<string, unknown>) => o.ios ?? o.default,
+      },
       Pressable: 'Pressable',
       RefreshControl: 'RefreshControl',
       ScrollView: 'ScrollView',
@@ -207,6 +217,7 @@ export function fakePhone() {
       useRouter: () => it.router,
     };
   });
+  vi.doMock('expo-web-browser', () => ({ openAuthSessionAsync: it.browser }));
   vi.doMock('expo-network', () => ({
     useNetworkState: () => ({ isConnected: !it.offline, isInternetReachable: !it.offline }),
   }));

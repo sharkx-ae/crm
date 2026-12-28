@@ -422,7 +422,7 @@
     "chooseTarget": "Where does this answer go?",
     "targetTitle": "Lead field",
     "noQuestions": "No questions seen yet. They appear after the first lead.",
-    "signInOnWeb": "Signing in again is not available in the app yet. Open YAN CRM on the web, sign in there, then come back and check again.",
+    "signInOnWeb": "Sign in again from the connector screen or in YAN CRM on the web, then come back and check again.",
     "pageLockedShort": "This Page is already saved.",
     "search": "Search forms",
     "noMatch": "No form matches your search.",
@@ -515,6 +515,15 @@
     "rateLimited": "You have imported too many files. Try again in {minutes} minutes.",
     "noProject": "Choose a client project first.",
     "progressLost": "We could not read how the import is going. It may still be running. Check the Leads tab before you import again."
+  },
+  "signIn": {
+    "connect": "Connect",
+    "reconnect": "Reconnect",
+    "browser": "Your browser opens for the sign-in, then brings you back here.",
+    "onWeb": "Connect on the web",
+    "cancelled": "Sign-in was cancelled, so nothing was connected.",
+    "notStarted": "That sign-in did not start in this app. Nothing was connected.",
+    "newKey": "You will get a new webhook key. New leads are refused until you paste it into each lead form in Google Ads."
   },
   "wrongProject": {
     "title": "This is not the client project you chose",

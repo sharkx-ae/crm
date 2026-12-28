@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { HealthPill } from '../../components/integrations/health-pill.tsx';
+import { SignIn } from '../../components/integrations/sign-in.tsx';
 import { NotFoundScreen } from '../../components/layout/not-found.tsx';
 import { ProjectTitle } from '../../components/layout/project-title.tsx';
 import { Screen } from '../../components/layout/screen.tsx';
@@ -19,13 +20,7 @@ import { useIntegrations } from '../../lib/data/integrations-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
-import {
-  noteText,
-  numberName,
-  platformOf,
-  reasonText,
-  reconnectOnWeb,
-} from '../../lib/integrations/cards.ts';
+import { noteText, numberName, platformOf, reasonText } from '../../lib/integrations/cards.ts';
 import { connectorView } from '../../lib/integrations/open-connection.ts';
 import {
   accountsIn,
@@ -35,8 +30,10 @@ import {
   offersDisconnect,
   type SetupEntry,
   setupEntry,
+  setupPlatformOf,
   type TwoPart,
 } from '../../lib/integrations/setup.ts';
+import { signInOffer } from '../../lib/integrations/sign-in.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
@@ -44,8 +41,8 @@ import { useMe, useSession } from '../../lib/session/session-context.tsx';
 import { colors, space } from '../../theme/theme.ts';
 
 // One connector (M16 S1): its health and note, the facts, and Disconnect. WhatsApp lists its numbers, each with its own
-// Disconnect and, for staff, Delete. A connection signed in on the web offers its setup steps here (M16 S3); signing in and
-// reconnecting from the phone arrive with M16 S2.
+// Disconnect and, for staff, Delete. A signed-in connection offers its setup steps here (M16 S3). Connect and Reconnect
+// sign in from the app when the api allows it and the phone can do it safely, else on the web (M16 S2, M20).
 export default function IntegrationRoute() {
   const { platform: raw, projectId: wanted } = useLocalSearchParams<{
     platform: string;
@@ -155,6 +152,14 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
     card && (!counted || known || forms.status === 'error')
       ? setupEntry(card, known?.count ?? null, accounts.data?.waiting)
       : null;
+  // Signing in (M16 S2): Connect, or Reconnect where the web offers it.
+  const oauth = card ? setupPlatformOf(card.platform) : null;
+  const offer = card
+    ? signInOffer(card, {
+        continues: entry?.kind === 'continue',
+        unknown: checking || (checkError !== null && !refused),
+      })
+    : null;
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -252,19 +257,17 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
               onPress={onComputer}
             />
           ) : null}
-          {card.status === 'not_connected' &&
-          card.connectEnabled &&
-          !entry &&
-          !checking &&
-          (!checkError || refused) &&
-          !['website', 'csv'].includes(card.platform) ? (
-            <Text tone="muted">{t('integrations.hub.connectOnWeb')}</Text>
-          ) : null}
           {checkError && !refused ? (
             <ErrorState error={checkError} onRetry={accounts.reload} />
           ) : null}
-          {reconnectOnWeb(card) ? (
-            <Text tone="muted">{t('integrations.hub.reconnectOnWeb')}</Text>
+          {offer && oauth ? (
+            <SignIn
+              projectId={projectId}
+              platform={oauth}
+              kind={offer}
+              enabled={hub.status === 'ready' && hub.data.phoneSignIn === true}
+              offline={offline}
+            />
           ) : null}
           {offersDisconnect(card, entry) || refused ? (
             <View style={styles.actions}>

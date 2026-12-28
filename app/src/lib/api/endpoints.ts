@@ -70,6 +70,7 @@ import type { ApiClient } from './client.ts';
 import { conversionEndpoints } from './conversion-endpoints.ts';
 import { projectSettingsEndpoints } from './project-settings-endpoints.ts';
 import { queryString } from './query-string.ts';
+import { signInEndpoints } from './sign-in-endpoints.ts';
 import { stagesAuditEndpoints } from './stages-audit-endpoints.ts';
 import { usersEndpoints } from './users-endpoints.ts';
 
@@ -145,8 +146,8 @@ export function createEndpoints(client: ApiClient) {
           body: { projectId, ...(numberId ? { numberId } : {}) },
         },
       ),
-    // M16 S4: the website form. Starting it gives the key and the saved site addresses; the phone refuses the sign-in
-    // connectors until M16 S2.
+    // M16 S4: the website form. Starting it gives the key and the saved site addresses. The sign-in connectors are in
+    // sign-in-endpoints.ts (M16 S2).
     startWebsiteForm: (projectId: string) =>
       client.request(startConnectResponse, `/projects/${projectId}/integrations/website/connect`, {
         body: { projectId },
@@ -384,5 +385,6 @@ export function createEndpoints(client: ApiClient) {
     ...projectSettingsEndpoints(client),
     ...conversionEndpoints(client),
     ...stagesAuditEndpoints(client),
+    ...signInEndpoints(client),
   };
 }

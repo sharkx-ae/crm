@@ -1,0 +1,98 @@
+import { isSessionOver } from '../api/error.ts';
+import { integrationsStore } from '../data/integrations-store.ts';
+import type { SetupPlatform } from './setup.ts';
+import { judgeLink, readLink, returnAddress, stateOf } from './sign-in.ts';
+
+// One sign-in from the first tap to the api's answer (M16 S2, M20 S3). The link can come back two ways, from the sign-in
+// window itself or from the phone opening the app (Android): whichever is first is used, once.
+
+/** After the window closes, how long a link may still arrive before this counts as cancelled (Android's order). */
+export const LINK_GRACE_MS = 1000;
+
+export type Outcome =
+  | { kind: 'connected' }
+  | { kind: 'cancelled' }
+  | { kind: 'failed'; reason: string | null }
+  | { kind: 'notStarted' }
+  | { kind: 'error'; error: unknown }
+  /** A second tap, or an answer after sign-out, another client project or another person: nothing happens. */
+  | { kind: 'ignored' };
+
+export async function runSignIn(o: {
+  platform: SetupPlatform;
+  projectId: string;
+  userId: string;
+  connect: () => Promise<{ oauthUrl?: string | undefined }>;
+  open: (url: string, returnTo: string) => Promise<{ type: string; url?: string }>;
+  complete: (body: {
+    state: string;
+    code?: string;
+    error?: string;
+  }) => Promise<{ connected: boolean; reason: string | null }>;
+  wait?: (ms: number) => Promise<unknown>;
+}): Promise<Outcome> {
+  const wait = o.wait ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)));
+  // Taken before the first await, so a second tap finds it.
+  const mine = integrationsStore.beginSignIn({
+    platform: o.platform,
+    userId: o.userId,
+    state: null,
+  });
+  if (!mine) return { kind: 'ignored' };
+  const gone = () => !integrationsStore.isSigningIn(mine);
+  try {
+    const { oauthUrl } = await o.connect();
+    if (gone()) return { kind: 'ignored' };
+    const state = stateOf(oauthUrl);
+    if (!state || !oauthUrl) return { kind: 'failed', reason: null };
+    mine.state = state;
+    const linked = new Promise<string | null>((done) => {
+      mine.take = done;
+    });
+    const returned = o.open(oauthUrl, returnAddress(o.platform)).then(async (r) => {
+      if (r.type === 'success' && r.url) return r.url;
+      await wait(LINK_GRACE_MS);
+      return null;
+    });
+    returned.catch(() => undefined); // the link may win the race: a later failure of the window is nothing to report
+    const url = await Promise.race([linked, returned]);
+    if (gone()) return { kind: 'ignored' };
+    if (url === null) return { kind: 'cancelled' };
+    const verdict = judgeLink(readLink(url), mine, o.userId, integrationsStore.spent());
+    if (!verdict.ok) return { kind: 'notStarted' };
+    integrationsStore.spend(state);
+    const res = await o.complete(verdict.body);
+    if (gone()) return { kind: 'ignored' };
+    if (res.connected) return { kind: 'connected' };
+    return res.reason === 'denied' ? { kind: 'cancelled' } : { kind: 'failed', reason: res.reason };
+  } catch (error) {
+    if (gone() || isSessionOver(error)) return { kind: 'ignored' };
+    return { kind: 'error', error };
+  } finally {
+    integrationsStore.endSignIn(mine);
+  }
+}
+
+/**
+ * Every link the phone opens the app with passes here (`app/+native-intent.ts`). A sign-in link is handed to the sign-in
+ * under way, or refused with words, and is never turned into a screen: its code must not enter the navigation history.
+ * Returns the address the router may go to. `initial`: the link started the app.
+ */
+export function takeReturnLink(
+  url: string,
+  initial: boolean,
+  say: (why: 'notStarted' | 'expired') => void,
+): string {
+  const link = readLink(url);
+  if (link.kind === 'other') return url;
+  const nowhere = initial ? '/' : '';
+  if (link.kind === 'lookalike') return nowhere;
+  const waiting = integrationsStore.signIn();
+  if (waiting && waiting.state === link.state && waiting.platform === link.platform) {
+    waiting.take(url);
+  } else if (link.state === null || link.state !== integrationsStore.spent()) {
+    // Started the app with nothing kept: the app was closed while the person signed in.
+    say(initial && !waiting ? 'expired' : 'notStarted');
+  }
+  return nowhere;
+}
