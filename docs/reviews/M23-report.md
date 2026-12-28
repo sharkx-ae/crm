@@ -10,9 +10,10 @@
 | S2, S3: Import leads (M18 S3, `a14d486`, `075ab9d`, `85ecc94`) and the fixes of M23-01, 02, 16, 17, 18 | Dev A (Claude Code) | Done at `723160d` on 2026-12-28, findings M23-36 to M23-44. M23-01, 02 and 18 closed; M23-16 and M23-17 still open |
 | S2, S3: Menu, Pipeline, Contacts, Client projects (Dev A) | Dev B | Not started |
 | S2: M1 to M9 and M12 (splash), rule by rule | Dev A | Not done: their screens were checked for S3 only |
-| S4 | see the spec | Not started |
+| S4, tests of Dev B, packages, permissions, secrets | Dev A (Claude Code) | Done at `1d5f5a7` on 2026-12-28, findings M23-45 to M23-48 |
+| S4, tests of Dev A | Dev B | Not started |
 
-**Weights:** M23-16 and M23-17 are **Critical**, confirmed by Vansh on 2026-12-28. Those of M23-18 to M23-44 are proposed, not yet confirmed.
+**Weights:** M23-16 and M23-17 are **Critical**, confirmed by Vansh on 2026-12-28. M23-36 is **High**, confirmed the same day. The others from M23-18 to M23-48 are proposed, not yet confirmed. **M17 waits for** M23-11, M23-16, M23-17 and M23-36.
 
 **How it was tested:** in a browser build of the app with invented answers from a made-up api, not on a phone and not with the real api. "Read" means found by reading the code, not run.
 
@@ -57,7 +58,7 @@ Weights are the reviewer's proposal. Vansh confirmed the High ones and their own
 | M23-33 | Low | `app/src/app/integrations/[platform].tsx:179` | A broken Meta or Google connection offers only Disconnect. That reconnecting is done on the web is said only for one that was never connected | Seen | Say it for a broken one too, until M16 S2 is there | Open, Dev B |
 | M23-34 | Low | `message-bubble.tsx:76`, `project-chip.tsx:22`, `health-pill.tsx:29`, `chat-title.tsx:47` | Text runs out of its box. At normal size, 390 wide: "Sent from the WhatsApp Business app" leaves the chat bubble. At 200%: a long project name leaves the screen, the health pill leaves its card, and the chat's title covers the row under it | Seen in the browser build | Let them wrap or shrink; a font limit for the header | Open, Dev B |
 | M23-35 | Low | `app/src/app/website-form.tsx:58` | The form is loaded with the "start connecting" call, so each look at it, and each save, writes an "integration.connect_started" line in the audit log | Read | After the first time, do not start again to refresh | Open, Dev B |
-| M23-36 | **High** (proposed) | `app/src/lib/session/project-context.tsx:135`, `app/src/app/connections.tsx:74` | **Comes with the fix of M23-17.** The new "ask for the list again" is not stopped by a sign-out or by a later tap. (a) Staff member A taps a new client project on a slow network and signs out. B, a client user, signs in. A's list then arrives: B's app takes over A's list of client projects and jumps by itself to a connector screen with the name of A's new client. (b) Without a sign-out: tap a new project, then another row. Seconds later the app changes project and screen by itself, and Back shows "No client projects yet" | Yes, both, in the whole app. The api still refuses B the data of that project: only names can be seen | Drop the answer when the session or the last tap has changed, as the 404 check beside it does. A test for each | Open, Dev B |
+| M23-36 | **High** | `app/src/lib/session/project-context.tsx:135`, `app/src/app/connections.tsx:74` | **Comes with the fix of M23-17.** The new "ask for the list again" is not stopped by a sign-out or by a later tap. (a) Staff member A taps a new client project on a slow network and signs out. B, a client user, signs in. A's list then arrives: B's app takes over A's list of client projects and jumps by itself to a connector screen with the name of A's new client. (b) Without a sign-out: tap a new project, then another row. Seconds later the app changes project and screen by itself, and Back shows "No client projects yet" | Yes, both, in the whole app. The api still refuses B the data of that project: only names can be seen | Drop the answer when the session or the last tap has changed, as the 404 check beside it does. A test for each | Open, Dev B |
 | M23-37 | Medium | `app/src/lib/import/file.ts:34`, `app/src/lib/session/project-context.tsx` (`removeExports`) | Import: when the app is closed or killed during the upload, the picked lead file stays in the phone's cache with up to 10,000 names and numbers. The clean-up at the next start and at sign-out empties the export folder only. A copy that breaks off half way (phone full) stays too. On an iPhone the system makes a copy of its own, which the app never removes | Read, in the app and in the picker's own code. The iPhone copy needs a phone | Empty the picker's folder at the same two moments as the exports. This also cures M23-14 | Open, Dev B |
 | M23-38 | Medium | `app/src/app/import-leads.tsx:153` | Import: tap Start with no network. The screen says "Importing 248 rows... You can leave this screen and it keeps going", although Start may never have reached the server. Whoever leaves then has no leads and does not know it | Yes: Start never arrived and the text was shown | Say "We do not know yet if the import started. Stay on this screen" until the first answer | Open, Dev B |
 | M23-39 | Medium, before push is switched on | `app/src/app/import-leads.tsx:49` | Import: when the client project changes while the screen is open (a tapped notification, or access taken away), the old file stays on screen. Start then always fails with "Try again". After an import, the result of the old project stands in the new one, and "See the leads" opens the new project's leads | Yes, with an imitated tap. **No lead goes to the wrong project:** the api answers 404 | A `key` with the project's id, as Reports has now | Open, Dev B |
@@ -66,6 +67,10 @@ Weights are the reviewer's proposal. Vansh confirmed the High ones and their own
 | M23-42 | Low | `app/src/app/connections.tsx:77` | "We could not open this client project" appears in the success message, with a check. The same fault as M23-06 | Yes, seen on screen | Use a notice | Open, Dev B |
 | M23-43 | Low | `app/src/app/import-leads.tsx`, `app/src/lib/import/file.ts:6` | Import, small differences: the limits (5 MB, 10,000 leads) are told only after a refusal; result and skipped rows are plain lines, not the tiles and list of the mockup; OpenDocument files (`.ods`), which the web takes, are not offered; a problem or a failed import is not read out by a screen reader | Seen; the last two are read | As in the mockup | Open, Dev B |
 | M23-44 | Medium, before push is switched on | `app/src/components/push/push-bridge.tsx:18`, `:42` | **Comes with the fix of M23-17.** A tapped notification that starts the app opens Overview, not its lead, task, chat list or connectors. The list of client projects is not there yet at that moment, so the new check says no, and the tap is then used up. A ticket still opens, and so does a tap while the app is open | Yes, with an imitated notification: lead and new message open Overview. With the bridge of before the fix the same taps open the lead and the Inbox | Wait until the list has loaded, then open. A test for a tap that comes before the list | Open, Dev B |
+| M23-45 | Medium | `app/src/components/inbox/composer.tsx:118`, `:161` | Chat: a reply is sent but its answer is lost, so an error shows and the text stays. The person corrects the text and taps Send. The box empties as after a good send, but **the api keeps the first text and drops the correction**, because both carry the same id. The customer gets the wrong text. The same happens when a file is removed after a failed send and a text is sent instead (read) | Yes, in the whole app with the api's own rule imitated; the rule itself is in `whatsapp/send.ts:121` | A new id when the text or the file changed after a failed send, as `lib/support/sender.ts` does for tickets. The web gives a new id when a file is removed, but **not when the text is edited** (read): for its owner | Open, Dev B |
+| M23-46 | Medium | see "S4: tests and build" | Important rules can break without any test failing: 14 of the 22 breaks tried. All 14 are in screens, in the session and project code, or in the list of api calls. The same gap hides M23-17 | Yes, each with the whole test suite | Move the decision out of the screen into a small function with a test, as was done for tickets and import, and test the calls in `endpoints.ts`. No new package needed. First: sign-out, project change, screen guard, mark, disconnect one number | Open, Dev B; the screen guard is Dev A's |
+| M23-47 | Medium, before the store release | `app/app.json` | The built app asks for more than it uses. Android: microphone, camera, and drawing over other apps. iPhone: texts for camera, microphone and Face ID, in Expo's own English words. The app only opens the photo library. The stores ask for a reason for each | Yes, from the merged settings and the packages' own files. Not from a finished build | `cameraPermission: false` and `microphonePermission: false` for the image picker, `faceIDPermission: false` for the secure store, `android.blockedPermissions` for the rest. Check that sending a video still works | Open, Dev B |
+| M23-48 | Low | `app/pnpm-lock.yaml` (`react-native-svg` > `css-select` > `domutils`) | `pnpm audit --prod` shows 2 High and 9 Medium. The spec asks for no High. Both High are in code that reads long web pages; the app draws only its own icons and never uses the part of the package that calls it | Yes for the audit; the use was read | Update when `react-native-svg` does. No harm until then | Open, Dev B |
 
 **Signing out while offline** ends the session on the phone only. Accepted by Vansh on 2026-12-27 and written down in the [security review](../security/mobile-review.md).
 
@@ -147,6 +152,55 @@ Every screen was opened in the browser build with data, empty, with an error, wi
 | Does it read the file on both phones? | By reading Expo's own code: yes. Needs a phone |
 
 Run in the browser build with an imitated file picker, at 390 and 360 wide and at 200% text: nothing is cut off.
+
+## S4: tests and build
+
+At `1d5f5a7`, 2026-12-28. Dev B's part. Every break was made in a copy outside the project; the project itself was not changed.
+
+**The important rules, broken on purpose.** Each break ran against the whole app suite (428 tests).
+
+| Rule | What was broken | Does a test fail? |
+|---|---|---|
+| Sign-out | the token stays in memory | **No** |
+| | the token stays on the phone | **No** |
+| | the lists in memory are not emptied | **No** |
+| | an ended session does not sign out | Yes |
+| Change of project | the lists in memory are not emptied | **No** |
+| | a project that is not in the list is chosen | Yes |
+| Permissions | a client user sees every Menu row | Yes |
+| | the guard of the screens lets everyone in | **No** |
+| Marking | every mark is sent as MQL | **No** |
+| | "Not qualified" goes without a reason | **No** (the api refuses it) |
+| Replying | allowed after 24 hours | Yes |
+| | a repeated send gets a new id, so the customer gets it twice | **No** |
+| Deleting a number | possible before the counts are shown | **No** |
+| | a client user gets the sheet | **No** (the api refuses it) |
+| Disconnecting | one number disconnects all of WhatsApp | **No** |
+| | the wrong id is sent as the project | **No** |
+| Export | a name that is a formula goes into the file | Yes |
+| | the file stays after a failure | **No** |
+| Import | the picked file is not deleted | Yes |
+| | Start runs twice on a double tap | **No** |
+| Notifications | a bad id opens a screen | Yes |
+| Tickets | a repeated send gets a new id | Yes |
+
+Moving a lead is Dev A's: Dev B breaks that one.
+
+**Are the tests themselves strong?** Yes, where they exist. 241 small automatic breaks in 59 tested files of Dev B: 203 noticed, 38 not. The 38 are mostly edges without harm (exactly 60 seconds, exactly 5 MB, a rounding). One is worth a test: the connector filter of Connections (`lib/integrations/cards.ts:138`). About 20 test files were also read: none only repeats the code or checks a copy of it.
+
+**Logic no test touches:** `use-cursor-list` (M23-05), `use-resource` and `use-kept-resource` (M23-21), `use-paged-list`, `push/device`, `secure-token-store`, `inbox/pick`.
+
+| Check | Result |
+|---|---|
+| Skipped tests | None |
+| Flows for Maestro (10) | Written, never run |
+| A test that depends on the speed of the computer | `contracts-hermes.test.ts` failed once on a very busy computer, and passes in one second otherwise. Not a finding |
+| Every package is used and in the lockfile | Yes. `expo-linking`, `expo-system-ui` and `react-native-screens` are not named in the code: the router and the dark setting need them |
+| Every package is approved | **Question:** the spec of M18 still asks for `expo-file-system`, `expo-sharing` and the picker for lead files, and no answer is written there |
+| `pnpm audit --prod` has no High | No: M23-48 |
+| Only permissions the app uses | No: M23-47. The iPhone build allows secure connections only |
+| Secrets in git, also in older commits | None found. The hits were picture data and the patterns of our own scan. `google-services.json` is there on purpose: **Vansh confirms in the Google console that its key is limited to `ae.sharkx.yancrm`** |
+| `git diff` empty after S4 | Yes, apart from this report |
 
 ## Who empties what
 
