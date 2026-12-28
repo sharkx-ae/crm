@@ -4,6 +4,8 @@ Owner: M (mobile), with Alex for the web callback and the state · Branch: `app-
 
 **Requested by Vansh on 2026-12-27.** Status: draft, not built. **Alex must agree before S2 is built.**
 
+**Decided by Vansh on 2026-12-28:** S1 to S4 may be built before the phone test of S0, but switched off (one optional api setting, off by default; the app then shows "Connect on the web"). The setting is switched on only after S0 has passed on real phones. `expo-web-browser` is approved for this and nothing else. Alex must still agree before the build starts.
+
 ## Goal
 
 After someone signs in to Meta, Google, TikTok, LinkedIn or Snapchat from the app, the one-time code goes back to **our** app and to no other app on the phone.
@@ -143,7 +145,7 @@ If S0 fails on one system, that system keeps "Connect on the web" and the other 
 | Who | What |
 |---|---|
 | Alex | Yes or no to this design, and to the risk that is left |
-| Vansh | Approve `expo-web-browser` (M16) |
+| Vansh | ~~Approve `expo-web-browser` (M16)~~ Approved 2026-12-28, for M16 S2 only |
 | Vansh | The Apple Team ID (Apple Developer, Membership) and the Play App Signing fingerprint, once both accounts exist |
 
 ## Out of scope

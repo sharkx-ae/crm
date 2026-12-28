@@ -4,7 +4,7 @@ Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-
 
 **Requested on 2026-12-27.** Status: S1 built on `app-changes` on 2026-12-27, without Delete; not run on a device. S2 and S3 follow.
 
-**Decided by Vansh on 2026-12-27: deleting a client project or a manager stays on the web.** The app has no Delete for either and the api has no phone route for it. The parts below that describe it are kept for a later version only.
+**Decided by Vansh on 2026-12-27: deleting a client project or a manager stays on the web.** The app has no Delete for either and the api has no phone route for it. The parts below that describe it are kept for a later version only. Confirmed again on 2026-12-28.
 
 ## Goal
 

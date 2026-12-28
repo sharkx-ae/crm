@@ -10,6 +10,10 @@ A person sees whether each lead source works, fixes a broken one from the phone,
 
 **Who:** everyone for their own client project (`integration.manage`); a client user reads "Connectors". The Connections list of all client projects is staff only (`agency.read`).
 
+**Decided by Vansh on 2026-12-28:**
+- S2 may be built before the phone test of M20 S0, but **switched off**: one optional api setting, off by default. While it is off, the api refuses to start a sign-in from a phone and the app shows "Connect on the web". It is switched on only after S0 has passed on real phones. S2 still waits for Alex's agreement.
+- `expo-web-browser` is approved, for S2 only. No other new package.
+
 ## What a phone can do
 
 | Connector | See status | Connect | Disconnect |
@@ -148,7 +152,7 @@ Connecting uses Meta's own pop-up on our web page. It shows a QR code that the W
 
 ## Questions for Vansh
 
-1. **May we add `expo-web-browser`?** Recommended: yes. Without it S2 and S3 cannot be built, and connecting stays on the web.
+1. **May we add `expo-web-browser`?** Answered 2026-12-28: yes, for S2 only. Recommended: yes. Without it S2 and S3 cannot be built, and connecting stays on the web.
 2. **Should client users connect and disconnect from the phone?** Recommended: yes, as on the web. The confirm sheet protects against a wrong tap.
 
 ## Out of scope

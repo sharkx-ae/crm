@@ -6,6 +6,9 @@ Written 2026-12-14. Requested and executed in one go by the owner.
 One pass over four of the remaining mobile specs, in this order: **M5** (the screens people open every day) → **M7** (what can be hardened and prepared in code) → **M4** (push) → **M8** (release documents). **M6 (Arabic, French, right to left) is deliberately not built**: the owner removed it from this pass, and the app stays English only. Each spec lists what is built and verified here and what is **outside the code** (accounts, real devices, store review, native reviewers, push credentials); the plan percentages are set from that and never from the intention.
 
 ## Decisions and approvals
+
+**Decided by Vansh on 2026-12-28:** the push findings M22-06, 07, 08, 11, 12 and M23-09, 44 are fixed now; push stays switched off. One migration is allowed for them, only if a fix needs it, and additions only: no drop, rename or changed column.
+
 | # | Question | Decision |
 |---|---|---|
 | D1 | Branch | Everything on `app-changes`. The branch does not touch `master`; merging it needs the rebase or the revert-of-the-revert described in the last hand-over |

@@ -36,6 +36,8 @@ The phone routes and push are not live: they are not on `master` or `main`. **M2
 
 **When (Vansh, 2026-12-28):** M22-09 and M22-10 are fixed before the merge to `master`, because the job runs even while push is off. The other push findings (M22-06, 07, 08, 11, 12, and M23-09) are fixed before push is switched on. The High ones, M22-01 and M22-13, come before the merge in any case.
 
+**Decided by Vansh, 2026-12-28:** M22-02 and M22-14 stay with Alex. M22-01 is fixed on this branch without any change to how a web route answers.
+
 ## Questions for Alex
 
 1. **Which address does the api see behind Railway?** The 600 a minute, and the 25 failed sign-ins per 15 minutes, count per address. If the api sees an address of Railway's own network, all phones share one limit. Check it on staging with two phones on different networks before the release.

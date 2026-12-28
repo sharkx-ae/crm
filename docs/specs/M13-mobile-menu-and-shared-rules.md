@@ -117,7 +117,7 @@ Top to bottom:
 
 | Package | For | Without it |
 |---|---|---|
-| `expo-web-browser` | M16 S2: platform sign-in | Connecting stays on the web |
+| `expo-web-browser` | M16 S2: platform sign-in. **Approved by Vansh 2026-12-28, for this only** | Connecting stays on the web |
 | `expo-document-picker` | M18 S3: choosing a lead file | Import stays on the web |
 | `expo-file-system`, `expo-sharing` | M18 S2: sharing an export | Export stays on the web |
 

@@ -4,6 +4,8 @@ Owner: M (mobile), with Alex for the api and the release · Branch: `app-changes
 
 **Requested by Vansh on 2026-12-27.** Status: ready, not started. **Start it when Vansh says the local app development is done.** Until then the demo sign-in stays: development needs it.
 
+**Decided by Vansh on 2026-12-28:** M21 waits until after his own review in the app.
+
 ## Goal
 
 The app that goes to the stores has no demo sign-in, no demo screens and no demo addresses. It talks to `https://api.tech.sharkx.ae`, shows real data, works with every connector the web has, and its release does not break the live web.

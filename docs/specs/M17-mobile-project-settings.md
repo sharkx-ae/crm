@@ -4,6 +4,8 @@ Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-
 
 **Requested on 2026-12-27.** Status: draft, not built.
 
+**Decided by Vansh on 2026-12-28:** deleting a client project or a manager stays on the web. Removing or deleting a **client user** (S1) is part of the app.
+
 ## Goal
 
 Staff change how a client project works from the phone: who can sign in, what MQL and SQL mean, what is sent to Meta and Google, opening hours and pipeline stages.
