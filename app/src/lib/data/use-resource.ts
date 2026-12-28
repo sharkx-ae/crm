@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useToast } from '../../components/ui/toast.tsx';
 import { isStale } from '../api/error.ts';
+import { t } from '../i18n/index.ts';
+import { type LoadStatus, onLoadFailure } from './refresh-failure.ts';
 
 type State<T> =
   | { status: 'loading'; data?: undefined; error?: undefined }
@@ -14,16 +17,29 @@ export function useResource<T>(key: string, load: () => Promise<T>) {
   const keyRef = useRef(key);
   keyRef.current = key;
 
-  const run = useCallback(async () => {
-    const k = keyRef.current;
-    try {
-      const data = await loadRef.current();
-      if (k === keyRef.current) setState({ status: 'ready', data });
-    } catch (error) {
-      if (isStale(error)) return;
-      if (k === keyRef.current) setState({ status: 'error', error });
-    }
-  }, []);
+  const toast = useToast();
+  const statusRef = useRef<LoadStatus>('loading');
+  statusRef.current = state.status;
+
+  // `refreshing`: a pull to refresh or the quiet refresh after a save. If that fails, what is shown stays (M23-21).
+  const run = useCallback(
+    async (refreshing = false) => {
+      const k = keyRef.current;
+      try {
+        const data = await loadRef.current();
+        if (k === keyRef.current) setState({ status: 'ready', data });
+      } catch (error) {
+        if (isStale(error) || k !== keyRef.current) return;
+        if (onLoadFailure(statusRef.current, refreshing) === 'keep') {
+          toast(t('states.error.refreshFailed'), 'error');
+        } else {
+          setState({ status: 'error', error });
+        }
+      }
+    },
+    [toast],
+  );
+  const refresh = useCallback(() => run(true), [run]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` is the reload trigger on purpose
   useEffect(() => {
@@ -38,7 +54,7 @@ export function useResource<T>(key: string, load: () => Promise<T>) {
   return {
     ...state,
     reload,
-    refresh: run,
+    refresh,
     setData: (data: T) => setState({ status: 'ready', data }),
   };
 }

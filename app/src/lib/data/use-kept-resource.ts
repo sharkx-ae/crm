@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useToast } from '../../components/ui/toast.tsx';
 import { isStale } from '../api/error.ts';
+import { t } from '../i18n/index.ts';
 import { latestGate } from './latest-gate.ts';
+import { type LoadStatus, onLoadFailure } from './refresh-failure.ts';
 
 type State<T> =
   | { status: 'loading' }
@@ -19,16 +22,30 @@ export function useKeptResource<T>(key: string, load: () => Promise<T>) {
   loadRef.current = load;
   const gate = useRef(latestGate()).current;
 
-  const run = useCallback(async () => {
-    const mine = gate.next();
-    try {
-      const data = await loadRef.current();
-      if (gate.isLatest(mine)) setState({ status: 'ready', data, pending: false });
-    } catch (error) {
-      if (isStale(error)) return;
-      if (gate.isLatest(mine)) setState({ status: 'error', error });
-    }
-  }, [gate]);
+  const toast = useToast();
+  const statusRef = useRef<LoadStatus>('loading');
+  statusRef.current = state.status;
+
+  // `refreshing`: a pull to refresh. If that fails, what is shown stays and the person is told (M23-21).
+  const run = useCallback(
+    async (refreshing = false) => {
+      const mine = gate.next();
+      try {
+        const data = await loadRef.current();
+        if (gate.isLatest(mine)) setState({ status: 'ready', data, pending: false });
+      } catch (error) {
+        if (isStale(error) || !gate.isLatest(mine)) return;
+        if (onLoadFailure(statusRef.current, refreshing) === 'keep') {
+          setState((cur) => (cur.status === 'ready' ? { ...cur, pending: false } : cur));
+          toast(t('states.error.refreshFailed'), 'error');
+        } else {
+          setState({ status: 'error', error });
+        }
+      }
+    },
+    [gate, toast],
+  );
+  const refresh = useCallback(() => run(true), [run]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` is the reload trigger on purpose
   useEffect(() => {
@@ -44,5 +61,5 @@ export function useKeptResource<T>(key: string, load: () => Promise<T>) {
     setState({ status: 'loading' });
     void run();
   }, [run]);
-  return { state, reload, refresh: run };
+  return { state, reload, refresh };
 }

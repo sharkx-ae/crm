@@ -10,7 +10,8 @@
     "forbidden": "You do not have access to this. Ask your SHARKX contact if you need it.",
     "notFound": "We could not find this. It may have been removed.",
     "rateLimited": "Too many attempts. Wait {seconds} seconds and try again.",
-    "generic": "We could not load this. Try again, and tell SHARKX if it keeps happening."
+    "generic": "We could not load this. Try again, and tell SHARKX if it keeps happening.",
+    "refreshFailed": "We could not refresh this. What you see is from before."
   },
   "offline": {
     "banner": "You are offline. You can read what is on screen; actions are paused until you reconnect.",
