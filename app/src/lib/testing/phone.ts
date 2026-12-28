@@ -52,6 +52,8 @@ export function fakePhone() {
     api: {} as Record<string, unknown>,
     params: {} as Record<string, string>,
     offline: false,
+    /** How large the person has set the phone's text. */
+    fontScale: 1,
     project: {
       status: 'ready',
       options: [option(PROJECT, 'Palm Fitness'), option(OTHER_PROJECT, 'Marina Dental')],
@@ -148,7 +150,12 @@ export function fakePhone() {
       Text: 'RNText',
       TextInput: 'TextInput',
       View: 'View',
-      useWindowDimensions: () => ({ width: 390, height: 844, scale: 1, fontScale: 1 }),
+      useWindowDimensions: () => ({
+        width: 390,
+        height: 844,
+        scale: 1,
+        fontScale: it.fontScale,
+      }),
     };
   });
   vi.doMock('react-native-svg', () => ({

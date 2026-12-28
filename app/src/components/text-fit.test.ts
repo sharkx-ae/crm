@@ -11,6 +11,7 @@ describe('text that must stay in its box (M23-34)', () => {
     const s = read('inbox/message-bubble.tsx');
     expect(s).toMatch(/time: \{[^}]*flexShrink: 1/);
     expect(s).toMatch(/timeText: \{[^}]*flexShrink: 1/);
+    expect(s).toMatch(/ time: \{[^}]*maxWidth: '100%'/);
   });
 
   it('a chip, and so the client project chip, is never wider than its row', () => {

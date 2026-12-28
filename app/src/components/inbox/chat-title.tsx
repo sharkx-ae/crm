@@ -1,9 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { t } from '../../lib/i18n/index.ts';
 import { Text } from '../ui/text.tsx';
 
 // The chat header's title block (M10 S3): the name, the phone number under it (left out when the name already is the
-// phone number), and "To {number}" for the WhatsApp number the chat is on. The system Back button stays.
+// phone number), and "To {number}" for the WhatsApp number the chat is on. The system Back button stays. The system header
+// does not grow with its title (44 pt on an iPhone), so the lines are tight, and with larger text the phone number and the
+// WhatsApp number share one line (M23-34).
 export function ChatTitle({
   name,
   phone,
@@ -14,34 +16,47 @@ export function ChatTitle({
   phone: string | null;
   toNumber: string | null;
 }) {
+  const large = useWindowDimensions().fontScale > 1;
+  const to = toNumber ? t('inbox.thread.to', { number: toNumber }) : null;
+  const under = large ? [phone, to].filter(Boolean).join(' · ') : phone;
   return (
     <View
       accessible
       accessibilityRole="header"
-      accessibilityLabel={[
-        name,
-        phone,
-        toNumber ? t('inbox.thread.to', { number: toNumber }) : null,
-      ]
-        .filter(Boolean)
-        .join('. ')}
+      accessibilityLabel={[name, phone, to].filter(Boolean).join('. ')}
       style={styles.box}
     >
-      <Text variant="bodyStrong" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+      <Text variant="bodyStrong" numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.name}>
         {name}
       </Text>
-      {phone ? (
-        <Text variant="label" tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.3}>
-          {phone}
+      {under ? (
+        <Text
+          variant="label"
+          tone="muted"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={styles.line}
+        >
+          {under}
         </Text>
       ) : null}
-      {toNumber ? (
-        <Text variant="label" tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.3}>
-          {t('inbox.thread.to', { number: toNumber })}
+      {to && !large ? (
+        <Text
+          variant="label"
+          tone="muted"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={styles.line}
+        >
+          {to}
         </Text>
       ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ box: { maxWidth: 220 } });
+const styles = StyleSheet.create({
+  box: { maxWidth: 220 },
+  name: { lineHeight: 18 },
+  line: { lineHeight: 13 },
+});
