@@ -23,6 +23,7 @@ import { deviceTokens, pushPrefs } from './schema.ts';
 // (M22-10), so the first run after a release cannot hit the database's statement time limit; what is left is closed by
 // the next runs. Rows stay open while push is off, and are closed (never sent) the first minute a phone exists.
 export const PUSH_WINDOW_MS = 10 * 60 * 1000;
+/** The most open rows one run takes from one client project, and from all of them together. */
 const PER_PROJECT = 200;
 const MAX_ROWS = 1000;
 /** Old rows closed in one statement, and the most statements per client project in one run. */
@@ -99,13 +100,22 @@ async function closeOld(tx: Tx, since: Date, now: Date, batch: number): Promise<
 }
 
 export async function dispatchPush(
-  opts: { now?: Date; send?: Sender; closeBatch?: number; maxBatches?: number } = {},
+  opts: {
+    now?: Date;
+    send?: Sender;
+    closeBatch?: number;
+    maxBatches?: number;
+    perProject?: number;
+    maxRows?: number;
+  } = {},
 ): Promise<DispatchResult> {
   const now = opts.now ?? new Date();
   const send: Sender = opts.send ?? ((m) => sendExpoPush(m));
   const since = new Date(now.getTime() - PUSH_WINDOW_MS);
   const closeBatch = opts.closeBatch ?? CLOSE_BATCH;
   const maxBatches = opts.maxBatches ?? CLOSE_MAX_BATCHES;
+  const perProject = opts.perProject ?? PER_PROJECT;
+  const maxRows = opts.maxRows ?? MAX_ROWS;
 
   // Nobody to push to (push is off, or nobody has signed in on a phone): nothing to read, send or close per project.
   const anyPhone = await withSystem(null, (tx) =>
@@ -113,27 +123,42 @@ export async function dispatchPush(
   );
   if (anyPhone.length === 0) return { handled: 0, sent: 0, skipped: 0, removedTokens: 0 };
 
-  const projectIds = (
-    await withSystem(null, (tx) => tx.select({ id: projects.id }).from(projects))
+  const all = (
+    await withSystem(null, (tx) =>
+      tx.select({ id: projects.id }).from(projects).orderBy(projects.id),
+    )
   ).map((p) => p.id);
+  // A run is bounded, and no client project may use it up: each first gets an equal share, what is left goes to those
+  // that have more. Every minute starts at the next project, for when there are more projects than rows in a run.
+  const start = all.length > 0 ? Math.floor(now.getTime() / 60_000) % all.length : 0;
+  const projectIds = [...all.slice(start), ...all.slice(0, start)];
+  const share = Math.min(perProject, Math.max(1, Math.floor(maxRows / (all.length || 1))));
 
   // 1. claim the open rows, per client project. 2. read what their recipients want and where they can be reached.
   // Nothing has been sent yet, so a failure in either gives the claimed rows back.
   const rows: Row[] = [];
   const { devices, prefs } = await (async () => {
+    const more: string[] = [];
     for (const projectId of projectIds) {
-      if (rows.length >= MAX_ROWS) break;
+      // Also when the run is full: the old rows of every project are still closed.
+      const limit = Math.min(share, maxRows - rows.length);
       const round = await withSystem(projectId, async (tx) => {
-        const taken = await claim(tx, since, now, PER_PROJECT);
+        const taken = limit > 0 ? await claim(tx, since, now, limit) : [];
         // Rows that fell out of the window are closed unsent, so the "unpushed" index stays small (first batch here).
         return { taken, closed: await closeOld(tx, since, now, closeBatch) };
       });
       rows.push(...round.taken);
+      if (round.taken.length === share) more.push(projectId);
       // A full batch means there may be more: a few more batches now, the rest on the next runs.
       let closed = round.closed;
       for (let i = 1; i < maxBatches && closed >= closeBatch; i++) {
         closed = await withSystem(projectId, (tx) => closeOld(tx, since, now, closeBatch));
       }
+    }
+    for (const projectId of more) {
+      const limit = Math.min(perProject - share, maxRows - rows.length);
+      if (limit <= 0) break;
+      rows.push(...(await withSystem(projectId, (tx) => claim(tx, since, now, limit))));
     }
 
     // Devices and preferences belong to a person, not to a client project.

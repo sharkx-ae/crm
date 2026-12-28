@@ -107,3 +107,48 @@ describe('two runs at once (M22-06)', () => {
     expect(await open()).toBe(0);
   });
 });
+
+describe('one run is bounded and fair between client projects', () => {
+  const projectCount = async () =>
+    Number((await db.query<{ n: string }>('select count(*)::text n from projects')).rows[0]?.n);
+  const rowsIn = async (projectId: string, n: number) => {
+    for (let i = 0; i < n; i++)
+      await notify({ projectId, userIds: [w.manager], kind: 'new_lead', refId: randomUUID() });
+  };
+  const run = async (opts: { now?: Date; perProject: number; maxRows: number }) => {
+    const sent: PushMessage[] = [];
+    await dispatchPush({ ...opts, send: async (m) => (sent.push(...m), ok(m.length)) });
+    return sent.map((m) => m.data.projectId);
+  };
+
+  it('a busy project does not take the run from a quiet one, and the rest of the run is used', async () => {
+    const now = new Date();
+    const ids = (await db.query<{ id: string }>('select id from projects order by id')).rows.map(
+      (r) => r.id,
+    );
+    const n = await projectCount();
+    // The busy one is the one this minute's run comes to first: that is the unfair case.
+    const start = Math.floor(now.getTime() / 60_000) % n;
+    const order = [...ids.slice(start), ...ids.slice(0, start)];
+    const [busy, quiet] = [w.a.projectId, w.b.projectId].sort(
+      (x, y) => order.indexOf(x) - order.indexOf(y),
+    ) as [string, string];
+    await rowsIn(busy, 4 * n);
+    await rowsIn(quiet, 1);
+    const got = await run({ now, perProject: 3 * n, maxRows: 2 * n });
+    expect(got.filter((p) => p === quiet)).toHaveLength(1);
+    expect(got).toHaveLength(2 * n); // never more than a run may take
+  });
+
+  it('the old rows of every project are closed also when the run is full', async () => {
+    await rowsIn(w.a.projectId, 1);
+    await rowsIn(w.b.projectId, 1);
+    await db.query(
+      "update notifications set created_at = now() - interval '2 hours' where pushed_at is null",
+    );
+    await rowsIn(w.a.projectId, 1);
+    await rowsIn(w.b.projectId, 1);
+    expect(await run({ perProject: 5, maxRows: 1 })).toHaveLength(1);
+    expect(await open()).toBe(1); // only the new row that did not fit
+  });
+});
