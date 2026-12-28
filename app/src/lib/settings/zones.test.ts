@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { updateProjectSettingsRequest } from '../../contracts/projects.ts';
-import { findZones, ZONE_LIMIT, zoneAccepted } from './zone-search.ts';
+import { findZones, ZONE_LIMIT } from './zone-search.ts';
 import { IANA_ZONES } from './zones.ts';
 
 describe('the time zones offered (M17 S4)', () => {
@@ -12,12 +12,20 @@ describe('the time zones offered (M17 S4)', () => {
     }
   });
 
-  it('pass the check the phone runs, which has no list of its own', () => {
+  it('pass the check the phone runs, which has no list of its own', async () => {
     // as in Hermes: the contract is loaded again without Intl.supportedValuesOf
-    const shape = /^(UTC|[A-Z][A-Za-z_]*(\/[A-Za-z0-9_+-]+)+)$/;
-    for (const zone of IANA_ZONES) expect(shape.test(zone), zone).toBe(true);
-    expect(zoneAccepted('+04:00')).toBe(false);
-    expect(zoneAccepted('asia/dubai')).toBe(false);
+    const list = Intl.supportedValuesOf;
+    vi.resetModules();
+    try {
+      Object.defineProperty(Intl, 'supportedValuesOf', { value: undefined, configurable: true });
+      const { zoneAccepted: onPhone } = await import('./zone-search.ts');
+      expect(onPhone('UTC')).toBe(true); // proof that it is the phone's branch: the server's list has no UTC
+      for (const zone of IANA_ZONES) expect(onPhone(zone), zone).toBe(true);
+      expect(onPhone('+04:00')).toBe(false);
+      expect(onPhone('asia/dubai')).toBe(false);
+    } finally {
+      Object.defineProperty(Intl, 'supportedValuesOf', { value: list, configurable: true });
+    }
   });
 
   it('start with the current one and the clients own, and search by words', () => {
