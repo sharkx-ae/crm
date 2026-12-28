@@ -1,5 +1,5 @@
 import type { CsvImportResponse, CsvMapping, CsvStageResponse } from '../../contracts/csv.ts';
-import { ApiError } from '../api/error.ts';
+import { ApiError, isStale } from '../api/error.ts';
 import { FileTooLarge, FileUnreadable, MAX_FILE_BYTES } from './problems.ts';
 
 // The steps of an import (M18 S3), apart from the screen so they can be tested: send the file, start it once, read it
@@ -59,19 +59,34 @@ export async function startOnce(
   try {
     return await deps.start(ids.projectId, ids.uploadId, mapping);
   } catch (e) {
-    if (!noAnswer(e)) throw e;
+    // An answer that refused Start (not a rate limit, not a lost call) can still be an echo of a first Start that did
+    // arrive: the import's own state decides, never the refusal's words (M23-41).
+    if (!noAnswer(e)) {
+      if (!(e instanceof ApiError) || e.kind !== 'api' || e.code === 'RATE_LIMITED') throw e;
+      try {
+        const state = await deps.read(ids.projectId, ids.uploadId);
+        if (state.status !== 'staged') return state;
+      } catch {
+        // Cannot tell: the refusal is what the person reads.
+      }
+      throw e;
+    }
     deps.onLostAnswer?.();
     let state: CsvImportResponse;
     try {
       state = await deps.read(ids.projectId, ids.uploadId);
     } catch (again) {
-      if (noAnswer(again)) return 'unknown'; // still offline: the screen keeps asking and never offers Start meanwhile
-      throw again;
+      // Offline, or any other answer: we do not know whether Start arrived, so never say it failed and never offer Start.
+      if (isStale(again)) throw again;
+      return 'unknown'; // the screen keeps asking, and offers Start only if the import is seen still waiting
     }
     if (state.status === 'staged') throw e; // it did not begin: the person may tap Start again
     return state;
   }
 }
+
+/** Has the server begun or ended the import? Until then the person must stay on the screen (M23-38). */
+export const startConfirmed = (s: CsvImportResponse): boolean => s.status !== 'staged';
 
 export const POLL_MS = 2000;
 

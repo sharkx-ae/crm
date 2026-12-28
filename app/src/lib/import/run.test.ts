@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CsvImportResponse, CsvStageResponse } from '../../contracts/csv.ts';
 import { ApiError } from '../api/error.ts';
 import { stageProblem, startProblemText } from './problems.ts';
-import { stageFile, startOnce, watchImport } from './run.ts';
+import { stageFile, startConfirmed, startOnce, watchImport } from './run.ts';
 
 const UPLOAD = '3f1d2c4e-0b1a-4c3d-8e5f-6a7b8c9d0e1f';
 const ids = { projectId: 'p1', uploadId: UPLOAD };
@@ -154,6 +154,66 @@ describe('startOnce', () => {
     await expect(startOnce(ids, mapping, { start: refused, read })).rejects.toMatchObject({
       code: 'RATE_LIMITED',
     });
+  });
+});
+
+describe('startOnce, after an answer that is not what it seems (M23-41)', () => {
+  const refused = () => new ApiError('CONFLICT', 409);
+
+  it('reads the import when Start is refused, and shows it if it began after all', async () => {
+    const start = vi.fn(async () => {
+      throw refused();
+    });
+    const read = vi.fn(async () => state('done'));
+    expect(await startOnce(ids, mapping, { start, read })).toEqual(state('done'));
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the refusal when the import still waits, or cannot be read', async () => {
+    const start = vi.fn(async () => {
+      throw refused();
+    });
+    await expect(
+      startOnce(ids, mapping, { start, read: async () => state('staged') }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(
+      startOnce(ids, mapping, {
+        start,
+        read: async () => {
+          throw new ApiError('INTERNAL', 500);
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('does not read for a rate limit: nothing began', async () => {
+    const read = vi.fn();
+    const start = vi.fn(async () => {
+      throw new ApiError('RATE_LIMITED', 429);
+    });
+    await expect(startOnce(ids, mapping, { start, read })).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+    });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('says "unknown", not "could not start", when the check after a lost answer fails', async () => {
+    const start = vi.fn(async () => {
+      throw offline();
+    });
+    const read = vi.fn(async () => {
+      throw new ApiError('INTERNAL', 500);
+    });
+    expect(await startOnce(ids, mapping, { start, read })).toBe('unknown');
+  });
+});
+
+describe('startConfirmed (M23-38)', () => {
+  it('is true only once the server says the import has begun or ended', () => {
+    expect(startConfirmed(state('staged'))).toBe(false);
+    expect(startConfirmed(state('running'))).toBe(true);
+    expect(startConfirmed(state('done'))).toBe(true);
+    expect(startConfirmed(state('failed'))).toBe(true);
   });
 });
 
