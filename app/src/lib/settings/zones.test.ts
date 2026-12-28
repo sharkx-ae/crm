@@ -32,6 +32,14 @@ describe('the time zones offered (M17 S4)', () => {
     expect(findZones('nowhere', 'Asia/Dubai')).toEqual({ zones: [], more: false });
   });
 
+  it('finds a place by its present name too, and offers the name the api takes', () => {
+    const first = (q: string) => findZones(q, 'Asia/Dubai').zones;
+    expect(first('kolkata')).toEqual(['Asia/Calcutta']);
+    expect(first('Kyiv')).toEqual(['Europe/Kiev']);
+    expect(first('ho chi minh')).toEqual(['Asia/Saigon']);
+    expect(first('calcutta')).toEqual(['Asia/Calcutta']);
+  });
+
   it('never offers a name the check refuses', () => {
     const accepts = (z: string) => z !== 'Asia/Dubai';
     expect(findZones('dubai', 'Asia/Dubai', accepts).zones).toEqual([]);

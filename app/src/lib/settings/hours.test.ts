@@ -44,6 +44,15 @@ describe('business hours (M17 S4)', () => {
     });
   });
 
+  it('a saved zone this phone does not know does not block a change of the hours', () => {
+    const days = patchDay(form.days, 1, { to: '17:00' });
+    expect(hoursRequest(id, { timezone: 'America/Not_Known_Here', days })).toEqual({
+      projectId: id,
+      timezone: 'America/Not_Known_Here',
+      businessHours: days,
+    });
+  });
+
   it('copies Monday to Tuesday until Friday and leaves the weekend', () => {
     const monday = patchDay(form.days, 1, { from: '08:30', to: '14:15' });
     const out = copyToWeekdays(monday);

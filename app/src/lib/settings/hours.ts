@@ -27,10 +27,13 @@ export function copyToWeekdays(days: BusinessHoursDay[]): BusinessHoursDay[] {
   return days.map((d) => (d.day >= 2 && d.day <= 5 ? { ...d, open, from, to } : d));
 }
 
-/** What the api is sent, or null when the api would refuse it. */
+/**
+ * What the api is sent, or null when a day is wrong (shown on that day). The zone is not judged here: the list offers only
+ * good ones, and one saved earlier that this phone's engine does not know must not block Save without a word.
+ */
 export function hoursRequest(projectId: string, form: Hours) {
-  const body = { projectId, timezone: form.timezone, businessHours: form.days };
-  return updateProjectSettingsRequest.safeParse(body).success ? body : null;
+  if (!updateProjectSettingsRequest.shape.businessHours.safeParse(form.days).success) return null;
+  return { projectId, timezone: form.timezone, businessHours: form.days };
 }
 
 export const timeParts = (value: string): { hour: number; minute: number } => ({
