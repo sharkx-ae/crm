@@ -1,3 +1,4 @@
+import { removeSystemCopies } from '../files/leftovers.ts';
 import { type Attachment, DOCUMENT_TYPES, fallbackName, kindOf } from './attachment.ts';
 
 // The system pickers behind the paperclip (M5 7c). Each is loaded only when it is used, never at start-up. A picker the
@@ -35,6 +36,7 @@ export async function pickDocument(): Promise<Attachment | null> {
     copyToCacheDirectory: true,
     multiple: false,
   });
+  removeSystemCopies(); // the app reads the picker's copy (M23-37)
   const a = res.canceled ? null : res.assets[0];
   if (!a) return null;
   const mime = a.mimeType ?? 'application/octet-stream';

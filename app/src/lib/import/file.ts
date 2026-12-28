@@ -1,4 +1,5 @@
 import { File } from 'expo-file-system';
+import { removeSystemCopies } from '../files/leftovers.ts';
 import type { PickedFile } from './run.ts';
 
 // The phone side of the import: the system file picker (CSV and Excel), reading the picked file as bytes, and removing
@@ -21,6 +22,7 @@ export async function pickLeadFile(): Promise<PickedFile | null> {
     copyToCacheDirectory: true,
     multiple: false,
   });
+  removeSystemCopies(); // the app reads the picker's copy (M23-37)
   const a = res.canceled ? null : res.assets[0];
   if (!a) return null;
   return { uri: a.uri, name: a.name, size: a.size ?? null };

@@ -11,16 +11,39 @@ import { isInside } from './inside.ts';
  * the system file picker, and photos and videos from the library picker. */
 export const PICKER_FOLDERS = ['DocumentPicker', 'ImagePicker'];
 
-/** Removes every copy the file picker made. Never throws: a clean-up that fails must not break the screen. */
-export function removePickerCopies(): void {
+/** Deletes a folder if it is there. Never throws: one that cannot be deleted must not keep the next one from going. */
+function removeFolder(dir: Directory): void {
   try {
-    for (const name of PICKER_FOLDERS) {
-      const dir = new Directory(Paths.cache, name);
-      if (dir.exists) dir.delete();
-    }
+    if (dir.exists) dir.delete();
   } catch {
     // Nothing more can be done here; the next start tries again.
   }
+}
+
+const IPHONE_CACHE = /\/Library\/Caches\/?$/;
+
+/**
+ * iPhone only: before the file picker makes its copy, the system makes one of its own in `tmp/<app id>-Inbox/`, beside the
+ * cache folder and not in it. It is not needed once the picker has answered. Never throws.
+ */
+export function removeSystemCopies(): void {
+  try {
+    const cache = Paths.cache.uri;
+    if (!IPHONE_CACHE.test(cache)) return;
+    const tmp = new Directory(cache.replace(IPHONE_CACHE, '/tmp/'));
+    if (!tmp.exists) return;
+    for (const item of tmp.list()) {
+      if (item instanceof Directory && item.name.endsWith('-Inbox')) removeFolder(item);
+    }
+  } catch {
+    // As above.
+  }
+}
+
+/** Removes every copy the pickers made. Never throws: a clean-up that fails must not break the screen. */
+export function removePickerCopies(): void {
+  for (const name of PICKER_FOLDERS) removeFolder(new Directory(Paths.cache, name));
+  removeSystemCopies();
 }
 
 /**
