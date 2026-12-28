@@ -189,6 +189,7 @@ export function fakePhone() {
     return {
       Redirect: 'Redirect',
       Stack: { Screen: 'StackScreen' },
+      Tabs: { Screen: 'TabsScreen' },
       useFocusEffect: (run: () => void) => useEffect(run, [run]),
       useIsFocused: () => true,
       useLocalSearchParams: () => it.params,
@@ -201,6 +202,19 @@ export function fakePhone() {
   vi.doMock('expo-network', () => ({
     useNetworkState: () => ({ isConnected: !it.offline, isInternetReachable: !it.offline }),
   }));
+  vi.doMock('expo-sharing', () => ({ isAvailableAsync: async () => true, shareAsync: it.share }));
+  vi.doMock('expo-constants', () => ({
+    default: { expoConfig: null },
+    ExecutionEnvironment: { StoreClient: 'storeClient' },
+  }));
+  vi.doMock('expo-notifications', () => ({}));
+  vi.doMock('expo-secure-store', () => ({
+    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 1,
+    getItemAsync: async () => null,
+    setItemAsync: async () => undefined,
+    deleteItemAsync: async () => undefined,
+  }));
+  vi.doMock('expo-device', () => ({ isDevice: true }));
   vi.doMock('expo-file-system', async () => (await import('./files.ts')).fakeFileSystem);
   vi.doMock('../env.ts', () => ({
     getEnv: () => ({
@@ -216,7 +230,10 @@ export function fakePhone() {
       api: it.api,
       ...it.calls,
     }),
-    useMe: () => it.me,
+    useMe: () => {
+      if (it.session) throw new Error('useMe needs a signed-in session'); // as the real one
+      return it.me;
+    },
   }));
   vi.doMock('../session/project-context.tsx', () => ({ useProject: () => it.project }));
   return it;
