@@ -8,7 +8,7 @@ import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { isStale } from '../lib/api/error.ts';
+import { isSessionOver } from '../lib/api/error.ts';
 import { useStages } from '../lib/data/stage-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
@@ -46,7 +46,7 @@ function ActionsSheet() {
       if ((await moveStage(api, projectId, id, step)) === 'moved') toast(t('stages.reordered'));
       if (stillOpen()) router.back();
     } catch (e) {
-      if (isStale(e)) return; // the session changed meanwhile: nothing to tell the next person
+      if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell the next person
       // The list is not what this sheet showed: back to it, with the reason.
       if (stageReason(e) === 'stages' || isGone(e)) {
         toast(stageError(e), 'error');

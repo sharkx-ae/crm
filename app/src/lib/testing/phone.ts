@@ -194,7 +194,7 @@ export function fakePhone() {
       useIsFocused: () => true,
       useLocalSearchParams: () => it.params,
       usePathname: () => '/',
-      usePreventRemove: () => undefined,
+      usePreventRemove: () => () => undefined, // as the router's: it returns the way to let go
       useNavigation: () => ({ dispatch() {} }),
       useRouter: () => it.router,
     };

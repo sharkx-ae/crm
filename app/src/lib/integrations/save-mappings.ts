@@ -1,5 +1,5 @@
 import type { MappingTarget } from '../../contracts/leads.ts';
-import { isStale } from '../api/error.ts';
+import { isSessionOver } from '../api/error.ts';
 import { isGone } from './setup.ts';
 
 type Mapping = Record<string, MappingTarget>;
@@ -39,7 +39,7 @@ export async function saveMappings(o: {
       saved += 1;
       o.onSaved?.(form.id, mapping);
     } catch (error) {
-      if (isStale(error)) return { ok: false, failed: [{ form, error }] };
+      if (isSessionOver(error)) return { ok: false, failed: [{ form, error }] };
       failed.push({ form, error });
       if (!isGone(error) && !o.keepGoing?.()) break;
     }
@@ -64,7 +64,7 @@ export function saveOutcome(
   stillOpen: boolean,
 ): 'saved' | 'silent' | 'gone' | 'toast' | 'inline' {
   if (res.ok) return 'saved';
-  if (res.failed.some((f) => isStale(f.error))) return 'silent';
+  if (res.failed.some((f) => isSessionOver(f.error))) return 'silent';
   if (!stillOpen) return 'toast';
   return res.failed.every((f) => isGone(f.error)) ? 'gone' : 'inline';
 }

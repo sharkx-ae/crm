@@ -17,7 +17,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
 import type { InboxChat } from '../../contracts/inbox.ts';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
-import { isStale } from '../../lib/api/error.ts';
+import { isSessionOver } from '../../lib/api/error.ts';
 import { inboxStore } from '../../lib/data/inbox-store.ts';
 import { useLeadVersion } from '../../lib/data/lead-store.ts';
 import { useNumbers } from '../../lib/data/number-filter.ts';
@@ -102,7 +102,7 @@ function ChatScreen() {
       try {
         await api.retryMessage(projectId, messageId);
       } catch (e) {
-        if (isStale(e)) return; // an answer of a session that is gone: nothing to tell the next person
+        if (isSessionOver(e)) return; // an answer of a session that is gone: nothing to tell the next person
         Alert.alert(t('inbox.thread.retryFailed'));
       }
       await catchUp();
@@ -121,7 +121,7 @@ function ChatScreen() {
       setStarredNow(res.starred);
       inboxStore.bump();
     } catch (e) {
-      if (isStale(e)) return;
+      if (isSessionOver(e)) return;
       setStarredNow(!next);
       Alert.alert(t('inbox.starFailed'));
     }

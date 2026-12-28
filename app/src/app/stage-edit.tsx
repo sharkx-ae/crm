@@ -8,7 +8,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { isStale } from '../lib/api/error.ts';
+import { isSessionOver } from '../lib/api/error.ts';
 import { stageStore } from '../lib/data/stage-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
@@ -68,7 +68,7 @@ function EditForm({ projectId, id, was }: { projectId: string; id?: string; was:
       leave();
       router.back();
     } catch (e) {
-      if (isStale(e)) return; // the session changed meanwhile: nothing to tell the next person
+      if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell the next person
       if (isGone(e)) {
         stagesSaved();
         toast(stageError(e), 'error');

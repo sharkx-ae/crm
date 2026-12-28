@@ -10,7 +10,7 @@ import { Chip } from '../components/ui/chip.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import type { PushPrefs } from '../contracts/push.ts';
-import { isStale } from '../lib/api/error.ts';
+import { isSessionOver } from '../lib/api/error.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
 import { currentStatus, disablePush, enablePush } from '../lib/push/device.ts';
@@ -61,7 +61,7 @@ function NotificationsScreen() {
         prefs.setData(await api.saveNotificationPrefs({ ...next, timezone: deviceTimeZone() }));
         toast(t('notifications.saved'));
       } catch (e) {
-        if (isStale(e)) return;
+        if (isSessionOver(e)) return;
         if (before) prefs.setData(before);
         Alert.alert(t('notifications.failed'));
       }

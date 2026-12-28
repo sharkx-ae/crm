@@ -16,7 +16,7 @@ import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import type { Choice } from '../contracts/functions.ts';
-import { isStale } from '../lib/api/error.ts';
+import { isSessionOver } from '../lib/api/error.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import {
@@ -184,7 +184,7 @@ function AccountThenForms({
         const res = await api.integrationChoices(projectId, platform);
         if (mine === latest.current) show(res, afterAccount);
       } catch (error) {
-        if (mine !== latest.current || isStale(error)) return;
+        if (mine !== latest.current || isSessionOver(error)) return;
         setChoices([]);
         setLoadProblem({
           title: afterAccount ? w.loadForms : w.loadFirst,
@@ -228,7 +228,7 @@ function AccountThenForms({
         toFields();
       }
     } catch (error) {
-      if (isStale(error)) return; // the session changed meanwhile: nothing to tell
+      if (isSessionOver(error)) return; // the session changed meanwhile: nothing to tell
       if (answerLost(error)) integrationsStore.bump(); // it may have been saved: the card asks
       const title = single ? w.saveFirst : w.saveForms;
       if (stillOpen() && !isGone(error)) {
@@ -268,7 +268,7 @@ function AccountThenForms({
         show(res, true);
       } else again = true;
     } catch (error) {
-      if (!isStale(error) && stillOpen()) setSaveProblem({ ...saveProblem, error });
+      if (!isSessionOver(error) && stillOpen()) setSaveProblem({ ...saveProblem, error });
     } finally {
       saving.current = false;
       if (stillOpen()) setBusy(false);
@@ -443,7 +443,7 @@ function Customer({ projectId }: { projectId: string }) {
       setSaved(sent);
       toWebhook();
     } catch (error) {
-      if (isStale(error)) return;
+      if (isSessionOver(error)) return;
       const title = t('integrations.source.error.saveCustomer');
       if (stillOpen() && !isGone(error)) {
         setProblem({ error });
