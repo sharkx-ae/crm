@@ -5,7 +5,8 @@ import type { Task } from '../../contracts/tasks.ts';
 type Listener = () => void;
 const listeners = new Set<Listener>();
 const tasks = new Map<string, Task>();
-let timezone = 'UTC';
+const NO_ZONE = 'UTC';
+let timezone = NO_ZONE;
 let version = 0;
 // `changed` = a change the list should hear about (a task was finished). Loading a list is not one: if it were, the
 // list would reload itself every time it loaded.
@@ -29,6 +30,7 @@ export const taskStore = {
   },
   clear() {
     tasks.clear();
+    timezone = NO_ZONE; // the next client project's own zone arrives with its list (M23-12)
     emit(true);
   },
   subscribe(l: Listener) {
