@@ -50,6 +50,9 @@ export function fakePhone() {
     me: person() as Me,
     session: null as unknown,
     api: {} as Record<string, unknown>,
+    /** What else the session gives: signIn, signOut ... */
+    calls: {} as Record<string, unknown>,
+    devBypass: false,
     params: {} as Record<string, string>,
     offline: false,
     /** How large the person has set the phone's text. */
@@ -85,18 +88,26 @@ export function fakePhone() {
           typeof own === 'string' && (label instanceof RegExp ? label.test(own) : own === label)
         );
       };
-      const press = (label: string | RegExp) => {
+      const handler = (label: string | RegExp) => {
         const hit = tree
           .all()
           .filter((e) => typeof e.props.onPress === 'function' && named(label)(e))
           .at(-1); // the innermost: what the finger touches
         if (!hit) throw new Error(`nothing to press called ${label}`);
         if (hit.props.disabled) throw new Error(`${label} is disabled`);
-        return (hit.props.onPress as (e?: unknown) => unknown)();
+        return hit.props.onPress as (e?: unknown) => unknown;
+      };
+      const press = (label: string | RegExp) => handler(label)();
+      /** Two taps before the screen is drawn again. */
+      const pressTwice = (label: string | RegExp) => {
+        const tap = handler(label);
+        tap();
+        tap();
       };
       return {
         ...tree,
         press,
+        pressTwice,
         text: () => tree.words().join('\n'),
         find: (type: unknown) => tree.all().filter((e) => e.type === type),
         type: (text: string, label?: string | RegExp) => {
@@ -195,12 +206,16 @@ export function fakePhone() {
     getEnv: () => ({
       apiUrl: 'https://api.example.com',
       webUrl: 'https://crm.example.com',
-      devBypass: false,
+      devBypass: it.devBypass,
     }),
   }));
   vi.doMock('../../components/ui/toast.tsx', () => ({ useToast: () => it.toast }));
   vi.doMock('../session/session-context.tsx', () => ({
-    useSession: () => ({ state: it.session ?? { status: 'signedIn', me: it.me }, api: it.api }),
+    useSession: () => ({
+      state: it.session ?? { status: 'signedIn', me: it.me },
+      api: it.api,
+      ...it.calls,
+    }),
     useMe: () => it.me,
   }));
   vi.doMock('../session/project-context.tsx', () => ({ useProject: () => it.project }));

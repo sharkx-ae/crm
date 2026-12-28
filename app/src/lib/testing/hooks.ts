@@ -18,9 +18,13 @@ const slot = (init: () => Slot): Slot => {
 const same = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) =>
   a !== undefined && b !== undefined && a.every((x, i) => Object.is(x, b[i]));
 
-function useReducer(reduce: (s: unknown, a: unknown) => unknown, start: unknown) {
+function useReducer(
+  reduce: (s: unknown, a: unknown) => unknown,
+  start: unknown,
+  init?: (start: unknown) => unknown,
+) {
   const me = current;
-  const s = slot(() => ({ value: start }));
+  const s = slot(() => ({ value: init ? init(start) : start }));
   const dispatch = useMemo(
     () => (action: unknown) => {
       const next = reduce(s.value, action);
