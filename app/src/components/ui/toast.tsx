@@ -11,6 +11,7 @@ import { Animated, PanResponder, StyleSheet, useWindowDimensions, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../../lib/i18n/index.ts';
 import { DIALOG_MAX_WIDTH } from '../../lib/layout/size-class.ts';
+import { type ToastKind, toastLook } from '../../lib/ui/toast-kind.ts';
 import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { Icon } from './icon.tsx';
 import { Text } from './text.tsx';
@@ -21,17 +22,17 @@ import { Text } from './text.tsx';
 // and has a Dismiss action).
 const SWIPE_AWAY = 80; // pt, or a quick flick
 const FLICK = 0.6; // pt per ms
-const Ctx = createContext<(text: string) => void>(() => undefined);
+const Ctx = createContext<(text: string, kind?: ToastKind) => void>(() => undefined);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string; kind: ToastKind } | null>(null);
   const counter = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
-  const show = useCallback((message: string) => {
+  const show = useCallback((message: string, kind: ToastKind = 'success') => {
     if (timer.current) clearTimeout(timer.current);
     counter.current += 1;
-    setToast({ id: counter.current, text: message });
+    setToast({ id: counter.current, text: message, kind });
     timer.current = setTimeout(() => setToast(null), 3000);
   }, []);
   const dismiss = useCallback(() => {
@@ -54,14 +55,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             },
           ]}
         >
-          <ToastCard key={toast.id} text={toast.text} onDismiss={dismiss} />
+          <ToastCard key={toast.id} text={toast.text} kind={toast.kind} onDismiss={dismiss} />
         </View>
       ) : null}
     </Ctx.Provider>
   );
 }
 
-function ToastCard({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+function ToastCard({
+  text,
+  kind,
+  onDismiss,
+}: {
+  text: string;
+  kind: ToastKind;
+  onDismiss: () => void;
+}) {
+  const look = toastLook(kind);
   const { width } = useWindowDimensions();
   const x = useRef(new Animated.Value(0)).current;
   const responder = useMemo(
@@ -102,8 +112,8 @@ function ToastCard({ text, onDismiss }: { text: string; onDismiss: () => void })
       onAccessibilityAction={onDismiss}
       style={[styles.toast, { opacity, transform: [{ translateX: x }] }]}
     >
-      <Icon name="check" size={20} />
-      <View style={styles.dot} />
+      <Icon name={look.icon} size={20} />
+      {look.dot ? <View style={styles.dot} /> : null}
       <Text style={styles.text}>{text}</Text>
     </Animated.View>
   );

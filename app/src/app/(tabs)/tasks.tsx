@@ -71,7 +71,8 @@ function TasksBody({ projectId }: { projectId: string }) {
         toast(t('tasks.detail.saved'));
         await data.refresh();
       } catch (e) {
-        toast(errorMessage(e));
+        const message = errorMessage(e); // empty for an answer of a session that is gone
+        if (message) toast(message, 'error');
       } finally {
         setBusyId(null);
       }
