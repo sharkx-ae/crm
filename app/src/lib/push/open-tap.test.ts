@@ -66,6 +66,7 @@ describe('a tap that starts the app (M23-44)', () => {
     o.see('/sign-in', ready());
     void o.open(LEAD, router);
     o.see('/code', ready());
+    o.see('/forgot-password', ready());
     await tick();
     expect(did).toEqual([]);
   });
