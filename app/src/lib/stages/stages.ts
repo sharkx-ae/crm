@@ -80,5 +80,20 @@ export const isGone = (error: unknown): boolean =>
 export function stageError(error: unknown): string {
   const reason = stageReason(error);
   if (reason) return t(REASONS[reason]);
-  return isGone(error) ? t('stages.gone') : errorMessage(error);
+  if (isGone(error)) return t('stages.gone');
+  // The general sentence speaks of loading; a change that failed says so.
+  const text = errorMessage(error);
+  return text === t('states.error.generic') ? t('stages.failed') : text;
+}
+
+/**
+ * A refused delete. `ask`: read the stages again and ask where the leads go; `text`: what to say besides that question.
+ * The api gives one reason for a missing target and for a target that someone else has deleted meanwhile.
+ */
+export function deleteRefusal(
+  error: unknown,
+  moveTo: string | undefined,
+): { ask: boolean; text: string | null } {
+  if (stageReason(error) !== 'move_to_required') return { ask: false, text: stageError(error) };
+  return { ask: true, text: moveTo ? t('stages.targetGone') : null };
 }

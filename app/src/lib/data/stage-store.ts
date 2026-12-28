@@ -28,6 +28,7 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 let state = EMPTY;
 let latest = 0;
+let moves = 0;
 
 const set = (patch: Partial<StageList>) => {
   state = { ...state, ...patch };
@@ -69,7 +70,15 @@ export const stageStore = {
       })),
     });
   },
-  setMoving: (moving: boolean) => set({ moving }),
+  /** Locks the moves. The returned function takes the lock off, unless a later move (another client project) holds it. */
+  startMoving(): () => void {
+    moves += 1;
+    const mine = moves;
+    set({ moving: true });
+    return () => {
+      if (mine === moves) set({ moving: false });
+    };
+  },
   clear() {
     latest += 1;
     set({ ...EMPTY, life: state.life + 1 });

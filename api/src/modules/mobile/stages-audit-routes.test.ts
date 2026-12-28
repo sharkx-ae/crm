@@ -207,6 +207,27 @@ describe('the stage routes', () => {
     expect(await audits()).toBe(count);
   });
 
+  it('a stage that holds only a test lead, or whose target is gone, answers move_to_required and keeps the lead', async () => {
+    const { a } = phone.world;
+    await db.query('update leads set is_test = true where id = $1', [a.leadId]);
+    try {
+      const count = await audits();
+      for (const moveTo of [undefined, randomUUID(), other]) {
+        const res = await phone.as('manager', 'DELETE', stagesPath(a.projectId, `/${ids[1]}`), {
+          projectId: a.projectId,
+          moveTo,
+        });
+        expect(res.statusCode, res.body).toBe(422);
+        expect(res.json().error.details.reason).toBe('move_to_required');
+      }
+      const lead = await db.query('select stage_id from leads where id = $1', [a.leadId]);
+      expect(lead.rows[0].stage_id).toBe(ids[1]);
+      expect(await audits()).toBe(count);
+    } finally {
+      await db.query('update leads set is_test = false where id = $1', [a.leadId]);
+    }
+  });
+
   it('deleting a stage with leads moves them to the chosen one and loses none', async () => {
     const { a } = phone.world;
     const res = await phone.as('manager', 'DELETE', stagesPath(a.projectId, `/${ids[1]}`), {

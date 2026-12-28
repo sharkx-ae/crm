@@ -32,7 +32,7 @@ export async function moveStage(
   if (list.moving || list.projectId !== projectId) return 'skipped';
   const ids = movedOrder(list.stages, id, step);
   if (!ids) return 'skipped';
-  stageStore.setMoving(true);
+  const ended = stageStore.startMoving();
   try {
     const res = await api.reorderStages(projectId, ids);
     stageStore.write(projectId, () => res.stages);
@@ -42,6 +42,6 @@ export async function moveStage(
     if (stageReason(error) === 'stages') stagesSaved(); // the list changed meanwhile: load it again
     throw error;
   } finally {
-    stageStore.setMoving(false);
+    ended();
   }
 }

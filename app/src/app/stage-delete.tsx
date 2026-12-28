@@ -23,10 +23,10 @@ import { useSession } from '../lib/session/session-context.tsx';
 import { fetchStages, stagesSaved } from '../lib/stages/actions.ts';
 import {
   deletePlan,
+  deleteRefusal,
   isGone,
   leadCountText,
   stageError,
-  stageReason,
 } from '../lib/stages/stages.ts';
 
 // Delete a stage (M17 S5). The stages and their lead counts are read again here: a stage with leads asks where they go
@@ -120,8 +120,9 @@ function Confirm({
       if (!stillOpen()) return Alert.alert(title, stageError(e));
       sending.current = false;
       setBusy(false);
-      if (stageReason(e) === 'move_to_required') onRequired();
-      else setError(stageError(e));
+      const refused = deleteRefusal(e, plan.moveTo);
+      setError(refused.text);
+      if (refused.ask) onRequired();
     }
   };
 
@@ -166,7 +167,10 @@ function Confirm({
               hint={leadCountText(target.leadCount)}
               selected={chosen === target.id}
               disabled={busy}
-              onPress={() => setChosen(target.id)}
+              onPress={() => {
+                setChosen(target.id);
+                setError(null);
+              }}
             />
           ))}
         </>

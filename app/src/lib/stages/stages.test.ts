@@ -3,9 +3,10 @@ import type { BoardResponse, Stage } from '../../contracts/pipeline.ts';
 import { ApiError } from '../api/error.ts';
 import { stagesChanged } from '../data/signal.ts';
 import { stageStore } from '../data/stage-store.ts';
-import { moveStage } from './actions.ts';
+import { fetchStages, moveStage } from './actions.ts';
 import {
   deletePlan,
+  deleteRefusal,
   leadCountText,
   movedOrder,
   stageError,
@@ -55,6 +56,18 @@ describe('lead counts and words', () => {
     const board = { columns: [{ stage: stage('a'), total: 4, cards: [] }] } as BoardResponse;
     expect(withLeadCounts(list, board).map((s) => s.leadCount)).toEqual([4, 2, 0]);
   });
+  it('the screens get the counts of the board today, and those of the list once the api counts there', async () => {
+    const board = { columns: [{ stage: stage('a'), total: 4, cards: [] }] } as BoardResponse;
+    const counts = async (inList: number) => {
+      const pipeline = vi.fn().mockResolvedValue(board);
+      const stages = vi.fn().mockResolvedValue({ stages: [stage('a', inList)] });
+      const got = await fetchStages({ stages, pipeline }, 'p1');
+      expect(pipeline).toHaveBeenCalledWith('p1', {}); // the whole board, never the filters of the Pipeline screen
+      return got.map((s) => s.leadCount);
+    };
+    expect(await counts(0)).toEqual([4]);
+    expect(await counts(5)).toEqual([5]); // with one test lead, which the board leaves out
+  });
   it('says one lead and many leads', () => {
     expect([leadCountText(1), leadCountText(0), leadCountText(12)]).toEqual([
       '1 lead',
@@ -68,9 +81,36 @@ describe('lead counts and words', () => {
     expect(stageError(refused('stage_cap'))).toContain('maximum of 20');
     expect(stageError(refused('last_stage'))).toBe('Keep at least one stage.');
     expect(stageError(refused('move_to_required'))).toContain('Choose where they go');
+    expect(stageError(refused('move_to_required'))).toContain('test leads');
     expect(stageError(refused('stages'))).toContain('changed meanwhile');
     expect(stageError(new ApiError('NOT_FOUND', 404))).toBe('This stage no longer exists.');
     expect(stageReason(refused('constructor'))).toBeNull();
+  });
+});
+
+describe('a change that failed', () => {
+  it('never speaks of loading, and keeps the words that name a cause', () => {
+    for (const e of [
+      new ApiError('INTERNAL', 500),
+      new ApiError('INTERNAL', 200, { kind: 'contract' }),
+      new ApiError('VALIDATION', 422),
+      new Error('x'),
+    ]) {
+      expect(stageError(e)).toContain('could not save');
+      expect(stageError(e)).not.toContain('load');
+    }
+    expect(stageError(new ApiError('INTERNAL', 0, { kind: 'network' }))).toContain('connection');
+    expect(stageError(new ApiError('FORBIDDEN', 403))).toContain('do not have access');
+  });
+  it('says that the chosen target is gone instead of asking the same question again', () => {
+    const refused = new ApiError('VALIDATION', 422, { details: { reason: 'move_to_required' } });
+    expect(deleteRefusal(refused, undefined)).toEqual({ ask: true, text: null });
+    expect(deleteRefusal(refused, 'c')).toEqual({
+      ask: true,
+      text: 'The stage you chose no longer exists. Choose another one.',
+    });
+    const last = new ApiError('CONFLICT', 409, { details: { reason: 'last_stage' } });
+    expect(deleteRefusal(last, 'c')).toEqual({ ask: false, text: 'Keep at least one stage.' });
   });
 });
 
@@ -95,6 +135,26 @@ describe('the stage list and its moves', () => {
     // The next move starts from the order the api answered, and keeps the counts it does not send.
     expect(ids(stageStore.get().stages)).toEqual(['b', 'a', 'c']);
     expect(stageStore.get().stages[0]?.leadCount).toBe(2);
+    expect(stageStore.get().moving).toBe(false);
+  });
+
+  it('a late answer for the client project before does not unlock the moves of the one on screen', async () => {
+    open();
+    const answers: ((v: { stages: Stage[] }) => void)[] = [];
+    const reorderStages = vi.fn(
+      () => new Promise<{ stages: Stage[] }>((done) => void answers.push(done)),
+    );
+    const old = moveStage({ reorderStages }, 'p1', 'a', 1);
+    stageStore.clear();
+    stageStore.loaded(stageStore.begin('p2'), [stage('x'), stage('y')]);
+    const now = moveStage({ reorderStages }, 'p2', 'x', 1);
+    answers[0]?.({ stages: list });
+    await old;
+    expect(stageStore.get().moving).toBe(true);
+    expect(await moveStage({ reorderStages }, 'p2', 'x', 1)).toBe('skipped');
+    expect(ids(stageStore.get().stages)).toEqual(['x', 'y']);
+    answers[1]?.({ stages: [stage('y'), stage('x')] });
+    await now;
     expect(stageStore.get().moving).toBe(false);
   });
 
