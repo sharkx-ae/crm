@@ -18,7 +18,8 @@ import { useSession } from './session-context.tsx';
 // client user sees the ones it belongs to (R17, M10 S8). Anyone with more than one chooses, and the choice lives in
 // memory only. A person with one project never sees a picker.
 type ProjectApi =
-  | { status: 'loading' }
+  /** `reload` also while the list is loading: what was asked before a save may hold the old values, so it is asked anew. */
+  | { status: 'loading'; reload: (id?: string) => void }
   | { status: 'error'; error: unknown; reload: () => void }
   | {
       status: 'ready';
@@ -38,7 +39,7 @@ type ProjectApi =
       reload: (id?: string) => void;
     };
 
-const ProjectContext = createContext<ProjectApi>({ status: 'loading' });
+const ProjectContext = createContext<ProjectApi>({ status: 'loading', reload: () => undefined });
 
 type Loaded = { options: ProjectOption[] } | { error: unknown } | null;
 
@@ -146,7 +147,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<ProjectApi>(() => {
-    if (!loaded) return { status: 'loading' };
+    if (!loaded) return { status: 'loading', reload };
     if ('error' in loaded) return { status: 'error', error: loaded.error, reload };
     const project = resolveProject(loaded.options, chosen);
     return {

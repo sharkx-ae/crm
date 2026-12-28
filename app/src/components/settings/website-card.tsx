@@ -53,7 +53,7 @@ export function WebsiteCard({
       // The icon is shown on the client project chip and in Client projects.
       projectSettingsChanged.bump();
       clientsChanged.bump();
-      if (project.status === 'ready') project.reload();
+      project.reload();
       if (!stillOpen()) return;
       setChecked(false);
       onSaved(next.website);

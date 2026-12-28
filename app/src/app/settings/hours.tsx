@@ -77,7 +77,7 @@ function HoursScreen({ projectId, initial }: { projectId: string; initial: Proje
       projectSettingsChanged.bump();
       toast(t('projectSettings.saved'));
       // A new time zone moves every time shown in the app: read the project again before the person goes back.
-      if (zoneMoved && project.status === 'ready') project.reload();
+      if (zoneMoved) project.reload();
       if (!stillOpen()) return;
       setSaved(next);
       setForm(next);
