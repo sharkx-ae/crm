@@ -2,7 +2,7 @@ import type { Choice } from '../../contracts/functions.ts';
 import type { HubCard, HubPlatform } from '../../contracts/hub.ts';
 import type { MappingTarget } from '../../contracts/leads.ts';
 import { ApiError } from '../api/error.ts';
-import { errorMessage } from '../api/error-message.ts';
+import { saveErrorMessage } from '../api/error-message.ts';
 import { t } from '../i18n/index.ts';
 import { reasonText } from './cards.ts';
 
@@ -295,6 +295,6 @@ export function problemDetail(error: unknown): string {
   if (reason) return reason;
   const own =
     answerLost(error) || (error instanceof ApiError && [403, 404, 429].includes(error.status));
-  const said = own ? errorMessage(error) : '';
-  return said && said !== t('states.error.generic') ? said : t('integrations.source.error.generic');
+  const general = t('integrations.source.error.generic');
+  return own ? saveErrorMessage(error, general) || general : general;
 }

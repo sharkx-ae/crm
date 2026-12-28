@@ -1,6 +1,6 @@
 import type { BoardResponse, Stage } from '../../contracts/pipeline.ts';
 import { ApiError } from '../api/error.ts';
-import { errorMessage } from '../api/error-message.ts';
+import { saveErrorMessage } from '../api/error-message.ts';
 import { t } from '../i18n/index.ts';
 
 // The rules of the stage screens (M17 S5), kept free of React so they can be tested.
@@ -81,9 +81,7 @@ export function stageError(error: unknown): string {
   const reason = stageReason(error);
   if (reason) return t(REASONS[reason]);
   if (isGone(error)) return t('stages.gone');
-  // The general sentence speaks of loading; a change that failed says so.
-  const text = errorMessage(error);
-  return text === t('states.error.generic') ? t('stages.failed') : text;
+  return saveErrorMessage(error, t('stages.failed'));
 }
 
 /**
