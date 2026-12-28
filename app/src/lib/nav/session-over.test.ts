@@ -19,6 +19,12 @@ const { default: MoveStage } = await import('../../app/stage-actions.tsx');
 const { default: DeleteStage } = await import('../../app/stage-delete.tsx');
 const { default: EditStage } = await import('../../app/stage-edit.tsx');
 const { default: Choose } = await import('../../app/setup-choose.tsx');
+vi.doMock('../push/flag.ts', () => ({ PUSH_ENABLED: true }));
+const push = { currentStatus: vi.fn(), enablePush: vi.fn(), disablePush: vi.fn() };
+vi.doMock('../push/device.ts', () => push);
+const { default: Notifications } = await import('../../app/notifications.tsx');
+const { default: Stages } = await import('../../app/settings/stages.tsx');
+const { stagesChanged } = await import('../data/signal.ts');
 const { stageStore } = await import('../data/stage-store.ts');
 const { contactStore } = await import('../data/contact-store.ts');
 const { useSettingSave } = await import('../../components/settings/use-setting-save.ts');
@@ -133,6 +139,43 @@ describe.each(Object.entries(screens))('%s', (_name, open) => {
     s.unmount();
     await settle();
     expect(phone.alert.mock.calls.length + phone.toast.mock.calls.length).toBe(1);
+  });
+});
+
+describe.each([...over, ['a server error', server] as const])('%s, in a screen', (_n, error) => {
+  const told = error === server ? 1 : 0;
+
+  it('is told only when the session goes on: the stage list asked for again', async () => {
+    phone.api = {
+      stages: vi.fn(async () => ({ stages })),
+      pipeline: async () => ({ columns: stages.map((stage) => ({ stage, count: 0 })) }),
+    };
+    phone.show(Stages);
+    await settle();
+    phone.api.stages = vi.fn(async () => Promise.reject(error));
+    stagesChanged.bump();
+    await settle();
+    expect(phone.api.stages).toHaveBeenCalled();
+    expect(phone.toast).toHaveBeenCalledTimes(told);
+  });
+
+  it('is told only when the session goes on: notifications turned on', async () => {
+    push.currentStatus.mockResolvedValue('off');
+    push.enablePush.mockRejectedValue(error);
+    phone.api = {
+      notificationPrefs: async () => ({
+        muted: false,
+        quietStart: null,
+        quietEnd: null,
+        timezone: 'UTC',
+      }),
+    };
+    const s = phone.show(Notifications);
+    await settle();
+    s.press(t('notifications.turnOn'));
+    await settle();
+    expect(push.enablePush).toHaveBeenCalledTimes(1);
+    expect(phone.alert).toHaveBeenCalledTimes(told);
   });
 });
 
