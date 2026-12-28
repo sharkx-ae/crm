@@ -25,6 +25,8 @@ import { t } from '../../lib/i18n/index.ts';
 import { composerBlock } from '../../lib/inbox/composer.ts';
 import { numberName } from '../../lib/inbox/numbers.ts';
 import { dayLabel, withDaySeparators } from '../../lib/inbox/thread-days.ts';
+import { incomingCount, THREAD_POLL_MS } from '../../lib/inbox/thread-watch.ts';
+import { usePoll } from '../../lib/net/use-poll.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
@@ -90,6 +92,10 @@ function ChatScreen() {
     return () => clearInterval(timer);
   }, [waiting, catchUp]);
 
+  // A message from the customer appears by itself, as on the web: look again every 10 s while this chat is in front and
+  // the app is in the foreground (M23-22).
+  usePoll(() => void catchUp(), THREAD_POLL_MS, state.status === 'ready');
+
   const retry = useCallback(
     async (messageId: string) => {
       try {
@@ -130,6 +136,9 @@ function ChatScreen() {
 
   // Mark as read once the thread has loaded, then let the Inbox tab and its badge ask again.
   const loaded = state.status === 'ready';
+  // Also again when a new customer message arrives while the chat is open: it must not stay unread (M23-22).
+  const incoming = incomingCount(state.rows);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `incoming` is the trigger on purpose
   useEffect(() => {
     if (!loaded) return;
     let live = true;
@@ -140,7 +149,7 @@ function ChatScreen() {
     return () => {
       live = false;
     };
-  }, [loaded, api, projectId, id]);
+  }, [loaded, incoming, api, projectId, id]);
 
   const title = state.extra ? chatName(state.extra) : t('inbox.thread.title');
   const chat = state.extra;
