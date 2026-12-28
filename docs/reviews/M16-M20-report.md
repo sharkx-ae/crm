@@ -13,7 +13,7 @@ Claude Code built and reviewed everything here. Each part was read by an agent t
 | C | M17 S3 Conversion feedback | Built, reviewed |
 | D | M17 S5 Pipeline stages, M19 S3 Audit log | Built, reviewed |
 | E | M16 S3 Account, forms and fields | Built, reviewed |
-| F | M22-01: a phone request is refused before its body is read | Built, reviewed, @@F@@ |
+| F | M22-01: a phone request is refused before its body is read | Built, reviewed, checked again and closed |
 | G | M22-06, 07, 08, 11, 12 and M23-09, 44: push | Built, reviewed. **Push is still switched off** |
 | H | M16 S2, M20 S1 to S4: connect a platform from the app | Approved by Vansh on 2026-12-28, being built |
 
@@ -37,12 +37,12 @@ Hashes are commits on `app-changes`.
 | R-D1 | Medium | A failed change of a stage said "We could not load this" | Fixed, `558617e` |
 | R-D2 | Medium | When the chosen target stage was gone, Delete asked the same question again without a reason | Fixed, `558617e` |
 | R-D3 to R-D8 | Low | Words for test leads; a double move after a project change; a promise made too early; raw action names; "Yesterday" around a clock change; an empty filter field | Fixed, `558617e`, `83e47d3` |
-| R-E1 | **High** | Someone who signed in on the web and stopped before choosing the account could not go on in the app | Fixed, `d0fb743`. @@E1@@ |
-| R-E2 | **High** | TikTok, LinkedIn and Snapchat: an account without forms was shown as "no ad account" | Fixed, `d0fb743`. @@E2@@ |
-| R-E3 | **High** | When one form was gone, the unsaved fields of the other forms were lost | Fixed, `64f93eb`. @@E3@@ |
+| R-E1 | **High** | Someone who signed in on the web and stopped before choosing the account could not go on in the app | Fixed, `d0fb743`, `48668be`. Checked again and closed: the first fix sent people to the web when the list could not be read |
+| R-E2 | **High** | TikTok, LinkedIn and Snapchat: an account without forms was shown as "no ad account" | Fixed, `d0fb743`. Checked again and closed |
+| R-E3 | **High** | When one form was gone, the unsaved fields of the other forms were lost | Fixed, `64f93eb`. Checked again and closed |
 | R-E4 to R-E7 | Medium | A lost answer led to a false failure; more than 50 forms could never be saved; a customer ID with spaces was refused; a form without questions could wipe new ones | Fixed, `d0fb743`, `64f93eb` |
 | R-E8 to R-E12 | Low | Messages, texts and one frame of the old project | Fixed, `d0fb743`, `64f93eb` |
-| R-F1 | Medium | Someone whose access ended during a slow upload could still finish it | Fixed, `cce94e8` |
+| R-F1 | Medium | Someone whose access ended during a slow upload could still finish it | Fixed, `cce94e8`, `c01489c`. Checked again and closed |
 | R-F2 | Low | An older test, `api/tests/http/meta-disconnect.test.ts`, fails in some run orders. It is the same on `master` and has no link with F | **Open**, Alex: use the test's own form id |
 | R-F3 | Low | A phone that is still sending may see "connection lost" instead of the refusal | **Open**, check on a phone |
 | R-F4 | Low | A signed-in person without the right still has the whole file read before the refusal | **Open**, Vansh or Alex |
@@ -50,9 +50,19 @@ Hashes are commits on `app-changes`.
 | R-G4 | Medium | Closing old rows waited for another worker | Fixed, `d9b458d` |
 | R-G5 | Medium | A sign-out in the same moment as the registration gave a server error | Fixed, `86d372b` |
 | R-G6 to R-G9 | Low | A phone without a session got pushes; missing tests; a tap was used twice | Fixed, `86d372b`, `7bfedaa` |
-| R-X1 | **High** | **No client user could open "New ticket"** in the app since `7871098` (the fix of M23-30) | Fixed, `b30beb1`. @@X1@@ |
+| R-X1 | **High** | **No client user could open "New ticket"** in the app since `7871098` (the fix of M23-30) | Fixed, `b30beb1`, `845e13a`. Checked again and closed: every screen is now tested for each role |
 
-@@EXTRA@@
+**Found by the second checkers and fixed** (each read by another agent afterwards):
+
+| Weight | What happened | Commit |
+|---|---|---|
+| Medium | Deleting a person while their phone registers was a database deadlock | `1f19ec7` |
+| Medium | After a refresh, something deleted or closed to this person stayed on screen: single items, lists, the Pipeline board, stages | `fcb17aa`, `93ad96d` |
+| Medium | A session that ended during a save or refresh still showed a message over the sign-in page on some screens | `d9ad97a`, `93ad96d` |
+| Low | The sheets for a lead's note and a ticket's status could be opened by a client user through a link; the api refused the change | `845e13a` |
+| Low | Site addresses could be removed while they were being saved; setup fields stopped at the first form that failed; an account connected by somebody else meanwhile was not seen | `548ea2d`, `c95efaf` |
+
+**Known and left as it is, all Low:** a sign-in that shares no ad account looks like "never signed in"; if Expo answers 500 or 502 after it took a push, it is sent again; a phone that signs out during a long send may still get that push; with many forms and no connection, saving the fields takes long; a tapped notification is lost if the app is closed before its screen opens; an open chat keeps the messages already loaded when access ends, until it is opened again.
 
 ## The one migration
 
