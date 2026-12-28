@@ -5,8 +5,8 @@ import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { newFormKey } from '../lib/integrations/new-form-key.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
@@ -31,8 +31,7 @@ function KeySheet() {
     setError(null);
     await saveThen({
       save: async () => {
-        await api.rotateFormKey(projectId);
-        integrationsStore.bump(); // the form screen asks for the new script
+        newFormKey.tell(projectId, await api.rotateFormKey(projectId)); // the form screen shows the new script
         toast(t('integrations.snippet.rotated'));
       },
       stillOpen,

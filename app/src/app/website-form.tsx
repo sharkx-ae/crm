@@ -12,10 +12,12 @@ import { Icon } from '../components/ui/icon.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
+import type { FormSnippetResponse } from '../contracts/forms.ts';
 import { integrationsStore, useIntegrations } from '../lib/data/integrations-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
+import { newFormKey } from '../lib/integrations/new-form-key.ts';
 import {
   checkSites,
   formScript,
@@ -93,6 +95,15 @@ function Form({ projectId }: { projectId: string }) {
       void data.refresh();
     }
   }, [version, data.refresh]);
+  // A new key: the script on screen is the new one at once, and the form is not started again for it (M23-35).
+  const showKey = useRef<(next: FormSnippetResponse) => void>(() => undefined);
+  showKey.current = (next) => {
+    if (data.status === 'ready') data.setData({ ...data.data, snippet: next });
+  };
+  useEffect(
+    () => newFormKey.subscribe((id, next) => id === projectId && showKey.current(next)),
+    [projectId],
+  );
 
   useLeaveGuard(snippet !== undefined && !saving && sitesChanged(sites, saved));
 

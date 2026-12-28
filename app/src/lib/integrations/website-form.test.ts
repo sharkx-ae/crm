@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/error.ts';
 import { t } from '../i18n/index.ts';
-import { fakePhone, PROJECT, settle } from '../testing/phone.ts';
+import { fakePhone, OTHER_PROJECT, PROJECT, settle } from '../testing/phone.ts';
 
 const phone = fakePhone();
 const { default: WebsiteForm } = await import('../../app/website-form.tsx');
+
+const { default: WebsiteKey } = await import('../../app/website-key.tsx');
 
 const SITE = 'https://client.example.com';
 const open = async (answer: () => Promise<unknown>) => {
@@ -59,5 +61,43 @@ describe('saving the site addresses', () => {
     expect(phone.api.saveFormOrigins).toHaveBeenCalledWith(PROJECT, [SITE]);
     expect(phone.router.back).not.toHaveBeenCalled();
     expect(phone.api.startWebsiteForm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a new form key (M23-35)', () => {
+  const rotate = async (projectId: string) => {
+    const form = await open(async () => undefined);
+    phone.api.rotateFormKey = vi.fn(async () => ({
+      formId: 'f1',
+      key: 'k2',
+      origins: [SITE],
+      scriptPath: '/forms.js',
+    }));
+    form.type('https://typed.example.com');
+    phone.params = { projectId };
+    const sheet = phone.show(WebsiteKey);
+    sheet.press(t('integrations.snippet.rotateConfirm'));
+    await settle();
+    expect(phone.api.rotateFormKey).toHaveBeenCalledWith(projectId);
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
+    return form;
+  };
+
+  it('shows the new script and does not start the form again: that writes one more audit line', async () => {
+    const form = await rotate(PROJECT);
+    expect(form.text()).toContain('data-key="k2"');
+    expect(form.text()).not.toContain('data-key="k1"');
+    expect(phone.api.startWebsiteForm).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the site address that was being typed', async () => {
+    const form = await rotate(PROJECT);
+    expect(form.find('TextInput').map((e) => e.props.value)).toEqual(['https://typed.example.com']);
+  });
+
+  it('never shows the key of another client project', async () => {
+    const form = await rotate(OTHER_PROJECT);
+    expect(form.text()).toContain('data-key="k1"');
+    expect(form.text()).not.toContain('k2');
   });
 });
