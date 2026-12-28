@@ -1,8 +1,15 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PushPrefs, RegisterDeviceRequest } from '../../contracts/push.ts';
 import type { ResolvedSession } from '../../lib/http/route.ts';
 import { withSystem } from '../../lib/tenant/index.ts';
 import { deviceTokens, pushPrefs } from './schema.ts';
+
+/**
+ * The most phones one person can be pushed to (M22-12): one bell row makes one message per phone. Five is a phone and a
+ * tablet with room for replaced or reinstalled ones, whose old registrations stay until Expo calls them dead. Past it
+ * the phone that registered longest ago goes (a phone in use registers again at every launch).
+ */
+export const MAX_DEVICES = 5;
 
 // A person registers and removes only their OWN phones: the user id always comes from the session, never from the
 // request. A token already on another account moves to this one (the phone changed hands), so a push never reaches
@@ -13,6 +20,10 @@ export async function registerDevice(
   now: Date = new Date(),
 ): Promise<void> {
   await withSystem(null, async (tx) => {
+    // One registration of a person at a time, or two at once would both see room and leave one phone too many.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`push-devices:${session.userId}`}, 0))`,
+    );
     await tx
       .insert(deviceTokens)
       .values({
@@ -25,6 +36,13 @@ export async function registerDevice(
         target: deviceTokens.token,
         set: { userId: session.userId, platform: input.platform, lastSeenAt: now },
       });
+    const over = tx
+      .select({ id: deviceTokens.id })
+      .from(deviceTokens)
+      .where(eq(deviceTokens.userId, session.userId))
+      .orderBy(desc(deviceTokens.lastSeenAt), desc(deviceTokens.createdAt))
+      .offset(MAX_DEVICES);
+    await tx.delete(deviceTokens).where(inArray(deviceTokens.id, over));
   });
 }
 
