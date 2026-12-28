@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { ProjectOption } from '../../contracts/projects.ts';
 import { clearForProjectChange, clearForSignOut } from '../data/store-registry.ts';
-import { removeExports } from '../export/temp-file.ts';
+import { removeLeftovers } from '../files/leftovers.ts';
 import { canChoose, openProject, resolveProject, sameOptionIds } from './project-choice.ts';
 import { useSession } from './session-context.tsx';
 
@@ -62,8 +62,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setLoaded(null);
       setChosen(null);
       clearForSignOut(); // the one list: lib/data/store-registry.ts
-      // Also the first run after the app starts: an export file left by a force-close goes now (M18 S2).
-      removeExports();
+      // Also the first run after the app starts: an export file or a picked file left by a kill goes now (M18 S2, M23-37).
+      removeLeftovers();
       return;
     }
     let live = true;
