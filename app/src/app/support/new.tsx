@@ -6,10 +6,12 @@ import { Notice } from '../../components/states/notice.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { TextField } from '../../components/ui/text-field.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
-import { errorMessage } from '../../lib/api/error-message.ts';
 import { ticketStore } from '../../lib/data/ticket-store.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { newRequestId } from '../../lib/inbox/composer.ts';
+import { alertGone } from '../../lib/nav/alert-gone.ts';
+import { saveThen } from '../../lib/nav/save-then.ts';
+import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
@@ -38,6 +40,7 @@ type LeaveGuard = {
 // text and the same request id, so a retry never makes a second ticket.
 function NewTicket() {
   const router = useRouter();
+  const stillOpen = useStillOpen();
   const navigation = useNavigation() as unknown as LeaveGuard;
   const { api } = useSession();
   const toast = useToast();
@@ -84,17 +87,20 @@ function NewTicket() {
     if (busy || !projectId || !canSendTicket(subject, message)) return;
     setBusy(true);
     setError(null);
-    try {
-      await sender.send(projectId, subject.trim(), message.trim());
-      done.current = true;
-      ticketStore.bump(); // the list shows the new ticket first when it comes back into view
-      toast(t('support.form.sent'));
-      router.back();
-    } catch (e) {
-      setError(errorMessage(e) || t('support.form.failed')); // the text stays
-    } finally {
-      setBusy(false);
-    }
+    await saveThen({
+      save: async () => {
+        await sender.send(projectId, subject.trim(), message.trim());
+        done.current = true;
+        ticketStore.bump(); // the list shows the new ticket first when it comes back into view
+        toast(t('support.form.sent'));
+      },
+      stillOpen,
+      leave: () => router.back(),
+      failed: t('support.form.failed'),
+      inSheet: setError,
+      gone: alertGone(t('states.error.title')),
+      end: () => setBusy(false),
+    });
   };
 
   return (

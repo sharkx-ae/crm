@@ -11,10 +11,12 @@ import { Chip } from '../components/ui/chip.tsx';
 import { OptionRow } from '../components/ui/option-row.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { errorMessage } from '../lib/api/error-message.ts';
 import { leadStore, useStoredLead } from '../lib/data/lead-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
+import { alertGone } from '../lib/nav/alert-gone.ts';
+import { saveThen } from '../lib/nav/save-then.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { space } from '../theme/theme.ts';
@@ -27,6 +29,7 @@ const DOT = { width: 12, height: 12, borderRadius: 6 } as const;
 function MarkSheet() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();
+  const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
   const stored = useStoredLead(id);
@@ -61,20 +64,23 @@ function MarkSheet() {
     if (!choice || !ready) return;
     setBusy(true);
     setError(null);
-    try {
-      const res = await api.markLead(id, {
-        projectId,
-        to: choice,
-        ...(choice === 'not_qualified' && reason ? { reason } : {}),
-      });
-      leadStore.patch(id, res.lead);
-      toast(t('leads.mark.saved', { status: t(`leads.status.${choice}`) }));
-      router.back();
-    } catch (e) {
-      setError(errorMessage(e) || t('leads.mark.failed'));
-    } finally {
-      setBusy(false);
-    }
+    await saveThen({
+      save: async () => {
+        const res = await api.markLead(id, {
+          projectId,
+          to: choice,
+          ...(choice === 'not_qualified' && reason ? { reason } : {}),
+        });
+        leadStore.patch(id, res.lead);
+        toast(t('leads.mark.saved', { status: t(`leads.status.${choice}`) }));
+      },
+      stillOpen,
+      leave: () => router.back(),
+      failed: t('leads.mark.failed'),
+      inSheet: setError,
+      gone: alertGone(t('states.error.title')),
+      end: () => setBusy(false),
+    });
   };
 
   const pick = (c: Choice) => {

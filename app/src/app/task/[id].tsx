@@ -2,19 +2,21 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Screen } from '../../components/layout/screen.tsx';
-import { Notice } from '../../components/states/notice.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
+import { Notice } from '../../components/states/notice.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Card } from '../../components/ui/card.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
-import { errorMessage } from '../../lib/api/error-message.ts';
 import { taskStore, useStoredTask } from '../../lib/data/task-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { dueLabel } from '../../lib/format/due.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { alertGone } from '../../lib/nav/alert-gone.ts';
+import { saveThen } from '../../lib/nav/save-then.ts';
+import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
@@ -24,6 +26,7 @@ import { MIN_TARGET, space } from '../../theme/theme.ts';
 function TaskScreen() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();
+  const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -63,15 +66,18 @@ function TaskScreen() {
   const finish = async () => {
     setBusy(true);
     setError(null);
-    try {
-      taskStore.put(await api.completeTask(projectId, task.id));
-      toast(t('tasks.detail.saved'));
-      router.back();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    await saveThen({
+      save: async () => {
+        taskStore.put(await api.completeTask(projectId, task.id));
+        toast(t('tasks.detail.saved'));
+      },
+      stillOpen,
+      leave: () => router.back(),
+      failed: t('states.error.generic'),
+      inSheet: setError,
+      gone: alertGone(t('states.error.title')),
+      end: () => setBusy(false),
+    });
   };
 
   return (

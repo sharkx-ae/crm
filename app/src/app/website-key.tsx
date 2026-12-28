@@ -5,10 +5,12 @@ import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { errorMessage } from '../lib/api/error-message.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { alertGone } from '../lib/nav/alert-gone.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { saveThen } from '../lib/nav/save-then.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 
@@ -16,6 +18,7 @@ import { useSession } from '../lib/session/session-context.tsx';
 function KeySheet() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
+  const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -26,16 +29,19 @@ function KeySheet() {
     if (busy) return;
     setBusy(true);
     setError(null);
-    try {
-      await api.rotateFormKey(projectId);
-      integrationsStore.bump(); // the form screen asks for the new script
-      toast(t('integrations.snippet.rotated'));
-      router.back();
-    } catch (e) {
-      setError(errorMessage(e) || t('integrations.snippet.rotateFailed'));
-    } finally {
-      setBusy(false);
-    }
+    await saveThen({
+      save: async () => {
+        await api.rotateFormKey(projectId);
+        integrationsStore.bump(); // the form screen asks for the new script
+        toast(t('integrations.snippet.rotated'));
+      },
+      stillOpen,
+      leave: () => router.back(),
+      failed: t('integrations.snippet.rotateFailed'),
+      inSheet: setError,
+      gone: alertGone(t('states.error.title')),
+      end: () => setBusy(false),
+    });
   };
 
   return (

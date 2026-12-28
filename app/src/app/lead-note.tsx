@@ -5,9 +5,11 @@ import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { errorMessage } from '../lib/api/error-message.ts';
 import { notesStore } from '../lib/data/lead-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { alertGone } from '../lib/nav/alert-gone.ts';
+import { saveThen } from '../lib/nav/save-then.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 
@@ -15,6 +17,7 @@ import { useSession } from '../lib/session/session-context.tsx';
 function NoteSheet() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();
+  const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
   const [text, setText] = useState('');
@@ -24,16 +27,19 @@ function NoteSheet() {
   const save = async () => {
     setBusy(true);
     setError(null);
-    try {
-      await api.addNote(id, { projectId, text: text.trim() });
-      notesStore.bump();
-      toast(t('leads.note.saved'));
-      router.back();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    await saveThen({
+      save: async () => {
+        await api.addNote(id, { projectId, text: text.trim() });
+        notesStore.bump();
+        toast(t('leads.note.saved'));
+      },
+      stillOpen,
+      leave: () => router.back(),
+      failed: t('states.error.generic'),
+      inSheet: setError,
+      gone: alertGone(t('states.error.title')),
+      end: () => setBusy(false),
+    });
   };
 
   return (

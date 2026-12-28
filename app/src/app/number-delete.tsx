@@ -7,12 +7,14 @@ import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
-import { errorMessage } from '../lib/api/error-message.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
 import { deleteSentence } from '../lib/integrations/cards.ts';
+import { alertGone } from '../lib/nav/alert-gone.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { saveThen } from '../lib/nav/save-then.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useMe, useSession } from '../lib/session/session-context.tsx';
 
@@ -26,6 +28,7 @@ function DeleteSheet() {
     last4: string;
   }>();
   const router = useRouter();
+  const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -39,16 +42,19 @@ function DeleteSheet() {
     if (busy || counts.status !== 'ready') return;
     setBusy(true);
     setError(null);
-    try {
-      await api.deleteWaNumber(projectId, numberId);
-      integrationsStore.bump();
-      toast(t('integrations.whatsapp.delete.done'));
-      router.back();
-    } catch (e) {
-      setError(errorMessage(e) || t('integrations.whatsapp.delete.failed'));
-    } finally {
-      setBusy(false);
-    }
+    await saveThen({
+      save: async () => {
+        await api.deleteWaNumber(projectId, numberId);
+        integrationsStore.bump();
+        toast(t('integrations.whatsapp.delete.done'));
+      },
+      stillOpen,
+      leave: () => router.back(),
+      failed: t('integrations.whatsapp.delete.failed'),
+      inSheet: setError,
+      gone: alertGone(t('states.error.title')),
+      end: () => setBusy(false),
+    });
   };
 
   return (

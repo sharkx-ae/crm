@@ -7,9 +7,11 @@ import { Icon } from '../components/ui/icon.tsx';
 import { OptionRow } from '../components/ui/option-row.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import type { TicketStatus } from '../contracts/tickets.ts';
-import { errorMessage } from '../lib/api/error-message.ts';
 import { ticketStore } from '../lib/data/ticket-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { alertGone } from '../lib/nav/alert-gone.ts';
+import { saveThen } from '../lib/nav/save-then.ts';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -25,6 +27,7 @@ function StatusSheet() {
     current: TicketStatus;
   }>();
   const router = useRouter();
+  const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -36,16 +39,19 @@ function StatusSheet() {
     if (status === current) return router.back(); // the same status: nothing to save
     setBusy(status);
     setError(null);
-    try {
-      await api.setTicketStatus(id, { projectId, status });
-      ticketStore.bump(); // the ticket and the list ask again
-      toast(t(`support.statusSheet.markedAs.${status}`));
-      router.back();
-    } catch (e) {
-      setError(errorMessage(e) || t('support.statusSheet.failed'));
-    } finally {
-      setBusy(null);
-    }
+    await saveThen({
+      save: async () => {
+        await api.setTicketStatus(id, { projectId, status });
+        ticketStore.bump(); // the ticket and the list ask again
+        toast(t(`support.statusSheet.markedAs.${status}`));
+      },
+      stillOpen,
+      leave: () => router.back(),
+      failed: t('support.statusSheet.failed'),
+      inSheet: setError,
+      gone: alertGone(t('states.error.title')),
+      end: () => setBusy(null),
+    });
   };
 
   return (

@@ -8,6 +8,7 @@ import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
 import { computerLink } from '../lib/integrations/website.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useStillOpen } from '../lib/nav/use-still-open.ts';
 
 // Connect or reconnect a WhatsApp number (M16 S5). Meta's QR pop-up has to be scanned by the WhatsApp Business app, which
 // is usually on this very phone, so the app does not offer it: it explains and sends the person a link for a computer.
@@ -15,6 +16,7 @@ import { RequireRoute } from '../lib/nav/require-route.tsx';
 function ComputerSheet() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
+  const stillOpen = useStillOpen();
   const webUrl = getEnv().webUrl;
   const send = () => {
     if (!webUrl) return;
@@ -22,7 +24,9 @@ function ComputerSheet() {
     void Share.share({
       message: t('integrations.whatsapp.computer.shareMessage', { url }),
     })
-      .then(() => router.back())
+      .then(() => {
+        if (stillOpen()) router.back(); // a sheet closed while sharing must not close the screen under it (M23-07)
+      })
       .catch(() => undefined);
   };
   return (
