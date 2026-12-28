@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { getPool } from '../../src/db/index.ts';
 import { setEmailTransport } from '../../src/lib/email/index.ts';
@@ -26,6 +26,7 @@ let manager: string;
 let pending: string;
 let ended: string;
 let resolved = 0;
+let mail: Awaited<ReturnType<typeof buildTestApp>>['mail'];
 
 beforeAll(async () => {
   await raw.connect();
@@ -36,6 +37,7 @@ beforeAll(async () => {
     },
   });
   app = built.app;
+  mail = built.mail;
   w = await seedWorld();
   const person = async () => (await seedUser({ role: 'manager' })).email;
   manager = (await signIn(app, built.mail, await person())).token;
@@ -187,6 +189,67 @@ describe.each(uploads)('M22-01: the upload of a $name', (u) => {
     expect([res?.status, res?.body]).toEqual([200, expect.any(String)]);
     expect(resolved - before).toBe(1);
     expect(await hitsOf(ip)).toBe(1);
+  });
+});
+
+// The services trust the session they get (they do not read it again in their transaction), so who is asking must still
+// be true when the body has arrived, which can take up to a minute.
+describe.each(uploads)('M22-01: access that ends while a $name is on its way', (u) => {
+  const written = async () =>
+    Number(
+      (
+        await raw.query(
+          `select (select count(*) from wa_messages where project_id = $1 and direction = 'out')
+                + (select count(*) from csv_imports where project_id = $1)
+                + (select count(*) from audit_log where project_id = $1) as n`,
+          [w.a.projectId],
+        )
+      ).rows[0].n,
+    );
+  /** The head and one byte, then `meanwhile`, then the rest a good second later. */
+  const slowly = async (meanwhile: (userId: string) => Promise<unknown>) => {
+    const user = await seedUser({ role: 'client', projectId: w.a.projectId });
+    const { token } = await signIn(app, mail, user.email);
+    const [ip, before, looks] = [freshIp(), await written(), resolved];
+    const later = (async () => {
+      await vi.waitFor(() => expect(resolved).toBe(looks + 1));
+      await meanwhile(user.id);
+      await new Promise((r) => setTimeout(r, 1200));
+      return u.file.subarray(1);
+    })();
+    const res = await upload(
+      u,
+      { ...bearer(token), ...from(ip) },
+      { length: u.file.length, send: u.file.subarray(0, 1), later, flood: false },
+    );
+    return {
+      status: res?.status,
+      code: JSON.parse(res?.body ?? '{}').error?.code,
+      rows: (await written()) - before,
+      looks: resolved - looks,
+      charged: await hitsOf(ip),
+    };
+  };
+  const refused = { rows: 0, looks: 2, charged: 1 };
+
+  it('session ended, or person disabled: 401 and nothing is written', async () => {
+    const unauthenticated = { ...refused, status: 401, code: 'UNAUTHENTICATED' };
+    expect(
+      await slowly((id) => raw.query('delete from sessions where user_id = $1', [id])),
+    ).toEqual(unauthenticated);
+    expect(
+      await slowly((id) => raw.query(`update users set status = 'disabled' where id = $1`, [id])),
+    ).toEqual(unauthenticated);
+  });
+
+  it('removed from the project: 404 and nothing is written', async () => {
+    expect(
+      await slowly((id) => raw.query('delete from project_members where user_id = $1', [id])),
+    ).toEqual({ ...refused, status: 404, code: 'NOT_FOUND' });
+  });
+
+  it('nothing changed: the slow file is taken, and the address is charged once', async () => {
+    expect(await slowly(async () => {})).toMatchObject({ status: 200, looks: 2, charged: 1 });
   });
 });
 

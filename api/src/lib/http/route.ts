@@ -48,6 +48,11 @@ export async function requireSession(
   return resolved;
 }
 
+// A body may take up to a minute to arrive. A session that was ended, or a person who was disabled or removed from the
+// project in that time, must not write any more, and the services trust the session they are given: when more than this
+// passed since the look before the body, the handler looks again (without charging the address a second time).
+const LOOK_AGAIN_AFTER_MS = 1000;
+
 // M22-01: the phone's routes are on the open internet, so who is asking is settled before their body is read (16 MB
 // for a file). Runs as the route's own `onRequest`, after the app's hooks (request id, context, address).
 const admitPhone = (access: RouteAccess) =>
@@ -55,7 +60,8 @@ const admitPhone = (access: RouteAccess) =>
     try {
       // Capped per address before the token is even looked up.
       await chargeMobileAddress(req.sx.ip);
-      req.sx.phoneSession = await requireSession(req.server, req, access, 'mobile');
+      const session = await requireSession(req.server, req, access, 'mobile');
+      req.sx.phone = { session, at: performance.now() };
     } catch (e) {
       stopReading(req, reply);
       throw e;
@@ -161,8 +167,8 @@ declare module 'fastify' {
     sharkxAssertAudit: boolean;
   }
   interface FastifyRequest {
-    /** `phoneSession`: who a phone request is, resolved in `onRequest`, before its body was read (M22-01). */
-    sx: { ip: string; userId?: string; phoneSession?: ResolvedSession };
+    /** `phone`: who a phone request is, resolved in `onRequest` before its body was read (M22-01), and when. */
+    sx: { ip: string; userId?: string; phone?: { session: ResolvedSession; at: number } };
   }
 }
 
@@ -241,8 +247,12 @@ export function defineRoute<
       if (needsSession) {
         if (spec.channel === 'mobile') {
           // Charged and resolved already (`admitPhone`). Nothing kept means the hook did not run: refuse.
-          session = req.sx.phoneSession ?? null;
-          if (!session) throw new AppError('UNAUTHENTICATED');
+          const kept = req.sx.phone;
+          if (!kept) throw new AppError('UNAUTHENTICATED');
+          session =
+            performance.now() - kept.at > LOOK_AGAIN_AFTER_MS
+              ? await requireSession(app, req, spec.access, spec.channel)
+              : kept.session;
         } else {
           session = await requireSession(app, req, spec.access, spec.channel);
         }

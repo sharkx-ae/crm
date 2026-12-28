@@ -29,6 +29,8 @@ export type RawRequest = {
   length?: number;
   /** What is really sent of the body, right after the head. */
   send?: Buffer | string;
+  /** The rest of the body, sent when this resolves. */
+  later?: Promise<Buffer | string>;
   chunked?: boolean;
   /** Keep writing zero bytes, as fast as the server takes them, until `length` is sent or the connection ends. */
   flood?: boolean;
@@ -92,6 +94,7 @@ export function rawRequest(port: number, r: RawRequest): Promise<RawAnswer | nul
     ];
     socket.write(`${head.join('\r\n')}\r\n\r\n`);
     if (r.send !== undefined) socket.write(r.send);
+    void r.later?.then((rest) => socket.write(rest));
     if (!r.flood) return;
     const block = Buffer.alloc(64 * 1024);
     let left = (r.length ?? 0) - Buffer.byteLength(r.send ?? '');
