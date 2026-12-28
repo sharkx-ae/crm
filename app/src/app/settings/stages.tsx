@@ -13,7 +13,7 @@ import { OfflineNotice } from '../../components/states/offline-banner.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
-import { isStale } from '../../lib/api/error.ts';
+import { isSessionOver } from '../../lib/api/error.ts';
 import { stagesChanged } from '../../lib/data/signal.ts';
 import { stageStore, useStages } from '../../lib/data/stage-store.ts';
 import { t } from '../../lib/i18n/index.ts';
@@ -40,7 +40,7 @@ function Stages({ projectId }: { projectId: string }) {
     try {
       stageStore.loaded(mine, await fetchStages(api, projectId));
     } catch (error) {
-      if (isStale(error)) return;
+      if (isSessionOver(error)) return;
       if (stageStore.failed(mine, error)) toast(t('states.error.refreshFailed'), 'error');
     }
   }, [api, projectId, toast]);

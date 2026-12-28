@@ -8,7 +8,6 @@ it('no screen asks only for a dropped answer before it tells a failure', () => {
     .filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.'))
     .filter((f) => /\bisStale\(/.test(readFileSync(`src/${f}`, 'utf8')));
   expect(users.sort()).toEqual([
-    'app/settings/stages.tsx',
     'app/setup-fields.tsx', // loading the forms: shown in the screen
     'app/setup-webhook.tsx',
     'components/states/error-state.tsx',

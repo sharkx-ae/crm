@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiError } from '../api/error.ts';
 import type { Board } from '../pipeline/board.ts';
 import { pipelineStore } from './pipeline-store.ts';
 
@@ -73,6 +74,12 @@ describe('the pipeline store', () => {
     pipelineStore.open('p1|filtered');
     pipelineStore.failed(pipelineStore.begin(), new Error('x'), 'Try again');
     expect(pipelineStore.get()).toMatchObject({ status: 'error', board: null });
+  });
+
+  it('a board that is not for this person any more does not stay on screen (M23-21)', () => {
+    const closed = new ApiError('FORBIDDEN', 403);
+    pipelineStore.failed(pipelineStore.begin(), closed, 'No access');
+    expect(pipelineStore.get()).toMatchObject({ status: 'error', board: null, error: closed });
   });
 
   it('only the newest answer lands, and none of an older client project', () => {

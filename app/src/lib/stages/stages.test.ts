@@ -192,4 +192,10 @@ describe('the stage list and its moves', () => {
     expect(stageStore.failed(stageStore.begin('p2'), new Error('x'))).toBe(false);
     expect(stageStore.get().status).toBe('error');
   });
+
+  it('a list that is not for this person any more goes (M23-21)', () => {
+    open();
+    expect(stageStore.failed(stageStore.begin('p1'), new ApiError('FORBIDDEN', 403))).toBe(false);
+    expect(stageStore.get()).toMatchObject({ status: 'error', stages: [] });
+  });
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { useToast } from '../../components/ui/toast.tsx';
-import { isStale } from '../api/error.ts';
+import { isSessionOver, isStale } from '../api/error.ts';
 import { t } from '../i18n/index.ts';
 import { useStillOpen } from '../nav/use-still-open.ts';
 import {
@@ -10,6 +10,7 @@ import {
   type PagedState,
   pagedReducer,
 } from './paged-list.ts';
+import { isTakenAway } from './refresh-failure.ts';
 
 type Page<Row, Extra> = { rows: Row[]; total: number; more?: boolean; extra: Extra };
 
@@ -40,7 +41,8 @@ export function usePagedList<Row extends { id: string }, Extra>(
         dispatch({ type: 'loaded', key: k, page, ...res });
       } catch (error) {
         if (isStale(error)) return;
-        if (stillOpen() && isFailedRefresh(stateRef.current, { key: k, page })) {
+        const told = isTakenAway(error) || isSessionOver(error); // by the error page, or by the sign-in page
+        if (!told && stillOpen() && isFailedRefresh(stateRef.current, { key: k, page })) {
           toast(t('states.error.refreshFailed'), 'error');
         }
         dispatch({ type: 'failed', key: k, page, error });

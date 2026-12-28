@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../../components/ui/toast.tsx';
-import { isStale } from '../api/error.ts';
+import { isSessionOver, isStale } from '../api/error.ts';
 import { t } from '../i18n/index.ts';
 import { type LoadStatus, onLoadFailure } from './refresh-failure.ts';
 
@@ -31,7 +31,7 @@ export function useResource<T>(key: string, load: () => Promise<T>) {
       } catch (error) {
         if (isStale(error) || k !== keyRef.current) return;
         if (onLoadFailure(statusRef.current, refreshing, error) === 'keep') {
-          toast(t('states.error.refreshFailed'), 'error');
+          if (!isSessionOver(error)) toast(t('states.error.refreshFailed'), 'error');
         } else {
           setState({ status: 'error', error });
         }

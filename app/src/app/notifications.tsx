@@ -46,7 +46,8 @@ function NotificationsScreen() {
     setBusy(true);
     try {
       setStatus(await job());
-    } catch {
+    } catch (e) {
+      if (isSessionOver(e)) return;
       Alert.alert(t('notifications.failed'));
     } finally {
       setBusy(false);

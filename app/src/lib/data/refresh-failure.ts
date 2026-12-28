@@ -6,7 +6,8 @@ import { ApiError } from '../api/error.ts';
 // more, or not for this person: a deleted contact must not stay on screen as if only the connection were bad.
 export type LoadStatus = 'loading' | 'ready' | 'error';
 
-const isTakenAway = (error: unknown): boolean =>
+/** Deleted, or not for this person any more: what is on screen must go. */
+export const isTakenAway = (error: unknown): boolean =>
   error instanceof ApiError &&
   error.kind === 'api' &&
   (error.status === 403 || error.status === 404);

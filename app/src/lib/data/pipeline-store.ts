@@ -8,6 +8,7 @@ import {
   openingStage,
   undoMove,
 } from '../pipeline/board.ts';
+import { isTakenAway } from './refresh-failure.ts';
 
 // The board, shared by the Pipeline screen, its filter and "Move to" sheets and a lead opened from it (M14). In memory
 // only; emptied when the client project changes and at sign-out (project-context.tsx).
@@ -77,11 +78,11 @@ export const pipelineStore = {
     if (lands(load))
       set({ status: 'ready', board, error: null, stageId: openingStage(board, state.stageId) });
   },
-  /** A failed refresh keeps the board that is on screen and says so. */
+  /** A failed refresh keeps the board that is on screen and says so, unless it is not for this person any more (M23-21). */
   failed(load: Load, error: unknown, notice: string) {
     if (!lands(load)) return;
-    if (state.board) set({ notice });
-    else set({ status: 'error', error });
+    if (state.board && !isTakenAway(error)) set({ notice });
+    else set({ status: 'error', board: null, notice: null, error });
   },
   retry: () => set({ status: 'loading', error: null, notice: null, reloads: state.reloads + 1 }),
   show: (stageId: string) => set({ stageId }),

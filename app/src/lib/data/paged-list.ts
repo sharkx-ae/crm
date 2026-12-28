@@ -1,3 +1,5 @@
+import { isTakenAway } from './refresh-failure.ts';
+
 // The state of a list that loads a page at a time (leads). Pure, so the awkward cases are tested: a new filter
 // while a page is still loading, a failed next page, pull to refresh, the same row arriving twice.
 export type PagedState<Row, Extra> = {
@@ -90,7 +92,10 @@ export function pagedReducer<Row extends { id: string }, Extra>(
     }
     case 'failed':
       if (e.key !== s.key) return s;
-      // A failed refresh changes nothing on screen; the person is told by a message (M23-21), and "Retry" at the end of the
+      if (isFailedRefresh(s, e) && isTakenAway(e.error)) {
+        return { ...initialPaged<Row, Extra>(s.key), status: 'error', error: e.error }; // not for this person any more
+      }
+      // Any other failed refresh changes nothing on screen; the person is told by a message (M23-21), and "Retry" at the end of the
       // list stays what it is: the next page again.
       if (isFailedRefresh(s, e)) return { ...s, status: 'ready', more: 'idle', error: null };
       // A failed first page leaves an error screen; a failed next page keeps the rows and offers Retry at the end.

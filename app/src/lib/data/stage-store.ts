@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Stage } from '../../contracts/pipeline.ts';
+import { isTakenAway } from './refresh-failure.ts';
 
 // The pipeline stages of one client project, shared by the screen and its sheets (M17 S5). In memory only; emptied when
 // the client project changes and at sign-out (store-registry.ts). A write puts its answer here at once, so the next move
@@ -50,11 +51,11 @@ export const stageStore = {
     set({ status: 'ready', stages, error: null });
     return true;
   },
-  /** A failed refresh keeps the list that is shown. True when the person should be told. */
+  /** A failed refresh keeps the list that is shown, unless it is not for this person any more (M23-21). True when the person should be told. */
   failed(load: StageLoad, error: unknown): boolean {
     if (!lands(load)) return false;
-    if (state.status === 'ready') return true;
-    set({ status: 'error', error });
+    if (state.status === 'ready' && !isTakenAway(error)) return true;
+    set({ status: 'error', stages: [], error });
     return false;
   },
   retry: () => set({ status: 'loading', error: null }),

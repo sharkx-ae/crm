@@ -224,7 +224,7 @@ describe('usePagedList', () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync('src/lib/data/use-paged-list.ts', 'utf8');
     expect(src).toMatch(
-      /stillOpen\(\) && isFailedRefresh\(stateRef\.current, \{ key: k, page \}\)\) \{\s*toast\(t\('states\.error\.refreshFailed'\), 'error'\)/,
+      /!told && stillOpen\(\) && isFailedRefresh\(stateRef\.current, \{ key: k, page \}\)\) \{\s*toast\(t\('states\.error\.refreshFailed'\), 'error'\)/,
     );
   });
 });
