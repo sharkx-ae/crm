@@ -9,10 +9,11 @@ import { inQuietHours } from './quiet-hours.ts';
 import { deviceTokens, pushPrefs } from './schema.ts';
 
 // M4. One pass of the worker's cron job: every bell row of the last ten minutes that nobody has pushed yet becomes at
-// most one push per phone of its recipient. A row is "handled" (pushed_at set) whatever happens to it, so nothing is sent
-// twice and nothing piles up: muted people, people in quiet hours and people with no phone are skipped, not retried.
-// The one exception is an outage at Expo: those rows stay for the next minute. Rows older than the window are never sent
-// late (a push for something from an hour ago is noise). Bell rows are tenant rows, so they are read and closed one
+// most one push per phone of its recipient. A row is claimed (pushed_at set) BEFORE anything is sent, with `for update
+// skip locked`, so two workers at once (a deploy) never take the same row (M22-06). That is at-most-once: if the process
+// dies between the claim and Expo's answer, the pushes of the claimed rows are lost (the bell rows stay, unread, in the
+// app). Muted people, people in quiet hours and people with no phone stay claimed: skipped, not retried. Only when Expo
+// could not be reached is the claim given back, for the next minute. Rows older than the window are never sent late (a push for something from an hour ago is noise). Bell rows are tenant rows, so they are read and closed one
 // client project at a time, like every other cross-project job (conversion.sweep); devices and preferences belong to a
 // person, not a project, and are read once.
 //
@@ -42,6 +43,45 @@ type Row = {
   kind: NotificationKind;
   refId: string | null;
 };
+
+/** Takes up to `limit` open rows of this client project, oldest first; rows another run holds are passed over. */
+async function claim(tx: Tx, since: Date, now: Date, limit: number): Promise<Row[]> {
+  const open = await tx
+    .select({
+      id: notifications.id,
+      userId: notifications.userId,
+      projectId: notifications.projectId,
+      kind: notifications.kind,
+      refId: notifications.refId,
+    })
+    .from(notifications)
+    .where(and(isNull(notifications.pushedAt), gt(notifications.createdAt, since)))
+    .orderBy(notifications.createdAt)
+    .limit(limit)
+    .for('update', { skipLocked: true });
+  if (open.length === 0) return open;
+  await tx
+    .update(notifications)
+    .set({ pushedAt: now })
+    .where(
+      inArray(
+        notifications.id,
+        open.map((r) => r.id),
+      ),
+    );
+  return open;
+}
+
+/** Gives claimed rows back (nothing reached a phone), so the next run takes them again. */
+async function release(rows: Row[]): Promise<void> {
+  const byProject = new Map<string, string[]>();
+  for (const r of rows) byProject.set(r.projectId, [...(byProject.get(r.projectId) ?? []), r.id]);
+  for (const [projectId, ids] of byProject) {
+    await withSystem(projectId, (tx) =>
+      tx.update(notifications).set({ pushedAt: null }).where(inArray(notifications.id, ids)),
+    );
+  }
+}
 
 /** Closes up to `batch` rows older than the window, unsent. Returns how many it closed. */
 async function closeOld(tx: Tx, since: Date, now: Date, batch: number): Promise<number> {
@@ -77,44 +117,36 @@ export async function dispatchPush(
     await withSystem(null, (tx) => tx.select({ id: projects.id }).from(projects))
   ).map((p) => p.id);
 
-  // 1. the open rows, per client project
+  // 1. claim the open rows, per client project. 2. read what their recipients want and where they can be reached.
+  // Nothing has been sent yet, so a failure in either gives the claimed rows back.
   const rows: Row[] = [];
-  for (const projectId of projectIds) {
-    if (rows.length >= MAX_ROWS) break;
-    const round = await withSystem(projectId, async (tx) => {
-      const open = await tx
-        .select({
-          id: notifications.id,
-          userId: notifications.userId,
-          projectId: notifications.projectId,
-          kind: notifications.kind,
-          refId: notifications.refId,
-        })
-        .from(notifications)
-        .where(and(isNull(notifications.pushedAt), gt(notifications.createdAt, since)))
-        .limit(PER_PROJECT);
-      // Rows that fell out of the window are closed unsent, so the "unpushed" index stays small (first batch here).
-      return { open, closed: await closeOld(tx, since, now, closeBatch) };
-    });
-    rows.push(...round.open);
-    // A full batch means there may be more: a few more batches now, the rest on the next runs.
-    let closed = round.closed;
-    for (let i = 1; i < maxBatches && closed >= closeBatch; i++) {
-      closed = await withSystem(projectId, (tx) => closeOld(tx, since, now, closeBatch));
+  const { devices, prefs } = await (async () => {
+    for (const projectId of projectIds) {
+      if (rows.length >= MAX_ROWS) break;
+      const round = await withSystem(projectId, async (tx) => {
+        const taken = await claim(tx, since, now, PER_PROJECT);
+        // Rows that fell out of the window are closed unsent, so the "unpushed" index stays small (first batch here).
+        return { taken, closed: await closeOld(tx, since, now, closeBatch) };
+      });
+      rows.push(...round.taken);
+      // A full batch means there may be more: a few more batches now, the rest on the next runs.
+      let closed = round.closed;
+      for (let i = 1; i < maxBatches && closed >= closeBatch; i++) {
+        closed = await withSystem(projectId, (tx) => closeOld(tx, since, now, closeBatch));
+      }
     }
-  }
 
-  // 2. what their recipients want, and where they can be reached (person-level, not tenant rows)
-  const userIds = [...new Set(rows.map((r) => r.userId))];
-  const [devices, prefs] =
-    userIds.length === 0
-      ? [[], []]
-      : await withSystem(null, (tx) =>
-          Promise.all([
-            tx.select().from(deviceTokens).where(inArray(deviceTokens.userId, userIds)),
-            tx.select().from(pushPrefs).where(inArray(pushPrefs.userId, userIds)),
-          ]),
-        );
+    // Devices and preferences belong to a person, not to a client project.
+    const userIds = [...new Set(rows.map((r) => r.userId))];
+    if (userIds.length === 0) return { devices: [], prefs: [] };
+    return withSystem(null, async (tx) => ({
+      devices: await tx.select().from(deviceTokens).where(inArray(deviceTokens.userId, userIds)),
+      prefs: await tx.select().from(pushPrefs).where(inArray(pushPrefs.userId, userIds)),
+    }));
+  })().catch(async (err: unknown) => {
+    await release(rows);
+    throw err;
+  });
   const prefsOf = new Map<string, PushPrefs>(
     prefs.map((p) => [
       p.userId,
@@ -147,7 +179,7 @@ export async function dispatchPush(
     const token = messages[i]?.to;
     if (token && t.status === 'error' && t.error === 'DeviceNotRegistered') dead.add(token);
   });
-  // An outage at Expo: the row stays unpushed and the next minute tries again, inside the window. Only a row that no
+  // An outage at Expo: the claim is given back and the next minute tries again, inside the window. Only a row that no
   // phone received is retried: if one of its phones got the push, trying again would send that phone a second one.
   const retry = new Set<string>();
   for (const [rowId, idxs] of messagesOfRow) {
@@ -156,17 +188,7 @@ export async function dispatchPush(
       retry.add(rowId);
     }
   }
-
-  // 4. close what is done, per client project
-  const closing = rows.filter((r) => !retry.has(r.id));
-  const byProject = new Map<string, string[]>();
-  for (const r of closing)
-    byProject.set(r.projectId, [...(byProject.get(r.projectId) ?? []), r.id]);
-  for (const [projectId, ids] of byProject) {
-    await withSystem(projectId, (tx) =>
-      tx.update(notifications).set({ pushedAt: now }).where(inArray(notifications.id, ids)),
-    );
-  }
+  await release(rows.filter((r) => retry.has(r.id)));
   if (dead.size > 0) {
     await withSystem(null, (tx) =>
       tx.delete(deviceTokens).where(inArray(deviceTokens.token, [...dead])),
@@ -174,7 +196,7 @@ export async function dispatchPush(
   }
 
   return {
-    handled: closing.length,
+    handled: rows.length - retry.size,
     sent: tickets.filter((t) => t.status === 'ok').length,
     skipped,
     removedTokens: dead.size,
