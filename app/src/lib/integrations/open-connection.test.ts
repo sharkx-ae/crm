@@ -137,3 +137,11 @@ describe('a client project that cannot be opened is an error, not a success (M23
     );
   });
 });
+
+describe('a row of Connections is headed by the client project (M23-32)', () => {
+  it('names the client project first and the connector in the line under it, as the mockup does', () => {
+    const s = readFileSync('src/app/connections.tsx', 'utf8');
+    expect(s).toMatch(/name=\{row\.projectName\}/);
+    expect(s).toMatch(/line=\{\[t\(`integrations\.platform\.\$\{row\.platform\}`\)/);
+  });
+});

@@ -157,11 +157,12 @@ function Connections() {
             <ConnectorCard
               key={`${row.projectId}:${row.platform}`}
               platform={row.platform}
-              name={t(`integrations.platform.${row.platform}`)}
-              line={[row.projectName, cardLine(row, timeAgo)].filter(Boolean).join(' · ')}
+              name={row.projectName}
+              line={[t(`integrations.platform.${row.platform}`), cardLine(row, timeAgo)]
+                .filter(Boolean)
+                .join(' · ')}
               status={row.status}
               onPress={() => void open(row.projectId, row.platform)}
-              hint={row.projectName}
             />
           ))}
         </View>
