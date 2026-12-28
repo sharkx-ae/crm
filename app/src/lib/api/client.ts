@@ -77,30 +77,36 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       );
 
       let res: Response;
+      let payload: unknown;
+      // The limit runs until the whole answer is read, not only until its first part arrives (M23-04): a body that never
+      // ends is a timeout the screen can retry, not a screen that loads for ever.
       try {
-        res = await doFetch(base + path, {
-          method: init.method ?? (init.body !== undefined || init.raw ? 'POST' : 'GET'),
-          headers,
-          body: init.raw
-            ? init.raw.body
-            : init.body !== undefined
-              ? JSON.stringify(init.body)
-              : undefined,
-          signal: controller.signal,
-        });
-      } catch {
-        throw new ApiError('INTERNAL', 0, { kind: timedOut ? 'timeout' : 'network' });
+        try {
+          res = await doFetch(base + path, {
+            method: init.method ?? (init.body !== undefined || init.raw ? 'POST' : 'GET'),
+            headers,
+            body: init.raw
+              ? init.raw.body
+              : init.body !== undefined
+                ? JSON.stringify(init.body)
+                : undefined,
+            signal: controller.signal,
+          });
+        } catch {
+          throw new ApiError('INTERNAL', 0, { kind: timedOut ? 'timeout' : 'network' });
+        }
+
+        if (res.status !== 204) {
+          try {
+            payload = await res.json();
+          } catch {
+            throw timedOut
+              ? new ApiError('INTERNAL', 0, { kind: 'timeout' })
+              : new ApiError('INTERNAL', res.status, { kind: 'contract' });
+          }
+        }
       } finally {
         clearTimeout(timer);
-      }
-
-      let payload: unknown;
-      if (res.status !== 204) {
-        try {
-          payload = await res.json();
-        } catch {
-          throw new ApiError('INTERNAL', res.status, { kind: 'contract' });
-        }
       }
 
       if (!res.ok) {

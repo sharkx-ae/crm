@@ -291,3 +291,40 @@ describe('an answer for a session that is no longer in use (stale)', () => {
     await expect(verify).resolves.toEqual({ ok: true });
   });
 });
+
+// M23-04: the time limit runs until the whole answer is read, not only until its first part arrives.
+describe('the time limit (M23-04)', () => {
+  // An answer whose headers arrive at once and whose body never ends, as on a connection that drops mid-answer.
+  const hanging = (signal: AbortSignal | null | undefined) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          signal?.addEventListener('abort', () => controller.error(new DOMException('aborted')));
+        },
+      }) as unknown as ConstructorParameters<typeof Response>[0],
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+
+  it('ends a call whose body never finishes, as a timeout the screen can retry', async () => {
+    const client = createApiClient({
+      baseUrl: 'https://api.example.com',
+      getToken: () => 'tok',
+      fetch: (async (_url: unknown, init?: RequestInit) =>
+        hanging(init?.signal)) as unknown as typeof fetch,
+      timeoutMs: 100,
+    });
+    await expect(client.request(schema, '/slow')).rejects.toMatchObject({
+      kind: 'timeout',
+    });
+  });
+
+  it('still reads a body that finishes in time', async () => {
+    const client = createApiClient({
+      baseUrl: 'https://api.example.com',
+      getToken: () => 'tok',
+      fetch: (async () => json({ ok: true })) as unknown as typeof fetch,
+      timeoutMs: 100,
+    });
+    await expect(client.request(schema, '/fast')).resolves.toEqual({ ok: true });
+  });
+});
