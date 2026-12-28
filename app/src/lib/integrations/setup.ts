@@ -60,17 +60,28 @@ export function stageOf(
 }
 
 /**
+ * Is the account connected already? The answer says so itself, except TikTok's, LinkedIn's and Snapchat's EMPTY one: it is
+ * "no account" and "this account has no form" alike, so only then the card is read.
+ */
+export async function accountConnected(
+  res: { choices: readonly Choice[]; stage?: ChooseStage | undefined },
+  isConnected: () => Promise<boolean>,
+): Promise<boolean> {
+  if (stageOf(res) === 'forms') return true;
+  if (res.stage || res.choices.length > 0) return false;
+  return isConnected();
+}
+
+/**
  * After a save of the account that did not end well: is the account connected all the same (the answer was lost, or someone
  * else connected it meanwhile)? Then sending it again is refused, because the api now reads the id as a form's. Returns the
- * forms part to show, or null when the account is still to be chosen. The card is read only for an empty list.
+ * forms part to show, or null when the account is still to be chosen.
  */
 export async function connectedMeanwhile<
   R extends { choices: readonly Choice[]; stage?: ChooseStage | undefined },
 >(o: { choices: () => Promise<R>; isConnected: () => Promise<boolean> }): Promise<R | null> {
   const res = await o.choices();
-  if (stageOf(res) === 'forms') return res;
-  if (res.stage || res.choices.length > 0) return null;
-  return (await o.isConnected()) ? res : null;
+  return (await accountConnected(res, o.isConnected)) ? res : null;
 }
 
 export const formsIn = (choices: readonly Choice[]): Choice[] =>

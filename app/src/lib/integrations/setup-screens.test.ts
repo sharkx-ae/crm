@@ -8,6 +8,7 @@ const phone = fakePhone();
 const { default: Choose } = await import('../../app/setup-choose.tsx');
 const { default: Fields } = await import('../../app/setup-fields.tsx');
 const { setupStore } = await import('../data/setup-store.ts');
+const { integrationsStore } = await import('../data/integrations-store.ts');
 const { wordsOf } = await import('./setup.ts');
 afterEach(() => setupStore.clear());
 
@@ -26,12 +27,17 @@ const later = () => {
 
 describe.each(['tiktok', 'linkedin', 'snapchat'] as const)('choosing for %s', (platform) => {
   const w = wordsOf(platform);
-  const open = async (step: 'account' | 'forms', answers: unknown[][]) => {
+  const open = async (
+    step: 'account' | 'forms',
+    answers: unknown[][],
+    status = 'not_connected',
+  ) => {
     phone.params = { platform, projectId: PROJECT, step };
     let i = 0;
     phone.api = {
       integrationChoices: vi.fn(async () => ({ choices: answers[i++] ?? [] })),
       saveIntegrationChoices: vi.fn(async () => ({ ok: true })),
+      integrations: vi.fn(async () => ({ cards: [{ platform, status }] })),
     };
     const s = phone.show(Choose);
     await settle();
@@ -42,6 +48,28 @@ describe.each(['tiktok', 'linkedin', 'snapchat'] as const)('choosing for %s', (p
     const s = await open('account', [[]]);
     expect(s.text()).toContain(w.none);
     expect(s.text()).not.toContain(w.noForms);
+  });
+
+  it('somebody else connected the account meanwhile, and it has no form: says so, at opening and after Check again', async () => {
+    const before = integrationsStore.get().version;
+    const s = await open('account', [[], []], 'connected');
+    const { version } = integrationsStore.get();
+    for (let i = 0; i < 2; i++) {
+      expect(s.text()).toContain(w.noForms);
+      expect(s.text()).not.toContain(w.none);
+      s.press(t('integrations.source.checkAgain'));
+      await settle();
+    }
+    expect(version).toBeGreaterThan(before); // the connector screen asks again
+  });
+
+  it('the account was free at opening and is connected at Check again', async () => {
+    const s = await open('account', [[], []]);
+    expect(s.text()).toContain(w.none);
+    phone.api.integrations = async () => ({ cards: [{ platform, status: 'connected' }] });
+    s.press(t('integrations.source.checkAgain'));
+    await settle();
+    expect(s.text()).toContain(w.noForms);
   });
 
   it('an account without forms: says that there is no form, also after Check again', async () => {
@@ -149,8 +177,21 @@ describe('the fields', () => {
     delete errors.f2;
     s.press(SAVE);
     await settle();
-    expect(sent()).toEqual(['f1', 'f2', 'f1', 'f2', 'f3']);
+    expect(sent()).toEqual(['f1', 'f2', 'f3', 'f1', 'f2', 'f3']);
     expect(phone.router.dismissTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaving asks only about what is not saved', async () => {
+    const errors: Record<string, ApiError> = { f3: down };
+    const s = await open(failing(errors));
+    expect(phone.guarded()).toBe(true);
+    s.press(SAVE);
+    await settle();
+    s.all();
+    expect(phone.guarded()).toBe(true); // form 3
+    setupStore.setTarget('f3', 'Q', 'custom'); // its change is taken back: forms 1 and 2 are saved
+    s.all();
+    expect(phone.guarded()).toBe(false);
   });
 
   it('left while it saves: the later forms are still saved, and the one that failed is told', async () => {

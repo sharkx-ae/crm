@@ -46,7 +46,10 @@ export function fakePhone() {
     for (const tree of shown.splice(0)) tree.unmount();
     vi.clearAllMocks();
   });
+  let guarded = false;
   const it = {
+    /** Whether leaving the screen asks first, as last drawn. */
+    guarded: () => guarded,
     me: person() as Me,
     session: null as unknown,
     api: {} as Record<string, unknown>,
@@ -194,7 +197,11 @@ export function fakePhone() {
       useIsFocused: () => true,
       useLocalSearchParams: () => it.params,
       usePathname: () => '/',
-      usePreventRemove: () => () => undefined, // as the router's: it returns the way to let go
+      // As the router's: it returns the way to let go.
+      usePreventRemove: (on: boolean) => {
+        guarded = on;
+        return () => undefined;
+      },
       useNavigation: () => ({ dispatch() {} }),
       useRouter: () => it.router,
     };

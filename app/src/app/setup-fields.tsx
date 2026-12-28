@@ -39,8 +39,8 @@ import { useSession } from '../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, space } from '../theme/theme.ts';
 
 // The last step of setting up a connection (M16 S3): one card per form, each question a row that opens a sheet of targets.
-// "Skip for now" is allowed. Everything is saved with one press, one form after another; the first failure stops and
-// names the form (after the screen was left, the others are still saved and the failure is told in a message).
+// "Skip for now" is allowed. Everything is saved with one press, one form after another; each form that could not be saved
+// is named (in a message when the screen was left meanwhile).
 export default function SetupFieldsRoute() {
   const { platform: raw, projectId: wanted } = useLocalSearchParams<{
     platform: string;
@@ -124,8 +124,8 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
     saving.current = true;
     setBusy(true);
     setSaveProblem(null);
-    // One save per form, in order, from a copy of the drafts taken now (M23-19). The first failure stops here and names
-    // the form; once the screen is left nobody can retry, so the other forms are still saved.
+    // One save per form, in order, from a copy of the drafts taken now (M23-19). All are tried; the message names every
+    // form that is not saved, and Save tries again.
     const res = await saveMappings({
       forms,
       drafts: setupStore.get().drafts,
@@ -133,7 +133,6 @@ function Fields({ projectId, platform }: { projectId: string; platform: SetupPla
       onSaved: (id, mapping) => {
         stored.current[id] = mapping; // saved: leaving after a later failure does not ask about this one
       },
-      keepGoing: () => !stillOpen(),
     });
     saving.current = false;
     const open = stillOpen();
