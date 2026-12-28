@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../../lib/i18n/index.ts';
 import { DIALOG_MAX_WIDTH } from '../../lib/layout/size-class.ts';
 import { toastBus } from '../../lib/ui/toast-bus.ts';
-import { type ToastKind, toastLook } from '../../lib/ui/toast-kind.ts';
+import { hasText, type ToastKind, toastLook } from '../../lib/ui/toast-kind.ts';
 import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { Icon } from './icon.tsx';
 import { Text } from './text.tsx';
@@ -32,6 +32,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
   const show = useCallback((message: string, kind: ToastKind = 'success') => {
+    if (!hasText(message)) return;
     if (timer.current) clearTimeout(timer.current);
     counter.current += 1;
     setToast({ id: counter.current, text: message, kind });

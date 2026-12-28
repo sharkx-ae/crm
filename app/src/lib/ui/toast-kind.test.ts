@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { toastLook } from './toast-kind.ts';
+import { hasText, toastLook } from './toast-kind.ts';
 
 describe('toastLook (M23-06)', () => {
   it('gives a success the check and the dot, and an error the alert icon and no dot', () => {
@@ -18,5 +18,21 @@ describe('where an error is told with a toast', () => {
   it('the toast host passes the kind to its card', () => {
     const src = readFileSync('src/components/ui/toast.tsx', 'utf8');
     expect(src).toContain('toastLook(');
+  });
+});
+
+describe('what may be shown, and what a dropped answer says (M23-49)', () => {
+  it('a toast with no text is never shown (an empty box with a check)', () => {
+    expect(hasText('')).toBe(false);
+    expect(hasText('   ')).toBe(false);
+    expect(hasText('Saved')).toBe(true);
+  });
+
+  it('the screens that alert for a failed save say nothing for an answer of a session that is gone', () => {
+    const read = (f: string) => readFileSync(`src/app/${f}`, 'utf8');
+    for (const file of ['chat/[id].tsx', 'notifications.tsx']) {
+      expect(read(file), file).toContain('isStale(');
+    }
+    expect(readFileSync('src/components/ui/toast.tsx', 'utf8')).toContain('hasText(');
   });
 });

@@ -4,3 +4,6 @@ export type ToastKind = 'success' | 'error';
 
 export const toastLook = (kind: ToastKind): { icon: 'check' | 'alert'; dot: boolean } =>
   kind === 'error' ? { icon: 'alert', dot: false } : { icon: 'check', dot: true };
+
+/** A toast with nothing to say is not shown: an empty box with a check looks like a saved change (M23-49). */
+export const hasText = (text: string): boolean => text.trim() !== '';
