@@ -86,6 +86,12 @@ describe.each(['meta', 'tiktok', 'linkedin', 'snapchat'])('%s, not connected', (
     expect(s.text()).toContain(words.web);
   });
 
+  it('says nothing about the web while the list is still being read', async () => {
+    const s = await open(platform, () => new Promise(() => undefined));
+    expect(s.buttons()).toEqual([]);
+    expect(s.text()).not.toContain(words.web);
+  });
+
   it('a sign-in the platform refuses: the web is the way, and it can be disconnected', async () => {
     const s = await open(platform, async () => Promise.reject(refusal('code_expired')));
     expect(s.buttons()).toEqual([words.off]);

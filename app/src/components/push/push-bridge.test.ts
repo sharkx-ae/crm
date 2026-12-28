@@ -88,6 +88,16 @@ describe('PushBridge', () => {
     expect(app.went).toEqual(['/lead/[id]']);
   });
 
+  it('a tap the phone tells twice, kept and again to the listener, opens one screen', async () => {
+    phone.last = lead('n1');
+    Object.assign(app, { pathname: '/overview', project: ready() });
+    mount(PushBridge);
+    await settle();
+    for (const l of phone.listeners) l(lead('n1'));
+    await settle();
+    expect(app.went).toEqual(['/lead/[id]']);
+  });
+
   it('a tap from a signed-out phone waits for the sign-in and opens after it', async () => {
     phone.last = lead('n1');
     Object.assign(app, { status: 'signedOut', pathname: '/sign-in' });

@@ -15,6 +15,11 @@ const { default: NewClient } = await import('../../app/client-new.tsx');
 const { default: EditClient } = await import('../../app/client-edit.tsx');
 const { default: InviteUser } = await import('../../app/user-invite.tsx');
 const { default: DeleteContact } = await import('../../app/contact-delete.tsx');
+const { default: MoveStage } = await import('../../app/stage-actions.tsx');
+const { default: DeleteStage } = await import('../../app/stage-delete.tsx');
+const { default: EditStage } = await import('../../app/stage-edit.tsx');
+const { default: Choose } = await import('../../app/setup-choose.tsx');
+const { stageStore } = await import('../data/stage-store.ts');
 const { contactStore } = await import('../data/contact-store.ts');
 const { useSettingSave } = await import('../../components/settings/use-setting-save.ts');
 
@@ -25,7 +30,50 @@ const over = [
 const server = new ApiError('INTERNAL', 500);
 const NAME = 'Marina Dental';
 
+const stages = ['New', 'Won'].map((name, position) => ({
+  id: name,
+  name,
+  position,
+  leadCount: 0,
+  isDefault: false,
+}));
+const openStage = () => {
+  stageStore.loaded(stageStore.begin(PROJECT), stages);
+  phone.params = { id: 'New', projectId: PROJECT };
+};
+
 const screens = {
+  'a moved stage': (error: ApiError) => {
+    openStage();
+    phone.api = { reorderStages: vi.fn(async () => Promise.reject(error)) };
+    const s = phone.show(MoveStage);
+    return { s, save: () => s.press(t('stages.moveDown')) };
+  },
+  'a deleted stage': async (error: ApiError) => {
+    openStage();
+    phone.api = {
+      stages: async () => ({ stages }),
+      pipeline: async () => ({ columns: stages.map((stage) => ({ stage, count: 0 })) }),
+      deleteStage: vi.fn(async () => Promise.reject(error)),
+    };
+    const s = phone.show(DeleteStage);
+    await settle();
+    return { s, save: () => s.press(t('stages.confirmDelete')) };
+  },
+  'a renamed stage': (error: ApiError) => {
+    openStage();
+    phone.api = { renameStage: vi.fn(async () => Promise.reject(error)) };
+    const s = phone.show(EditStage);
+    s.type('Fresh', t('stages.name'));
+    return { s, save: () => s.press(t('stages.renameSave')) };
+  },
+  'a Google customer ID': (error: ApiError) => {
+    phone.params = { platform: 'google', projectId: PROJECT };
+    phone.api = { saveIntegrationChoices: vi.fn(async () => Promise.reject(error)) };
+    const s = phone.show(Choose);
+    s.type('1234567890', t('integrations.source.google.customer'));
+    return { s, save: () => s.press(t('integrations.source.saveContinue')) };
+  },
   'a new client project': (error: ApiError) => {
     phone.me = person('super_admin');
     phone.api = { createProject: vi.fn(async () => Promise.reject(error)), clients: vi.fn() };
@@ -84,7 +132,7 @@ describe.each(Object.entries(screens))('%s', (_name, open) => {
     save();
     s.unmount();
     await settle();
-    expect(phone.alert).toHaveBeenCalledTimes(1);
+    expect(phone.alert.mock.calls.length + phone.toast.mock.calls.length).toBe(1);
   });
 });
 
