@@ -27,16 +27,16 @@ export function ChatTitle({
         .join('. ')}
       style={styles.box}
     >
-      <Text variant="bodyStrong" numberOfLines={1}>
+      <Text variant="bodyStrong" numberOfLines={1} maxFontSizeMultiplier={1.3}>
         {name}
       </Text>
       {phone ? (
-        <Text variant="label" tone="muted" numberOfLines={1}>
+        <Text variant="label" tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.3}>
           {phone}
         </Text>
       ) : null}
       {toNumber ? (
-        <Text variant="label" tone="muted" numberOfLines={1}>
+        <Text variant="label" tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.3}>
           {t('inbox.thread.to', { number: toNumber })}
         </Text>
       ) : null}

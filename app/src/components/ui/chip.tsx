@@ -40,6 +40,7 @@ export function Chip({
 const styles = StyleSheet.create({
   chip: {
     minHeight: 36,
+    maxWidth: '100%', // a long client project name ends in an ellipsis instead of leaving the screen
     paddingHorizontal: space[3],
     borderRadius: radius.control,
     borderWidth: 1,

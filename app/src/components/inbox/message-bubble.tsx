@@ -125,6 +125,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.raised,
     borderBottomEndRadius: TAIL_RADIUS,
   },
-  time: { alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: space[1] },
-  timeText: { letterSpacing: 0 },
+  time: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[1],
+    flexShrink: 1,
+    maxWidth: '100%',
+  },
+  timeText: { letterSpacing: 0, flexShrink: 1 },
 });

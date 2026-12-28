@@ -18,9 +18,7 @@ export function HealthPill({ status }: { status: HealthState }) {
   return (
     <View accessible accessibilityLabel={t(`integrations.health.${status}`)} style={styles.pill}>
       <Icon name={HEALTH_ICON[status]} size={16} color={TONE[status]} />
-      <Text numberOfLines={1} style={styles.text}>
-        {t(`integrations.health.${status}`)}
-      </Text>
+      <Text style={styles.text}>{t(`integrations.health.${status}`)}</Text>
     </View>
   );
 }
@@ -30,6 +28,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     gap: space[2],
     paddingHorizontal: space[3],
     paddingVertical: space[1],
