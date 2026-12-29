@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { type Href, useRouter } from 'expo-router';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ProjectIcon } from '../components/clients/project-icon.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { ErrorState } from '../components/states/error-state.tsx';
 import { LoadingState } from '../components/states/loading-state.tsx';
@@ -48,7 +49,7 @@ function MenuScreen() {
             onPress={() => router.push('/project-picker')}
             style={styles.project}
           >
-            <Initials name={project.project.name} seed={project.project.id} size={26} />
+            <ProjectIcon project={project.project} size={26} />
             <Text style={styles.flex}>{project.project.name}</Text>
             <Icon name="down" size={20} />
           </Pressable>

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { ProjectIcon } from '../components/clients/project-icon.tsx';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { EmptyState } from '../components/states/empty-state.tsx';
 import { ErrorState } from '../components/states/error-state.tsx';
@@ -50,6 +51,7 @@ function PickerSheet() {
           {shown.map((o) => (
             <OptionRow
               key={o.id}
+              leading={<ProjectIcon project={o} size={32} />}
               title={o.name}
               hint={[o.city, o.industry].filter(Boolean).join(' · ') || undefined}
               selected={project.project?.id === o.id}

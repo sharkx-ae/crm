@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ProjectIcon } from '../../components/clients/project-icon.tsx';
 import { contentColumn } from '../../components/layout/column.ts';
 import { GridRow } from '../../components/layout/grid-row.tsx';
 import { withSides } from '../../components/layout/screen.tsx';
@@ -221,6 +222,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
         <View style={styles.row}>
           <Chip
             label={project.project.name}
+            leading={<ProjectIcon project={project.project} size={22} />}
             trailingIcon="down"
             onPress={() => router.push('/project-picker')}
           />

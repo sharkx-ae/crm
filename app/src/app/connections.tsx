@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ProjectIcon } from '../components/clients/project-icon.tsx';
 import { ConnectorCard } from '../components/integrations/connector-card.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { EmptyState } from '../components/states/empty-state.tsx';
@@ -61,6 +62,8 @@ function Connections() {
     }
   }, [version, data.refresh]);
 
+  // A row has no icon of its own: it comes from the client project list (one made after sign-in shows initials).
+  const options = project.status === 'ready' ? project.options : [];
   const active = connectionFilterCount(filter);
   const rows =
     data.status === 'ready'
@@ -158,6 +161,19 @@ function Connections() {
               key={`${row.projectId}:${row.platform}`}
               platform={row.platform}
               name={row.projectName}
+              namePicture={
+                <ProjectIcon
+                  project={
+                    options.find((o) => o.id === row.projectId) ?? {
+                      id: row.projectId,
+                      name: row.projectName,
+                      hasFavicon: false,
+                      faviconAt: null,
+                    }
+                  }
+                  size={22}
+                />
+              }
               line={[t(`integrations.platform.${row.platform}`), cardLine(row, timeAgo)]
                 .filter(Boolean)
                 .join(' · ')}

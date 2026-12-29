@@ -16,6 +16,7 @@ import { HealthPill } from './health-pill.tsx';
 export function ConnectorCard({
   platform,
   name,
+  namePicture,
   line,
   status,
   onPress,
@@ -25,6 +26,8 @@ export function ConnectorCard({
 }: {
   platform: string;
   name: string;
+  /** The client project's picture before its name (Connections, M24 S7). */
+  namePicture?: ReactNode;
   line: string | null;
   status: HealthState;
   onPress?: () => void;
@@ -38,7 +41,12 @@ export function ConnectorCard({
       <View style={styles.row}>
         <SourceMark source={platform} size={40} />
         <View style={styles.text}>
-          <Text variant="bodyStrong">{name}</Text>
+          <View style={styles.name}>
+            {namePicture}
+            <Text variant="bodyStrong" style={styles.nameText}>
+              {name}
+            </Text>
+          </View>
           {line ? <Text tone="muted">{line}</Text> : null}
         </View>
         {onPress ? <Icon name="forward" size={20} color={colors.inkMuted} /> : null}
@@ -60,4 +68,6 @@ const styles = StyleSheet.create({
   cardMuted: { opacity: 0.6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: layout.picture },
   text: { flex: 1, gap: layout.line },
+  name: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
+  nameText: { flexShrink: 1 },
 });
