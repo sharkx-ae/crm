@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ApiError } from '../api/error.ts';
 import type { Board } from '../pipeline/board.ts';
-import { pipelineStore } from './pipeline-store.ts';
+import { boardOf, pipelineStore } from './pipeline-store.ts';
 
 const make = (first: string[], second: string[]): Board => ({
   columns: [first, second].map((ids, i) => ({
@@ -18,6 +18,12 @@ const make = (first: string[], second: string[]): Board => ({
     })),
   })),
 });
+const three = (first: string[]): Board => ({
+  columns: [
+    ...make(first, []).columns,
+    { stage: { id: 's2', name: 'Stage 2', position: 3 }, total: 0, cards: [] },
+  ],
+});
 const ids = () => pipelineStore.get().board?.columns.map((c) => c.cards.map((x) => x.id).join(''));
 const load = (board: Board) => pipelineStore.loaded(pipelineStore.begin(), board);
 
@@ -28,13 +34,16 @@ beforeEach(() => {
 });
 
 describe('the pipeline store', () => {
-  it('a failed move restores the card and says why, without another load', () => {
+  it('a failed move restores the card, says why and asks for the board again', () => {
     const before = pipelineStore.get().reloads;
     const started = pipelineStore.startMove('a', 's1');
     expect(ids()).toEqual(['b', 'a']);
-    if (started) pipelineStore.endMove(started, { notice: 'No connection', reload: false });
+    if (started) pipelineStore.endMove(started, 'No connection');
     expect(ids()).toEqual(['ab', '']);
-    expect(pipelineStore.get()).toMatchObject({ notice: 'No connection', reloads: before });
+    expect(pipelineStore.get()).toMatchObject({
+      notice: { text: 'No connection', leadId: 'a' },
+      reloads: before + 1,
+    });
   });
 
   it('an answer that arrives during a move is dropped, and the board is asked for again after it', () => {
@@ -62,15 +71,22 @@ describe('the pipeline store', () => {
   it('a deleted stage: the reason stays on screen through the reload', () => {
     const before = pipelineStore.get().reloads;
     const started = pipelineStore.startMove('a', 's1');
-    if (started) pipelineStore.endMove(started, { notice: 'Gone', reload: true });
+    if (started) pipelineStore.endMove(started, 'Gone');
     expect(pipelineStore.get().reloads).toBe(before + 1);
     load({ columns: make(['a', 'b'], []).columns.slice(0, 1) });
-    expect(pipelineStore.get()).toMatchObject({ notice: 'Gone', status: 'ready', stageId: 's0' });
+    expect(pipelineStore.get()).toMatchObject({
+      notice: { text: 'Gone' },
+      status: 'ready',
+      stageId: 's0',
+    });
   });
 
   it('a failed refresh keeps the board; a failed first load is an error', () => {
     pipelineStore.failed(pipelineStore.begin(), new Error('x'), 'Try again');
-    expect(pipelineStore.get()).toMatchObject({ status: 'ready', notice: 'Try again' });
+    expect(pipelineStore.get()).toMatchObject({
+      status: 'ready',
+      notice: { text: 'Try again', leadId: null },
+    });
     pipelineStore.open('p1|filtered');
     pipelineStore.failed(pipelineStore.begin(), new Error('x'), 'Try again');
     expect(pipelineStore.get()).toMatchObject({ status: 'error', board: null });
@@ -93,9 +109,48 @@ describe('the pipeline store', () => {
     pipelineStore.clear();
     pipelineStore.open('p2');
     load(make(['z'], []));
-    if (started) pipelineStore.endMove(started, { notice: 'Late', reload: true });
+    if (started) pipelineStore.endMove(started, 'Late');
     expect(pipelineStore.get()).toMatchObject({ notice: null });
     expect(ids()).toEqual(['z', '']);
-    expect(pipelineStore.busy()).toBe(false);
+    expect(pipelineStore.reloadAfterMoves()).toBe(false);
+  });
+
+  it('R-P1: two failed moves of one lead put it back where the first started', () => {
+    const one = pipelineStore.startMove('b', 's1');
+    const two = pipelineStore.startMove('b', 's0');
+    if (one) pipelineStore.endMove(one, 'First');
+    expect(pipelineStore.get().notice).toBeNull(); // the second one decides
+    expect(ids()).toEqual(['ba', '']);
+    if (two) pipelineStore.endMove(two, 'Second');
+    expect(pipelineStore.get().board?.columns.map((c) => c.total)).toEqual([2, 0]);
+    expect(pipelineStore.get().notice?.text).toBe('Second');
+
+    pipelineStore.loaded(pipelineStore.begin(), three(['a', 'b']));
+    const first = pipelineStore.startMove('b', 's1');
+    const next = pipelineStore.startMove('b', 's2');
+    if (first) pipelineStore.endMove(first, 'First');
+    if (next) pipelineStore.endMove(next, 'Second');
+    expect(ids()).toEqual(['ab', '', '']);
+  });
+
+  it('R-P3: a refresh that works again takes back that it did not; why a lead was not moved stays', () => {
+    pipelineStore.failed(pipelineStore.begin(), new Error('x'), 'No refresh');
+    load(make(['a', 'b'], []));
+    expect(pipelineStore.get().notice).toBeNull();
+    const started = pipelineStore.startMove('a', 's1');
+    if (started) pipelineStore.endMove(started, 'Not moved');
+    pipelineStore.failed(pipelineStore.begin(), new Error('x'), 'No refresh');
+    expect(pipelineStore.get().notice?.text).toBe('Not moved');
+  });
+
+  it('R-P6: a board that could not be asked for again after a stage change does not load for ever', () => {
+    pipelineStore.retry();
+    pipelineStore.failed(pipelineStore.begin(), new Error('x'), 'No refresh');
+    expect(pipelineStore.get().status).toBe('ready');
+  });
+
+  it('R-P7: the board of another client project is never drawn', () => {
+    expect(boardOf(pipelineStore.get(), 'p1').board).not.toBeNull();
+    expect(boardOf(pipelineStore.get(), 'p2')).toMatchObject({ status: 'loading', board: null });
   });
 });

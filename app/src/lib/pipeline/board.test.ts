@@ -4,6 +4,7 @@ import {
   boardFilterCount,
   boardTotal,
   findCard,
+  leadNotice,
   moveCard,
   NO_BOARD_FILTERS,
   neighbourStage,
@@ -91,6 +92,13 @@ describe('moving a lead', () => {
     expect(moveCard(board, 'b', 'nowhere')).toBeNull();
     expect(moveCard(board, 'zz', 'won')).toBeNull();
   });
+});
+
+it('R-P4: a lead says only why it was not moved itself', () => {
+  expect(leadNotice({ text: 'Not moved', leadId: 'a' }, 'a')).toBe('Not moved');
+  expect(leadNotice({ text: 'Not moved', leadId: 'a' }, 'b')).toBeNull();
+  expect(leadNotice({ text: 'No refresh', leadId: null }, 'a')).toBeNull();
+  expect(leadNotice(null, 'a')).toBeNull();
 });
 
 describe('filters', () => {

@@ -47,6 +47,13 @@ export function findCard(board: Board | null, leadId: string) {
   return null;
 }
 
+/** Why something failed. `leadId`: the lead that was not moved, or null when the board could not be refreshed. */
+export type BoardNotice = { text: string; leadId: string | null };
+
+/** What the lead's own screen says: only about that lead, never about another one or about the board behind it. */
+export const leadNotice = (notice: BoardNotice | null, leadId: string): string | null =>
+  notice?.leadId === leadId ? notice.text : null;
+
 export type Move = { leadId: string; from: string; to: string; index: number };
 
 /** The lead leaves its stage and is on top of the new one, as the web lists it; both totals follow. */
@@ -67,7 +74,7 @@ export function moveCard(
 /** The move failed: the card is back in its place. Moves made since then stay as they are. */
 export function undoMove(board: Board, move: Move): Board {
   const found = findCard(board, move.leadId);
-  if (!found || found.stage.id !== move.to) return board;
+  if (!found || found.stage.id !== move.to || move.from === move.to) return board;
   return shift(board, found.card, move.to, move.from, move.index);
 }
 

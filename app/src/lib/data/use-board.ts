@@ -3,12 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isStale } from '../api/error.ts';
 import { errorMessage } from '../api/error-message.ts';
 import { useSession } from '../session/session-context.tsx';
-import { pipelineStore, usePipeline } from './pipeline-store.ts';
+import { boardOf, pipelineStore, usePipeline } from './pipeline-store.ts';
 
 /** Loads the board of a client project for the chosen filters, and again each time the screen comes back into view. */
 export function useBoard(projectId: string) {
   const { api } = useSession();
-  const state = usePipeline();
+  const state = boardOf(usePipeline(), projectId);
   const { from, to, source, status } = state.filters;
   const [refreshing, setRefreshing] = useState(false);
 
@@ -34,20 +34,23 @@ export function useBoard(projectId: string) {
     void load();
   }, [load, state.reloads]);
 
-  // Coming back: the first time is the load above. While a move has no answer yet, its end decides.
+  // Coming back: the first time is the load above. While a move has no answer yet, the board is asked for after it.
   const latest = useRef(load);
   latest.current = load;
   const seen = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (seen.current && !pipelineStore.busy()) void latest.current();
+      if (seen.current && !pipelineStore.reloadAfterMoves()) void latest.current();
       seen.current = true;
     }, []),
   );
 
+  // Read here, so it is not on screen at the next visit.
+  useEffect(() => pipelineStore.clearNotice, []);
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    pipelineStore.setNotice(null);
+    pipelineStore.clearNotice();
     await latest.current();
     setRefreshing(false);
   }, []);

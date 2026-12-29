@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import {
   type Board,
   type BoardFilters,
+  type BoardNotice,
   type Move,
   moveCard,
   NO_BOARD_FILTERS,
@@ -25,11 +26,16 @@ export type PipelineState = {
   stageId: string | null;
   filters: BoardFilters;
   /** Why the last move or refresh failed. */
-  notice: string | null;
+  notice: BoardNotice | null;
   /** Moves when the board must be asked for again. */
   reloads: number;
 };
-export type Started = Move & { key: string; life: number };
+export type Started = Move & {
+  key: string;
+  life: number;
+  /** Settles when the api has answered. */
+  answer: Promise<unknown> | null;
+};
 type Load = { key: string; n: number; epoch: number };
 
 const EMPTY: PipelineState = {
@@ -47,7 +53,7 @@ const listeners = new Set<Listener>();
 let state = EMPTY;
 let latest = 0; // the newest load
 let epoch = 0; // moves when a move starts and when it ends
-let pending = 0; // moves without an answer yet
+let moving: Started[] = []; // moves without an answer yet, oldest first
 let stale = false; // an answer was dropped, so one more load is due
 let life = 0; // moves at clear(): a late answer of the old client project changes nothing
 
@@ -57,15 +63,25 @@ const set = (patch: Partial<PipelineState>) => {
 };
 const lands = (load: Load): boolean => {
   if (load.key !== state.key || load.n !== latest) return false;
-  if (pending === 0 && load.epoch === epoch) return true;
-  if (pending > 0) stale = true;
+  if (moving.length === 0 && load.epoch === epoch) return true;
+  if (moving.length > 0) stale = true;
   else set({ reloads: state.reloads + 1 });
   return false;
 };
 
+/** The board of this client project only. Another one's is on its way out: not even one frame of it may be drawn. */
+export const boardOf = (s: PipelineState, projectId: string): PipelineState =>
+  s.key === '' || s.key.split('|')[0] === projectId
+    ? s
+    : { ...s, status: 'loading', board: null, error: null, notice: null };
+
 export const pipelineStore = {
   get: () => state,
-  busy: () => pending > 0,
+  /** Ask for the board once the last move has ended. False when no move is on its way: ask now. */
+  reloadAfterMoves(): boolean {
+    if (moving.length > 0) stale = true;
+    return moving.length > 0;
+  },
   /** Another client project or other filters: start from nothing, on the same stage when it still exists. */
   open(key: string) {
     if (key !== state.key) set({ key, status: 'loading', board: null, error: null, notice: null });
@@ -75,43 +91,70 @@ export const pipelineStore = {
     return { key: state.key, n: latest, epoch };
   },
   loaded(load: Load, board: Board) {
-    if (lands(load))
-      set({ status: 'ready', board, error: null, stageId: openingStage(board, state.stageId) });
+    if (!lands(load)) return;
+    set({
+      status: 'ready',
+      board,
+      error: null,
+      stageId: openingStage(board, state.stageId),
+      // Refreshed after all; why a lead was not moved stays until the next move or refresh.
+      notice: state.notice?.leadId ? state.notice : null,
+    });
   },
   /** A failed refresh keeps the board that is on screen and says so, unless it is not for this person any more (M23-21). */
   failed(load: Load, error: unknown, notice: string) {
     if (!lands(load)) return;
-    if (state.board && !isTakenAway(error)) set({ notice });
+    if (state.board && !isTakenAway(error))
+      set({
+        status: 'ready',
+        notice: state.notice?.leadId ? state.notice : { text: notice, leadId: null },
+      });
     else set({ status: 'error', board: null, notice: null, error });
   },
   retry: () => set({ status: 'loading', error: null, notice: null, reloads: state.reloads + 1 }),
   show: (stageId: string) => set({ stageId }),
   setFilters: (filters: BoardFilters) => set({ filters }),
-  setNotice: (notice: string | null) => set({ notice }),
+  clearNotice: () => set({ notice: null }),
 
   /** Draw the move. Null when there is nothing to move. */
   startMove(leadId: string, to: string): Started | null {
     const next = state.board && moveCard(state.board, leadId, to);
     if (!next) return null;
     epoch += 1;
-    pending += 1;
+    const started = { ...next.move, key: state.key, life, answer: null };
+    moving.push(started);
     set({ board: next.board, notice: null });
-    return { ...next.move, key: state.key, life };
+    return started;
   },
+  /** The answer that the move before this one, of the same lead, still waits for. */
+  earlierAnswer: (started: Started): Promise<unknown> | null =>
+    moving.slice(0, moving.indexOf(started)).findLast((m) => m.leadId === started.leadId)?.answer ??
+    null,
   /** False once the board was emptied (sign-out, another client project): a late answer changes nothing. */
   current: (started: Started) => started.life === life,
-  /** The api answered. `failure`: put the card back and say why; `reload`: what is on screen may be out of date. */
-  endMove(started: Started, failure?: { notice: string; reload: boolean }) {
-    if (!pipelineStore.current(started)) return;
+  /**
+   * The api answered. `failed` says why it did not work: the card goes back and the board is asked for again, because it
+   * may be out of date (moved by someone else, or an answer that was lost). When the lead was moved once more meanwhile,
+   * that later move decides where the card is; if it fails too, the card goes back to where this one started.
+   */
+  endMove(started: Started, failed?: string) {
+    const at = moving.indexOf(started);
+    if (at < 0) return;
     epoch += 1;
-    pending -= 1;
+    moving.splice(at, 1);
     const patch: Partial<PipelineState> = {};
-    if (failure) {
-      patch.notice = failure.notice;
-      if (state.board && started.key === state.key) patch.board = undoMove(state.board, started);
+    if (failed !== undefined) {
+      stale = true;
+      const later = moving.slice(at).find((m) => m.leadId === started.leadId);
+      if (later) {
+        later.from = started.from;
+        later.index = started.index;
+      } else {
+        patch.notice = { text: failed, leadId: started.leadId };
+        if (state.board && started.key === state.key) patch.board = undoMove(state.board, started);
+      }
     }
-    if (failure?.reload) stale = true;
-    if (stale && pending === 0) {
+    if (stale && moving.length === 0) {
       stale = false;
       patch.reloads = state.reloads + 1;
     }
@@ -120,7 +163,7 @@ export const pipelineStore = {
   clear() {
     life += 1;
     latest += 1;
-    pending = 0;
+    moving = [];
     stale = false;
     set({ ...EMPTY, reloads: state.reloads + 1 });
   },

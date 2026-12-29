@@ -3,6 +3,7 @@ import type { LeadDetail } from '../../contracts/leads.ts';
 import { ApiError } from '../api/error.ts';
 import { leadStore } from '../data/lead-store.ts';
 import { pipelineStore } from '../data/pipeline-store.ts';
+import { t } from '../i18n/index.ts';
 import type { Board } from './board.ts';
 import { moveLead } from './move-lead.ts';
 
@@ -23,6 +24,8 @@ const board = (): Board => ({
 });
 const detail = (name: string) => ({ lead: { id: 'a', name } }) as unknown as LeadDetail;
 const stage = { id: 's1', name: 'Stage 1' };
+const never = new Promise<unknown>(() => undefined);
+const tick = () => new Promise((r) => setTimeout(r, 0));
 const deferred = <T>() => {
   let resolve: (v: T) => void = () => undefined;
   let reject: (e: unknown) => void = () => undefined;
@@ -101,5 +104,63 @@ describe('moveLead', () => {
     expect(toast).not.toHaveBeenCalled();
     expect(pipelineStore.get().board?.columns[0]?.cards).toHaveLength(1);
     expect(pipelineStore.get().notice).toBeTruthy();
+  });
+
+  it('R-P1: a second move of the same lead is sent after the first has answered', async () => {
+    const answers = [deferred<unknown>(), deferred<unknown>()];
+    let n = 0;
+    const api = {
+      moveLead: vi.fn((_p: string, _l: string, _s: string) => answers[n++]?.promise ?? never),
+      lead: vi.fn(async () => detail('x')),
+    };
+    const one = moveLead(api, vi.fn(), 'p1', 'a', stage);
+    const two = moveLead(api, vi.fn(), 'p1', 'a', { id: 's0', name: 'Stage 0' });
+    await tick();
+    expect(api.moveLead.mock.calls.map((c) => c[2])).toEqual(['s1']);
+    answers[0]?.resolve({});
+    await one;
+    await tick();
+    expect(api.moveLead.mock.calls.map((c) => c[2])).toEqual(['s1', 's0']);
+    answers[1]?.resolve({});
+    await two;
+    expect(pipelineStore.get().board?.columns[0]?.cards).toHaveLength(1);
+  });
+
+  it('R-P1: a waiting move never goes out after a sign-out', async () => {
+    const first = deferred<unknown>();
+    const api = { moveLead: vi.fn(() => first.promise), lead: vi.fn(async () => detail('x')) };
+    const one = moveLead(api, vi.fn(), 'p1', 'a', stage);
+    const two = moveLead(api, vi.fn(), 'p1', 'a', { id: 's0', name: 'Stage 0' });
+    emptyAll();
+    first.resolve({});
+    await Promise.all([one, two]);
+    expect(api.moveLead).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['network', 'timeout', 'contract'] as const)(
+    'R-P2: a lost answer (%s) never says that the lead was not moved, and asks for the board',
+    async (kind) => {
+      const before = pipelineStore.get().reloads;
+      const api = {
+        moveLead: async () => {
+          throw new ApiError('INTERNAL', 0, { kind });
+        },
+        lead: vi.fn(async () => detail('x')),
+      };
+      await moveLead(api, vi.fn(), 'p1', 'a', stage);
+      expect(pipelineStore.get().notice?.text).toBe(t('pipeline.moveUnknown'));
+      expect(pipelineStore.get().reloads).toBe(before + 1);
+    },
+  );
+
+  it('R-P2: a refusal still says that it was not moved', async () => {
+    const api = {
+      moveLead: async () => {
+        throw new ApiError('NOT_FOUND', 404);
+      },
+      lead: vi.fn(async () => detail('x')),
+    };
+    await moveLead(api, vi.fn(), 'p1', 'a', stage);
+    expect(pipelineStore.get().notice?.text).toContain(t('pipeline.notMoved'));
   });
 });

@@ -8,6 +8,7 @@
   "moved": "Moved to {stage}. Status unchanged.",
   "notMoved": "The lead was not moved.",
   "moveFailed": "The lead was not moved. Try again, and tell SHARKX if it keeps happening.",
+  "moveUnknown": "We did not get the answer, so the lead may have been moved. Look at its stage before you try again.",
   "stageGone": "That stage no longer exists.",
   "leadGone": "This lead is not on the board now. Go back and refresh.",
   "stage": "Stage",

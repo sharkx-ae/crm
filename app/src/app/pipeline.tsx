@@ -37,6 +37,7 @@ import {
   neighbourStage,
   swipeStep,
 } from '../lib/pipeline/board.ts';
+import { count } from '../lib/reports/numbers.ts';
 import { colors, space } from '../theme/theme.ts';
 
 // Pipeline (M14 S2, S3): one stage at a time, staff only. Chips choose the stage, a sideways swipe goes to the next one.
@@ -126,7 +127,7 @@ function PipelineBoard({ projectId }: { projectId: string }) {
             ) : null}
             {notice ? (
               <View style={styles.notice}>
-                <Notice icon="alert" text={notice} />
+                <Notice icon="alert" text={notice.text} />
               </View>
             ) : null}
           </View>
@@ -150,7 +151,7 @@ function PipelineBoard({ projectId }: { projectId: string }) {
           ListFooterComponent={
             more > 0 && rows.length > 0 ? (
               <Text tone="muted" style={styles.more}>
-                {t('pipeline.more', { n: more })}
+                {t('pipeline.more', { n: count(more) })}
               </Text>
             ) : undefined
           }
