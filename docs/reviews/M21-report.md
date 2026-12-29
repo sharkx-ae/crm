@@ -17,7 +17,7 @@ Menu, Setup, after Integrations, for staff (`clientuser.manage`, per client proj
 | App strings | `auth.dev`, `account.statesDemo`, `account.sheetDemo`. Found beyond the spec: the unused "Preview as client/staff" and "Foundation preview" strings, the states demo's screen strings, "Sign-in is not available in this build yet" |
 | Api | `modules/auth/dev-login.ts` and its export, the `/m/v1/auth/dev-login` route, the `devLogin` option, `dev-login.test.ts`, `MOBILE_DEV_LOGIN` with its check, tests and example line |
 
-`modules/auth` and `lib/env` belong to the other developer (Alex): those edits are in their own commit, `e9e6e0e`. **Alex still has to be told.**
+`modules/auth` and `lib/env` belong to the other developer (Alex): those edits are in their own commit, `79c4e58`. **Alex still has to be told.**
 
 A `MOBILE_DEV_LOGIN` or `EXPO_PUBLIC_DEV_BYPASS` left in someone's environment is now ignored.
 
