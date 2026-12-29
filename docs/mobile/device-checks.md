@@ -22,7 +22,7 @@ The automatic tests cover the stored theme, the contrast of both themes, the siz
 - [ ] A first start is Light: splash, sign-in, then every screen. Status bar icons can be read, on iPhone and on Android.
 - [ ] Every tab (Overview, Leads, Inbox, Tasks) and every Menu screen reads well in Light and in Dark.
 - [ ] The chosen theme is still there after closing the app, and after signing out and in again.
-- [ ] Android: the navigation bar buttons can be seen in Light. After choosing Dark, note whether they can still be seen (no installed package changes them while the app runs).
+- [ ] Android with three navigation buttons, in a new app build: the buttons can be seen in Light and in Dark, change at once with the theme, and stay right after a sheet, the keyboard and closing the app.
 - [ ] The native pieces follow the theme: keyboard, switches, date and time pickers, alerts and the share sheet.
 - [ ] 200% text on every tab, in both themes, at 390 and 360 wide: titles, names, statuses, numbers and buttons are complete; nothing overlaps.
 - [ ] 200% text: the header of a Workspace screen with a long client project name (the name under the title may end in an ellipsis) and the chat header.

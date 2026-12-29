@@ -1,4 +1,5 @@
 import { useFonts } from 'expo-font';
+import { NavigationBar } from 'expo-navigation-bar';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationTheme, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -21,6 +22,7 @@ import { PUSH_ENABLED } from '../lib/push/flag.ts';
 import { ProjectProvider } from '../lib/session/project-context.tsx';
 import { secureThemeStore } from '../lib/session/secure-token-store.ts';
 import { SessionProvider, useSession } from '../lib/session/session-context.tsx';
+import { barStyle } from '../lib/theme/bar-style.ts';
 import { readTheme } from '../lib/theme/theme-choice.ts';
 import { fontAssets } from '../theme/fonts.ts';
 import { type Colors, fonts, type ThemeName } from '../theme/theme.ts';
@@ -56,9 +58,9 @@ export default function RootLayout() {
   );
 }
 
-// Everything the system draws follows the app's theme, not the phone's (M24 S1): the status bar icons, the keyboard,
-// the system dialogs, the window behind the screens and the router's own surfaces. The opening animation is always
-// dark, so the status bar keeps light icons until it has left.
+// Everything the system draws follows the app's theme, not the phone's (M24 S1): the status bar icons, Android's
+// navigation buttons, the keyboard, the system dialogs, the window behind the screens and the router's own surfaces.
+// The opening animation is always dark, so the bars stay light until it has left.
 function SystemTheme({ splash, children }: { splash: boolean; children: React.ReactNode }) {
   const { name, colors } = useTheme();
   useEffect(() => {
@@ -81,7 +83,8 @@ function SystemTheme({ splash, children }: { splash: boolean; children: React.Re
         },
       }}
     >
-      <StatusBar style={splash || name === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={barStyle(name, splash)} />
+      <NavigationBar style={barStyle(name, splash)} />
       {children}
     </NavigationTheme>
   );

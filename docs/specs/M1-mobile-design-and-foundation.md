@@ -74,6 +74,7 @@ Imports are relative with the explicit `.ts` / `.tsx` extension, like the other 
 | `expo-router`, `react-native-screens`, `react-native-safe-area-context`, `expo-linking`, `expo-constants` | navigation, tabs, native sheets, safe areas (Expo Router's own requirements) |
 | `react-native-svg` | brand logo and the 1.5 stroke icon set |
 | `expo-font`, `expo-splash-screen`, `expo-status-bar`, `expo-system-ui` | fonts, splash held until fonts load, status bar, root background |
+| `expo-navigation-bar` | Android: the navigation bar buttons follow the app's theme (M24 S1; added on 2026-12-29 with Vansh's yes) |
 | `expo-secure-store` | session token in Keychain / Keystore (interface in M1, used from M2) |
 | `expo-network` | the offline banner |
 | `@expo-google-fonts/sora`, `manrope`, `jetbrains-mono` | the three brand typefaces |

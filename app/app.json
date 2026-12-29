@@ -13,6 +13,7 @@
       "expo-font",
       ["expo-secure-store", { "faceIDPermission": false }],
       "expo-notifications",
+      ["expo-navigation-bar", { "enforceContrast": false, "style": "light" }],
       [
         "expo-image-picker",
         {
