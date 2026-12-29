@@ -251,7 +251,7 @@ describe('M7.1: a per-address cap on every signed-in phone route', () => {
 });
 
 describe('the channel guard', () => {
-  it('the development-only dev-login route does not exist unless the flag is on', async () => {
+  it('there is no sign-in without a password: the old dev-login route does not exist (M21 S1)', async () => {
     expect(routeSpecs.has('POST /m/v1/auth/dev-login')).toBe(false);
     const res = await call('POST', '/m/v1/auth/dev-login', { body: { as: 'client' } });
     expect(res.statusCode).toBe(404);
@@ -492,7 +492,7 @@ describe('staff on the phone', () => {
 const shape = (schema: z.ZodType | undefined) =>
   schema ? z.toJSONSchema(schema, { unrepresentable: 'any', io: 'input' }) : null;
 
-// Mobile routes that have no web twin on purpose (M4: the web has no push). The dev-only route lives in dev-login.test.ts.
+// Mobile routes that have no web twin on purpose (M4: the web has no push).
 const PHONE_ONLY = new Set([
   'POST /m/v1/devices',
   'POST /m/v1/devices/remove',
@@ -1264,7 +1264,6 @@ describe('M19: client projects through the phone', () => {
 // route guard's 404. One table, and the coverage check below it fails for a project route that is neither here nor listed
 // as not about a client project, so a new route cannot slip in with a single case of its own.
 const NO_PROJECT_ROUTES = new Set([
-  'POST /m/v1/auth/dev-login',
   'POST /m/v1/auth/login',
   'POST /m/v1/auth/code/verify',
   'POST /m/v1/auth/code/send',

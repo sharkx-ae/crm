@@ -58,7 +58,7 @@ import {
 } from '../../contracts/whatsapp.ts';
 import { AppError } from '../../lib/errors/index.ts';
 import { defineRoute, sessionTokenOf } from '../../lib/http/route.ts';
-import { devLogin, getMe, login, logout, resendCode, verifyCode } from '../auth/index.ts';
+import { getMe, login, logout, resendCode, verifyCode } from '../auth/index.ts';
 import {
   addLeadNote,
   assignLead,
@@ -109,29 +109,7 @@ const photoParams = z.object({ projectId: z.uuid(), messageId: z.uuid() });
 const taskParams = z.object({ projectId: z.uuid(), id: z.uuid() });
 const chatRead = (projectId: string) => ({ action: 'chat.read' as const, projectId });
 
-export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean; appUrl: string }> = async (
-  app,
-  opts,
-) => {
-  // DEVELOPMENT ONLY and absent unless MOBILE_DEV_LOGIN=true (the api cannot start with it outside APP_ENV=local).
-  // It has no web twin on purpose, so the parity test names it as the one allowed exception.
-  if (opts.devLogin) {
-    app.log.warn('MOBILE_DEV_LOGIN is on: POST /m/v1/auth/dev-login signs in without a password');
-    defineRoute(
-      app,
-      {
-        method: 'POST',
-        url: '/m/v1/auth/dev-login',
-        channel: 'mobile',
-        access: 'anon',
-        body: z.object({ as: z.enum(['client', 'staff']) }),
-        response: activeSessionResponse,
-        audit: 'one',
-      },
-      async ({ body }) => devLogin(body.as),
-    );
-  }
-
+export const mobileRoutes: FastifyPluginAsync<{ appUrl: string }> = async (app, opts) => {
   // ---- sign-in (the same service, so the same limits, the same one 401 and the same audit rows)
   defineRoute(
     app,

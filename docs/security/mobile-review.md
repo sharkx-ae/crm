@@ -15,12 +15,12 @@ Status: **a review of the code by its author. It needs Alex's review (he owns `l
 It is the web's opaque session token (256 bit, only its hash stored), sent as `Authorization: Bearer` to `/m/v1/*` and nowhere else. The rules are the web's: 12 h idle, 7 d absolute, rotation at the code step, revoked by sign-out, password change and disabling the user. A mobile route runs the same service and the same `can()` check as its web twin (a parity test fails if a declaration drifts) and a client user asking for another client project gets `404`, never data (tested for every route, including the inbox, tasks and overview).
 
 ## Transport
-- Release builds refuse an `http://` api address and refuse to start with the development bypass set (`src/lib/env.ts`, tested). iOS App Transport Security and Android's default for current target versions already block cleartext.
+- Release builds refuse an `http://` api address (`src/lib/env.ts`, tested). iOS App Transport Security and Android's default for current target versions already block cleartext.
 - No certificate pinning (see findings).
 - The token is never in a URL: ids and filters only.
 
 ## The public surface the app adds
-`/m/v1` needs no internal token, so it is reachable from the internet. Controls: the sign-in rate limits are the web's (per account, per account and address, per address; one generic `401` for every failure; hashing cost), `channel: 'mobile'` is the only way to declare such a route and its url must start with `/m/v1/`, a mobile route ignores `x-client-ip` and `x-session-token` (the address the limits see is the socket's), responses are `no-store`, bodies are capped at 256 KiB, and the development sign-in does not exist unless `MOBILE_DEV_LOGIN=true`, which the api refuses to start with outside `APP_ENV=local` or under `NODE_ENV=production`.
+`/m/v1` needs no internal token, so it is reachable from the internet. Controls: the sign-in rate limits are the web's (per account, per account and address, per address; one generic `401` for every failure; hashing cost), `channel: 'mobile'` is the only way to declare such a route and its url must start with `/m/v1/`, a mobile route ignores `x-client-ip` and `x-session-token` (the address the limits see is the socket's), responses are `no-store`, bodies are capped at 256 KiB, and there is no sign-in without a password (the development sign-in was removed in M21 S1).
 
 ## Findings
 | # | Finding | Severity | Status |
@@ -32,10 +32,10 @@ It is the web's opaque session token (256 bit, only its hash stored), sent as `A
 | 5 | A lost phone | Medium | Disable the user on the web (revokes every session) or have them reset the password. Staff phones see every client project: sign-in on a staff phone should use a device lock |
 | 6 | There is no minimum-version check, so an old build cannot be forced to update | Low | `/m/v1` stays backward compatible; add `/m/v2` for a breaking change; a version gate is an Extra |
 | 7 | The `yancrm://` link scheme is registered; the only handler is the push tap (M4), which opens a screen behind the session check | Info | Verified: no handler acts without a session |
-| 8 | The development bypass exists in development builds | Info | Cannot reach a release build: the env check throws, the api refuses its flag, the route is not registered |
+| 8 | The development bypass exists in development builds | Info | Closed in M21 S1: the buttons, the flag and the route are removed; `check-no-demo` stops them coming back |
 
 ## Self-check for Alex's review (2026-12-21)
-Read again before handing over: `lib/http/route.ts` (a mobile route is never `public`, must live under `/m/v1/`, takes the session only from `Authorization: Bearer`, never reads `x-client-ip` or `x-session-token`), `lib/http/plugin.ts` (internal token skipped for mobile routes only; `no-store` on every non-public response), `dev-login` (registered only when `MOBILE_DEV_LOGIN` is on; the env check refuses it outside `APP_ENV=local` or under `NODE_ENV=production`), and no `console` or request body in the mobile module. Nothing new found beyond the table. This is the author reading their own work: it does not replace Alex.
+Read again before handing over: `lib/http/route.ts` (a mobile route is never `public`, must live under `/m/v1/`, takes the session only from `Authorization: Bearer`, never reads `x-client-ip` or `x-session-token`), `lib/http/plugin.ts` (internal token skipped for mobile routes only; `no-store` on every non-public response), and no `console` or request body in the mobile module. Nothing new found beyond the table. This is the author reading their own work: it does not replace Alex.
 
 ## Recommended decisions (2026-12-26, for the owner and Alex to confirm)
 - #4 (Android screenshots blocked in release builds): keep it. The app shows every client's leads and chats, and the recents thumbnail would otherwise show them.
@@ -46,7 +46,7 @@ Read again before handing over: `lib/http/route.ts` (a mobile route is never `pu
 - **2026-12-27, Vansh: signing out while offline is accepted.** Signing out without a connection ends the session on the phone only: the token leaves the phone's memory and its Keychain or Keystore. The api is not told, so on the server the session stays valid until it expires (12 h without use, 7 days at most). Someone would need a copy of the token to use it. To end it at once, disable the user or reset the password on the web (finding 5).
 
 ## To do before the beta
-Alex reviews `lib/http/route.ts`, `plugin.ts`, `modules/auth/index.ts`, `dev-login.ts`; one pass with a proxy on a real phone to confirm no token or body in any log or URL; decide #4 and #6, and confirm the number in #1.
+Alex reviews `lib/http/route.ts`, `plugin.ts`, `modules/auth/index.ts`; one pass with a proxy on a real phone to confirm no token or body in any log or URL; decide #4 and #6, and confirm the number in #1.
 
 ## Added 2026-12-23: star and stored files on the phone
 
