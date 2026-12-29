@@ -19,7 +19,8 @@ const { default: SignOut } = await import('../../app/sign-out.tsx');
 const { default: Forgot } = await import('../../app/forgot-password.tsx');
 const { default: WhatsApp } = await import('../../app/whatsapp-connect.tsx');
 const { LeadBar } = await import('../../components/inbox/lead-bar.tsx');
-const { LeadName } = await import('../../components/leads/lead-name.tsx');
+const { default: EditLead } = await import('../../app/lead-edit.tsx');
+const { default: DeleteLead } = await import('../../app/lead-delete.tsx');
 const { Composer } = await import('../../components/inbox/composer.tsx');
 
 const LEAD = 'lead-1';
@@ -126,13 +127,18 @@ describe('two fast taps', () => {
     expect(phone.api.markChatAsLead).toHaveBeenCalledTimes(1);
   });
 
-  it('the name of a lead', async () => {
-    phone.api = { updateLeadName: slow() };
-    const s = phone.show(LeadName, { id: LEAD, projectId: PROJECT, name: 'Layla', canEdit: true });
-    s.press(t('leads.detail.editName'));
-    s.type('Layla Haddad');
-    s.pressTwice(t('leads.detail.saveName'));
-    expect(phone.api.updateLeadName).toHaveBeenCalledTimes(1);
+  // M24 S8: the name pencil is gone; a lead is edited on its own screen and deleted from a sheet.
+  it('Edit lead sends one save, and Delete lead one delete', async () => {
+    phone.api = { lead: async () => detail, updateLead: slow(), deleteLead: slow() };
+    const edit = phone.show(EditLead);
+    await settle();
+    edit.type('Layla Haddad', t('leads.edit.name'));
+    edit.pressTwice(t('leads.edit.save'));
+    expect(phone.api.updateLead).toHaveBeenCalledTimes(1);
+    const sheet = phone.show(DeleteLead);
+    await settle();
+    sheet.pressTwice(t('leads.delete.confirm'));
+    expect(phone.api.deleteLead).toHaveBeenCalledTimes(1);
   });
 
   it('Send a reply', async () => {

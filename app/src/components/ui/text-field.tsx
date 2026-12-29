@@ -11,6 +11,8 @@ export type TextFieldProps = Omit<TextInputProps, 'style'> & {
   label: string;
   error?: string | null;
   multiline?: boolean;
+  /** A phone number or an email address: written from left to right in every language. */
+  ltr?: boolean;
   /** React 19: a ref is an ordinary prop. */
   ref?: ComponentProps<typeof TextInput>['ref'];
 };
@@ -19,6 +21,7 @@ export function TextField({
   label,
   error,
   multiline,
+  ltr,
   onFocus,
   onBlur,
   ref,
@@ -48,7 +51,12 @@ export function TextField({
             setFocused(false);
             onBlur?.(e);
           }}
-          style={[styles.input, multiline && styles.multi, error ? styles.err : null]}
+          style={[
+            styles.input,
+            multiline && styles.multi,
+            ltr && styles.ltr,
+            error ? styles.err : null,
+          ]}
           {...rest}
         />
       </View>
@@ -75,6 +83,7 @@ const useStyles = themed((colors) =>
       paddingVertical: space[3],
     },
     multi: { minHeight: 120, textAlignVertical: 'top' },
+    ltr: { writingDirection: 'ltr' },
     err: { borderColor: colors.danger },
   }),
 );

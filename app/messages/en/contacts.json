@@ -42,6 +42,8 @@
     "olderOne": "{n} older lead is in Leads.",
     "olderMany": "{n} older leads are in Leads.",
     "deletePerson": "Delete {name}",
+    "editLead": "Edit {name}",
+    "editLeadOf": "Edit the lead of {name} from {ago}",
     "chats": "Chats",
     "noChats": "No chats yet.",
     "messages": "{n} messages on {number}",

@@ -38,6 +38,7 @@ import {
   leadsPage,
   type MappingTarget,
   markLeadResponse,
+  type UpdateLeadRequest,
   updateLeadResponse,
 } from '../../contracts/leads.ts';
 import { type BoardQuery, boardResponse, moveLeadStageResponse } from '../../contracts/pipeline.ts';
@@ -343,9 +344,12 @@ export function createEndpoints(client: ApiClient) {
     ) => client.request(markLeadResponse, `/leads/${id}/status`, { body }),
     assignLead: (id: string, body: { projectId: string; ownerId: string | null }) =>
       client.request(assignLeadResponse, `/leads/${id}/assign`, { body }),
-    /** M10 S9: the quick name edit (staff). The phone changes the name only; the rest of the edit form is web. */
-    updateLeadName: (id: string, body: { projectId: string; name: string }) =>
+    /** M24 S8: edit a lead (staff). Only the changed fields are sent; null clears one. */
+    updateLead: (id: string, body: UpdateLeadRequest) =>
       client.request(updateLeadResponse, `/leads/${id}`, { method: 'PATCH', body }),
+    /** M24 S8: delete a lead for good (staff). Its contact and chat stay. */
+    deleteLead: (id: string, projectId: string) =>
+      client.request(okResponse, `/leads/${id}${scope(projectId)}`, { method: 'DELETE' }),
     notes: (id: string, projectId: string) =>
       client.request(leadNotesResponse, `/leads/${id}/notes${scope(projectId)}`),
     addNote: (id: string, body: { projectId: string; text: string }) =>

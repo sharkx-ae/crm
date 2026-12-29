@@ -175,7 +175,7 @@ describe('inbox calls (R9, R7, R15)', () => {
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({});
   });
 
-  it('M10 S9: renames a lead with a PATCH of projectId and name only, and reads the lead and changed', async () => {
+  it('M24 S8: edits a lead with a PATCH of the changed fields, and reads the lead and changed', async () => {
     const lead = {
       id: ID,
       name: 'Layla M',
@@ -192,7 +192,7 @@ describe('inbox calls (R9, R7, R15)', () => {
       ownerName: null,
     };
     const { api, calls } = setup(() => json({ lead, changed: true }));
-    const done = await api.updateLeadName(ID, { projectId: PROJECT, name: 'Layla M' });
+    const done = await api.updateLead(ID, { projectId: PROJECT, name: 'Layla M' });
     expect(done.changed).toBe(true);
     expect(done.lead.name).toBe('Layla M');
     expect(done.lead.services).toBeNull(); // the R18 defaults fill in for an older api
@@ -202,6 +202,13 @@ describe('inbox calls (R9, R7, R15)', () => {
       projectId: PROJECT,
       name: 'Layla M',
     });
+  });
+
+  it('M24 S8: deletes a lead with a DELETE that names the client project', async () => {
+    const { api, calls } = setup(() => json({ ok: true }));
+    await api.deleteLead(ID, PROJECT);
+    expect(calls[0]?.url).toBe(`https://api.example.com/m/v1/leads/${ID}?projectId=${PROJECT}`);
+    expect(calls[0]?.init.method).toBe('DELETE');
   });
 
   it('M11: lists tickets with the project only when given, reads one, raises one and marks one', async () => {

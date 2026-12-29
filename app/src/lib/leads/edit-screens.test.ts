@@ -1,0 +1,458 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ContactProfile } from '../../contracts/contacts.ts';
+import { ApiError } from '../api/error.ts';
+import { t } from '../i18n/index.ts';
+import { fakePhone, PROJECT, person, settle } from '../testing/phone.ts';
+
+// Edit lead and delete lead on the phone (M24 S8), drawn with an api that answers when the test says so.
+const phone = fakePhone();
+const { default: Edit } = await import('../../app/lead-edit.tsx');
+const { default: Delete } = await import('../../app/lead-delete.tsx');
+const { default: Actions } = await import('../../app/lead-actions.tsx');
+const { default: Pick } = await import('../../app/appointment-pick.tsx');
+const { default: LeadPage } = await import('../../app/lead/[id].tsx');
+const { default: Profile } = await import('../../app/contact/[id].tsx');
+const { leadStore } = await import('../data/lead-store.ts');
+const { contactStore } = await import('../data/contact-store.ts');
+const { appointmentStore } = await import('../data/appointment-store.ts');
+const { clearForProjectChange, clearForSignOut } = await import('../data/store-registry.ts');
+
+const LEAD = '00000000-0000-4000-8000-0000000000b1';
+const SECOND = '00000000-0000-4000-8000-0000000000b2';
+const row = {
+  id: LEAD,
+  name: 'Layla',
+  phone: '+971501234567',
+  phoneDisplay: '+971 50 123 4567',
+  email: 'layla@example.com',
+  source: 'website',
+  campaign: 'Spring',
+  services: null,
+  product: null,
+  appointmentAt: null,
+  status: 'new',
+  reason: null,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  answers: {},
+  ownerId: null,
+  ownerName: null,
+};
+const detail = (over: object = {}, view = 'staff') => ({
+  view,
+  lead: { ...row, ...over },
+  qualification: { reasons: [], mqlDefinition: '', sqlDefinition: '' },
+  owners: [],
+  whatsappState: 'none',
+  tasks: [],
+  assignees: [],
+  timeline: [],
+});
+const lost = () => new ApiError('INTERNAL', 0, { kind: 'timeout' });
+const notFound = () => new ApiError('NOT_FOUND', 404);
+const signedOut = [
+  ['dropped answer', new ApiError('UNAUTHENTICATED', 0, { kind: 'stale' })],
+  ['401', new ApiError('UNAUTHENTICATED', 401)],
+] as const;
+
+/** A call the test answers itself. */
+function held<T>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  return { call: vi.fn(() => promise), resolve, reject };
+}
+
+beforeEach(() => {
+  leadStore.clear();
+  contactStore.clear();
+  appointmentStore.clear();
+  phone.me = person('manager');
+  phone.offline = false;
+  phone.params = { id: LEAD, projectId: PROJECT };
+  phone.api = { lead: vi.fn(async () => detail()) };
+});
+
+async function edit() {
+  const s = phone.show(Edit);
+  await settle();
+  return s;
+}
+const saveButton = (s: Awaited<ReturnType<typeof edit>>) =>
+  s.all().find((e) => e.props.label === t('leads.edit.save'));
+const footerWords = (s: Awaited<ReturnType<typeof edit>>) =>
+  s.all().map((e) => e.props.text ?? e.props.error);
+
+describe('Edit lead', () => {
+  it('shows the shared note and the fields in the web order; Save only once something changed', async () => {
+    const s = await edit();
+    expect(s.text()).toContain(t('leads.edit.sharedHint'));
+    const labels = s.find('TextInput').map((e) => e.props.accessibilityLabel);
+    expect(labels).toEqual(
+      (['name', 'phone', 'email', 'campaign', 'services', 'product'] as const).map((f) =>
+        t(`leads.edit.${f}`),
+      ),
+    );
+    expect(saveButton(s)).toBeUndefined();
+    expect(phone.guarded()).toBe(false);
+    s.type('Layla H', t('leads.edit.name'));
+    expect(saveButton(s)).toBeDefined();
+    expect(phone.guarded()).toBe(true); // leaving now asks first
+    s.type('Layla', t('leads.edit.name'));
+    expect(saveButton(s)).toBeUndefined();
+  });
+
+  it('phone and email have their keyboards', async () => {
+    const s = await edit();
+    const [, phoneBox, email] = s.find('TextInput');
+    expect(phoneBox?.props.keyboardType).toBe('phone-pad');
+    expect(email?.props.keyboardType).toBe('email-address');
+    expect(email?.props.autoCapitalize).toBe('none');
+  });
+
+  it('sends only the changed fields, an emptied one as null, and closes', async () => {
+    phone.api.updateLead = vi.fn(async () => ({ lead: row, changed: true }));
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    s.type('', t('leads.edit.campaign'));
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(phone.api.updateLead).toHaveBeenCalledWith(LEAD, {
+      projectId: PROJECT,
+      name: 'Layla H',
+      campaign: null,
+    });
+    expect(phone.toast).toHaveBeenCalledWith(t('leads.toast.edited'));
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('chooses a day and a time on the sheets, and will not save one without the other', async () => {
+    phone.api.updateLead = vi.fn(async () => ({ lead: row, changed: true }));
+    const s = await edit();
+    const choose = async (part: 'day' | 'time') => {
+      s.press(new RegExp(`^${t('leads.edit.appointment')}. ${t(`leads.edit.${part}`)}`));
+      const sheet = phone.show(Pick);
+      sheet.press(/^Set /);
+      await settle();
+    };
+    await choose('day');
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(footerWords(s)).toContain(t('leads.edit.errors.appointment_invalid'));
+    expect(phone.api.updateLead).not.toHaveBeenCalled();
+    await choose('time');
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(phone.api.updateLead).toHaveBeenCalledWith(LEAD, {
+      projectId: PROJECT,
+      appointment: expect.stringMatching(/^\d{4}-\d\d-\d\dT09:00$/),
+    });
+  });
+
+  it('Clear empties the appointment', async () => {
+    phone.api.lead = vi.fn(async () => detail({ appointmentAt: '2026-12-01T05:30:00.000Z' }));
+    phone.api.updateLead = vi.fn(async () => ({ lead: row, changed: true }));
+    const s = await edit();
+    expect(s.text()).toContain('09:30');
+    s.press(t('leads.edit.clear'));
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(phone.api.updateLead).toHaveBeenCalledWith(LEAD, {
+      projectId: PROJECT,
+      appointment: null,
+    });
+  });
+
+  it('says under the phone that another contact has the number, and stays', async () => {
+    phone.api.updateLead = vi.fn(async () => {
+      throw new ApiError('CONFLICT', 409, {
+        details: { issues: [{ path: 'phone', code: 'phone_taken' }] },
+      });
+    });
+    const s = await edit();
+    s.type('050 999 9999', t('leads.edit.phone'));
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(footerWords(s)).toContain(t('leads.edit.errors.phone_taken'));
+    expect(phone.router.back).not.toHaveBeenCalled();
+  });
+
+  it('a lost answer: reads the lead again and closes when it shows what was typed', async () => {
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    phone.api.updateLead = vi.fn(async () => Promise.reject(lost()));
+    phone.api.lead = vi.fn(async () => detail({ name: 'Layla H' }));
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(phone.api.updateLead).toHaveBeenCalledTimes(1);
+    expect(phone.toast).toHaveBeenCalledWith(t('leads.toast.edited'));
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('a lost answer and nothing saved: the form stays, and nothing is sent again by itself', async () => {
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    phone.api.updateLead = vi.fn(async () => Promise.reject(lost()));
+    s.press(t('leads.edit.save'));
+    await settle();
+    await settle();
+    expect(phone.api.updateLead).toHaveBeenCalledTimes(1);
+    expect(phone.router.back).not.toHaveBeenCalled();
+    expect(phone.toast).not.toHaveBeenCalled();
+    expect(s.find('TextInput')[0]?.props.value).toBe('Layla H');
+    expect(saveButton(s)).toBeDefined();
+  });
+
+  it.each(signedOut)('signed out during the save (%s): nothing is said or done', async (_n, e) => {
+    const save = held<never>();
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    phone.api.updateLead = save.call;
+    s.press(t('leads.edit.save'));
+    clearForSignOut();
+    save.reject(e);
+    await settle();
+    expect(phone.toast).not.toHaveBeenCalled();
+    expect(phone.alert).not.toHaveBeenCalled();
+    expect(phone.router.back).not.toHaveBeenCalled();
+    expect(phone.api.lead).toHaveBeenCalledTimes(1);
+  });
+
+  it('another client project during the save: its lists and stores are not written to', async () => {
+    const save = held<{ lead: object; changed: boolean }>();
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    phone.api.updateLead = save.call;
+    s.press(t('leads.edit.save'));
+    clearForProjectChange();
+    save.resolve({ lead: { ...row, name: 'Layla H' }, changed: true });
+    await settle();
+    expect(phone.api.lead).toHaveBeenCalledTimes(1);
+    expect(leadStore.get(LEAD)).toBeUndefined();
+  });
+
+  it('a lead deleted elsewhere: says it is gone and closes', async () => {
+    phone.api.lead = vi.fn(async () => Promise.reject(notFound()));
+    await edit();
+    await settle();
+    expect(phone.toast).toHaveBeenCalledWith(t('leads.toast.gone'), 'error');
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
+  });
+});
+
+async function sheet() {
+  const s = phone.show(Delete);
+  await settle();
+  return s;
+}
+
+describe('Delete lead', () => {
+  it('has the web words, Cancel first', async () => {
+    const s = await sheet();
+    expect(s.all().some((e) => e.props.title === t('leads.delete.title'))).toBe(true);
+    expect(s.text()).toContain(t('leads.delete.stays'));
+    const words = s.all().map((e) => e.props.label);
+    expect(words.indexOf(t('leads.delete.cancel'))).toBeLessThan(
+      words.indexOf(t('leads.delete.confirm')),
+    );
+  });
+
+  it('deletes once: a second tap sends nothing, also after the answer', async () => {
+    phone.api.deleteLead = vi.fn(async () => ({ ok: true }));
+    const bumped = vi.spyOn(contactStore, 'bump');
+    const s = await sheet();
+    s.pressTwice(t('leads.delete.confirm'));
+    await settle();
+    expect(phone.api.deleteLead).toHaveBeenCalledTimes(1);
+    expect(phone.api.deleteLead).toHaveBeenCalledWith(LEAD, PROJECT);
+    expect(phone.toast.mock.calls).toEqual([[t('leads.toast.deleted')]]);
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
+    expect(leadStore.isDeleted(LEAD)).toBe(true);
+    expect(leadStore.get(LEAD)).toBeUndefined();
+    expect(bumped).toHaveBeenCalled();
+  });
+
+  it('already gone counts as done, as on the web', async () => {
+    phone.api.deleteLead = vi.fn(async () => Promise.reject(notFound()));
+    const s = await sheet();
+    s.press(t('leads.delete.confirm'));
+    await settle();
+    expect(phone.toast.mock.calls).toEqual([[t('leads.toast.deleted')]]);
+    expect(leadStore.isDeleted(LEAD)).toBe(true);
+  });
+
+  it('a lost answer: looks again, and gone means it worked', async () => {
+    const s = await sheet();
+    phone.api.deleteLead = vi.fn(async () => Promise.reject(lost()));
+    phone.api.lead = vi.fn(async () => Promise.reject(notFound()));
+    s.press(t('leads.delete.confirm'));
+    await settle();
+    expect(phone.api.deleteLead).toHaveBeenCalledTimes(1);
+    expect(phone.toast.mock.calls).toEqual([[t('leads.toast.deleted')]]);
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('a lost answer and the lead still there: says so, and sends nothing again', async () => {
+    const s = await sheet();
+    phone.api.deleteLead = vi.fn(async () => Promise.reject(lost()));
+    s.press(t('leads.delete.confirm'));
+    await settle();
+    await settle();
+    expect(phone.api.deleteLead).toHaveBeenCalledTimes(1);
+    expect(phone.router.back).not.toHaveBeenCalled();
+    expect(phone.toast).not.toHaveBeenCalled();
+    expect(leadStore.isDeleted(LEAD)).toBe(false);
+  });
+
+  it.each(signedOut)(
+    'signed out during the delete (%s): nothing is said or done',
+    async (_n, e) => {
+      const call = held<never>();
+      phone.api.deleteLead = call.call;
+      const s = await sheet();
+      s.press(t('leads.delete.confirm'));
+      clearForSignOut();
+      call.reject(e);
+      await settle();
+      expect(phone.toast).not.toHaveBeenCalled();
+      expect(phone.alert).not.toHaveBeenCalled();
+      expect(phone.router.back).not.toHaveBeenCalled();
+      expect(leadStore.isDeleted(LEAD)).toBe(false);
+    },
+  );
+
+  it('another client project during the delete: its lists are left alone', async () => {
+    const call = held<{ ok: true }>();
+    phone.api.deleteLead = call.call;
+    const s = await sheet();
+    s.press(t('leads.delete.confirm'));
+    clearForProjectChange();
+    const bumped = vi.spyOn(contactStore, 'bump');
+    call.resolve({ ok: true });
+    await settle();
+    expect(bumped).not.toHaveBeenCalled();
+    expect(leadStore.get(LEAD)).toBeUndefined();
+  });
+});
+
+const headerMenu = (s: { find: (type: unknown) => { props: Record<string, unknown> }[] }) =>
+  s
+    .find('StackScreen')
+    .map((e) => (e.props.options as { headerRight?: () => { props: object } }).headerRight)
+    .find(Boolean)?.() as { props: { label: string; onPress: () => void } } | undefined;
+
+describe('the lead page', () => {
+  it('has the menu for staff, with Edit and Delete', async () => {
+    const page = phone.show(LeadPage);
+    await settle();
+    const menu = headerMenu(page);
+    expect(menu?.props.label).toBe(t('leads.row.actions', { name: 'Layla' }));
+    menu?.props.onPress();
+    expect(phone.router.push).toHaveBeenCalledWith({
+      pathname: '/lead-actions',
+      params: { id: LEAD, projectId: PROJECT },
+    });
+    phone.show(Actions).press(t('leads.row.edit'));
+    expect(phone.router.replace).toHaveBeenCalledWith({
+      pathname: '/lead-edit',
+      params: { id: LEAD, projectId: PROJECT },
+    });
+    phone.show(Actions).press(t('leads.row.delete'));
+    expect(phone.router.replace).toHaveBeenLastCalledWith({
+      pathname: '/lead-delete',
+      params: { id: LEAD, projectId: PROJECT },
+    });
+  });
+
+  it('closes when its lead is deleted', async () => {
+    phone.show(LeadPage);
+    await settle();
+    leadStore.deleted(LEAD);
+    await settle();
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('a client user has no menu, and the three screens are not found', async () => {
+    phone.me = person('client');
+    phone.api.lead = vi.fn(async () => detail({}, 'client'));
+    const page = phone.show(LeadPage);
+    await settle();
+    expect(headerMenu(page)).toBeUndefined();
+    for (const Screen of [Edit, Delete, Actions]) {
+      const s = phone.show(Screen);
+      await settle();
+      expect(s.text()).toContain(t('shell.notFound.title'));
+    }
+  });
+});
+
+describe('the contact profile', () => {
+  const lead = (id: string) => ({
+    id,
+    contactId: 'c1',
+    status: 'new',
+    source: 'website',
+    campaign: null,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    stageName: null,
+    ownerName: null,
+  });
+  const profile = (ids: string[]) =>
+    ({
+      contact: {
+        id: 'c1',
+        name: 'Layla',
+        email: null,
+        phone: null,
+        phoneDisplay: null,
+        createdAt: '2026-12-01T10:00:00.000Z',
+      },
+      company: null,
+      leads: ids.map(lead),
+      chats: [],
+      notes: [],
+      statusChanges: [],
+    }) as unknown as ContactProfile;
+  const show = async (ids: string[]) => {
+    phone.params = { id: 'c1', projectId: PROJECT };
+    phone.api = { contact: vi.fn(async () => profile(ids)) };
+    const s = phone.show(Profile);
+    await settle();
+    return s;
+  };
+  const edits = (s: Awaited<ReturnType<typeof show>>) =>
+    s.all().filter((e) => e.props.icon === 'edit');
+
+  it('has Edit beside the name with one lead', async () => {
+    const s = await show([LEAD]);
+    expect(edits(s).map((e) => e.props.label)).toEqual([
+      t('contacts.profile.editLead', { name: 'Layla' }),
+    ]);
+    s.press(t('contacts.profile.editLead', { name: 'Layla' }));
+    expect(phone.router.push).toHaveBeenCalledWith({
+      pathname: '/lead-edit',
+      params: { id: LEAD, projectId: PROJECT },
+    });
+  });
+
+  it('has Edit on each lead with several', async () => {
+    const s = await show([LEAD, SECOND]);
+    expect(edits(s)).toHaveLength(2);
+    const second = edits(s)[1]?.props.onPress as () => void;
+    second();
+    expect(phone.router.push).toHaveBeenCalledWith({
+      pathname: '/lead-edit',
+      params: { id: SECOND, projectId: PROJECT },
+    });
+  });
+
+  it('goes back to the list when its last lead was deleted', async () => {
+    await show([LEAD]);
+    leadStore.deleted(LEAD);
+    await settle();
+    expect(phone.router.dismissTo).toHaveBeenCalledWith('/contacts');
+    expect(phone.api.contact).toHaveBeenCalledTimes(1);
+  });
+});

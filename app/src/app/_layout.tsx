@@ -154,6 +154,10 @@ function RootStack() {
       <Stack.Screen name="more" options={{ ...header, title: t('account.title') }} />
       <Stack.Screen name="notifications" options={{ ...header, title: t('notifications.title') }} />
       <Stack.Screen name="lead/[id]" options={{ ...header, title: t('leads.detail.title') }} />
+      <Stack.Screen name="lead-actions" options={compactSheet} />
+      <Stack.Screen name="lead-edit" options={{ ...header, title: t('leads.edit.title') }} />
+      <Stack.Screen name="appointment-pick" options={compactSheet} />
+      <Stack.Screen name="lead-delete" options={compactSheet} />
       <Stack.Screen name="chat/[id]" options={{ ...header, title: t('inbox.thread.title') }} />
       <Stack.Screen name="task/[id]" options={{ ...header, title: t('tasks.detail.title') }} />
       <Stack.Screen name="support/index" options={{ ...header, title: t('support.title') }} />

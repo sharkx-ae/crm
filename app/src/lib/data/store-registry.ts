@@ -1,5 +1,6 @@
 import { faviconCache } from '../clients/favicon.ts';
 import { toastBus } from '../ui/toast-bus.ts';
+import { appointmentStore } from './appointment-store.ts';
 import { auditStore } from './audit-store.ts';
 import { contactStore } from './contact-store.ts';
 import { hoursStore } from './hours-store.ts';
@@ -34,6 +35,7 @@ const PROJECT_STORES: readonly Emptiable[] = [
   { name: 'userStore', clear: () => userStore.clear() },
   { name: 'stageStore', clear: () => stageStore.clear() },
   { name: 'hoursStore', clear: () => hoursStore.clear() },
+  { name: 'appointmentStore', clear: () => appointmentStore.clear() },
   { name: 'auditStore', clear: () => auditStore.clear() },
   // Also the half-edited field mapping. The Connections tab and filters stay (about every client project): they go at sign-out.
   { name: 'integrationsStore', clear: () => integrationsStore.forProjectChange() },

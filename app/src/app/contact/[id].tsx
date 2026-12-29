@@ -11,6 +11,7 @@ import { LoadingState } from '../../components/states/loading-state.tsx';
 import { OfflineBanner } from '../../components/states/offline-banner.tsx';
 import { Card } from '../../components/ui/card.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
+import { IconButton } from '../../components/ui/icon-button.tsx';
 import { Section } from '../../components/ui/section.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
@@ -29,8 +30,9 @@ import {
   useContactVersion,
   useDeletedContact,
 } from '../../lib/data/contact-store.ts';
-import { useLeadVersion, useNotesVersion } from '../../lib/data/lead-store.ts';
+import { leadStore, useLeadVersion, useNotesVersion } from '../../lib/data/lead-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
+import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { appointmentLabel } from '../../lib/leads/appointment.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
@@ -40,7 +42,7 @@ import { layout, MIN_TARGET } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 
 // The contact profile (M15 S3): a person, or for a company everyone in it, with their leads, chats, internal notes and
-// status changes. Read only, apart from deleting one person (S4).
+// status changes. Read only, apart from deleting one person (S4) and editing through a lead (M24 S8).
 function ProfileScreen() {
   const params = useLocalSearchParams<{ id: string; projectId: string }>();
   const { projectId } = params;
@@ -70,6 +72,8 @@ function ProfileScreen() {
     useCallback(() => {
       if (seen.current === version || elsewhere) return;
       seen.current = version;
+      // Every lead shown here was deleted (M24 S8): the contact is in the list no more, so there is no profile to ask for.
+      if (data && peopleOf(data).every(noLeadLeft)) return router.dismissTo('/contacts');
       const next = data && deleted ? profileAfterDelete(peopleOf(data), id, deleted) : id;
       if (next === null) return router.dismissTo('/contacts'); // no one remains (the sheet was closed while deleting)
       if (next !== id) setId(next);
@@ -115,6 +119,9 @@ function ProfileScreen() {
 }
 
 const isNotFound = (e: unknown) => e instanceof ApiError && e.code === 'NOT_FOUND';
+
+const noLeadLeft = (p: ProfilePerson) =>
+  p.older === 0 && p.leads.length > 0 && p.leads.every((lead) => leadStore.isDeleted(lead.id));
 
 function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectId: string }) {
   const styles = useStyles();
@@ -236,6 +243,7 @@ function PersonCard({
   const styles = useStyles();
   const router = useRouter();
   const name = contactName(person);
+  const only = oneLead(person);
   return (
     <Card>
       <PersonBlock
@@ -246,28 +254,42 @@ function PersonCard({
         phoneLabel={person.phoneDisplay}
         email={person.email}
         trailing={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('contacts.profile.deletePerson', { name })}
-            onPress={() => {
-              contactStore.askDelete({
-                id: person.id,
-                projectId,
-                name,
-                people: people.map((p) => ({ id: p.id })),
-              });
-              router.push('/contact-delete');
-            }}
-            style={styles.delete}
-          >
-            <Icon name="trash" size={22} />
-          </Pressable>
+          <View style={styles.actions}>
+            {only ? (
+              <IconButton
+                icon="edit"
+                label={t('contacts.profile.editLead', { name })}
+                onPress={() =>
+                  router.push({ pathname: '/lead-edit', params: { id: only.id, projectId } })
+                }
+              />
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('contacts.profile.deletePerson', { name })}
+              onPress={() => {
+                contactStore.askDelete({
+                  id: person.id,
+                  projectId,
+                  name,
+                  people: people.map((p) => ({ id: p.id })),
+                });
+                router.push('/contact-delete');
+              }}
+              style={styles.delete}
+            >
+              <Icon name="trash" size={22} />
+            </Pressable>
+          </View>
         }
       />
       {children}
     </Card>
   );
 }
+
+/** Edit beside the name belongs to a person with one lead; with several, each lead has its own, as on the web. */
+const oneLead = (p: ProfilePerson) => (p.leads.length + p.older === 1 ? p.leads[0] : undefined);
 
 function Leads({
   person,
@@ -293,6 +315,18 @@ function Leads({
           timeZone={timeZone}
           onPress={() =>
             router.push({ pathname: '/lead/[id]', params: { id: lead.id, projectId } })
+          }
+          edit={
+            oneLead(person)
+              ? undefined
+              : {
+                  label: t('contacts.profile.editLeadOf', {
+                    name: contactName(person),
+                    ago: timeAgo(lead.createdAt),
+                  }),
+                  onPress: () =>
+                    router.push({ pathname: '/lead-edit', params: { id: lead.id, projectId } }),
+                }
           }
         />
       ))}
@@ -320,6 +354,7 @@ const useStyles = themed((colors) =>
     rows: { gap: layout.group },
     chat: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
     flex: { flex: 1 },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: layout.button },
     delete: {
       width: MIN_TARGET,
       height: MIN_TARGET,

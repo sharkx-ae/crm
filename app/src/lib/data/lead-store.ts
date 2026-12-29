@@ -8,6 +8,8 @@ type Listener = () => void;
 const leads = new Map<string, LeadDetail>();
 const listeners = new Set<Listener>();
 let version = 0;
+const gone = new Set<string>(); // deleted here (M24 S8): never put back by a late answer
+let life = 0; // moves at clear(): what was asked before it belongs to another client project or session
 
 // `changed` = a change the list behind should hear about (a mark, an assign); loading a detail is not one.
 const emit = (changed = true) => {
@@ -18,6 +20,7 @@ const emit = (changed = true) => {
 export const leadStore = {
   get: (id: string) => leads.get(id),
   set(id: string, detail: LeadDetail) {
+    if (gone.has(id)) return;
     leads.set(id, detail);
     emit(false);
   },
@@ -32,7 +35,17 @@ export const leadStore = {
   touch() {
     emit();
   },
+  /** The lead was deleted: its page closes and the lists reload (M24 S8). */
+  deleted(id: string) {
+    gone.add(id);
+    leads.delete(id);
+    emit();
+  },
+  isDeleted: (id: string) => gone.has(id),
+  epoch: () => life,
   clear() {
+    life += 1;
+    gone.clear();
     leads.clear();
     emit();
   },
@@ -56,4 +69,6 @@ export const useNotesVersion = () => useSyncExternalStore(leadStore.subscribe, n
 
 export const useStoredLead = (id: string) =>
   useSyncExternalStore(leadStore.subscribe, () => leadStore.get(id));
+export const useLeadDeleted = (id: string) =>
+  useSyncExternalStore(leadStore.subscribe, () => leadStore.isDeleted(id));
 export const useLeadVersion = () => useSyncExternalStore(leadStore.subscribe, leadStore.version);

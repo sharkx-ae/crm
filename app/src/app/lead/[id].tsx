@@ -1,8 +1,7 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Screen } from '../../components/layout/screen.tsx';
-import { LeadName } from '../../components/leads/lead-name.tsx';
 import { PersonBlock } from '../../components/leads/person-block.tsx';
 import { SourceTag } from '../../components/leads/source-tag.tsx';
 import { StatusLabel } from '../../components/leads/status-label.tsx';
@@ -14,10 +13,16 @@ import { Button } from '../../components/ui/button.tsx';
 import { Card } from '../../components/ui/card.tsx';
 import { Fact } from '../../components/ui/fact.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
+import { IconButton } from '../../components/ui/icon-button.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import type { LeadNote } from '../../contracts/leads.ts';
 import type { Task } from '../../contracts/tasks.ts';
-import { leadStore, useNotesVersion, useStoredLead } from '../../lib/data/lead-store.ts';
+import {
+  leadStore,
+  useLeadDeleted,
+  useNotesVersion,
+  useStoredLead,
+} from '../../lib/data/lead-store.ts';
 import { taskStore } from '../../lib/data/task-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { dueLabel } from '../../lib/format/due.ts';
@@ -25,6 +30,7 @@ import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { appointmentLabel } from '../../lib/leads/appointment.ts';
 import { timelineLine } from '../../lib/leads/timeline.ts';
+import { once } from '../../lib/nav/once.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
@@ -51,7 +57,17 @@ function LeadScreen() {
     if (detail.status === 'ready') leadStore.set(id, detail.data);
   }, [detail.status, detail.data, id]);
 
-  const data = stored ?? (detail.status === 'ready' ? detail.data : null);
+  // Deleted (M24 S8): the page closes as soon as it is in front, and shows nothing of the lead meanwhile.
+  const deleted = useLeadDeleted(id);
+  const [leaveOnce] = useState(once);
+  useFocusEffect(
+    useCallback(() => {
+      if (!deleted) return;
+      leaveOnce(() => (router.canGoBack() ? router.back() : router.replace('/leads')));
+    }, [deleted, router, leaveOnce]),
+  );
+
+  const data = deleted ? null : (stored ?? (detail.status === 'ready' ? detail.data : null));
 
   const footer =
     data && !offline ? (
@@ -76,8 +92,27 @@ function LeadScreen() {
 
   return (
     <Screen edges={['bottom']} footer={footer}>
-      {detail.status === 'loading' && !data ? <LoadingState rows={3} /> : null}
-      {detail.status === 'error' && !data ? (
+      {/* Edit and Delete, staff only (M24 S8). */}
+      <Stack.Screen
+        options={{
+          headerRight:
+            data?.view === 'staff'
+              ? () => (
+                  <IconButton
+                    icon="dots"
+                    label={t('leads.row.actions', {
+                      name: data.lead.name ?? t('leads.detail.unnamed'),
+                    })}
+                    onPress={() =>
+                      router.push({ pathname: '/lead-actions', params: { id, projectId } })
+                    }
+                  />
+                )
+              : undefined,
+        }}
+      />
+      {(detail.status === 'loading' && !data) || deleted ? <LoadingState rows={3} /> : null}
+      {detail.status === 'error' && !data && !deleted ? (
         <ErrorState error={detail.error} onRetry={detail.reload} />
       ) : null}
       {data ? (
@@ -123,7 +158,9 @@ function LeadBody({
   return (
     <>
       <View style={styles.titleBox}>
-        <LeadName id={id} projectId={projectId} name={lead.name} canEdit={data.view === 'staff'} />
+        <Text variant="section" accessibilityRole="header">
+          {lead.name ?? t('leads.detail.unnamed')}
+        </Text>
         <View style={styles.meta}>
           <SourceTag source={lead.source} answers={lead.answers} />
           <StatusLabel status={lead.status} />

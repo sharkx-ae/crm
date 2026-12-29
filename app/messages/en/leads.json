@@ -82,12 +82,6 @@
     "services": "Services",
     "product": "Product",
     "appointment": "Appointment",
-    "editName": "Edit name",
-    "nameField": "Name",
-    "saveName": "Save name",
-    "cancelName": "Cancel",
-    "nameFailed": "Couldn't save the name. Try again.",
-    "nameSaved": "Name saved.",
     "tasks": "Tasks",
     "taskDone": "Done",
     "noTasks": "No tasks for this lead.",
@@ -163,5 +157,54 @@
     "noneTitle": "No client projects yet",
     "noneBody": "Client projects are created on the web.",
     "noMatch": "No client project matches"
+  },
+  "edit": {
+    "title": "Edit lead",
+    "name": "Name",
+    "phone": "Phone",
+    "email": "Email",
+    "campaign": "Campaign",
+    "services": "Services",
+    "product": "Product",
+    "appointment": "Appointment time",
+    "appointmentHint": "In the client's time zone ({zone}).",
+    "save": "Save",
+    "saving": "Saving",
+    "sharedHint": "Name, phone and email belong to the contact: they also change on the contact's other leads and chats.",
+    "day": "Day",
+    "month": "Month",
+    "year": "Year",
+    "time": "Time",
+    "hour": "Hour",
+    "minute": "Minute",
+    "clear": "Clear",
+    "set": "Set {value}",
+    "errors": {
+      "phone_invalid": "Enter a valid phone number. Add the country code if it is not a local number.",
+      "email_invalid": "Enter a valid email address.",
+      "phone_taken": "Another contact already has this number.",
+      "contact_needs_key": "Keep a phone number or an email so this contact can be reached.",
+      "appointment_invalid": "Pick both a date and a time."
+    }
+  },
+  "delete": {
+    "title": "Delete this lead?",
+    "body": "{name} and its notes, tasks and history will be deleted. Conversions already sent to Meta or Google are not recalled. This cannot be undone.",
+    "stays": "The contact and their WhatsApp chat stay.",
+    "cancel": "Cancel",
+    "confirm": "Delete lead",
+    "deleting": "Deleting"
+  },
+  "toast": {
+    "deleted": "Lead deleted.",
+    "edited": "Lead updated.",
+    "editedNone": "Nothing changed.",
+    "gone": "That lead is no longer available."
+  },
+  "row": {
+    "actions": "Actions for {name}",
+    "menu": "Lead actions",
+    "edit": "Edit",
+    "delete": "Delete"
   }
 }
