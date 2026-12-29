@@ -14,43 +14,21 @@ import { t } from '../../lib/i18n/index.ts';
 import { useLargeText } from '../../lib/layout/use-large-text.ts';
 import { cardShell, layout, MIN_TARGET, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
+import { SourceMark } from '../leads/source-mark.tsx';
 import { SourceTag, sourceName } from '../leads/source-tag.tsx';
 import { StatusLabel, statusColors } from '../leads/status-label.tsx';
 import { Card } from '../ui/card.tsx';
 import { CardHead } from '../ui/card-head.tsx';
-import { Icon } from '../ui/icon.tsx';
+import { KpiGrid } from '../ui/kpi-tile.tsx';
 import { Section } from '../ui/section.tsx';
 import { Text } from '../ui/text.tsx';
 
 type Recent = OverviewResponse['recent'][number];
 
+const LOGO = 24;
+
 // R13 panels, phone order: Needs attention (staff), Stage snapshot, Leads by source, Recent leads. Each one has its
 // own empty line, never a blank card. Counts only, no per-manager data, no funnel (PRD hide list).
-
-// A small tile (M24 S2): a short title, the number under it and the arrow at the end, since the tile can be tapped.
-function Counter({ label, value, onPress }: { label: string; value: number; onPress: () => void }) {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  const large = useLargeText();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}. ${value}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.counter,
-        large && styles.counterWide,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text variant="label">{label}</Text>
-      <View style={styles.counterValue}>
-        <Text variant="numeral">{value}</Text>
-        <Icon name="forward" size={20} color={colors.inkMuted} />
-      </View>
-    </Pressable>
-  );
-}
 
 /** Staff only: new leads past the first-reply target, and open tasks past their time. */
 export function NeedsAttention({
@@ -62,23 +40,27 @@ export function NeedsAttention({
   onSlowReplies: () => void;
   onOverdueTasks: () => void;
 }) {
-  const styles = useStyles();
   const a = attention(data);
   if (!a) return null;
   return (
     <Section title={t('overview.attention.title')} variant="section">
-      <View style={styles.counters}>
-        <Counter
-          label={t('overview.attention.slowReplies')}
-          value={a.slowReplies}
-          onPress={onSlowReplies}
-        />
-        <Counter
-          label={t('overview.attention.overdueTasks')}
-          value={a.overdueTasks}
-          onPress={onOverdueTasks}
-        />
-      </View>
+      <KpiGrid
+        tiles={[
+          {
+            key: 'slowReplies',
+            label: t('overview.attention.slowReplies'),
+            value: String(a.slowReplies),
+            spoken: `${t('overview.attention.slowRepliesName')}: ${a.slowReplies}`,
+            onPress: onSlowReplies,
+          },
+          {
+            key: 'overdueTasks',
+            label: t('overview.attention.overdueTasks'),
+            value: String(a.overdueTasks),
+            onPress: onOverdueTasks,
+          },
+        ]}
+      />
     </Section>
   );
 }
@@ -182,6 +164,8 @@ export function SourcesPanel({
   );
 }
 
+// A logo, then one column for the name, the bar and the numbers, so all three start on the same edge (M24 S3). "Other"
+// has no logo and keeps its place empty.
 function SourceLine({
   row,
   max,
@@ -192,6 +176,7 @@ function SourceLine({
   onPress?: () => void;
 }) {
   const styles = useStyles();
+  const large = useLargeText();
   const name =
     row.kind === 'other' ? t('overview.sources.other', { n: row.sources }) : sourceName(row.source);
   const label = t('overview.sources.row', {
@@ -210,16 +195,27 @@ function SourceLine({
       onPress={onPress}
       style={({ pressed }) => [styles.source, onPress && pressed && styles.pressed]}
     >
-      <View style={styles.sourceTop}>
-        {row.kind === 'other' ? <Text>{name}</Text> : <SourceTag source={row.source} />}
-        <Text variant="bodyStrong">{row.leads}</Text>
+      <View style={styles.logo}>
+        {row.kind === 'source' ? <SourceMark source={row.source} size={LOGO} /> : null}
       </View>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${Math.max(2, (row.leads / max) * 100)}%` }]} />
+      <View style={styles.sourceColumn}>
+        <View style={styles.sourceTop}>
+          <Text variant="bodyStrong" style={styles.flex}>
+            {name}
+          </Text>
+          <Text variant="bodyStrong">{row.leads}</Text>
+        </View>
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${Math.max(2, (row.leads / max) * 100)}%` }]} />
+        </View>
+        <View style={large ? styles.numbersStacked : styles.numbers}>
+          <View style={styles.counts}>
+            <Text variant="label">{t('overview.sources.mql', { n: row.mql })}</Text>
+            <Text variant="label">{t('overview.sources.sql', { n: row.sql })}</Text>
+          </View>
+          <Text variant="label">{t('overview.sources.rate', { rate: row.sqlRate })}</Text>
+        </View>
       </View>
-      <Text variant="label">
-        {t('overview.sources.detail', { mql: row.mql, sql: row.sql, rate: row.sqlRate })}
-      </Text>
     </Pressable>
   );
 }
@@ -298,22 +294,6 @@ const useStyles = themed((colors) =>
   StyleSheet.create({
     flex: { flex: 1 },
     pressed: { backgroundColor: colors.hover },
-    counters: { flexDirection: 'row', flexWrap: 'wrap', gap: layout.list },
-    counter: {
-      ...cardShell(colors),
-      flexGrow: 1,
-      flexBasis: 140,
-      minHeight: MIN_TARGET,
-      padding: layout.tile,
-      gap: layout.line,
-    },
-    counterWide: { flexBasis: '100%' },
-    counterValue: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: layout.icon,
-    },
     bar: {
       flexDirection: 'row',
       height: 12,
@@ -330,15 +310,24 @@ const useStyles = themed((colors) =>
     },
     share: { minWidth: 44, textAlign: 'end' },
     sources: { gap: space[5] },
-    source: { gap: layout.icon },
+    source: { flexDirection: 'row', gap: layout.picture },
+    logo: { width: LOGO },
+    sourceColumn: { flex: 1, gap: layout.icon },
     sourceTop: {
       flexDirection: 'row',
-      alignItems: 'center',
       justifyContent: 'space-between',
       gap: layout.picture,
     },
-    track: { height: 8, borderRadius: 4, backgroundColor: colors.raised, overflow: 'hidden' },
-    fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+    track: { height: 6, borderRadius: 3, backgroundColor: colors.raised, overflow: 'hidden' },
+    fill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
+    numbers: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      columnGap: layout.picture,
+    },
+    numbersStacked: { alignItems: 'flex-start', gap: layout.line },
+    counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: layout.picture },
     card: cardShell(colors),
     facts: { gap: layout.line },
     meta: { flexDirection: 'row', alignItems: 'center', gap: layout.icon, flexWrap: 'wrap' },

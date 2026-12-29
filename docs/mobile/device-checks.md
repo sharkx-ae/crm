@@ -51,6 +51,18 @@ The sizing rule is covered by automatic tests and was checked against the source
 - [ ] As a client user: no Delete anywhere on the screen.
 - [ ] Integrations, one connector and Connections at 360 wide: long names beside "Needs attention" wrap by words and stay readable; the arrow sits at the end of the second line.
 
+## M24 S3 · Stat cards and Leads by source
+
+The titles were measured with the app's own font and the cards drawn in tests and in the mockup, not on a phone.
+
+- [ ] 360 wide, normal text: the five stat cards and the start of Needs attention are on screen without scrolling.
+- [ ] 360 wide, normal text: no stat card title takes two lines, on Overview, Reports and after an import.
+- [ ] An odd last card takes the whole row, title at the start and number at the end.
+- [ ] TalkBack and VoiceOver: each stat card is one stop and says its full name and number ("Median first reply: 22 minutes"); in Reports also the change with its direction. A Needs attention card is said to be a button and opens.
+- [ ] 200% text: one card per row, nothing cut; in Leads by source the SQL rate stands on its own line.
+- [ ] Leads by source: logo, name, bar and numbers line up, and a tap on a source opens those leads.
+- [ ] Client projects starts with the search.
+
 ## M13 · Menu
 
 - [ ] A client user, a manager and the super admin each see exactly their rows.

@@ -18,7 +18,7 @@ import { EmptyState } from '../../components/states/empty-state.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
 import { Card } from '../../components/ui/card.tsx';
-import { KpiTile } from '../../components/ui/kpi-tile.tsx';
+import { KpiGrid } from '../../components/ui/kpi-tile.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import type { LeadTab } from '../../contracts/leads.ts';
 import { useLeadVersion } from '../../lib/data/lead-store.ts';
@@ -125,19 +125,7 @@ function OverviewBody({ projectId, timeZone }: { projectId: string; timeZone: st
       ) : null}
       {ready && (ready.kpis.leads30 > 0 || values.some((v) => v > 0)) ? (
         <>
-          <View style={styles.grid}>
-            {overviewTiles(ready).map((tile) => (
-              <KpiTile
-                key={tile.key}
-                label={tile.label}
-                value={tile.value}
-                columns={tileColumns}
-                icon={tile.icon}
-                line={tile.line}
-                accent={tile.accent}
-              />
-            ))}
-          </View>
+          <KpiGrid tiles={overviewTiles(ready)} columns={tileColumns} />
           {ready.view === 'staff' ? (
             <NeedsAttention
               data={ready}
@@ -216,7 +204,6 @@ function OverviewBody({ projectId, timeZone }: { projectId: string; timeZone: st
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
   zoneRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

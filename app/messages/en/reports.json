@@ -1,7 +1,5 @@
 {
   "title": "Reports",
-  "zone": "Time zone: {zone}",
-  "updated": "Updated {time}",
   "underMinute": "<1 min",
   "duration": {
     "min": "{n} min",

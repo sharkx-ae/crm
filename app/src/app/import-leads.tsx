@@ -8,7 +8,7 @@ import { Notice } from '../components/states/notice.tsx';
 import { OfflineNotice } from '../components/states/offline-banner.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Card } from '../components/ui/card.tsx';
-import { KpiTile } from '../components/ui/kpi-tile.tsx';
+import { KpiGrid } from '../components/ui/kpi-tile.tsx';
 import { Text } from '../components/ui/text.tsx';
 import type { CsvImportResponse, CsvStageResponse } from '../contracts/csv.ts';
 import { useAnnounce } from '../lib/a11y/use-announce.ts';
@@ -398,11 +398,7 @@ function Result({ result }: { result: CsvImportResponse }) {
   return (
     <View style={styles.block} accessibilityLiveRegion="polite">
       <Text variant="section">{t('integrations.import.doneTitle')}</Text>
-      <View style={styles.tiles}>
-        {resultTiles(result).map((tile) => (
-          <KpiTile key={tile.key} label={tile.label} value={tile.value} columns={columns} />
-        ))}
-      </View>
+      <KpiGrid tiles={resultTiles(result)} columns={columns} />
       {result.skips.length > 0 ? (
         <>
           <Text variant="label">{t('integrations.import.skippedTitle')}</Text>
@@ -420,7 +416,6 @@ function Result({ result }: { result: CsvImportResponse }) {
 
 const styles = StyleSheet.create({
   block: { gap: layout.title },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: layout.list },
   column: { flexDirection: 'row', justifyContent: 'space-between', gap: layout.group },
   header: { flex: 1 },
   target: { flexShrink: 0, maxWidth: '50%', textAlign: 'auto' },

@@ -62,7 +62,7 @@ describe('overviewTiles', () => {
   });
 });
 
-describe('tile look (M10 S5)', () => {
+describe('tile titles (M24 S3)', () => {
   const client = (waiting: number): OverviewResponse => ({
     view: 'client',
     kpis: { ...base, waiting },
@@ -70,15 +70,38 @@ describe('tile look (M10 S5)', () => {
     waiting: [],
   });
 
-  it('the top lines take turns: blue, violet, rose', () => {
-    expect(overviewTiles(client(0)).map((t) => t.line)).toEqual([
-      'blue',
-      'violet',
-      'rose',
-      'blue',
-      'violet',
-      'rose',
+  it('short titles on the cards, the full names for a screen reader', () => {
+    const tiles = overviewTiles(client(12));
+    expect(tiles.map((x) => x.label)).toEqual([
+      'Leads, 30 days',
+      'New today',
+      'First reply',
+      'MQL rate',
+      'SQL rate',
+      'To review',
     ]);
+    expect(tiles.map((x) => x.spoken)).toEqual([
+      'Leads (30 days): 184',
+      'New today: 6',
+      'Median first reply: 1 hour 35 minutes',
+      'MQL rate: 25%',
+      'SQL rate: 10%',
+      'Waiting for review: 12',
+    ]);
+  });
+
+  it.each([
+    [22, 'Median first reply: 22 minutes'],
+    [1, 'Median first reply: 1 minute'],
+    [0, 'Median first reply: under a minute'],
+    [60, 'Median first reply: 1 hour'],
+    [121, 'Median first reply: 2 hours 1 minute'],
+    [null, 'Median first reply: None yet'],
+  ])('a first reply of %s minutes is said as "%s"', (medianFirstReplyMin, said) => {
+    const data = client(0);
+    const kpis = { ...base, medianFirstReplyMin, waiting: 0 };
+    const tiles = overviewTiles({ ...data, view: 'client', kpis } as OverviewResponse);
+    expect(tiles.find((x) => x.key === 'firstReply')?.spoken).toBe(said);
   });
 
   it('the Waiting number is in the accent colour only above 0', () => {

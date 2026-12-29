@@ -47,7 +47,7 @@ describe('the import screen, small differences (M23-43)', () => {
 
   it('shows the result as tiles and a list, and reads a problem or a failed import out', () => {
     expect(screen).toContain('resultTiles(');
-    expect(screen).toContain('KpiTile');
+    expect(screen).toContain('<KpiGrid');
     expect(screen).toContain('useAnnounce(');
     expect(screen).toMatch(/accessibilityLiveRegion="assertive"/);
   });

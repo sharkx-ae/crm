@@ -1,81 +1,142 @@
-import { StyleSheet, View } from 'react-native';
-import type { TileLine } from '../../lib/format/overview-tiles.ts';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useLargeText } from '../../lib/layout/use-large-text.ts';
-import { type Colors, layout } from '../../theme/theme.ts';
-import { useTheme } from '../../theme/theme-context.tsx';
-import { Card } from './card.tsx';
-import { Icon, type IconName } from './icon.tsx';
+import { cardShell, layout } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
+import { Icon } from './icon.tsx';
 import { Text } from './text.tsx';
 
-const lines = (colors: Colors): Record<TileLine, string> => ({
-  blue: colors.yan.blue,
-  violet: colors.yan.violet,
-  rose: colors.accent,
-});
-
-// One of at most six overview numbers, two per row on a phone and three from 600 pt (M9), one with large text: a small
-// icon and a small label over a light Sora numeral, with a 3 pt top line in blue, violet or rose (M10 S5). The numeral is
-// in the accent colour when it asks for attention (leads waiting for review).
-export function KpiTile({
-  label,
-  value,
-  columns = 2,
-  icon,
-  line = 'blue',
-  accent = false,
-  caption,
-  captionSpoken,
-}: {
+/** One number of a screen: Overview, Needs attention, Reports and the result of an import. */
+export type Kpi = {
+  key: string;
+  /** The short title: one line at normal text size on a 360 wide phone (kpi-tile.test.ts measures it). */
   label: string;
   value: string;
-  columns?: 2 | 3;
-  icon?: IconName;
-  line?: TileLine;
+  /** What a screen reader says, with the full name. By default "label: value". */
+  spoken?: string;
+  /** The number in the highlight colour: it asks for attention. */
   accent?: boolean;
-  /** A line under the numeral, such as the change from the period before (Reports, M18 S1). */
+  /** A line under the number, such as the change from the period before (Reports, M18 S1). */
   caption?: string;
   /** What a screen reader says for the caption, when it needs more than the printed words (the direction). */
   captionSpoken?: string;
-}) {
-  const { colors } = useTheme();
+  /** A card that opens something has an arrow at the end (Needs attention). */
+  onPress?: () => void;
+};
+
+/**
+ * Stat cards (M24 S3): two per row, three from 600 wide (M9), one with large text. A card left alone on the last row
+ * takes the whole row, with the title at the start and the number at the end.
+ */
+export function KpiGrid({ tiles, columns = 2 }: { tiles: readonly Kpi[]; columns?: 2 | 3 }) {
   const large = useLargeText();
+  const alone = !large && tiles.length % columns === 1 ? tiles.length - 1 : -1;
   return (
-    <View
-      style={[styles.tile, large ? styles.whole : columns === 3 ? styles.third : styles.half]}
-      accessible
-      accessibilityLabel={
-        caption ? `${label}: ${value}. ${captionSpoken ?? caption}` : `${label}: ${value}`
-      }
+    <View style={styles.grid}>
+      {tiles.map(({ key, ...tile }, i) => (
+        <KpiTile
+          key={key}
+          {...tile}
+          wide={i === alone}
+          width={large || i === alone ? styles.whole : columns === 3 ? styles.third : styles.half}
+        />
+      ))}
+    </View>
+  );
+}
+
+// A short title over a light Sora numeral: no icon and no coloured line (M24 D1).
+function KpiTile({
+  label,
+  value,
+  spoken,
+  accent = false,
+  caption,
+  captionSpoken,
+  onPress,
+  wide,
+  width,
+}: Omit<Kpi, 'key'> & { wide: boolean; width: object }) {
+  const { colors } = useTheme();
+  const card = useStyles();
+  const said = spoken ?? `${label}: ${value}`;
+  const name = caption ? `${said}. ${captionSpoken ?? caption}` : said;
+  const title = (
+    <Text variant="label" style={styles.label}>
+      {label}
+    </Text>
+  );
+  const number = (
+    <Text
+      variant="numeral"
+      tone={accent ? 'accent' : 'ink'}
+      numberOfLines={1}
+      adjustsFontSizeToFit
     >
-      <Card tile>
-        <View style={[styles.line, { backgroundColor: lines(colors)[line] }]} />
-        <View style={styles.head}>
-          {icon ? <Icon name={icon} size={16} color={colors.inkMuted} /> : null}
-          <Text variant="label" style={styles.label}>
-            {label}
-          </Text>
+      {value}
+    </Text>
+  );
+  const arrow = onPress ? <Icon name="forward" size={20} color={colors.inkMuted} /> : null;
+  const inside = (
+    <>
+      {wide ? (
+        <View style={styles.row}>
+          {title}
+          <View style={styles.end}>
+            {number}
+            {arrow}
+          </View>
         </View>
-        <Text
-          variant="numeral"
-          tone={accent ? 'accent' : 'ink'}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
-          {value}
-        </Text>
-        {caption ? <Text variant="label">{caption}</Text> : null}
-      </Card>
+      ) : (
+        <>
+          {title}
+          {arrow ? (
+            <View style={styles.row}>
+              {number}
+              {arrow}
+            </View>
+          ) : (
+            number
+          )}
+        </>
+      )}
+      {caption ? <Text variant="label">{caption}</Text> : null}
+    </>
+  );
+  return onPress ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      onPress={onPress}
+      style={({ pressed }) => [card.card, width, pressed && card.pressed]}
+    >
+      {inside}
+    </Pressable>
+  ) : (
+    <View accessible accessibilityLabel={name} style={[card.card, width]}>
+      {inside}
     </View>
   );
 }
 
 // The basis leaves room for the gap between tiles; grow fills the row.
 const styles = StyleSheet.create({
-  tile: { flexGrow: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: layout.list },
   half: { flexBasis: '48%' },
   third: { flexBasis: '31%' },
   whole: { flexBasis: '100%' },
-  line: { height: 3, borderRadius: 2, marginBottom: layout.line },
-  head: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: layout.icon,
+  },
+  end: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
   label: { flexShrink: 1 },
 });
+
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: { ...cardShell(colors), flexGrow: 1, padding: layout.tile, gap: layout.line },
+    pressed: { backgroundColor: colors.hover },
+  }),
+);

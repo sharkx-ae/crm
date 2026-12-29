@@ -31,7 +31,7 @@ None of these screens follows the chosen client project.
 | `DELETE /m/v1/projects/:id` | `project.delete` (**not built**, stays on the web) |
 
 **The list, `/clients`** (Menu, Agency)
-- Four tiles: New today, Unreplied chats, Overdue follow-ups, Connections to fix. They count all projects and do not change with the search.
+- No stat cards on the phone (M24 S3): the list starts with the search. The web keeps its four totals. "To fix" stays on each client's card and in Connections.
 - Search "Find a client project".
 - Card: icon or initials, name, "{city}, {industry}", leads in 7 days, 28 days and all time, and "{n} to fix" when a connection needs work.
 - A tap selects the client project for the whole app and opens its Overview.
@@ -53,7 +53,7 @@ None of these screens follows the chosen client project.
 - Then reload the project options. If the deleted project was open, move to the first one left, or show "No client projects yet".
 
 **Done when**
-- [ ] Tiles and cards match the web for a manager and the super admin.
+- [ ] Cards match the web for a manager and the super admin.
 - [ ] Creating with and without an email works, and creating is never done twice on a weak connection.
 - [x] A manager sees no New and no Delete, and the api answers 403.
 - Not in this version: after a delete, nothing of that project stays on any tab.

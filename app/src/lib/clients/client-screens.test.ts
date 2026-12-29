@@ -105,8 +105,19 @@ describe('Client projects: a tap opens the tapped one, or nothing', () => {
     expect(phone.toast).not.toHaveBeenCalled();
   });
 
-  it('the four totals have the names of the web', async () => {
-    expect((await open()).text()).toContain('Connections to fix');
+  it('no stat cards: the list starts with the search (M24 S3)', async () => {
+    const s = await open();
+    for (const words of ['New today', 'Unreplied chats', 'Overdue follow-ups', 'Connections to fix'])
+      expect(s.text()).not.toContain(words);
+    const drawn = s.all();
+    const search = drawn.findIndex((e) => e.type === 'TextInput');
+    const first = drawn.findIndex((e) =>
+      String(e.props.accessibilityLabel).startsWith('Open Palm Fitness'),
+    );
+    expect(search).toBeGreaterThan(-1);
+    expect(search).toBeLessThan(first);
+    // Nothing with words stands above the search.
+    expect(drawn.slice(0, search).filter((e) => e.type === 'RNText')).toEqual([]);
   });
 
   it('a manager has no New client project', async () => {

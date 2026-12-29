@@ -7,12 +7,6 @@
   "gone": "This client project no longer exists",
   "openFailed": "We could not open this client project. Pull down to refresh the list and try again.",
   "toFix": "{n} to fix",
-  "kpi": {
-    "newToday": "New today",
-    "unreplied": "Unreplied chats",
-    "overdue": "Overdue follow-ups",
-    "toFix": "Connections to fix"
-  },
   "leads": {
     "days7": "7 days",
     "days28": "28 days",

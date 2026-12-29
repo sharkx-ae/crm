@@ -19,7 +19,7 @@ import { OfflineNotice } from '../components/states/offline-banner.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Chip } from '../components/ui/chip.tsx';
 import { Icon } from '../components/ui/icon.tsx';
-import { KpiTile } from '../components/ui/kpi-tile.tsx';
+import { KpiGrid } from '../components/ui/kpi-tile.tsx';
 import { Text } from '../components/ui/text.tsx';
 import type { LeadStatus } from '../contracts/common.ts';
 import type { ReportsBreakdown } from '../contracts/reports.ts';
@@ -338,20 +338,7 @@ function Report({
 
   return (
     <View style={styles.body}>
-      <View style={styles.grid}>
-        {tiles.map((tile) => (
-          <KpiTile
-            key={tile.key}
-            label={tile.label}
-            value={tile.value}
-            columns={columns.tiles}
-            icon={tile.icon}
-            line={tile.line}
-            caption={tile.caption}
-            captionSpoken={tile.spoken}
-          />
-        ))}
-      </View>
+      <KpiGrid tiles={tiles} columns={columns.tiles} />
 
       <ChartCard
         title={t('reports.perDay.title')}
@@ -590,7 +577,6 @@ const useStyles = themed((colors) =>
     chips: { flexDirection: 'row', gap: space[2], paddingVertical: space[1] },
     body: { gap: layout.list },
     dim: { opacity: 0.5 },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
     figures: { flexDirection: 'row', flexWrap: 'wrap', gap: space[6] },
     figure: { flexShrink: 1, gap: layout.line },
     dimHead: { gap: space[3] },

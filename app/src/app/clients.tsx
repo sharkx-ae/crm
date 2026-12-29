@@ -10,7 +10,6 @@ import { ErrorState } from '../components/states/error-state.tsx';
 import { LoadingState } from '../components/states/loading-state.tsx';
 import { OfflineBanner } from '../components/states/offline-banner.tsx';
 import { Button } from '../components/ui/button.tsx';
-import { KpiTile } from '../components/ui/kpi-tile.tsx';
 import { SearchField } from '../components/ui/search-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { can } from '../contracts/session.ts';
@@ -23,20 +22,12 @@ import { cardColumns, chunk } from '../lib/layout/size-class.ts';
 import { useSizeClass } from '../lib/layout/use-size-class.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
-import { count } from '../lib/reports/numbers.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useMe, useSession } from '../lib/session/session-context.tsx';
 import { layout, space } from '../theme/theme.ts';
 import { useTheme } from '../theme/theme-context.tsx';
 
-const TILES = [
-  { key: 'newToday', line: 'blue' },
-  { key: 'unreplied', line: 'violet' },
-  { key: 'overdue', line: 'rose' },
-  { key: 'toFix', line: 'blue' },
-] as const;
-
-// Every client project of the agency (M19 S1): four totals that ignore the search, then a card each. Opening one makes it
+// Every client project of the agency (M19 S1): the search, then a card each (no stat cards on the phone, M24 S3). Opening one makes it
 // the client project of the whole app.
 function Clients() {
   const { colors } = useTheme();
@@ -132,18 +123,6 @@ function Clients() {
         ListHeaderComponent={
           data || q ? (
             <View style={styles.head}>
-              {data ? (
-                <View style={styles.tiles}>
-                  {TILES.map(({ key, line }) => (
-                    <KpiTile
-                      key={key}
-                      line={line}
-                      label={t(`clients.kpi.${key}`)}
-                      value={count(data.totals[key])}
-                    />
-                  ))}
-                </View>
-              ) : null}
               <SearchField
                 value={search}
                 onChangeText={setSearch}
@@ -190,6 +169,5 @@ export default function ClientsRoute() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space[4], paddingBottom: space[8] },
-  head: { gap: space[3], paddingTop: space[2], paddingBottom: space[3] },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  head: { paddingTop: space[2], paddingBottom: space[3] },
 });
