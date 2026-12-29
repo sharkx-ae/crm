@@ -20,10 +20,17 @@ export function leadSaved(
   inboxStore.bump();
   if (epoch !== leadStore.epoch()) return;
   leadStore.patch(id, lead);
-  api.lead(id, projectId).then(
-    (detail) => {
-      if (epoch === leadStore.epoch()) leadStore.set(id, detail);
-    },
-    () => undefined, // the page already shows the new values; the activity comes at its next reading
-  );
+  // A failure is left alone: the page already shows the new values, the activity comes at its next reading.
+  void readAgain(api, id, projectId, epoch).catch(() => undefined);
+}
+
+async function readAgain(api: Endpoints, id: string, projectId: string, epoch: number) {
+  for (;;) {
+    const seen = leadStore.get(id);
+    const detail = await api.lead(id, projectId);
+    if (epoch !== leadStore.epoch()) return;
+    // Marked, assigned or moved while this was on its way: this answer may be older than that, so ask again (as
+    // lib/pipeline/move-lead.ts does).
+    if (leadStore.get(id) === seen) return leadStore.set(id, detail);
+  }
 }

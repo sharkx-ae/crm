@@ -592,3 +592,32 @@ describe('leaving after a save or a delete', () => {
     expect(phone.router.replace).toHaveBeenCalledExactlyOnceWith('/leads');
   });
 });
+
+describe('after a save', () => {
+  // R3-4
+  it('the reading that follows does not undo a newer change on the open lead', async () => {
+    const reading = held<ReturnType<typeof detail>>();
+    leadStore.set(LEAD, detail() as never);
+    phone.api.updateLead = vi.fn(async () => ({
+      lead: { ...row, name: 'Layla H' },
+      changed: true,
+    }));
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    let readings = 0;
+    phone.api.lead = vi.fn(() => {
+      readings += 1;
+      return readings === 1
+        ? reading.call()
+        : Promise.resolve(detail({ name: 'Layla H', status: 'mql' }));
+    });
+    s.press(t('leads.edit.save'));
+    await settle();
+    // Marked while the reading is on its way, which was made before the mark.
+    leadStore.patch(LEAD, { ...row, name: 'Layla H', status: 'mql' } as never);
+    reading.resolve(detail({ name: 'Layla H' }));
+    await settle();
+    await settle();
+    expect(leadStore.get(LEAD)?.lead).toMatchObject({ name: 'Layla H', status: 'mql' });
+  });
+});
