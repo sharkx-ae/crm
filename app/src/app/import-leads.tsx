@@ -2,6 +2,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ProjectGate } from '../components/integrations/project-gate.tsx';
+import { ProjectTitle } from '../components/layout/project-title.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { OfflineNotice } from '../components/states/offline-banner.tsx';
@@ -202,7 +203,9 @@ function Import({ projectId }: { projectId: string }) {
         onLeads: leads,
       })}
     >
-      <Stack.Screen options={{ title: t('integrations.import.title') }} />
+      <Stack.Screen
+        options={{ headerTitle: () => <ProjectTitle title={t('integrations.import.title')} /> }}
+      />
       {phase.name === 'choose' ? (
         <>
           <Text>{t('integrations.import.intro')}</Text>

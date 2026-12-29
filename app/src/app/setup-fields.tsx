@@ -6,6 +6,7 @@ import { SetupGate } from '../components/integrations/setup-gate.tsx';
 import { SetupProblem } from '../components/integrations/setup-problem.tsx';
 import { StepHead } from '../components/integrations/step-head.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
+import { ProjectTitle } from '../components/layout/project-title.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { EmptyState } from '../components/states/empty-state.tsx';
 import { LoadingState } from '../components/states/loading-state.tsx';
@@ -199,7 +200,11 @@ function Fields({
           />
         }
       >
-        <Stack.Screen options={{ title: t(`integrations.platform.${platform}`) }} />
+        <Stack.Screen
+          options={{
+            headerTitle: () => <ProjectTitle title={t(`integrations.platform.${platform}`)} />,
+          }}
+        />
         <SetupFinished platform={platform} />
       </Screen>
     );
@@ -229,7 +234,11 @@ function Fields({
         ) : undefined
       }
     >
-      <Stack.Screen options={{ title: t('integrations.setup.name.fields') }} />
+      <Stack.Screen
+        options={{
+          headerTitle: () => <ProjectTitle title={t('integrations.setup.name.fields')} />,
+        }}
+      />
       <StepHead platform={platform} step="fields" />
       {forms === null ? (
         <>

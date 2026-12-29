@@ -5,6 +5,7 @@ import { SetupGate } from '../components/integrations/setup-gate.tsx';
 import { SetupProblem, SignInAgain } from '../components/integrations/setup-problem.tsx';
 import { StepHead } from '../components/integrations/step-head.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
+import { ProjectTitle } from '../components/layout/project-title.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { EmptyState } from '../components/states/empty-state.tsx';
 import { LoadingState } from '../components/states/loading-state.tsx';
@@ -331,7 +332,13 @@ function AccountThenForms({
     <Screen edges={['bottom']} header={offline ? <OfflineNotice /> : undefined} footer={footer}>
       <Stack.Screen
         options={{
-          title: t(single ? 'integrations.setup.name.account' : 'integrations.setup.name.forms'),
+          headerTitle: () => (
+            <ProjectTitle
+              title={t(
+                single ? 'integrations.setup.name.account' : 'integrations.setup.name.forms',
+              )}
+            />
+          ),
         }}
       />
       <StepHead platform={platform} step={single ? 'account' : 'forms'} />
@@ -511,7 +518,11 @@ function Customer({ projectId, first }: { projectId: string; first?: string }) {
         </>
       }
     >
-      <Stack.Screen options={{ title: t('integrations.setup.name.customer') }} />
+      <Stack.Screen
+        options={{
+          headerTitle: () => <ProjectTitle title={t('integrations.setup.name.customer')} />,
+        }}
+      />
       <StepHead platform={platform} step="customer" />
       <TextField
         label={t('integrations.source.google.customer')}

@@ -5,6 +5,7 @@ import { SetupGate } from '../components/integrations/setup-gate.tsx';
 import { SetupProblem } from '../components/integrations/setup-problem.tsx';
 import { StepHead } from '../components/integrations/step-head.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
+import { ProjectTitle } from '../components/layout/project-title.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { LoadingState } from '../components/states/loading-state.tsx';
 import { OfflineNotice } from '../components/states/offline-banner.tsx';
@@ -82,7 +83,11 @@ function Webhook({ projectId, first }: { projectId: string; first?: string }) {
         />
       }
     >
-      <Stack.Screen options={{ title: t('integrations.setup.name.webhook') }} />
+      <Stack.Screen
+        options={{
+          headerTitle: () => <ProjectTitle title={t('integrations.setup.name.webhook')} />,
+        }}
+      />
       <StepHead platform="google" step="webhook" />
       <Text variant="section">{t('integrations.source.google.webhookTitle')}</Text>
       <Text tone="muted">{t('integrations.source.google.how')}</Text>

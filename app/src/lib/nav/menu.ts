@@ -49,7 +49,7 @@ export const MENU: readonly MenuRow[] = [
   { key: 'settings', group: 'setup', icon: 'gear', path: '/settings', roles: STAFF, action: 'project.update', perProject: true },
   { key: 'support', group: 'setup', icon: 'help', path: '/support', roles: CLIENT, action: 'ticket.read', perProject: true },
   { key: 'clients', group: 'agency', icon: 'briefcase', path: '/clients', roles: STAFF, action: 'agency.read', perProject: false },
-  { key: 'connections', group: 'agency', icon: 'plug', path: '/connections', roles: STAFF, action: 'agency.read', perProject: false },
+  { key: 'connections', group: 'agency', icon: 'pulse', path: '/connections', roles: STAFF, action: 'agency.read', perProject: false },
   { key: 'tickets', group: 'agency', icon: 'help', path: '/support', roles: STAFF, action: 'ticket.read', perProject: false },
   { key: 'team', group: 'admin', icon: 'leads', path: '/team', roles: SUPER, action: 'user.manage', perProject: false },
   { key: 'audit', group: 'admin', icon: 'list', path: '/audit', roles: SUPER, action: 'audit.read', perProject: false },

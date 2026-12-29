@@ -6,6 +6,7 @@ import { ConnectOnWeb } from '../components/integrations/connect-on-web.tsx';
 import { SetupGate } from '../components/integrations/setup-gate.tsx';
 import { StepHead } from '../components/integrations/step-head.tsx';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
+import { ProjectTitle } from '../components/layout/project-title.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { SourceMark } from '../components/leads/source-mark.tsx';
 import { EmptyState } from '../components/states/empty-state.tsx';
@@ -91,7 +92,13 @@ function Load({ projectId, platform }: { projectId: string; platform: SetupPlatf
 function Title({ platform, kind }: { platform: SetupPlatform; kind: 'connect' | 'reconnect' }) {
   const name = t(`integrations.platform.${platform}`);
   return (
-    <Stack.Screen options={{ title: t(`integrations.signIn.title.${kind}`, { platform: name }) }} />
+    <Stack.Screen
+      options={{
+        headerTitle: () => (
+          <ProjectTitle title={t(`integrations.signIn.title.${kind}`, { platform: name })} />
+        ),
+      }}
+    />
   );
 }
 
