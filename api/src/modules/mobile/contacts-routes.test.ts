@@ -71,6 +71,8 @@ describe('DELETE /m/v1/contacts/:id', () => {
     );
     expect(await count('contacts', 'id', a.contactId)).toBe(1);
     expect(await count('contacts', 'id', b.contactId)).toBe(1);
+    for (const id of [a.contactId, b.contactId])
+      expect(await count('audit_log', 'entity_id', id)).toBe(0);
   });
 
   it('a manager and the super admin delete a person with their leads and chats, one audit row each', async () => {
@@ -79,11 +81,19 @@ describe('DELETE /m/v1/contacts/:id', () => {
       ['manager', a],
       ['superAdmin', b],
     ] as const) {
+      const theirs = [
+        ['notes', 'lead_id', p.leadId],
+        ['tasks', 'lead_id', p.leadId],
+        ['wa_messages', 'conversation_id', p.conversationId],
+      ] as const;
+      for (const [table, col, id] of theirs)
+        expect(await count(table, col, id), table).toBeGreaterThan(0);
       const res = await phone.as(role, 'DELETE', one(p.contactId, p.projectId));
       expect(res.statusCode, res.body).toBe(200);
       expect(await count('contacts', 'id', p.contactId)).toBe(0);
       expect(await count('leads', 'contact_id', p.contactId)).toBe(0);
       expect(await count('wa_conversations', 'contact_id', p.contactId)).toBe(0);
+      for (const [table, col, id] of theirs) expect(await count(table, col, id), table).toBe(0);
       expect(await count('audit_log', 'entity_id', p.contactId)).toBe(1);
       expect((await phone.as(role, 'DELETE', one(p.contactId, p.projectId))).statusCode).toBe(404);
     }
