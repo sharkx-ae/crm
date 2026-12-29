@@ -168,16 +168,15 @@ describe('the profile', () => {
     phone.api = { contact: async () => profile() };
     const s = phone.show(Contact);
     await settle();
-    type Pull = { props: { refreshing: boolean; onRefresh: () => void } };
-    const pull = () =>
-      (s.find('ScrollView')[0]?.props as { refreshControl: Pull }).refreshControl.props;
+    type Pull = { refreshControl: { props: { refreshing: boolean; onRefresh: () => void } } };
+    const pull = () => s.find('ScrollView').map((e) => e.props as Pull)[0]?.refreshControl.props;
     let answer = (_: ContactProfile) => {};
     phone.api.contact = () => new Promise((r) => (answer = r));
-    pull().onRefresh();
-    expect(pull().refreshing).toBe(true);
+    pull()?.onRefresh();
+    expect(pull()?.refreshing).toBe(true);
     answer(profile());
     await settle();
-    expect(pull().refreshing).toBe(false);
+    expect(pull()?.refreshing).toBe(false);
   });
 
   it('a client user finds no contact and nothing is asked', async () => {
