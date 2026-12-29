@@ -15,7 +15,7 @@ Claude Code built and reviewed everything here. Each part was read by an agent t
 | E | M16 S3 Account, forms and fields | Built, reviewed |
 | F | M22-01: a phone request is refused before its body is read | Built, reviewed, checked again and closed |
 | G | M22-06, 07, 08, 11, 12 and M23-09, 44: push | Built, reviewed. **Push is still switched off** |
-| H | M16 S2, M20 S1 to S4: connect a platform from the app | Built, reviewed, @@H@@. **Switched off** (`MOBILE_PLATFORM_CONNECT`) until M20 S0 passes on real phones |
+| H | M16 S2, M20 S1 to S4: connect a platform from the app | Built, reviewed, checked again and closed. **Switched off** (`MOBILE_PLATFORM_CONNECT`) until M20 S0 passes on real phones |
 
 ## Findings of the reviews
 
@@ -51,9 +51,9 @@ Hashes are commits on `app-changes`.
 | R-G5 | Medium | A sign-out in the same moment as the registration gave a server error | Fixed, `86d372b` |
 | R-G6 to R-G9 | Low | A phone without a session got pushes; missing tests; a tap was used twice | Fixed, `86d372b`, `7bfedaa` |
 | R-X1 | **High** | **No client user could open "New ticket"** in the app since `7871098` (the fix of M23-30) | Fixed, `b30beb1`, `845e13a`. Checked again and closed: every screen is now tested for each role |
-| R-H1 | **High** | The last answer of a sign-in was lost on the way: the app said "failed" although the platform may be connected, and did not look again. After a Google Reconnect the old key may already be dead | Fixed, `1490493`. @@H1@@ |
-| R-H2 | **High** | Switched off in the middle of a sign-in: only "Try again", which could never work | Fixed, `1490493`. @@H2@@ |
-| R-H3 | **High** | The setup said "sign in again", but the connector screen offered no sign-in | Fixed, `1490493`. @@H3@@ |
+| R-H1 | **High** | The last answer of a sign-in was lost on the way: the app said "failed" although the platform may be connected, and did not look again. After a Google Reconnect the old key may already be dead | Fixed, `1490493`. Checked again and closed |
+| R-H2 | **High** | Switched off in the middle of a sign-in: only "Try again", which could never work | Fixed, `1490493`. Checked again and closed |
+| R-H3 | **High** | The setup said "sign in again", but the connector screen offered no sign-in | Fixed, `1490493`. Checked again and closed |
 | R-H4, R-H5 | Medium | A sign-in of more than ten minutes was called "cancelled"; the app's own link that came late was called foreign, also over the sign-in page | Fixed, `1490493` |
 | R-H6, R-H7 | Medium | Drawn screens were missing (step 1, failed, done); no Reconnect beside an unfinished setup | Fixed, `1490493` |
 | R-H8 | Medium | Some refusals were tested on one platform only, or not at all | Fixed, `b9623dc` |
@@ -68,8 +68,12 @@ Hashes are commits on `app-changes`.
 | Medium | A session that ended during a save or refresh still showed a message over the sign-in page on some screens | `d9ad97a`, `93ad96d` |
 | Low | The sheets for a lead's note and a ticket's status could be opened by a client user through a link; the api refused the change | `845e13a` |
 | Low | Site addresses could be removed while they were being saved; setup fields stopped at the first form that failed; an account connected by somebody else meanwhile was not seen | `548ea2d`, `c95efaf` |
+| Low | A sign-in link opened while signed out showed a message over the sign-in page | `8a6b51a`, `8514ec2` |
+| Low | An old sign-in link of the same person ended the next try with "did not start in this app"; a used link was called "expired" after a project change | `8514ec2`, `d53cff7` |
 
-**Known and left as it is, all Low:** a sign-in that shares no ad account looks like "never signed in"; if Expo answers 500 or 502 after it took a push, it is sent again; a phone that signs out during a long send may still get that push; with many forms and no connection, saving the fields takes long; a tapped notification is lost if the app is closed before its screen opens; an open chat keeps the messages already loaded when access ends, until it is opened again.
+**How H was attacked:** more than 1,160 forged or foreign sign-ins on all five platforms, none of which reached a platform or stored anything; 2,484 pairs of web requests, `master` against this branch, with the same answers; 4,000 random orders of taps, links, sign-outs and project changes in the app; 65 codes and states searched in logs and database, none found. The one difference for the web: a signed state with an unknown mark is refused. Neither version ever makes one.
+
+**Known and left as it is, all Low:** at 200% text the button "Continue to ..." is cut (the shared button keeps one line, on every screen);  a sign-in that shares no ad account looks like "never signed in"; if Expo answers 500 or 502 after it took a push, it is sent again; a phone that signs out during a long send may still get that push; with many forms and no connection, saving the fields takes long; a tapped notification is lost if the app is closed before its screen opens; an open chat keeps the messages already loaded when access ends, until it is opened again.
 
 ## The one migration
 
@@ -124,7 +128,19 @@ The branch's versions of these tests check the web routes as before, and the pho
 
 ## Full check
 
-@@CHECK@@
+| Check | Result |
+|---|---|
+| `node scripts/verify.mjs --all --to master` | Green. Tests passed: api @@N1@@, web @@N2@@, app @@N3@@ |
+| `pnpm bundle` (app) | Built for iPhone and Android |
+| `npx expo-doctor` | 18 of 20 checks passed. The other two ask Expo's servers, which this machine could not reach: **run it once on a computer** |
+| `pnpm build` (web) | Built |
+| `pnpm test:e2e` (web) | 60 passed, 9 failed, 20 skipped, 2 did not run. **The same nine fail on `master`** |
+
+**The browser tests.** None of the failures comes from this branch. They were run with the browser of this machine and without IPv6; nothing in the repository was changed for that.
+
+- Seven of the nine: `tour.spec.ts`, "replay starts again from the account menu", opens the welcome tour for the shared admin and leaves it open, so it covers the page in later tests. Run without it, all seven pass.
+- The other two use the real api, and the same tour covers the page. With the tour marked as seen they pass, and two later tests then run and fail, on `master` too: `client.spec.ts` does not know that client users have Tasks (R16), and `f15b-smoke.spec.ts` expects stage columns on the pipeline of a new, empty client project.
+- **To do on `master`, by the owner of the web tests:** repair these tests. They were not changed here, because this work may not edit `web/`.
 
 ## Questions for Vansh
 

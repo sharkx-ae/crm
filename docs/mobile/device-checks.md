@@ -145,6 +145,7 @@ Then, with test accounts and a test client project only:
 - [ ] Each platform that is open: sign in, choose the account, and the web shows the same.
 - [ ] Cancel, and close the browser: the connector is as before, and Connect works again.
 - [ ] Android: a sign-in that worked is never told as cancelled; switching to an authenticator app and back does not end it; Back and the recent apps list behave.
+- [ ] Android: cancel, try again, then finish in the first browser tab: nothing is connected, and the message says cancelled.
 - [ ] No network when coming back, and more than ten minutes at the platform: a clear message, nothing connected.
 - [ ] The app killed during the sign-in: it says that the sign-in must start again. Nothing is connected.
 - [ ] A return link copied into a mail or chat and tapped: nothing is connected.
