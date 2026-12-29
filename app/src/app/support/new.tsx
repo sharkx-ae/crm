@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Screen } from '../../components/layout/screen.tsx';
+import { KeptProject } from '../../components/settings/kept-project.tsx';
 import { Notice } from '../../components/states/notice.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { TextField } from '../../components/ui/text-field.tsx';
@@ -15,7 +16,6 @@ import { saveThen } from '../../lib/nav/save-then.ts';
 import { useLeaveGuard } from '../../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
-import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import {
   canSendTicket,
@@ -30,14 +30,12 @@ import { space } from '../../theme/theme.ts';
 // The new-ticket form (M11 S2), a pushed screen: a long message and the keyboard need the full height. Nothing typed is
 // saved on the phone; going back with text asks first. Send stays above the keyboard. A failed or offline send keeps the
 // text and the same request id, so a retry never makes a second ticket.
-function NewTicket() {
+function NewTicket({ projectId }: { projectId: string }) {
   const router = useRouter();
   const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
-  const project = useProject();
-  const projectId = project.status === 'ready' ? project.project?.id : undefined;
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [touched, setTouched] = useState(false);
@@ -61,7 +59,7 @@ function NewTicket() {
 
   const send = async () => {
     setTouched(true);
-    if (busy || !projectId || !canSendTicket(subject, message)) return;
+    if (busy || !canSendTicket(subject, message)) return;
     setBusy(true);
     setError(null);
     await saveThen({
@@ -92,7 +90,7 @@ function NewTicket() {
             variant="primary"
             label={busy ? t('support.form.sending') : t('support.form.send')}
             loading={busy}
-            disabled={offline || !projectId}
+            disabled={offline}
             onPress={send}
           />
         </>
@@ -127,7 +125,8 @@ function NewTicket() {
 export default function NewTicketScreen() {
   return (
     <RequireRoute path="/support" action="ticket.create">
-      <NewTicket />
+      {/* A ticket belongs to one client project: what was typed for one is never sent for another. */}
+      <KeptProject>{(projectId) => <NewTicket projectId={projectId} />}</KeptProject>
     </RequireRoute>
   );
 }
