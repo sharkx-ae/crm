@@ -250,8 +250,6 @@ function RootStack() {
       <Stack.Screen name="audit-filters" options={sheet} />
       <Stack.Screen name="project-picker" options={sheet} />
       <Stack.Screen name="inbox-numbers" options={sheet} />
-      <Stack.Screen name="states-demo" options={{ ...header, title: t('account.statesDemo') }} />
-      <Stack.Screen name="sheet-demo" options={sheet} />
     </Stack>
   );
 }

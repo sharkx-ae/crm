@@ -98,12 +98,6 @@ function MenuScreen() {
           ) : null}
         </ListCard>
       ) : null}
-      {__DEV__ ? (
-        <>
-          <Button label={t('account.statesDemo')} onPress={() => router.push('/states-demo')} />
-          <Button label={t('account.sheetDemo')} onPress={() => router.push('/sheet-demo')} />
-        </>
-      ) : null}
       <Button
         variant="danger"
         label={t('account.signOut')}

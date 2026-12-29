@@ -177,3 +177,74 @@ export function findFixedColors(source, fileName = 'file.tsx') {
   }
   return hits;
 }
+
+// ---- M21 S1: nothing demo comes back into the app that goes to the stores.
+
+/** The words of M21 S1's search. "mockup" is the drawing the screens follow, not a mock. */
+const DEMO_WORDS =
+  /dev.?login|dev.?bypass|devSignIn|__DEV__|states-?demo|sheet-?demo|demo|mock(?!up)|fixture|localhost|10\.0\.2\.2|127\.0\.0\.1|REPLACE-WITH|TODO|FIXME/gi;
+
+/** A word that stays, in one file, and why. A new line here is a decision: say why. */
+export const DEMO_ALLOWED = [
+  // Plain http is allowed only while developing: a release build must use https.
+  { file: 'src/lib/env.ts', word: '__DEV__' },
+  // Screenshots stay possible in a development build and are blocked in a release.
+  { file: 'src/lib/privacy/use-app-shield.ts', word: '__DEV__' },
+  // A real value of the api's integration mode (the web shows the same release state).
+  { file: 'src/contracts/common.ts', word: 'fixture' },
+  { file: 'messages/en/integrations.json', word: 'fixture' },
+];
+
+/** Test code: never part of a build, so it is not searched, and nothing outside it may import it. */
+export function isTestCode(path) {
+  return (
+    /\.test\.(tsx?|mjs)$/.test(path) ||
+    path.startsWith('src/lib/testing/') ||
+    path === 'src/lib/reports/fixture.ts'
+  );
+}
+
+// The path a file imports: `from '…'`, `import '…'`, `import('…')`, `require('…')`.
+const IMPORTED = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"]([^'"]+)['"]/g;
+const TEST_PATH = /(?:^|\/)testing\/|(?:^|\/)fixture(?:\.tsx?)?$|\.test(?:\.tsx?)?$/;
+
+/**
+ * Demo words and imports of test code in one file of the app (`path` from app/, with forward slashes):
+ * `[{ line, text }]`.
+ */
+export function findDemo(source, path) {
+  if (isTestCode(path)) return [];
+  const hits = [];
+  source.split('\n').forEach((text, i) => {
+    for (const [word] of text.matchAll(DEMO_WORDS)) {
+      const allowed = DEMO_ALLOWED.some(
+        (a) => a.file === path && a.word.toLowerCase() === word.toLowerCase(),
+      );
+      if (!allowed) hits.push({ line: i + 1, text: `"${word}"` });
+    }
+    for (const [, from] of text.matchAll(IMPORTED))
+      if (TEST_PATH.test(from)) hits.push({ line: i + 1, text: `import of test code "${from}"` });
+  });
+  return hits;
+}
+
+/** Problems of eas.json: a placeholder anywhere, or plain http in a build that leaves a developer's machine. */
+export function findEasProblems(source) {
+  const problems = [];
+  if (source.includes('REPLACE-WITH')) problems.push('a REPLACE-WITH placeholder is left');
+  const builds = JSON.parse(source).build ?? {};
+  if (!builds.production) problems.push('there is no production profile');
+  const envOf = (name, seen = new Set()) => {
+    const profile = builds[name];
+    if (!profile || seen.has(name)) return {};
+    seen.add(name);
+    return { ...(profile.extends ? envOf(profile.extends, seen) : {}), ...profile.env };
+  };
+  for (const name of ['preview', 'production']) {
+    for (const [key, value] of Object.entries(envOf(name))) {
+      if (/^\s*http:\/\//i.test(String(value)))
+        problems.push(`profile ${name}: ${key} is an http:// address`);
+    }
+  }
+  return problems;
+}

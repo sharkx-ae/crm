@@ -7,7 +7,6 @@ import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
-import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { signInError } from '../lib/session/auth-errors.ts';
@@ -20,8 +19,7 @@ const looksLikeEmail = (v: string) => /^\S+@\S+\.\S+$/.test(v);
 // wrong password and an unknown email. A password manager can fill both fields.
 export default function SignIn() {
   const router = useRouter();
-  const { state, signIn, devSignIn } = useSession();
-  const devBypass = getEnv().devBypass;
+  const { state, signIn } = useSession();
   const offline = useOffline();
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState('');
@@ -49,21 +47,6 @@ export default function SignIn() {
       await signIn(address, password);
     } catch (e) {
       setError({ field: 'form', text: signInError(e) });
-    } finally {
-      working.current = false;
-      setBusy(false);
-    }
-  };
-
-  const dev = async (as: 'client' | 'staff') => {
-    if (working.current) return;
-    setError(null);
-    working.current = true;
-    setBusy(true);
-    try {
-      await devSignIn(as);
-    } catch {
-      setError({ field: 'form', text: t('auth.dev.failed') });
     } finally {
       working.current = false;
       setBusy(false);
@@ -123,15 +106,6 @@ export default function SignIn() {
         onSubmitEditing={submit}
       />
       {error?.field === 'form' ? <Notice icon="alert" text={error.text} /> : null}
-      {devBypass ? (
-        <View style={styles.dev}>
-          <Text variant="label" tone="muted">
-            {t('auth.dev.note')}
-          </Text>
-          <Button label={t('auth.dev.client')} disabled={busy} onPress={() => dev('client')} />
-          <Button label={t('auth.dev.staff')} disabled={busy} onPress={() => dev('staff')} />
-        </View>
-      ) : null}
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={t('auth.signIn.forgot')}
@@ -147,6 +121,5 @@ export default function SignIn() {
 const styles = StyleSheet.create({
   logo: { alignItems: 'center', paddingVertical: space[6] },
   center: { textAlign: 'center' },
-  dev: { gap: space[2], paddingTop: space[2] },
   link: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
 });

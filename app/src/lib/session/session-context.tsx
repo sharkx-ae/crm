@@ -24,8 +24,6 @@ type SessionApi = {
   state: SessionState;
   api: Endpoints;
   signIn: (email: string, password: string) => Promise<void>;
-  /** Development only (EXPO_PUBLIC_DEV_BYPASS): sign in as a seeded user, no password. */
-  devSignIn: (as: 'client' | 'staff') => Promise<void>;
   verifyCode: (code: string, trustDevice: boolean) => Promise<void>;
   resendCode: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -108,14 +106,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [api, finish, startCheck],
   );
 
-  const devSignIn = useCallback(
-    async (as: 'client' | 'staff') => {
-      if (!getEnv().devBypass) throw new Error('dev sign-in is off');
-      await finish(await api.devLogin(as));
-    },
-    [api, finish],
-  );
-
   const verifyCode = useCallback(
     async (code: string, trustDevice: boolean) => finish(await api.verifyCode(code, trustDevice)),
     [api, finish],
@@ -157,14 +147,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       state,
       api,
       signIn,
-      devSignIn,
       verifyCode,
       resendCode,
       signOut,
       retryBoot,
       onNotFound,
     }),
-    [state, api, signIn, devSignIn, verifyCode, resendCode, signOut, retryBoot, onNotFound],
+    [state, api, signIn, verifyCode, resendCode, signOut, retryBoot, onNotFound],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

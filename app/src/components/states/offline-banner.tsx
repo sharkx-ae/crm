@@ -6,7 +6,7 @@ import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
-/** The banner itself, for screens that decide on their own when to show it (and for the preview screen). */
+/** The banner itself, for screens that decide on their own when to show it. */
 export function OfflineNotice() {
   const { colors } = useTheme();
   const styles = useStyles();

@@ -55,7 +55,6 @@ export function fakePhone() {
     api: {} as Record<string, unknown>,
     /** What else the session gives: signIn, signOut ... */
     calls: {} as Record<string, unknown>,
-    devBypass: false,
     params: {} as Record<string, string>,
     offline: false,
     /** Whether the drawn screen is the one in front. */
@@ -242,7 +241,6 @@ export function fakePhone() {
     getEnv: () => ({
       apiUrl: 'https://api.example.com',
       webUrl: 'https://crm.example.com',
-      devBypass: it.devBypass,
     }),
   }));
   vi.doMock('../../components/ui/toast.tsx', () => ({ useToast: () => it.toast }));

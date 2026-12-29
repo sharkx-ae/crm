@@ -9,27 +9,7 @@
     "account": "Open menu"
   },
   "signIn": {
-    "unavailable": "Sign-in is not available in this build yet.",
-    "previewClient": "Preview as client",
-    "previewStaff": "Preview as staff"
-  },
-  "screens": {
-    "overview": {
-      "emptyTitle": "Your numbers will appear here",
-      "emptyBody": "Leads and results show up as soon as they arrive."
-    },
-    "leads": {
-      "emptyTitle": "No leads yet",
-      "emptyBody": "New leads appear here the moment they come in."
-    },
-    "inbox": {
-      "emptyTitle": "No conversations yet",
-      "emptyBody": "Chats with your leads appear here."
-    },
-    "tasks": {
-      "emptyTitle": "No tasks yet",
-      "emptyBody": "Tasks you are assigned appear here."
-    }
+    "unavailable": "Sign-in is not available in this build yet."
   },
   "nav": {
     "contacts": "Contacts",

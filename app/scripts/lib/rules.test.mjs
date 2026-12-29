@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   findColorLiteral,
   findConsole,
+  findDemo,
+  findEasProblems,
   findFixedColors,
   findHardcoded,
   findPhysical,
@@ -133,5 +135,77 @@ describe('findFixedColors (M24 S1)', () => {
     "// import { colors } from '../theme/theme.ts';",
   ])('allows %s', (line) => {
     expect(findFixedColors(line)).toEqual([]);
+  });
+});
+
+describe('findDemo (M21 S1)', () => {
+  it.each([
+    "label={t('account.sheetDemo')}",
+    "router.push('/states-demo')",
+    'await api.devLogin(as)',
+    '"dev_login"',
+    'const devBypass = true',
+    'devSignIn(as)',
+    'if (__DEV__) show()',
+    'const DEMO_LEADS = []',
+    'const mockLead = {}',
+    "const url = 'http://localhost:4000'",
+    "'http://10.0.2.2:4000'",
+    "'http://127.0.0.1'",
+    "'https://REPLACE-WITH-URL'",
+    '// TODO: later',
+    '// FIXME',
+  ])('flags %s', (line) => {
+    expect(findDemo(line, 'src/app/x.tsx').length).toBeGreaterThan(0);
+  });
+
+  it('does not flag the mockup the screens follow', () => {
+    expect(findDemo('// as the mockup shows it', 'src/app/x.tsx')).toEqual([]);
+  });
+
+  it('allows a kept word only in its own file', () => {
+    expect(findDemo('plan(__DEV__)', 'src/lib/env.ts')).toEqual([]);
+    expect(findDemo('plan(__DEV__)', 'src/app/more.tsx')).toHaveLength(1);
+    expect(findDemo('demo(__DEV__)', 'src/lib/env.ts')).toHaveLength(1);
+  });
+
+  it.each([
+    "import { fakePhone } from '../testing/phone.ts';",
+    "import { breakdown } from './fixture.ts';",
+    "import { breakdown } from '../reports/fixture.ts';",
+    "const m = await import('../lib/testing/hooks.ts');",
+    "import './session-context.test.ts';",
+  ])('flags an import of test code: %s', (line) => {
+    expect(findDemo(line, 'src/lib/reports/x.ts').some((h) => h.text.startsWith('import'))).toBe(
+      true,
+    );
+  });
+
+  it('does not search test code itself', () => {
+    for (const path of ['src/lib/x.test.ts', 'src/lib/testing/phone.ts'])
+      expect(findDemo("vi.mock('demo')", path)).toEqual([]);
+  });
+});
+
+describe('findEasProblems (M21 S1)', () => {
+  const eas = (build) => JSON.stringify({ build });
+  const production = { env: { EXPO_PUBLIC_API_URL: 'https://api.example.com' } };
+
+  it('passes https production and http development', () => {
+    const development = { env: { EXPO_PUBLIC_API_URL: 'http://localhost:4000' } };
+    expect(findEasProblems(eas({ development, production }))).toEqual([]);
+  });
+
+  it('refuses a placeholder, plain http (also inherited) and a missing production profile', () => {
+    const http = { env: { EXPO_PUBLIC_API_URL: 'http://api.example.com' } };
+    expect(findEasProblems(eas({ production: http }))).toHaveLength(1);
+    expect(findEasProblems(eas({ preview: http, production }))).toHaveLength(1);
+    expect(
+      findEasProblems(eas({ development: http, production, preview: { extends: 'development' } })),
+    ).toHaveLength(1);
+    expect(
+      findEasProblems(eas({ production, preview: { env: { A: 'https://REPLACE-WITH-X' } } })),
+    ).toHaveLength(1);
+    expect(findEasProblems(eas({}))).toHaveLength(1);
   });
 });

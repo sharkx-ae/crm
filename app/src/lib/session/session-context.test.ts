@@ -22,7 +22,7 @@ vi.mock('expo-secure-store', () => ({
   deleteItemAsync: async (k: string) => void safe.delete(k),
 }));
 vi.mock('../env.ts', () => ({
-  getEnv: () => ({ apiUrl: 'https://api.example.com', devBypass: true }),
+  getEnv: () => ({ apiUrl: 'https://api.example.com' }),
 }));
 
 const token = (c: string) => c.repeat(43);
@@ -112,43 +112,24 @@ describe('a sign-in while the start check is still on its way (M23-03)', () => {
     }
   });
 
-  it.each([
-    [
-      'with a password',
-      (s: ReturnType<typeof useSession>) => s.signIn('new@example.com', 'secret'),
-    ],
-    ['with the development button', (s: ReturnType<typeof useSession>) => s.devSignIn('staff')],
-  ])(
-    'a phone slow to read the old session never replaces a sign-in made meanwhile, %s',
-    async (_n, go) => {
-      let read = () => {};
-      slow.read = new Promise((resolve) => {
-        read = resolve;
-      });
-      safe.set(TOKEN_KEY, OLD);
-      const now = open();
-      const signing = go(now());
-      const login = await vi.waitFor(() => {
-        if (!calls[0]) throw new Error('no sign-in yet');
-        return calls[0];
-      });
-      const active = { stage: 'active', sessionToken: NEW, expiresAt: at, me: me(2, 'New') };
-      if (login.path === 'POST /auth/login') {
-        read(); // already while the api checks the password
-        await settle();
-        expect(calls).toHaveLength(1);
-        login.answer(active);
-      } else {
-        login.answer(active);
-        await signing;
-        read();
-      }
-      await signing;
-      await settle();
-      expect(calls).toHaveLength(1);
-      expect(name(now())).toBe('New');
-    },
-  );
+  it('a phone slow to read the old session never replaces a sign-in made meanwhile', async () => {
+    let read = () => {};
+    slow.read = new Promise((resolve) => {
+      read = resolve;
+    });
+    safe.set(TOKEN_KEY, OLD);
+    const now = open();
+    const signing = now().signIn('new@example.com', 'secret');
+    const login = await call('POST /auth/login');
+    read(); // already while the api checks the password
+    await settle();
+    expect(calls).toHaveLength(1);
+    login.answer({ stage: 'active', sessionToken: NEW, expiresAt: at, me: me(2, 'New') });
+    await signing;
+    await settle();
+    expect(calls).toHaveLength(1);
+    expect(name(now())).toBe('New');
+  });
 
   it('Try again shows the start screen and checks again', async () => {
     safe.set(TOKEN_KEY, OLD);

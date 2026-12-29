@@ -16,10 +16,8 @@ const OPEN = [
   'code.tsx',
   'forgot-password.tsx',
   'index.tsx',
-  'sheet-demo.tsx',
   'sign-in.tsx',
   'sign-out.tsx',
-  'states-demo.tsx',
 ];
 const screens = readdirSync('src/app', { recursive: true, encoding: 'utf8' })
   // The four tabs stand behind the guard of their layout, which is on the list.

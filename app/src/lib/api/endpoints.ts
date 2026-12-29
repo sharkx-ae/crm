@@ -103,9 +103,6 @@ export function createEndpoints(client: ApiClient) {
         auth: false,
         headers: deviceToken ? { 'x-device-token': deviceToken } : undefined,
       }),
-    /** Development only: a session without a password, from a local api started with MOBILE_DEV_LOGIN=true. */
-    devLogin: (as: 'client' | 'staff') =>
-      client.request(activeSessionResponse, '/auth/dev-login', { body: { as }, auth: false }),
     verifyCode: (code: string, trustDevice: boolean) =>
       client.request(activeSessionResponse, '/auth/code/verify', { body: { code, trustDevice } }),
     resendCode: () => client.request(codeSentResponse, '/auth/code/send', { body: {} }),

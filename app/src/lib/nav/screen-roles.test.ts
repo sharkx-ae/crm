@@ -95,10 +95,8 @@ const EVERYONE = [
   'reports-range',
   'reports-sort',
   'settings/index', // the App group for everyone (M24 S4); the client project rows are left out for a client user
-  'sheet-demo',
   'sign-in',
   'sign-out',
-  'states-demo',
   'support/[id]',
   'task/[id]',
 ];
