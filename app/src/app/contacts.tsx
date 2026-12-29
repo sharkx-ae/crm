@@ -16,7 +16,7 @@ import { FilterButton } from '../components/ui/filter-button.tsx';
 import { SearchField } from '../components/ui/search-field.tsx';
 import { Text } from '../components/ui/text.tsx';
 import type { ContactRow } from '../contracts/contacts.ts';
-import { SORT_DIR } from '../lib/contacts/view.ts';
+import { contactWords, oneCardEach, SORT_DIR } from '../lib/contacts/view.ts';
 import {
   contactStore,
   NO_CONTACT_FILTERS,
@@ -28,6 +28,7 @@ import { usePagedList } from '../lib/data/use-paged-list.ts';
 import { t } from '../lib/i18n/index.ts';
 import { cardColumns, chunk } from '../lib/layout/size-class.ts';
 import { useSizeClass } from '../lib/layout/use-size-class.ts';
+import { boxAfterQuery } from '../lib/leads/search-box.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { colors, space } from '../theme/theme.ts';
@@ -45,10 +46,13 @@ function ContactsList({ projectId }: { projectId: string }) {
   // The box types freely; the list follows 400 ms after the last key.
   useEffect(() => {
     const id = setTimeout(() => {
-      if (search.trim() !== filters.q) contactStore.setFilters({ q: search.trim() });
+      const q = contactWords(search);
+      if (q !== filters.q) contactStore.setFilters({ q });
     }, 400);
     return () => clearTimeout(id);
   }, [search, filters.q]);
+  // Emptied from outside (another client project, Clear): the box follows, or it would search for the old words again.
+  useEffect(() => setSearch((typed) => boxAfterQuery(typed, filters.q)), [filters.q]);
 
   const key = [projectId, filters.q, filters.status, filters.sort].join('|');
   const list = usePagedList<ContactRow, null>(key, async (page) => {
@@ -63,7 +67,9 @@ function ContactsList({ projectId }: { projectId: string }) {
     return { rows: res.rows, total: res.total, extra: null };
   });
   const { state } = list;
-  useEffect(() => contactStore.setTotal(state.total), [state.total]);
+  // Only a number that belongs to the filters on screen, never the 0 of a list that is still loading.
+  const total = state.status === 'loading' || state.status === 'error' ? null : state.total;
+  useEffect(() => contactStore.setTotal(total), [total]);
 
   // Back after a delete, or from a lead whose status changed: ask again. Otherwise the list stays where it was.
   const version = `${useContactVersion()}|${useLeadVersion()}`;
@@ -82,7 +88,8 @@ function ContactsList({ projectId }: { projectId: string }) {
       router.push({ pathname: '/contact/[id]', params: { id: row.id, projectId } }),
     [router, projectId],
   );
-  const rows = useMemo(() => chunk(state.rows, columns), [state.rows, columns]);
+  const contacts = useMemo(() => oneCardEach(state.rows), [state.rows]);
+  const rows = useMemo(() => chunk(contacts, columns), [contacts, columns]);
   const filterCount = (filters.status ? 1 : 0) + (filters.sort !== NO_CONTACT_FILTERS.sort ? 1 : 0);
 
   let empty: React.ReactNode = null;
@@ -153,7 +160,7 @@ function ContactsList({ projectId }: { projectId: string }) {
                 </>
               ) : null}
               <Text variant="label" tone="muted" style={styles.center}>
-                {t('contacts.count', { shown: state.rows.length, total: state.total })}
+                {t('contacts.count', { shown: contacts.length, total: state.total })}
               </Text>
             </View>
           ) : undefined
@@ -187,7 +194,9 @@ export default function Contacts() {
     <RequireRoute path="/contacts">
       <Stack.Screen options={{ headerTitle: () => <ProjectTitle title={t('contacts.title')} /> }} />
       <OfflineBanner />
-      <ProjectBody>{({ projectId }) => <ContactsList projectId={projectId} />}</ProjectBody>
+      <ProjectBody>
+        {({ projectId }) => <ContactsList key={projectId} projectId={projectId} />}
+      </ProjectBody>
     </RequireRoute>
   );
 }

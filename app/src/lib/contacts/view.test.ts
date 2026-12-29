@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { type ContactProfile, contactProfile, contactRow } from '../../contracts/contacts.ts';
+import {
+  type ContactProfile,
+  contactProfile,
+  contactRow,
+  contactsQuery,
+} from '../../contracts/contacts.ts';
 import {
   contactName,
+  contactWords,
   dialable,
+  isolated,
   leadsText,
+  oneCardEach,
   peopleOf,
   profileAfterDelete,
   rowTitle,
@@ -117,4 +125,32 @@ describe('after deleting one person', () => {
     expect(profileAfterDelete(people, 'a', 'b')).toBe('a');
     expect(profileAfterDelete(people, 'a', 'a')).toBe('b');
   });
+});
+
+describe('the list', () => {
+  it('searches for at most the 120 characters the api takes, and never for half an emoji', () => {
+    expect(contactWords('  +971 50 ')).toBe('+971 50');
+    expect(contactWords('ليلى حداد ')).toBe('ليلى حداد');
+    for (const typed of ['a'.repeat(300), `${'a'.repeat(119)}😀`, `${'a'.repeat(119)} b`]) {
+      const words = contactWords(typed);
+      expect(contactsQuery.safeParse({ projectId: id(1), q: words }).success).toBe(true);
+      expect(() => encodeURIComponent(words)).not.toThrow();
+      expect(contactWords(words)).toBe(words); // the box is set to it: it must not ask again for ever
+    }
+  });
+
+  it('shows a company once, also when it comes again under another person', () => {
+    const row = (n: number, domain: string | null) =>
+      contactRow.parse({
+        ...{ id: id(n), name: null, phone: null, phoneDisplay: null, email: null, leadCount: 1 },
+        ...{ latestStatus: 'new', lastActivityAt: AT },
+        company: domain ? { domain, people: 2 } : null,
+      });
+    const rows = [row(1, 'a.example'), row(2, null), row(3, 'a.example'), row(4, null)];
+    expect(oneCardEach(rows).map((r) => r.id)).toEqual([id(1), id(2), id(4)]);
+  });
+});
+
+it('a right-to-left name is set apart from the English sentence it opens', () => {
+  expect(isolated('ليلى')).toBe('\u2068ليلى\u2069');
 });

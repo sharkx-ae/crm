@@ -19,7 +19,7 @@ export type DeleteTarget = {
 type Listener = () => void;
 const listeners = new Set<Listener>();
 let filters = NO_CONTACT_FILTERS;
-let total = 0;
+let total: number | null = null;
 let version = 0;
 let target: DeleteTarget | null = null;
 let deletedId: string | null = null;
@@ -32,8 +32,8 @@ export const contactStore = {
     filters = { ...filters, ...patch };
     emit();
   },
-  /** How many contacts the current filters give, for the sheet's button. */
-  setTotal(n: number) {
+  /** How many contacts the current filters give, for the sheet's button; null = not known (loading, or it failed). */
+  setTotal(n: number | null) {
     if (n !== total) {
       total = n;
       emit();
@@ -55,7 +55,7 @@ export const contactStore = {
   },
   clear() {
     filters = NO_CONTACT_FILTERS;
-    total = 0;
+    total = null;
     target = null;
     deletedId = null;
     version += 1;

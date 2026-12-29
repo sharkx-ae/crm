@@ -41,9 +41,13 @@ function ContactFilterSheet() {
       footer={
         <Button
           variant="primary"
-          label={t(total === 1 ? 'contacts.filter.showOne' : 'contacts.filter.showMany', {
-            n: total,
-          })}
+          label={
+            total === null
+              ? t('contacts.filter.show')
+              : t(total === 1 ? 'contacts.filter.showOne' : 'contacts.filter.showMany', {
+                  n: total,
+                })
+          }
           onPress={() => router.back()}
         />
       }

@@ -22,6 +22,34 @@ export const peopleText = (n: number) =>
 export const leadsText = (n: number) =>
   t(n === 1 ? 'contacts.leadOne' : 'contacts.leadMany', { n });
 
+/** The most the api takes (`contactsQuery`); the web cuts it at the same length. */
+const SEARCH_MAX = 120;
+/** The words to search for. Cut before an emoji, never through the middle of one: half of it cannot be sent. */
+export const contactWords = (typed: string): string =>
+  typed
+    .trim()
+    .slice(0, SEARCH_MAX)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trim();
+
+/**
+ * A company is listed under the person active last, so the same one can come with another id on a later page: it is shown
+ * once, where it came first.
+ */
+export function oneCardEach(rows: readonly ContactRow[]): ContactRow[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const domain = row.company?.domain;
+    if (!domain) return true;
+    if (seen.has(domain)) return false;
+    seen.add(domain);
+    return true;
+  });
+}
+
+/** A name inside an English sentence, set apart (Unicode isolate), so an Arabic one does not turn the sentence round. */
+export const isolated = (name: string): string => `\u2068${name}\u2069`;
+
 type ProfileLead = ContactProfile['leads'][number];
 export type ProfilePerson = {
   id: string;

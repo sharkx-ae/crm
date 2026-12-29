@@ -22,6 +22,7 @@
     "status": "Latest status",
     "allStatuses": "All statuses",
     "sort": "Sort by",
+    "show": "Show contacts",
     "showOne": "Show {n} contact",
     "showMany": "Show {n} contacts",
     "sorts": {
