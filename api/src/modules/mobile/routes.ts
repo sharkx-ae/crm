@@ -26,6 +26,7 @@ import {
   addNoteResponse,
   assignLeadRequest,
   assignLeadResponse,
+  deleteLeadRequest,
   leadDetail,
   leadNotesResponse,
   leadsPage,
@@ -33,6 +34,7 @@ import {
   markLeadRequest,
   markLeadResponse,
   projectScope,
+  updateLeadRequest,
   updateLeadResponse,
 } from '../../contracts/leads.ts';
 import { projectOptionsResponse } from '../../contracts/projects.ts';
@@ -60,6 +62,7 @@ import { devLogin, getMe, login, logout, resendCode, verifyCode } from '../auth/
 import {
   addLeadNote,
   assignLead,
+  deleteLead,
   getLead,
   listLeadNotes,
   listLeads,
@@ -98,11 +101,6 @@ import { mobileUsersRoutes } from './users-routes.ts';
 // internal token and with `Authorization: Bearer <session token>`. Each route below has a web twin; the parity test
 // (mobile.parity.test.ts) fails if a declaration drifts from it. Reset and invite are not here: they open the web page.
 const emptyBody = z.object({}).default({});
-// M10 S9: the phone edits one thing of a lead, its name (the person's name: it changes on their other leads and their
-// chat too). The web's PATCH takes more fields; this body is the narrower one and the parity test knows it.
-export const mobileUpdateLeadRequest = z
-  .object({ projectId: z.uuid(), name: z.string().trim().min(1).max(120) })
-  .strict();
 const idParams = z.object({ id: z.uuid() });
 const ticketParams = idParams;
 const projectParams = z.object({ projectId: z.uuid() });
@@ -289,8 +287,8 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean; appUrl: stri
     async ({ params, body, session }) => assignLead(session, params.id, body),
   );
 
-  // M10 S9: quick edit of a lead's name (staff only: `lead.update`). Same service, action and response as the web PATCH;
-  // the service writes the audit row.
+  // M24 S8: edit a lead (staff only: `lead.update`), the web's PATCH with the same fields. A body with the name alone, as
+  // app versions before M24 send it (M10 S9), is still one of them. The service writes the audit row.
   defineRoute(
     app,
     {
@@ -299,12 +297,29 @@ export const mobileRoutes: FastifyPluginAsync<{ devLogin?: boolean; appUrl: stri
       channel: 'mobile',
       access: 'session',
       params: idParams,
-      body: mobileUpdateLeadRequest,
+      body: updateLeadRequest,
       action: ({ body }) => ({ action: 'lead.update', projectId: body.projectId }),
       response: updateLeadResponse,
       audit: 'one',
     },
     async ({ params, body, session }) => updateLead(session, params.id, body),
+  );
+
+  // M24 S8: delete a lead (staff only: `lead.delete`), twin of the web's DELETE. The service writes the audit row.
+  defineRoute(
+    app,
+    {
+      method: 'DELETE',
+      url: '/m/v1/leads/:id',
+      channel: 'mobile',
+      access: 'session',
+      params: idParams,
+      query: deleteLeadRequest,
+      action: ({ query }) => ({ action: 'lead.delete', projectId: query.projectId }),
+      response: okResponse,
+      audit: 'one',
+    },
+    async ({ params, query, session }) => deleteLead(session, params.id, query.projectId),
   );
 
   defineRoute(

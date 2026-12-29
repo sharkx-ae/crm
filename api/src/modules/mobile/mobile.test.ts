@@ -500,9 +500,6 @@ const PHONE_ONLY = new Set([
   'PUT /m/v1/notification-prefs',
 ]);
 
-// Mobile routes whose body is a deliberate subset of the web twin's (M10 S9: the phone edits only a lead's name).
-const NARROWER_BODY = new Set(['PATCH /m/v1/leads/:id']);
-
 describe('parity with the web routes (D10)', () => {
   // read when the tests run: the routes are registered by buildApp in beforeAll
   const mobile = () => [...routeSpecs.entries()].filter(([, s]) => s.channel === 'mobile');
@@ -575,6 +572,7 @@ describe('parity with the web routes (D10)', () => {
         'PUT /m/v1/notification-prefs',
         'POST /m/v1/auth/logout',
         'PATCH /m/v1/leads/:id',
+        'DELETE /m/v1/leads/:id',
         'GET /m/v1/tickets',
         'GET /m/v1/tickets/:id',
         'POST /m/v1/tickets',
@@ -590,24 +588,6 @@ describe('parity with the web routes (D10)', () => {
     }
   });
 
-  it('a narrower mobile body only ever asks for fields the web twin accepts', () => {
-    for (const label of NARROWER_BODY) {
-      const m = shape(
-        (routeSpecs.get(label) as unknown as { body?: z.ZodType } | undefined)?.body,
-      ) as {
-        properties: Record<string, unknown>;
-      };
-      const w = shape(
-        (routeSpecs.get(twin(label)) as unknown as { body?: z.ZodType } | undefined)?.body,
-      ) as {
-        properties: Record<string, unknown>;
-      };
-      expect(Object.keys(m.properties).sort(), label).toEqual(['name', 'projectId']);
-      for (const key of Object.keys(m.properties))
-        expect(w.properties, `${label} ${key}`).toHaveProperty(key);
-    }
-  });
-
   it('every mobile route has a web twin with the same access, action, audit and schemas', () => {
     for (const [label, spec] of mobile()) {
       if (PHONE_ONLY.has(label)) continue; // the named exceptions: the web has no push
@@ -618,7 +598,6 @@ describe('parity with the web routes (D10)', () => {
       expect(want(spec), label).toEqual(want(web));
       expect(spec.audit, label).toEqual(web.audit);
       for (const part of ['response', 'body', 'query', 'params'] as const) {
-        if (part === 'body' && NARROWER_BODY.has(label)) continue; // checked by its own test below
         if (part === 'response' && NARROWER_RESPONSE.has(label)) continue; // checked in its own file
         const m = (spec as unknown as Record<string, z.ZodType | undefined>)[part];
         const w = (web as unknown as Record<string, z.ZodType | undefined>)[part];
@@ -920,7 +899,8 @@ describe('M5: inbox, tasks and overview on the phone', () => {
     }
   });
 
-  it('M10 S9: staff rename a lead (audited), a client user is refused (403), a foreign lead is 404, an empty name is 422', async () => {
+  // M24 S8 widened the phone's PATCH to the web's body: it was the name alone (an empty one 422, any other field 422).
+  it('M10 S9: staff rename a lead (audited), a client user is refused (403), a foreign lead is 404', async () => {
     const url = (id: string) => `/m/v1/leads/${id}`;
     const ok = await call('PATCH', url(leadId), {
       token: staff,
@@ -929,16 +909,11 @@ describe('M5: inbox, tasks and overview on the phone', () => {
     expect(ok.statusCode).toBe(200);
     expect(ok.json().lead.name).toBe('Layla Renamed');
     expect(ok.json().changed).toBe(true);
-    const blank = await call('PATCH', url(leadId), {
+    const nothing = await call('PATCH', url(leadId), {
       token: staff,
-      body: { projectId: project, name: '   ' },
+      body: { projectId: project },
     });
-    expect(blank.statusCode).toBe(422);
-    const extra = await call('PATCH', url(leadId), {
-      token: staff,
-      body: { projectId: project, name: 'X', phone: '+971500000009' },
-    });
-    expect(extra.statusCode).toBe(422); // the phone route takes the name only
+    expect(nothing.statusCode).toBe(422); // at least one field, as on the web
     const asClient = await call('PATCH', url(leadId), {
       token: client,
       body: { projectId: project, name: 'Hacked' },
@@ -949,6 +924,13 @@ describe('M5: inbox, tasks and overview on the phone', () => {
       body: { projectId: project, name: 'Nope' },
     });
     expect(foreign.statusCode).toBe(404);
+  });
+
+  // M24 S8: the behaviour is tested in lead-edit-routes.test.ts; here the delete route is refused once.
+  it('M24 S8: a client user cannot delete a lead (403), a foreign lead is 404', async () => {
+    const url = (id: string) => `/m/v1/leads/${id}?projectId=${project}`;
+    expect((await call('DELETE', url(leadId), { token: client })).statusCode).toBe(403);
+    expect((await call('DELETE', url(otherLeadId), { token: staff })).statusCode).toBe(404);
   });
 
   it('M10 S1: marking a chat as a lead works for staff and a client user, twice gives the same lead, a foreign chat is 404', async () => {
@@ -1322,6 +1304,7 @@ describe('M22-05: a client user of another client project is never given anythin
       ['POST', `/m/v1/leads/${otherLeadId}/status`, { projectId: other, to: 'mql' }],
       ['POST', `/m/v1/leads/${otherLeadId}/assign`, { projectId: other, ownerId: null }],
       ['PATCH', `/m/v1/leads/${otherLeadId}`, { projectId: other, name: 'Someone' }],
+      ['DELETE', `/m/v1/leads/${otherLeadId}${q}`],
       ['GET', `/m/v1/leads/${otherLeadId}/notes${q}`],
       ['POST', `/m/v1/leads/${otherLeadId}/notes`, { projectId: other, text: 'x' }],
       ['POST', '/m/v1/leads/export', { projectId: other }],
