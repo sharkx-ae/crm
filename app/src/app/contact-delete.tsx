@@ -12,12 +12,12 @@ import { personGone } from '../lib/contacts/gone.ts';
 import { isolated, profileAfterDelete } from '../lib/contacts/view.ts';
 import { contactStore, type DeleteTarget, useDeleteTarget } from '../lib/data/contact-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 import type { ToastKind } from '../lib/ui/toast-kind.ts';
-import { onceAtATime } from '../lib/users/write.ts';
 
 // Delete one person (M15 S4), with the web's words and Cancel first. Their leads, chats and tasks go with them, so every
 // list that could show one asks again. A person who is already gone ends the same way, with its own sentence.
