@@ -277,10 +277,35 @@ describe('Delete lead', () => {
   it('already gone counts as done, as on the web', async () => {
     phone.api.deleteLead = vi.fn(async () => Promise.reject(notFound()));
     const s = await sheet();
+    phone.api.lead = vi.fn(async () => Promise.reject(notFound()));
     s.press(t('leads.delete.confirm'));
     await settle();
     expect(phone.toast.mock.calls).toEqual([[t('leads.toast.deleted')]]);
     expect(leadStore.isDeleted(LEAD)).toBe(true);
+  });
+
+  // R4-1: an api without the M24 routes answers 404 to DELETE, the same as for a lead that is gone.
+  it('404 from delete but the lead can still be read: says it failed and keeps the lead', async () => {
+    phone.api.deleteLead = vi.fn(async () => Promise.reject(notFound()));
+    const s = await sheet();
+    s.press(t('leads.delete.confirm'));
+    await settle();
+    expect(footerWords(s)).toContain(t('common.saveFailed'));
+    expect(phone.toast).not.toHaveBeenCalled();
+    expect(phone.router.back).not.toHaveBeenCalled();
+    expect(leadStore.isDeleted(LEAD)).toBe(false);
+    expect(phone.api.deleteLead).toHaveBeenCalledTimes(1);
+  });
+
+  it('404 from delete and the read fails for another reason: nothing is taken as deleted', async () => {
+    phone.api.deleteLead = vi.fn(async () => Promise.reject(notFound()));
+    const s = await sheet();
+    phone.api.lead = vi.fn(async () => Promise.reject(lost()));
+    s.press(t('leads.delete.confirm'));
+    await settle();
+    expect(footerWords(s)).toContain(t('common.saveFailed'));
+    expect(phone.toast).not.toHaveBeenCalled();
+    expect(leadStore.isDeleted(LEAD)).toBe(false);
   });
 
   it('a lost answer: looks again, and gone means it worked', async () => {

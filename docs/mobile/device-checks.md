@@ -75,6 +75,8 @@ The titles were measured with the app's own font and the cards drawn in tests an
 
 ## M24 S8 · Edit and delete a lead
 
+**Before the phone test:** the api from branch `app-changes` (with M24) must be deployed. An older api has no delete route, so Delete only says that it failed, and it takes no edit other than the name.
+
 - [ ] Edit lead with the keyboard up, iPhone and Android: every field can be reached and typed in, Save stays above the keyboard, and after a refused save the field with the error is on screen.
 - [ ] Phone and email open their own keyboards and read from left to right, also with the app in right-to-left.
 - [ ] Change something and leave with the header Back, the iPhone swipe and Android Back: each asks first. With nothing changed, none asks.

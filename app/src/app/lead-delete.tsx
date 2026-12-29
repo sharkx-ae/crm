@@ -27,7 +27,7 @@ import { useSession } from '../lib/session/session-context.tsx';
 const isNotFound = (e: unknown) => e instanceof ApiError && e.code === 'NOT_FOUND';
 
 // Delete a lead (M24 S8), staff only, with the web's words and Cancel first. The contact and their chat stay. A lead
-// that is already gone ends the same way; the lead's page closes when it sees that the lead is gone.
+// that is already gone (a read says so too) ends the same way; the lead's page closes when it sees that.
 function DeleteSheet() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();
@@ -66,9 +66,9 @@ function DeleteSheet() {
       return removed(epoch);
     } catch (e) {
       if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell the next person
-      if (isNotFound(e)) return removed(epoch);
-      if (answerLost(e)) {
-        // Look again: gone means it worked.
+      // A lost answer, or a 404: look again, and only "not found" means it worked. A 404 alone is not enough: an api
+      // without this route (before M24) answers the same, with the lead still there.
+      if (isNotFound(e) || answerLost(e)) {
         try {
           await api.lead(id, projectId);
         } catch (again) {
@@ -79,7 +79,9 @@ function DeleteSheet() {
         contactStore.bump();
         leadStore.touch();
       }
-      const message = saveErrorMessage(e, t('common.saveFailed'));
+      // The lead was not found, yet it may be there: "not found" would be the wrong thing to say.
+      const failedText = t('common.saveFailed');
+      const message = isNotFound(e) ? failedText : saveErrorMessage(e, failedText);
       if (!stillOpen()) return Alert.alert(t('leads.delete.title'), message);
       setError(message);
       setBusy(false);
