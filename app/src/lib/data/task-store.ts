@@ -28,6 +28,13 @@ export const taskStore = {
     tasks.set(t.id, t);
     emit(true);
   },
+  /** A lead was edited (M24 S8): its tasks carry its name as it is now, and the list asks again. */
+  leadEdited(leadId: string, leadName: string | null) {
+    for (const t of tasks.values()) {
+      if (t.leadId === leadId) tasks.set(t.id, { ...t, leadName });
+    }
+    emit(true);
+  },
   clear() {
     tasks.clear();
     timezone = NO_ZONE; // the next client project's own zone arrives with its list (M23-12)

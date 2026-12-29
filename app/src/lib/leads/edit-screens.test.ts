@@ -15,6 +15,7 @@ const { default: Profile } = await import('../../app/contact/[id].tsx');
 const { leadStore } = await import('../data/lead-store.ts');
 const { contactStore } = await import('../data/contact-store.ts');
 const { appointmentStore } = await import('../data/appointment-store.ts');
+const { taskStore } = await import('../data/task-store.ts');
 const { clearForProjectChange, clearForSignOut } = await import('../data/store-registry.ts');
 
 const LEAD = '00000000-0000-4000-8000-0000000000b1';
@@ -619,5 +620,24 @@ describe('after a save', () => {
     await settle();
     await settle();
     expect(leadStore.get(LEAD)?.lead).toMatchObject({ name: 'Layla H', status: 'mql' });
+  });
+
+  // R3-5
+  it('the tasks of the lead carry the new name, and the Tasks list asks again', async () => {
+    const task = (id: string, leadId: string) =>
+      ({ id, leadId, leadName: 'Layla', title: 'Call' }) as never;
+    taskStore.load([task('one', LEAD), task('other', SECOND)], 'Asia/Dubai');
+    const before = taskStore.version();
+    phone.api.updateLead = vi.fn(async () => ({
+      lead: { ...row, name: 'Layla H' },
+      changed: true,
+    }));
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(taskStore.get('one')?.leadName).toBe('Layla H');
+    expect(taskStore.get('other')?.leadName).toBe('Layla');
+    expect(taskStore.version()).toBeGreaterThan(before);
   });
 });
