@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { leadCount } from '../components/pipeline/stage-chips.tsx';
 import { Notice } from '../components/states/notice.tsx';
@@ -7,6 +8,7 @@ import { Text } from '../components/ui/text.tsx';
 import { usePipeline } from '../lib/data/pipeline-store.ts';
 import { useMoveLead } from '../lib/data/use-move-lead.ts';
 import { t } from '../lib/i18n/index.ts';
+import { once } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { findCard } from '../lib/pipeline/board.ts';
@@ -19,6 +21,7 @@ function MoveSheet() {
   const offline = useOffline();
   const { board } = usePipeline();
   const move = useMoveLead();
+  const [close] = useState(once);
   const found = findCard(board, id);
   if (!board || !found)
     return (
@@ -39,10 +42,12 @@ function MoveSheet() {
           hint={leadCount(total)}
           selected={stage.id === found.stage.id}
           disabled={offline}
-          onPress={() => {
-            router.back();
-            if (stage.id !== found.stage.id) void move(projectId, id, stage);
-          }}
+          onPress={() =>
+            close(() => {
+              router.back();
+              if (stage.id !== found.stage.id) void move(projectId, id, stage);
+            })
+          }
         />
       ))}
     </SheetContent>

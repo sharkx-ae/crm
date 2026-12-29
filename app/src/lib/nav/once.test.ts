@@ -12,6 +12,13 @@ it('a second fast tap in a sheet does nothing, and the next opening works again'
   expect(back).toHaveBeenCalledTimes(2);
 });
 
+it.each(['pipeline-move.tsx', 'pipeline-filters.tsx'])('%s goes back once (R-P5)', (file) => {
+  const src = readFileSync(`src/app/${file}`, 'utf8');
+  expect(src).toContain('const [close] = useState(once)');
+  expect(src).toMatch(/close\(\(\) => \{[^}]*router\.back\(\);/);
+  expect(src.match(/router\.back\(\)/g)).toHaveLength(1);
+});
+
 it.each(['hours-time.tsx', 'hours-zone.tsx'])('%s goes back once per opening', (file) => {
   const src = readFileSync(`src/app/${file}`, 'utf8');
   expect(src).toContain('useState(once)');

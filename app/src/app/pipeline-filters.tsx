@@ -14,8 +14,14 @@ import { leadStatus } from '../contracts/common.ts';
 import { pipelineStore, usePipeline } from '../lib/data/pipeline-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { SOURCE_CODES } from '../lib/leads/source.ts';
+import { once } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
-import { boardFilterCount, NO_BOARD_FILTERS, readDates } from '../lib/pipeline/board.ts';
+import {
+  type BoardFilters,
+  boardFilterCount,
+  NO_BOARD_FILTERS,
+  readDates,
+} from '../lib/pipeline/board.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { space } from '../theme/theme.ts';
 
@@ -39,15 +45,16 @@ function FilterSheet() {
   const [status, setStatus] = useState(filters.status);
   const [problem, setProblem] = useState<'format' | 'order' | null>(null);
 
+  const [close] = useState(once);
+  const use = (next: BoardFilters) =>
+    close(() => {
+      pipelineStore.setFilters(next);
+      router.back();
+    });
   const apply = () => {
     const dates = readDates(from, to);
     if (typeof dates === 'string') return setProblem(dates);
-    pipelineStore.setFilters({ ...dates, source, status });
-    router.back();
-  };
-  const clear = () => {
-    pipelineStore.setFilters(NO_BOARD_FILTERS);
-    router.back();
+    use({ ...dates, source, status });
   };
 
   return (
@@ -55,7 +62,7 @@ function FilterSheet() {
       title={t('pipeline.filters.title')}
       action={
         boardFilterCount(filters) > 0 ? (
-          <TextLink label={t('pipeline.filters.clear')} onPress={clear} />
+          <TextLink label={t('pipeline.filters.clear')} onPress={() => use(NO_BOARD_FILTERS)} />
         ) : undefined
       }
       footer={<Button variant="primary" label={t('pipeline.filters.apply')} onPress={apply} />}
