@@ -139,4 +139,32 @@ describe('the list is read again while the person works (R-M6)', () => {
     await settle();
     expect(chosen()).toBe('new');
   });
+
+  it('a request that fails takes nothing away, and the list is asked for again until it comes (R-M17)', async () => {
+    vi.useFakeTimers();
+    try {
+      api.projects.mockRejectedValue(new Error('offline'));
+      project.reload();
+      tree.all();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(chosen()).toBe(PROJECT);
+      api.projects.mockResolvedValue({
+        options: [{ ...option(PROJECT), name: 'New name' }, option(OTHER_PROJECT)],
+      });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(project.status === 'ready' && project.project?.name).toBe('New name');
+      const asked = api.projects.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(api.projects).toHaveBeenCalledTimes(asked); // it came: no more asking
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a new client project whose list fails still gets the error page with Retry', async () => {
+    api.projects.mockRejectedValue(new Error('offline'));
+    project.reload('new');
+    await settle();
+    expect(project.status).toBe('error');
+  });
 });

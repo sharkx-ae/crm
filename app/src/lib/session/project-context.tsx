@@ -26,8 +26,8 @@ type ProjectApi = {
   open: (id: string, isCurrent?: () => boolean) => Promise<boolean>;
   /**
    * Ask for the options again; with an id, that client project (a new one) is the one shown then. Also while the list is
-   * loading: what was asked before a save may hold the old values, so it is asked anew. What is on screen stays until the
-   * answer comes, so a form the person is typing in is not taken away; only a project that is not in the list yet waits.
+   * loading: what was asked before a save may hold the old values, so it is asked anew. What is on screen stays until an
+   * answer comes, also when a request fails, so a form the person is typing in is not taken away; only a project that is not in the list yet waits.
    */
   reload: (id?: string) => void;
 } & (
@@ -54,6 +54,8 @@ type Loaded = { options: ProjectOption[] } | { error: unknown } | null;
 
 // After a 404, ask for the options again at most this often.
 const RECHECK_MS = 3000;
+// After a re-read that failed while a list is on screen, ask again after this long.
+const REREAD_MS = 15_000;
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
   const { state, api, onNotFound } = useSession();
@@ -77,12 +79,20 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       return;
     }
     let live = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
     api.projects().then(
       (res) => live && setLoaded({ options: res.options }),
-      (error) => live && setLoaded({ error }),
+      (error) => {
+        if (!live) return;
+        // What is on screen stays, with a form the person is typing in. It may hold an old name or time zone, so the
+        // list (a read, never a save) is asked for again until it comes.
+        if (optionsRef.current) again = setTimeout(() => setNonce((n) => n + 1), REREAD_MS);
+        else setLoaded({ error });
+      },
     );
     return () => {
       live = false;
+      clearTimeout(again);
     };
   }, [signedIn, api, nonce]);
 
