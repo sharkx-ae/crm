@@ -45,8 +45,8 @@ export function changedFields(start: EditForm, form: EditForm): EditField[] {
 }
 
 /**
- * What a save would send: what changed, and the `unsure` fields. Those went with a save whose answer was lost and could
- * not be checked: the new value may be stored by now, so even the old one typed back is a change.
+ * What a save would send: what changed, and the `unsure` fields. Those went with a save whose answer was lost and that
+ * was not seen as saved: the new value may be stored by now, so even the old one typed back is a change.
  */
 export function fieldsToSave(
   start: EditForm,
@@ -109,13 +109,33 @@ const latinDigits = (text: string) =>
 // The countries the api reads a number without a country code in (its modules/leads/phone.ts): the UAE and Morocco.
 const HOME_CODES = ['971', '212'];
 
+// The extensions the api's phone library takes off the end of a number before it stores it: its own pattern
+// (libphonenumber-js, createExtensionPattern), in the same order. After the digits are made Latin.
+const EXT_END = new RegExp(
+  `(?:${[
+    ';ext=\\d{1,20}',
+    // Named: "ext", "extension", "доб", "anexo", also in full-width letters.
+    '[ \\u00A0\\t,]*(?:e?xt(?:ensi(?:o\\u0301?|\\u00F3))?n?|\\uFF45?\\uFF58\\uFF54\\uFF4E?|\\u0434\\u043E\\u0431|anexo)[:.\\uFF0E]?[ \\u00A0\\t,-]*\\d{1,20}#?',
+    // One sign or a short word: "x", "#", "~", "int".
+    '[ \\u00A0\\t,]*(?:[x\\uFF58#\\uFF03~\\uFF5E]|int|\\uFF49\\uFF4E\\uFF54)[:.\\uFF0E]?[ \\u00A0\\t,-]*\\d{1,9}#?',
+    '[- ]+\\d{1,6}#',
+    // What a phone's own keypad writes to dial on: ",,", ";" and ",".
+    '[ \\u00A0\\t]*(?:,{2}|;)[:.\\uFF0E]?[ \\u00A0\\t,-]*\\d{1,15}#?',
+    '[ \\u00A0\\t]*,+[:.\\uFF0E]?[ \\u00A0\\t,-]*\\d{1,9}#?',
+  ].join('|')})$`,
+  'i',
+);
+
+/** The number without what the api does not keep: signs after its end, then an extension. */
+const withoutExtension = (text: string) => text.replace(/[^\d#]+$/, '').replace(EXT_END, '');
+
 /**
  * The api writes a phone as E.164: what was typed as "050 123 4567" or "+971 (0)50 123 4567" is read back as
  * +971501234567. The whole number must match, never only its end: a cut-off number was not saved.
  */
 function samePhone(stored: string | null, typed: string): boolean {
   const saved = (stored ?? '').replace(/\D/g, '');
-  const text = latinDigits(typed);
+  const text = withoutExtension(latinDigits(typed));
   const all = text.replace(/\D/g, '');
   const plus = /^\D*[+\uFF0B]/.test(text);
   const digits = !plus && all.startsWith('00') ? all.slice(2) : all;

@@ -229,6 +229,36 @@ describe('Edit lead', () => {
     expect(phone.router.back).toHaveBeenCalledTimes(1);
   });
 
+  // V1-1: the save may have worked, and a task carries the lead's name.
+  it('a lost answer and no second reading: the Tasks list is told to ask again', async () => {
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    phone.api.updateLead = vi.fn(async () => Promise.reject(lost()));
+    phone.api.lead = vi.fn(async () => Promise.reject(lost()));
+    const before = taskStore.version();
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(taskStore.version()).toBeGreaterThan(before);
+  });
+
+  // V1-2: the save can still land after that reading, so typing the old text back must stay a change.
+  it('a lost answer and a reading without what was sent: the old name can still be saved', async () => {
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    phone.api.updateLead = vi.fn(async () => Promise.reject(lost()));
+    s.press(t('leads.edit.save')); // the reading shows the old name
+    await settle();
+    s.type('Layla', t('leads.edit.name'));
+    expect(saveButton(s)).toBeDefined();
+    phone.api.updateLead = vi.fn(async () => ({ lead: row, changed: true }));
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(phone.api.updateLead).toHaveBeenCalledWith(LEAD, {
+      projectId: PROJECT,
+      name: 'Layla',
+    });
+  });
+
   it.each(signedOut)('signed out during the save (%s): nothing is said or done', async (_n, e) => {
     const save = held<never>();
     const s = await edit();
