@@ -42,6 +42,15 @@ The sizing rule is covered by automatic tests and was checked against the source
 - [ ] A sheet opened by a link without permission (for example the note sheet as a client user) shows the not-found text, not an empty dimmed screen.
 - [ ] A tablet, and a foldable opened with a sheet up: the sheet is a centred dialog and keeps what was typed.
 
+## M24 S6 · WhatsApp number card and connector heads
+
+- [ ] WhatsApp at 360 wide, both themes: a broken, a needs-attention, a connected and a not-connected number each fit; the pill is at the end of the name's line; the number is grouped (+971 58 765 6498) and buttons are complete.
+- [ ] Right-to-left: the number still reads left to right, with the + first.
+- [ ] A number with no label: the number is the name and is not written twice.
+- [ ] 200% text: the pill goes under the name, Disconnect and Delete stand under each other.
+- [ ] As a client user: no Delete anywhere on the screen.
+- [ ] Integrations, one connector and Connections at 360 wide: long names beside "Needs attention" wrap by words and stay readable; the arrow sits at the end of the second line.
+
 ## M13 · Menu
 
 - [ ] A client user, a manager and the super admin each see exactly their rows.

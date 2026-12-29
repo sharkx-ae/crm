@@ -16,7 +16,7 @@ export function CardHead({
 }: {
   title: string;
   end?: ReactNode;
-  /** How many lines the name may take at normal text size; with large text it takes what it needs. */
+  /** How many lines the name may take at normal text size (0: all it needs); with large text it takes what it needs. */
   lines?: number;
   variant?: TextProps['variant'];
 }) {

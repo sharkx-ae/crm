@@ -3,20 +3,20 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { HealthState } from '../../contracts/common.ts';
 import { layout } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
-import { SourceMark } from '../leads/source-mark.tsx';
 import { Card } from '../ui/card.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
-import { HealthPill } from './health-pill.tsx';
+import { ConnectorHead } from './connector-head.tsx';
 
 /**
- * One connector (M16 S1, the mockup's card): its mark, its name, one line under it, a chevron when it opens, and its
- * health as an icon and a word. A connector that cannot be used yet is quieter and is not a button.
+ * One connector (M16 S1, the mockup's card): its mark, its name with its health (an icon and a word) at the end of the
+ * line, one line under them and a chevron when it opens. A connector that cannot be used yet is quieter and is not a
+ * button.
  */
 export function ConnectorCard({
   platform,
   name,
-  namePicture,
+  projectPicture,
   line,
   status,
   onPress,
@@ -26,8 +26,8 @@ export function ConnectorCard({
 }: {
   platform: string;
   name: string;
-  /** The client project's picture before its name (Connections, M24 S7). */
-  namePicture?: ReactNode;
+  /** The client project's picture, under the platform's mark (Connections, M24 S7). */
+  projectPicture?: ReactNode;
   line: string | null;
   status: HealthState;
   onPress?: () => void;
@@ -38,20 +38,22 @@ export function ConnectorCard({
   const { colors } = useTheme();
   const body = (
     <Card style={muted ? styles.cardMuted : undefined}>
-      <View style={styles.row}>
-        <SourceMark source={platform} size={40} />
-        <View style={styles.text}>
-          <View style={styles.name}>
-            {namePicture}
-            <Text variant="bodyStrong" style={styles.nameText}>
-              {name}
+      <ConnectorHead
+        platform={platform}
+        markSize={40}
+        belowMark={projectPicture}
+        name={name}
+        status={status}
+      >
+        {line || onPress ? (
+          <View style={styles.row}>
+            <Text tone="muted" style={styles.text}>
+              {line}
             </Text>
+            {onPress ? <Icon name="forward" size={20} color={colors.inkMuted} /> : null}
           </View>
-          {line ? <Text tone="muted">{line}</Text> : null}
-        </View>
-        {onPress ? <Icon name="forward" size={20} color={colors.inkMuted} /> : null}
-      </View>
-      <HealthPill status={status} />
+        ) : null}
+      </ConnectorHead>
       {extra}
     </Card>
   );
@@ -67,7 +69,5 @@ export function ConnectorCard({
 const styles = StyleSheet.create({
   cardMuted: { opacity: 0.6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: layout.picture },
-  text: { flex: 1, gap: layout.line },
-  name: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
-  nameText: { flexShrink: 1 },
+  text: { flex: 1 },
 });

@@ -2,11 +2,11 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { ConnectOnWeb } from '../../components/integrations/connect-on-web.tsx';
-import { HealthPill } from '../../components/integrations/health-pill.tsx';
+import { ConnectorHead } from '../../components/integrations/connector-head.tsx';
+import { NumberCard } from '../../components/integrations/number-card.tsx';
 import { NotFoundScreen } from '../../components/layout/not-found.tsx';
 import { ProjectTitle } from '../../components/layout/project-title.tsx';
 import { Screen } from '../../components/layout/screen.tsx';
-import { SourceMark } from '../../components/leads/source-mark.tsx';
 import { EmptyState } from '../../components/states/empty-state.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
@@ -21,7 +21,7 @@ import { useIntegrations } from '../../lib/data/integrations-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { noteText, numberName, platformOf, reasonText } from '../../lib/integrations/cards.ts';
+import { noteText, platformOf, reasonText } from '../../lib/integrations/cards.ts';
 import { connectorView } from '../../lib/integrations/open-connection.ts';
 import {
   accountsIn,
@@ -221,16 +221,16 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
       {card ? (
         <>
           <Card>
-            <View style={styles.row}>
-              <SourceMark source={card.platform} size={48} />
-              <View style={styles.flex}>
-                <Text variant="bodyStrong">{t(`integrations.platform.${card.platform}`)}</Text>
-                <HealthPill status={card.status} />
-                {entry?.kind === 'continue' ? (
-                  <Text tone="muted">{t('integrations.hub.unfinished')}</Text>
-                ) : null}
-              </View>
-            </View>
+            <ConnectorHead
+              platform={card.platform}
+              markSize={48}
+              name={t(`integrations.platform.${card.platform}`)}
+              status={card.status}
+            >
+              {entry?.kind === 'continue' ? (
+                <Text tone="muted">{t('integrations.hub.unfinished')}</Text>
+              ) : null}
+            </ConnectorHead>
             <Note card={card} />
           </Card>
           <Facts card={card} />
@@ -405,52 +405,15 @@ function Numbers({
   return (
     <View style={styles.list}>
       {list.map((n) => (
-        <Card key={n.id}>
-          <View style={styles.row}>
-            <View style={styles.flex}>
-              <Text variant="bodyStrong">{numberName(n)}</Text>
-              {n.label?.trim() ? <Text tone="muted">{n.phoneE164}</Text> : null}
-            </View>
-          </View>
-          <HealthPill status={n.health} />
-          {n.healthReason ? (
-            <Text tone="muted">{t(`integrations.whatsapp.healthReason.${n.healthReason}`)}</Text>
-          ) : null}
-          <Text tone="muted">
-            {t('integrations.whatsapp.table.sync')}:{' '}
-            {t(`integrations.whatsapp.sync.${n.syncState}`, { pct: n.syncPct })}
-          </Text>
-          {n.syncState === 'syncing' ? (
-            <View
-              accessible
-              accessibilityRole="progressbar"
-              accessibilityValue={{ min: 0, max: 100, now: n.syncPct }}
-              style={styles.track}
-            >
-              <View style={[styles.fill, { width: `${n.syncPct}%` }]} />
-            </View>
-          ) : null}
-          <View style={styles.actions}>
-            {n.needsReconnect ? (
-              <Button label={t('integrations.whatsapp.computer.reconnect')} onPress={onReconnect} />
-            ) : null}
-            {n.health !== 'not_connected' ? (
-              <Button
-                label={t('integrations.disconnect.button')}
-                disabled={offline}
-                onPress={() => onDisconnect(n)}
-              />
-            ) : null}
-            {staff ? (
-              <Button
-                variant="danger"
-                label={t('integrations.whatsapp.delete.button')}
-                disabled={offline}
-                onPress={() => onDelete(n)}
-              />
-            ) : null}
-          </View>
-        </Card>
+        <NumberCard
+          key={n.id}
+          number={n}
+          staff={staff}
+          offline={offline}
+          onReconnect={onReconnect}
+          onDisconnect={() => onDisconnect(n)}
+          onDelete={() => onDelete(n)}
+        />
       ))}
       {offline ? <Text tone="muted">{t('integrations.offlineReason')}</Text> : null}
     </View>
@@ -459,13 +422,9 @@ function Numbers({
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: layout.picture },
-    flex: { flex: 1, gap: layout.line },
     // A hairline between two facts, never above the first.
     line: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: layout.group },
     list: { gap: layout.list },
     actions: { gap: layout.button },
-    track: { height: 8, borderRadius: 4, backgroundColor: colors.hover, overflow: 'hidden' },
-    fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
   }),
 );

@@ -161,7 +161,7 @@ function Connections() {
               key={`${row.projectId}:${row.platform}`}
               platform={row.platform}
               name={row.projectName}
-              namePicture={
+              projectPicture={
                 <ProjectIcon
                   project={
                     options.find((o) => o.id === row.projectId) ?? {
