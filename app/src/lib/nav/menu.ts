@@ -27,7 +27,8 @@ export type MenuRow = {
   path: string;
   /** Who has the row. `can()` still decides: this only narrows it, as on the web. */
   roles: readonly Role[];
-  action: Action;
+  /** `null`: everyone signed in (Settings, M24 S4: it holds the theme of this phone). */
+  action: Action | null;
   /** Follows the chosen client project; hidden while there is none. */
   perProject: boolean;
 };
@@ -46,13 +47,13 @@ export const MENU: readonly MenuRow[] = [
   { key: 'pipeline', group: 'workspace', icon: 'board', path: '/pipeline', roles: STAFF, action: 'pipeline.manage', perProject: true },
   { key: 'reports', group: 'workspace', icon: 'chart', path: '/reports', roles: [...STAFF, ...CLIENT], action: 'report.read', perProject: true },
   { key: 'integrations', group: 'setup', icon: 'plug', path: '/integrations', roles: [...STAFF, ...CLIENT], action: 'integration.manage', perProject: true },
-  { key: 'settings', group: 'setup', icon: 'gear', path: '/settings', roles: STAFF, action: 'project.update', perProject: true },
+  { key: 'settings', group: 'setup', icon: 'gear', path: '/settings', roles: [...STAFF, ...CLIENT], action: null, perProject: false },
   { key: 'support', group: 'setup', icon: 'help', path: '/support', roles: CLIENT, action: 'ticket.read', perProject: true },
   { key: 'clients', group: 'agency', icon: 'briefcase', path: '/clients', roles: STAFF, action: 'agency.read', perProject: false },
-  { key: 'connections', group: 'agency', icon: 'pulse', path: '/connections', roles: STAFF, action: 'agency.read', perProject: false },
+  { key: 'connections', group: 'agency', icon: 'link', path: '/connections', roles: STAFF, action: 'agency.read', perProject: false },
   { key: 'tickets', group: 'agency', icon: 'help', path: '/support', roles: STAFF, action: 'ticket.read', perProject: false },
   { key: 'team', group: 'admin', icon: 'leads', path: '/team', roles: SUPER, action: 'user.manage', perProject: false },
-  { key: 'audit', group: 'admin', icon: 'list', path: '/audit', roles: SUPER, action: 'audit.read', perProject: false },
+  { key: 'audit', group: 'admin', icon: 'shield', path: '/audit', roles: SUPER, action: 'audit.read', perProject: false },
 ];
 
 /**
@@ -76,7 +77,9 @@ type Person = Pick<Session, 'role' | 'projectIds' | 'stage'>;
 
 const allowed = (me: Person, row: Guarded, projectId: string | null) =>
   row.roles.includes(me.role) &&
-  (row.perProject ? projectId !== null && can(me, row.action, projectId) : can(me, row.action));
+  (row.perProject
+    ? projectId !== null && (row.action === null || can(me, row.action, projectId))
+    : row.action === null || can(me, row.action));
 
 /** The groups this person sees, in order; a group with no rows is left out. */
 export function menuFor(

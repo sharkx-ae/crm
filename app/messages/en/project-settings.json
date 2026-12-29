@@ -1,6 +1,19 @@
 {
   "title": "Settings",
   "saved": "Changes saved",
+  "app": {
+    "title": "App",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "timeZone": "Time zone",
+    "zone": "{city} (GMT{offset})",
+    "updated": "Last updated",
+    "updatedAt": "{day}, {time}",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "notYet": "Not yet"
+  },
   "row": {
     "clientUsers": "Client users",
     "qualification": "Lead qualification",

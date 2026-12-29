@@ -294,24 +294,29 @@ const SIZES={iphone:{w:390,h:844,sb:47,home:true,label:'iPhone · 390 × 844'},a
 
 /* ---------- icons (same paths as the app's icon set: 24 grid, 1.5 stroke) ---------- */
 const P={
-overview:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+overview:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
 leads:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
 inbox:'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z"/>',
-tasks:'<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16 9.5"/>',
+tasks:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12.5 2.8 2.8L16 9.5"/>',
 user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
-filter:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
-back:'<path d="m15 18-6-6 6-6"/>',fwd:'<path d="m9 6 6 6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',
-close:'<path d="M6 6l12 12M18 6 6 18"/>',check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4.5M12 17.5v.01"/>',
+filter:'<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>',
+back:'<path d="m15 18-6-6 6-6"/>',fwd:'<path d="m9 18 6-6-6-6"/>',down:'<path d="m6 9 6 6 6-6"/>',
+close:'<path d="M18 6 6 18M6 6l12 12"/>',check:'<path d="M20 6 9 17l-5-5"/>',
+alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',
 offline:'<path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-9.4-3.7M5 12.5a10 10 0 0 1 3.4-2M19 12.5a10 10 0 0 0-5.2-2.7M8.5 16.1a5 5 0 0 1 7 0"/><path d="M12 20h.01M3 3l18 18"/>',
-refresh:'<path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/>',
+refresh:'<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/>',
 lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+phone:'<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
 mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
-info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
 send:'<path d="m3 11 18-8-8 18-2-8z"/>',
-out:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'};
+out:'<path d="M7 17 17 7M8 7h9v9"/>',
+userplus:'<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 4 1.5M19 8v6M16 11h6"/>',
+menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'};
 const ic=(n,s=24,c='currentColor',fill=false)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${fill?'var(--accent-mid)':'none'}" stroke="${c}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${P[n]}</svg>`;
 const mono=(s=28,c='var(--ink)')=>`<svg width="${s}" height="${s*(MONO.vb[3]/MONO.vb[2])}" viewBox="${MONO.vb.join(' ')}" aria-label="YAN CRM" role="img"><path fill="${c}" fill-rule="evenodd" d="${MONO.d}"/></svg>`;
 const lockup=(w=220)=>`<svg width="${w}" height="${w/2.18}" viewBox="${LOCK.vb.join(' ')}" aria-label="YAN CRM" role="img">${LOCK.d.map(d=>`<path fill="var(--ink)" fill-rule="evenodd" d="${d}"/>`).join('')}</svg>`;
@@ -335,7 +340,7 @@ const btn=(l,k='',dis=false,icon='')=>`<div class="btn ${k}" ${dis?'aria-disable
 const chip=(l,on=false,ico='')=>`<span class="chip ${on?'on':''}">${ico}${l}</span>`;
 const banner=(icon,txt)=>`<div class="banner" role="alert">${ic(icon,20)}<span>${txt}</span></div>`;
 const toast=(txt,top)=>`<div class="toast" style="top:${top}px">${ic('check',20,'var(--ink)')}<span class="dot" style="background:var(--blue)"></span><span>${txt}</span></div>`;
-const hdr=()=>`<div class="hdr">${mono(28)}<div class="av" aria-label="Menu" data-go="more|default">${ic('user',22)}</div></div>`;
+const hdr=()=>`<div class="hdr">${mono(28)}<span class="ib" aria-label="Open menu" data-go="more|default">${ic('menu',24)}</span></div>`;
 const title=t=>`<div class="f-title" role="heading">${t}</div>`;
 const pushHdr=(t,right='')=>`<div class="hdr" style="margin-inline:-16px;padding:0 8px;min-height:48px"><div class="row" data-go="@back">${ic('back',28)}<span class="f-strong" style="font-family:Sora;font-weight:600">${t}</span></div>${right}</div>`;
 const empty=(ico,t,b,a)=>`<div class="col" style="align-items:center;text-align:center;padding:32px 8px;gap:12px">${ic(ico,32,'var(--ink-muted)')}<div class="f-sec">${t}</div><div class="m f-body">${b}</div>${a?btn(a):''}</div>`;
@@ -344,7 +349,7 @@ const skRows=(n=4)=>Array.from({length:n},()=>card(`${sk('55%',18)}${sk('85%',14
 
 function tabbar(active,role){
   const tabs=[['overview','Overview'],['leads','Leads'],['inbox','Inbox'],['tasks','Tasks']];
-  return `<div class="tabbar" role="tablist">${tabs.map(([k,l])=>`<div class="tb ${k===active?'on':''}" data-go="${k}|default" role="tab" aria-selected="${k===active}">${ic(k,24,'currentColor',k===active)}<span>${l}</span></div>`).join('')}</div>`;
+  return `<div class="tabbar" role="tablist">${tabs.map(([k,l])=>`<div class="tb ${k===active?'on':''}" data-go="${k}|default" role="tab" aria-selected="${k===active}">${ic(k==='leads'?'userplus':k,24,'currentColor',k===active)}<span>${l}</span></div>`).join('')}</div>`;
 }
 function sheet(inner,cls=''){return `<div class="scrim"></div><div class="sheet ${cls}" role="dialog"><div class="grab"></div>${inner}</div>`}
 
@@ -401,7 +406,7 @@ const filterChips=`<div class="chips">${chip('All',true)}${chip('New')}${chip('M
 S.leads={name:'Leads list',states:['default','loading','empty','no results','error','offline','swipe action'],r:(st,role)=>{
  let c;
  if(st==='loading')c=skRows(5);
- else if(st==='empty')c=empty('leads','No leads yet','New leads appear here the moment they come in.','');
+ else if(st==='empty')c=empty('userplus','No leads yet','New leads appear here the moment they come in.','');
  else if(st==='no results')c=empty('search','No leads match','Try a shorter search or clear the filters.','Clear filters');
  else if(st==='error')c=err('We could not load your leads. Try again, and tell SHARKX if it keeps happening.');
  else if(st==='swipe action')c=`<div class="swipe"><div style="flex:1;min-width:0;transform:translateX(0)">${leadCard(LEADS[0],role,0)}</div><div class="act"><div class="col" style="align-items:center;gap:4px">${ic('check',22,'var(--ink)')}<span style="color:var(--ink)">Mark lead</span></div></div></div>${LEADS.slice(1,4).map((l,i)=>leadCard(l,role,i+1)).join('')}`;

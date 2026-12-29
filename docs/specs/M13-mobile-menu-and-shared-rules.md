@@ -57,7 +57,7 @@ Build M11 and M13 to M19 to look like the mockups: `docs/mobile/mockups.html` on
 
 ## S1 · The menu
 
-The tab bar stays as it is: Overview, Leads, Inbox, Tasks (M0d: four at most). The account button in `tab-header.tsx` opens the existing screen `more.tsx`, which becomes the **Menu**.
+The tab bar stays as it is: Overview, Leads, Inbox, Tasks (M0d: four at most). The menu button in `tab-header.tsx` (three lines, as on the web, M24 S4) opens the existing screen `more.tsx`, which becomes the **Menu**.
 
 Top to bottom:
 
@@ -69,7 +69,7 @@ Top to bottom:
 | Group | Rows for staff | Rows for a client user |
 |---|---|---|
 | Workspace | Contacts, Pipeline, Reports | Reports |
-| Setup | Integrations, Settings | Connectors, Support (M11) |
+| Setup | Integrations, Settings | Connectors, Settings (M24 S4), Support (M11) |
 | Agency | Client projects, Connections, Support tickets (M11) | None |
 | Admin (super admin only) | Team, Audit log | None |
 
@@ -78,7 +78,8 @@ Top to bottom:
 - Add a row only when its screen is built. No "Coming soon" rows.
 - A group with no rows is not shown.
 - Workspace and Setup screens follow the chosen client project and show its name under the title. Agency and Admin screens do not.
-- With no client project yet, Workspace and Setup are hidden.
+- With no client project yet, Workspace and Setup are hidden, except Settings, which everyone has (M24 S4: theme of the phone).
+- Icons are the web's for the same meaning (M24 S4).
 
 **Done when**
 - [ ] A client user, a manager and the super admin each see exactly their rows.

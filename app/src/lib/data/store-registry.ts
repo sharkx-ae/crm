@@ -12,6 +12,7 @@ import { reportsStore } from './reports-store.ts';
 import { stageStore } from './stage-store.ts';
 import { taskStore } from './task-store.ts';
 import { ticketStore } from './ticket-store.ts';
+import { updatedStore } from './updated-store.ts';
 import { userStore } from './user-store.ts';
 
 // The one list of what the app keeps in memory and empties (M23-11). A new store is added here and nowhere else: sign-out
@@ -42,6 +43,7 @@ const PROJECT_STORES: readonly Emptiable[] = [
 const SIGN_OUT_ONLY: readonly Emptiable[] = [
   { name: 'faviconCache', clear: () => faviconCache.clear() },
   { name: 'integrationsChoices', clear: () => integrationsStore.clear() }, // the Connections tab and filters
+  { name: 'updatedStore', clear: () => updatedStore.clear() }, // a time per client project, for Settings
 ];
 
 export const projectStoreNames = (): string[] => PROJECT_STORES.map((s) => s.name);

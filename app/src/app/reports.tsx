@@ -25,6 +25,7 @@ import type { LeadStatus } from '../contracts/common.ts';
 import type { ReportsBreakdown } from '../contracts/reports.ts';
 import { useLeadsQuery } from '../lib/data/leads-query.tsx';
 import { reportKey, reportsStore, useReportsStore } from '../lib/data/reports-store.ts';
+import { updatedStore } from '../lib/data/updated-store.ts';
 import { useKeptResource } from '../lib/data/use-kept-resource.ts';
 import { TAB_OF_STATUS } from '../lib/format/overview-panels.ts';
 import { t } from '../lib/i18n/index.ts';
@@ -122,8 +123,10 @@ function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: str
   const key = reportKey(projectId, choice);
   const data = useKeptResource(key, async () => {
     const asked = reportsStore.generation(); // an answer asked for before a sign-out is never kept
+    const seen = updatedStore.generation();
     const answer = await api.reportsBreakdown(projectId, toApiQuery(choice));
     reportsStore.learn(key, answer, asked); // dropped when it is no longer what is chosen
+    updatedStore.learn(projectId, seen); // Settings says when the numbers last arrived (M24 S4)
     return answer;
   });
   const [refreshing, setRefreshing] = useState(false);

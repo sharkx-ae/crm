@@ -31,8 +31,6 @@
     "summary": "{total} leads in the last 30 days, about {perDay} a day.",
     "best": "Best day: {day}, {n} leads"
   },
-  "zone": "Time zone: {zone}",
-  "updated": "Updated {time}",
   "waitingTitle": "Waiting for review",
   "emptyTitle": "Your numbers will appear here",
   "emptyBody": "Leads and results show up as soon as they arrive.",

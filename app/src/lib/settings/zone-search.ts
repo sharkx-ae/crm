@@ -7,7 +7,7 @@ const COMMON = ['Asia/Dubai', 'Africa/Casablanca'];
  * Today's names of places the server lists under an old one. The person looks for "Kolkata"; what is offered and sent stays
  * the name the api accepts.
  */
-const ALSO: Readonly<Record<string, string>> = {
+export const ALSO: Readonly<Record<string, string>> = {
   'Africa/Asmera': 'Asmara',
   'America/Coral_Harbour': 'Atikokan',
   'America/Godthab': 'Nuuk',

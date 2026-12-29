@@ -17,7 +17,7 @@ const TAB_BAR_HEIGHT = 49; // the navigation library's own default, without the 
 
 const ICON: Record<TabId, IconName> = {
   overview: 'overview',
-  leads: 'leads',
+  leads: 'userplus',
   inbox: 'inbox',
   tasks: 'tasks',
 };

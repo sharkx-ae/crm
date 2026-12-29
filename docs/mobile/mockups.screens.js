@@ -3,24 +3,24 @@
    data-go="screen|state" makes a part of the phone tappable. All names and numbers are invented. */
 Object.assign(P,{
 wifi:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 20h.01"/>',
-contact:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8 17a4 4 0 0 1 8 0"/>',
-board:'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/>',
-chart:'<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',
-plug:'<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
-gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
-brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+contact:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8 17a4 4 0 0 1 8 0M2 8h2M2 12h2M2 16h2"/>',
+board:'<circle cx="6" cy="12" r="3.2"/><circle cx="18" cy="5" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.8 10.4 6.6-3.8M8.8 13.6l6.6 3.8"/>',
+chart:'<path d="M3 3v18h18"/><path d="M8 16v-4M13 16V8M18 16v-7"/>',
+plug:'<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+brief:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20M10 13v1.5h4V13"/>',
 pulse:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5v.01"/>',
-list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
-bell:'<path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/>',
-dots:'<path d="M12 5v.01M12 12v.01M12 19v.01"/>',
-trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+help:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m5.6 5.6 3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/>',
+list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+dots:'<path d="M12 5h.01M12 12h.01M12 19h.01"/>',
+trash:'<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
 move:'<path d="M4 12h15M14 7l5 5-5 5M4 6v12"/>',
-plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/>',
 share:'<path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
-file:'<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
-clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',zap:'<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',shield:'<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/><path d="m9 12 2 2 4-4"/>',
-up:'<path d="m6 15 6-6 6 6"/>',building:'<path d="M5 21V5l8-2v18M13 9h6v12M3 21h18M8 8h2M8 12h2M8 16h2"/>'});
+file:'<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+up:'<path d="m18 15-6-6-6 6"/>',building:'<path d="M5 21V5l8-2v18M13 9h6v12M3 21h18M8 8h2M8 12h2M8 16h2"/>'});
 const mark=(n,s=22)=>{const m=MARKS[n];const st=`width:${s}px;height:${s}px;border-radius:${s*.27}px;display:inline-grid;place-items:center;flex:none;overflow:hidden;background:${m?m.bg:n==='csv'?'var(--mist)':'var(--indigo)'}`;
   if(!m)return `<span style="${st}">${ic(n==='csv'?'file':'globe',s*.6,n==='csv'?'var(--indigo)':'var(--white)')}</span>`;
   const p=m.layers?m.layers.map(l=>`<path d="${l.d}" fill="${l.fill}" ${l.stroke?`stroke="${l.stroke}" stroke-width=".9"`:''} ${l.dx||l.dy?`transform="translate(${l.dx||0} ${l.dy||0})"`:''}/>`).join(''):`<path d="${m.d}" fill="${m.fg}"/>`;
@@ -70,10 +70,10 @@ S.more={name:'Menu',spec:'M13',states:['default','no client project','sign out c
  return {body:`${ph('Menu',{p:false,back:'overview|default'})}
  <div class="card"><div class="row">${av(cl?'Layla Haddad':full==='super'?'Vera Lind':'Amira Khan',48)}<div class="col" style="gap:0"><span class="f-strong trunc">${cl?'layla@skyline.example':full==='super'?'vera@example.com':'amira@example.com'}</span>${small(cl?'Client user':full==='super'?'Super admin':'Manager')}</div></div>
  ${none?note('No client projects yet. The super admin creates the first one.'):cl?'':`<div class="field sp" style="justify-content:space-between" ${go('clients|default')}><span class="row" style="gap:10px">${av(PROJECT,26)}<span class="trunc">${PROJECT}</span></span>${ic('down',20)}</div>`}</div>
- ${none?'':`${lab('Workspace')}${list([...(cl?[]:[m('contact','Contacts','contacts|default'),m('board','Pipeline','pipeline|default')]),m('chart','Reports','reports|default')])}
- ${lab('Setup')}${list([m('plug',cl?'Connectors':'Integrations','integrations|default'),...(cl?[m('help','Support','support|client list')]:[m('gear','Settings','settings|default')])])}`}
- ${cl?'':`${lab('Agency')}${list([m('brief','Client projects','clients|default'),m('pulse','Connections','connections|needs attention',none?'':tone('warn','2')),m('help','Support tickets','support|staff list')])}`}
- ${full==='super'?`${lab('Admin')}${list([m('leads','Team','team|default'),m('list','Audit log','audit|default')])}`:''}
+ ${none?`${lab('Setup')}${list([m('gear','Settings','settings|no client project')])}`:`${lab('Workspace')}${list([...(cl?[]:[m('contact','Contacts','contacts|default'),m('board','Pipeline','pipeline|default')]),m('chart','Reports','reports|default')])}
+ ${lab('Setup')}${list([m('plug',cl?'Connectors':'Integrations','integrations|default'),m('gear','Settings',cl?'settings|client':'settings|default'),...(cl?[m('help','Support','support|client list')]:[])])}`}
+ ${cl?'':`${lab('Agency')}${list([m('brief','Client projects','clients|default'),m('link','Connections','connections|needs attention',none?'':tone('warn','2')),m('help','Support tickets','support|staff list')])}`}
+ ${full==='super'?`${lab('Admin')}${list([m('leads','Team','team|default'),m('shield','Audit log','audit|default')])}`:''}
  ${list([m('bell','Notifications',''),m('lock','Privacy policy','')])}
  ${gbtn('Sign out','danger','more|sign out confirm')}<div class="m f-small" style="text-align:center">Version 1.0.0<br>Powered by SHARKX</div>`,
  over:st==='sign out confirm'?sheet(`<div class="f-sec">Sign out of YAN CRM?</div><div class="f-body m">You will need your email, password and a new code to sign in again.</div>${gbtn('Sign out','danger','signin|default')}${gbtn('Stay signed in','','more|default')}`):''}}};
@@ -148,8 +148,12 @@ S.website={name:'Website form',spec:'M16',states:['default','new key confirm'],s
  over:st==='new key confirm'?sheet(`<div class="f-sec">Create a new form key?</div><div class="f-body">The script on your site stops working until you replace it with the new one.</div>${gbtn('Cancel','','website|default')}${gbtn('Create new key','danger','website|default')}`):''})};
 S.connections={name:'Connections (all projects)',spec:'M16',only:'staff',states:['needs attention','all quiet'],show:[['needs attention']],r:st=>({body:`${ph('Connections',{p:false,r:fbtn('',0)})}<div class="chips">${chg('Needs attention <span class="m">2</span>','connections|needs attention',true)}${chg('All connections')}</div>${st==='all quiet'?empty('check','Nothing needs attention','Every connector is quiet.','Show all connections'):[['Marina Dental Clinic','tiktok','TikTok','bad','Broken','This sign-in has ended'],['Skyline Residences','google','Google','warn','Needs attention','The sign-in ends in 3 days']].map(([p,m,n,k,h,s])=>`<div class="card" ${go('integration|needs attention')}>${chead(m,40,p,tone(k,h),`<div class="row"><span class="f-small m two" style="flex:1">${n} · ${s}</span>${chev}</div>`)}</div>`).join('')}`})};
 
-/* ---------- M17 Settings ---------- */
-S.settings={name:'Settings',spec:'M17',only:'staff',states:['default'],r:()=>({body:`${ph('Settings')}${list([['leads','Client users','3 people','clientusers'],['shield','Lead qualification','MQL, SQL and the reasons','qualification'],['zap','Conversion feedback','What is sent to Meta and Google','conversion'],['brief','Client type','B2C, sells to people','clienttype'],['clock','Business hours','Mon to Fri, 09:00 to 18:00','hours'],['board','Pipeline stages','6 stages','stages']].map(([i,t,s,g])=>lrow({l:ic(i,22,'var(--link)'),t,s,g:`${g}|default`,r:chev})))}`})};
+/* ---------- M17 and M24 S4 Settings: the App group for everyone, the client project rows for staff ---------- */
+const themeRow=()=>`<div class="lr" style="flex-direction:column;align-items:stretch;gap:12px"><span class="f-body">Theme</span><div class="seg2" role="radiogroup" aria-label="Theme">${['Light','Dark'].map(t=>`<span class="${(state.theme==='light')===(t==='Light')?'on':''}" role="radio" aria-checked="${(state.theme==='light')===(t==='Light')}"><b style="display:flex;gap:8px;align-items:center;font-weight:400">${(state.theme==='light')===(t==='Light')?ic('check',20,'var(--accent)'):''}${t}</b></span>`).join('')}</div></div>`;
+const fact=(t,v,g)=>lrow({t:`<span class="row sp" style="flex-wrap:wrap;gap:4px 12px"><span>${t}</span><span class="m">${v}</span></span>`,g,r:g?chev:''});
+S.settings={name:'Settings',spec:'M24',states:['default','client','no client project'],show:[['default','staff'],['client','client'],['no client project','staff']],r:(st,role)=>{
+ const none=st==='no client project',cl=role==='client'||st==='client';
+ return {body:`${ph('Settings',{p:!none})}${lab('App')}<div class="card lst">${themeRow()}${none?'':fact('Time zone','Dubai (GMT+4)',cl?'':'hours|default')}${fact('Last updated',none?'Not yet':'Today, 14:05','')}</div>${cl||none?'':`${lab(PROJECT)}${list([['leads','Client users','3 people','clientusers'],['shield','Lead qualification','MQL, SQL and the reasons','qualification'],['zap','Conversion feedback','What is sent to Meta and Google','conversion'],['brief','Client type','B2C, sells to people','clienttype'],['clock','Business hours','Mon to Fri, 09:00 to 18:00','hours'],['board','Pipeline stages','6 stages','stages']].map(([i,t,s,g])=>lrow({l:ic(i,22,'var(--link)'),t,s,g:`${g}|default`,r:chev})))}`}`}}};
 const ust={active:['ok','Active'],invited:['info','Invited'],disabled:['off','Disabled']};
 const upill=k=>`<span class="pill u-${k}"><i></i>${ust[k][1]}</span>`;
 const user=(n,e,k,x,g)=>`<div class="card"><div class="row" style="align-items:flex-start">${av(n)}<div class="col" style="gap:2px;flex:1"><span class="f-strong two">${n}</span><span class="f-small m trunc">${e}</span></div>${ico('dots','Actions for '+n,g)}</div><div class="row" style="flex-wrap:wrap;gap:8px">${upill(k)}${x?small(x):''}</div></div>`;

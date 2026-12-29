@@ -10,9 +10,16 @@ Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-
 
 Staff change how a client project works from the phone: who can sign in, what MQL and SQL mean, what is sent to Meta and Google, opening hours and pipeline stages.
 
-**Who:** super admin and managers. A client user has no Settings row, and the api answers 403.
+**Who:** the six screens are for super admin and managers. A client user's Settings (M24 S4) has no project rows, the six screens refuse them, also by link, and the api answers 403.
 
-**`/settings`** (Menu, Setup) is a list of six rows, the same six as the web's tabs and in the same order. Each opens its own pushed screen. Build them in any order.
+**`/settings`** (Menu, Setup) is for everyone, also with no client project (M24 S4):
+
+| Group | Rows | Who |
+|---|---|---|
+| App | Theme: Light, Dark · Time zone of the client project (staff open Business hours from it) · Last updated | Everyone |
+| {client project name} | The six rows below | Staff, with a client project |
+
+The six rows are the same as the web's tabs and in the same order. Each opens its own pushed screen. Build them in any order.
 
 | # | Row | Action |
 |---|---|---|

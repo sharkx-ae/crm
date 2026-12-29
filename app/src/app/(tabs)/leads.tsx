@@ -70,7 +70,7 @@ export default function LeadsTab() {
     return (
       <Shell>
         <EmptyState
-          icon="leads"
+          icon="userplus"
           title={t('leads.picker.noneTitle')}
           body={t('leads.picker.noneBody')}
         />
@@ -287,7 +287,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
       />
     );
   } else if (state.rows.length === 0) {
-    empty = <EmptyState icon="leads" title={t('leads.empty.title')} body={t('leads.empty.body')} />;
+    empty = <EmptyState icon="userplus" title={t('leads.empty.title')} body={t('leads.empty.body')} />;
   }
 
   return (

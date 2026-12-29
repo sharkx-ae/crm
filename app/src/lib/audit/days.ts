@@ -36,7 +36,7 @@ export const isDay = (value: string): boolean => {
 };
 
 /** Milliseconds to add to a UTC reading of the wall clock in `timeZone` to reach the real instant. */
-function zoneOffsetMs(timeZone: string, utcMs: number): number {
+export function zoneOffsetMs(timeZone: string, utcMs: number): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hourCycle: 'h23',

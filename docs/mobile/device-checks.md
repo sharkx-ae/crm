@@ -17,7 +17,7 @@ Use a test client project, never a real client's data.
 
 ## M24 S1, S2 · Light and dark, text and spacing
 
-The automatic tests cover the stored theme, the contrast of both themes, the sizes and that no style sets capitals. The screens were drawn in a browser only, never on a phone. There is no switch in Settings until M24 S4; until it is there, the Dark lines wait.
+The automatic tests cover the stored theme, the contrast of both themes, the sizes and that no style sets capitals. The screens were drawn in a browser only, never on a phone. The switch for the Dark lines is in Menu, Settings (M24 S4).
 
 - [ ] A first start is Light: splash, sign-in, then every screen. Status bar icons can be read, on iPhone and on Android.
 - [ ] Every tab (Overview, Leads, Inbox, Tasks) and every Menu screen reads well in Light and in Dark.
@@ -62,6 +62,16 @@ The titles were measured with the app's own font and the cards drawn in tests an
 - [ ] 200% text: one card per row, nothing cut; in Leads by source the SQL rate stands on its own line.
 - [ ] Leads by source: logo, name, bar and numbers line up, and a tap on a source opens those leads.
 - [ ] Client projects starts with the search.
+
+## M24 S4 · Settings, menu button, icons
+
+- [ ] A client user opens Menu, Settings: Theme, Time zone and Last updated, none of the six project rows. One tap on Dark changes the whole app; it is still dark after closing the app.
+- [ ] A client user's link to `yancrm://settings/users` shows "not found".
+- [ ] Staff: Time zone opens Business hours. With no client project, Settings is still in the Menu, without the time zone.
+- [ ] Open Overview, then Settings: Last updated has a time in the client project's zone. After sign-out and sign-in it says "Not yet".
+- [ ] Overview and Reports have no time zone line. Pull to refresh in airplane mode keeps the numbers and says they are old.
+- [ ] TalkBack and VoiceOver: the two theme choices say which one is selected.
+- [ ] Top right on every tab is the three-line button; it says "Open menu". The Menu, the tabs and Settings look like the web's icons.
 
 ## M13 · Menu
 

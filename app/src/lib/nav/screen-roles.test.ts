@@ -41,7 +41,6 @@ const NEEDS: [file: string, action: Action, params?: Record<string, string>][] =
   ['settings/client-users', 'clientuser.manage'],
   ['settings/conversion', 'conversion.manage'],
   ['settings/hours', 'project.update'],
-  ['settings/index', 'project.update'],
   ['settings/qualification', 'qualification.manage'],
   ['settings/stages', 'pipeline.manage'],
   ['setup-choose', 'integration.manage'],
@@ -91,6 +90,7 @@ const EVERYONE = [
   'reports-filters',
   'reports-range',
   'reports-sort',
+  'settings/index', // the App group for everyone (M24 S4); the client project rows are left out for a client user
   'sheet-demo',
   'sign-in',
   'sign-out',

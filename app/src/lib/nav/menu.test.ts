@@ -44,7 +44,7 @@ describe('the Menu rows', () => {
   it('today: everyone has Reports, a client user has Support, staff have Contacts, Pipeline, Client projects and Support tickets', () => {
     expect(shown(client, P1)).toEqual([
       ['workspace', 'reports'],
-      ['setup', 'integrations', 'support'],
+      ['setup', 'integrations', 'settings', 'support'],
     ]);
     for (const staff of [manager, superAdmin])
       expect(shown(staff, P1)).toEqual([
@@ -76,9 +76,14 @@ describe('the Menu rows', () => {
     expect(mayOpen(manager, '/team', P1, FULL)).toBe(false);
   });
 
-  it('no client project: Workspace and Setup are hidden', () => {
+  it('no client project: what is about one is hidden, Settings stays for everyone (M24 S4)', () => {
     expect(shown(manager, null, FULL)).toEqual([['agency', 'clients']]);
-    expect(shown(client, null)).toEqual([]);
+    expect(shown(client, null)).toEqual([['setup', 'settings']]);
+    expect(shown({ ...client, projectIds: [] }, null)).toEqual([['setup', 'settings']]);
+    for (const staff of [manager, superAdmin])
+      expect(shown(staff, null)[0]).toEqual(['setup', 'settings']);
+    for (const me of [client, manager, superAdmin])
+      expect(mayOpen(me, '/settings', null)).toBe(true);
   });
 
   it("another project's row is hidden from a client user", () => {
