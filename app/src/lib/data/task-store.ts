@@ -35,6 +35,10 @@ export const taskStore = {
     }
     emit(true);
   },
+  /** A task may have changed elsewhere: the list asks again. */
+  touch() {
+    emit(true);
+  },
   clear() {
     tasks.clear();
     timezone = NO_ZONE; // the next client project's own zone arrives with its list (M23-12)

@@ -17,6 +17,7 @@ import { appointmentStore } from '../lib/data/appointment-store.ts';
 import { contactStore } from '../lib/data/contact-store.ts';
 import { inboxStore } from '../lib/data/inbox-store.ts';
 import { leadStore } from '../lib/data/lead-store.ts';
+import { taskStore } from '../lib/data/task-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { dayIn } from '../lib/format/day-range.ts';
 import { t } from '../lib/i18n/index.ts';
@@ -196,6 +197,7 @@ function Form({
     contactStore.bump();
     inboxStore.bump();
     leadStore.touch();
+    taskStore.touch();
     tell(saveErrorMessage(error, t('common.saveFailed')));
   };
 
