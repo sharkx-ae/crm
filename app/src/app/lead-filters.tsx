@@ -8,6 +8,7 @@ import { Chip } from '../components/ui/chip.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { type LeadFilters, NO_FILTERS, useLeadsQuery } from '../lib/data/leads-query.tsx';
 import { t } from '../lib/i18n/index.ts';
+import { count } from '../lib/reports/numbers.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useMe } from '../lib/session/session-context.tsx';
 import { space } from '../theme/theme.ts';
@@ -34,7 +35,7 @@ function FiltersSheet() {
       footer={
         <Button
           variant="primary"
-          label={t('leads.filters.show', { n: page.total })}
+          label={t('leads.filters.show', { n: count(page.total) })}
           onPress={() => router.back()}
         />
       }

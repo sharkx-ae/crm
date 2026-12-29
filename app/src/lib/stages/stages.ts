@@ -2,6 +2,7 @@ import type { BoardResponse, Stage } from '../../contracts/pipeline.ts';
 import { ApiError } from '../api/error.ts';
 import { saveErrorMessage } from '../api/error-message.ts';
 import { t } from '../i18n/index.ts';
+import { count } from '../reports/numbers.ts';
 
 // The rules of the stage screens (M17 S5), kept free of React so they can be tested.
 export const STAGE_CAP = 20;
@@ -55,7 +56,7 @@ export function deletePlan(
 }
 
 export const leadCountText = (n: number): string =>
-  n === 1 ? t('stages.leadCountOne') : t('stages.leadCount', { n });
+  n === 1 ? t('stages.leadCountOne') : t('stages.leadCount', { n: count(n) });
 
 export type StageReason = 'name_taken' | 'stage_cap' | 'last_stage' | 'move_to_required' | 'stages';
 const REASONS = {

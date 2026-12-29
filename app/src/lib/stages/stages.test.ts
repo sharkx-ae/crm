@@ -69,10 +69,11 @@ describe('lead counts and words', () => {
     expect(await counts(5)).toEqual([5]); // with one test lead, which the board leaves out
   });
   it('says one lead and many leads', () => {
-    expect([leadCountText(1), leadCountText(0), leadCountText(12)]).toEqual([
+    expect([1, 0, 12, 1000].map(leadCountText)).toEqual([
       '1 lead',
       '0 leads',
       '12 leads',
+      '1,000 leads',
     ]);
   });
   it('turns the api reasons into words', () => {
