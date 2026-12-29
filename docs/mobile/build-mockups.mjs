@@ -1,4 +1,4 @@
-// Builds docs/mobile/mockups.html from mockups.template.html: the brand tokens (tokens.json, dark roles) and the three
+// Builds docs/mobile/mockups.html from mockups.template.html: the brand tokens (tokens.json, both themes) and the three
 // typefaces (web/public/fonts, base64) are injected, so the review page stays one self-contained file and the colours
 // are the real ones. The newer screens live in mockups.screens.js; the platform marks come from the web app. Run after a token change: node docs/mobile/build-mockups.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -11,11 +11,10 @@ const root = resolve(here, '..', '..');
 const tokens = JSON.parse(readFileSync(join(root, 'skills/yan-crm-brand-guidelines/assets/tokens.json'), 'utf8'));
 const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-const vars = [
-  ...Object.entries(tokens.color.palette).map(([k, v]) => `--${k}:${v}`),
-  ...Object.entries(tokens.color.roles.dark).map(([k, v]) => `--${kebab(k)}:${v}`),
-];
-const tokensCss = `:root{${vars.join(';')}}`;
+const roles = (theme) => Object.entries(tokens.color.roles[theme]).map(([k, v]) => `--${kebab(k)}:${v}`);
+const palette = Object.entries(tokens.color.palette).map(([k, v]) => `--${k}:${v}`);
+// The review page stays dark; a phone is light, as the app starts (M24), unless its Theme switch says Dark.
+const tokensCss = `:root{${[...palette, ...roles('dark')].join(';')}}.phone.light{${roles('light').join(';')}}`;
 
 const svg = (file) => {
   const x = readFileSync(join(root, 'skills/yan-crm-brand-guidelines/assets/logos', file), 'utf8');

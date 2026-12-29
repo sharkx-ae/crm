@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YAN CRM mobile: design review</title>
-<meta name="claude:search" content="Phone screen mockups of the YAN CRM app, a clickable prototype for design review. It shows the menu, pipeline, contacts, integrations, settings, reports, import and export, client projects, team, audit log, leads, inbox and tasks, with their states, roles, phone sizes and text sizes. Dark theme.">
+<meta name="claude:search" content="Phone screen mockups of the YAN CRM app, a clickable prototype for design review. It shows the menu, pipeline, contacts, integrations, settings, reports, import and export, client projects, team, audit log, leads, inbox and tasks, with their states, roles, phone sizes and text sizes. Light theme as the app starts, dark by a switch.">
 <style>
 /*__FONTS__*/
 /*__TOKENS__*/
@@ -52,23 +52,24 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 .sb{display:flex;justify-content:space-between;align-items:center;padding-inline:28px;height:var(--sb);font-weight:700;font-size:14px;flex:none}
 .sb.small{padding-inline:16px;height:24px;font-size:12px}
 .sb .r{display:flex;gap:6px;align-items:center}
-.scr{flex:1;min-height:0;overflow:auto;padding:8px 16px 16px;display:flex;flex-direction:column;gap:16px;scrollbar-width:none}
+.scr{flex:1;min-height:0;overflow:auto;padding:8px 16px 16px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.scr>.f-sec:not(:first-child),.scr>.f-lab:not(:first-child){margin-top:12px}
 .scr::-webkit-scrollbar{display:none}
 .pad0{padding-inline:0}
 .home{height:21px;flex:none;display:grid;place-items:center}
 .home i{width:134px;height:5px;border-radius:3px;background:var(--ink);opacity:.9}
-.f-title{font:600 calc(28px*var(--ts))/1.2 Sora,sans-serif;letter-spacing:-.02em}
-.f-sec{font:600 calc(20px*var(--ts))/1.3 Sora,sans-serif}
-.f-num{font:300 calc(32px*var(--ts))/1.2 Sora,sans-serif;font-variant-numeric:tabular-nums}
-.f-body{font-size:calc(16px*var(--ts))}
-.f-strong{font-size:calc(16px*var(--ts));font-weight:700}
-.f-lab{font:500 calc(12px*var(--ts))/1.3 'JetBrains Mono',monospace;letter-spacing:.18em;text-transform:uppercase}
+.f-title{font:600 calc(24px*var(--ts))/1.25 Sora,sans-serif;letter-spacing:-.02em}
+.f-sec{font:600 calc(17px*var(--ts))/1.3 Sora,sans-serif}
+.f-num{font:300 calc(22px*var(--ts))/1.27 Sora,sans-serif;font-variant-numeric:tabular-nums}
+.f-body{font-size:calc(15px*var(--ts))}
+.f-strong{font-size:calc(15px*var(--ts));font-weight:700}
+.f-lab{font:500 calc(13px*var(--ts))/1.38 Manrope,sans-serif}
 .m{color:var(--ink-muted)}
 .trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .row{display:flex;align-items:center;gap:12px;min-width:0}
 .sp{justify-content:space-between}
 .col{display:flex;flex-direction:column;gap:8px;min-width:0}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .btn{min-height:48px;border-radius:14px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);font:700 calc(16px*var(--ts))/1.3 Manrope,sans-serif;padding:12px 20px;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center}
 .btn.primary{border:0;background:linear-gradient(90deg,var(--blue),var(--violet),var(--rose));color:var(--on-accent)}
 .btn.danger{border:1.5px solid var(--danger)}
@@ -78,7 +79,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 .chips{display:flex;gap:8px;overflow:hidden;flex:none;-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}
 .chips.wrap{flex-wrap:wrap;-webkit-mask-image:none;mask-image:none}
 .phone.kbup .sheet{bottom:260px}
-.src{border:1px solid var(--line-strong);border-radius:8px;padding:2px 8px;font:500 calc(12px*var(--ts))/1.3 'JetBrains Mono',monospace;letter-spacing:.18em;text-transform:uppercase;flex:none}
+.src{border:1px solid var(--line-strong);border-radius:8px;padding:2px 8px;font:500 calc(13px*var(--ts))/1.38 Manrope,sans-serif;flex:none}
 .dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
 .st{display:inline-flex;align-items:center;gap:6px;font-size:calc(16px*var(--ts))}
 .field{min-height:48px;border-radius:14px;border:1px solid var(--line-strong);background:var(--page);padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:calc(16px*var(--ts))}
@@ -98,7 +99,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 .scrim{position:absolute;inset:0;background:var(--scrim);z-index:5}
 .sheet{position:absolute;inset-inline:0;bottom:0;z-index:6;background:var(--panel);border-start-start-radius:20px;border-start-end-radius:20px;border:1px solid var(--line);border-bottom:0;padding:8px 20px 8px;display:flex;flex-direction:column;gap:16px;max-height:92%;overflow:auto}
 .grab{width:36px;height:5px;border-radius:3px;background:var(--line-strong);align-self:center;flex:none}
-.opt{min-height:64px;border-radius:14px;border:1px solid var(--line-strong);padding:12px 16px;display:flex;align-items:center;gap:14px}
+.opt{min-height:64px;border-radius:14px;border:1px solid var(--line-strong);padding:12px 16px;display:flex;align-items:center;gap:12px}
 .opt.on{background:var(--accent-soft);border-color:var(--accent)}
 .toast{position:absolute;inset-inline:16px;z-index:8;background:var(--raised);border:1px solid var(--line-strong);border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;font-size:calc(16px*var(--ts))}
 .bub{max-width:82%;border-radius:20px;padding:10px 14px;font-size:calc(16px*var(--ts))}
@@ -112,6 +113,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 .swipe{position:relative;display:flex;gap:0}
 .swipe .act{width:96px;border-radius:20px;background:var(--accent-soft);border:1px solid var(--accent);display:grid;place-items:center;text-align:center;font-size:14px;margin-inline-start:-20px;padding-inline-start:20px;flex:none}
 .kgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kgrid>.card{padding:12px;gap:4px}
 .phone.scale2 .kgrid{grid-template-columns:1fr}
 .f-lab{overflow-wrap:anywhere}
 .sepline{height:1px;background:var(--line);flex:none}
@@ -130,8 +132,8 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 .ava{border-radius:50%;display:grid;place-items:center;flex:none;color:var(--void);font-family:Sora,sans-serif;font-weight:600}
 .ava.none{width:26px;height:26px;border:1.5px dashed var(--line-strong)}.ava.sq{width:40px;height:40px;border-radius:12px;background:var(--mist)}
 .card.lst{padding:0;gap:0;overflow:hidden;flex:none}.phone .card{flex:none}
-.lr{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 16px;border-top:1px solid var(--line);min-width:0}.lr:first-child{border-top:0}
-.ld{display:flex;align-items:center;gap:8px;padding:12px;border-radius:14px;background:var(--hover);min-width:0}
+.lr{display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 16px;border-top:1px solid var(--line);min-width:0}.lr:first-child{border-top:0}
+.ld{display:flex;align-items:center;gap:8px;min-width:0}.ld+.ld{border-top:1px solid var(--line);padding-top:12px}
 .btn.slim{min-height:44px;padding:8px 14px;font-size:calc(15px*var(--ts))}.btn.ghost{border-color:transparent;background:none;color:var(--link)}
 .ft{display:flex;flex-direction:column;gap:10px;flex:none;padding:12px 16px 10px;background:var(--page);border-top:1px solid var(--line)}
 .nt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--hover)}
@@ -144,7 +146,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 .hb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.hb .bar{grid-column:1/-1}.num2{font-variant-numeric:tabular-nums}
 .cols{display:flex;gap:6px;align-items:flex-end}.cols div{flex:1;display:grid;gap:4px;justify-items:center;align-content:end}.cols i{width:100%;border-radius:5px 5px 2px 2px}.cols span{font-size:12px;color:var(--ink-muted);height:18px}
 .g4,.g3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:calc(15px*var(--ts));font-weight:600}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4 .m,.g3 .m{display:block;font-weight:400;font-size:calc(12.5px*var(--ts))}
-.g3 b{font:300 calc(28px*var(--ts))/1.2 Sora,sans-serif}.g3.s b{font-size:calc(20px*var(--ts))}.phone.scale2 .g4{grid-template-columns:1fr 1fr}
+.g3 b{font:300 calc(22px*var(--ts))/1.27 Sora,sans-serif}.g3.s b{font-size:calc(20px*var(--ts))}.phone.scale2 .g4{grid-template-columns:1fr 1fr}
 .num{width:28px;height:28px;border-radius:50%;background:var(--raised);display:grid;place-items:center;font-size:14px;flex:none}
 .tm{border:1px solid var(--line-strong);border-radius:10px;padding:9px;min-height:40px;font-variant-numeric:tabular-nums;font-size:calc(15px*var(--ts))}.tm.bad{border-color:var(--danger)}
 .seg2{display:flex;border:1px solid var(--line-strong);border-radius:14px;overflow:hidden;flex:none}.seg2 span{flex:1;min-height:44px;display:grid;place-items:center;font-size:calc(15px*var(--ts))}.seg2 .on{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--accent)}
@@ -155,6 +157,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 .shr{display:flex;justify-content:space-around}.shr div{display:grid;justify-items:center;gap:6px}.shr i{width:56px;height:56px;border-radius:14px;background:var(--raised);display:grid;place-items:center}
 .phone.scale2 .ld .f-body,.phone.scale2 .ld .m{white-space:normal}.phone.scale2 .ld .row,.phone.scale2 .ld,.phone.scale2 .hdr,.phone.scale2 .ft .row,.phone.scale2 .card>.row:last-child{flex-wrap:wrap}.phone.scale2 .hdr .col{flex:1}
 .phone.scale2 .hdr .f-strong{overflow-wrap:anywhere}.phone.scale2 .hdr>.row{min-width:0;max-width:100%}.toast{pointer-events:none}.lk{min-width:0;max-width:100%}.lk .trunc{min-width:0}.phone.scale2 .card>.row{flex-wrap:wrap}.phone.scale2 .card>.row>.col{min-width:0}.phone.scale2 .ld>*{min-width:0;max-width:100%}
+.phone.light .sw.on i{background:var(--on-fill)}
 [data-go]{cursor:pointer}.phone [data-go]:hover{filter:brightness(1.12)}
 .jump{display:flex;gap:8px;flex-wrap:wrap;margin-block:20px}.jump button,.ghostb{background:none;border:1px solid var(--line-strong);border-radius:14px;color:var(--ink);font:inherit;min-height:44px;padding:8px 14px;cursor:pointer}.jump button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent)}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:28px 20px}.gal button{all:unset;cursor:pointer;display:grid;gap:10px;justify-items:center}.gal button:focus-visible{outline:3px solid var(--focus);outline-offset:6px;border-radius:20px}.gal .z{zoom:.6;pointer-events:none}.gal button>span b{display:block;text-align:center}.gal button>span{text-align:center}.gal button>span small{font-size:14px;color:var(--ink-muted)}.gal h2{grid-column:1/-1;margin:20px 0 0}.gal .who{grid-column:1/-1;margin-top:-22px;color:var(--ink-muted)}
@@ -169,6 +172,8 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
   </div>
   <p class="muted sub">The screens of specs M11 and M13 to M19, beside the ones already designed. Pick a screen to open it, then tap through it like the app. <strong>All names, numbers and messages are invented sample data.</strong></p>
 </header>
+
+<div class="seg" id="segTheme" role="group" aria-label="Phone theme" style="width:max-content;margin-top:16px"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div>
 
 <nav class="tabs" role="tablist" aria-label="Sections">
   <button role="tab" aria-selected="true" data-tab="gallery">New screens</button>
@@ -256,7 +261,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
     <tr><th>Question</th><th>Decision</th></tr>
     <tr><td>Tabs</td><td>Overview · Leads · Inbox · Tasks. The Menu is a pushed screen from the avatar, because four tabs is the limit</td></tr>
     <tr><td>Invite and password reset</td><td>Open the existing web page in the browser. No universal links in v1</td></tr>
-    <tr><td>Theme</td><td>Dark only in v1</td></tr>
+    <tr><td>Theme</td><td>Light first, Dark by a switch in Settings (M24; it replaces “Dark only in v1”)</td></tr>
     <tr><td>Mockup format</td><td>This page (HTML, real tokens)</td></tr>
     <tr><td>Sheets and lists</td><td>Native bottom sheets from the router; plain lists now, a virtual list decided at M3 with a 1,000-lead test</td></tr>
     <tr><td>Staff on Overview</td><td>A client project chip (staff see every client project); a client user never sees it, and staff with no client project see one sentence and no create button (created on the web)</td></tr>
@@ -282,7 +287,7 @@ ul.plain{padding-inline-start:20px;display:grid;gap:6px}
 /*__TOKENS_JS__*/
 /*__MARKS_JS__*/
 const $=(s,r=document)=>r.querySelector(s);
-const state={screen:'leads',st:'default',role:'client',size:'iphone',scale:'1'};
+const state={screen:'leads',st:'default',role:'client',size:'iphone',scale:'1',theme:'light'};
 const SIZES={iphone:{w:390,h:844,sb:47,home:true,label:'iPhone · 390 × 844'},android:{w:360,h:800,sb:24,home:false,label:'Small Android · 360 × 800',small:true},se:{w:375,h:667,sb:20,home:false,label:'Smallest iPhone · 375 × 667',small:true}};
 
 /* ---------- icons (same paths as the app's icon set: 24 grid, 1.5 stroke) ---------- */
@@ -399,7 +404,7 @@ S.leads={name:'Leads list',states:['default','loading','empty','no results','err
  const showList=!['empty','error'].includes(st);
  return {tab:'leads',top:st==='offline'?banner('offline','You are offline. You can read what is on screen; actions are paused until you reconnect.'):'',
  body:`${hdr()}${title('Leads')}${role==='staff'?`<div class="chips">${chip('Skyline Residences',true,ic('down',18))}</div>`:''}
- <div class="row" style="gap:8px"><div class="field" style="flex:1;min-width:0">${ic('search',22,'var(--ink-muted)')}<span class="ph trunc">Search name, phone or email</span></div><div class="av" style="border-radius:14px" aria-label="More filters">${ic('filter',22)}</div></div>
+ <div class="row" style="gap:8px"><div class="field" style="flex:1;min-width:0">${ic('search',22,'var(--ink-muted)')}<span class="ph trunc">Name, phone, email</span></div><div class="av" style="border-radius:14px" aria-label="More filters">${ic('filter',22)}</div></div>
  ${filterChips}${c}${showList&&st==='default'?`<div class="f-lab m" style="text-align:center;padding-block:8px">20 of 184 · pull to refresh</div>`:''}`}}};
 
 S.filters={name:'Lead filters sheet',states:['default'],r:(st,role)=>({tab:'leads',body:`${hdr()}${title('Leads')}${filterChips}${LEADS.slice(0,2).map((l,i)=>leadCard(l,role,i)).join('')}`,
@@ -463,7 +468,7 @@ function phone(size,scr,st,role){
   const z=SIZES[size];const full=role;role=role==='super'?'staff':role;const o=scr.r(st,role,full);
   const sbHtml=`<div class="sb ${z.small?'small':''}" style="--sb:${z.sb}px"><span>9:41</span><span class="r">${ic(st==='offline'?'offline':'wifi',z.small?14:16,'var(--ink)')}<svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true"><rect x=".5" y=".5" width="20" height="11" rx="3" fill="none" stroke="var(--ink)"/><rect x="2" y="2" width="14" height="8" rx="1.5" fill="var(--ink)"/></svg></span></div>`;
   const kb=o.kb?`<div class="kb f-lab">System keyboard</div>`:'';
-  return `<div class="phone ${state.scale==='2'?'scale2':''} ${o.kb?'kbup':''}" style="--w:${z.w}px;--h:${z.h}px" role="img" aria-label="${scr.name}, ${st}, ${z.label}">${sbHtml}${o.bare?`<div class="scr" style="justify-content:center;align-items:stretch;padding:0 16px">${o.body}</div>`:`<div class="scr">${o.top||''}${o.body}</div>`}${o.foot||''}${o.tab?tabbar(o.tab,role):''}${kb}${z.home?'<div class="home"><i></i></div>':''}${o.over||''}</div>`;
+  return `<div class="phone ${state.theme} ${state.scale==='2'?'scale2':''} ${o.kb?'kbup':''}" style="--w:${z.w}px;--h:${z.h}px" role="img" aria-label="${scr.name}, ${st}, ${z.label}">${sbHtml}${o.bare?`<div class="scr" style="justify-content:center;align-items:stretch;padding:0 16px">${o.body}</div>`:`<div class="scr">${o.top||''}${o.body}</div>`}${o.foot||''}${o.tab?tabbar(o.tab,role):''}${kb}${z.home?'<div class="home"><i></i></div>':''}${o.over||''}</div>`;
 }
 const GROUPS=[['M13','Menu','Everyone, with different rows per role'],['M14','Pipeline','Staff'],['M15','Contacts','Staff'],['M16','Integrations','Everyone; the all-projects list is staff only'],['M17','Settings','Staff'],['M18','Reports, export, import','Everyone'],['M19','Client projects, team, audit log','Staff; team and audit log are super admin only'],['M11','Support tickets','Everyone']];
 const ROLE={client:'Client user',staff:'Manager',super:'Super admin'};
@@ -481,6 +486,8 @@ $('#selScreen').innerHTML=GROUPS.map(([sp,n])=>`<optgroup label="${sp} ${n}">${o
 $('#selScreen').onchange=e=>{state.screen=e.target.value;state.st=S[state.screen].states[0];fillStates();render()};
 $('#selState').onchange=e=>{state.st=e.target.value;render()};
 for(const [id,key] of [['segRole','role'],['segSize','size'],['segText','scale']]){$('#'+id).onclick=e=>{const b=e.target.closest('button');if(!b)return;state[key]=b.dataset.v;[...$('#'+id).children].forEach(x=>x.setAttribute('aria-pressed',x===b));render()}}
+let group='';
+$('#segTheme').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.theme=b.dataset.v;press('segTheme',b.dataset.v);gallery(group);render()};
 const hist=[];
 function tab(id){document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===id));for(const k of ['gallery','screens','map','rules'])$('#'+k).hidden=k!==id}
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
@@ -492,7 +499,7 @@ function follow(e){const el=e.target.closest('[data-go]');if(!el||!$('#stage').c
 $('#stage').addEventListener('click',e=>{if(e.target.classList.contains('scrim'))return open(state.screen,S[state.screen].states[0]);follow(e)});
 $('#stage').addEventListener('keydown',e=>{if(e.key==='Enter')follow(e)});
 const items=[];
-function gallery(sp){items.length=0;$('#gal').innerHTML=GROUPS.filter(g=>!sp||g[0]===sp).map(([k,n,who])=>`<h2>${n} <span class="muted" style="font-weight:400">${k}</span></h2><p class="who">${who}</p>`+Object.entries(S).filter(([,v])=>v.spec===k).flatMap(([id,v])=>(v.show||[[v.states[0]]]).map(([st,r])=>{const role=r||'staff';items.push([id,st,role]);return `<button data-i="${items.length-1}"><div class="z">${phone('iphone',v,st,role)}</div><span><b>${v.name}</b><small>${st==='default'?(k==='M13'?ROLE[role]:'Main view'):st[0].toUpperCase()+st.slice(1)}</small></span></button>`})).join('')).join('');
+function gallery(sp){group=sp;items.length=0;$('#gal').innerHTML=GROUPS.filter(g=>!sp||g[0]===sp).map(([k,n,who])=>`<h2>${n} <span class="muted" style="font-weight:400">${k}</span></h2><p class="who">${who}</p>`+Object.entries(S).filter(([,v])=>v.spec===k).flatMap(([id,v])=>(v.show||[[v.states[0]]]).map(([st,r])=>{const role=r||'staff';items.push([id,st,role]);return `<button data-i="${items.length-1}"><div class="z">${phone('iphone',v,st,role)}</div><span><b>${v.name}</b><small>${st==='default'?(k==='M13'?ROLE[role]:'Main view'):st[0].toUpperCase()+st.slice(1)}</small></span></button>`})).join('')).join('');
   $('#jump').innerHTML=[['','All'],...GROUPS].map(([k,n])=>`<button data-k="${k}" aria-pressed="${k===(sp||'')}">${n}</button>`).join('')}
 $('#jump').onclick=e=>{const b=e.target.closest('button');if(b)gallery(b.dataset.k)};
 $('#gal').onclick=e=>{const b=e.target.closest('button');if(!b)return;hist.length=0;const [a,b2,c]=items[b.dataset.i];tab('screens');open(a,b2,c);scrollTo(0,0)};

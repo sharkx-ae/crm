@@ -1,6 +1,6 @@
 # YAN CRM app: what still needs a real phone
 
-One running list for M13 to M19 and M22. Everything here is built and passes its automatic tests, but nobody has tried it on a phone. Tick a line only after doing it, and write the phone and the date behind it. When a line also stands under "Done when" in its spec, tick it there too.
+One running list for M13 to M19, M22 and M24. Everything here is built and passes its automatic tests, but nobody has tried it on a phone. Tick a line only after doing it, and write the phone and the date behind it. When a line also stands under "Done when" in its spec, tick it there too.
 
 Use a test client project, never a real client's data.
 
@@ -14,6 +14,20 @@ Use a test client project, never a real client's data.
 - [ ] With no network: the offline banner shows, and saving is not possible.
 - [ ] Forms and sheets stay usable with the keyboard open on the smallest phone.
 - [ ] Turning the phone, or opening a foldable, loses nothing that was typed.
+
+## M24 S1, S2 · Light and dark, text and spacing
+
+The automatic tests cover the stored theme, the contrast of both themes, the sizes and that no style sets capitals. The screens were drawn in a browser only, never on a phone. There is no switch in Settings until M24 S4; until it is there, the Dark lines wait.
+
+- [ ] A first start is Light: splash, sign-in, then every screen. Status bar icons can be read, on iPhone and on Android.
+- [ ] Every tab (Overview, Leads, Inbox, Tasks) and every Menu screen reads well in Light and in Dark.
+- [ ] The chosen theme is still there after closing the app, and after signing out and in again.
+- [ ] Android: the navigation bar buttons can be seen in Light. After choosing Dark, note whether they can still be seen (no installed package changes them while the app runs).
+- [ ] The native pieces follow the theme: keyboard, switches, date and time pickers, alerts and the share sheet.
+- [ ] 200% text on every tab, in both themes, at 390 and 360 wide: titles, names, statuses, numbers and buttons are complete; nothing overlaps.
+- [ ] 200% text: the header of a Workspace screen with a long client project name (the name under the title may end in an ellipsis) and the chat header.
+- [ ] Right-to-left: cards, hairlines (they start where the words start), the trend charts and the switches.
+- [ ] The three-dot menu of a client project, a user and a pipeline stage is easy to see and to tap.
 
 ## M13 · Menu
 
