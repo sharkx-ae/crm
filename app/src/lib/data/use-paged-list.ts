@@ -33,14 +33,28 @@ export function usePagedList<Row extends { id: string }, Extra>(
   const toast = useToast();
   const stillOpen = useStillOpen();
 
+  // Moves with every load of page 1. An answer asked for before that is dropped: an older page 1 would bring back what was
+  // deleted meanwhile, and an older page 3 after a new page 1 would leave the people of page 2 out.
+  const turn = useRef(0);
   const load = useCallback(
     async (page: number) => {
       const k = keyRef.current;
+      if (page === 1) turn.current += 1;
+      const mine = turn.current;
+      const late = () => mine !== turn.current || k !== keyRef.current;
       try {
-        const res = await fetchRef.current(page);
+        let res = await fetchRef.current(page);
+        if (res.more === undefined && late()) return; // a list with cursors keeps its own order (cursor-pager.ts)
+        // Pages go by number, so when rows were deleted the next ones moved up, onto a page already loaded: ask for that
+        // page once more. The rows already shown are dropped as always.
+        if (page > 1 && res.more === undefined && res.total < stateRef.current.total) {
+          const before = await fetchRef.current(page - 1);
+          if (late()) return;
+          res = { ...res, rows: [...before.rows, ...res.rows] };
+        }
         dispatch({ type: 'loaded', key: k, page, ...res });
       } catch (error) {
-        if (isStale(error)) return;
+        if (isStale(error) || late()) return;
         const told = isTakenAway(error) || isSessionOver(error); // by the error page, or by the sign-in page
         if (!told && stillOpen() && isFailedRefresh(stateRef.current, { key: k, page })) {
           toast(t('states.error.refreshFailed'), 'error');

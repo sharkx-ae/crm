@@ -58,7 +58,7 @@ export function pagedReducer<Row extends { id: string }, Extra>(
     case 'loaded': {
       if (e.key !== s.key) return s; // a slow answer to a filter that is no longer on screen
       const seen = new Set(e.page === 1 ? [] : s.rows.map((r) => r.id));
-      const fresh = e.rows.filter((r) => !seen.has(r.id));
+      const fresh = e.rows.filter((r) => !seen.has(r.id) && seen.add(r.id));
       const rows = e.page === 1 ? fresh : [...s.rows, ...fresh];
       // With cursors the api says itself whether more follows. Its "total" counts only the pages, not the rows folded in
       // since (a message that arrived in an open chat), so with it the older messages could no longer be reached.
