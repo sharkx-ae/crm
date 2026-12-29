@@ -12,8 +12,9 @@ export const resolveProject = (
 /** Only the number of options decides, not the role: a client user in two client projects switches like staff do. */
 export const canChoose = (options: readonly ProjectOption[]): boolean => options.length > 1;
 
-export const sameOptionIds = (a: readonly ProjectOption[], b: readonly ProjectOption[]): boolean =>
-  a.length === b.length && a.every((o, i) => o.id === b[i]?.id);
+/** Also the names and the time zones: the read a save asked for can come after this one, and is then dropped. */
+export const sameOptions = (a: readonly ProjectOption[], b: readonly ProjectOption[]): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Makes sure a client project can be the chosen one before anything opens for it (M23-17). A project that is in the list

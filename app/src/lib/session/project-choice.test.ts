@@ -5,7 +5,7 @@ import {
   canChoose,
   openProject,
   resolveProject,
-  sameOptionIds,
+  sameOptions,
   settledProject,
 } from './project-choice.ts';
 
@@ -39,11 +39,12 @@ describe('canChoose (M10 S8)', () => {
   });
 });
 
-describe('sameOptionIds', () => {
+describe('sameOptions', () => {
   it('is true for the same projects in the same order, false when one went or came', () => {
-    expect(sameOptionIds([A, B], [A, B])).toBe(true);
-    expect(sameOptionIds([A, B], [A])).toBe(false);
-    expect(sameOptionIds([A, B], [B, A])).toBe(false);
+    expect(sameOptions([A, B], [A, B])).toBe(true);
+    expect(sameOptions([A, B], [A])).toBe(false);
+    expect(sameOptions([A, B], [B, A])).toBe(false);
+    expect(sameOptions([A], [{ ...A, name: 'new name' }])).toBe(false);
   });
 });
 

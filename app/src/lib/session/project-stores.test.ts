@@ -235,6 +235,35 @@ describe('answers that come in another order than they were asked for', () => {
     expect(chosen()).toBe('new');
   });
 
+  it('the re-check after a 404 answers before the read a save asked for: the new name still comes', async () => {
+    const given: ((name: string) => void)[] = [];
+    api.projects.mockImplementation(
+      () =>
+        new Promise((r) => given.push((name) => r({ options: [{ ...option(PROJECT), name }] }))),
+    );
+    project.reload(); // the client project was renamed
+    tree.all();
+    notFound();
+    given[1]?.('Palm Gym');
+    await settle();
+    given[0]?.('Palm Gym');
+    await settle();
+    expect(project.status === 'ready' && project.project?.name).toBe('Palm Gym');
+  });
+
+  it('a newer list without the tapped client project wins: it is not opened', async () => {
+    const given = answers();
+    const opened = project.open('new');
+    project.reload();
+    tree.all();
+    given[1]?.([PROJECT]);
+    await settle();
+    given[0]?.([PROJECT, 'new']);
+    expect(await opened).toBe(false);
+    await settle();
+    expect(chosen()).toBe(PROJECT);
+  });
+
   it('a tap of the person who signed out chooses nothing for the next one', async () => {
     const given = answers();
     const opened = project.open('new');

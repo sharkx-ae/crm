@@ -12,7 +12,7 @@ import type { ProjectOption } from '../../contracts/projects.ts';
 import { newestOnly } from '../data/latest-gate.ts';
 import { clearForProjectChange, clearForSignOut } from '../data/store-registry.ts';
 import { removeLeftovers } from '../files/leftovers.ts';
-import { canChoose, openProject, resolveProject, sameOptionIds } from './project-choice.ts';
+import { canChoose, openProject, resolveProject, sameOptions } from './project-choice.ts';
 import { useSession } from './session-context.tsx';
 
 // Which client project the tabs show (R6 wording: the tenant is a "client project"). Staff see every client project; a
@@ -120,7 +120,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         .then((res) => {
           if (!live || !use()) return;
           setLoaded((cur) =>
-            cur && 'options' in cur && sameOptionIds(cur.options, res.options)
+            cur && 'options' in cur && sameOptions(cur.options, res.options)
               ? cur
               : { options: res.options },
           );
