@@ -55,8 +55,20 @@ const open = async (error: ApiError) => {
   return {
     'sending a message again': () => s.press(t('inbox.thread.retry')),
     'the star': () => star.press(t('inbox.star')),
+    twice: () => {
+      s.pressTwice(t('inbox.thread.retry'));
+      star.pressTwice(t('inbox.star'));
+    },
   };
 };
+
+it('two fast taps on Retry or on the star send one request (R-M16)', async () => {
+  const act = await open(new ApiError('INTERNAL', 500));
+  act.twice();
+  await settle();
+  expect(phone.api.retryMessage).toHaveBeenCalledTimes(1);
+  expect(phone.api.starChat).toHaveBeenCalledTimes(1);
+});
 
 describe.each(['sending a message again', 'the star'] as const)('%s (M23-49)', (what) => {
   it('says nothing when the session was gone before the answer', async () => {

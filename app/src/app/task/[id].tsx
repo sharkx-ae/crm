@@ -15,6 +15,7 @@ import { useResource } from '../../lib/data/use-resource.ts';
 import { dueLabel } from '../../lib/format/due.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { alertGone } from '../../lib/nav/alert-gone.ts';
+import { onceAtATime } from '../../lib/nav/once.ts';
 import { saveThen } from '../../lib/nav/save-then.ts';
 import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
@@ -38,6 +39,7 @@ function TaskScreen() {
     return res;
   });
   const [busy, setBusy] = useState(false);
+  const [once] = useState(onceAtATime);
   const [error, setError] = useState<string | null>(null);
 
   if (!stored) {
@@ -96,7 +98,7 @@ function TaskScreen() {
               label={t('tasks.detail.markDone')}
               loading={busy}
               disabled={offline}
-              onPress={finish}
+              onPress={() => void once(finish)}
             />
           </>
         )

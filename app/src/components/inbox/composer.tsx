@@ -23,6 +23,7 @@ import {
 } from '../../lib/inbox/composer.ts';
 import { pickDocument, pickPhotoOrVideo, readFile } from '../../lib/inbox/pick.ts';
 import { messageRequestIds } from '../../lib/inbox/request-ids.ts';
+import { onceAtATime } from '../../lib/nav/once.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { contentColumn } from '../layout/column.ts';
@@ -54,6 +55,7 @@ export function Composer({
   const keyboard = keyboardPadding(useKeyboardHeight(), insets.bottom);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [once] = useState(onceAtATime);
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<Attachment | null>(null);
   const [menu, setMenu] = useState(false);
@@ -103,7 +105,7 @@ export function Composer({
   const over = text.length > limit;
   const canSend = file ? !over : sendable(text);
   const send = async () => {
-    if (busy || !canSend) return;
+    if (!canSend) return;
     setBusy(true);
     setError(null);
     try {
@@ -201,7 +203,7 @@ export function Composer({
             fullWidth={false}
             loading={busy}
             disabled={!canSend}
-            onPress={send}
+            onPress={() => void once(send)}
           />
         </View>
         {over || text.length >= (file ? WA_MAX_CAPTION - 100 : NEAR_LIMIT) ? (

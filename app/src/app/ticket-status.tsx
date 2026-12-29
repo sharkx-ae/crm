@@ -10,6 +10,7 @@ import type { TicketStatus } from '../contracts/tickets.ts';
 import { ticketStore } from '../lib/data/ticket-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
+import { once, onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
@@ -32,11 +33,12 @@ function StatusSheet() {
   const toast = useToast();
   const offline = useOffline();
   const [busy, setBusy] = useState<TicketStatus | null>(null);
+  const [oneSave] = useState(onceAtATime);
+  const [close] = useState(once);
   const [error, setError] = useState<string | null>(null);
 
   const pick = async (status: TicketStatus) => {
-    if (busy) return;
-    if (status === current) return router.back(); // the same status: nothing to save
+    if (status === current) return close(() => router.back()); // the same status: nothing to save
     setBusy(status);
     setError(null);
     await saveThen({
@@ -62,7 +64,7 @@ function StatusSheet() {
           title={t(`support.status.${status}`)}
           selected={status === current}
           disabled={offline || busy !== null}
-          onPress={() => void pick(status)}
+          onPress={() => void oneSave(() => pick(status))}
           leading={
             status === current ? (
               <Icon name="check" size={20} color={colors.accent} />

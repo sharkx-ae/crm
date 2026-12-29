@@ -9,8 +9,11 @@ import { useToast } from '../components/ui/toast.tsx';
 import { notesStore } from '../lib/data/lead-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { saveThen } from '../lib/nav/save-then.ts';
+import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
+import { useOffline } from '../lib/net/use-offline.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useMe, useSession } from '../lib/session/session-context.tsx';
 
@@ -23,6 +26,9 @@ function NoteSheet() {
   const toast = useToast();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [once] = useState(onceAtATime);
+  const offline = useOffline();
+  const leave = useLeaveGuard(text.trim() !== '');
   const [error, setError] = useState<string | null>(null);
 
   const save = async () => {
@@ -35,7 +41,10 @@ function NoteSheet() {
         toast(t('leads.note.saved'));
       },
       stillOpen,
-      leave: () => router.back(),
+      leave: () => {
+        leave(); // saved: nothing left to ask about
+        router.back();
+      },
       failed: t('leads.note.failed'),
       inSheet: setError,
       gone: alertGone(t('states.error.title')),
@@ -47,13 +56,16 @@ function NoteSheet() {
     <SheetContent
       title={t('leads.note.title')}
       footer={
-        <Button
-          variant="primary"
-          label={busy ? t('leads.note.saving') : t('leads.note.save')}
-          loading={busy}
-          disabled={text.trim().length === 0}
-          onPress={save}
-        />
+        <>
+          {offline ? <Notice icon="offline" text={t('common.offlineSave')} /> : null}
+          <Button
+            variant="primary"
+            label={busy ? t('leads.note.saving') : t('leads.note.save')}
+            loading={busy}
+            disabled={offline || text.trim().length === 0}
+            onPress={() => void once(save)}
+          />
+        </>
       }
     >
       <TextField
@@ -63,6 +75,7 @@ function NoteSheet() {
         onChangeText={setText}
         multiline
         maxLength={4000}
+        editable={!busy}
         autoFocus
       />
       {error ? <Notice icon="alert" text={error} /> : null}

@@ -6,6 +6,7 @@ import { saveErrorMessage } from '../../lib/api/error-message.ts';
 import { inboxStore } from '../../lib/data/inbox-store.ts';
 import { leadStore } from '../../lib/data/lead-store.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { onceAtATime } from '../../lib/nav/once.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
@@ -32,11 +33,11 @@ export function LeadBar({
   const toast = useToast();
   const offline = useOffline();
   const [busy, setBusy] = useState(false);
+  const [once] = useState(onceAtATime);
   const [error, setError] = useState<string | null>(null);
   const lead = chat.lead;
 
   const mark = async () => {
-    if (busy) return; // a double tap makes one lead (the api is idempotent too)
     setBusy(true);
     setError(null);
     try {
@@ -87,7 +88,7 @@ export function LeadBar({
           fullWidth={false}
           loading={busy}
           disabled={offline}
-          onPress={mark}
+          onPress={() => void once(mark)}
         />
       )}
       {offline ? (
