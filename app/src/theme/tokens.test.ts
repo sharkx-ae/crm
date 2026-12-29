@@ -126,6 +126,20 @@ describe.each(names)('contrast of the %s theme', (name) => {
     }
   });
 
+  it('the trend line shows on a panel', () => {
+    for (const stop of theme.trend) {
+      expect(ratio(stop, theme.panel), stop).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it.runIf(name === 'light')('a quiet bar shows on a panel and differs from the top one', () => {
+    for (const bar of [theme.quiet, theme.dayBar]) {
+      const drawn = onto(bar, theme.panel);
+      expect(ratio(drawn, theme.panel), bar).toBeGreaterThanOrEqual(3);
+      expect(ratio(drawn, theme.accent), bar).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('words are readable on a tinted status pill, on a panel and on the page', () => {
     for (const bg of [theme.panel, theme.page]) {
       for (const fill of [statusPill.mqlFill, statusPill.sqlFill, theme.raised]) {

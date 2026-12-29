@@ -52,6 +52,7 @@ Decision D2 (2026-12-10): **dark is the portal default** (`<html data-theme="yan
 ## Phone app (spec M24; where it differs from this skill, the phone follows M24)
 
 - Starts in **Light**; the user can choose Dark. The web keeps its Dark start.
+- Charts in Light: the quiet bars are Indigo at 55 percent, and the single trend line runs from Blue to Violet, without the Rose end of Spectrum. Both are then at least 3:1 on a White panel. Dark charts are as `chart-theme.json` draws them.
 - **Sentence-case labels** (Manrope Medium 13/18). The web keeps its mono caps labels.
 - Stat numbers 22/28 Sora Light. Cards: radius 20, 16 inside (12 in a stat card or small tile), 12 between cards and between groups, 24 between sections. The values are in `app/src/theme/theme.ts`.
 

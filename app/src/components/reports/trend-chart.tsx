@@ -4,7 +4,6 @@ import Svg, { Defs, Line, LinearGradient, Polyline, Stop } from 'react-native-sv
 import type { DayPoint } from '../../lib/reports/charts.ts';
 import { space } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
-import { gradients } from '../../theme/tokens.generated.ts';
 import { Text } from '../ui/text.tsx';
 
 const HEIGHT = 120;
@@ -12,7 +11,7 @@ const PAD = 6;
 
 /**
  * Leads per day as one Spectrum line, with the period before as a dashed line (M18 S1, chart-theme.json: a single trend
- * is the Spectrum gradient; no fill under it). Two lines and a legend that says which is which by its line style and its
+ * is the Spectrum gradient, which in Light stops at Violet; no fill under it). Two lines and a legend that says which is which by its line style and its
  * words, never by colour alone. The picture is one image to a screen reader: it reads `label`.
  */
 export function TrendChart({
@@ -45,7 +44,7 @@ export function TrendChart({
     return { current, previous };
   }, [points, width, previousLegend]);
 
-  const [from, via, to] = gradients.spectrum.stops;
+  const stops = colors.trend;
   const first = points[0]?.label ?? '';
   const last = points[points.length - 1]?.label ?? '';
   return (
@@ -68,9 +67,9 @@ export function TrendChart({
                 y2="0"
                 gradientUnits="userSpaceOnUse"
               >
-                <Stop offset="0" stopColor={from} />
-                <Stop offset="0.5" stopColor={via} />
-                <Stop offset="1" stopColor={to} />
+                {stops.map((stop, i) => (
+                  <Stop key={stop} offset={i / (stops.length - 1)} stopColor={stop} />
+                ))}
               </LinearGradient>
             </Defs>
             {[PAD, HEIGHT / 2, HEIGHT - PAD].map((yy) => (
@@ -116,7 +115,15 @@ export function TrendChart({
       <View style={styles.legend}>
         <View style={styles.key}>
           <Svg width={28} height={8}>
-            <Line x1={0} x2={28} y1={4} y2={4} stroke={via} strokeWidth={3} strokeLinecap="round" />
+            <Line
+              x1={0}
+              x2={28}
+              y1={4}
+              y2={4}
+              stroke={stops[1]}
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
           </Svg>
           <Text tone="muted">{currentLegend}</Text>
         </View>

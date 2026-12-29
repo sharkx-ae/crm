@@ -1,14 +1,14 @@
 # M24 report: phone app, cleaner screens, light and dark theme, editing like the web
 
-Spec: [M24](../specs/M24-mobile-ui-polish-theme-and-editing.md) · Branch: `app-changes` · Date: 2026-12-29 · Built from `d1d776b`, final code `3fb6f0d`.
+Spec: [M24](../specs/M24-mobile-ui-polish-theme-and-editing.md) · Branch: `app-changes` · Date: 2026-12-29 · Built from `d1d776b`, final code `3fb6f0d`, then two changes Vansh asked for after the report (below).
 
 **Nothing was tried on a phone or an emulator.** Screens were drawn with a web rendering of the app and invented data.
 
 ## In short
 
 - S1 to S8 are built and pushed.
-- Four reviews by agents that built none of it, then fixes, each fix checked by an agent that did not write it. No Critical or High finding is open. **One Medium is open** (R1-2, Android navigation bar), because it needs a new package.
-- `web/` is unchanged. The api changed only in `modules/mobile` (two phone routes). No new package, no database migration.
+- Four reviews by agents that built none of it, then fixes, each fix checked by an agent that did not write it. No Critical, High or Medium finding is open; R1-2 was closed after the report (below).
+- `web/` is unchanged. The api changed only in `modules/mobile` (two phone routes). One new package, `expo-navigation-bar`, added after the report with Vansh's yes; no database migration.
 
 ## What was built
 
@@ -53,7 +53,7 @@ Weights: R1 spec, R2 design, R3 lead edit and api, R4 nothing broken, V checks o
 |---|---|---|---|---|
 | R1-1 | High | `lib/layout/sheet-size.ts` | Android with a navigation bar: the keyboard covered part of a tall sheet's button (filters with a search). The test held the same wrong sum | Fixed |
 | R2-1, R1-3 | High | `components/integrations/connector-head.tsx` | 360 wide, beside "Needs attention": names broke inside words, up to 7 lines in Connections | Fixed: name and pill take the full width, the logo moved to the second line. A word wider than about 119 still breaks ("Pharmaceuticals") |
-| R1-2 | Medium | `app/_layout.tsx`, `app.json` | Android navigation bar buttons do not follow the chosen theme (three-button phone, choose Dark) | **Open**, needs `expo-navigation-bar` |
+| R1-2 | Medium | `app/_layout.tsx`, `app.json` | Android navigation bar buttons do not follow the chosen theme (three-button phone, choose Dark) | Fixed after the report, see below; not seen on a phone |
 | R2-2 | Medium | `components/ui/chip.tsx`, `stage-chips.tsx` | Light: the chosen chip was hard to see | Fixed: thicker edge |
 | R2-3 | Medium | `components/contacts/profile-lead.tsx` | The pill dropped below the facts (contact with two leads) | Fixed |
 | R2-4 | Medium | `components/support/ticket-status.tsx` | Light: the ticket pill had no visible shape | Fixed (the edge is faint) |
@@ -74,22 +74,29 @@ Weights: R1 spec, R2 design, R3 lead edit and api, R4 nothing broken, V checks o
 | R2-7 | Low | `connector-card.tsx` | An arrow alone on its own row | Fixed |
 | R1-11 | Low | `app/.maestro/clients.yaml` | The phone flow looked for a removed card | Fixed, flow not run |
 | R1-8 | Low | `lib/format/phone.ts` | Some countries' numbers are not grouped | Partly: Morocco and Indian mobiles added; Germany, Russia, UAE 800 show as stored |
-| R4-3 | Low | spec line 266 | The sample number in the spec may be a real one | Partly: replaced in code, tests and docs; still in the spec |
+| R4-3 | Low | spec line 266 | The sample number in the spec may be a real one | Replaced in code, tests and docs; stays in the spec, Vansh's decision |
 | V2-1 | Low | `chip.tsx` | The first chip fix made rows jump on a tap | Fixed |
 | V2-3 | Low | `profile-lead.tsx` | Arrow and pencil at different heights | Fixed |
 | V2-2 | Low | `connector-head.tsx` | A connector's own page: the small logo stands alone under the name | Open |
-| R1-4 | Low | `components/layout/project-title.tsx` | Long client project names are cut in headers | Open, your decision |
-| R1-6 | Low | `app/reports.tsx` | Two chart captions still name the time zone | Open, your decision |
-| R1-7 | Low | `lib/nav/menu.ts` | Settings shows the web's gear; the web's side menu shows sliders | Open, your decision |
+| R1-4 | Low | `components/layout/project-title.tsx` | Long client project names are cut in headers | Stays, Vansh's decision |
+| R1-6 | Low | `app/reports.tsx` | Two chart captions still name the time zone | Stays, Vansh's decision |
+| R1-7 | Low | `lib/nav/menu.ts` | Settings shows the web's gear; the web's side menu shows sliders | Gear stays, Vansh's decision |
 | R1-9 | Low | `lib/data/updated-store.ts` | "Last updated" is forgotten when the app is closed | Open |
 | R1-12 | Low | spec | Status line and report were missing | Done with this report |
-| R2-16 | Low | `components/reports/trend-chart.tsx` | Light: the Rose end of the trend line and quiet bars are under 3:1, as the brand chart file draws them | Open, your decision |
+| R2-16 | Low | `components/reports/trend-chart.tsx` | Light: the Rose end of the trend line and quiet bars are under 3:1, as the brand chart file draws them | Line and bars fixed after the report, see below. The Violet dot in the SQL pill is unchanged |
 | R2-18 | Low | reports, time wheels | Right-to-left faults; the app has only English today | Open |
 | R3-9 | Low | `api/src/modules/mobile/routes.ts` | An older app's blank name or unknown key is now accepted, as the web accepts it (the real app sends neither) | Left, follows the spec |
 
 **Smaller things noticed, not fixed:** words can still break beside "Needs attention" between 115 % and 130 % text; in the contact filter the content moves when "Clear" appears; a phone typed without a country code would count for both +971 and +212 after a lost, never-made save; other sheets (mark lead and the like) close by the same rule R3-3 changed for edit and delete.
 
 **Seen in the final pictures, all Low, not fixed:** "Last lead 4 h" can break before the "h" on an integration card; a long client name beside "Needs attention" takes four lines, in whole words; integration cards with nothing to say show only a small logo on the second row; in a contact's list of leads the pill ends about 40 in from the card's edge, beside the arrow and pencil.
+
+## After the report
+
+Vansh answered the open questions on 2026-12-29. These two changes were checked by their author with tests only: no other agent reviewed them and no screen was drawn.
+
+- **Android navigation bar (R1-2):** `expo-navigation-bar` 58.0.4. The buttons follow the chosen theme, and stay light during the opening animation. The system's own strip behind them is switched off, or the buttons could not be changed. It needs a new app build.
+- **Faint Light charts (R2-16):** quiet bars went from Indigo at 20 percent (1.46:1 on a panel) to 55 percent (at least 3:1). The trend line stops at Violet (3.1:1) instead of Rose (2.34:1). Dark is unchanged.
 
 ## Cards
 

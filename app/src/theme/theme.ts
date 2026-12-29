@@ -1,6 +1,7 @@
 import {
   chartTheme,
   darkRoles,
+  gradients,
   lightRoles,
   palette,
   radius as radiusTokens,
@@ -35,6 +36,8 @@ export type Colors = Readonly<Record<keyof typeof darkRoles, string>> & {
   readonly switchThumb: string;
   readonly chartAxis: string;
   readonly chartGrid: string;
+  /** The colour stops of the one trend line, left to right. */
+  readonly trend: readonly [string, string, ...string[]];
 };
 
 export const themes: Readonly<Record<ThemeName, Colors>> = {
@@ -52,13 +55,14 @@ export const themes: Readonly<Record<ThemeName, Colors>> = {
     switchThumb: darkRoles.ink,
     chartAxis: chartTheme.axis.dark,
     chartGrid: chartTheme.grid.dark,
+    trend: gradients.spectrum.stops,
   },
   light: {
     ...lightRoles,
     yan: palette,
-    // Indigo at low opacity (chart-theme.json).
-    quiet: `${palette.indigo}33`,
-    dayBar: `${palette.indigo}33`,
+    // Indigo (chart-theme.json), at 55 percent so that a bar is 3:1 on a white panel: at 20 percent it hardly showed.
+    quiet: `${palette.indigo}8C`,
+    dayBar: `${palette.indigo}8C`,
     skeleton: `${palette.indigo}1A`,
     neutral: palette.indigo,
     field: lightRoles.panel,
@@ -68,6 +72,8 @@ export const themes: Readonly<Record<ThemeName, Colors>> = {
     switchThumb: lightRoles.panel,
     chartAxis: chartTheme.axis.light,
     chartGrid: chartTheme.grid.light,
+    // Spectrum as far as Violet: its Rose end is too faint on a white panel.
+    trend: [gradients.spectrum.stops[0], gradients.spectrum.stops[1]],
   },
 };
 
