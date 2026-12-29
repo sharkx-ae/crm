@@ -110,11 +110,20 @@ All settings screens:
 - [ ] Tiles and cards match the web, for a manager and for the super admin.
 - [ ] Creating a test client project works with and without a first user's email, and the email arrives.
 - [ ] On a weak connection, creating never makes the same client project twice. (Seen in a browser build with a lost answer.)
-- [ ] A client project's icon shows when it is a PNG, JPEG, GIF or WebP, and the initials show otherwise.
+- [ ] A client project's icon shows as on the web (see M24 S7), and the initials show otherwise.
 - [ ] Opening one from the list changes every tab to it.
 - [ ] Leaving the form with something typed asks first: header arrow, iPhone swipe and Android Back. (Seen in a browser build for the header arrow.)
 - [ ] Closing the edit form, the new form or the contact delete sheet while it saves, on a slow connection: the screen under it stays open, and a failure is still told. (Seen in a browser build.)
 - [ ] Create a client project on the web while the app is open, pull down in Client projects and tap it: its own Overview opens.
+
+## M24 S7 · Client project icons
+
+Four test client projects, each with a website that has one kind of icon: a PNG, an ICO with a PNG inside, an SVG, and none.
+
+- [ ] Client projects, the project picker, the Menu, the chip on every tab and Connections show the same icon as the web for the first three, and initials for the fourth. No empty square.
+- [ ] A dark logo is seen on its light square, in Light and in Dark.
+- [ ] An SVG with a gradient, a mask or letters looks as on the web (drop shadows are left out). Opening the list does not end the app.
+- [ ] Sign out and in as another person: the icons are asked for again.
 
 ## M19 S2, S3 · Team and audit log
 

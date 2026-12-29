@@ -36,7 +36,7 @@ None of these screens follows the chosen client project.
 - Card: icon or initials, name, "{city}, {industry}", leads in 7 days, 28 days and all time, and "{n} to fix" when a connection needs work.
 - A tap selects the client project for the whole app and opens its Overview.
 - A menu on the card: Edit details; Delete for the super admin.
-- Show an icon only when it is a PNG, JPEG, GIF or WebP. For SVG and ICO files keep the initials: phones do not draw them reliably, and an SVG from a client's site is not ours.
+- The icon is shown as on the web ([M24 S7](M24-mobile-ui-polish-theme-and-editing.md), which replaces the old rule "initials for SVG and ICO"): PNG, JPEG, GIF and WebP as they are; of an ICO the biggest PNG inside it; an SVG when it loads nothing from outside, has no script and is at most 100 kB. Anything else, and anything broken, shows the initials. It stands on a light square, in the list, the project picker, the Menu, the chip on the tabs and Connections.
 
 **New client project** (super admin; pushed form, the primary button)
 - Name, city (Dubai, Abu Dhabi, Morocco), industry, client type (B2C unless changed), website (optional, `https://`), first client user's email (optional).
