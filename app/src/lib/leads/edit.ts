@@ -45,8 +45,8 @@ export function changedFields(start: EditForm, form: EditForm): EditField[] {
 }
 
 /**
- * What a save would send: what changed, and the `unsure` fields. Those went with a save whose answer was lost and could
- * not be checked: the new value may be stored by now, so even the old one typed back is a change.
+ * What a save would send: what changed, and the `unsure` fields. Those went with a save whose answer was lost and that
+ * was not seen as saved: the new value may be stored by now, so even the old one typed back is a change.
  */
 export function fieldsToSave(
   start: EditForm,

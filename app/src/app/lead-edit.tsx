@@ -190,9 +190,10 @@ function Form({
     } catch (again) {
       if (isSessionOver(again)) return;
       if (again instanceof ApiError && again.code === 'NOT_FOUND') return gone(epoch);
-      const sent = Object.keys(body).filter((key) => key !== 'projectId');
-      setUnsure(sent as EditField[]);
     }
+    // Not seen as saved, yet it may still land, or be stored in a form that was not recognised: what was sent stays
+    // saveable, also with the old text typed back.
+    setUnsure(Object.keys(body).filter((key) => key !== 'projectId') as EditField[]);
     // It may still be saved: the lists ask again when they are next shown.
     contactStore.bump();
     inboxStore.bump();
