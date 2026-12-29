@@ -6,7 +6,8 @@ import { themed } from '../../theme/theme-context.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
 
-// A filter chip. 36 high plus a 6 pt hit slop on each side = a 48 pt touch target.
+// A filter chip. 36 high plus a 6 pt hit slop on each side = a 48 pt touch target. The chosen one has a check as well as
+// the highlight colours: in Light its tint is the page colour, so colour alone would not show it (M24).
 export function Chip({
   label,
   selected = false,
@@ -32,6 +33,7 @@ export function Chip({
       onPress={onPress}
       style={[styles.chip, selected && styles.selected]}
     >
+      {selected ? <Icon name="check" size={18} /> : null}
       {leading}
       <Text variant="body" numberOfLines={large ? undefined : 1} style={styles.label}>
         {label}
