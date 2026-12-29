@@ -23,21 +23,6 @@ const email = z.object({
   ALERT_EMAIL: z.email().optional(),
 });
 
-// A sign-in without a password must never be reachable anywhere but a developer's machine: staging, production and
-// any NODE_ENV=production process refuse to start with it on (Railway runs NODE_ENV=production).
-function requireDevLoginOnlyLocally(
-  v: { APP_ENV: string; NODE_ENV: string; MOBILE_DEV_LOGIN: boolean },
-  ctx: z.RefinementCtx,
-): void {
-  if (v.MOBILE_DEV_LOGIN && (v.APP_ENV !== 'local' || v.NODE_ENV === 'production')) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['MOBILE_DEV_LOGIN'],
-      message: 'must be false unless APP_ENV=local and NODE_ENV is not production',
-    });
-  }
-}
-
 function requireEmailOutsideLocal(
   v: { APP_ENV: string } & z.infer<typeof email>,
   ctx: z.RefinementCtx,
@@ -186,11 +171,6 @@ export const apiSchema = shared
       .string()
       .regex(/^\d{1,32}$/)
       .optional(),
-    // Development only (M2): lets the phone app sign in as a seeded user without a password. Off unless exactly 'true'.
-    MOBILE_DEV_LOGIN: z
-      .enum(['true', 'false'])
-      .default('false')
-      .transform((v) => v === 'true'),
     // M16 S2, M20: signing in to a platform from the phone app. Off unless exactly 'true'; switched on only after the
     // verified links have passed on real phones (M20 S0). Off: the phone routes refuse to start and to finish a sign-in.
     MOBILE_PLATFORM_CONNECT: z
@@ -203,7 +183,6 @@ export const apiSchema = shared
       .default('false')
       .transform((v) => v === 'true'),
   })
-  .superRefine(requireDevLoginOnlyLocally)
   .superRefine(requireEmailOutsideLocal)
   .superRefine(requireAllOrNone(apiMetaKeys))
   .superRefine(requireAllOrNone(googleKeys))
