@@ -130,7 +130,7 @@ The branch's versions of these tests check the web routes as before, and the pho
 
 | Check | Result |
 |---|---|
-| `node scripts/verify.mjs --all --to master` | Green. Tests passed: api @@N1@@, web @@N2@@, app @@N3@@ |
+| `node scripts/verify.mjs --all --to master` | Green. Tests passed: api 3255, web 1586, app 1194 |
 | `pnpm bundle` (app) | Built for iPhone and Android |
 | `npx expo-doctor` | 18 of 20 checks passed. The other two ask Expo's servers, which this machine could not reach: **run it once on a computer** |
 | `pnpm build` (web) | Built |
