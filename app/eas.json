@@ -12,6 +12,11 @@
         "EXPO_PUBLIC_API_URL": "https://api.tech.sharkx.ae",
         "EXPO_PUBLIC_WEB_URL": "https://tech.sharkx.ae"
       }
+    },
+    "apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
     }
   }
 }

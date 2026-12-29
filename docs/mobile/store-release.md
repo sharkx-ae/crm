@@ -24,7 +24,7 @@ Also for the iPad listing (required now that the app runs on iPad): the same scr
 | Encrypted in transit | Yes (https only in release builds) |
 | Stored on the phone | Two keystore entries (session, trusted device) and the language; no cache of leads or chats |
 | Data deletion | Accounts are created by invitation from SHARKX; there is no self-signup. Account removal and data deletion are requested from SHARKX and done on the web (disable or delete the user). Apple guideline 5.1.1(v) applies to apps that let people create accounts: confirm this reading with SHARKX before submission |
-| Permissions | Notifications (asked on the Notifications screen, never at launch). No camera, microphone, location, contacts or photos |
+| Permissions | Notifications (asked on the Notifications screen, never at launch). Photos: asked only when the user picks a picture to send in a chat. No camera, microphone, location or contacts |
 
 ## The reviewer's account
 Apple and Google test with a real login. The account must be a **client user on a client project made for the review** (never a staff user). The sign-in sends a code by email, so the reviewer needs a mailbox to read: create a mailbox SHARKX monitors, put its address and password in the review notes, and tick "Trust this device" on the first sign-in. Keep the account active during review and rotate its password after approval. **Decision for the owner:** a mailbox for reviewers, or a reviewer-only fixed-code exception in the api (not built, and not recommended).

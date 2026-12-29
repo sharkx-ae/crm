@@ -11,6 +11,8 @@ The submission, review and rollout are done by a person with the store accounts;
 
 ## Build and ship
 - Beta: `eas build --profile production --platform all`, then upload to TestFlight and the Play internal track. It talks to the **live** backend, so the phone routes must be live first (M21 S3) and testers use a test client project. SHARKX installs, signs in with a client user, marks a lead, reads a chat (the Maestro flows in `app/.maestro`).
+- Android APK to install directly (testing only): `eas build --profile apk --platform android`. Same live addresses as `production`.
+- After every backend release: `node scripts/live-smoke.mjs` (reads only, no login).
 - Store: the build that passed the beta, `eas submit`. Fill the privacy answers from `docs/mobile/store-release.md`. Answer the reviewer questions with the review account.
 - Rollout: iOS phased release (7 days); Play staged rollout 10 % → 50 % → 100 % with a day between steps. Watch the api's error log and `/m/v1` 4xx and 5xx rates before each step.
 
