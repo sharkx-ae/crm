@@ -91,11 +91,52 @@ describe('what leaves memory with a client project or a session (M23-46)', () =>
     expect(await kept()).toEqual({ lead: true, connections: true, favicon: true });
   });
 
+  it('the last client project was taken away: nothing of it stays, also without another one (R-M7)', async () => {
+    api.projects.mockResolvedValue({ options: [] });
+    notFound();
+    await settle();
+    expect(project.status).toBe('ready');
+    expect(chosen()).toBeUndefined();
+    expect((await kept()).lead).toBe(false);
+  });
+
   it('a sign-out empties all of it, and the files left on the phone', async () => {
     disk.files.add(`${disk.cache}DocumentPicker/a.csv`);
     session.status = 'signedOut';
     tree.render();
     expect(await kept()).toEqual({ lead: false, connections: false, favicon: false });
     expect(disk.files.size).toBe(0);
+  });
+});
+
+describe('the list is read again while the person works (R-M6)', () => {
+  it('what is on screen stays until the answer comes, so no form is taken away', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    api.projects.mockReturnValue(
+      new Promise((r) => {
+        answer = r;
+      }),
+    );
+    project.reload();
+    tree.all();
+    expect(chosen()).toBe(PROJECT);
+    answer({ options: [{ ...option(PROJECT), timezone: 'Asia/Dubai' }] });
+    await settle();
+    expect(project.status === 'ready' && project.project?.timezone).toBe('Asia/Dubai');
+  });
+
+  it('a new client project is waited for: the first one of the list is never shown in its place', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    api.projects.mockReturnValue(
+      new Promise((r) => {
+        answer = r;
+      }),
+    );
+    project.reload('new');
+    tree.all();
+    expect(project.status).toBe('loading');
+    answer({ options: [option(PROJECT), option('new')] });
+    await settle();
+    expect(chosen()).toBe('new');
   });
 });

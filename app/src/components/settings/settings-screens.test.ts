@@ -11,7 +11,7 @@ describe('after a new time zone or website the client project is read again (M17
     expect(website).toContain('project.reload();');
     expect(website).not.toContain("project.status === 'ready'");
     expect(read('lib/session/project-context.tsx')).toContain(
-      "if (!loaded) return { status: 'loading', reload };",
+      "if (!loaded) return { status: 'loading', reload, open };",
     );
   });
 });

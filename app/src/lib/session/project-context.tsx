@@ -17,29 +17,38 @@ import { useSession } from './session-context.tsx';
 // Which client project the tabs show (R6 wording: the tenant is a "client project"). Staff see every client project; a
 // client user sees the ones it belongs to (R17, M10 S8). Anyone with more than one chooses, and the choice lives in
 // memory only. A person with one project never sees a picker.
-type ProjectApi =
-  /** `reload` also while the list is loading: what was asked before a save may hold the old values, so it is asked anew. */
-  | { status: 'loading'; reload: (id?: string) => void }
-  | { status: 'error'; error: unknown; reload: () => void }
+type ProjectApi = {
+  /**
+   * Show a client project that may be new (a row in Connections or Client projects, a tapped notification): in the list it
+   * is chosen at once; if not, the list is asked for again first. True only when that project is now the chosen one, so
+   * nothing opens for it before that (M23-17).
+   */
+  open: (id: string, isCurrent?: () => boolean) => Promise<boolean>;
+  /**
+   * Ask for the options again; with an id, that client project (a new one) is the one shown then. Also while the list is
+   * loading: what was asked before a save may hold the old values, so it is asked anew. What is on screen stays until the
+   * answer comes, so a form the person is typing in is not taken away; only a project that is not in the list yet waits.
+   */
+  reload: (id?: string) => void;
+} & (
+  | { status: 'loading' }
+  | { status: 'error'; error: unknown }
   | {
       status: 'ready';
       options: ProjectOption[];
-      /** null only when staff have no client project at all. */
+      /** null when there is none: an agency without client projects, or a client user whose last one was taken away. */
       project: ProjectOption | null;
       canChoose: boolean;
       /** Show another client project. An id that is not one of the options is ignored. */
       select: (id: string) => void;
-      /**
-       * Show a client project that may be new (a row in Connections, a tapped notification): in the list it is chosen
-       * at once; if not, the list is asked for again first. True only when that project is now the chosen one, so
-       * nothing opens for it before that (M23-17).
-       */
-      open: (id: string, isCurrent?: () => boolean) => Promise<boolean>;
-      /** Ask for the options again; with an id, that client project (a new one) is the one shown then. */
-      reload: (id?: string) => void;
-    };
+    }
+);
 
-const ProjectContext = createContext<ProjectApi>({ status: 'loading', reload: () => undefined });
+const ProjectContext = createContext<ProjectApi>({
+  status: 'loading',
+  reload: () => undefined,
+  open: async () => false,
+});
 
 type Loaded = { options: ProjectOption[] } | { error: unknown } | null;
 
@@ -68,7 +77,6 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       return;
     }
     let live = true;
-    setLoaded(null);
     api.projects().then(
       (res) => live && setLoaded({ options: res.options }),
       (error) => live && setLoaded({ error }),
@@ -112,7 +120,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [signedIn, api, onNotFound]);
 
   const reload = useCallback((id?: string) => {
-    if (typeof id === 'string') setChosen(id); // as an onPress handler it gets an event
+    const wanted = typeof id === 'string' ? id : null; // as an onPress handler it gets an event
+    if (wanted) setChosen(wanted);
+    // Without a list, or for a project that is not in it yet, there is nothing right to show: loading.
+    const known = optionsRef.current;
+    if (!known || (wanted && !known.some((o) => o.id === wanted))) setLoaded(null);
     setNonce((n) => n + 1);
   }, []);
   // Moves on at every sign-in and sign-out, so an answer asked for by an earlier session is never used.
@@ -147,8 +159,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<ProjectApi>(() => {
-    if (!loaded) return { status: 'loading', reload };
-    if ('error' in loaded) return { status: 'error', error: loaded.error, reload };
+    if (!loaded) return { status: 'loading', reload, open };
+    if ('error' in loaded) return { status: 'error', error: loaded.error, reload, open };
     const project = resolveProject(loaded.options, chosen);
     return {
       status: 'ready',
@@ -166,12 +178,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const projectId = value.status === 'ready' ? (value.project?.id ?? null) : null;
   const shown = useRef<string | null>(null);
   useEffect(() => {
-    if (!projectId) return;
+    if (value.status !== 'ready') return; // loading, or not loaded: no change of project
+    // Also when none is left (the last one was taken away).
     if (shown.current && shown.current !== projectId) {
       clearForProjectChange(); // the one list: lib/data/store-registry.ts
     }
     shown.current = projectId;
-  }, [projectId]);
+  }, [value.status, projectId]);
   useEffect(() => {
     if (!signedIn) shown.current = null;
   }, [signedIn]);
