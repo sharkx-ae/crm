@@ -49,7 +49,8 @@ function ProfileScreen() {
   const router = useRouter();
   const toast = useToast();
   const { api } = useSession();
-  // A company is opened by one person's id. When that person is deleted, a colleague's id takes its place.
+  // A company is opened by one person's id. When that person is deleted, or their last lead, a colleague's id takes
+  // its place.
   const [id, setId] = useState(params.id);
   const profile = useResource(`${id}|${projectId}`, () => api.contact(id, projectId));
   // The header names the open client project. When that became another one meanwhile (a tapped notification), this person
@@ -72,10 +73,11 @@ function ProfileScreen() {
     useCallback(() => {
       if (seen.current === version || elsewhere) return;
       seen.current = version;
-      // Every lead shown here was deleted (M24 S8): the contact is in the list no more, so there is no profile to ask for.
-      if (data && peopleOf(data).every(noLeadLeft)) return router.dismissTo('/contacts');
-      const next = data && deleted ? profileAfterDelete(peopleOf(data), id, deleted) : id;
-      if (next === null) return router.dismissTo('/contacts'); // no one remains (the sheet was closed while deleting)
+      // Nobody to ask for who was deleted, or whose leads were all deleted here (M24 S8): the api has no profile for
+      // either. In a company a colleague takes their place; with no one left, the contact is in the list no more.
+      const people = data ? peopleOf(data).filter((p) => !noLeadLeft(p)) : null;
+      const next = people ? profileAfterDelete(people, id, deleted ?? '') : id;
+      if (next === null) return router.dismissTo('/contacts'); // also when the sheet was closed while deleting
       if (next !== id) setId(next);
       else void profile.refresh();
     }, [version, elsewhere, deleted, data, id, profile.refresh, router]),

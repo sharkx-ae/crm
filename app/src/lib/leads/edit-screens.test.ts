@@ -473,6 +473,43 @@ describe('the contact profile', () => {
     });
   });
 
+  // R3-1: a company profile is opened by one person's id, and the api answers 404 for a person without leads.
+  const company = (open: string, ids: readonly string[]) => {
+    const person = (id: string) => ({
+      id,
+      name: id,
+      phoneDisplay: null,
+      email: null,
+      leadCount: 1,
+    });
+    return {
+      ...profile([]),
+      contact: { ...profile([]).contact, id: open },
+      company: { domain: 'example.com', people: ids.map(person) },
+      leads: ids.map((id) => ({ ...lead(id === 'c1' ? LEAD : SECOND), contactId: id })),
+    } as unknown as ContactProfile;
+  };
+
+  it('a company: the only lead of the person it was opened by is deleted, a colleague takes over', async () => {
+    phone.params = { id: 'c1', projectId: PROJECT };
+    phone.api = {
+      contact: vi.fn(async (id: string) => {
+        if (!leadStore.isDeleted(LEAD)) return company(id, ['c1', 'c2']);
+        if (id === 'c1') throw notFound();
+        return company(id, ['c2']);
+      }),
+    };
+    const s = phone.show(Profile);
+    await settle();
+    leadStore.deleted(LEAD);
+    await settle();
+    await settle();
+    expect(phone.api.contact).toHaveBeenLastCalledWith('c2', PROJECT);
+    expect(phone.toast).not.toHaveBeenCalled();
+    expect(phone.router.dismissTo).not.toHaveBeenCalled();
+    expect(s.text()).toContain('c2');
+  });
+
   it('goes back to the list when its last lead was deleted', async () => {
     await show([LEAD]);
     leadStore.deleted(LEAD);
