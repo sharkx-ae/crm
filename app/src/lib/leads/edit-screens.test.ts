@@ -208,6 +208,27 @@ describe('Edit lead', () => {
     expect(saveButton(s)).toBeDefined();
   });
 
+  // R3-6: the new value may be stored, so typing the old one back must still be a change that can be saved.
+  it('a lost answer and no second reading: the old name typed back can still be saved', async () => {
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    phone.api.updateLead = vi.fn(async () => Promise.reject(lost()));
+    phone.api.lead = vi.fn(async () => Promise.reject(lost()));
+    s.press(t('leads.edit.save'));
+    await settle();
+    s.type('Layla', t('leads.edit.name'));
+    expect(saveButton(s)).toBeDefined();
+    expect(phone.guarded()).toBe(true);
+    phone.api.updateLead = vi.fn(async () => ({ lead: row, changed: true }));
+    s.press(t('leads.edit.save'));
+    await settle();
+    expect(phone.api.updateLead).toHaveBeenCalledWith(LEAD, {
+      projectId: PROJECT,
+      name: 'Layla',
+    });
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
+  });
+
   it.each(signedOut)('signed out during the save (%s): nothing is said or done', async (_n, e) => {
     const save = held<never>();
     const s = await edit();

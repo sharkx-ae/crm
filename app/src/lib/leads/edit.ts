@@ -45,15 +45,29 @@ export function changedFields(start: EditForm, form: EditForm): EditField[] {
 }
 
 /**
- * The body of the save: the changed fields only, an emptied one as null (which clears it). Null when a day or a time is
- * chosen without the other: that cannot be saved.
+ * What a save would send: what changed, and the `unsure` fields. Those went with a save whose answer was lost and could
+ * not be checked: the new value may be stored by now, so even the old one typed back is a change.
+ */
+export function fieldsToSave(
+  start: EditForm,
+  form: EditForm,
+  unsure: readonly EditField[] = [],
+): EditField[] {
+  const changed = changedFields(start, form);
+  return [...changed, ...unsure.filter((f) => !changed.includes(f))];
+}
+
+/**
+ * The body of the save: the fields of `fieldsToSave` only, an emptied one as null (which clears it). Null when a day or a
+ * time is chosen without the other: that cannot be saved.
  */
 export function updateOf(
   projectId: string,
   start: EditForm,
   form: EditForm,
+  unsure: readonly EditField[] = [],
 ): UpdateLeadRequest | null {
-  const changed = changedFields(start, form);
+  const changed = fieldsToSave(start, form, unsure);
   if (changed.includes('appointment') && half(form)) return null;
   const body: UpdateLeadRequest = { projectId };
   for (const field of changed) {

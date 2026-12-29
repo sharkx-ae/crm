@@ -22,10 +22,10 @@ import { dayIn } from '../lib/format/day-range.ts';
 import { t } from '../lib/i18n/index.ts';
 import {
   answerLost,
-  changedFields,
   type EditField,
   type EditForm,
   fieldErrors,
+  fieldsToSave,
   formOf,
   LIMITS,
   showsSent,
@@ -120,9 +120,10 @@ function Form({
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [unsure, setUnsure] = useState<readonly EditField[]>([]);
   const [once] = useState(onceAtATime);
   const saved = useRef(false); // nothing is sent again while the screen slides away
-  const dirty = changedFields(start, form).length > 0;
+  const dirty = fieldsToSave(start, form, unsure).length > 0;
   const leave = useLeaveGuard(dirty);
   const inputs = useRef<Partial<Record<TextFieldName, { focus: () => void } | null>>>({});
 
@@ -188,6 +189,8 @@ function Form({
     } catch (again) {
       if (isSessionOver(again)) return;
       if (again instanceof ApiError && again.code === 'NOT_FOUND') return gone(epoch);
+      const sent = Object.keys(body).filter((key) => key !== 'projectId');
+      setUnsure(sent as EditField[]);
     }
     // It may still be saved: the lists ask again when they are next shown.
     contactStore.bump();
@@ -198,7 +201,7 @@ function Form({
 
   const save = async () => {
     if (saved.current) return;
-    const body = updateOf(projectId, start, form);
+    const body = updateOf(projectId, start, form, unsure);
     if (!body) {
       setErrors({ appointment: t('leads.edit.errors.appointment_invalid') });
       return;
