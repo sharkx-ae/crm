@@ -86,3 +86,17 @@ it('someone added while scrolling: nobody twice', async () => {
   for (let i = 0; i < 5; i++) await next(s);
   expect(ids(s)).toBe('abcdefghij');
 });
+
+it('someone deleted is still among the rows: the last person is asked for all the same', async () => {
+  people = [...'abcdefgh'];
+  const s = open();
+  await settle();
+  people = people.filter((p) => p !== 'b');
+  await next(s);
+  expect(ids(s)).toBe('abcdefg'); // 7 rows and a total of 7, but b is one of them
+  for (let i = 0; i < 4; i++) await next(s);
+  expect(ids(s)).toBe('abcdefgh');
+  const asked = load.mock.calls.length;
+  await next(s);
+  expect(load).toHaveBeenCalledTimes(asked); // and then it stops
+});
