@@ -75,9 +75,27 @@ describe('Client projects: a tap opens the tapped one, or nothing', () => {
     expect(phone.toast).toHaveBeenCalledWith(t('clients.openFailed'), 'error');
   });
 
-  it('only the latest tap counts, and none after the screen was left', async () => {
+  it('two taps: the earlier one may not choose its client project any more, and Overview opens once', async () => {
+    const wanted: (() => boolean)[] = [];
+    const answers = [later<boolean>(), later<boolean>()];
+    phone.project.open = vi.fn((_id: string, isCurrent: () => boolean) => {
+      wanted.push(isCurrent);
+      return answers[wanted.length - 1]?.promise;
+    });
+    const s = await open();
+    s.press(/^Open Atlas/);
+    s.press(/^Open Palm/);
+    expect(wanted.map((w) => w())).toEqual([false, true]);
+    answers[1]?.ok(true);
+    answers[0]?.ok(false);
+    await settle();
+    expect(phone.router.dismissTo).toHaveBeenCalledTimes(1);
+    expect(phone.toast).not.toHaveBeenCalled();
+  });
+
+  it('nothing opens after the screen was left', async () => {
     const first = later<boolean>();
-    phone.project.open = vi.fn((id: string) => (id === NEWER ? first.promise : first.promise));
+    phone.project.open = vi.fn(() => first.promise);
     const s = await open();
     s.press(/^Open Atlas/);
     s.unmount();
@@ -159,6 +177,7 @@ describe('the project picker', () => {
 });
 
 describe('a new client project', () => {
+  const none = async () => ({ rows: [] });
   const fill = (name = 'Atlas Tours') => {
     const s = phone.show(NewClient);
     s.type(name, t('clients.form.name'));
@@ -167,7 +186,7 @@ describe('a new client project', () => {
   };
 
   it('two fast taps create it once', async () => {
-    phone.api = { createProject: vi.fn(async () => ({ projectId: NEWER })) };
+    phone.api = { createProject: vi.fn(async () => ({ projectId: NEWER })), clients: none };
     fill().pressTwice(t('clients.form.submit'));
     await settle();
     expect(phone.api.createProject).toHaveBeenCalledTimes(1);
@@ -176,7 +195,7 @@ describe('a new client project', () => {
   it('while the project list has not loaded: Overview still opens for the new one', async () => {
     const reload = vi.fn();
     phone.project = { status: 'loading', reload, open: vi.fn() };
-    phone.api = { createProject: vi.fn(async () => ({ projectId: NEWER })) };
+    phone.api = { createProject: vi.fn(async () => ({ projectId: NEWER })), clients: none };
     fill().press(t('clients.form.submit'));
     await settle();
     expect(reload).toHaveBeenCalledWith(NEWER);

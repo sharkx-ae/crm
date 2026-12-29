@@ -21,20 +21,30 @@ export type CreateResult =
 
 const answered = (e: unknown) => e instanceof ApiError && e.kind === 'api';
 
-/** What the last try whose answer was lost asked for. One per form. */
-export type Lost = { body: string | null };
-export const NONE_LOST = (): Lost => ({ body: null });
+/**
+ * What one form remembers between its tries: what the last try whose answer was lost asked for, and the name that was
+ * looked up before its first try with the client projects that had it already.
+ */
+export type Tries = { lost: string | null; name: string | null; known: readonly string[] };
+export const NO_TRIES = (): Tries => ({ lost: null, name: null, known: [] });
 
-/** `known`: the client projects that were there before the first try. */
+const nameKey = (name: string) => name.trim().toLowerCase();
+/** Before the first try with a name. The app's own list is from sign-in: a colleague may have made one with it since. */
+async function whoHasIt(api: Pick<Api, 'clients'>, name: string): Promise<string[]> {
+  const { rows } = await api.clients(name.trim().slice(0, 100));
+  return rows.filter((r) => nameKey(r.name) === nameKey(name)).map((r) => r.id);
+}
+
+/** `known`: the client projects that had this name before the first try. */
 export async function findCreated(
   api: Pick<Api, 'clients'>,
   name: string,
   known: readonly string[] = [],
 ): Promise<CreateResult> {
-  const wanted = name.trim().toLowerCase();
+  const wanted = nameKey(name);
   try {
     const { rows } = await api.clients(name.trim().slice(0, 100));
-    const row = rows.find((r) => r.name.trim().toLowerCase() === wanted);
+    const row = rows.find((r) => nameKey(r.name) === wanted);
     if (!row) return { kind: 'notCreated' };
     return known.includes(row.id)
       ? { kind: 'nameTaken' }
@@ -54,10 +64,20 @@ export async function findCreated(
 export async function createClient(
   api: Api,
   body: CreateProjectRequest,
-  known: readonly string[] = [],
-  lost: Lost = NONE_LOST(),
+  tries: Tries = NO_TRIES(),
 ): Promise<CreateResult> {
   const asked = JSON.stringify(body);
+  const key = nameKey(body.name);
+  if (tries.name !== key) {
+    try {
+      tries.known = await whoHasIt(api, body.name);
+      tries.name = key;
+    } catch (e) {
+      if (isSessionOver(e) || answered(e)) throw e;
+      return { kind: 'notCreated' }; // no connection: nothing was sent
+    }
+  }
+  const { known } = tries;
   try {
     const res = await api.createProject(body);
     const status = res.firstUserStatus;
@@ -69,12 +89,12 @@ export async function createClient(
   } catch (e) {
     if (isSessionOver(e)) throw e;
     if (answered(e)) {
-      if (lost.body !== asked || conflictField(e) !== 'name') throw e;
+      if (tries.lost !== asked || conflictField(e) !== 'name') throw e;
       const found = await findCreated(api, body.name, known);
       if (found.kind === 'created' || found.kind === 'unknown') return found;
       throw e;
     }
-    lost.body = asked;
+    tries.lost = asked;
     return findCreated(api, body.name, known);
   }
 }

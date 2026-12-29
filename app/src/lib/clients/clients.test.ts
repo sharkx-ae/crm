@@ -22,8 +22,8 @@ const rows = [
 ];
 
 describe('creating a client project', () => {
-  it('an answer is used as it is, and the list is not read', async () => {
-    const clients = vi.fn();
+  it('an answer is used as it is, and the list is not read after it', async () => {
+    const clients = vi.fn(async () => ({ rows: [] }));
     const api = {
       createProject: async () => ({ projectId: 'n', firstUserStatus: 'invited' as const }),
       clients,
@@ -33,13 +33,14 @@ describe('creating a client project', () => {
       id: 'n',
       firstUser: 'invited',
     });
-    expect(clients).not.toHaveBeenCalled();
+    expect(clients).toHaveBeenCalledTimes(1);
   });
   it('a lost answer looks for the exact name instead of creating it again', async () => {
     const createProject = vi.fn(async () => {
       throw lost();
     });
-    expect(await createClient({ createProject, clients: async () => ({ rows }) }, body)).toEqual({
+    const clients = vi.fn(async () => ({ rows })).mockResolvedValueOnce({ rows: [] });
+    expect(await createClient({ createProject, clients }, body)).toEqual({
       kind: 'created',
       id: 'p',
       firstUser: null,
@@ -47,6 +48,21 @@ describe('creating a client project', () => {
     const none = { createProject, clients: async () => ({ rows: rows.slice(0, 1) }) };
     expect(await createClient(none, body)).toEqual({ kind: 'notCreated' });
     expect(createProject).toHaveBeenCalledTimes(2); // once per call: never repeated by itself
+  });
+  it('one that a colleague made with the same name is never taken for the new one', async () => {
+    const createProject = vi.fn(async () => {
+      throw lost();
+    });
+    const clients = async () => ({ rows });
+    expect(await createClient({ createProject, clients }, body)).toEqual({ kind: 'nameTaken' });
+  });
+  it('without a connection nothing is sent, and it says so', async () => {
+    const createProject = vi.fn();
+    const clients = async () => {
+      throw lost();
+    };
+    expect(await createClient({ createProject, clients }, body)).toEqual({ kind: 'notCreated' });
+    expect(createProject).not.toHaveBeenCalled();
   });
   it('when the list cannot be read either, nothing is claimed', async () => {
     const clients = async () => {
@@ -60,7 +76,7 @@ describe('creating a client project', () => {
       createProject: async () => {
         throw refused;
       },
-      clients: vi.fn(),
+      clients: vi.fn(async () => ({ rows: [] })),
     };
     await expect(createClient(api, body)).rejects.toBe(refused);
     expect(conflictField(refused)).toBe('email');
@@ -84,13 +100,13 @@ describe('the session changed while a client project was being created (M23-50)'
         });
       }) as unknown as typeof fetch,
     });
-    const clients = vi.fn(async () => ({ rows }));
+    const clients = vi.fn(async () => ({ rows: [] }));
     const createProject = () =>
       client.request(z.object({ projectId: z.string() }), '/projects', {
         body,
       });
     await expect(createClient({ createProject, clients }, body)).rejects.toMatchObject(stale);
-    expect(clients).not.toHaveBeenCalled();
+    expect(clients).toHaveBeenCalledTimes(1); // the one before the try
   });
 
   it('a look that is dropped claims nothing, not even "we do not know"', async () => {
@@ -98,10 +114,9 @@ describe('the session changed while a client project was being created (M23-50)'
       throw new ApiError('INTERNAL', 0, { kind: 'stale' });
     };
     await expect(findCreated({ clients }, body.name)).rejects.toMatchObject(stale);
-    const createProject = async () => {
-      throw lost();
-    };
+    const createProject = vi.fn();
     await expect(createClient({ createProject, clients }, body)).rejects.toMatchObject(stale);
+    expect(createProject).not.toHaveBeenCalled(); // it would be made in the next person's name
   });
 
   it('nor does a look whose answer is the 401 that ends the session', async () => {
