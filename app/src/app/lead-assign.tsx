@@ -34,7 +34,7 @@ function AssignSheet() {
   if (!data) {
     return (
       <SheetContent title={t('leads.assign.title')}>
-        {failed ? <ErrorState error={loadError} onRetry={reload} /> : <LoadingState rows={3} />}
+        {failed ? <ErrorState error={loadError} onRetry={reload} /> : <LoadingState rows={2} />}
       </SheetContent>
     );
   }

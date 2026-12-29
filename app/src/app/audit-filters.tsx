@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SelectField } from '../components/audit/select-field.tsx';
 import { SheetContent } from '../components/layout/sheet.tsx';
-import { LoadingState } from '../components/states/loading-state.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
@@ -87,9 +86,9 @@ function FiltersSheet() {
         label={t('audit.user')}
         value={draft.userId ?? ''}
         options={users}
+        busy={people.status === 'loading'}
         onChange={(userId) => set({ userId })}
       />
-      {people.status === 'loading' ? <LoadingState rows={1} /> : null}
       {people.status === 'error' ? (
         <>
           <Notice icon="alert" text={t('audit.peopleFailed')} />

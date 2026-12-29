@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { NotFoundScreen } from '../components/layout/not-found.tsx';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
@@ -50,7 +51,7 @@ function DisconnectSheet() {
   const [once] = useState(onceAtATime); // a second tap before the screen is drawn again
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!platform) return null;
+  if (!platform) return <NotFoundScreen />;
 
   const name = t(`integrations.platform.${platform}`);
   const group = (BY_PLATFORM.includes(platform) ? platform : null) as ByPlatform | null;

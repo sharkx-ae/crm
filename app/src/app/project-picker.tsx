@@ -12,6 +12,9 @@ import { once } from '../lib/nav/once.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { RequireSession } from '../lib/session/require-session.tsx';
 
+/** From this many client projects the list is long: the sheet opens at its full height and stays there. */
+const LONG_FROM = 6;
+
 // Whoever has more than one client project chooses which one the tabs show (R6 wording; R17 lets a client user have
 // several). A person with one project never gets here: the chip is not shown.
 function PickerSheet() {
@@ -30,12 +33,12 @@ function PickerSheet() {
         {project.status === 'error' ? (
           <ErrorState error={project.error} onRetry={project.reload} />
         ) : (
-          <LoadingState rows={3} />
+          <LoadingState rows={2} />
         )}
       </SheetContent>
     );
   return (
-    <SheetContent title={t('leads.picker.title')}>
+    <SheetContent title={t('leads.picker.title')} tall={options.length >= LONG_FROM}>
       {options.length === 0 ? (
         <EmptyState
           icon="leads"

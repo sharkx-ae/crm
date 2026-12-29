@@ -52,7 +52,7 @@ function Delete({ projectId, id }: { projectId: string; id: string }) {
     return (
       <SheetContent title={t('stages.confirmDelete')} footer={cancel}>
         {fresh.status === 'loading' ? (
-          <LoadingState rows={3} />
+          <LoadingState rows={1} />
         ) : (
           <ErrorState error={fresh.error} onRetry={fresh.reload} />
         )}

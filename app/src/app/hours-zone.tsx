@@ -32,7 +32,7 @@ function ZoneList({ target }: { target: HoursPick }) {
   const [query, setQuery] = useState('');
   const found = useMemo(() => findZones(query, target.value), [query, target.value]);
   return (
-    <SheetContent title={t('projectSettings.hours.timezone')}>
+    <SheetContent title={t('projectSettings.hours.timezone')} tall>
       <SearchField
         placeholder={t('projectSettings.hours.search')}
         value={query}

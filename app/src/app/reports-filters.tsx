@@ -56,6 +56,7 @@ function FiltersSheet() {
   return (
     <SheetContent
       title={t('reports.filters.title')}
+      tall={campaigns.length >= SEARCH_FROM}
       footer={<Button variant="primary" label={t('reports.filters.done')} onPress={apply} />}
     >
       <Group label={t('reports.filters.source')}>

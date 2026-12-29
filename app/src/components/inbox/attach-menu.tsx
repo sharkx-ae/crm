@@ -51,7 +51,7 @@ export function AttachMenu({
         />
         <View
           accessibilityViewIsModal
-          style={[styles.panel, { paddingBottom: insets.bottom + space[5] }]}
+          style={[styles.panel, { paddingBottom: insets.bottom + space[4] }]}
         >
           <View style={[styles.column, contentColumn]}>
             <View style={styles.grabber} />

@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { NotFoundScreen } from '../components/layout/not-found.tsx';
 import { SheetContent } from '../components/layout/sheet.tsx';
-import { LoadingState } from '../components/states/loading-state.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
@@ -100,10 +99,10 @@ function DeleteSheet() {
       }
     >
       {counts.status === 'loading' ? (
-        <>
-          <LoadingState rows={1} />
-          <Text tone="muted">{t('integrations.whatsapp.delete.counting')}</Text>
-        </>
+        // One line, lower than the sentences that replace it: the sheet only grows.
+        <Text tone="muted" accessibilityLiveRegion="polite">
+          {t('integrations.whatsapp.delete.counting')}
+        </Text>
       ) : null}
       {counts.status === 'error' ? (
         <Notice icon="alert" text={t('integrations.whatsapp.delete.countsError')} />

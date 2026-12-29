@@ -29,6 +29,19 @@ The automatic tests cover the stored theme, the contrast of both themes, the siz
 - [ ] Right-to-left: cards, hairlines (they start where the words start), the trend charts and the switches.
 - [ ] The three-dot menu of a client project, a user and a pipeline stage is easy to see and to tap.
 
+## M24 S5 · Sheets as tall as their content
+
+The sizing rule is covered by automatic tests and was checked against the source of the screens library (react-native-screens 4.31). How the system really draws, moves and resizes a sheet was not seen on any phone. Try each on an Android phone, on an iPhone (or write "iPhone not tested") and on the smallest phone, at normal and 200% text.
+
+- [ ] Each sheet is as tall as its content, never more than about 90%, with no gap above the buttons and none under the last one: forgot password; contact, lead, pipeline, report, audit and connections filters; report sort and dates; move to stage; mark lead; assign; note; export; connect WhatsApp on a computer; field target; disconnect; delete number; new form key; opening time; time zone; project picker; inbox numbers; ticket status; sign out; delete contact; client project, user and stage menus; invite or delete confirmations; add or rename and delete stage.
+- [ ] A sheet longer than the screen (connections filters, report filters with many campaigns): only the middle scrolls, title and buttons stay, and dragging down inside the list scrolls it and does not close the sheet (Android).
+- [ ] Time zone, a long project picker and report filters with a campaign search open at about 90% and do not change size while searching.
+- [ ] Keyboard, on the smallest phone: Note, add stage and report dates (short: the whole sheet moves up, with no large gap between the button and the keyboard); report, pipeline and audit filters and time zone (tall: the field being typed in and the button stay visible).
+- [ ] Mark lead and Note: a sheet that loads first grows into its content without a jump under the finger.
+- [ ] iPhone: the space under the last button is the home indicator plus a little, not twice as much.
+- [ ] A sheet opened by a link without permission (for example the note sheet as a client user) shows the not-found text, not an empty dimmed screen.
+- [ ] A tablet, and a foldable opened with a sheet up: the sheet is a centred dialog and keeps what was typed.
+
 ## M13 · Menu
 
 - [ ] A client user, a manager and the super admin each see exactly their rows.
