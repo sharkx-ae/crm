@@ -2,8 +2,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { ContactProfile } from '../../contracts/contacts.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
 import { appointmentLabel } from '../../lib/leads/appointment.ts';
-import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { SourceTag, sourceName } from '../leads/source-tag.tsx';
 import { StatusLabel } from '../leads/status-label.tsx';
@@ -15,13 +16,17 @@ export function ProfileLead({
   lead,
   timeZone,
   onPress,
+  line = false,
 }: {
   lead: ContactProfile['leads'][number];
   timeZone: string;
   onPress: () => void;
+  /** Something stands above it in the same card: a hairline sets it apart. */
+  line?: boolean;
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const large = useLargeText();
   const when = timeAgo(lead.createdAt);
   const extras = [
     ['services', lead.services],
@@ -43,10 +48,10 @@ export function ProfileLead({
         t(`leads.status.${lead.status}`),
       ].join('. ')}
       onPress={onPress}
-      style={({ pressed }) => [styles.box, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.box, line && styles.line, pressed && styles.pressed]}
     >
       <View style={styles.body}>
-        <View style={styles.facts}>
+        <View style={[styles.facts, large && styles.whole]}>
           <View style={styles.wrap}>
             <SourceTag source={lead.source} answers={lead.answers} />
             <Text tone="muted">{when}</Text>
@@ -64,21 +69,28 @@ export function ProfileLead({
   );
 }
 
+// A row of its card, never a box inside it (M24 S2): one hairline where the text starts, no second frame.
 const useStyles = themed((colors) =>
   StyleSheet.create({
     box: {
       minHeight: MIN_TARGET,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[2],
-      padding: space[3],
-      borderRadius: radius.control,
-      backgroundColor: colors.hover,
+      gap: layout.icon,
     },
-    pressed: { backgroundColor: colors.raised },
+    line: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: layout.group },
+    pressed: { backgroundColor: colors.hover },
     // The pill sits at the end; with large text it moves under the facts instead of squeezing them.
-    body: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
-    facts: { flexGrow: 1, flexShrink: 1, flexBasis: 150, gap: space[1] },
-    wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
+    body: {
+      flex: 1,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'flex-start',
+      gap: layout.icon,
+    },
+    facts: { flexGrow: 1, flexShrink: 1, flexBasis: 150, gap: layout.line },
+    // With large text the facts take the whole line and the pill goes under them.
+    whole: { flexBasis: '100%' },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: layout.icon },
   }),
 );

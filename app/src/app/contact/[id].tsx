@@ -11,6 +11,7 @@ import { LoadingState } from '../../components/states/loading-state.tsx';
 import { OfflineBanner } from '../../components/states/offline-banner.tsx';
 import { Card } from '../../components/ui/card.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
+import { Section } from '../../components/ui/section.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import type { ContactProfile } from '../../contracts/contacts.ts';
@@ -35,7 +36,7 @@ import { appointmentLabel } from '../../lib/leads/appointment.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 
 // The contact profile (M15 S3): a person, or for a company everyone in it, with their leads, chats, internal notes and
@@ -130,7 +131,7 @@ function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectI
         <Section title={t('contacts.profile.people', { n: people.length })}>
           {people.map((person) => (
             <PersonCard key={person.id} person={person} people={people} projectId={projectId}>
-              <Leads person={person} projectId={projectId} timeZone={timeZone} />
+              <Leads person={person} projectId={projectId} timeZone={timeZone} under />
             </PersonCard>
           ))}
         </Section>
@@ -140,7 +141,7 @@ function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectI
           <PersonCard person={only} people={people} projectId={projectId} />
           <Section title={t('contacts.profile.leads', { n: only.leads.length })}>
             {only.leads.length > 0 ? (
-              <Card style={styles.card}>
+              <Card>
                 <Leads person={only} projectId={projectId} timeZone={timeZone} />
               </Card>
             ) : null}
@@ -149,7 +150,7 @@ function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectI
       ) : null}
 
       <Section title={t('contacts.profile.chats')}>
-        <Card style={styles.card}>
+        <Card>
           {profile.chats.length === 0 ? (
             <Text tone="muted">{t('contacts.profile.noChats')}</Text>
           ) : null}
@@ -170,7 +171,7 @@ function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectI
       </Section>
 
       <Section title={t('contacts.profile.notes')}>
-        <Card style={styles.entries}>
+        <Card>
           {profile.notes.length === 0 ? (
             <Text tone="muted">{t('contacts.profile.noNotes')}</Text>
           ) : null}
@@ -188,7 +189,7 @@ function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectI
       </Section>
 
       <Section title={t('contacts.profile.statusChanges')}>
-        <Card style={styles.entries}>
+        <Card>
           {profile.statusChanges.length === 0 ? (
             <Text tone="muted">{t('contacts.profile.noMarks')}</Text>
           ) : null}
@@ -213,20 +214,8 @@ function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectI
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.section}>
-      <Text variant="label" tone="muted" accessibilityRole="header">
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
 const Entry = ({ text, meta }: { text: string; meta: (string | null)[] }) => (
-  <View>
+  <View style={{ gap: layout.line }}>
     <Text>{text}</Text>
     <Text tone="muted">{meta.filter(Boolean).join(' · ')}</Text>
   </View>
@@ -248,7 +237,7 @@ function PersonCard({
   const router = useRouter();
   const name = contactName(person);
   return (
-    <Card style={styles.card}>
+    <Card>
       <PersonBlock
         seed={person.id}
         title={name}
@@ -284,17 +273,22 @@ function Leads({
   person,
   projectId,
   timeZone,
+  under = false,
 }: {
   person: ProfilePerson;
   projectId: string;
   timeZone: string;
+  /** They stand under the person in the same card, so the first one has a line above it too. */
+  under?: boolean;
 }) {
   const router = useRouter();
+  const styles = useStyles();
   return (
-    <>
-      {person.leads.map((lead) => (
+    <View style={styles.rows}>
+      {person.leads.map((lead, i) => (
         <ProfileLead
           key={lead.id}
+          line={under || i > 0}
           lead={lead}
           timeZone={timeZone}
           onPress={() =>
@@ -309,7 +303,7 @@ function Leads({
           })}
         </Text>
       ) : null}
-    </>
+    </View>
   );
 }
 
@@ -323,10 +317,8 @@ export default function Contact() {
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    section: { gap: space[2] },
-    card: { gap: space[2] },
-    entries: { gap: space[3] },
-    chat: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+    rows: { gap: layout.group },
+    chat: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
     flex: { flex: 1 },
     delete: {
       width: MIN_TARGET,

@@ -19,7 +19,7 @@ import { useOffline } from '../../lib/net/use-offline.ts';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useMe, useSession } from '../../lib/session/session-context.tsx';
 import { canChangeStatus } from '../../lib/support/status.ts';
-import { space } from '../../theme/theme.ts';
+import { layout } from '../../theme/theme.ts';
 
 // One ticket (M11 S2, S3). A client user reads it; staff also see the client project and who changed the status, and have
 // Change status as the one primary button. A ticket that is not theirs (404) is "not available", whoever asks.
@@ -89,12 +89,10 @@ function TicketScreen() {
             </Text>
             <TicketStatusPill status={detail.ticket.status} />
           </View>
-          <Card style={styles.card}>
+          <Card>
             {detail.view === 'staff' ? (
               <View style={styles.row}>
-                <Text variant="label" tone="muted">
-                  {t('support.detail.project')}
-                </Text>
+                <Text variant="label">{t('support.detail.project')}</Text>
                 <Text>{detail.ticket.projectName}</Text>
               </View>
             ) : null}
@@ -116,10 +114,8 @@ function TicketScreen() {
               </Text>
             ) : null}
           </Card>
-          <Card style={styles.card}>
-            <Text variant="label" tone="muted">
-              {t('support.detail.message')}
-            </Text>
+          <Card>
+            <Text variant="label">{t('support.detail.message')}</Text>
             <Text selectable>{detail.message}</Text>
           </Card>
         </>
@@ -137,8 +133,7 @@ export default function Ticket() {
 }
 
 const styles = StyleSheet.create({
-  title: { gap: space[2] },
-  card: { gap: space[2] },
-  row: { gap: space[1] },
+  title: { gap: layout.icon },
+  row: { gap: layout.line },
   center: { textAlign: 'center' },
 });

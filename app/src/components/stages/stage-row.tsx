@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Stage } from '../../contracts/pipeline.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { leadCountText } from '../../lib/stages/stages.ts';
-import { radius, space } from '../../theme/theme.ts';
+import { layout, radius, space } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 import { IconButton } from '../ui/icon-button.tsx';
 import { Text } from '../ui/text.tsx';
@@ -37,6 +37,7 @@ export function StageRow({
       </View>
       <IconButton
         icon="dots"
+        framed
         label={t('stages.menu', { name: stage.name })}
         disabled={disabled}
         onPress={() => onMenu(stage.id)}
@@ -51,8 +52,8 @@ const useStyles = themed((colors) =>
       minHeight: 64,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[2],
-      paddingStart: space[4],
+      gap: layout.icon,
+      paddingStart: layout.card,
       paddingEnd: space[2],
       paddingVertical: space[2],
       backgroundColor: colors.panel,
@@ -60,8 +61,8 @@ const useStyles = themed((colors) =>
       borderWidth: 1,
       borderColor: colors.line,
     },
-    what: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3] },
+    what: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: layout.group },
     number: { minWidth: 20, fontVariant: ['tabular-nums'] },
-    text: { flex: 1 },
+    text: { flex: 1, gap: layout.line },
   }),
 );

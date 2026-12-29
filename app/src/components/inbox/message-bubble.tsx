@@ -139,6 +139,6 @@ const useStyles = themed((colors) =>
       flexShrink: 1,
       maxWidth: '100%',
     },
-    timeText: { letterSpacing: 0, flexShrink: 1 },
+    timeText: { flexShrink: 1 },
   }),
 );

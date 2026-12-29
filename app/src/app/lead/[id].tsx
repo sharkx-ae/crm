@@ -12,6 +12,7 @@ import { LoadingState } from '../../components/states/loading-state.tsx';
 import { Notice } from '../../components/states/notice.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Card } from '../../components/ui/card.tsx';
+import { Fact } from '../../components/ui/fact.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import type { LeadNote } from '../../contracts/leads.ts';
@@ -28,7 +29,7 @@ import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
 
 // The lead as a pushed screen (swipe back on iOS, system Back on Android). A client user gets the client allowlist
@@ -135,7 +136,7 @@ function LeadBody({
 
       {fromPipeline ? <LeadStageCard id={id} projectId={projectId} /> : null}
 
-      <Card style={styles.card}>
+      <Card>
         <Text variant="label" tone="muted">
           {t('leads.detail.contact')}
         </Text>
@@ -147,17 +148,15 @@ function LeadBody({
           email={lead.email}
         />
         {data.view === 'staff' ? (
-          <View style={styles.answer}>
-            <Text variant="label" tone="muted">
-              {t('leads.detail.whatsapp')}
-            </Text>
-            <Text>{t(`leads.whatsappState.${data.whatsappState}`)}</Text>
-          </View>
+          <Fact
+            label={t('leads.detail.whatsapp')}
+            value={t(`leads.whatsappState.${data.whatsappState}`)}
+          />
         ) : null}
       </Card>
 
       {answers.length > 0 || lead.campaign || extras.length > 0 ? (
-        <Card style={styles.card}>
+        <Card>
           {answers.length > 0 ? (
             <Text variant="label" tone="muted">
               {t('leads.detail.answers')}
@@ -165,9 +164,7 @@ function LeadBody({
           ) : null}
           {answers.map(([k, v]) => (
             <View key={k} style={styles.answer}>
-              <Text variant="label" tone="muted" numberOfLines={1}>
-                {k}
-              </Text>
+              <Text variant="label">{k}</Text>
               <Text>{v}</Text>
             </View>
           ))}
@@ -191,7 +188,7 @@ function LeadBody({
       ) : null}
 
       {mqlDefinition || sqlDefinition ? (
-        <Card style={styles.card}>
+        <Card>
           <Text variant="label" tone="muted">
             {t('leads.detail.meaning')}
           </Text>
@@ -227,7 +224,7 @@ function LeadTasks({ tasks, projectId }: { tasks: Task[]; projectId: string }) {
       ? project.options.find((o) => o.id === projectId)?.timezone
       : null) ?? 'UTC';
   return (
-    <Card style={styles.card}>
+    <Card>
       <Text variant="label" tone="muted">
         {t('leads.detail.tasks')}
       </Text>
@@ -248,10 +245,10 @@ function LeadTasks({ tasks, projectId }: { tasks: Task[]; projectId: string }) {
             taskStore.load([task], timeZone);
             router.push({ pathname: '/task/[id]', params: { id: task.id, projectId } });
           }}
-          style={styles.answer}
+          style={styles.task}
         >
           <Text>{task.title}</Text>
-          <Text variant="label" tone="muted" numberOfLines={1}>
+          <Text variant="label">
             {[
               task.doneAt ? t('leads.detail.taskDone') : null,
               task.dueAt ? dueLabel(task.dueAt, timeZone) : null,
@@ -280,17 +277,16 @@ function OwnerCard({
   const router = useRouter();
   const owner = ownerName ?? t('leads.unassigned');
   return (
-    <Card style={styles.card}>
-      <Text variant="label" tone="muted">
-        {t('leads.detail.owner')}
-      </Text>
+    <Card>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${t('leads.detail.owner')}: ${owner}`}
         onPress={() => router.push({ pathname: '/lead-assign', params: { id, projectId } })}
         style={styles.ownerRow}
       >
-        <Text style={styles.flex}>{owner}</Text>
+        <View style={styles.flex}>
+          <Fact label={t('leads.detail.owner')} value={owner} />
+        </View>
         <Icon name="forward" size={20} color={colors.inkMuted} />
       </Pressable>
     </Card>
@@ -312,7 +308,7 @@ function StaffPart({
   const notes = useResource(`${id}|${projectId}|${noteVersion}`, () => api.notes(id, projectId));
   return (
     <>
-      <Card style={styles.card}>
+      <Card>
         <Text variant="label" tone="muted">
           {t('leads.detail.notes')}
         </Text>
@@ -329,7 +325,7 @@ function StaffPart({
           ? notes.data.notes.map((n: LeadNote) => (
               <View key={n.id} style={styles.answer}>
                 <Text>{n.text}</Text>
-                <Text variant="label" tone="muted" numberOfLines={1}>
+                <Text variant="label">
                   {[n.authorName, timeAgo(n.createdAt)].filter(Boolean).join(' · ')}
                 </Text>
               </View>
@@ -342,14 +338,14 @@ function StaffPart({
       </Card>
 
       {data.timeline.length > 0 ? (
-        <Card style={styles.card}>
+        <Card>
           <Text variant="label" tone="muted">
             {t('leads.detail.activity')}
           </Text>
           {data.timeline.slice(0, 8).map((e) => (
             <View key={e.id} style={styles.answer}>
               <Text>{timelineLine(e)}</Text>
-              <Text variant="label" tone="muted" numberOfLines={1}>
+              <Text variant="label">
                 {[e.actorName, timeAgo(e.at)].filter(Boolean).join(' · ')}
               </Text>
             </View>
@@ -369,11 +365,11 @@ export default function LeadDetail() {
 }
 
 const styles = StyleSheet.create({
-  titleBox: { gap: space[2] },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
-  card: { gap: space[2] },
-  answer: { gap: space[1] },
-  ownerRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: MIN_TARGET },
+  titleBox: { gap: layout.line },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: layout.icon, flexWrap: 'wrap' },
+  answer: { gap: layout.line },
+  task: { gap: layout.line, minHeight: MIN_TARGET, justifyContent: 'center' },
+  ownerRow: { flexDirection: 'row', alignItems: 'center', gap: layout.icon, minHeight: MIN_TARGET },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
 });

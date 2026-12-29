@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import type { UserSummary } from '../../contracts/auth.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
+import { layout, MIN_TARGET } from '../../theme/theme.ts';
 import { Card } from '../ui/card.tsx';
 import { IconButton } from '../ui/icon-button.tsx';
 import { Initials } from '../ui/initials.tsx';
@@ -19,24 +20,24 @@ export function UserCard({
   onActions: (user: UserSummary) => void;
 }) {
   const { status, detail } = statusWords(user, now);
+  const large = useLargeText();
   return (
-    <Card style={styles.card}>
+    <Card>
       <View style={styles.head}>
         <View
           accessible
           accessibilityLabel={[user.name, user.email, status, detail].filter(Boolean).join('. ')}
-          style={styles.who}
+          style={[styles.who, large && styles.whoStacked]}
         >
           <Initials name={user.name} seed={user.id} size={44} />
-          <View style={styles.flex}>
-            <Text variant="bodyStrong" numberOfLines={2}>
-              {user.name}
-            </Text>
+          <View style={large ? styles.lines : styles.flex}>
+            <Text variant="bodyStrong">{user.name}</Text>
             <Text tone="muted">{user.email}</Text>
           </View>
         </View>
         <IconButton
           icon="dots"
+          framed
           label={t('users.actionsFor', { name: user.name })}
           onPress={() => onActions(user)}
         />
@@ -50,8 +51,10 @@ export function UserCard({
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space[3] },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: space[2] },
-  who: { flex: 1, flexDirection: 'row', gap: space[3], minHeight: MIN_TARGET },
-  flex: { flex: 1 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: layout.icon },
+  who: { flex: 1, flexDirection: 'row', gap: layout.picture, minHeight: MIN_TARGET },
+  flex: { flex: 1, gap: layout.line },
+  // With large text the name and the address go under the circle, so a long word is not broken.
+  whoStacked: { flexDirection: 'column' },
+  lines: { gap: layout.line },
 });

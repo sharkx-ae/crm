@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../../lib/i18n/index.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
 import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { SourceMark } from '../leads/source-mark.tsx';
@@ -14,6 +15,7 @@ export function NumberButton({ name }: { name: string }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const router = useRouter();
+  const large = useLargeText();
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,8 +24,8 @@ export function NumberButton({ name }: { name: string }) {
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
       <SourceMark source="whatsapp" size={20} />
-      <View style={styles.label}>
-        <Text numberOfLines={1}>{name}</Text>
+      <View style={[styles.label, !large && styles.capped]}>
+        <Text numberOfLines={large ? undefined : 1}>{name}</Text>
       </View>
       <Icon name="down" size={18} color={colors.inkMuted} />
     </Pressable>
@@ -44,6 +46,8 @@ const useStyles = themed((colors) =>
       backgroundColor: colors.panel,
     },
     pressed: { backgroundColor: colors.hover },
-    label: { flexShrink: 1, maxWidth: 160 },
+    // Under the search box, with large text, the name takes the width it needs.
+    label: { flexShrink: 1 },
+    capped: { maxWidth: 160 },
   }),
 );

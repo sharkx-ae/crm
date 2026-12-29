@@ -15,8 +15,14 @@ const toneColor = (colors: Colors): Record<Tone, string> => ({
 export type TextProps = RNTextProps & { variant?: TextVariant; tone?: Tone };
 
 // Every string in the app goes through this: the brand fonts, 200% font scale, and the roles for colour.
-// `danger` is deliberately not a text tone: the brand uses it for icons, borders and dots only.
-export function Text({ variant = 'body', tone = 'ink', style, ...rest }: TextProps) {
+// `danger` is deliberately not a text tone: the brand uses it for icons, borders and dots only. A small label is muted
+// unless it says otherwise (M24 S2).
+export function Text({
+  variant = 'body',
+  tone = variant === 'label' ? 'muted' : 'ink',
+  style,
+  ...rest
+}: TextProps) {
   const { colors } = useTheme();
   return (
     <RNText

@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrast, over, parseColor } from './contrast.ts';
 import {
+  cardShell,
   DEFAULT_THEME,
+  layout,
   MIN_TARGET,
   radius,
   statusPill,
@@ -174,8 +176,42 @@ describe('type and touch rules of M0d', () => {
     expect(typography.label.fontSize).toBeGreaterThanOrEqual(12);
     expect(typography.title.fontFamily).toMatch(/^Sora_/);
     expect(typography.body.fontFamily).toMatch(/^Manrope_/);
-    expect(typography.label.fontFamily).toMatch(/^JetBrainsMono_/);
+    // M24 S2: the small label is Manrope on the phone (it was JetBrains Mono in wide capitals).
+    expect(typography.label.fontFamily).toMatch(/^Manrope_/);
     expect(typography.numeral.fontVariant).toContain('tabular-nums');
+  });
+
+  it('has the text sizes of M24 S2', () => {
+    expect(typography.label).toEqual({
+      fontFamily: 'Manrope_500Medium',
+      fontSize: 13,
+      lineHeight: 18,
+    });
+    expect([typography.numeral.fontSize, typography.numeral.lineHeight]).toEqual([22, 28]);
+    expect(typography.numeral.fontFamily).toBe('Sora_300Light');
+    expect([typography.section.fontSize, typography.section.lineHeight]).toEqual([17, 22]);
+    expect([typography.body.fontSize, typography.body.lineHeight]).toEqual([15, 21]);
+  });
+
+  it('has the spacing steps of M24 S2', () => {
+    expect(layout).toEqual({
+      screen: 16,
+      list: 12,
+      section: 24,
+      card: 16,
+      tile: 12,
+      title: 12,
+      group: 12,
+      line: 4,
+      icon: 8,
+      picture: 12,
+      button: 8,
+    });
+    expect([radius.panel, radius.control]).toEqual([20, 14]);
+  });
+
+  it('gives every card 20 corners, 16 inside and 12 between its groups', () => {
+    expect(cardShell(themes.light)).toMatchObject({ borderRadius: 20, padding: 16, gap: 12 });
   });
 
   it('a control is at least 48 high and the logo minimums come from the brand tokens', () => {

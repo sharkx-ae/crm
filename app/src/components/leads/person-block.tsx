@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { initials, personColor } from '../../lib/design/avatar.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
+import { layout, MIN_TARGET } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
 import { Icon, type IconName } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
@@ -33,38 +34,57 @@ export function PersonBlock({
   trailing?: ReactNode;
 }) {
   const look = personColor(seed, useTheme().colors);
+  const large = useLargeText();
+  const avatar = (
+    <View
+      style={[styles.avatar, { backgroundColor: look.fill }]}
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Text variant="bodyStrong" style={{ color: look.ink }} allowFontScaling={false}>
+        {initials(name ?? phoneLabel ?? email ?? '')}
+      </Text>
+    </View>
+  );
+  const lines = (
+    <View style={large ? undefined : styles.lines}>
+      {title ? <Text variant="section">{title}</Text> : null}
+      {phone ? (
+        <Line
+          icon="phone"
+          text={phoneLabel ?? phone}
+          label={t('leads.detail.call', { phone: phoneLabel ?? phone })}
+          url={`tel:${phone}`}
+          linked={Boolean(title)}
+        />
+      ) : null}
+      {email ? (
+        <Line
+          icon="mail"
+          text={email}
+          label={t('leads.detail.emailTo', { email })}
+          url={`mailto:${email}`}
+          linked={Boolean(title)}
+        />
+      ) : null}
+      {!phone && !email ? <Text tone="muted">{t('leads.detail.noContact')}</Text> : null}
+    </View>
+  );
+  // With large text the name and the address need the card's whole width: the circle goes above them (M24 S2).
+  if (large) {
+    return (
+      <View style={styles.stack}>
+        <View style={styles.stackHead}>
+          {avatar}
+          {trailing}
+        </View>
+        {lines}
+      </View>
+    );
+  }
   return (
     <View style={[styles.block, title ? styles.top : null]}>
-      <View
-        style={[styles.avatar, { backgroundColor: look.fill }]}
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Text variant="bodyStrong" style={{ color: look.ink }} allowFontScaling={false}>
-          {initials(name ?? phoneLabel ?? email ?? '')}
-        </Text>
-      </View>
-      <View style={styles.lines}>
-        {title ? <Text variant="section">{title}</Text> : null}
-        {phone ? (
-          <Line
-            icon="phone"
-            text={phoneLabel ?? phone}
-            label={t('leads.detail.call', { phone: phoneLabel ?? phone })}
-            url={`tel:${phone}`}
-            linked={Boolean(title)}
-          />
-        ) : null}
-        {email ? (
-          <Line
-            icon="mail"
-            text={email}
-            label={t('leads.detail.emailTo', { email })}
-            url={`mailto:${email}`}
-            linked={Boolean(title)}
-          />
-        ) : null}
-        {!phone && !email ? <Text tone="muted">{t('leads.detail.noContact')}</Text> : null}
-      </View>
+      {avatar}
+      {lines}
       {trailing}
     </View>
   );
@@ -86,6 +106,7 @@ function Line({
 }) {
   const { colors } = useTheme();
   const toast = useToast();
+  const large = useLargeText();
   // A tablet has no phone app, and mail may not be set up: the tap says so instead of doing nothing.
   const open = () => Linking.openURL(url).catch(() => toast(t('leads.detail.openFailed'), 'error'));
   return (
@@ -98,7 +119,7 @@ function Line({
       <Icon name={icon} size={18} color={linked ? colors.link : colors.inkMuted} />
       <Text
         tone={linked ? 'link' : 'muted'}
-        numberOfLines={linked ? undefined : 2}
+        numberOfLines={linked || large ? undefined : 2}
         style={styles.flex}
       >
         {text}
@@ -108,7 +129,9 @@ function Line({
 }
 
 const styles = StyleSheet.create({
-  block: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  block: { flexDirection: 'row', alignItems: 'center', gap: layout.picture },
+  stack: { gap: layout.group },
+  stackHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   avatar: {
     width: MIN_TARGET,
     height: MIN_TARGET,
@@ -118,7 +141,7 @@ const styles = StyleSheet.create({
   },
   top: { alignItems: 'flex-start' },
   lines: { flex: 1 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 40 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: layout.icon, minHeight: 40 },
   target: { minHeight: MIN_TARGET },
   flex: { flex: 1 },
 });

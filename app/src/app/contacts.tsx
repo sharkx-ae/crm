@@ -31,7 +31,7 @@ import { useSizeClass } from '../lib/layout/use-size-class.ts';
 import { boxAfterQuery } from '../lib/leads/search-box.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { space } from '../theme/theme.ts';
+import { layout, space } from '../theme/theme.ts';
 import { useTheme } from '../theme/theme-context.tsx';
 
 // Contacts (M15 S2): the people and companies of the chosen client project, staff only. Search, a filter and sort sheet,
@@ -189,7 +189,7 @@ function ContactsList({ projectId }: { projectId: string }) {
   );
 }
 
-const Gap = () => <View style={{ height: space[2] }} />;
+const Gap = () => <View style={{ height: layout.list }} />;
 
 export default function Contacts() {
   return (

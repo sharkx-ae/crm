@@ -34,7 +34,11 @@ export function UserStatus({ user, now }: { user: UserSummary; now: number }) {
         <View style={[styles.dot, { backgroundColor: dots(colors)[pill] }]} />
         <Text>{status}</Text>
       </View>
-      {detail ? <Text tone="muted">{detail}</Text> : null}
+      {detail ? (
+        <Text tone="muted" style={styles.detail}>
+          {detail}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -53,5 +57,7 @@ const useStyles = themed((colors) =>
       backgroundColor: colors.raised,
     },
     dot: { width: 10, height: 10, borderRadius: 5 },
+    // It wraps inside the card instead of running out of it.
+    detail: { flexShrink: 1 },
   }),
 );

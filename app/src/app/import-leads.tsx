@@ -39,7 +39,7 @@ import { useOffline } from '../lib/net/use-offline.ts';
 import { count } from '../lib/reports/numbers.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { space } from '../theme/theme.ts';
+import { layout } from '../theme/theme.ts';
 
 type Phase =
   | { name: 'choose'; problem?: Problem }
@@ -213,7 +213,7 @@ function Import({ projectId }: { projectId: string }) {
           <Text tone="muted">{t('integrations.import.limits')}</Text>
           {phase.problem ? (
             <View accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
-              <Card style={styles.card}>
+              <Card>
                 <Text variant="bodyStrong">{phase.problem.title}</Text>
                 <Text>{phase.problem.text}</Text>
               </Card>
@@ -356,16 +356,12 @@ function Ready({
     <>
       <Text variant="section">{t('integrations.import.readyTitle')}</Text>
       {project ? <Text tone="muted">{t('integrations.import.goesTo', { project })}</Text> : null}
-      <Card style={styles.card}>
-        <Text variant="bodyStrong" numberOfLines={2}>
-          {fileName}
-        </Text>
+      <Card>
+        <Text variant="bodyStrong">{fileName}</Text>
         <Text tone="muted">{rows(stage.rowCount)}</Text>
       </Card>
-      <Text variant="label" tone="muted">
-        {t('integrations.import.columnsTitle')}
-      </Text>
-      <Card style={styles.card}>
+      <Text variant="label">{t('integrations.import.columnsTitle')}</Text>
+      <Card>
         {columnRows(stage).map((c) => (
           <View
             key={c.key}
@@ -376,9 +372,7 @@ function Ready({
               target: targetLabel(c.target),
             })}
           >
-            <Text style={styles.header} numberOfLines={2}>
-              {c.header}
-            </Text>
+            <Text style={styles.header}>{c.header}</Text>
             <Text tone="muted" style={styles.target}>
               {targetLabel(c.target)}
             </Text>
@@ -411,10 +405,8 @@ function Result({ result }: { result: CsvImportResponse }) {
       </View>
       {result.skips.length > 0 ? (
         <>
-          <Text variant="label" tone="muted">
-            {t('integrations.import.skippedTitle')}
-          </Text>
-          <Card style={styles.card}>
+          <Text variant="label">{t('integrations.import.skippedTitle')}</Text>
+          <Card>
             {result.skips.map((s) => (
               <Text key={s.row}>{t('integrations.import.skipLine', { row: s.row })}</Text>
             ))}
@@ -427,10 +419,9 @@ function Result({ result }: { result: CsvImportResponse }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space[2] },
-  block: { gap: space[3] },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-  column: { flexDirection: 'row', justifyContent: 'space-between', gap: space[3] },
+  block: { gap: layout.title },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: layout.list },
+  column: { flexDirection: 'row', justifyContent: 'space-between', gap: layout.group },
   header: { flex: 1 },
   target: { flexShrink: 0, maxWidth: '50%', textAlign: 'auto' },
 });

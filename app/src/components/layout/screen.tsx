@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { type Edge, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { keyboardPadding } from '../../lib/a11y/keyboard-padding.ts';
 import { useKeyboardHeight } from '../../lib/a11y/use-keyboard-height.ts';
-import { space } from '../../theme/theme.ts';
+import { layout, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { contentColumn, formColumn } from './column.ts';
 
@@ -87,8 +87,8 @@ const useStyles = themed((colors) =>
   StyleSheet.create({
     page: { flex: 1, backgroundColor: colors.page },
     flex: { flex: 1 },
-    content: { flexGrow: 1, gap: space[4] },
-    padded: { paddingHorizontal: space[4], paddingBottom: space[6] },
+    content: { flexGrow: 1, gap: layout.list },
+    padded: { paddingHorizontal: layout.screen, paddingBottom: space[6] },
     headerPad: { gap: space[3], paddingBottom: space[3] },
     padded0: { paddingHorizontal: space[4] },
     footerBar: { alignItems: 'center' },

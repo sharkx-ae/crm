@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../../lib/i18n/index.ts';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET, space } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 import { Card } from '../ui/card.tsx';
 import { Text } from '../ui/text.tsx';
@@ -34,13 +34,13 @@ export function ChartCard({
   const [all, setAll] = useState(false);
   const shown = table ? (all ? table.rows : table.rows.slice(0, FIRST_ROWS)) : [];
   return (
-    <Card style={styles.card}>
+    <Card>
       <View style={styles.head}>
         <Text variant="bodyStrong" accessibilityRole="header">
           {title}
         </Text>
         {caption ? (
-          <Text variant="label" tone="muted" style={styles.caption} importantForAccessibility="no">
+          <Text variant="label" importantForAccessibility="no">
             {caption}
           </Text>
         ) : null}
@@ -50,9 +50,7 @@ export function ChartCard({
           <View style={styles.tableRow}>
             {table.heads.map((h, i) => (
               <View key={h} style={i === 0 ? styles.first : styles.num}>
-                <Text variant="label" tone="muted" numberOfLines={2}>
-                  {h}
-                </Text>
+                <Text variant="label">{h}</Text>
               </View>
             ))}
           </View>
@@ -105,10 +103,7 @@ function Toggle({ label, onPress }: { label: string; onPress: () => void }) {
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    card: { gap: space[3] },
-    head: { gap: space[1] },
-    // sentence text, not mono caps: it is a sentence
-    caption: { textTransform: 'none', letterSpacing: 0 },
+    head: { gap: layout.line },
     toggle: { minHeight: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
     tableRow: {
       flexDirection: 'row',

@@ -5,8 +5,11 @@ import { initials, personColor } from '../../lib/design/avatar.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { previewText } from '../../lib/inbox/preview.ts';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
+import { layout, MIN_TARGET, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
+import { CardHead } from '../ui/card-head.tsx';
+import { Hairline } from '../ui/hairline.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -32,6 +35,7 @@ export const ChatRow = memo(function ChatRow({
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const large = useLargeText();
   const unread = chat.unreadCount > 0;
   const when = chat.lastMessageAt ? timeAgo(chat.lastMessageAt) : '';
   return (
@@ -50,6 +54,7 @@ export const ChatRow = memo(function ChatRow({
       onPress={() => onPress(chat)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
+      <Hairline start={MIN_TARGET + layout.picture} bottom />
       <View
         style={[styles.avatar, { backgroundColor: personColor(chat.contactId, colors).fill }]}
         importantForAccessibility="no-hide-descendants"
@@ -59,22 +64,21 @@ export const ChatRow = memo(function ChatRow({
         </Text>
       </View>
       <View style={styles.main}>
-        <View style={styles.top}>
-          <Text variant={unread ? 'bodyStrong' : 'body'} numberOfLines={1} style={styles.name}>
-            {chatName(chat)}
-          </Text>
-          <View style={styles.meta}>
-            {chat.starred ? <Icon name="star" size={16} color={colors.accent} filled /> : null}
-            <Text tone="muted" numberOfLines={1}>
-              {when}
-            </Text>
-          </View>
-        </View>
+        <CardHead
+          title={chatName(chat)}
+          variant={unread ? 'bodyStrong' : 'body'}
+          end={
+            <View style={styles.meta}>
+              {chat.starred ? <Icon name="star" size={16} color={colors.accent} filled /> : null}
+              <Text tone="muted">{when}</Text>
+            </View>
+          }
+        />
         <View style={styles.top}>
           <Text
             tone={unread ? 'ink' : 'muted'}
             variant={unread ? 'bodyStrong' : 'body'}
-            numberOfLines={1}
+            numberOfLines={large ? 2 : 1}
             style={styles.name}
           >
             {chatPreview(chat)}
@@ -88,7 +92,7 @@ export const ChatRow = memo(function ChatRow({
           ) : null}
         </View>
         {numberName ? (
-          <Text variant="label" tone="muted" numberOfLines={1}>
+          <Text variant="label" numberOfLines={large ? undefined : 1}>
             {numberName}
           </Text>
         ) : null}
@@ -103,10 +107,8 @@ const useStyles = themed((colors) =>
       minHeight: 72,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[3],
+      gap: layout.picture,
       paddingVertical: space[3],
-      borderBottomWidth: 1,
-      borderBottomColor: colors.line,
     },
     pressed: { backgroundColor: colors.hover },
     avatar: {
@@ -116,15 +118,15 @@ const useStyles = themed((colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    main: { flex: 1, gap: 2 },
+    main: { flex: 1, gap: layout.line },
     top: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: space[3],
+      gap: layout.picture,
     },
     name: { flex: 1 },
-    meta: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: layout.line },
     badge: {
       minWidth: 22,
       height: 22,
@@ -134,6 +136,6 @@ const useStyles = themed((colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeText: { color: colors.onFill, lineHeight: 16, letterSpacing: 0 },
+    badgeText: { color: colors.onFill, lineHeight: 16 },
   }),
 );

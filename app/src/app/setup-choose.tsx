@@ -55,7 +55,7 @@ import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
-import { MIN_TARGET, radius, space } from '../theme/theme.ts';
+import { layout, MIN_TARGET, radius, space } from '../theme/theme.ts';
 import { themed, useTheme } from '../theme/theme-context.tsx';
 
 // Step 1 and 2 of setting up a signed-in connection (M16 S3): the account (a Page, an ad account) and then its forms, or
@@ -589,6 +589,6 @@ const useStyles = themed((colors) =>
     },
     pickOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
     pickLocked: { opacity: 0.8 },
-    pickText: { flex: 1, gap: 2 },
+    pickText: { flex: 1, gap: layout.line },
   }),
 );

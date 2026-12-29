@@ -106,10 +106,10 @@ export function TrendChart({
         ) : null}
       </View>
       <View style={styles.axis} importantForAccessibility="no">
-        <Text variant="label" tone="muted" style={styles.axisText}>
+        <Text variant="label" tone="muted">
           {first}
         </Text>
-        <Text variant="label" tone="muted" style={styles.axisText}>
+        <Text variant="label" tone="muted">
           {last}
         </Text>
       </View>
@@ -144,7 +144,6 @@ export function TrendChart({
 const styles = StyleSheet.create({
   wrap: { gap: space[2] },
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
-  axisText: { textTransform: 'none', letterSpacing: 0 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[4], rowGap: space[1] },
   key: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
 });

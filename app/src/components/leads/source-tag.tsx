@@ -23,12 +23,8 @@ export function SourceTag({
     <View accessible accessibilityLabel={sub ? `${name}. ${sub}` : name} style={styles.row}>
       <SourceMark source={source} />
       <View style={styles.text}>
-        <Text numberOfLines={1}>{name}</Text>
-        {sub && !compact ? (
-          <Text variant="label" tone="muted" numberOfLines={1}>
-            {sub}
-          </Text>
-        ) : null}
+        <Text>{name}</Text>
+        {sub && !compact ? <Text variant="label">{sub}</Text> : null}
       </View>
     </View>
   );

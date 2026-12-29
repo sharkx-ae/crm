@@ -11,12 +11,15 @@ import {
 } from '../../lib/format/overview-panels.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
+import { cardShell, layout, MIN_TARGET, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { SourceTag, sourceName } from '../leads/source-tag.tsx';
 import { StatusLabel, statusColors } from '../leads/status-label.tsx';
 import { Card } from '../ui/card.tsx';
+import { CardHead } from '../ui/card-head.tsx';
 import { Icon } from '../ui/icon.tsx';
+import { Section } from '../ui/section.tsx';
 import { Text } from '../ui/text.tsx';
 
 type Recent = OverviewResponse['recent'][number];
@@ -24,21 +27,25 @@ type Recent = OverviewResponse['recent'][number];
 // R13 panels, phone order: Needs attention (staff), Stage snapshot, Leads by source, Recent leads. Each one has its
 // own empty line, never a blank card. Counts only, no per-manager data, no funnel (PRD hide list).
 
+// A small tile (M24 S2): a short title, the number under it and the arrow at the end, since the tile can be tapped.
 function Counter({ label, value, onPress }: { label: string; value: number; onPress: () => void }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const large = useLargeText();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}. ${value}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.counter, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.counter,
+        large && styles.counterWide,
+        pressed && styles.pressed,
+      ]}
     >
-      <Text variant="numeral">{value}</Text>
-      <View style={styles.counterLabel}>
-        <Text tone="muted" style={styles.flex}>
-          {label}
-        </Text>
+      <Text variant="label">{label}</Text>
+      <View style={styles.counterValue}>
+        <Text variant="numeral">{value}</Text>
         <Icon name="forward" size={20} color={colors.inkMuted} />
       </View>
     </Pressable>
@@ -59,8 +66,7 @@ export function NeedsAttention({
   const a = attention(data);
   if (!a) return null;
   return (
-    <View style={styles.panel}>
-      <Text variant="section">{t('overview.attention.title')}</Text>
+    <Section title={t('overview.attention.title')} variant="section">
       <View style={styles.counters}>
         <Counter
           label={t('overview.attention.slowReplies')}
@@ -73,7 +79,7 @@ export function NeedsAttention({
           onPress={onOverdueTasks}
         />
       </View>
-    </View>
+    </Section>
   );
 }
 
@@ -89,7 +95,7 @@ export function StageSnapshot({
   const { colors } = useTheme();
   const { total, rows } = stageRows(by);
   return (
-    <Card style={styles.panel}>
+    <Card>
       <Text variant="section">{t('overview.stage.title')}</Text>
       {total === 0 ? (
         <Text tone="muted">{t('overview.stage.empty')}</Text>
@@ -111,9 +117,11 @@ export function StageSnapshot({
                 />
               ))}
           </View>
-          {rows.map((r) => (
-            <StageLine key={r.status} row={r} onPress={() => onOpen(r.status)} />
-          ))}
+          <View>
+            {rows.map((r) => (
+              <StageLine key={r.status} row={r} onPress={() => onOpen(r.status)} />
+            ))}
+          </View>
         </>
       )}
     </Card>
@@ -154,19 +162,21 @@ export function SourcesPanel({
   const rows = foldSourceRows(sourceRows(quality));
   const max = Math.max(1, ...rows.map((r) => r.leads));
   return (
-    <Card style={styles.panel}>
+    <Card>
       <Text variant="section">{t('overview.sources.title')}</Text>
       {rows.length === 0 ? (
         <Text tone="muted">{t('overview.sources.empty')}</Text>
       ) : (
-        rows.map((r) => (
-          <SourceLine
-            key={r.kind === 'other' ? 'other' : r.source}
-            row={r}
-            max={max}
-            onPress={r.kind === 'source' ? () => onOpen(r.source) : undefined}
-          />
-        ))
+        <View style={styles.sources}>
+          {rows.map((r) => (
+            <SourceLine
+              key={r.kind === 'other' ? 'other' : r.source}
+              row={r}
+              max={max}
+              onPress={r.kind === 'source' ? () => onOpen(r.source) : undefined}
+            />
+          ))}
+        </View>
       )}
     </Card>
   );
@@ -201,17 +211,13 @@ function SourceLine({
       style={({ pressed }) => [styles.source, onPress && pressed && styles.pressed]}
     >
       <View style={styles.sourceTop}>
-        {row.kind === 'other' ? (
-          <Text numberOfLines={1}>{name}</Text>
-        ) : (
-          <SourceTag source={row.source} />
-        )}
+        {row.kind === 'other' ? <Text>{name}</Text> : <SourceTag source={row.source} />}
         <Text variant="bodyStrong">{row.leads}</Text>
       </View>
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${Math.max(2, (row.leads / max) * 100)}%` }]} />
       </View>
-      <Text variant="label" tone="muted">
+      <Text variant="label">
         {t('overview.sources.detail', { mql: row.mql, sql: row.sql, rate: row.sqlRate })}
       </Text>
     </Pressable>
@@ -230,8 +236,7 @@ export function RecentLeads({
 }) {
   const styles = useStyles();
   return (
-    <View style={styles.panel}>
-      <Text variant="section">{t('overview.recent.title')}</Text>
+    <Section title={t('overview.recent.title')} variant="section">
       {rows.length === 0 ? (
         <Card>
           <Text tone="muted">{t('overview.recent.empty')}</Text>
@@ -249,12 +254,13 @@ export function RecentLeads({
           <Text tone="accent">{t('overview.recent.all')}</Text>
         </Pressable>
       ) : null}
-    </View>
+    </Section>
   );
 }
 
 function RecentCard({ row, onPress }: { row: Recent; onPress: () => void }) {
   const styles = useStyles();
+  const large = useLargeText();
   const name = row.name ?? t('leads.detail.unnamed');
   const when = timeAgo(row.createdAt);
   return (
@@ -272,23 +278,18 @@ function RecentCard({ row, onPress }: { row: Recent; onPress: () => void }) {
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View style={styles.sourceTop}>
-        <Text variant="bodyStrong" numberOfLines={1} style={styles.flex}>
-          {name}
-        </Text>
-        <Text tone="muted" numberOfLines={1}>
-          {when}
-        </Text>
+      <CardHead title={name} end={<Text tone="muted">{when}</Text>} />
+      <View style={styles.facts}>
+        <View style={styles.meta}>
+          <SourceTag source={row.source} />
+          <StatusLabel status={row.status} />
+        </View>
+        {row.campaign ? (
+          <Text tone="muted" numberOfLines={large ? undefined : 1}>
+            {row.campaign}
+          </Text>
+        ) : null}
       </View>
-      <View style={styles.meta}>
-        <SourceTag source={row.source} />
-        <StatusLabel status={row.status} />
-      </View>
-      {row.campaign ? (
-        <Text tone="muted" numberOfLines={1}>
-          {row.campaign}
-        </Text>
-      ) : null}
     </Pressable>
   );
 }
@@ -296,21 +297,23 @@ function RecentCard({ row, onPress }: { row: Recent; onPress: () => void }) {
 const useStyles = themed((colors) =>
   StyleSheet.create({
     flex: { flex: 1 },
-    panel: { gap: space[3] },
     pressed: { backgroundColor: colors.hover },
-    counters: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
+    counters: { flexDirection: 'row', flexWrap: 'wrap', gap: layout.list },
     counter: {
+      ...cardShell(colors),
       flexGrow: 1,
       flexBasis: 140,
       minHeight: MIN_TARGET,
-      gap: space[1],
-      padding: space[4],
-      borderRadius: radius.panel,
-      borderWidth: 1,
-      borderColor: colors.line,
-      backgroundColor: colors.panel,
+      padding: layout.tile,
+      gap: layout.line,
     },
-    counterLabel: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    counterWide: { flexBasis: '100%' },
+    counterValue: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: layout.icon,
+    },
     bar: {
       flexDirection: 'row',
       height: 12,
@@ -323,27 +326,22 @@ const useStyles = themed((colors) =>
       minHeight: MIN_TARGET,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[3],
+      gap: layout.group,
     },
     share: { minWidth: 44, textAlign: 'end' },
-    source: { gap: space[1] },
+    sources: { gap: space[5] },
+    source: { gap: layout.icon },
     sourceTop: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: space[3],
+      gap: layout.picture,
     },
     track: { height: 8, borderRadius: 4, backgroundColor: colors.raised, overflow: 'hidden' },
     fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
-    card: {
-      gap: space[2],
-      padding: space[4],
-      borderRadius: radius.panel,
-      borderWidth: 1,
-      borderColor: colors.line,
-      backgroundColor: colors.panel,
-    },
-    meta: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
+    card: cardShell(colors),
+    facts: { gap: layout.line },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: layout.icon, flexWrap: 'wrap' },
     all: { minHeight: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
   }),
 );

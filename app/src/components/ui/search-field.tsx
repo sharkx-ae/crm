@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../../lib/i18n/index.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
 import { fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon } from './icon.tsx';
@@ -15,6 +16,8 @@ export function SearchField({
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  // With large text a longer hint would be cut off inside the box: it says Search, and screen readers hear it all.
+  const large = useLargeText();
   return (
     <View style={styles.box}>
       <Icon name="search" size={22} color={colors.inkMuted} />
@@ -22,7 +25,7 @@ export function SearchField({
         accessibilityLabel={placeholder}
         value={value}
         onChangeText={onChangeText}
-        placeholder={placeholder}
+        placeholder={large ? t('common.search') : placeholder}
         placeholderTextColor={colors.inkMuted}
         selectionColor={colors.accent}
         returnKeyType="search"

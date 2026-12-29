@@ -1,9 +1,7 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
 import { usePipeline } from '../../lib/data/pipeline-store.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { findCard, leadNotice } from '../../lib/pipeline/board.ts';
-import { space } from '../../theme/theme.ts';
 import { Notice } from '../states/notice.tsx';
 import { Button } from '../ui/button.tsx';
 import { Card } from '../ui/card.tsx';
@@ -21,7 +19,7 @@ export function LeadStageCard({ id, projectId }: { id: string; projectId: string
   const problem = leadNotice(notice, id);
   if (!found) return problem ? <Notice icon="alert" text={problem} /> : null;
   return (
-    <Card style={styles.card}>
+    <Card>
       <Text variant="label" tone="muted">
         {t('pipeline.stage')}
       </Text>
@@ -35,5 +33,3 @@ export function LeadStageCard({ id, projectId }: { id: string; projectId: string
     </Card>
   );
 }
-
-const styles = StyleSheet.create({ card: { gap: space[2] } });

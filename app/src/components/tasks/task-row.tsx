@@ -3,8 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Task } from '../../contracts/tasks.ts';
 import { dueLabel } from '../../lib/format/due.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
+import { layout, MIN_TARGET, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
+import { Hairline } from '../ui/hairline.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -25,9 +27,11 @@ export const TaskRow = memo(function TaskRow({
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const large = useLargeText();
   const done = task.doneAt !== null;
   return (
     <View style={styles.row}>
+      <Hairline start={MIN_TARGET + layout.line} bottom />
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={t('tasks.markDoneRow', { title: task.title })}
@@ -53,12 +57,12 @@ export const TaskRow = memo(function TaskRow({
         onPress={() => onOpen(task)}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
       >
-        <Text variant="bodyStrong" numberOfLines={1}>
+        <Text variant="bodyStrong" numberOfLines={large ? undefined : 2}>
           {task.title}
         </Text>
         <View style={styles.meta}>
           {task.overdue && !done ? <View style={styles.dot} /> : null}
-          <Text tone="muted" numberOfLines={1} style={styles.metaText}>
+          <Text tone="muted" numberOfLines={large ? undefined : 2} style={styles.metaText}>
             {[
               task.overdue && !done ? t('tasks.overdue') : null,
               task.dueAt ? dueLabel(task.dueAt, timeZone) : null,
@@ -78,9 +82,7 @@ const useStyles = themed((colors) =>
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[1],
-      borderBottomWidth: 1,
-      borderBottomColor: colors.line,
+      gap: layout.line,
       minHeight: 72,
     },
     control: {
@@ -103,11 +105,11 @@ const useStyles = themed((colors) =>
       flex: 1,
       minHeight: MIN_TARGET,
       justifyContent: 'center',
-      gap: 2,
-      paddingVertical: space[2],
+      gap: layout.line,
+      paddingVertical: space[3],
     },
     pressed: { backgroundColor: colors.hover },
-    meta: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
     metaText: { flexShrink: 1 },
     dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
   }),

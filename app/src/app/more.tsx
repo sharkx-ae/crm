@@ -10,6 +10,7 @@ import { Card } from '../components/ui/card.tsx';
 import { Icon } from '../components/ui/icon.tsx';
 import { Initials } from '../components/ui/initials.tsx';
 import { ListCard, ListRow } from '../components/ui/list-row.tsx';
+import { Section } from '../components/ui/section.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
@@ -19,7 +20,7 @@ import { useAccess } from '../lib/nav/use-access.ts';
 import { PUSH_ENABLED } from '../lib/push/flag.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { RequireSession } from '../lib/session/require-session.tsx';
-import { MIN_TARGET, radius, space } from '../theme/theme.ts';
+import { layout, MIN_TARGET, radius, space } from '../theme/theme.ts';
 import { themed } from '../theme/theme-context.tsx';
 
 // The Menu (M13 S1): who is signed in and which client project the app shows, then everything that is not a tab, by
@@ -32,13 +33,11 @@ function MenuScreen() {
   const webUrl = getEnv().webUrl;
   return (
     <Screen edges={['bottom']}>
-      <Card style={styles.card}>
+      <Card>
         <View style={styles.person}>
           <Initials name={me.name || me.email} seed={me.userId} size={MIN_TARGET} />
           <View style={styles.flex}>
-            <Text variant="bodyStrong" numberOfLines={2}>
-              {me.email}
-            </Text>
+            <Text variant="bodyStrong">{me.email}</Text>
             <Text tone="muted">{t(`account.role.${me.role}`)}</Text>
           </View>
         </View>
@@ -50,9 +49,7 @@ function MenuScreen() {
             style={styles.project}
           >
             <Initials name={project.project.name} seed={project.project.id} size={26} />
-            <Text numberOfLines={2} style={styles.flex}>
-              {project.project.name}
-            </Text>
+            <Text style={styles.flex}>{project.project.name}</Text>
             <Icon name="down" size={20} />
           </Pressable>
         ) : null}
@@ -65,10 +62,7 @@ function MenuScreen() {
         <ErrorState error={project.error} onRetry={project.reload} />
       ) : null}
       {menuFor(me, projectId).map(({ group, rows }) => (
-        <View key={group} style={styles.group}>
-          <Text variant="label" tone="muted" accessibilityRole="header">
-            {t(`shell.group.${group}`)}
-          </Text>
+        <Section key={group} title={t(`shell.group.${group}`)}>
           <ListCard>
             {rows.map((row, i) => (
               <ListRow
@@ -80,7 +74,7 @@ function MenuScreen() {
               />
             ))}
           </ListCard>
-        </View>
+        </Section>
       ))}
       {PUSH_ENABLED || webUrl ? (
         <ListCard>
@@ -136,14 +130,13 @@ export default function More() {
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    card: { gap: space[3] },
-    person: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-    flex: { flex: 1 },
+    person: { flexDirection: 'row', alignItems: 'center', gap: layout.picture },
+    flex: { flex: 1, gap: layout.line },
     project: {
       minHeight: MIN_TARGET,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[3],
+      gap: layout.picture,
       paddingHorizontal: space[3],
       paddingVertical: space[2],
       borderRadius: radius.control,
@@ -151,7 +144,6 @@ const useStyles = themed((colors) =>
       borderColor: colors.lineStrong,
       backgroundColor: colors.field,
     },
-    group: { gap: space[2] },
     center: { textAlign: 'center' },
   }),
 );

@@ -11,7 +11,7 @@ import { cardColumns, chunk } from '../../lib/layout/size-class.ts';
 import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { space } from '../../theme/theme.ts';
+import { layout, space } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
 import { contentColumn } from '../layout/column.ts';
 import { GridRow } from '../layout/grid-row.tsx';
@@ -139,7 +139,7 @@ export function UserList({ projectId }: { projectId: string | null }) {
   );
 }
 
-const Gap = () => <View style={{ height: space[2] }} />;
+const Gap = () => <View style={{ height: layout.list }} />;
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space[4], paddingBottom: space[8] },

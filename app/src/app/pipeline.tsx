@@ -38,7 +38,7 @@ import {
   swipeStep,
 } from '../lib/pipeline/board.ts';
 import { count } from '../lib/reports/numbers.ts';
-import { space } from '../theme/theme.ts';
+import { layout, space } from '../theme/theme.ts';
 import { useTheme } from '../theme/theme-context.tsx';
 
 // Pipeline (M14 S2, S3): one stage at a time, staff only. Chips choose the stage, a sideways swipe goes to the next one.
@@ -203,7 +203,7 @@ function PipelineCard({
   );
 }
 
-const Gap = () => <View style={{ height: space[2] }} />;
+const Gap = () => <View style={{ height: layout.list }} />;
 
 function Filters() {
   const router = useRouter();

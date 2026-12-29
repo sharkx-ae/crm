@@ -13,6 +13,7 @@ import { LoadingState } from '../../components/states/loading-state.tsx';
 import { OfflineNotice } from '../../components/states/offline-banner.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Card } from '../../components/ui/card.tsx';
+import { Fact } from '../../components/ui/fact.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import type { HubCard } from '../../contracts/hub.ts';
 import type { WaNumber } from '../../contracts/whatsapp.ts';
@@ -38,7 +39,7 @@ import { useClose } from '../../lib/nav/use-close.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useMe, useSession } from '../../lib/session/session-context.tsx';
-import { space } from '../../theme/theme.ts';
+import { layout } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 
 // One connector (M16 S1): its health and note, the facts, and Disconnect. WhatsApp lists its numbers, each with its own
@@ -219,13 +220,11 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
       ) : null}
       {card ? (
         <>
-          <Card style={styles.head}>
+          <Card>
             <View style={styles.row}>
               <SourceMark source={card.platform} size={48} />
               <View style={styles.flex}>
-                <Text variant="bodyStrong" numberOfLines={2}>
-                  {t(`integrations.platform.${card.platform}`)}
-                </Text>
+                <Text variant="bodyStrong">{t(`integrations.platform.${card.platform}`)}</Text>
                 <HealthPill status={card.status} />
                 {entry?.kind === 'continue' ? (
                   <Text tone="muted">{t('integrations.hub.unfinished')}</Text>
@@ -360,18 +359,15 @@ function Facts({ card }: { card: HubCard }) {
       : []),
   ];
   return (
-    <Card style={styles.facts}>
+    <Card>
       {rows.map((r, i) => (
         <View
           key={r.key}
           accessible
           accessibilityLabel={`${r.label}: ${r.value}`}
-          style={[styles.fact, i > 0 && styles.line]}
+          style={i > 0 && styles.line}
         >
-          <Text tone="muted">{r.label}</Text>
-          <Text style={styles.value} numberOfLines={2}>
-            {r.value}
-          </Text>
+          <Fact label={r.label} value={r.value} />
         </View>
       ))}
     </Card>
@@ -409,12 +405,10 @@ function Numbers({
   return (
     <View style={styles.list}>
       {list.map((n) => (
-        <Card key={n.id} style={styles.number}>
+        <Card key={n.id}>
           <View style={styles.row}>
             <View style={styles.flex}>
-              <Text variant="bodyStrong" numberOfLines={2}>
-                {numberName(n)}
-              </Text>
+              <Text variant="bodyStrong">{numberName(n)}</Text>
               {n.label?.trim() ? <Text tone="muted">{n.phoneE164}</Text> : null}
             </View>
           </View>
@@ -465,21 +459,12 @@ function Numbers({
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    head: { gap: space[3] },
-    row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-    flex: { flex: 1, gap: space[1] },
-    facts: { paddingVertical: space[2] },
-    fact: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      gap: space[3],
-      paddingVertical: space[3],
-    },
-    line: { borderTopWidth: 1, borderTopColor: colors.line },
-    value: { flexShrink: 1, flexBasis: '60%' },
-    list: { gap: space[3] },
-    number: { gap: space[3] },
-    actions: { gap: space[2] },
+    row: { flexDirection: 'row', alignItems: 'center', gap: layout.picture },
+    flex: { flex: 1, gap: layout.line },
+    // A hairline between two facts, never above the first.
+    line: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: layout.group },
+    list: { gap: layout.list },
+    actions: { gap: layout.button },
     track: { height: 8, borderRadius: 4, backgroundColor: colors.hover, overflow: 'hidden' },
     fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
   }),

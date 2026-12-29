@@ -9,7 +9,7 @@ import { t } from '../../lib/i18n/index.ts';
 import { onceAtATime } from '../../lib/nav/once.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 import { StatusLabel } from '../leads/status-label.tsx';
 import { Button } from '../ui/button.tsx';
@@ -94,11 +94,7 @@ export function LeadBar({
           onPress={() => void once(mark)}
         />
       )}
-      {offline ? (
-        <Text tone="muted" variant="label">
-          {t('leads.detail.offlineReason')}
-        </Text>
-      ) : null}
+      {offline ? <Text variant="label">{t('leads.detail.offlineReason')}</Text> : null}
       {error ? <ErrorText text={error} /> : null}
     </View>
   );
@@ -113,7 +109,7 @@ const useStyles = themed((colors) =>
       borderBottomWidth: 1,
       borderBottomColor: colors.line,
     },
-    row: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
+    row: { flexDirection: 'row', alignItems: 'center', gap: layout.button, flexWrap: 'wrap' },
     grow: { flexShrink: 0 },
     status: {
       minHeight: MIN_TARGET,

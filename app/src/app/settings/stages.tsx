@@ -22,7 +22,7 @@ import { useOffline } from '../../lib/net/use-offline.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { fetchStages } from '../../lib/stages/actions.ts';
 import { STAGE_CAP } from '../../lib/stages/stages.ts';
-import { space } from '../../theme/theme.ts';
+import { layout } from '../../theme/theme.ts';
 
 // The pipeline stages of the chosen client project (M17 S5): the web's Settings tab. Each row opens a menu sheet; there
 // is no dragging in this version.
@@ -133,4 +133,4 @@ export default function StagesRoute() {
   );
 }
 
-const styles = StyleSheet.create({ list: { gap: space[2] } });
+const styles = StyleSheet.create({ list: { gap: layout.list } });

@@ -57,7 +57,7 @@ import { filterCount, RANGE_PRESETS, toApiQuery } from '../lib/reports/query.ts'
 import { reportTiles } from '../lib/reports/tiles.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { MIN_TARGET, space } from '../theme/theme.ts';
+import { layout, MIN_TARGET, space } from '../theme/theme.ts';
 import { themed, useTheme } from '../theme/theme-context.tsx';
 
 // Reports (M18 S1): the same report as the web's Reports page, as one scrolling screen: range, filters, six totals,
@@ -185,7 +185,7 @@ function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: str
             />
           </ScrollView>
           {ready ? (
-            <Text variant="label" tone="muted" style={styles.sentence}>
+            <Text variant="label" tone="muted">
               {t('reports.range.caption', { from: ready.from, to: ready.to })}
             </Text>
           ) : null}
@@ -560,9 +560,7 @@ function Figure({ label, value }: { label: string; value: string }) {
       <Text variant="numeral" numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text variant="label" tone="muted">
-        {label}
-      </Text>
+      <Text variant="label">{label}</Text>
     </View>
   );
 }
@@ -590,12 +588,11 @@ const useStyles = themed((colors) =>
   StyleSheet.create({
     headerButtons: { flexDirection: 'row', alignItems: 'center' },
     chips: { flexDirection: 'row', gap: space[2], paddingVertical: space[1] },
-    sentence: { textTransform: 'none', letterSpacing: 0 },
-    body: { gap: space[4] },
+    body: { gap: layout.list },
     dim: { opacity: 0.5 },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-    figures: { flexDirection: 'row', gap: space[6] },
-    figure: { flexShrink: 1, gap: space[1] },
+    figures: { flexDirection: 'row', flexWrap: 'wrap', gap: space[6] },
+    figure: { flexShrink: 1, gap: layout.line },
     dimHead: { gap: space[3] },
     sortRow: {
       flexDirection: 'row',
@@ -629,6 +626,6 @@ const useStyles = themed((colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeText: { fontSize: 11, lineHeight: 14, letterSpacing: 0 },
+    badgeText: { fontSize: 11, lineHeight: 14 },
   }),
 );

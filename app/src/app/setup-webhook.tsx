@@ -18,7 +18,7 @@ import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
-import { fonts, space } from '../theme/theme.ts';
+import { fonts } from '../theme/theme.ts';
 
 // Google: the one link and key to paste into each lead form in Google Ads (M16 S3). The key is a secret: it is read when
 // this screen opens, shown here as text that can be selected and copied, and held only in this screen's own state, so it
@@ -107,10 +107,8 @@ function Webhook({ projectId, first }: { projectId: string; first?: string }) {
               ['key', info.key],
             ] as const
           ).map(([k, value]) => (
-            <Card key={k} style={styles.card}>
-              <Text variant="label" tone="muted">
-                {t(`integrations.source.google.${k}`)}
-              </Text>
+            <Card key={k}>
+              <Text variant="label">{t(`integrations.source.google.${k}`)}</Text>
               <Text
                 selectable
                 style={styles.value}
@@ -135,7 +133,6 @@ function Webhook({ projectId, first }: { projectId: string; first?: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space[2] },
   // A link and a key are text for a machine: left to right in every language, wrapping at the screen edge.
   value: { writingDirection: 'ltr', fontFamily: fonts.mono },
 });

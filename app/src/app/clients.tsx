@@ -26,7 +26,7 @@ import { useOffline } from '../lib/net/use-offline.ts';
 import { count } from '../lib/reports/numbers.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useMe, useSession } from '../lib/session/session-context.tsx';
-import { space } from '../theme/theme.ts';
+import { layout, space } from '../theme/theme.ts';
 import { useTheme } from '../theme/theme-context.tsx';
 
 const TILES = [
@@ -176,7 +176,7 @@ function Clients() {
   );
 }
 
-const Gap = () => <View style={{ height: space[2] }} />;
+const Gap = () => <View style={{ height: layout.list }} />;
 
 export default function ClientsRoute() {
   return (

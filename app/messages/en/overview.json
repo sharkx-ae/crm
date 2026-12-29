@@ -23,7 +23,7 @@
   "emptyBody": "Leads and results show up as soon as they arrive.",
   "attention": {
     "title": "Needs attention",
-    "slowReplies": "New leads waiting for a first reply",
+    "slowReplies": "Waiting for reply",
     "overdueTasks": "Overdue tasks"
   },
   "stage": {

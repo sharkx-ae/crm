@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { HealthState } from '../../contracts/common.ts';
-import { space } from '../../theme/theme.ts';
+import { layout } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
 import { SourceMark } from '../leads/source-mark.tsx';
 import { Card } from '../ui/card.tsx';
@@ -34,18 +34,12 @@ export function ConnectorCard({
 }) {
   const { colors } = useTheme();
   const body = (
-    <Card style={muted ? styles.cardMuted : styles.card}>
+    <Card style={muted ? styles.cardMuted : undefined}>
       <View style={styles.row}>
         <SourceMark source={platform} size={40} />
         <View style={styles.text}>
-          <Text variant="bodyStrong" numberOfLines={2}>
-            {name}
-          </Text>
-          {line ? (
-            <Text tone="muted" numberOfLines={3}>
-              {line}
-            </Text>
-          ) : null}
+          <Text variant="bodyStrong">{name}</Text>
+          {line ? <Text tone="muted">{line}</Text> : null}
         </View>
         {onPress ? <Icon name="forward" size={20} color={colors.inkMuted} /> : null}
       </View>
@@ -63,8 +57,7 @@ export function ConnectorCard({
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space[3] },
-  cardMuted: { gap: space[3], opacity: 0.6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  text: { flex: 1, gap: 2 },
+  cardMuted: { opacity: 0.6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: layout.picture },
+  text: { flex: 1, gap: layout.line },
 });

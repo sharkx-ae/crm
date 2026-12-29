@@ -5,9 +5,10 @@ import { leadsText, peopleText, rowTitle } from '../../lib/contacts/view.ts';
 import { initials, personColor } from '../../lib/design/avatar.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { radius, space } from '../../theme/theme.ts';
+import { cardShell, layout, radius } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { StatusLabel } from '../leads/status-label.tsx';
+import { CardHead } from '../ui/card-head.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -48,23 +49,17 @@ export const ContactCard = memo(function ContactCard({
       <View style={styles.top}>
         <ContactAvatar row={row} />
         <View style={styles.flex}>
-          <Text variant="bodyStrong" numberOfLines={2}>
-            {title}
-          </Text>
+          <CardHead
+            title={title}
+            lines={2}
+            end={row.latestStatus ? <StatusLabel status={row.latestStatus} /> : null}
+          />
           {people ? <Text tone="muted">{people}</Text> : null}
           {phone ? <Text tone="muted">{phone}</Text> : null}
-          {email ? (
-            <Text tone="muted" numberOfLines={2}>
-              {email}
-            </Text>
-          ) : null}
+          {email ? <Text tone="muted">{email}</Text> : null}
         </View>
       </View>
-      <View style={styles.line} />
-      <View style={styles.bottom}>
-        {row.latestStatus ? <StatusLabel status={row.latestStatus} /> : <View />}
-        <Text tone="muted">{facts.join(' · ')}</Text>
-      </View>
+      <Text tone="muted">{facts.join(' · ')}</Text>
     </Pressable>
   );
 });
@@ -97,27 +92,10 @@ function ContactAvatar({ row }: { row: ContactRow }) {
 const SIZE = 40;
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    card: {
-      flexGrow: 1,
-      backgroundColor: colors.panel,
-      borderRadius: radius.panel,
-      borderWidth: 1,
-      borderColor: colors.line,
-      paddingHorizontal: space[4],
-      paddingVertical: space[3],
-      gap: space[2],
-    },
+    card: { ...cardShell(colors), flexGrow: 1 },
     pressed: { backgroundColor: colors.hover },
-    top: { flexDirection: 'row', gap: space[3] },
-    flex: { flex: 1, justifyContent: 'center' },
-    line: { height: 1, backgroundColor: colors.line },
-    bottom: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: space[2],
-    },
+    top: { flexDirection: 'row', gap: layout.picture },
+    flex: { flex: 1, justifyContent: 'center', gap: layout.line },
     avatar: {
       width: SIZE,
       height: SIZE,
@@ -125,7 +103,7 @@ const useStyles = themed((colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    company: { borderRadius: 12, backgroundColor: colors.yan.mist },
+    company: { borderRadius: radius.control, backgroundColor: colors.yan.mist },
     unnamed: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineStrong },
   }),
 );

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { radius, space } from '../../theme/theme.ts';
+import { layout, radius, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon } from './icon.tsx';
 import { Text } from './text.tsx';
@@ -34,14 +34,8 @@ export function OptionRow({
     >
       {leading}
       <View style={styles.text}>
-        <Text variant="bodyStrong" numberOfLines={2}>
-          {title}
-        </Text>
-        {hint ? (
-          <Text tone="muted" numberOfLines={2}>
-            {hint}
-          </Text>
-        ) : null}
+        <Text variant="bodyStrong">{title}</Text>
+        {hint ? <Text tone="muted">{hint}</Text> : null}
       </View>
       {selected ? <Icon name="check" size={22} color={colors.accent} /> : null}
     </Pressable>
@@ -54,7 +48,7 @@ const useStyles = themed((colors) =>
       minHeight: 64,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[3],
+      gap: layout.picture,
       borderRadius: radius.control,
       borderWidth: 1,
       borderColor: colors.lineStrong,
@@ -63,6 +57,6 @@ const useStyles = themed((colors) =>
     },
     on: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
     off: { opacity: 0.5 },
-    text: { flex: 1, gap: 0 },
+    text: { flex: 1, gap: layout.line },
   }),
 );

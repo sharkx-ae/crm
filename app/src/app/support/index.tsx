@@ -27,7 +27,7 @@ import {
   TICKET_TABS,
   type TicketTab,
 } from '../../lib/support/status.ts';
-import { space } from '../../theme/theme.ts';
+import { layout, space } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
 
 type Counts = Record<TicketTab, number>;
@@ -206,7 +206,7 @@ function SupportList({
   );
 }
 
-const Gap = () => <View style={{ height: space[3] }} />;
+const Gap = () => <View style={{ height: layout.list }} />;
 
 /** Setup for a client user (the client project's name under the title), Agency for staff (every client project). */
 function Header() {

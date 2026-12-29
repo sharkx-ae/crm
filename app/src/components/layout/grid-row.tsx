@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { space } from '../../theme/theme.ts';
+import { layout } from '../../theme/theme.ts';
 
 // One row of a card grid (M9: lead cards go from one column to two from 600 pt). A virtualised list renders rows of
 // this, so the column count can change with the window without remounting the list (numColumns cannot), and a
@@ -32,6 +32,6 @@ export function GridRow<T>({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space[3] },
+  row: { flexDirection: 'row', gap: layout.list },
   cell: { flex: 1, minWidth: 0 },
 });

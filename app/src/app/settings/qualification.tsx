@@ -9,6 +9,7 @@ import { SaveBar } from '../../components/settings/save-bar.tsx';
 import { useSettingSave } from '../../components/settings/use-setting-save.ts';
 import { OfflineNotice } from '../../components/states/offline-banner.tsx';
 import { Button } from '../../components/ui/button.tsx';
+import { Hairline } from '../../components/ui/hairline.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
 import { ListCard } from '../../components/ui/list-row.tsx';
 import { Text } from '../../components/ui/text.tsx';
@@ -34,8 +35,7 @@ import {
   qualificationRequest,
   removeReason,
 } from '../../lib/settings/qualification.ts';
-import { space } from '../../theme/theme.ts';
-import { themed } from '../../theme/theme-context.tsx';
+import { layout, space } from '../../theme/theme.ts';
 
 // Lead qualification (M17 S2): what MQL and SQL mean and the reasons for Not qualified, saved together.
 function Qualification({ projectId }: { projectId: string }) {
@@ -54,7 +54,6 @@ function QualificationForm({
   projectId: string;
   initial: QualificationSettings;
 }) {
-  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
@@ -156,7 +155,8 @@ function QualificationForm({
       </View>
       <ListCard>
         {form.reasons.map((reason, i) => (
-          <View key={reason} style={[styles.reason, i > 0 && styles.line]}>
+          <View key={reason} style={styles.reason}>
+            {i > 0 ? <Hairline start={layout.card} /> : null}
             <Text style={styles.flex}>{reason}</Text>
             <IconButton
               icon="close"
@@ -201,21 +201,18 @@ export default function QualificationRoute() {
   );
 }
 
-const useStyles = themed((colors) =>
-  StyleSheet.create({
-    tight: { gap: space[2] },
-    head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
-    flex: { flex: 1 },
-    reason: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space[2],
-      paddingStart: space[4],
-      paddingEnd: space[1],
-      paddingVertical: space[1],
-    },
-    line: { borderTopWidth: 1, borderTopColor: colors.line },
-    addRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: space[2] },
-    field: { flexGrow: 1, flexBasis: 180 },
-  }),
-);
+const styles = StyleSheet.create({
+  tight: { gap: layout.line },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: layout.icon },
+  flex: { flex: 1 },
+  reason: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingStart: layout.card,
+    paddingEnd: space[1],
+    paddingVertical: space[1],
+  },
+  addRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: space[2] },
+  field: { flexGrow: 1, flexBasis: 180 },
+});

@@ -3,7 +3,7 @@ import { t } from '../../lib/i18n/index.ts';
 import type { DimRow } from '../../lib/reports/dimensions.ts';
 import { periodChange } from '../../lib/reports/dimensions.ts';
 import { changeShort, changeSpoken, count, minutes, rate } from '../../lib/reports/numbers.ts';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET, space } from '../../theme/theme.ts';
 import { Card } from '../ui/card.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -41,9 +41,9 @@ export function DimensionCard({
     change: changeSpoken(change, days),
   });
   const body = (
-    <Card style={styles.card}>
+    <Card>
       <View style={styles.top}>
-        <Text variant="bodyStrong" numberOfLines={2} style={styles.name}>
+        <Text variant="bodyStrong" style={styles.name}>
           {row.label}
         </Text>
         <Text variant="bodyStrong">{count(row.leads)}</Text>
@@ -51,9 +51,7 @@ export function DimensionCard({
       <View style={styles.grid}>
         {cells.map((c) => (
           <View key={c.key} style={fontScale > 1.2 ? styles.cellTwo : styles.cellFour}>
-            <Text tone="muted" style={styles.small} numberOfLines={2}>
-              {c.label}
-            </Text>
+            <Text variant="label">{c.label}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {c.value}
             </Text>
@@ -81,16 +79,14 @@ export function DimensionCard({
 
 const styles = StyleSheet.create({
   press: { minHeight: MIN_TARGET },
-  card: { gap: space[3] },
   top: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: space[3],
+    gap: layout.picture,
   },
   name: { flex: 1 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space[3] },
-  cellFour: { width: '25%', gap: 2, paddingEnd: space[1] },
-  cellTwo: { width: '50%', gap: 2, paddingEnd: space[1] },
-  small: { fontSize: 12, lineHeight: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: layout.group },
+  cellFour: { width: '25%', gap: layout.line, paddingEnd: space[1] },
+  cellTwo: { width: '50%', gap: layout.line, paddingEnd: space[1] },
 });

@@ -137,9 +137,7 @@ function HoursScreen({ projectId, initial }: { projectId: string; initial: Proje
         onMissing={back}
       />
       <View style={styles.zone}>
-        <Text variant="label" tone="muted">
-          {t('projectSettings.hours.timezone')}
-        </Text>
+        <Text variant="label">{t('projectSettings.hours.timezone')}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('projectSettings.hours.at', {

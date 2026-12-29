@@ -86,6 +86,52 @@ export const radius = {
 /** 4 pt scale. */
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40 } as const;
 
+/**
+ * The only gaps of a screen and of a card (M24 S2). Cards and shared parts take them from here by what they separate, so
+ * a screen never picks a number of its own.
+ */
+export const layout = {
+  /** The screen edge. */
+  screen: space[4],
+  /** Between cards in a list. */
+  list: space[3],
+  /** Between sections. */
+  section: space[6],
+  /** Inside a normal card, on all four sides. */
+  card: space[4],
+  /** Inside a stat card and a small tile, on all four sides. */
+  tile: space[3],
+  /** The title of a card to its content. */
+  title: space[3],
+  /** Between groups inside a card. */
+  group: space[3],
+  /** A line and the line that belongs to it. */
+  line: space[1],
+  /** An icon and its text. */
+  icon: space[2],
+  /** A picture or logo and its text. */
+  picture: space[3],
+  /** Between two buttons. */
+  button: space[2],
+} as const;
+
+/**
+ * The shape of every card (M24 S2): radius 20, a hairline edge, 16 inside on all four sides, 12 between its groups.
+ * A card that is a button spreads this into its own style.
+ */
+export const cardShell = (colors: Colors) =>
+  ({
+    backgroundColor: colors.panel,
+    borderRadius: radius.panel,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: layout.card,
+    gap: layout.group,
+  }) as const;
+
+/** From this system text size on, things that stand side by side go under each other, so nothing is cut off. */
+export const LARGE_TEXT = 1.3;
+
 /** Touch targets: 44 pt iOS, 48 dp Android. One number that satisfies both. */
 export const MIN_TARGET = 48;
 
@@ -108,28 +154,22 @@ type Variant = {
   fontSize: number;
   lineHeight: number;
   letterSpacing?: number;
-  textTransform?: 'uppercase';
   fontVariant?: ('tabular-nums' | 'lining-nums')[];
 };
 
 // App scale: the guide's (tokens.json type.appScale) made smaller on 2026-12-27 at Vansh's request so a screen shows more
-// (four lead cards in one view). Body 15 (was 16), section 17 (was 20), title 24 (was 28). Minimum label stays 12.
+// (four lead cards in one view). Body 15 (was 16), section 17 (was 20), title 24 (was 28). M24 S2: label 13, stat number 22.
 export const typography: Record<TextVariant, Variant> = {
   title: { fontFamily: fonts.displayStrong, fontSize: 24, lineHeight: 30, letterSpacing: -0.48 },
   section: { fontFamily: fonts.displayStrong, fontSize: 17, lineHeight: 22 },
   body: { fontFamily: fonts.text, fontSize: 15, lineHeight: 21 },
   bodyStrong: { fontFamily: fonts.textStrong, fontSize: 15, lineHeight: 21 },
-  label: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 12,
-    lineHeight: 16,
-    letterSpacing: 2.16,
-    textTransform: 'uppercase',
-  },
+  // Sentence case, never wide capitals on the phone (M24 S2). The web keeps its mono caps labels.
+  label: { fontFamily: fonts.textMedium, fontSize: 13, lineHeight: 18 },
   numeral: {
     fontFamily: fonts.displayLight,
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 22,
+    lineHeight: 28,
     fontVariant: ['tabular-nums'],
   },
 };

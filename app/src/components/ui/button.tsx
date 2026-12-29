@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { gradients } from '../../theme/tokens.generated.ts';
 import { Icon, type IconName } from './icon.tsx';
@@ -74,7 +74,12 @@ export function Button({
       <View style={styles.row}>
         {loading ? <ActivityIndicator color={primary ? colors.onAccent : colors.ink} /> : null}
         {shownIcon && !loading ? <Icon name={shownIcon} size={20} color={iconColor} /> : null}
-        <Text variant="bodyStrong" tone={primary ? 'onAccent' : 'ink'} numberOfLines={1}>
+        <Text
+          variant="bodyStrong"
+          tone={primary ? 'onAccent' : 'ink'}
+          numberOfLines={2}
+          style={styles.label}
+        >
           {label}
         </Text>
       </View>
@@ -125,6 +130,7 @@ const useStyles = themed((colors) =>
     auto: { alignSelf: 'flex-start' },
     secondary: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.panel },
     danger: { borderWidth: 1.5, borderColor: colors.danger, backgroundColor: colors.panel },
-    row: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    row: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
+    label: { flexShrink: 1, textAlign: 'center' },
   }),
 );

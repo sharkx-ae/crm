@@ -3,8 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { ClientLeadRow, StaffLeadRow, WaitingLeadRow } from '../../contracts/leads.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { radius, space } from '../../theme/theme.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
+import { cardShell, layout, MIN_TARGET } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
+import { CardHead } from '../ui/card-head.tsx';
 import { Text } from '../ui/text.tsx';
 import { OwnerChip } from './owner-chip.tsx';
 import { SourceTag, sourceLabel } from './source-tag.tsx';
@@ -43,6 +45,7 @@ export const LeadCard = memo(function LeadCard({
   action?: ReactNode;
 }) {
   const styles = useStyles();
+  const large = useLargeText();
   const name = row.name ?? t('leads.detail.unnamed');
   const when = timeAgo(row.createdAt);
   const waiting = forClient && row.status === 'new';
@@ -64,28 +67,24 @@ export const LeadCard = memo(function LeadCard({
       onPress={() => onPress(row)}
       style={({ pressed }) => [action ? styles.inner : styles.card, pressed && styles.pressed]}
     >
-      <View style={styles.top}>
-        <Text variant="bodyStrong" numberOfLines={1} style={styles.name}>
-          {name}
-        </Text>
-        <Text tone="muted" numberOfLines={1} style={styles.when}>
-          {when}
-        </Text>
-      </View>
-      <SourceTag source={row.source} answers={row.answers} compact />
-      {context ? (
-        <Text tone="muted" numberOfLines={2}>
-          {context}
-        </Text>
-      ) : null}
-      {waiting ? (
-        <View style={styles.meta}>
-          <View style={styles.accentDot} />
-          <Text variant="label" tone="accent" style={styles.waiting}>
-            {t('leads.waiting')}
+      {/* Three groups (M24 S2): the name and the age, the facts that belong to them, then the status and the owner. */}
+      <View style={styles.facts}>
+        <CardHead title={name} end={<Text tone="muted">{when}</Text>} />
+        <SourceTag source={row.source} answers={row.answers} compact />
+        {context ? (
+          <Text tone="muted" numberOfLines={large ? undefined : 2}>
+            {context}
           </Text>
-        </View>
-      ) : null}
+        ) : null}
+        {waiting ? (
+          <View style={styles.meta}>
+            <View style={styles.accentDot} />
+            <Text variant="label" tone="accent" style={styles.waiting}>
+              {t('leads.waiting')}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       <View style={styles.footer}>
         <View style={styles.status}>
           <StatusLabel status={row.status} />
@@ -107,49 +106,22 @@ export const LeadCard = memo(function LeadCard({
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    card: {
-      backgroundColor: colors.panel,
-      borderRadius: radius.panel,
-      borderWidth: 1,
-      borderColor: colors.line,
-      paddingHorizontal: space[4],
-      paddingVertical: space[3],
-      gap: space[2],
-      minHeight: 64,
-    },
-    withAction: {
-      backgroundColor: colors.panel,
-      borderRadius: radius.panel,
-      borderWidth: 1,
-      borderColor: colors.line,
-      overflow: 'hidden',
-    },
-    inner: {
-      paddingHorizontal: space[4],
-      paddingVertical: space[3],
-      gap: space[2],
-      minHeight: 64,
-    },
-    action: { paddingHorizontal: space[4], paddingBottom: space[3] },
+    card: { ...cardShell(colors), minHeight: MIN_TARGET },
+    withAction: { ...cardShell(colors), padding: 0, gap: 0, overflow: 'hidden' },
+    inner: { padding: layout.card, gap: layout.group, minHeight: MIN_TARGET },
+    action: { paddingHorizontal: layout.card, paddingBottom: layout.card },
     pressed: { backgroundColor: colors.hover },
-    top: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: space[3],
-    },
-    name: { flex: 1 },
-    when: { flexShrink: 0 },
+    facts: { gap: layout.line },
     // The status pill never shrinks: it is read in full, whatever sits beside it.
     status: { flexShrink: 0 },
-    meta: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
     waiting: { flexShrink: 1 },
     footer: {
-      marginTop: space[1],
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: space[3],
+      gap: layout.icon,
     },
     accentDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
   }),

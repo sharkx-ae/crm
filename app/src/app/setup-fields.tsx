@@ -38,7 +38,7 @@ import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
-import { MIN_TARGET, space } from '../theme/theme.ts';
+import { layout, MIN_TARGET, space } from '../theme/theme.ts';
 import { themed, useTheme } from '../theme/theme-context.tsx';
 
 // The last step of setting up a connection (M16 S3): one card per form, each question a row that opens a sheet of targets.
@@ -277,7 +277,7 @@ function Fields({
         const draft = drafts[f.id] ?? {};
         const questions = Object.keys(draft);
         return (
-          <Card key={f.id} style={styles.card}>
+          <Card key={f.id}>
             {forms.length > 1 ? (
               <Text tone="muted">
                 {t('integrations.setup.formOf', { n: i + 1, total: forms.length })}
@@ -317,7 +317,6 @@ function Fields({
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    card: { gap: space[2] },
     row: {
       minHeight: MIN_TARGET,
       flexDirection: 'row',
@@ -327,6 +326,6 @@ const useStyles = themed((colors) =>
       borderTopWidth: 1,
       borderTopColor: colors.line,
     },
-    rowText: { flex: 1, gap: 2 },
+    rowText: { flex: 1, gap: layout.line },
   }),
 );

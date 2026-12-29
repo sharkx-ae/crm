@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { radius, space } from '../../theme/theme.ts';
+import { layout, radius, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
+import { Hairline } from './hairline.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
 
@@ -43,23 +44,26 @@ export function ListRow({
       accessibilityRole={link ? 'link' : 'button'}
       accessibilityLabel={hint ? `${title}. ${hint}` : title}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !first && styles.line, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
+      {first ? null : <Hairline start={TEXT_START} />}
       <Icon
         name={icon}
-        size={22}
+        size={ICON}
         color={danger ? colors.danger : action ? colors.ink : colors.link}
       />
       <View style={styles.title}>
-        <Text variant={hint ? 'bodyStrong' : 'body'} numberOfLines={2}>
-          {title}
-        </Text>
+        <Text variant={hint ? 'bodyStrong' : 'body'}>{title}</Text>
         {hint ? <Text tone="muted">{hint}</Text> : null}
       </View>
       {action ? null : <Icon name="forward" size={20} color={colors.inkMuted} />}
     </Pressable>
   );
 }
+
+const ICON = 22;
+// Where a row's words begin: the hairline begins there too.
+const TEXT_START = layout.card + ICON + layout.icon;
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
@@ -74,12 +78,11 @@ const useStyles = themed((colors) =>
       minHeight: 56,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[3],
-      paddingHorizontal: space[4],
+      gap: layout.icon,
+      paddingHorizontal: layout.card,
       paddingVertical: space[2],
     },
-    line: { borderTopWidth: 1, borderTopColor: colors.line },
     pressed: { backgroundColor: colors.raised },
-    title: { flex: 1 },
+    title: { flex: 1, gap: layout.line },
   }),
 );

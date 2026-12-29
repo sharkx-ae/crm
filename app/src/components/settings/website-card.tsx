@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
 import { clientsChanged, projectSettingsChanged } from '../../lib/data/signal.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { useStillOpen } from '../../lib/nav/use-still-open.ts';
@@ -11,7 +10,6 @@ import {
   websiteOk,
   websiteToSend,
 } from '../../lib/settings/website.ts';
-import { space } from '../../theme/theme.ts';
 import { Card } from '../ui/card.tsx';
 import { Text } from '../ui/text.tsx';
 import { TextField } from '../ui/text-field.tsx';
@@ -65,7 +63,7 @@ export function WebsiteCard({
   };
 
   return (
-    <Card style={styles.card}>
+    <Card>
       <TextField
         label={t('projectSettings.website.title')}
         value={value}
@@ -94,5 +92,3 @@ export function WebsiteCard({
     </Card>
   );
 }
-
-const styles = StyleSheet.create({ card: { gap: space[3] } });

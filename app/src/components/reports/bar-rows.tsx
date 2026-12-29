@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -34,9 +34,7 @@ export function BarRows({ rows }: { rows: readonly BarRow[] }) {
             <View style={styles.top}>
               <View style={styles.label}>
                 {r.leading}
-                <Text numberOfLines={2} style={styles.labelText}>
-                  {r.label}
-                </Text>
+                <Text style={styles.labelText}>{r.label}</Text>
               </View>
               <Text variant="bodyStrong" style={styles.value}>
                 {r.valueText}
@@ -83,16 +81,16 @@ export function BarRows({ rows }: { rows: readonly BarRow[] }) {
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    list: { gap: space[3] },
-    row: { gap: space[2] },
+    list: { gap: layout.group },
+    row: { gap: layout.line },
     press: { minHeight: MIN_TARGET, justifyContent: 'center' },
     top: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: space[3],
+      gap: layout.picture,
     },
-    label: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
+    label: { flexDirection: 'row', alignItems: 'center', gap: layout.icon, flexShrink: 1 },
     labelText: { flexShrink: 1 },
     value: { flexShrink: 0 },
     track: { height: 8, borderRadius: 4, backgroundColor: colors.hover, overflow: 'hidden' },

@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import type { LeadStatus } from '../../contracts/common.ts';
 import type { Draft } from '../../lib/conversion/mapping.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
 import { StatusLabel } from '../leads/status-label.tsx';
 import { Card } from '../ui/card.tsx';
@@ -25,7 +25,7 @@ export function MappingCard({
   const { colors } = useTheme();
   const name = t(`conversion.status.${status}`);
   return (
-    <Card style={styles.card}>
+    <Card>
       <Pressable
         accessibilityRole="switch"
         accessibilityLabel={t('conversion.mapping.sendLabel', { status: name })}
@@ -75,13 +75,12 @@ export function MappingCard({
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space[3] },
   row: {
     minHeight: MIN_TARGET,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: space[3],
+    gap: layout.group,
   },
 });

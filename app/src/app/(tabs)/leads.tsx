@@ -35,7 +35,7 @@ import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { boxAfterQuery, needsQuery, searchWords } from '../../lib/leads/search-box.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 
 type Row = ClientLeadRow | StaffLeadRow;
@@ -349,7 +349,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
   );
 }
 
-const Gap = () => <View style={{ height: space[2] }} />;
+const Gap = () => <View style={{ height: layout.list }} />;
 
 const useStyles = themed((colors) =>
   StyleSheet.create({

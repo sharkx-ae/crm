@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import type { PhoneAuditEntry } from '../../contracts/audit.ts';
 import { actionIcon, actionText, whoLine } from '../../lib/audit/present.ts';
-import { space } from '../../theme/theme.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
+import { layout } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
 import { Card } from '../ui/card.tsx';
 import { Icon } from '../ui/icon.tsx';
@@ -10,6 +11,7 @@ import { Text } from '../ui/text.tsx';
 /** One audit entry: what happened, who and for which client project, and the time. Read only. */
 export function EntryCard({ entry, time }: { entry: PhoneAuditEntry; time: string }) {
   const { colors } = useTheme();
+  const large = useLargeText();
   const what = actionText(entry.action);
   const who = whoLine(entry);
   return (
@@ -19,14 +21,15 @@ export function EntryCard({ entry, time }: { entry: PhoneAuditEntry; time: strin
         <View style={styles.text}>
           <Text variant="bodyStrong">{what}</Text>
           <Text tone="muted">{who}</Text>
+          {large ? <Text tone="muted">{time}</Text> : null}
         </View>
-        <Text tone="muted">{time}</Text>
+        {large ? null : <Text tone="muted">{time}</Text>}
       </View>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  text: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
+  text: { flex: 1, gap: layout.line },
 });

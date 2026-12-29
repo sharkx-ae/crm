@@ -66,13 +66,7 @@ export function ColumnChart({
         {Array.from({ length: cells }, (_, c) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed number of axis cells
           <View key={c} style={{ flex: Math.min(every, values.length - c * every) }}>
-            <Text
-              variant="label"
-              tone="muted"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={styles.axisText}
-            >
+            <Text variant="label" tone="muted" numberOfLines={1} adjustsFontSizeToFit>
               {axis(c * every)}
             </Text>
           </View>
@@ -85,5 +79,4 @@ export function ColumnChart({
 const styles = StyleSheet.create({
   wrap: { gap: space[2] },
   axis: { flexDirection: 'row' },
-  axisText: { textTransform: 'none', letterSpacing: 0 },
 });

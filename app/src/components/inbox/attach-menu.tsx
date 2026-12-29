@@ -67,7 +67,7 @@ export function AttachMenu({
                   <View style={[styles.circle, { backgroundColor: colors.yan[c.color] }]}>
                     <Icon name={c.icon} size={26} color={colors.onAccent} />
                   </View>
-                  <Text variant="label" tone="muted" numberOfLines={2} style={styles.name}>
+                  <Text variant="label" style={styles.name}>
                     {t(c.label)}
                   </Text>
                 </Pressable>
@@ -110,6 +110,6 @@ const useStyles = themed((colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    name: { textAlign: 'center', letterSpacing: 0, textTransform: 'none' },
+    name: { textAlign: 'center' },
   }),
 );

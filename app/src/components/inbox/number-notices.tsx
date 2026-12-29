@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import type { InboxNumber } from '../../contracts/inbox.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { attentionLines, importing } from '../../lib/inbox/notices.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
 import { radius, space } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 import { Notice } from '../states/notice.tsx';
@@ -13,6 +14,7 @@ const MAX_IMPORTING = 2;
 // bar. Hidden at 100%. Follows web/src/components/inbox/sync-bar.tsx.
 export function ImportStrip({ numbers }: { numbers: readonly InboxNumber[] }) {
   const styles = useStyles();
+  const large = useLargeText();
   const list = importing(numbers);
   if (list.length === 0) return null;
   return (
@@ -22,7 +24,7 @@ export function ImportStrip({ numbers }: { numbers: readonly InboxNumber[] }) {
         return (
           <View key={n.id} style={styles.item}>
             <View style={styles.line}>
-              <Text variant="label" numberOfLines={1} style={styles.grow}>
+              <Text variant="label" numberOfLines={large ? undefined : 1} style={styles.grow}>
                 {title}
               </Text>
               <Text variant="label" tone="muted">

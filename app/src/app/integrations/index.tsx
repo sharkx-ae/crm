@@ -18,7 +18,7 @@ import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useMe, useSession } from '../../lib/session/session-context.tsx';
-import { space } from '../../theme/theme.ts';
+import { layout } from '../../theme/theme.ts';
 
 // Integrations for staff, Connectors for a client user (M16 S1, as on the web): one card per connector, in the web's
 // order, with its health, its account and last lead, and the note in plain words. A card opens that connector.
@@ -143,4 +143,4 @@ function Hub({ projectId }: { projectId: string }) {
   );
 }
 
-const styles = StyleSheet.create({ list: { gap: space[3] } });
+const styles = StyleSheet.create({ list: { gap: layout.list } });

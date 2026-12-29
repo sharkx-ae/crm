@@ -16,7 +16,14 @@ export function TabHeader({ title }: { title: string }) {
     <View style={styles.wrap}>
       <View style={styles.row}>
         <YanMonogram size={28} label={t('common.appName')} />
-        <Text variant="title" numberOfLines={1} accessibilityRole="header" style={styles.title}>
+        <Text
+          variant="title"
+          numberOfLines={2}
+          // A one-word title cannot wrap: it grows less than the body, so it is never cut off (M24 S2).
+          maxFontSizeMultiplier={1.4}
+          accessibilityRole="header"
+          style={styles.title}
+        >
           {title}
         </Text>
         <Pressable

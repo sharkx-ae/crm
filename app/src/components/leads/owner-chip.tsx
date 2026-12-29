@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { initials, personColor } from '../../lib/design/avatar.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
 import { space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
@@ -18,12 +19,13 @@ export function OwnerChip({
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const large = useLargeText();
   const named = ownerId !== null && ownerName !== null;
   return (
     <View
       accessible
       accessibilityLabel={`${t('leads.detail.owner')}: ${named ? ownerName : t('leads.unassigned')}`}
-      style={styles.row}
+      style={[styles.row, !large && styles.beside]}
     >
       {named ? (
         <View style={[styles.circle, { backgroundColor: personColor(ownerId, colors).fill }]}>
@@ -37,7 +39,7 @@ export function OwnerChip({
       ) : (
         <View style={[styles.circle, styles.dashed]} />
       )}
-      <Text variant="label" tone="muted" numberOfLines={1} style={styles.name}>
+      <Text variant="label" numberOfLines={large ? undefined : 1} style={styles.name}>
         {named ? ownerName : t('leads.unassigned')}
       </Text>
     </View>
@@ -51,8 +53,9 @@ const useStyles = themed((colors) =>
       alignItems: 'center',
       gap: space[2],
       flexShrink: 1,
-      maxWidth: '60%',
     },
+    // Beside the status pill it leaves the pill its room.
+    beside: { maxWidth: '60%' },
     circle: {
       width: SIZE,
       height: SIZE,
@@ -61,7 +64,7 @@ const useStyles = themed((colors) =>
       justifyContent: 'center',
     },
     dashed: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.inkFaint },
-    letters: { letterSpacing: 0, fontSize: 10 },
+    letters: { fontSize: 10 },
     name: { flexShrink: 1 },
   }),
 );

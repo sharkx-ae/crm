@@ -76,7 +76,8 @@ const useStyles = themed((colors) =>
       backgroundColor: colors.panel,
     },
     segment: {
-      flex: 1,
+      flexGrow: 1,
+      flexShrink: 0,
       minHeight: MIN_TARGET - 8,
       flexDirection: 'row',
       alignItems: 'center',

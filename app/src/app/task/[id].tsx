@@ -1,12 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Screen } from '../../components/layout/screen.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
 import { Notice } from '../../components/states/notice.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Card } from '../../components/ui/card.tsx';
+import { Fact } from '../../components/ui/fact.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
@@ -21,7 +22,7 @@ import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET } from '../../theme/theme.ts';
 
 // One task (staff and the client's own users, R16). It reads the task from what the list loaded; opened without that (a restart), it loads the list.
 function TaskScreen() {
@@ -108,30 +109,23 @@ function TaskScreen() {
         {task.title}
       </Text>
       {error ? <Notice icon="alert" text={error} /> : null}
-      <Card style={styles.card}>
-        <Text variant="label" tone="muted">
-          {t('tasks.detail.due')}
-        </Text>
-        <Text>{task.dueAt ? dueLabel(task.dueAt, zone) : t('tasks.groups.noDue')}</Text>
-        {task.overdue && !done ? (
-          <Text variant="label" tone="muted">
-            {t('tasks.overdue')}
-          </Text>
-        ) : null}
+      <Card>
+        <Fact
+          label={t('tasks.detail.due')}
+          value={task.dueAt ? dueLabel(task.dueAt, zone) : t('tasks.groups.noDue')}
+        />
+        {task.overdue && !done ? <Text variant="label">{t('tasks.overdue')}</Text> : null}
         {done && task.doneAt ? (
           <Text tone="muted">
             {t('tasks.detail.doneAt', { time: dueLabel(task.doneAt, zone) })}
           </Text>
         ) : null}
       </Card>
-      <Card style={styles.card}>
-        <Text variant="label" tone="muted">
-          {t('tasks.detail.lead')}
-        </Text>
+      <Card>
         {task.leadId ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={task.leadName ?? t('leads.detail.unnamed')}
+            accessibilityLabel={`${t('tasks.detail.lead')}: ${task.leadName ?? t('leads.detail.unnamed')}`}
             onPress={() =>
               router.push({
                 pathname: '/lead/[id]',
@@ -140,20 +134,23 @@ function TaskScreen() {
             }
             style={styles.link}
           >
-            <Text style={styles.flex} numberOfLines={1}>
-              {task.leadName ?? t('leads.detail.unnamed')}
-            </Text>
+            <View style={styles.flex}>
+              <Fact
+                label={t('tasks.detail.lead')}
+                value={task.leadName ?? t('leads.detail.unnamed')}
+              />
+            </View>
             <Icon name="forward" size={20} />
           </Pressable>
         ) : (
-          <Text tone="muted">{t('tasks.detail.noLead')}</Text>
+          <Fact label={t('tasks.detail.lead')} value={t('tasks.detail.noLead')} />
         )}
       </Card>
-      <Card style={styles.card}>
-        <Text variant="label" tone="muted">
-          {t('tasks.detail.assignee')}
-        </Text>
-        <Text>{task.assigneeName ?? t('tasks.detail.unassigned')}</Text>
+      <Card>
+        <Fact
+          label={t('tasks.detail.assignee')}
+          value={task.assigneeName ?? t('tasks.detail.unassigned')}
+        />
       </Card>
     </Screen>
   );
@@ -168,8 +165,7 @@ export default function Task() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space[2] },
-  link: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: MIN_TARGET },
+  link: { flexDirection: 'row', alignItems: 'center', gap: layout.icon, minHeight: MIN_TARGET },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
 });

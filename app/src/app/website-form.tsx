@@ -35,7 +35,7 @@ import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { fonts, MIN_TARGET, space } from '../theme/theme.ts';
+import { fonts, layout, MIN_TARGET, space } from '../theme/theme.ts';
 import { useTheme } from '../theme/theme-context.tsx';
 
 // Website form (M16 S4): the script to send to whoever runs the site, the site addresses that may send the form, and a new
@@ -190,10 +190,8 @@ function Form({ projectId }: { projectId: string }) {
       {snippet ? (
         <>
           <Text tone="muted">{t('integrations.snippet.help')}</Text>
-          <Card style={styles.code}>
-            <Text variant="label" tone="muted">
-              {t('integrations.snippet.script')}
-            </Text>
+          <Card>
+            <Text variant="label">{t('integrations.snippet.script')}</Text>
             {script ? (
               <Text selectable style={styles.script} accessibilityLabel={script}>
                 {script}
@@ -209,9 +207,7 @@ function Form({ projectId }: { projectId: string }) {
             onPress={share}
           />
 
-          <Text variant="label" tone="muted">
-            {t('integrations.snippet.origins')}
-          </Text>
+          <Text variant="label">{t('integrations.snippet.origins')}</Text>
           <Text tone="muted">{t('integrations.snippet.originsHint')}</Text>
           <View style={styles.sites}>
             {sites.map((value, i) => (
@@ -266,10 +262,9 @@ function Form({ projectId }: { projectId: string }) {
 }
 
 const styles = StyleSheet.create({
-  code: { gap: space[2] },
   // The script is code, left to right in every language, and wraps at the screen's edge instead of scrolling.
   script: { writingDirection: 'ltr', fontFamily: fonts.mono },
-  sites: { gap: space[2] },
+  sites: { gap: layout.group },
   site: { flexDirection: 'row', alignItems: 'flex-end', gap: space[2] },
   field: { flex: 1 },
   trash: {

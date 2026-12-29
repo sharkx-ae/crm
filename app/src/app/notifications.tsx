@@ -26,7 +26,7 @@ import {
 import { actionFor, type PushStatus } from '../lib/push/status.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { space } from '../theme/theme.ts';
+import { layout, space } from '../theme/theme.ts';
 import { useTheme } from '../theme/theme-context.tsx';
 
 // M4.4: this phone's notifications. Turn them on or off for this phone, pause all, and pick quiet hours from a few
@@ -82,7 +82,7 @@ function NotificationsScreen() {
       {prefs.status === 'error' ? <ErrorState error={prefs.error} onRetry={prefs.reload} /> : null}
       {status !== null && prefs.status === 'ready' ? (
         <>
-          <Card style={styles.card}>
+          <Card>
             <Text variant="bodyStrong">{t(`notifications.status.${status}`)}</Text>
             {action ? (
               <Button
@@ -97,7 +97,7 @@ function NotificationsScreen() {
               />
             ) : null}
           </Card>
-          <Card style={styles.card}>
+          <Card>
             <View style={styles.row}>
               <View style={styles.flex}>
                 <Text variant="bodyStrong">{t('notifications.pause')}</Text>
@@ -112,7 +112,7 @@ function NotificationsScreen() {
               />
             </View>
           </Card>
-          <Card style={styles.card}>
+          <Card>
             <Text variant="bodyStrong">{t('notifications.quiet.title')}</Text>
             <View style={styles.chips}>
               {presetKeys.map((key: QuietPreset) => (
@@ -141,8 +141,7 @@ export default function Notifications() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space[3] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: layout.group },
   flex: { flex: 1, gap: space[1] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });

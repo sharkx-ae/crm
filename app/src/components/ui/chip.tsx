@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { radius, space } from '../../theme/theme.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
+import { layout, radius, space } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
@@ -21,6 +22,7 @@ export function Chip({
   leading?: ReactNode;
 }) {
   const styles = useStyles();
+  const large = useLargeText();
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,7 +33,7 @@ export function Chip({
       style={[styles.chip, selected && styles.selected]}
     >
       {leading}
-      <Text variant="body" numberOfLines={1} style={styles.label}>
+      <Text variant="body" numberOfLines={large ? undefined : 1} style={styles.label}>
         {label}
       </Text>
       {trailingIcon ? <Icon name={trailingIcon} size={18} /> : null}
@@ -50,7 +52,7 @@ const useStyles = themed((colors) =>
       borderColor: colors.lineStrong,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[2],
+      gap: layout.icon,
     },
     label: { flexShrink: 1 },
     selected: { backgroundColor: colors.accentSoft, borderColor: colors.accent },

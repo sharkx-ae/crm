@@ -2,8 +2,9 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import type { BusinessHoursDay } from '../../contracts/projects.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { badDay, dayName } from '../../lib/settings/hours.ts';
-import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { layout, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
+import { Hairline } from '../ui/hairline.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -41,7 +42,8 @@ export function DayRow({
     </Pressable>
   );
   return (
-    <View style={[styles.row, !first && styles.line]}>
+    <View style={styles.row}>
+      {first ? null : <Hairline start={layout.card} />}
       <Text style={styles.name}>{name}</Text>
       {day.open ? (
         <View style={styles.times}>
@@ -76,12 +78,13 @@ const useStyles = themed((colors) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
+      // A closed day has one low line: it sits in the middle of the row.
+      alignContent: 'center',
       gap: space[2],
-      paddingHorizontal: space[3],
+      paddingHorizontal: layout.card,
       paddingVertical: space[2],
       minHeight: 56,
     },
-    line: { borderTopWidth: 1, borderTopColor: colors.line },
     name: { flexGrow: 1, minWidth: 82 },
     times: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[1] },
     time: {
@@ -95,7 +98,7 @@ const useStyles = themed((colors) =>
       borderColor: colors.lineStrong,
     },
     bad: { borderColor: colors.danger },
-    error: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    error: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: layout.icon },
     flex: { flex: 1 },
   }),
 );

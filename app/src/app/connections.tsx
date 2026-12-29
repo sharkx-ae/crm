@@ -27,7 +27,7 @@ import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { space } from '../theme/theme.ts';
+import { layout, space } from '../theme/theme.ts';
 
 // Connections (staff, M16 S1): every client project's connectors in one list, "Needs attention" first, with the web's
 // filters (client project, connector, health). A row opens that connector inside its client project.
@@ -173,5 +173,5 @@ function Connections() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: space[2] },
-  list: { gap: space[3] },
+  list: { gap: layout.list },
 });

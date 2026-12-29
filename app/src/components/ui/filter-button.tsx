@@ -59,6 +59,6 @@ const useStyles = themed((colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeText: { color: colors.onFill, lineHeight: 16, letterSpacing: 0 },
+    badgeText: { color: colors.onFill, lineHeight: 16 },
   }),
 );

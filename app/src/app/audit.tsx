@@ -20,7 +20,7 @@ import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { space } from '../theme/theme.ts';
+import { layout, space } from '../theme/theme.ts';
 import { useTheme } from '../theme/theme-context.tsx';
 
 // The audit log (M19 S3): super admin only, read only, newest first, 50 at a time while scrolling.
@@ -80,7 +80,7 @@ function AuditLog() {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) =>
           'day' in item ? (
-            <Text variant="label" tone="muted" accessibilityRole="header" style={styles.day}>
+            <Text variant="label" accessibilityRole="header" style={styles.day}>
               {item.day}
             </Text>
           ) : (
@@ -120,7 +120,7 @@ function AuditLog() {
   );
 }
 
-const Gap = () => <View style={{ height: space[2] }} />;
+const Gap = () => <View style={{ height: layout.list }} />;
 
 function Filters() {
   const router = useRouter();
@@ -145,7 +145,7 @@ export default function AuditRoute() {
 }
 
 const styles = StyleSheet.create({
-  zone: { paddingTop: space[2] },
+  zone: { paddingTop: space[2], paddingHorizontal: layout.screen },
   content: { paddingHorizontal: space[4], paddingBottom: space[8] },
   day: { paddingTop: space[2] },
   footer: { gap: space[3], paddingVertical: space[4] },

@@ -1,22 +1,25 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import { radius, space } from '../../theme/theme.ts';
+import { cardShell, layout } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 
-/** A panel: radius 20 (brand), the panel role, a hairline border. */
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+/** A panel. `tile` is a stat card or a small tile: 12 inside. Never a card inside a card. */
+export function Card({
+  children,
+  style,
+  tile = false,
+}: {
+  children: ReactNode;
+  style?: ViewStyle;
+  tile?: boolean;
+}) {
   const styles = useStyles();
-  return <View style={[styles.card, style]}>{children}</View>;
+  return <View style={[styles.card, tile && styles.tile, style]}>{children}</View>;
 }
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    card: {
-      backgroundColor: colors.panel,
-      borderRadius: radius.panel,
-      borderWidth: 1,
-      borderColor: colors.line,
-      padding: space[4],
-    },
+    card: cardShell(colors),
+    tile: { padding: layout.tile, gap: layout.line },
   }),
 );
