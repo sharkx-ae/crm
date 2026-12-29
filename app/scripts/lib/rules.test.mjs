@@ -159,8 +159,9 @@ describe('findDemo (M21 S1)', () => {
     expect(findDemo(line, 'src/app/x.tsx').length).toBeGreaterThan(0);
   });
 
-  it('does not flag the mockup the screens follow', () => {
+  it('does not flag the mockup the screens follow, or demographics', () => {
     expect(findDemo('// as the mockup shows it', 'src/app/x.tsx')).toEqual([]);
+    expect(findDemo('"q": "Demographic questions"', 'messages/en/x.json')).toEqual([]);
   });
 
   it('allows a kept word only in its own file', () => {

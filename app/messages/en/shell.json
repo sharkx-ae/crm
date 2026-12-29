@@ -8,9 +8,6 @@
   "header": {
     "account": "Open menu"
   },
-  "signIn": {
-    "unavailable": "Sign-in is not available in this build yet."
-  },
   "nav": {
     "contacts": "Contacts",
     "pipeline": "Pipeline",

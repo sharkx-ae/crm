@@ -59,6 +59,8 @@ pnpm install
 pnpm start                      # then scan the QR code with Expo Go
 ```
 
+- The Expo Go in the stores opens one Expo SDK version only, and this app uses **SDK 58**. Expo has announced that the stores move to SDK 59 in early January 2027. After that Expo Go calls this project incompatible. Then: Android phone on a USB cable, or an emulator, `pnpm android` installs the matching Expo Go (needs Android's `adb`); on a Mac, `pnpm ios` does the same for the simulator; for an iPhone see `eas go` on expo.dev/go.
+- In Expo Go there are no push notifications, and platform sign-ins that return through a verified link do not come back to the app.
 - `localhost` on a real phone means the phone itself, so it does not work there.
 - Let port 4000 through your computer's firewall. To test the route, open `http://<IP>:4000/health` in the phone's browser.
 - Stop and start `pnpm start` after you change `app/.env.local` (`pnpm start --clear` if the old address stays).

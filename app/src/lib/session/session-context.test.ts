@@ -112,7 +112,10 @@ describe('a sign-in while the start check is still on its way (M23-03)', () => {
     }
   });
 
-  it('a phone slow to read the old session never replaces a sign-in made meanwhile', async () => {
+  it.each([
+    ['while the api checks the password', true],
+    ['after the sign-in is done', false],
+  ])('a phone that reads the old session %s never replaces the new sign-in', async (_n, before) => {
     let read = () => {};
     slow.read = new Promise((resolve) => {
       read = resolve;
@@ -121,14 +124,16 @@ describe('a sign-in while the start check is still on its way (M23-03)', () => {
     const now = open();
     const signing = now().signIn('new@example.com', 'secret');
     const login = await call('POST /auth/login');
-    read(); // already while the api checks the password
+    if (before) read();
     await settle();
     expect(calls).toHaveLength(1);
     login.answer({ stage: 'active', sessionToken: NEW, expiresAt: at, me: me(2, 'New') });
     await signing;
+    read();
     await settle();
     expect(calls).toHaveLength(1);
     expect(name(now())).toBe('New');
+    expect(safe.get(TOKEN_KEY)).toBe(NEW);
   });
 
   it('Try again shows the start screen and checks again', async () => {

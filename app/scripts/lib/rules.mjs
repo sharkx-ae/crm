@@ -180,9 +180,9 @@ export function findFixedColors(source, fileName = 'file.tsx') {
 
 // ---- M21 S1: nothing demo comes back into the app that goes to the stores.
 
-/** The words of M21 S1's search. "mockup" is the drawing the screens follow, not a mock. */
+/** The words of M21 S1's search. "mockup" is the drawing the screens follow, not a mock; "demographic" is a real word. */
 const DEMO_WORDS =
-  /dev.?login|dev.?bypass|devSignIn|__DEV__|states-?demo|sheet-?demo|demo|mock(?!up)|fixture|localhost|10\.0\.2\.2|127\.0\.0\.1|REPLACE-WITH|TODO|FIXME/gi;
+  /dev.?login|dev.?bypass|devSignIn|__DEV__|states-?demo|sheet-?demo|demo(?!graph)|mock(?!up)|fixture|localhost|10\.0\.2\.2|127\.0\.0\.1|REPLACE-WITH|TODO|FIXME/gi;
 
 /** A word that stays, in one file, and why. A new line here is a decision: say why. */
 export const DEMO_ALLOWED = [

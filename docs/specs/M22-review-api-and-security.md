@@ -31,7 +31,7 @@ The code to read is `git diff origin/master...app-changes`. Snapshots, lockfiles
 
 | Part | What | Written by | Reviewer |
 |---|---|---|---|
-| S1 | The guard: `lib/http`, `lib/rate-limit`, sign-in, `dev-login` | Dev B | Dev A, then **Alex** |
+| S1 | The guard: `lib/http`, `lib/rate-limit`, sign-in | Dev B | Dev A, then **Alex** |
 | S2 | Phone routes: `mobile/routes.ts`, `integrations-routes.ts`, `reports-routes.ts` | Dev B | Dev A |
 | S2 | Phone routes: `contacts-routes.ts`, `pipeline-routes.ts`, and those of M17 and M19 when they land | Dev A | Dev B |
 | S3 | Push: `modules/push`, the worker job, migration `0031` | Dev B | Dev A |
@@ -43,13 +43,13 @@ Check the author with `git log` before you start. Order: S1, S4, S2, S3.
 
 ## S1 · The guard
 
-Read `api/src/lib/http/{route,plugin,mobile-limit}.ts`, `lib/rate-limit/index.ts`, `modules/auth/dev-login.ts`, `lib/env.ts` and the sign-in routes in `mobile/routes.ts`.
+Read `api/src/lib/http/{route,plugin,mobile-limit}.ts`, `lib/rate-limit/index.ts`, `lib/env.ts` and the sign-in routes in `mobile/routes.ts`.
 
 **Check**
 - No route under `/m/v1` can be reached without a session, apart from the sign-in steps, and those are limited.
 - A half-signed-in session (before the emailed code) opens nothing else.
 - A phone cannot set its own address, use the web's token header, or reach a web route.
-- The demo sign-in cannot exist outside a developer's machine.
+- The demo sign-in (removed in M21 S1) has not come back.
 - Tokens, emails, codes and bodies are in no log and no error text.
 
 **Starting points**

@@ -8,7 +8,6 @@
   "version": "Version {version}",
   "privacy": "Privacy policy",
   "signOut": "Sign out",
-  "developer": "Foundation preview",
   "signOutTitle": "Sign out of YAN CRM?",
   "signOutBody": "You will need your email, password and a new code to sign in again.",
   "stay": "Stay signed in"

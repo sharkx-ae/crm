@@ -21,7 +21,7 @@ A bad build is stopped in the store console (halt the Play rollout; pause the iO
 APNs key and the FCM service account live in EAS credentials (`eas credentials`), never in git. Rotate: create the new key in the Apple or Google console, upload it with `eas credentials`, ship nothing to the app, then revoke the old key after a day. A leaked key: revoke at once; notifications pause until the new key is uploaded; sign-in and everything else is unaffected.
 
 ## Reviewer account
-One client user on a seeded client project, active at all times, with the mailbox described in the store document. After each approval, rotate its password and the mailbox's.
+One client user on a client project made for the review (through the web, never with the seed script), active at all times, with the mailbox described in the store document. After each approval, rotate its password and the mailbox's.
 
 ## Contacts and open decisions
 Support address, Apple and Google account owners, the reviewer mailbox owner: to be filled in by SHARKX.

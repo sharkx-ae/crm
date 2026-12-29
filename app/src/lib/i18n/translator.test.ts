@@ -28,7 +28,7 @@ describe('the English catalog', () => {
 
   it('has no exclamation marks and no SHARKX CRM product name (brand voice, R3)', () => {
     const all = JSON.stringify([
-      t('shell.signIn.unavailable'),
+      t('auth.boot.title'),
       t('states.error.generic'),
       t('states.offline.banner'),
       t('states.sessionExpired.body'),
