@@ -126,6 +126,24 @@ describe('moveLead', () => {
     expect(pipelineStore.get().board?.columns[0]?.cards).toHaveLength(1);
   });
 
+  it('R-P1: of three fast moves the last waits for the second, not only for the first', async () => {
+    const answers = [deferred<unknown>(), deferred<unknown>()];
+    let n = 0;
+    const api = {
+      moveLead: vi.fn(() => answers[n++]?.promise ?? never),
+      lead: vi.fn(async () => detail('x')),
+    };
+    void moveLead(api, vi.fn(), 'p1', 'a', stage);
+    void moveLead(api, vi.fn(), 'p1', 'a', { id: 's0', name: 'Stage 0' });
+    void moveLead(api, vi.fn(), 'p1', 'a', stage);
+    answers[0]?.resolve({});
+    await tick();
+    expect(api.moveLead).toHaveBeenCalledTimes(2);
+    answers[1]?.resolve({});
+    await tick();
+    expect(api.moveLead).toHaveBeenCalledTimes(3);
+  });
+
   it('R-P1: a waiting move never goes out after a sign-out', async () => {
     const first = deferred<unknown>();
     const api = { moveLead: vi.fn(() => first.promise), lead: vi.fn(async () => detail('x')) };
@@ -135,6 +153,38 @@ describe('moveLead', () => {
     first.resolve({});
     await Promise.all([one, two]);
     expect(api.moveLead).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['an answer that ends the session', new ApiError('UNAUTHENTICATED', 401)],
+    ['an answer of a session that is gone', new ApiError('INTERNAL', 0, { kind: 'stale' })],
+  ])('R-P10: after %s a waiting move is not sent, before the board is emptied', async (_n, over) => {
+    const first = deferred<unknown>();
+    const api = { moveLead: vi.fn(() => first.promise), lead: vi.fn(async () => detail('x')) };
+    const one = moveLead(api, vi.fn(), 'p1', 'a', stage);
+    const two = moveLead(api, vi.fn(), 'p1', 'a', { id: 's0', name: 'Stage 0' });
+    const three = moveLead(api, vi.fn(), 'p1', 'a', stage);
+    first.reject(over);
+    await Promise.all([one, two, three]);
+    expect(api.moveLead).toHaveBeenCalledTimes(1);
+  });
+
+  it('R-P11: a mark saved while the open lead is read again is not undone by the older answer', async () => {
+    const old = deferred<LeadDetail>();
+    const api = {
+      moveLead: async () => ({}),
+      lead: vi.fn(async () => detail('new')).mockReturnValueOnce(old.promise),
+    };
+    const moving = moveLead(api, vi.fn(), 'p1', 'a', stage);
+    await vi.waitFor(() => expect(api.lead).toHaveBeenCalled());
+    leadStore.patch('a', { name: 'new' } as LeadDetail['lead']);
+    old.resolve(detail('old'));
+    await moving;
+    expect(leadStore.get('a')).toEqual(detail('new'));
+  });
+
+  it('R-P12: a lost answer says to refresh first: when the refresh fails too, the old stage is still on screen', () => {
+    expect(t('pipeline.moveUnknown')).toMatch(/refresh the board/i);
   });
 
   it.each(['network', 'timeout', 'contract'] as const)(

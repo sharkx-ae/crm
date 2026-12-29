@@ -1,5 +1,5 @@
 import type { LeadDetail } from '../../contracts/leads.ts';
-import { ApiError } from '../api/error.ts';
+import { ApiError, isSessionOver } from '../api/error.ts';
 import { knownReason } from '../api/error-message.ts';
 import { leadStore } from '../data/lead-store.ts';
 import { pipelineStore } from '../data/pipeline-store.ts';
@@ -40,8 +40,11 @@ export async function moveLead(
   const earlier = pipelineStore.earlierAnswer(started);
   const answer = (async () => {
     if (earlier) {
-      await earlier.catch(() => undefined);
-      // Signed out meanwhile: it must not go out as the next person.
+      // Signed out meanwhile: it must not go out as the next person. An answer that ends the session is here before the
+      // board is emptied for it, so it is looked at too.
+      await earlier.catch((e: unknown) => {
+        if (isSessionOver(e)) throw e;
+      });
       if (!pipelineStore.current(started)) throw new ApiError('INTERNAL', 0, { kind: 'stale' });
     }
     await api.moveLead(projectId, leadId, stage.id);
@@ -57,10 +60,13 @@ export async function moveLead(
   pipelineStore.endMove(started);
   toast(t('pipeline.moved', { stage: stage.name }));
   // A lead that is open shows the move in its activity.
-  if (!leadStore.get(leadId)) return;
   try {
-    const detail = await api.lead(leadId, projectId);
-    if (pipelineStore.current(started) && leadStore.get(leadId)) leadStore.set(leadId, detail);
+    for (let seen = leadStore.get(leadId); seen; seen = leadStore.get(leadId)) {
+      const detail = await api.lead(leadId, projectId);
+      if (!pipelineStore.current(started)) return;
+      // Marked, assigned or moved once more while this was on its way: this answer may be older than that, so ask again.
+      if (leadStore.get(leadId) === seen) return leadStore.set(leadId, detail);
+    }
   } catch {
     // the open lead simply stays as it was
   }
