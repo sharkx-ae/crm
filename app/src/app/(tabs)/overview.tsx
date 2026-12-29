@@ -19,6 +19,7 @@ import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
 import { Card } from '../../components/ui/card.tsx';
 import { KpiGrid } from '../../components/ui/kpi-tile.tsx';
+import { Section } from '../../components/ui/section.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import type { LeadTab } from '../../contracts/leads.ts';
 import { useLeadVersion } from '../../lib/data/lead-store.ts';
@@ -33,7 +34,7 @@ import { cardColumns, chunk, kpiColumns } from '../../lib/layout/size-class.ts';
 import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { onlyFilter } from '../../lib/leads/filters.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { space } from '../../theme/theme.ts';
+import { layout } from '../../theme/theme.ts';
 
 export default function OverviewTab() {
   return (
@@ -122,7 +123,7 @@ function OverviewBody({ projectId }: { projectId: string }) {
               onOverdueTasks={() => router.navigate('/tasks')}
             />
           ) : null}
-          <Card style={styles.chart}>
+          <Card>
             <Text variant="label" tone="muted">
               {t('overview.chart.title')}
             </Text>
@@ -140,24 +141,28 @@ function OverviewBody({ projectId }: { projectId: string }) {
                 .filter(Boolean)
                 .join(' ')}
             />
-            {/* The chart above already says both sentences to a screen reader: not twice */}
-            <Text tone="muted" importantForAccessibility="no" accessibilityElementsHidden>
-              {t('overview.chart.summary', { total: stats.total, perDay: stats.perDay })}
-            </Text>
-            {stats.best ? (
-              <Text
-                variant="label"
-                tone="muted"
-                importantForAccessibility="no"
-                accessibilityElementsHidden
-              >
-                {t('overview.chart.best', { day: plainDay(stats.best.date), n: stats.best.count })}
+            <View style={styles.summary}>
+              {/* The chart above already says both sentences to a screen reader: not twice */}
+              <Text tone="muted" importantForAccessibility="no" accessibilityElementsHidden>
+                {t('overview.chart.summary', { total: stats.total, perDay: stats.perDay })}
               </Text>
-            ) : null}
+              {stats.best ? (
+                <Text
+                  variant="label"
+                  tone="muted"
+                  importantForAccessibility="no"
+                  accessibilityElementsHidden
+                >
+                  {t('overview.chart.best', {
+                    day: plainDay(stats.best.date),
+                    n: stats.best.count,
+                  })}
+                </Text>
+              ) : null}
+            </View>
           </Card>
           {ready.view === 'client' && ready.waiting.length > 0 ? (
-            <View style={styles.waiting}>
-              <Text variant="section">{t('overview.waitingTitle')}</Text>
+            <Section title={t('overview.waitingTitle')} variant="section">
               {chunk(ready.waiting.slice(0, 5), cardCols).map((rowItems) => (
                 <GridRow
                   key={rowItems[0]?.id}
@@ -174,7 +179,7 @@ function OverviewBody({ projectId }: { projectId: string }) {
                   )}
                 />
               ))}
-            </View>
+            </Section>
           ) : null}
           <StageSnapshot
             by={ready.byStatus}
@@ -193,6 +198,6 @@ function OverviewBody({ projectId }: { projectId: string }) {
 }
 
 const styles = StyleSheet.create({
-  chart: { gap: space[2] },
-  waiting: { gap: space[3] },
+  // The two sentences under the chart belong together (M24 S2).
+  summary: { gap: layout.line },
 });

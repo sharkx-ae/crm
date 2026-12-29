@@ -31,10 +31,26 @@ describe('sheetSize (M24 S5)', () => {
     });
   });
 
+  // How far Android's sheet really rises (react-native-screens 4.31.0, SheetAnimationCoordinator
+  // `calculateKeyboardShiftHidingBottomInset`): the free space above it, at most the keyboard with the navigation bar
+  // under it, LESS that navigation bar.
+  const androidLift = (room: number, shown: number, keyboard: number, bottom: number) =>
+    Math.max(0, Math.min(Math.max(room - shown, 0), keyboard + bottom) - bottom);
+
   it('keeps the height of a tall sheet and pads only what the keyboard covers (Android)', () => {
     const open = sheetSize({ ...android, keyboard: 300, natural: 600 });
-    // moved up as far as the top (776 - 600 = 176), so 348 - 176 = 172 are covered; 48 of them the footer already pads
-    expect(open).toEqual({ maxHeight: 600, height: 600, paddingBottom: 172 - 48 });
+    // 776 - 600 = 176 are free, it rises 176 - 48 = 128, so 348 - 128 = 220 are covered; the footer pads 48 of them
+    expect(androidLift(776, 600, 300, 48)).toBe(128);
+    expect(open).toEqual({ maxHeight: 600, height: 600, paddingBottom: 220 - 48 });
+  });
+
+  it('pads the whole keyboard when the sheet cannot rise at all (Android)', () => {
+    const open = sheetSize({ ...android, keyboard: 300, natural: 700 });
+    expect(androidLift(776, 700, 300, 48)).toBe(28);
+    expect(open.paddingBottom).toBe(300 - 28);
+    // 20 free is less than the navigation bar: it stays where it is
+    expect(androidLift(740, 720, 300, 48)).toBe(0);
+    expect(sheetSize({ ...android, top: 60, keyboard: 300, natural: 720 }).paddingBottom).toBe(300);
   });
 
   it('the same on iOS, where the keyboard height already holds the safe area', () => {
@@ -43,22 +59,29 @@ describe('sheetSize (M24 S5)', () => {
   });
 
   it('a long list keeps its height with the keyboard open, so it does not jump while searching', () => {
+    // 720 high in 776: 56 are free and it rises 56 - 48 = 8
     expect(sheetSize({ ...android, keyboard: 300, tall: true })).toMatchObject({
       height: 720,
-      paddingBottom: 720 + 348 - 776 - 48,
+      paddingBottom: 300 - 8,
     });
   });
 
-  it('keeps the button above the keyboard on the smallest phone', () => {
-    const small = { window: 640, top: 24, bottom: 48, ios: false };
-    for (const natural of [200, 350, 500, 576]) {
-      const s = sheetSize({ ...small, keyboard: 280, natural });
-      const shown = s.height ?? Math.min(natural, s.maxHeight);
-      const lift = Math.min(640 - 24 - shown, 280 + 48);
-      // What the keyboard still covers is no more than the padding and the footer's own safe area.
-      expect(280 + 48 - lift).toBeLessThanOrEqual(s.paddingBottom + 48);
-    }
-  });
+  it.each([48, 24, 16, 0])(
+    'keeps the button above the keyboard on the smallest phone, navigation bar %i',
+    (bottom) => {
+      const small = { window: 640, top: 24, bottom, ios: false };
+      for (const natural of [200, 260, 300, 350, 400, 500, 576]) {
+        const s = sheetSize({ ...small, keyboard: 260, natural });
+        const shown = s.height ?? Math.min(natural, s.maxHeight);
+        const lift = androidLift(640 - 24, shown, 260, bottom);
+        // What the keyboard still covers is no more than the padding and the footer's own safe area, and no padding is
+        // there for nothing.
+        const covered = 260 + bottom - lift;
+        expect(covered).toBeLessThanOrEqual(s.paddingBottom + bottom);
+        if (s.paddingBottom > 0) expect(covered).toBe(s.paddingBottom + bottom);
+      }
+    },
+  );
 
   it('works before the content was measured', () => {
     expect(sheetSize({ ...android, keyboard: 300 })).toMatchObject({

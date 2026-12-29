@@ -34,7 +34,10 @@ export function MappingCard({
         onPress={() => onChange({ enabled: !draft.enabled })}
         style={styles.row}
       >
-        <StatusLabel status={status} />
+        {/* A box of its own: the pill aligns itself to the top, the box sits level with the switch. */}
+        <View>
+          <StatusLabel status={status} />
+        </View>
         <View
           pointerEvents="none"
           accessibilityElementsHidden

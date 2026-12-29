@@ -119,8 +119,10 @@ function StageLine({ row, onPress }: { row: StageRow; onPress: () => void }) {
       onPress={onPress}
       style={({ pressed }) => [styles.line, pressed && styles.pressed]}
     >
-      <StatusLabel status={row.status} />
-      <View style={styles.flex} />
+      {/* The pill keeps its own width inside this box, so the row can set it level with its numbers. */}
+      <View style={styles.flex}>
+        <StatusLabel status={row.status} />
+      </View>
       <Text variant="bodyStrong">{row.count}</Text>
       <Text tone="muted" style={styles.share}>
         {row.share}%

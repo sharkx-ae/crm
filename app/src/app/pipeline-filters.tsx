@@ -13,6 +13,7 @@ import { TextLink } from '../components/ui/text-link.tsx';
 import { leadStatus } from '../contracts/common.ts';
 import { pipelineStore, usePipeline } from '../lib/data/pipeline-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { useLargeText } from '../lib/layout/use-large-text.ts';
 import { SOURCE_CODES } from '../lib/leads/source.ts';
 import { once } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
@@ -35,6 +36,7 @@ const DAY = {
 // The board's filters (M14 S2): received dates, source and status, used when Apply is pressed. The app has no date
 // picker (it would be a new package), so a day is typed, as on the Reports range sheet.
 function FilterSheet() {
+  const large = useLargeText();
   const router = useRouter();
   const project = useProject();
   const zone = project.status === 'ready' && project.project ? project.project.timezone : 'UTC';
@@ -72,7 +74,7 @@ function FilterSheet() {
           {t('pipeline.filters.received')}
         </Text>
         <View style={styles.dates}>
-          <View style={styles.day}>
+          <View style={[styles.day, large && styles.dayWhole]}>
             <TextField
               {...DAY}
               label={t('pipeline.filters.from')}
@@ -83,7 +85,7 @@ function FilterSheet() {
               }}
             />
           </View>
-          <View style={styles.day}>
+          <View style={[styles.day, large && styles.dayWhole]}>
             <TextField
               {...DAY}
               label={t('pipeline.filters.to')}
@@ -146,4 +148,6 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   day: { flexGrow: 1, flexBasis: 140 },
+  // With large text half a row cuts a date, so From and To stand under each other (M24 S2).
+  dayWhole: { flexBasis: '100%' },
 });

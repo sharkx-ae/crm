@@ -46,12 +46,15 @@ export function sheetSize({
   const held = tall ? max : Math.min(natural, max);
   if (held > 0 && held + covered > room) {
     // It cannot move far enough. Its height stays (a change now would fight the system's move) and the content gives way
-    // above the keyboard. On Android the footer already pads the navigation bar, which is part of what is covered.
-    const hidden = held + covered - room;
+    // above the keyboard. Android (react-native-screens, SheetAnimationCoordinator) lifts such a sheet by the free space
+    // LESS the navigation bar, so that the bar's padding in the footer hides behind the keyboard: the sheet rises one bar
+    // less than the space above it. The footer pads the bar, so only the rest is padded here.
+    const under = ios ? 0 : bottom;
+    const lift = Math.max(0, room - held - under);
     return {
       maxHeight: held,
       height: held,
-      paddingBottom: Math.max(0, hidden - (ios ? 0 : bottom)),
+      paddingBottom: Math.max(0, covered - lift - under),
     };
   }
   // It fits above the keyboard as it is: no padding, or it would be moved twice. It may grow up to the keyboard.

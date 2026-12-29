@@ -1,9 +1,14 @@
 // A number as the web writes it (M24 S6): the api writes lead and contact numbers with libphonenumber's international
-// format ("+971 58 765 6498"), but the WhatsApp numbers come as E.164 only and the app has no such library. So the
+// format ("+971 50 000 0200"), but the WhatsApp numbers come as E.164 only and the app has no such library. So the
 // countries the agency works with are grouped here the same way; any other number stays as it came, never guessed.
 
 /** [the national number starts like this, the sizes of its groups]. The first rule that fits the digits and length wins. */
 type Rule = [start: RegExp, groups: number[]];
+
+// Indian landlines share the first digits 6 to 8 with mobiles and are grouped another way, so these starts (the area
+// codes, taken wide) are left as they came; the rest of 6 to 8 are mobiles, in fives like 9.
+const IN_MOBILE =
+  /^(?!6(?:1[12358]|2[12457-9]|3[1-5]|4[1235-7]|5[1-9]|6[1-578]|7[1-689]|8[0-6])|7(?:1|3[12349]|5[1259]|6[0-5]|70|88|9[1-5])|8(?:0[2-467]|16|2[014]|3[126]|6[136]|7[078]|8[34]|91))[6-8]/;
 
 const COUNTRIES: Record<string, Rule[]> = {
   '1': [[/^[2-9]/, [3, 3, 4]]],
@@ -16,8 +21,12 @@ const COUNTRIES: Record<string, Rule[]> = {
     [/^(?:2|5|7(?:0|6(?!24)[02-9]))/, [2, 4, 4]],
     [/^7(?!624)/, [4, 6]],
   ],
-  '91': [[/^9/, [5, 5]]],
+  '91': [
+    [/^9/, [5, 5]],
+    [IN_MOBILE, [5, 5]],
+  ],
   '92': [[/^3/, [3, 7]]],
+  '212': [[/^[5-7]/, [1, 2, 2, 2, 2]]],
   '961': [
     [/^(?:[13-69]|7(?:[2-57]|62|8[0-6]|9[04-9])|8[02-9])/, [1, 3, 3]],
     [/^[78]/, [2, 3, 3]],

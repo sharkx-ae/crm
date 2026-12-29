@@ -54,7 +54,7 @@ const useStyles = themed((colors) =>
       alignItems: 'center',
       gap: layout.icon,
       paddingStart: layout.card,
-      paddingEnd: space[2],
+      paddingEnd: layout.card,
       paddingVertical: space[2],
       backgroundColor: colors.panel,
       borderRadius: radius.panel,

@@ -44,7 +44,7 @@ The sizing rule is covered by automatic tests and was checked against the source
 
 ## M24 S6 · WhatsApp number card and connector heads
 
-- [ ] WhatsApp at 360 wide, both themes: a broken, a needs-attention, a connected and a not-connected number each fit; the pill is at the end of the name's line; the number is grouped (+971 58 765 6498) and buttons are complete.
+- [ ] WhatsApp at 360 wide, both themes: a broken, a needs-attention, a connected and a not-connected number each fit; the pill is at the end of the name's line; the number is grouped (+971 50 000 0200) and buttons are complete.
 - [ ] Right-to-left: the number still reads left to right, with the + first.
 - [ ] A number with no label: the number is the name and is not written twice.
 - [ ] 200% text: the pill goes under the name, Disconnect and Delete stand under each other.

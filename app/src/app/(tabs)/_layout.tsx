@@ -73,6 +73,8 @@ export default function TabsLayout() {
             sceneStyle: { backgroundColor: colors.page },
             tabBarActiveTintColor: colors.accent,
             tabBarInactiveTintColor: colors.inkMuted,
+            // The unread count in the theme's own colours, not the navigation library's red (M24 S1).
+            tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.onFill },
             tabBarLabelStyle: { fontFamily: fonts.textMedium, fontSize: 12 },
             tabBarStyle: {
               backgroundColor: colors.panel,

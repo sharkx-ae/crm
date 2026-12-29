@@ -104,7 +104,7 @@ const useStyles = themed((colors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: layout.picture,
-      paddingEnd: MIN_TARGET - space[2],
+      paddingEnd: MIN_TARGET + layout.icon, // the menu button and the gap before it
     },
     flex: { flex: 1, gap: layout.line },
     numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
@@ -122,6 +122,6 @@ const useStyles = themed((colors) =>
       borderWidth: 1,
       borderColor: colors.accent,
     },
-    actions: { position: 'absolute', top: space[2], end: space[2] },
+    actions: { position: 'absolute', top: layout.card, end: layout.card }, // as far in as the card's content
   }),
 );

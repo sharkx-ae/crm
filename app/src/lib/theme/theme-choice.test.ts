@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createMemoryTokenStore,
   createSecureTokenStore,
   THEME_KEY,
 } from '../session/token-store.ts';
-import { readTheme } from './theme-choice.ts';
+import { readTheme, THEME_READ_LIMIT_MS } from './theme-choice.ts';
 
 describe('the theme kept on the phone (M24 S1)', () => {
   it('is Light when nothing is kept', async () => {
@@ -27,6 +27,15 @@ describe('the theme kept on the phone (M24 S1)', () => {
     await expect(
       readTheme({ ...broken, get: () => Promise.reject(new Error('locked')) }),
     ).resolves.toBe('light');
+  });
+
+  it('is Light when the keystore does not answer in time, so the app still starts', async () => {
+    vi.useFakeTimers();
+    const stuck = createMemoryTokenStore('dark');
+    const read = readTheme({ ...stuck, get: () => new Promise<string | null>(() => undefined) });
+    await vi.advanceTimersByTimeAsync(THEME_READ_LIMIT_MS);
+    await expect(read).resolves.toBe('light');
+    vi.useRealTimers();
   });
 
   it('is kept under its own key, so signing out leaves it', async () => {

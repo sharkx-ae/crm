@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import type { LeadStatus } from '../../contracts/common.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
 import { type Colors, space, statusPill } from '../../theme/theme.ts';
 import { useTheme } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
@@ -29,6 +30,7 @@ const pills = (
 export function StatusLabel({ status }: { status: LeadStatus }) {
   const { colors } = useTheme();
   const tone = pills(colors)[status];
+  const large = useLargeText();
   return (
     <View
       style={[
@@ -38,7 +40,10 @@ export function StatusLabel({ status }: { status: LeadStatus }) {
       ]}
     >
       <View style={[styles.dot, { backgroundColor: tone.dot }]} />
-      <Text numberOfLines={1}>{t(`leads.status.${status}`)}</Text>
+      {/* With large text the words wrap inside the pill, so "Not qualified" is never cut (M24 S2). */}
+      <Text numberOfLines={large ? undefined : 1} style={styles.text}>
+        {t(`leads.status.${status}`)}
+      </Text>
     </View>
   );
 }
@@ -57,4 +62,5 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  text: { flexShrink: 1 },
 });

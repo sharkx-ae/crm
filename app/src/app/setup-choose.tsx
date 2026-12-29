@@ -571,6 +571,7 @@ const useStyles = themed((colors) =>
     list: { gap: space[2] },
     bar: {
       flexDirection: 'row',
+      flexWrap: 'wrap', // at large text the count goes under "Select all" instead of leaving the screen
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: space[3],

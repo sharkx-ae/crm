@@ -5,7 +5,8 @@ appId: ae.sharkx.yancrm
 - launchApp
 - tapOn: "Open menu"
 - tapOn: "Client projects"
-- assertVisible: "New today.*"
+# The list starts with the search (M24 S3: no stat cards here any more).
+- assertVisible: "Find a client project"
 - assertNotVisible: "New client project"
 - tapOn: "Find a client project"
 - inputText: "a"
