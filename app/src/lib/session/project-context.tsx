@@ -27,7 +27,8 @@ type ProjectApi = {
   /**
    * Ask for the options again; with an id, that client project (a new one) is the one shown then. Also while the list is
    * loading: what was asked before a save may hold the old values, so it is asked anew. What is on screen stays until an
-   * answer comes, also when a request fails, so a form the person is typing in is not taken away; only a project that is not in the list yet waits.
+   * answer comes, also when a request fails, so a form the person is typing in is not taken away; only a project that is not in
+   * the list yet waits.
    */
   reload: (id?: string) => void;
 } & (

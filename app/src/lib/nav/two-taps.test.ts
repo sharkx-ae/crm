@@ -162,7 +162,10 @@ describe('two fast taps', () => {
     const late = phone.show(Code);
     late.type('123456');
     await settle();
-    const resend = late.find('Pressable').at(-1)?.props.onPress as () => void; // its words are its name
+    const resend = late
+      .find('Pressable')
+      .find((e) => e.props.accessibilityRole === 'button' && !e.props.accessibilityLabel)?.props
+      .onPress as () => void; // its words are its name
     resend();
     resend();
     expect(phone.calls.resendCode).toHaveBeenCalledTimes(1);
