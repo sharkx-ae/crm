@@ -291,6 +291,18 @@ describe('one sign-in (M16 S2)', () => {
     expect(s.complete).toHaveBeenCalledExactlyOnceWith({ state: 'NEW', code: 'C' });
   });
 
+  it('a used link that arrives again after a project change is not called expired: it may have connected', async () => {
+    const s = start({ complete: () => new Promise(() => undefined) }); // the last answer is still on its way
+    await settle();
+    s.close({ type: 'success', url: link() });
+    await settle();
+    expect(s.complete).toHaveBeenCalledTimes(1);
+    clearForProjectChange();
+    const say = vi.fn();
+    takeReturnLink(link(), false, say);
+    expect(say).not.toHaveBeenCalled();
+  });
+
   it('says nothing to the next person about a sign-in the last person cancelled or finished', async () => {
     const say = vi.fn();
     for (const [state, end] of [

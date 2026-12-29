@@ -31,7 +31,8 @@ const dropSignIn = (tell: boolean) => {
   const open = signIn;
   if (!open) return;
   signIn = null;
-  if (open.state) endedSignIns.set(open.state, tell);
+  // One whose link was already used may have connected: it is never called expired.
+  if (open.state) endedSignIns.set(open.state, tell && !endedSignIns.has(open.state));
   open.take(null);
 };
 
