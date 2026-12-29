@@ -51,6 +51,17 @@ describe('a lead inside a contact', () => {
     );
   });
 
+  it('keeps the arrow and the pencil level: both 48 high at the bottom of the row', () => {
+    const views = show()
+      .find('View')
+      .map((v) => flat(v.props.style));
+    expect(views[0]?.alignItems).toBe('flex-end'); // the pencil, a 48 pt button, at the bottom
+    expect(views).toContainEqual(
+      expect.objectContaining({ height: 48, justifyContent: 'center', alignSelf: 'flex-end' }),
+    );
+    expect(views).toContainEqual(expect.objectContaining({ minHeight: 48 }));
+  });
+
   it('stacks them with large text', () => {
     phone.fontScale = 2;
     expect(flat(headOf(show()).props.style).flexDirection).toBe('column');

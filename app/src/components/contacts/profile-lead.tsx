@@ -62,7 +62,7 @@ export function ProfileLead({
         </View>
         <StatusLabel status={lead.status} />
       </View>
-      <View style={styles.rest}>
+      <View style={[styles.rest, edit && styles.restBesideEdit]}>
         <View style={styles.facts}>
           <Text tone="muted">{when}</Text>
           {lines.map((line) => (
@@ -71,12 +71,15 @@ export function ProfileLead({
             </Text>
           ))}
         </View>
-        <Icon name="forward" size={20} color={colors.inkMuted} />
+        {/* Beside the pencil the arrow takes a box as high as it, at the bottom like it, so the two stand level. */}
+        <View style={edit && styles.arrow}>
+          <Icon name="forward" size={20} color={colors.inkMuted} />
+        </View>
       </View>
     </Pressable>
   );
   return (
-    <View style={[styles.outer, line && styles.line]}>
+    <View style={[styles.outer, edit && styles.atBottom, line && styles.line]}>
       <View style={styles.open}>{row}</View>
       {edit ? <IconButton icon="edit" label={edit.label} onPress={edit.onPress} /> : null}
     </View>
@@ -97,5 +100,8 @@ const useStyles = themed((colors) =>
     source: { flex: 1, flexDirection: 'row' },
     rest: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
     facts: { flex: 1, gap: layout.line },
+    atBottom: { alignItems: 'flex-end' },
+    restBesideEdit: { minHeight: MIN_TARGET, alignItems: 'flex-start' },
+    arrow: { height: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-end' },
   }),
 );
