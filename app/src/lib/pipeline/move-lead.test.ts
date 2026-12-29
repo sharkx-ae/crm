@@ -127,21 +127,22 @@ describe('moveLead', () => {
   });
 
   it('R-P1: of three fast moves the last waits for the second, not only for the first', async () => {
-    const answers = [deferred<unknown>(), deferred<unknown>()];
+    const answers = [deferred<unknown>(), deferred<unknown>(), deferred<unknown>()];
     let n = 0;
     const api = {
       moveLead: vi.fn(() => answers[n++]?.promise ?? never),
       lead: vi.fn(async () => detail('x')),
     };
-    void moveLead(api, vi.fn(), 'p1', 'a', stage);
-    void moveLead(api, vi.fn(), 'p1', 'a', { id: 's0', name: 'Stage 0' });
-    void moveLead(api, vi.fn(), 'p1', 'a', stage);
+    const to = [stage, { id: 's0', name: 'Stage 0' }, stage];
+    const moves = to.map((s) => moveLead(api, vi.fn(), 'p1', 'a', s));
     answers[0]?.resolve({});
     await tick();
     expect(api.moveLead).toHaveBeenCalledTimes(2);
     answers[1]?.resolve({});
     await tick();
     expect(api.moveLead).toHaveBeenCalledTimes(3);
+    answers[2]?.resolve({});
+    await Promise.all(moves);
   });
 
   it('R-P1: a waiting move never goes out after a sign-out', async () => {
@@ -158,15 +159,70 @@ describe('moveLead', () => {
   it.each([
     ['an answer that ends the session', new ApiError('UNAUTHENTICATED', 401)],
     ['an answer of a session that is gone', new ApiError('INTERNAL', 0, { kind: 'stale' })],
-  ])('R-P10: after %s a waiting move is not sent, before the board is emptied', async (_n, over) => {
-    const first = deferred<unknown>();
-    const api = { moveLead: vi.fn(() => first.promise), lead: vi.fn(async () => detail('x')) };
+  ])(
+    'R-P10: after %s a waiting move is not sent, before the board is emptied',
+    async (_n, over) => {
+      const first = deferred<unknown>();
+      const api = { moveLead: vi.fn(() => first.promise), lead: vi.fn(async () => detail('x')) };
+      const one = moveLead(api, vi.fn(), 'p1', 'a', stage);
+      const two = moveLead(api, vi.fn(), 'p1', 'a', { id: 's0', name: 'Stage 0' });
+      const three = moveLead(api, vi.fn(), 'p1', 'a', stage);
+      first.reject(over);
+      await Promise.all([one, two, three]);
+      expect(api.moveLead).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  // Another client project and back (or the next person), with the first move still without an answer.
+  it.each([
+    ['works', (a: ReturnType<typeof deferred<unknown>>) => a.resolve({})],
+    [
+      'is dropped because the session changed',
+      (a: ReturnType<typeof deferred<unknown>>) =>
+        a.reject(new ApiError('INTERNAL', 0, { kind: 'stale' })),
+    ],
+  ])(
+    'R-P13: after a project change and back a move waits for the one before, which %s',
+    async (_n, end) => {
+      const first = deferred<unknown>();
+      const send = vi.fn((_p: string, _l: string, _s: string): Promise<unknown> => first.promise);
+      const api = { moveLead: send, lead: vi.fn(async () => detail('x')) };
+      const toast = vi.fn();
+      const old = moveLead(api, toast, 'p1', 'a', stage);
+      const dropped = moveLead(api, toast, 'p1', 'a', { id: 's0', name: 'Stage 0' });
+      emptyAll();
+      pipelineStore.open('p1');
+      pipelineStore.loaded(pipelineStore.begin(), board());
+      const again = moveLead(api, toast, 'p1', 'a', stage);
+      await tick();
+      expect(send).toHaveBeenCalledTimes(1);
+      send.mockResolvedValue({});
+      end(first);
+      await Promise.all([old, dropped, again]);
+      expect(send).toHaveBeenCalledTimes(2); // the one that waited when the project changed is not sent
+      expect(toast).toHaveBeenCalledTimes(1);
+      // Nothing is left that a later move would wait for.
+      const last = pipelineStore.startMove('a', 's0');
+      expect(last && pipelineStore.earlier(last)).toBeUndefined();
+      if (last) pipelineStore.endMove(last);
+    },
+  );
+
+  it('R-P11: two moves that read the open lead at the same time both end', async () => {
+    const answers = [deferred<LeadDetail>(), deferred<LeadDetail>()];
+    let n = 0;
+    const api = {
+      moveLead: async () => ({}),
+      lead: vi.fn(() => answers[n++]?.promise ?? Promise.resolve(detail('last'))),
+    };
     const one = moveLead(api, vi.fn(), 'p1', 'a', stage);
     const two = moveLead(api, vi.fn(), 'p1', 'a', { id: 's0', name: 'Stage 0' });
-    const three = moveLead(api, vi.fn(), 'p1', 'a', stage);
-    first.reject(over);
-    await Promise.all([one, two, three]);
-    expect(api.moveLead).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(api.lead).toHaveBeenCalledTimes(2));
+    answers[1]?.resolve(detail('second'));
+    answers[0]?.resolve(detail('first'));
+    await Promise.all([one, two]);
+    expect(api.lead).toHaveBeenCalledTimes(3);
+    expect(leadStore.get('a')).toEqual(detail('last'));
   });
 
   it('R-P11: a mark saved while the open lead is read again is not undone by the older answer', async () => {

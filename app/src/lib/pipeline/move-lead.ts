@@ -37,13 +37,13 @@ export async function moveLead(
 ): Promise<void> {
   const started = pipelineStore.startMove(leadId, stage.id);
   if (!started) return;
-  const earlier = pipelineStore.earlierAnswer(started);
+  const earlier = pipelineStore.earlier(started);
   const answer = (async () => {
     if (earlier) {
       // Signed out meanwhile: it must not go out as the next person. An answer that ends the session is here before the
-      // board is emptied for it, so it is looked at too.
-      await earlier.catch((e: unknown) => {
-        if (isSessionOver(e)) throw e;
+      // board is emptied for it, so it is looked at too, unless it is about a session before this one.
+      await earlier.answer?.catch((e: unknown) => {
+        if (earlier.life === started.life && isSessionOver(e)) throw e;
       });
       if (!pipelineStore.current(started)) throw new ApiError('INTERNAL', 0, { kind: 'stale' });
     }
@@ -56,8 +56,8 @@ export async function moveLead(
     pipelineStore.endMove(started, why(e));
     return;
   }
-  if (!pipelineStore.current(started)) return;
   pipelineStore.endMove(started);
+  if (!pipelineStore.current(started)) return;
   toast(t('pipeline.moved', { stage: stage.name }));
   // A lead that is open shows the move in its activity.
   try {

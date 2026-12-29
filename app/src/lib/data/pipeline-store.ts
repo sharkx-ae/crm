@@ -54,6 +54,8 @@ let state = EMPTY;
 let latest = 0; // the newest load
 let epoch = 0; // moves when a move starts and when it ends
 let moving: Started[] = []; // moves without an answer yet, oldest first
+// The same, but not emptied by clear(): the api may still carry one out after a change of client project and back.
+let unanswered: Started[] = [];
 let stale = false; // an answer was dropped, so one more load is due
 let life = 0; // moves at clear(): a late answer of the old client project changes nothing
 
@@ -123,13 +125,13 @@ export const pipelineStore = {
     epoch += 1;
     const started = { ...next.move, key: state.key, life, answer: null };
     moving.push(started);
+    unanswered.push(started);
     set({ board: next.board, notice: null });
     return started;
   },
-  /** The answer that the move before this one, of the same lead, still waits for. */
-  earlierAnswer: (started: Started): Promise<unknown> | null =>
-    moving.slice(0, moving.indexOf(started)).findLast((m) => m.leadId === started.leadId)?.answer ??
-    null,
+  /** The move before this one, of the same lead, that still waits for its answer. */
+  earlier: (started: Started): Started | undefined =>
+    unanswered.slice(0, unanswered.indexOf(started)).findLast((m) => m.leadId === started.leadId),
   /** False once the board was emptied (sign-out, another client project): a late answer changes nothing. */
   current: (started: Started) => started.life === life,
   /**
@@ -138,6 +140,7 @@ export const pipelineStore = {
    * that later move decides where the card is; if it fails too, the card goes back to where this one started.
    */
   endMove(started: Started, failed?: string) {
+    unanswered = unanswered.filter((m) => m !== started);
     const at = moving.indexOf(started);
     if (at < 0) return;
     epoch += 1;
