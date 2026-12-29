@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HubCard } from '../../contracts/hub.ts';
 import { ApiError } from '../api/error.ts';
@@ -11,7 +12,9 @@ const { default: Connector } = await import('../../app/integrations/[platform].t
 const { redirectSystemPath } = await import('../../app/+native-intent.ts');
 const { default: SignIn } = await import('../../app/setup-sign-in.tsx');
 const { useLinkWords } = await import('./use-link-words.ts');
-const { integrationsStore, linkWords } = await import('../data/integrations-store.ts');
+const { endedSignIns, integrationsStore, linkWords } = await import(
+  '../data/integrations-store.ts'
+);
 
 const card = (platform: string, over: Partial<HubCard> = {}) => ({
   platform,
@@ -69,6 +72,7 @@ beforeEach(() => {
   phone.me = person('manager');
   Object.assign(Platform, { OS: 'ios', Version: '18.0' });
   integrationsStore.clear();
+  endedSignIns.clear();
 });
 
 describe('signing in from the app is switched on', () => {
@@ -334,6 +338,26 @@ describe('+native-intent', () => {
       );
     },
   );
+
+  it('the root of the app listens, with the real session status', () => {
+    const root = readFileSync('src/app/_layout.tsx', 'utf8');
+    expect(root).toMatch(/^ {2}useLinkWords\(state\.status\);$/m);
+  });
+
+  it('says it once: not again after a failed session check, another client project or the next sign-in', () => {
+    linkWords.wait();
+    session('booting');
+    redirectSystemPath({ path: link, initial: true });
+    redirectSystemPath({ path: link, initial: true }); // two links, one session check: one message
+    session('bootError');
+    expect(phone.alert).not.toHaveBeenCalled();
+    session('booting');
+    session('signedIn');
+    integrationsStore.forProjectChange();
+    session('signedOut');
+    session('signedIn');
+    expect(phone.alert.mock.calls).toEqual([[t('integrations.reason.code_expired')]]);
+  });
 
   it('keeps a sign-in link from the router and says why, without its code or state', () => {
     const secret = 'https://tech.sharkx.ae/api/oauth/meta/app?code=SECRET-CODE&state=SECRET-STATE';

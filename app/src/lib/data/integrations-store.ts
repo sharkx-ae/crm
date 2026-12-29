@@ -22,16 +22,16 @@ const set = (patch: Partial<State>) => {
 export type SignIn = Waiting & { take: (url: string | null) => void };
 let signIn: SignIn | null = null;
 /**
- * The last sign-in that is over (used, cancelled or dropped): its link may still arrive and never does anything (M20 S3).
- * `tell`: the person was not told yet that it ended.
+ * The sign-ins of this run that are over (used, cancelled or dropped), by state: their links may still arrive, also during
+ * a later sign-in or for the next person, and never do anything (M20 S3). True: nobody was told yet that it ended.
  */
-let ended: { state: string; tell: boolean } | null = null;
+export const endedSignIns = new Map<string, boolean>();
 
 const dropSignIn = (tell: boolean) => {
   const open = signIn;
   if (!open) return;
   signIn = null;
-  if (open.state) ended = { state: open.state, tell };
+  if (open.state) endedSignIns.set(open.state, tell);
   open.take(null);
 };
 
@@ -53,12 +53,11 @@ export const integrationsStore = {
   endSignIn: (mine: SignIn) => {
     if (signIn !== mine) return;
     signIn = null;
-    if (mine.state) ended = { state: mine.state, tell: false };
+    if (mine.state) endedSignIns.set(mine.state, false);
   },
   spend: (state: string) => {
-    ended = { state, tell: false };
+    endedSignIns.set(state, false);
   },
-  endedSignIn: () => ended,
   /** Another client project: the lists ask again and a half-edited mapping goes, but the Connections tab and filters stay,
    * because that list is about every client project (M23-32). */
   forProjectChange: () => {
@@ -69,8 +68,8 @@ export const integrationsStore = {
   /** Sign-out: everything, including the tab and filters. */
   clear: () => {
     setupStore.clear(); // a half-edited mapping is not carried to the next person
-    ended = null;
-    dropSignIn(false); // and no sign-in of the last person is finished by the next, nor spoken of over the sign-in page
+    dropSignIn(false); // and no sign-in of the last person is finished by the next,
+    for (const state of endedSignIns.keys()) endedSignIns.set(state, false); // nor spoken of to them
     set({ ...START, version: state.version + 1 });
   },
   subscribe(l: Listener) {

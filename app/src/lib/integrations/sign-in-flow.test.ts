@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/error.ts';
-import { integrationsStore } from '../data/integrations-store.ts';
+import { endedSignIns, integrationsStore } from '../data/integrations-store.ts';
 import { clearForProjectChange, clearForSignOut } from '../data/store-registry.ts';
 import { settle } from '../testing/phone.ts';
 import { runSignIn, takeReturnLink } from './sign-in-flow.ts';
@@ -12,7 +12,9 @@ const link = (state = 'S', platform = 'meta') =>
   `https://tech.sharkx.ae/api/oauth/${platform}/app?code=C&state=${state}`;
 
 /** A sign-in under way, with the window held open until the test closes it. */
-function start(o: { state?: string; complete?: () => Promise<unknown> } = {}) {
+function start(
+  o: { state?: string; complete?: () => Promise<unknown>; wait?: () => Promise<void> } = {},
+) {
   let close: (r: { type: string; url?: string }) => void = () => undefined;
   const open = vi.fn(
     (_url: string, _to: string) =>
@@ -33,12 +35,15 @@ function start(o: { state?: string; complete?: () => Promise<unknown> } = {}) {
     connect,
     open,
     complete: complete as never,
-    wait: async () => undefined,
+    wait: o.wait ?? (async () => undefined),
   });
   return { done, connect, open, complete, close: (r: { type: string; url?: string }) => close(r) };
 }
 
-beforeEach(() => clearForSignOut());
+beforeEach(() => {
+  clearForSignOut();
+  endedSignIns.clear(); // the tests use the same state again; a real one is never given twice
+});
 
 describe('one sign-in (M16 S2)', () => {
   it('opens the platform with the verified address, and finishes with exactly what came back', async () => {
@@ -184,7 +189,7 @@ describe('one sign-in (M16 S2)', () => {
       await settle();
       s.close({ type: 'success', url: link() });
       expect(await s.done).toEqual(expected);
-      clearForSignOut();
+      endedSignIns.clear();
     }
     const error = new ApiError('INTERNAL', 500);
     const s = start({ complete: async () => Promise.reject(error) });
@@ -241,5 +246,67 @@ describe('one sign-in (M16 S2)', () => {
     await settle();
     s.close({ type: 'cancel' });
     await s.done;
+  });
+
+  // Android: the first tab stays open behind the app, so it can still be finished during the next try.
+  it.each([1, 2])(
+    'an old link of our own is never completed and is not called foreign (%s tries before)',
+    async (before) => {
+      const say = vi.fn();
+      for (let n = 1; n <= before; n++) {
+        const old = start({ state: `OLD${n}` });
+        await settle();
+        old.close({ type: 'dismiss' });
+        await old.done;
+      }
+      const s = start({ state: 'NEW' });
+      await settle();
+      expect(takeReturnLink(link('OLD1'), false, say)).toBe('');
+      s.close({ type: 'success', url: link('OLD1') });
+      expect(await s.done).toEqual({ kind: 'cancelled' });
+      expect(s.complete).not.toHaveBeenCalled();
+      expect(say).not.toHaveBeenCalled();
+    },
+  );
+
+  it('an old link of our own does not end the new sign-in: its own link still finishes it', async () => {
+    const old = start({ state: 'OLD' });
+    await settle();
+    old.close({ type: 'dismiss' });
+    await old.done;
+    let over: () => void = () => undefined;
+    const s = start({
+      state: 'NEW',
+      wait: () =>
+        new Promise<void>((done) => {
+          over = done;
+        }),
+    });
+    await settle();
+    s.close({ type: 'success', url: link('OLD') });
+    await settle();
+    takeReturnLink(link('NEW'), false, vi.fn());
+    over();
+    expect(await s.done).toEqual({ kind: 'connected' });
+    expect(s.complete).toHaveBeenCalledExactlyOnceWith({ state: 'NEW', code: 'C' });
+  });
+
+  it('says nothing to the next person about a sign-in the last person cancelled or finished', async () => {
+    const say = vi.fn();
+    for (const [state, end] of [
+      ['A1', { type: 'cancel' }],
+      ['A2', { type: 'success', url: link('A2') }],
+    ] as const) {
+      const s = start({ state });
+      await settle();
+      s.close(end);
+      await s.done;
+    }
+    start({ state: 'A3' });
+    await settle();
+    clearForProjectChange(); // not told yet, and then signed out
+    clearForSignOut();
+    for (const state of ['A1', 'A2', 'A3']) takeReturnLink(link(state), false, say);
+    expect(say).not.toHaveBeenCalled();
   });
 });

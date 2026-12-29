@@ -1,5 +1,5 @@
 import { isSessionOver } from '../api/error.ts';
-import { integrationsStore } from '../data/integrations-store.ts';
+import { endedSignIns, integrationsStore } from '../data/integrations-store.ts';
 import { answerLost, type SetupPlatform } from './setup.ts';
 import { judgeLink, type Outcome, readLink, returnAddress, stateOf } from './sign-in.ts';
 
@@ -8,6 +8,11 @@ import { judgeLink, type Outcome, readLink, returnAddress, stateOf } from './sig
 
 /** After the window closes, how long a link may still arrive before this counts as cancelled (Android's order). */
 export const LINK_GRACE_MS = 1000;
+
+const isOver = (url: string) => {
+  const link = readLink(url);
+  return link.kind === 'ours' && link.state !== null && endedSignIns.has(link.state);
+};
 
 export async function runSignIn(o: {
   platform: SetupPlatform;
@@ -42,7 +47,9 @@ export async function runSignIn(o: {
       mine.take = done;
     });
     const returned = o.open(oauthUrl, returnAddress(o.platform)).then(async (r) => {
-      if (r.type === 'success' && r.url) return r.url;
+      // Android hands over any link of this platform. One of an earlier try, finished in the tab it left open, counts as
+      // coming back without a link: it is never completed, and the link of this sign-in may still follow.
+      if (r.type === 'success' && r.url && !isOver(r.url)) return r.url;
       await wait(LINK_GRACE_MS);
       return null;
     });
@@ -54,7 +61,7 @@ export async function runSignIn(o: {
       readLink(url),
       mine,
       o.userId,
-      integrationsStore.endedSignIn()?.state,
+      endedSignIns.has(state) ? state : null,
     );
     if (!verdict.ok) return { kind: 'notStarted' };
     integrationsStore.spend(state);
@@ -89,13 +96,12 @@ export function takeReturnLink(
   const nowhere = initial ? '/' : '';
   if (link.kind === 'lookalike') return nowhere;
   const waiting = integrationsStore.signIn();
-  const ended = integrationsStore.endedSignIn();
   if (waiting?.state && waiting.state === link.state && waiting.platform === link.platform) {
     waiting.take(url);
-  } else if (ended && link.state === ended.state) {
+  } else if (link.state !== null && endedSignIns.has(link.state)) {
     // Ours, but over. Only one dropped for another client project was not spoken of yet.
-    if (ended.tell) {
-      integrationsStore.spend(ended.state); // once
+    if (endedSignIns.get(link.state)) {
+      integrationsStore.spend(link.state); // once
       say('expired');
     }
   } else {
