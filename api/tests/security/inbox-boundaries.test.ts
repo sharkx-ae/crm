@@ -30,6 +30,8 @@ const INBOX_ROUTES = [
   'DELETE /projects/:projectId/inbox/chats/:conversationId',
 ];
 
+const PHONE_INBOX_ROUTES = INBOX_ROUTES.filter((key) => !key.startsWith('DELETE '));
+
 describe('inbox boundaries', () => {
   let app: FastifyInstance;
 
@@ -63,9 +65,16 @@ describe('inbox boundaries', () => {
   });
 
   it('registers exactly the inbox routes (read, star, delete), and none sends a message', () => {
-    const inbox = [...routeSpecs.keys()].filter((key) => key.includes('/inbox'));
+    const all = [...routeSpecs.keys()].filter((key) => key.includes('/inbox'));
+    const inbox = all.filter((key) => !key.includes(' /m/v1/'));
     expect(inbox.sort()).toEqual([...INBOX_ROUTES].sort());
-    expect(inbox.some((key) => key.includes('send'))).toBe(false);
+    // the phone's copies (M5) are the four read routes and the star, each under /m/v1: the phone does not delete a
+    // chat (R9, staff, web only), and none of its routes sends either
+    const phone = all
+      .filter((key) => key.includes(' /m/v1/'))
+      .map((key) => key.replace(' /m/v1', ' '));
+    expect(phone.sort()).toEqual([...PHONE_INBOX_ROUTES].sort());
+    expect(all.some((key) => key.includes('send'))).toBe(false);
     const read = routeSpecs.get('POST /projects/:projectId/inbox/chats/:conversationId/read');
     expect(read?.audit).toBe('none');
   });

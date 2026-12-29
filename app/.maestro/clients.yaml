@@ -1,0 +1,17 @@
+appId: ae.sharkx.yancrm
+---
+# M19: staff find a client project and open it. Run it signed in as a manager, with a client project whose name has an
+# "a". Written, not run yet (M7.2).
+- launchApp
+- tapOn: "Open menu"
+- tapOn: "Client projects"
+# The list starts with the search (M24 S3: no stat cards here any more).
+- assertVisible: "Find a client project"
+- assertNotVisible: "New client project"
+- tapOn: "Find a client project"
+- inputText: "a"
+- hideKeyboard
+- tapOn:
+    text: "Open .*"
+    index: 0
+- assertVisible: "Overview"

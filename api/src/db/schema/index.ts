@@ -19,6 +19,7 @@ export * from '../../modules/leads/schema.ts';
 export * from '../../modules/notifications/schema.ts';
 export * from '../../modules/pipeline/schema.ts';
 export * from '../../modules/projects/schema.ts';
+export * from '../../modules/push/schema.ts';
 export * from '../../modules/tasks/schema.ts';
 export * from '../../modules/tickets/schema.ts';
 export * from '../../modules/tour/schema.ts';

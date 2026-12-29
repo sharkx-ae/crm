@@ -101,8 +101,10 @@ Run inside `api/` or `web/` (there is no root `package.json`).
 Before every push, from the repo root:
 
 ```bash
-node scripts/verify.mjs          # apps you changed + contracts sync check
-node scripts/verify.mjs --all    # both apps
+node scripts/verify.mjs              # only the apps your commits change + contracts sync check
+node scripts/verify.mjs --plan       # only says what would run
+node scripts/verify.mjs --to master  # on app-changes, before bringing it into master
+node scripts/verify.mjs --all        # every app
 ```
 
 GitHub CI is currently paused (manual trigger only), so this script is the only gate. `master` must always be green.

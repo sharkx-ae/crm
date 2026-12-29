@@ -1,4 +1,9 @@
 {
   "hello": "SHARKX Agency CRM",
-  "tagline": "Les prospects, conversations et résultats de chaque client au même endroit."
+  "tagline": "Les prospects, conversations et résultats de chaque client au même endroit.",
+  "oauthApp": {
+    "title": "Revenez à l’application YAN CRM",
+    "body": "Revenez à l’application YAN CRM et réessayez. Rien n’a été connecté.",
+    "open": "Ouvrir YAN CRM sur le web"
+  }
 }

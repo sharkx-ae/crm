@@ -16,7 +16,7 @@ import {
 import type { ApiEnv } from '../../../lib/env.ts';
 import { AppError } from '../../../lib/errors/index.ts';
 import { defineRoute } from '../../../lib/http/route.ts';
-import { connectConfigOf } from '../connect/config.ts';
+import { configuredOf, connectConfigOf } from '../connect/config.ts';
 import { googleWebhookInfo, listConnectedForms } from '../google/service.ts';
 import { adapterByPlatform } from './registry.ts';
 import {
@@ -35,13 +35,7 @@ const disconnectBody = startBody.extend({ numberId: z.uuid().optional() });
 
 export const hubRoutes: FastifyPluginAsync<{ env: ApiEnv }> = async (app, { env }) => {
   const cfg = connectConfigOf(env);
-  const meta = {
-    meta: !!cfg.meta && !!cfg.ring,
-    google: !!cfg.google && !!cfg.ring,
-    tiktok: !!cfg.tiktok && !!cfg.ring,
-    linkedin: !!cfg.linkedin && !!cfg.ring,
-    snapchat: !!cfg.snapchat && !!cfg.ring,
-  };
+  const meta = configuredOf(cfg);
 
   defineRoute(
     app,

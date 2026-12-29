@@ -1,0 +1,134 @@
+{
+  "title": "Audit log",
+  "user": "User",
+  "allUsers": "All users",
+  "selectedUser": "Selected user",
+  "action": "Action",
+  "allActions": "All actions",
+  "client": "Client project",
+  "allClients": "All client projects",
+  "selectedClient": "Selected client project",
+  "from": "From",
+  "to": "To",
+  "actor": {
+    "system": "System",
+    "unknown": "Unknown user",
+    "clientUser": "Client user ({name}, {client})"
+  },
+  "actions": {
+    "auth": {
+      "login": "Signed in",
+      "login_failed": "Sign-in failed",
+      "code_verified": "Confirmed the sign-in code",
+      "logout": "Signed out",
+      "reset_requested": "Asked to reset the password",
+      "password_changed": "Changed the password"
+    },
+    "user": {
+      "invited": "Invited a user",
+      "invite_accepted": "Accepted an invite",
+      "status_changed": "Changed a user's status",
+      "deleted": "Deleted a user",
+      "removed_from_project": "Removed a user from a client project",
+      "locale_changed": "Changed the language"
+    },
+    "project": {
+      "created": "Created a client project",
+      "updated": "Updated a client project",
+      "deleted": "Deleted a client project"
+    },
+    "lead": {
+      "created": "Created a lead",
+      "merged": "Merged a lead",
+      "marked_from_chat": "Marked a WhatsApp chat as a lead",
+      "status_changed": "Marked a lead",
+      "assigned": "Assigned a lead",
+      "updated": "Edited a lead",
+      "deleted": "Deleted a lead",
+      "note_added": "Added a note",
+      "exported": "Exported leads",
+      "stage_changed": "Moved a lead to another stage"
+    },
+    "contact": {
+      "deleted": "Deleted a contact"
+    },
+    "form": {
+      "mapping_saved": "Saved a form mapping",
+      "key_rotated": "Rotated a form key",
+      "origins_saved": "Saved allowed websites"
+    },
+    "integration": {
+      "connected": "Connected an integration",
+      "connect_started": "Started connecting an integration",
+      "reconnected": "Reconnected an integration",
+      "choices_saved": "Saved integration choices",
+      "disconnected": "Disconnected an integration",
+      "health_changed": "Connection health changed"
+    },
+    "automation": {
+      "settings_saved": "Saved automation settings",
+      "rule_saved": "Saved an automation rule"
+    },
+    "csv": {
+      "staged": "Staged a CSV file",
+      "import_started": "Started a CSV import"
+    },
+    "stage": {
+      "created": "Created a stage",
+      "renamed": "Renamed a stage",
+      "reordered": "Reordered stages",
+      "deleted": "Deleted a stage"
+    },
+    "notification": {
+      "read": "Marked notifications read"
+    },
+    "wa_number": {
+      "sync_changed": "WhatsApp sync changed",
+      "health_changed": "WhatsApp number health changed",
+      "deleted": "Deleted a WhatsApp number"
+    },
+    "wa_chat": {
+      "deleted": "Deleted a WhatsApp chat"
+    },
+    "whatsapp": {
+      "message_sent": "Sent a WhatsApp message",
+      "message_failed": "A WhatsApp message could not be sent"
+    },
+    "task": {
+      "created": "Created a task",
+      "updated": "Updated a task",
+      "completed": "Completed a task"
+    },
+    "qualification": {
+      "saved": "Saved qualification rules"
+    },
+    "conversion": {
+      "dataset_saved": "Saved a conversion dataset",
+      "retried": "Retried a conversion",
+      "mapping_saved": "Saved a conversion mapping"
+    },
+    "ticket": {
+      "created": "Raised a support ticket",
+      "status_changed": "Changed a support ticket's status"
+    },
+    "tour": {
+      "reset": "Reset a tour"
+    }
+  },
+  "times": "Times are in {zone}.",
+  "filters": "Filters",
+  "clear": "Clear filters",
+  "show": "Show results",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "dayHint": "Type each day as year-month-day, for example 2026-12-20.",
+  "badDay": "Type the date as year-month-day.",
+  "peopleFailed": "We could not load the list of people.",
+  "empty": {
+    "noneTitle": "No audit entries yet.",
+    "noneBody": "Actions appear here as people use YAN CRM.",
+    "matchTitle": "Nothing matches these filters.",
+    "matchBody": "Change the person, action or dates."
+  },
+  "loadMoreFailed": "We could not load older entries."
+}

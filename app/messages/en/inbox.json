@@ -1,0 +1,174 @@
+{
+  "tabs": {
+    "all": "All",
+    "unread": "Unread",
+    "recent": "Recent",
+    "starred": "Starred"
+  },
+  "search": "Search chats",
+  "unreadBadge": "{n} unread",
+  "empty": {
+    "title": "No conversations yet",
+    "body": "Chats with your leads appear here."
+  },
+  "noUnread": {
+    "title": "Nothing unread",
+    "body": "You are all caught up."
+  },
+  "noResults": {
+    "title": "No chats match",
+    "body": "Try a different name or number."
+  },
+  "unnamed": "No name",
+  "loadMoreFailed": "We could not load more chats.",
+  "thread": {
+    "title": "Chat",
+    "earlier": "Load earlier messages",
+    "loadingEarlier": "Loading",
+    "empty": "No messages in this chat yet.",
+    "business": "Sent by your business",
+    "customer": "Sent by the customer",
+    "sentFromCrm": "Sent from YAN CRM",
+    "sentFromApp": "Sent from the WhatsApp Business app",
+    "status": {
+      "pending": "Sending",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "failed": "Not sent"
+    },
+    "failure": {
+      "window_closed": "More than 24 hours since their last message.",
+      "not_on_whatsapp": "This number is not on WhatsApp or cannot receive messages.",
+      "rate_limit": "WhatsApp is limiting messages right now.",
+      "quality_limit": "WhatsApp stopped this message to protect the number's quality.",
+      "number_not_connected": "The number is not connected.",
+      "payment": "WhatsApp needs a payment method on this account.",
+      "file_rejected": "WhatsApp did not accept this file.",
+      "unavailable": "WhatsApp did not answer.",
+      "unconfirmed": "Not confirmed. Check the chat on the phone before sending again.",
+      "unknown": "The message could not be sent."
+    },
+    "to": "To {number}",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "retry": "Retry",
+    "retryFailed": "We could not send it again. Try again.",
+    "markAsLead": "Mark as lead",
+    "markedAsLead": "Marked as a lead.",
+    "markFailed": "Couldn't mark this chat as a lead. Try again.",
+    "openLead": "Open lead",
+    "leadStatus": "Lead status: {status}. Change it"
+  },
+  "type": {
+    "text": "Message",
+    "image": "Photo",
+    "audio": "Voice message",
+    "video": "Video",
+    "document": "Document",
+    "sticker": "Sticker",
+    "location": "Location",
+    "other": "Message not shown here"
+  },
+  "sync": {
+    "title": "Importing chats from {number}",
+    "more": "and {n} more numbers importing",
+    "progress": "{pct}%"
+  },
+  "banner": {
+    "missed": "Reconnect needed for {number}. The history import window passed.",
+    "declined": "History not shared for {number}. New messages still appear.",
+    "unhealthy": "{number}: {reason}",
+    "more": "and {n} more",
+    "fix": "Fix it on the web portal."
+  },
+  "list": {
+    "you": "You: {preview}"
+  },
+  "numbers": {
+    "title": "WhatsApp numbers",
+    "all": "All numbers",
+    "allHint": "{n} WhatsApp numbers",
+    "choose": "Choose a number",
+    "button": "WhatsApp number: {name}. Change it",
+    "unread": "{n} unread",
+    "rowOn": "On {name}",
+    "none": "No WhatsApp number is connected yet.",
+    "reason": {
+      "disconnected": "Disconnected from the Business app",
+      "re_registered": "Registered again on another device",
+      "number_changed": "The number was changed",
+      "downgraded": "Moved off the Business app",
+      "inactivity": "The Business app was not opened for about 14 days",
+      "companion_inactivity": "A linked device was inactive for about 30 days",
+      "offboarded": "Offboarded from the connection",
+      "restricted": "Restricted by WhatsApp",
+      "deleted": "The account was deleted",
+      "token_rejected": "The connection was rejected",
+      "token_expired": "The connection expired",
+      "token_expiring": "The connection expires soon",
+      "permission_removed": "A permission was removed",
+      "disconnected_by_user": "Disconnected from the CRM"
+    },
+    "health": {
+      "connected": "Connected",
+      "needs_attention": "Needs attention",
+      "broken": "Broken",
+      "not_connected": "Not connected"
+    }
+  },
+  "noRecent": {
+    "title": "Nothing recent",
+    "body": "No chats in the last 7 days."
+  },
+  "noStarred": {
+    "title": "No starred chats",
+    "body": "Star a chat to find it here."
+  },
+  "star": "Star chat",
+  "unstar": "Remove star",
+  "starred": "Starred",
+  "starFailed": "We could not save the star. Try again.",
+  "media": {
+    "loading": "Loading the photo",
+    "openOnWeb": "Open it on the web portal.",
+    "openPhoto": "Open photo",
+    "closePhoto": "Close"
+  },
+  "file": {
+    "unnamed": "File",
+    "tooLarge": "Too large to show here. Open it on the phone."
+  },
+  "attach": {
+    "label": "Attach a file",
+    "title": "Attach",
+    "gallery": "Gallery",
+    "document": "Document",
+    "captionPlaceholder": "Add a caption (optional)",
+    "remove": "Remove {name}",
+    "error": {
+      "pick": "Could not open that file. Try another.",
+      "type": "WhatsApp only takes a photo (JPEG or PNG), a video (MP4) or a document (PDF, text, Word, Excel or PowerPoint).",
+      "too_large": "That file is too large. A photo can be up to 5 MB, a video or document up to 16 MB.",
+      "empty": "That file is empty.",
+      "window_closed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
+      "number_not_connected": "This number is not connected. Reconnect it on the web portal.",
+      "generic": "The file was not sent. Try again."
+    }
+  },
+  "composer": {
+    "placeholder": "Write a reply",
+    "label": "Reply to {name}",
+    "send": "Send",
+    "sending": "Sending",
+    "counter": "{n} of {max}",
+    "tooLong": "The message is {n} characters. WhatsApp allows {max}. Shorten it to send.",
+    "windowClosed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
+    "numberNotConnected": "This number is not connected, so replies cannot be sent. Reconnect it on the web portal.",
+    "error": {
+      "window_closed": "More than 24 hours since their last message. WhatsApp only allows a reply inside 24 hours.",
+      "number_not_connected": "This number is not connected. Reconnect it on the web portal.",
+      "generic": "The message was not sent. Try again."
+    }
+  }
+}

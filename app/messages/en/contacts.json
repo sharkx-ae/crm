@@ -1,0 +1,74 @@
+{
+  "title": "Contacts",
+  "unnamed": "Unnamed contact",
+  "open": "Open {name}",
+  "personOne": "{n} person",
+  "personMany": "{n} people",
+  "leadOne": "{n} lead",
+  "leadMany": "{n} leads",
+  "search": "Search name, phone, email",
+  "count": "{shown} of {total}",
+  "loadMoreFailed": "We could not load more contacts.",
+  "empty": {
+    "noneTitle": "No contacts yet",
+    "noneBody": "People appear here with their first lead or chat.",
+    "matchTitle": "No contacts match",
+    "matchBody": "Try another name, phone or email.",
+    "clear": "Clear search and filters"
+  },
+  "filter": {
+    "title": "Filter and sort",
+    "clear": "Clear",
+    "status": "Latest status",
+    "allStatuses": "All statuses",
+    "sort": "Sort by",
+    "show": "Show contacts",
+    "showOne": "Show {n} contact",
+    "showMany": "Show {n} contacts",
+    "sorts": {
+      "activity": "Last activity",
+      "activityHint": "Newest first",
+      "contact": "Name",
+      "contactHint": "A to Z",
+      "leads": "Number of leads",
+      "leadsHint": "Most first"
+    }
+  },
+  "profile": {
+    "title": "Contact",
+    "people": "People ({n})",
+    "leads": "Leads ({n})",
+    "openLead": "Open lead",
+    "olderOne": "{n} older lead is in Leads.",
+    "olderMany": "{n} older leads are in Leads.",
+    "deletePerson": "Delete {name}",
+    "editLead": "Edit {name}",
+    "editLeadOf": "Edit the lead of {name} from {ago}",
+    "chats": "Chats",
+    "noChats": "No chats yet.",
+    "messages": "{n} messages on {number}",
+    "unknownNumber": "this number",
+    "notes": "Internal notes",
+    "noNotes": "No notes.",
+    "statusChanges": "Status changes",
+    "noMarks": "No marks yet.",
+    "mark": "Marked {to} by {name}",
+    "markReason": "Marked {to} ({reason}) by {name}",
+    "someone": "someone",
+    "services": "Services",
+    "product": "Product",
+    "appointment": "Appointment"
+  },
+  "toast": {
+    "gone": "That contact is no longer available.",
+    "deleted": "Contact deleted."
+  },
+  "delete": {
+    "title": "Delete this contact?",
+    "body": "{name} and all their leads, notes, tasks and WhatsApp chats will be deleted. Conversions already sent to Meta or Google are not recalled. This cannot be undone.",
+    "cancel": "Cancel",
+    "confirm": "Delete contact",
+    "failed": "We could not delete this contact. Try again, and tell SHARKX if it keeps happening.",
+    "offline": "Not available offline"
+  }
+}

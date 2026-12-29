@@ -1,0 +1,69 @@
+{
+  "title": "Support",
+  "titleStaff": "Support tickets",
+  "newTicket": "New ticket",
+  "tabs": {
+    "all": "All",
+    "open": "Open",
+    "in_progress": "In progress",
+    "resolved": "Resolved"
+  },
+  "status": {
+    "open": "Open",
+    "in_progress": "In progress",
+    "resolved": "Resolved"
+  },
+  "raisedBy": "{name} · {time}",
+  "formerUser": "Former user",
+  "card": "{subject}, {status}, {time}",
+  "count": "{shown} of {total}",
+  "loadMoreFailed": "Couldn't load more tickets.",
+  "empty": {
+    "title": "No support tickets yet",
+    "body": "Tell us what is wrong and we will look into it."
+  },
+  "emptyStaff": {
+    "title": "No tickets here",
+    "body": "Tickets that clients raise show up in this list."
+  },
+  "noProject": {
+    "title": "No client project",
+    "body": "Support tickets belong to a client project."
+  },
+  "form": {
+    "title": "New ticket",
+    "subject": "Subject",
+    "message": "Message",
+    "send": "Send ticket",
+    "sending": "Sending…",
+    "sent": "Ticket sent",
+    "failed": "Couldn't send the ticket. Your text is kept. Try again.",
+    "offlineReason": "Not available offline. Your text is kept.",
+    "subjectShort": "Write at least 3 characters.",
+    "subjectLong": "Use at most 120 characters.",
+    "messageEmpty": "Write a message.",
+    "messageLong": "Use at most 4,000 characters."
+  },
+  "detail": {
+    "title": "Ticket",
+    "raisedBy": "Raised by {name}",
+    "raisedAt": "Raised {time}",
+    "changed": "Status changed {time}",
+    "changedBy": "Changed by {name}, {time}",
+    "project": "Client project",
+    "message": "Message",
+    "notAvailable": "This ticket is not available",
+    "back": "Back",
+    "changeStatus": "Change status",
+    "offlineReason": "Not available offline"
+  },
+  "statusSheet": {
+    "title": "Change status",
+    "failed": "Couldn't change the status. Try again.",
+    "markedAs": {
+      "open": "Marked as open",
+      "in_progress": "Marked as in progress",
+      "resolved": "Marked as resolved"
+    }
+  }
+}

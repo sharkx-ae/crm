@@ -24,7 +24,7 @@ Files: `assets/tokens.json` (every colour, role, type and radius value; the test
 3. **Gradients:** only Spectrum `#5B6CFF → #A07CF8 → #F287B7` (90deg), Depth and Daylight, always cool to warm, never reversed, never more than three stops. **One Spectrum button per view.** Spectrum is also the one line in a chart and the active state of an icon.
 4. **Primary button label is Deep Void**, not white (decision D3): white on the Spectrum stops measures 4.15, 3.10 and 2.34, below the 4.5 floor; Void measures 4.73, 6.33 and 8.39. Sentence case, trailing arrow when the action moves forward, radius 14.
 5. **Panels** are glass on Void (White 6% over Void, 1px White 10% border), radius **20**. Controls and buttons radius **14**. Icons: 24 grid, 1.5 stroke, round joins, one colour.
-6. **Type:** Sora (display, titles, numerals; 300, 400, 600), Manrope (interface and paragraphs; 400, 500, 700), JetBrains Mono (labels, codes, metrics; 400, 500). **A mono label is always uppercase with +16 to 20% tracking** (`yan-label` utility). Flush left; never justify; never centre long text. Headlines of hero and marketing lines end with a full stop; functional titles, buttons, table headers and errors do not (D10).
+6. **Type:** Sora (display, titles, numerals; 300, 400, 600), Manrope (interface and paragraphs; 400, 500, 700), JetBrains Mono (labels, codes, metrics; 400, 500). **A mono label is always uppercase with +16 to 20% tracking** (`yan-label` utility). That is the web. **The phone app uses sentence-case labels** (spec M24): Manrope Medium 13 on 18, muted, no capitals and no extra tracking; only abbreviations (MQL, SQL, CSV) are in capitals. The web keeps its labels. Flush left; never justify; never centre long text. Headlines of hero and marketing lines end with a full stop; functional titles, buttons, table headers and errors do not (D10).
 7. **Logo:** supplied artwork only, white or Yan Indigo (black for one-colour print only). Never stretch, rotate, recolour, tint, gradient, outline, retype the descriptor, or put it on a busy area. Lockup **at least 96 px wide** (preferred 260); under that use the **monogram Y** (at least 24 px). The monogram is never shown beside the wordmark. Clear space 2X on every side (X = cap height of the CRM descriptor, 73.7 units of the supplied file). Use `<YanLogo>`; it enforces the minimums.
 8. **The Convergence** (`<ConvergenceOrbit>`) is the one graphic device: 36 to 96 hairline strokes (1 to 1.5 px) in Spectrum rotating round an empty centre, bleeding off an edge. Sign-in cover and empty states only; never behind a data table. Placeholder until the brand team supplies the official file.
 9. **Voice:** clear not clever, warm not casual, confident not loud (no exclamation marks), precise not technical. Short sentences, active verbs, real numbers over adjectives. Never: "Unlock next-gen pipeline visibility!", "synergies", "360°", "omnichannel", "all-in-one", "ultimate", "Click here to learn more now".
@@ -47,7 +47,14 @@ Two themes share one set of role names (`tokens.json` → `color.roles`). Compon
 | focus | Rose | Indigo | 3 px, 2 px offset |
 | onAccent | Void | Void | label on the Spectrum button |
 
-Decision D2 (2026-12-10): **dark is the portal default** (`<html data-theme="yan-dark">`). The light roles stay defined and contrast-tested so a light theme can be added later (a user toggle is an Extra); no screen uses them today.
+Decision D2 (2026-12-10): **dark is the portal default** (`<html data-theme="yan-dark">`). The web uses no light screen today; a toggle there is an Extra. **The phone app differs (spec M24): it starts in Light** and offers Dark, both from these roles. The web keeps its Dark start.
+
+## Phone app (spec M24; where it differs from this skill, the phone follows M24)
+
+- Starts in **Light**; the user can choose Dark. The web keeps its Dark start.
+- Charts in Light: the quiet bars are Indigo at 55 percent, and the single trend line runs from Blue to Violet, without the Rose end of Spectrum. Both are then at least 3:1 on a White panel. Dark charts are as `chart-theme.json` draws them.
+- **Sentence-case labels** (Manrope Medium 13/18). The web keeps its mono caps labels.
+- Stat numbers 22/28 Sora Light. Cards: radius 20, 16 inside (12 in a stat card or small tile), 12 between cards and between groups, 24 between sections. The values are in `app/src/theme/theme.ts`.
 
 ## Components (built in R3 P3 to P5)
 

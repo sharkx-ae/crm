@@ -1,0 +1,62 @@
+{
+  "kpi": {
+    "leads30": "Leads, 30 days",
+    "newToday": "New today",
+    "waiting": "To review",
+    "mqlRate": "MQL rate",
+    "sqlRate": "SQL rate",
+    "firstReply": "First reply"
+  },
+  "kpiName": {
+    "leads30": "Leads (30 days)",
+    "newToday": "New today",
+    "waiting": "Waiting for review",
+    "mqlRate": "MQL rate",
+    "sqlRate": "SQL rate",
+    "firstReply": "Median first reply"
+  },
+  "spoken": {
+    "underMinute": "under a minute",
+    "minuteOne": "1 minute",
+    "minutes": "{n} minutes",
+    "hourOne": "1 hour",
+    "hours": "{n} hours"
+  },
+  "noValue": "None yet",
+  "underMinute": "<1 min",
+  "minutes": "{n} min",
+  "hoursMinutes": "{h} h {m} min",
+  "chart": {
+    "title": "Leads per day",
+    "summary": "{total} leads in the last 30 days, about {perDay} a day.",
+    "best": "Best day: {day}, {n} leads"
+  },
+  "waitingTitle": "Waiting for review",
+  "emptyTitle": "Your numbers will appear here",
+  "emptyBody": "Leads and results show up as soon as they arrive.",
+  "attention": {
+    "title": "Needs attention",
+    "slowReplies": "Waiting for reply",
+    "overdueTasks": "Overdue tasks",
+    "slowRepliesName": "New leads waiting for a first reply"
+  },
+  "stage": {
+    "title": "Stage snapshot",
+    "empty": "No leads yet."
+  },
+  "sources": {
+    "title": "Leads by source",
+    "empty": "No leads from any source yet.",
+    "other": "Other ({n} sources)",
+    "open": "Show these leads",
+    "row": "{source}. {leads} leads, {mql} MQL, {sql} SQL, {rate} percent SQL rate.",
+    "mql": "{n} MQL",
+    "sql": "{n} SQL",
+    "rate": "{rate}% SQL rate"
+  },
+  "recent": {
+    "title": "Recent leads",
+    "empty": "No leads yet.",
+    "all": "View all leads"
+  }
+}

@@ -1,0 +1,31 @@
+appId: ae.sharkx.yancrm
+---
+# M21 S4: the Menu, and one screen of each group. Run it signed in as the super admin (the only person with all four
+# groups), with a client project chosen. Written, not run yet (M7.2): fix selectors on the first run.
+- launchApp
+- tapOn: "Open menu"
+- assertVisible: "Workspace"
+# Workspace
+- tapOn: "Contacts"
+- assertVisible: "Search name, phone, email"
+- back
+# Setup
+- scrollUntilVisible:
+    element: "Integrations"
+- assertVisible: "Setup"
+- tapOn: "Integrations"
+- assertVisible: "Meta Lead Ads"
+- back
+# Agency
+- scrollUntilVisible:
+    element: "Client projects"
+- assertVisible: "Agency"
+- tapOn: "Client projects"
+- assertVisible: "Find a client project"
+- back
+# Admin
+- scrollUntilVisible:
+    element: "Audit log"
+- assertVisible: "Admin"
+- tapOn: "Audit log"
+- assertVisible: "Times are in Asia/Dubai."

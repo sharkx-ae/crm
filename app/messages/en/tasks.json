@@ -1,0 +1,38 @@
+{
+  "tabs": { "open": "Open", "done": "Done" },
+  "groups": {
+    "overdue": "Overdue",
+    "today": "Today",
+    "later": "Later",
+    "noDue": "No due date",
+    "done": "Done"
+  },
+  "empty": {
+    "title": "No tasks yet",
+    "body": "Tasks you are assigned appear here."
+  },
+  "noDone": {
+    "title": "Nothing done yet",
+    "body": "Finished tasks appear here."
+  },
+  "overdue": "Overdue",
+  "markDoneRow": "Mark {title} as done",
+  "due": {
+    "today": "Today {time}",
+    "tomorrow": "Tomorrow {time}",
+    "yesterday": "Yesterday {time}"
+  },
+  "detail": {
+    "title": "Task",
+    "due": "Due",
+    "lead": "Lead",
+    "assignee": "Assigned to",
+    "unassigned": "Nobody",
+    "noLead": "Not linked to a lead",
+    "markDone": "Mark as done",
+    "doneAt": "Done {time}",
+    "saved": "Task marked as done.",
+    "failed": "We could not save this. Check your connection and try again.",
+    "gone": "This task is not in the list any more."
+  }
+}

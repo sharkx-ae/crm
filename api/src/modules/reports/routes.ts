@@ -8,7 +8,7 @@ import { withSystem } from '../../lib/tenant/index.ts';
 import { getBreakdown } from './breakdown.ts';
 import { getOverview } from './overview.ts';
 
-async function limitReports(userId: string): Promise<void> {
+export async function limitReports(userId: string): Promise<void> {
   const limit = await withSystem(null, (tx) => hit(tx, rateKey('reports', userId), rules.reports));
   if (!limit.allowed) throw new AppError('RATE_LIMITED', { retryAfterSec: limit.retryAfterSec });
 }

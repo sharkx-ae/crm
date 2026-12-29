@@ -1,0 +1,41 @@
+{
+  "title": "Pipeline",
+  "stages": "Stages",
+  "moveTo": "Move to",
+  "moveLead": "Move {name} to another stage",
+  "moveBody": "{name}. The MQL or SQL status stays the same.",
+  "moveOffline": "You are offline. Connect to move this lead.",
+  "moved": "Moved to {stage}. Status unchanged.",
+  "notMoved": "The lead was not moved.",
+  "moveFailed": "The lead was not moved. Try again, and tell SHARKX if it keeps happening.",
+  "moveUnknown": "We did not get the answer, so the lead may have been moved. Refresh the board and look at its stage before you try again.",
+  "stageGone": "That stage no longer exists.",
+  "leadGone": "This lead is not on the board now. Go back and refresh.",
+  "stage": "Stage",
+  "leadOne": "{n} lead",
+  "leadMany": "{n} leads",
+  "more": "+{n} more",
+  "empty": {
+    "stageTitle": "No leads in this stage",
+    "stageBody": "Move a lead here from another stage.",
+    "boardTitle": "No leads yet",
+    "boardBody": "New leads appear here as soon as they arrive.",
+    "matchTitle": "No leads match these filters",
+    "matchBody": "Change the dates, source or status."
+  },
+  "filters": {
+    "title": "Filters",
+    "clear": "Clear filters",
+    "received": "Received",
+    "from": "From",
+    "to": "To",
+    "hint": "Year, month, day. Days are in {zone}. Leave one empty for no limit.",
+    "source": "Source",
+    "status": "Status",
+    "apply": "Apply",
+    "problem": {
+      "format": "Write each date as year-month-day, for example 2026-12-26.",
+      "order": "The first date must not be after the second."
+    }
+  }
+}

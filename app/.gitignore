@@ -1,0 +1,13 @@
+.expo/
+dist/
+ios/
+android/
+expo-env.d.ts
+*.tsbuildinfo
+# Secret keys (Firebase service account, Apple push key, store upload). google-services.json is public and stays in git.
+*service-account*.json
+*firebase-adminsdk*.json
+*.p8
+*.p12
+*.jks
+*.keystore

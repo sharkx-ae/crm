@@ -22,8 +22,12 @@ import { leads } from './schema.ts';
 
 export const EXPORT_MAX_ROWS = 10_000;
 
-/** Postgres microsecond timestamptz as an ISO-8601 UTC string (preserves µs that `Date.toISOString()` drops). */
-const createdAtIso = sql<string>`trim(both '"' from to_jsonb(${leads.createdAt})::text)`;
+/**
+ * Postgres microsecond timestamptz as an ISO-8601 UTC string with a Z (preserves the µs that `Date.toISOString()` drops).
+ * Not `to_jsonb(...)`: that prints the session's offset ("+00:00"), which the contract's `iso` does not accept, so a page with
+ * a next page failed its own response check.
+ */
+const createdAtIso = sql<string>`to_char(${leads.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 export async function exportLeads(
   session: ResolvedSession,
@@ -35,23 +39,6 @@ export async function exportLeads(
 
   return withProject(session, body.projectId, async (tx) => {
     if (body.limit !== undefined) {
-      // Chunked keyset mode: on the first chunk, verify the total does not exceed EXPORT_MAX_ROWS before streaming.
-      if (!body.cursor) {
-        const overflow = await tx
-          .select({ id: leads.id })
-          .from(leads)
-          .innerJoin(contacts, leadContactJoin)
-          .where(baseWhere)
-          .orderBy(desc(leads.createdAt), desc(leads.id))
-          .offset(EXPORT_MAX_ROWS)
-          .limit(1);
-        if (overflow.length > 0) {
-          throw new AppError('VALIDATION', {
-            details: { reason: 'too_many', max: EXPORT_MAX_ROWS },
-          });
-        }
-      }
-
       // Compare against the exact cursor string cast back to timestamptz (microsecond-safe).
       const cursorWhere = body.cursor
         ? or(
@@ -62,6 +49,23 @@ export async function exportLeads(
             ),
           )
         : undefined;
+
+      // Chunked keyset mode: before streaming, verify that what is still to come does not exceed EXPORT_MAX_ROWS. Every
+      // chunk asks, not only the first: on the phone route the caller picks the cursor, and a made-up one must not skip
+      // the cap (M22-04). An honest export passes each time, because what is left only gets smaller.
+      const overflow = await tx
+        .select({ id: leads.id })
+        .from(leads)
+        .innerJoin(contacts, leadContactJoin)
+        .where(cursorWhere ? and(baseWhere, cursorWhere) : baseWhere)
+        .orderBy(desc(leads.createdAt), desc(leads.id))
+        .offset(EXPORT_MAX_ROWS)
+        .limit(1);
+      if (overflow.length > 0) {
+        throw new AppError('VALIDATION', {
+          details: { reason: 'too_many', max: EXPORT_MAX_ROWS },
+        });
+      }
 
       const records = await tx
         .select({ ...leadExportColumns, createdAtIso })

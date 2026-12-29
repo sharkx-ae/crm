@@ -1,0 +1,14 @@
+{
+  "title": "Menu",
+  "role": {
+    "super_admin": "Super admin",
+    "manager": "Manager",
+    "client": "Client"
+  },
+  "version": "Version {version}",
+  "privacy": "Privacy policy",
+  "signOut": "Sign out",
+  "signOutTitle": "Sign out of YAN CRM?",
+  "signOutBody": "You will need your email, password and a new code to sign in again.",
+  "stay": "Stay signed in"
+}

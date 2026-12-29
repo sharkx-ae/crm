@@ -1,0 +1,41 @@
+{
+  "tabs": {
+    "overview": "Overview",
+    "leads": "Leads",
+    "inbox": "Inbox",
+    "tasks": "Tasks"
+  },
+  "header": {
+    "account": "Open menu"
+  },
+  "nav": {
+    "contacts": "Contacts",
+    "pipeline": "Pipeline",
+    "reports": "Reports",
+    "integrations": "Integrations",
+    "clientUsers": "Client users",
+    "settings": "Settings",
+    "support": "Support",
+    "clients": "Client projects",
+    "connections": "Connections",
+    "tickets": "Support tickets",
+    "team": "Team",
+    "audit": "Audit log"
+  },
+  "navClient": {
+    "integrations": "Connectors"
+  },
+  "group": {
+    "workspace": "Workspace",
+    "setup": "Setup",
+    "agency": "Agency",
+    "admin": "Admin"
+  },
+  "menu": {
+    "chooseProject": "Client project: {name}. Change"
+  },
+  "notFound": {
+    "title": "This screen does not exist",
+    "action": "Go to the start"
+  }
+}

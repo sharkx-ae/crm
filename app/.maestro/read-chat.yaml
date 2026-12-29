@@ -1,0 +1,11 @@
+appId: ae.sharkx.yancrm
+---
+- launchApp
+- tapOn: "Inbox"
+- assertVisible: "Search chats"
+- tapOn:
+    text: ".*"
+    index: 3
+- assertVisible: "Read only. Reply from WhatsApp."
+- back
+- assertVisible: "Inbox"

@@ -98,10 +98,13 @@ export const httpPlugin: FastifyPluginAsync<HttpPluginOptions> = async (app, opt
     runWithContext({ requestId: req.id, ip: req.ip, auditCount: 0 }, done);
   });
 
-  // Everything except public routes is only for web: wrong or missing token looks like no such route.
+  // Everything except public and mobile routes is only for web: wrong or missing token looks like no such route.
+  // A mobile route (M2) is reachable by the phone, so it needs no internal token, and for the same reason it never
+  // trusts a forwarded address: the rate limits see the socket's.
   app.addHook('onRequest', async (req, reply) => {
-    const access = configOf(req)?.access;
-    if (!access || access === 'public') return;
+    const config = configOf(req);
+    const access = config?.access;
+    if (!access || access === 'public' || config?.channel === 'mobile') return;
     const token = req.headers['x-internal-token'];
     if (typeof token !== 'string' || !safeEqual(token, env.INTERNAL_API_TOKEN)) {
       return reply.code(404).send({ error: { code: 'NOT_FOUND' } });

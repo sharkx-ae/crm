@@ -1,0 +1,9 @@
+appId: ae.sharkx.yancrm
+---
+# M13: the Menu as a manager, and one screen from it. Run it signed in as a manager. Not run yet (M7.2).
+- launchApp
+- tapOn: "Open menu"
+- assertVisible: "Agency"
+- assertNotVisible: "Admin"
+- tapOn: "Support tickets"
+- assertVisible: "Open.*"

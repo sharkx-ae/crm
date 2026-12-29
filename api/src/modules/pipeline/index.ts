@@ -1,2 +1,11 @@
 export { pipelineRoutes } from './routes.ts';
-export { moveLeadStageTx } from './service.ts';
+export {
+  board,
+  createStage,
+  deleteStage,
+  listStages,
+  moveLeadStage,
+  moveLeadStageTx,
+  renameStage,
+  reorderStages,
+} from './service.ts';

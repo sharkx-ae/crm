@@ -296,6 +296,27 @@ describe('client of A, every route', () => {
     expect(kept.rows).toHaveLength(1);
   });
 
+  it('R5: a client cannot delete a manager or a contact, and nothing is removed', async () => {
+    // user.manage is super admin only and contact.delete is staff only: 403 before the id is read.
+    await expectForbidden('DELETE /users/:id', 'DELETE', `/users/${w.clientB}`);
+    await expectForbidden(
+      'DELETE /contacts/:id',
+      'DELETE',
+      `/contacts/${w.a.contactId}?projectId=${w.a.projectId}`,
+    );
+    await expectHidden(
+      'DELETE /contacts/:id',
+      'DELETE',
+      `/contacts/${w.b.contactId}?projectId=${w.b.projectId}`,
+    );
+    const user = await db.query('select 1 from users where id = $1', [w.clientB]);
+    const contacts = await db.query('select 1 from contacts where id = any($1)', [
+      [w.a.contactId, w.b.contactId],
+    ]);
+    expect(user.rowCount).toBe(1);
+    expect(contacts.rowCount).toBe(2);
+  });
+
   it('leads, export, assign and mark: A is client-safe, B is 404 either way the ids are combined', async () => {
     const list = await call('GET /leads', 'GET', `/leads?projectId=${w.a.projectId}`);
     expect(list.statusCode).toBe(200);
@@ -1418,7 +1439,10 @@ describe('client of A, every route', () => {
   });
 
   it('every registered route was requested', () => {
-    const missing = [...routeSpecs.keys()].filter((key) => !touched.has(key));
+    // The phone's /m/v1 routes carry their own isolation cases and their own closing sentinel (mobile.test.ts).
+    const missing = [...routeSpecs.entries()]
+      .filter(([key, spec]) => spec.channel !== 'mobile' && !touched.has(key))
+      .map(([key]) => key);
     expect(missing, 'add a case for each new route').toEqual([]);
     expect(routeSpecs.size).toBeGreaterThan(20);
   });

@@ -1,0 +1,97 @@
+{
+  "title": "Client users",
+  "team": {
+    "title": "Team",
+    "help": "The SHARKX team. Managers work on every client project and can invite client users.",
+    "invite": "Invite manager",
+    "emptyTitle": "No managers yet",
+    "emptyBody": "Invite the first one.",
+    "inviteTitle": "Invite a manager",
+    "inviteDescription": "Managers work on every client project."
+  },
+  "client": {
+    "invite": "Invite client user",
+    "emptyTitle": "No client users yet",
+    "emptyBody": "Invite the first one.",
+    "inviteTitle": "Invite a client user",
+    "inviteDescription": "Joins {name} with the client role."
+  },
+  "gone": "This person is no longer in the list.",
+  "actionsFor": "Actions for {name}",
+  "status": {
+    "active": "Active",
+    "invited": "Invited",
+    "disabled": "Disabled",
+    "expired": "Invite expired"
+  },
+  "signsIn": "Signs in with password and code",
+  "cannotSignIn": "Cannot sign in",
+  "inProjects": "In {n} client projects",
+  "expiry": {
+    "left": {
+      "soon": "Link expires in less than an hour",
+      "hour": "Link expires in {n} hour",
+      "hours": "Link expires in {n} hours"
+    },
+    "ago": {
+      "soon": "Link expired less than an hour ago",
+      "hour": "Link expired {n} hour ago",
+      "hours": "Link expired {n} hours ago",
+      "day": "Link expired {n} day ago",
+      "days": "Link expired {n} days ago"
+    },
+    "noLink": "No working link. Resend the invite."
+  },
+  "action": {
+    "resend": "Resend invite",
+    "disable": "Disable",
+    "enable": "Enable",
+    "resetTour": "Reset tour",
+    "delete": "Delete"
+  },
+  "disable": {
+    "title": "Disable {name}?",
+    "body": "They will not be able to sign in. Their history stays.",
+    "bodyAll": "They will not be able to sign in to any of their projects. Their history stays.",
+    "confirm": "Disable user"
+  },
+  "delete": {
+    "title": "Delete this user?",
+    "body": "{name} is signed out and loses access at once. Any open invite link stops working. This cannot be undone.",
+    "keeps": "The client project, its leads and its chats stay. To block access for a while, use Disable.",
+    "confirm": "Delete user",
+    "done": "User deleted"
+  },
+  "remove": {
+    "title": "Remove from this project?",
+    "body": "{name} loses access to this project at once. They keep their other projects.",
+    "keeps": "Their leads and tasks here become unassigned. The client project, its leads and its chats stay.",
+    "confirm": "Remove user",
+    "done": "User removed from this project"
+  },
+  "toast": {
+    "disabled": "{name} disabled. Sessions revoked.",
+    "enabled": "{name} enabled",
+    "resent": "New invite sent to {email}. The older link no longer works.",
+    "tourReset": "Tour reset for {name}. It will show the next time they sign in on the web."
+  },
+  "error": {
+    "notInvited": "They already joined or were disabled",
+    "statusChanged": "Their status has already changed. The list shows it now.",
+    "failed": "That did not work. Try again, and tell SHARKX if it keeps happening.",
+    "conflict": "That conflicts with something that already exists.",
+    "emailFailed": "We could not send that email. Try again in a moment."
+  },
+  "form": {
+    "name": "Full name",
+    "email": "Email",
+    "help": "They get a single-use link (72 hours) to set a password, then sign in with a code sent by email.",
+    "submit": "Send invite",
+    "submitting": "Sending...",
+    "sent": "Invite sent to {email}",
+    "added": "{name} now has access",
+    "taken": "That email already has an account.",
+    "emailError": "Enter a valid email address, for example name@company.com.",
+    "unknown": "We could not tell whether the invite was sent. Go back and check the list before you send it again."
+  }
+}

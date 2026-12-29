@@ -1,0 +1,21 @@
+{
+  "appName": "YAN CRM",
+  "poweredBy": "Powered by SHARKX",
+  "retry": "Try again",
+  "close": "Close",
+  "search": "Search",
+  "cancel": "Cancel",
+  "back": "Back",
+  "save": "Save",
+  "saveChanges": "Save changes",
+  "saving": "Saving...",
+  "saveFailed": "We could not save this. Try again, and tell SHARKX if it keeps happening.",
+  "discard": "Discard",
+  "unsaved": "You have unsaved changes",
+  "offlineSave": "You are offline. Connect to save.",
+  "leave": {
+    "title": "Leave without saving your changes?",
+    "stay": "Stay",
+    "leave": "Leave"
+  }
+}

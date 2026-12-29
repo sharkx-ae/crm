@@ -1,0 +1,87 @@
+{
+  "expo": {
+    "name": "YAN CRM",
+    "slug": "yan-crm",
+    "version": "1.0.0",
+    "scheme": "yancrm",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#07081F",
+    "icon": "./assets/icon.png",
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      ["expo-secure-store", { "faceIDPermission": false }],
+      "expo-notifications",
+      ["expo-navigation-bar", { "enforceContrast": false, "style": "light" }],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "YAN CRM uses your photos so you can send one to a customer.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-lockup.png",
+          "backgroundColor": "#07081F",
+          "imageWidth": 220,
+          "resizeMode": "contain"
+        }
+      ]
+    ],
+    "ios": {
+      "bundleIdentifier": "ae.sharkx.yancrm",
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "associatedDomains": ["applinks:tech.sharkx.ae", "webcredentials:tech.sharkx.ae"],
+      "infoPlist": {
+        "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "ae.sharkx.yancrm",
+      "userInterfaceStyle": "light",
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#292B6F"
+      },
+      "allowBackup": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/meta/app" },
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/google/app" },
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/tiktok/app" },
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/linkedin/app" },
+            { "scheme": "https", "host": "tech.sharkx.ae", "path": "/api/oauth/snapchat/app" }
+          ]
+        }
+      ],
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4df450bf-cf95-4998-8d02-1f72fee89b1f"
+      }
+    },
+    "owner": "tech.sharkx"
+  }
+}

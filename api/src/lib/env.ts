@@ -171,6 +171,12 @@ export const apiSchema = shared
       .string()
       .regex(/^\d{1,32}$/)
       .optional(),
+    // M16 S2, M20: signing in to a platform from the phone app. Off unless exactly 'true'; switched on only after the
+    // verified links have passed on real phones (M20 S0). Off: the phone routes refuse to start and to finish a sign-in.
+    MOBILE_PLATFORM_CONNECT: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     // Support ticket emails (R19) are paused: only `true` sends them. A developer setting; no screen shows it.
     TICKET_EMAILS_ENABLED: z
       .enum(['true', 'false'])

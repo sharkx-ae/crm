@@ -109,7 +109,12 @@ export async function metaStart(
   const row = await withSystem(projectId, (tx) =>
     ensureIntegration(tx, projectId, 'meta', 'fixture'),
   );
-  const state = signState(cfg.stateSecret, { projectId, userId: session.userId, platform: 'meta' });
+  const state = signState(
+    cfg.stateSecret,
+    { projectId, userId: session.userId, platform: 'meta' },
+    Date.now(),
+    cfg.stateChannel,
+  );
   return {
     integrationId: row.id,
     oauthUrl: loginUrl(gc, redirectUriOf(cfg, 'meta'), state, cfg.meta?.leadConfigId),
@@ -127,7 +132,9 @@ export async function metaCallback(
   q: { code?: string | undefined; state?: string | undefined; error?: string | undefined },
   log: Log,
 ): Promise<CallbackResult> {
-  const claim = q.state ? verifyState(cfg.stateSecret, q.state, 'meta') : null;
+  const claim = q.state
+    ? verifyState(cfg.stateSecret, q.state, 'meta', Date.now(), cfg.stateChannel)
+    : null;
   if (!claim || claim.userId !== session.userId) return callbackFail(null, 'denied');
   const { projectId, userId } = claim;
   if (!can(session, 'integration.manage', projectId)) return callbackFail(null, 'denied');

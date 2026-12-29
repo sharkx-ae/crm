@@ -1,0 +1,73 @@
+{
+  "title": "Client projects",
+  "search": "Find a client project",
+  "new": "New client project",
+  "open": "Open {name}",
+  "actionsFor": "Actions for {name}",
+  "gone": "This client project no longer exists",
+  "openFailed": "We could not open this client project. Pull down to refresh the list and try again.",
+  "toFix": "{n} to fix",
+  "leads": {
+    "days7": "7 days",
+    "days28": "28 days",
+    "allTime": "All time"
+  },
+  "spoken": {
+    "days7": "{n} leads in the last 7 days",
+    "days28": "{n} leads in the last 28 days",
+    "allTime": "{n} leads in all"
+  },
+  "empty": {
+    "title": "No client projects yet",
+    "bodyCreate": "Create your first client project to start.",
+    "bodyWait": "The super admin creates the first one.",
+    "matchTitle": "No client project matches",
+    "matchBody": "Try another name or city."
+  },
+  "actions": {
+    "open": "Open",
+    "edit": "Edit details"
+  },
+  "city": {
+    "Dubai": "Dubai",
+    "Abu Dhabi": "Abu Dhabi",
+    "Morocco": "Morocco"
+  },
+  "type": {
+    "b2c": "B2C, sells to people",
+    "b2b": "B2B, sells to companies"
+  },
+  "form": {
+    "title": "New client project",
+    "name": "Client project name",
+    "namePlaceholder": "e.g. Marina Dental Clinic",
+    "city": "City",
+    "industry": "Industry",
+    "industryPlaceholder": "Dental clinic",
+    "type": "Client type",
+    "typeHint": "B2B shows people from the same company as one contact. You can change it later in Settings.",
+    "website": "Website (optional)",
+    "websitePlaceholder": "https://client.ae",
+    "websiteInvalid": "Use a full address that starts with https://, for example https://client.ae.",
+    "email": "First client user's email (optional)",
+    "emailPlaceholder": "owner@client.ae",
+    "emailHint": "Leave empty to create the project now and invite a client user later in Settings.",
+    "emailInvalid": "Enter an email address.",
+    "nameTaken": "Another client project already has this name.",
+    "emailTaken": "An account with this email already exists.",
+    "submit": "Create project",
+    "submitting": "Creating...",
+    "check": "Check again",
+    "created": "{name} created. Invite sent to {email}.",
+    "createdAdded": "{name} created. {email} now has access.",
+    "createdOnly": "{name} created",
+    "failed": "We could not create this client project. Try again, and tell SHARKX if it keeps happening.",
+    "notCreated": "The connection was lost and the project was not created. Try again.",
+    "unknown": "The connection was lost, so we do not know if the project was created. Check again before you make another one."
+  },
+  "edit": {
+    "title": "Edit {name}",
+    "description": "The website, time zone and hours are saved in Settings.",
+    "saved": "{name} updated"
+  }
+}

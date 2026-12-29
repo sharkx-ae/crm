@@ -3,13 +3,16 @@ export { can } from '../../contracts/session.ts';
 export type { Actor } from '../audit/index.ts';
 export { actorOf, maskEmail } from './actor.ts';
 export { authRoutes } from './routes.ts';
+export { getMe, login, logout, resendCode, verifyCode } from './service.ts';
 export { type ResolvedSession, resolveSession } from './sessions.ts';
 export {
   chargeInviteLimits,
+  deleteClientUser,
   inviteUser,
   inviteUserTx,
   listUsers,
   lockClientUsersTx,
   removeClientUsersTx,
+  resendInvite,
   setUserStatus,
 } from './users.ts';

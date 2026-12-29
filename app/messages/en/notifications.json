@@ -1,0 +1,25 @@
+{
+  "title": "Notifications",
+  "intro": "Get a notification when a new lead arrives, a chat needs a reply or a task is due. It never contains a name or a message: open the app to read it.",
+  "status": {
+    "on": "Notifications are on for this phone.",
+    "off": "Notifications are off for this phone.",
+    "denied": "Notifications are blocked in your phone settings.",
+    "unavailable": "This build cannot receive notifications yet.",
+    "web": "Notifications are not available here."
+  },
+  "turnOn": "Turn on notifications",
+  "turnOff": "Turn off notifications",
+  "openSettings": "Open phone settings",
+  "pause": "Pause all notifications",
+  "pauseHint": "Nothing is sent to your phone until you turn this off.",
+  "quiet": {
+    "title": "Quiet hours",
+    "off": "Off",
+    "night": "10 pm to 7 am",
+    "early": "9 pm to 8 am",
+    "late": "11 pm to 6 am"
+  },
+  "saved": "Saved.",
+  "failed": "We could not save this. Check your connection and try again."
+}

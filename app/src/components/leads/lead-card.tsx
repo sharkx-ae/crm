@@ -1,0 +1,128 @@
+import { memo, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import type { ClientLeadRow, StaffLeadRow, WaitingLeadRow } from '../../contracts/leads.ts';
+import { timeAgo } from '../../lib/format/time-ago.ts';
+import { t } from '../../lib/i18n/index.ts';
+import { useLargeText } from '../../lib/layout/use-large-text.ts';
+import { cardShell, layout, MIN_TARGET } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
+import { CardHead } from '../ui/card-head.tsx';
+import { Text } from '../ui/text.tsx';
+import { OwnerChip } from './owner-chip.tsx';
+import { SourceTag, sourceLabel } from './source-tag.tsx';
+import { StatusLabel } from './status-label.tsx';
+
+// The Overview's waiting list has no owner (WaitingLeadRow); every other list does, for a client user too (R16).
+// Only what the card draws, so a pipeline card fits too (M14).
+type Row = Pick<
+  WaitingLeadRow,
+  'id' | 'name' | 'source' | 'campaign' | 'status' | 'createdAt' | 'answers'
+> &
+  Partial<Pick<ClientLeadRow | StaffLeadRow, 'ownerId' | 'ownerName'>>;
+
+/** One line of context under the status: the first form answer, then the campaign. */
+export function leadContext(row: Row): string | null {
+  const first = Object.values(row.answers).find((v) => v.trim() !== '');
+  return first ?? row.campaign ?? null;
+}
+
+// A lead as a card (M10 S4): the name with the age at the end, the source mark and name, the campaign or the first form
+// answer (up to two lines), "Waiting for you" while a client has not marked it, then the status pill at the start
+// (never shrunk) and the owner at the end (a client user sees the owner too since R16). A client also sees "Waiting for you" on a lead it has not marked yet:
+// that follows the role and the status (`forClient`), not a missing owner. The whole card opens the lead. Long names
+// truncate, never overflow.
+export const LeadCard = memo(function LeadCard({
+  row,
+  onPress,
+  forClient = false,
+  action,
+}: {
+  row: Row;
+  onPress: (row: Row) => void;
+  /** The person looking is a client user. */
+  forClient?: boolean;
+  /** A button under the lead (Move to), beside the tap that opens it and never inside it: a screen reader reaches both. */
+  action?: ReactNode;
+}) {
+  const styles = useStyles();
+  const large = useLargeText();
+  const name = row.name ?? t('leads.detail.unnamed');
+  const when = timeAgo(row.createdAt);
+  const waiting = forClient && row.status === 'new';
+  const context = leadContext(row);
+  const { name: sourceText, sub } = sourceLabel(row.source, row.answers);
+  const body = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[
+        name,
+        sub ? `${sourceText}. ${sub}` : sourceText,
+        t(`leads.status.${row.status}`),
+        row.ownerName !== undefined ? (row.ownerName ?? t('leads.unassigned')) : null,
+        when,
+        waiting ? t('leads.waiting') : null,
+      ]
+        .filter(Boolean)
+        .join('. ')}
+      onPress={() => onPress(row)}
+      style={({ pressed }) => [action ? styles.inner : styles.card, pressed && styles.pressed]}
+    >
+      {/* Three groups (M24 S2): the name and the age, the facts that belong to them, then the status and the owner. */}
+      <View style={styles.facts}>
+        <CardHead title={name} end={<Text tone="muted">{when}</Text>} />
+        <SourceTag source={row.source} answers={row.answers} compact />
+        {context ? (
+          <Text tone="muted" numberOfLines={large ? undefined : 2}>
+            {context}
+          </Text>
+        ) : null}
+        {waiting ? (
+          <View style={styles.meta}>
+            <View style={styles.accentDot} />
+            <Text variant="label" tone="accent" style={styles.waiting}>
+              {t('leads.waiting')}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.footer}>
+        <View style={styles.status}>
+          <StatusLabel status={row.status} />
+        </View>
+        {row.ownerName !== undefined ? (
+          <OwnerChip ownerId={row.ownerId ?? null} ownerName={row.ownerName} />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+  if (!action) return body;
+  return (
+    <View style={styles.withAction}>
+      {body}
+      <View style={styles.action}>{action}</View>
+    </View>
+  );
+});
+
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: { ...cardShell(colors), minHeight: MIN_TARGET },
+    withAction: { ...cardShell(colors), padding: 0, gap: 0, overflow: 'hidden' },
+    inner: { padding: layout.card, gap: layout.group, minHeight: MIN_TARGET },
+    action: { paddingHorizontal: layout.card, paddingBottom: layout.card },
+    pressed: { backgroundColor: colors.hover },
+    facts: { gap: layout.line },
+    // The status pill never shrinks: it is read in full, whatever sits beside it.
+    status: { flexShrink: 0 },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
+    waiting: { flexShrink: 1 },
+    footer: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: layout.icon,
+    },
+    accentDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
+  }),
+);

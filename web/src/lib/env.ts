@@ -24,6 +24,10 @@ export const webSchema = z
       .string()
       .regex(/^v\d+\.0$/)
       .default('v27.0'),
+    // M20 S1: the phone app's verified links. Public values, not secrets. Read through the two functions below, which
+    // answer null for a missing or malformed one, so a wrong value hides one file and never stops the web.
+    MOBILE_IOS_TEAM_ID: z.string().optional(),
+    MOBILE_ANDROID_CERT_SHA256: z.string().optional(),
   })
   .superRefine((v, ctx) => {
     for (const [set, missing] of [
@@ -61,6 +65,25 @@ export function getWebEnv(): WebEnv {
   web ??= parseEnv(webSchema, process.env, 'web');
   return web;
 }
+
+/** The Apple Team ID (10 capitals and digits), or null. */
+export const iosTeamIdOf = (e: Pick<WebEnv, 'MOBILE_IOS_TEAM_ID'>): string | null => {
+  const id = e.MOBILE_IOS_TEAM_ID?.trim() ?? '';
+  return /^[A-Z0-9]{10}$/.test(id) ? id : null;
+};
+
+/** The SHA-256 fingerprints of the Android signing keys, comma separated. Null when there is none or one is malformed. */
+export const androidFingerprintsOf = (
+  e: Pick<WebEnv, 'MOBILE_ANDROID_CERT_SHA256'>,
+): string[] | null => {
+  const list = (e.MOBILE_ANDROID_CERT_SHA256 ?? '')
+    .split(',')
+    .map((v) => v.trim().toUpperCase())
+    .filter((v) => v !== '');
+  return list.length > 0 && list.every((v) => /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/.test(v))
+    ? list
+    : null;
+};
 
 /** What the WhatsApp connect card needs, or null when Meta is not configured for this environment. */
 export function getMetaWebEnv(): { appId: string; configId: string; graphVersion: string } | null {
