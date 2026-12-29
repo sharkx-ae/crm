@@ -2,7 +2,7 @@
 
 Owner: M (mobile) · Branch: `app-changes` · Parent: [M13](M13-mobile-menu-and-shared-rules.md) (shared rules apply) · Builds on: [M10](M10-mobile-ui-alignment.md), [M16](M16-mobile-integrations.md), [M17](M17-mobile-project-settings.md), [M19](M19-mobile-clients-team-audit.md) · Web specs: [L7](L7-lead-edit-delete.md), [R18](R18-contact-cards-and-lead-fields.md) · Est. 7 d · Tracker: none
 
-**Requested by Vansh on 2026-12-29**, after the first test on a Galaxy S25 Ultra. Status: draft, not built.
+**Requested by Vansh on 2026-12-29**, after the first test on a Galaxy S25 Ultra. Status: built and reviewed on `app-changes` on 2026-12-29 ([report](../reviews/M24-report.md)); not run on a phone.
 
 ## Goal
 
@@ -62,8 +62,8 @@ The app looks made for a phone: short titles, tidy cards, sheets as tall as thei
 **Done when**
 - [ ] A fresh install opens in Light. After choosing Dark and restarting, it opens in Dark with no flash.
 - [ ] Every screen, sheet, empty, loading, error and offline state was looked at in both themes, at 360 and 390 wide.
-- [ ] The contrast tests pass for both themes, for text, focus and icons.
-- [ ] No component has a fixed colour (the lint check proves it).
+- [x] The contrast tests pass for both themes, for text, focus and icons.
+- [x] No component has a fixed colour (the lint check proves it).
 
 ---
 
@@ -132,8 +132,8 @@ What is found is written in the report: card, what was wrong, what changed. Pict
 
 **Done when**
 - [ ] All cards in the table follow the rules, in both themes, also at 200 % text and in right-to-left.
-- [ ] No text in the app is set in capitals by a style (a test looks for it).
-- [ ] The brand skill says: the phone app uses sentence-case labels and starts in Light; the web keeps its labels and its Dark start.
+- [x] No text in the app is set in capitals by a style (a test looks for it).
+- [x] The brand skill says: the phone app uses sentence-case labels and starts in Light; the web keeps its labels and its Dark start.
 
 ---
 
@@ -197,8 +197,8 @@ Leads by source
 
 **Done when**
 - [ ] On a 360 wide phone, all five stat cards and the start of Needs attention are visible without scrolling.
-- [ ] No title wraps at normal text size at 360 wide.
-- [ ] The Client projects list starts with the search.
+- [x] No title wraps at normal text size at 360 wide.
+- [x] The Client projects list starts with the search.
 
 ---
 
@@ -233,7 +233,7 @@ Leads by source
 Then every other icon that both have is compared once: same meaning, same shape. An icon that only the app has stays.
 
 **Done when**
-- [ ] A client user can change the theme, and sees none of the six project rows.
+- [x] A client user can change the theme, and sees none of the six project rows.
 - [ ] No time zone line and no "Updated" on Overview or Reports.
 - [ ] The Menu, the tabs and Settings show the same icons as the web.
 
@@ -278,8 +278,8 @@ Then every other icon that both have is compared once: same meaning, same shape.
 - The same layout for the head of a connector (name, then pill at the end) and for a row in Connections.
 
 **Done when**
-- [ ] Broken, needs attention, connected and not connected all fit at 360 wide.
-- [ ] A client user still sees no Delete.
+- [x] Broken, needs attention, connected and not connected all fit at 360 wide.
+- [x] A client user still sees no Delete.
 
 ---
 
@@ -298,7 +298,7 @@ This changes the rule in M19 S1 ("for SVG and ICO keep the initials"). Update it
 
 **Done when**
 - [ ] With one client each for PNG, ICO with PNG, SVG and no icon, web and app show the same.
-- [ ] Tests: a broken ICO, an SVG with a script, one with an outside picture, one over the size.
+- [x] Tests: a broken ICO, an SVG with a script, one with an outside picture, one over the size.
 
 ---
 
@@ -348,9 +348,9 @@ This changes the rule in M19 S1 ("for SVG and ICO keep the initials"). Update it
 
 **Done when**
 - [ ] Each of the seven fields changed in the app shows the same on the web, with one audit row and one line in the activity.
-- [ ] A phone number that another contact has is refused beside the field, and nothing changes.
+- [x] A phone number that another contact has is refused beside the field, and nothing changes.
 - [ ] Deleting in the app removes the lead on the web; the contact and chat stay.
-- [ ] A client user: no menu, and both routes answer 403. Another client project: 404.
+- [x] A client user: no menu, and both routes answer 403. Another client project: 404.
 
 ---
 
