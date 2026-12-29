@@ -2,11 +2,12 @@ import { type ComponentRef, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { BoardColumn } from '../../contracts/pipeline.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { count } from '../../lib/reports/numbers.ts';
 import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { Text } from '../ui/text.tsx';
 
 export const leadCount = (n: number) =>
-  t(n === 1 ? 'pipeline.leadOne' : 'pipeline.leadMany', { n });
+  t(n === 1 ? 'pipeline.leadOne' : 'pipeline.leadMany', { n: count(n) });
 
 // The stages in pipeline order, each with its total (M14 S2). The chosen chip scrolls into view. A long name is cut, its
 // total never is.
@@ -59,7 +60,7 @@ export function StageChips({
                 {stage.name}
               </Text>
               <Text tone="muted" style={styles.total}>
-                {total}
+                {count(total)}
               </Text>
             </Pressable>
           </View>
