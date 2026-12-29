@@ -852,6 +852,22 @@ describe('M5: inbox, tasks and overview on the phone', () => {
     const id = made.json().ticket.id as string;
     expect(made.json().view).toBe('client');
 
+    // The wrong role: only a client user raises a ticket, staff are refused and nothing is written.
+    const asStaff = await call('POST', '/m/v1/tickets', {
+      token: staff,
+      body: {
+        projectId: project,
+        clientRequestId: crypto.randomUUID(),
+        subject: 'Raised by staff',
+        message: 'Not allowed.',
+      },
+    });
+    expect(asStaff.statusCode, asStaff.body).toBe(403);
+    const written = await db.query<{ n: number }>(
+      "select count(*)::int as n from support_tickets where subject = 'Raised by staff'",
+    );
+    expect(written.rows[0]?.n).toBe(0);
+
     const listed = await call('GET', '/m/v1/tickets', { token: staff }); // staff: every project, no projectId
     expect(listed.statusCode).toBe(200);
     expect(listed.json().rows.map((r: { id: string }) => r.id)).toContain(id);

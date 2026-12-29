@@ -72,7 +72,7 @@ git grep -nIiE "dev.?login|dev.?bypass|devSignIn|__DEV__|states-demo|sheet-demo|
 
 **Done when**
 - [ ] The search finds nothing outside the "Keep" list, and each thing kept has a reason.
-- [ ] The new check fails when one demo word is put back, and passes without it.
+- [x] The new check fails when one demo word is put back, and passes without it.
 - [ ] A person signs in locally with email, password and code.
 - [ ] `pnpm db:seed` with `APP_ENV=production` refuses, with a test.
 
