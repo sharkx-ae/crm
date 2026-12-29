@@ -4,7 +4,7 @@ import type { CreateProjectRequest } from '../../contracts/projects.ts';
 import { createApiClient } from '../api/client.ts';
 import { ApiError } from '../api/error.ts';
 import { createClient, findCreated, NO_TRIES } from './create.ts';
-import { faviconCache, iconUri } from './favicon.ts';
+import { faviconCache, pictureOf } from './favicon.ts';
 import {
   conflictField,
   EMPTY_CLIENT,
@@ -173,10 +173,15 @@ describe('the form', () => {
 
 describe('icons', () => {
   beforeEach(() => faviconCache.clear());
-  it('draws PNG, JPEG, GIF and WebP; SVG and ICO keep the initials', () => {
-    expect(iconUri({ mediaType: 'image/png', bytes: 'AA==' })).toBe('data:image/png;base64,AA==');
-    expect(iconUri({ mediaType: 'image/svg+xml', bytes: 'AA==' })).toBeNull();
-    expect(iconUri({ mediaType: 'image/x-icon', bytes: 'AA==' })).toBeNull();
+  it('draws PNG, JPEG, GIF and WebP as they are; a broken SVG or ICO keeps the initials', () => {
+    for (const mediaType of ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const) {
+      expect(pictureOf({ mediaType, bytes: 'AA==' })).toEqual({
+        kind: 'image',
+        uri: `data:${mediaType};base64,AA==`,
+      });
+    }
+    expect(pictureOf({ mediaType: 'image/svg+xml', bytes: 'AA==' })).toBeNull();
+    expect(pictureOf({ mediaType: 'image/x-icon', bytes: 'AA==' })).toBeNull();
   });
   it('asks once per version, never without an icon, and again after a failure', async () => {
     const load = vi.fn(async () => ({ mediaType: 'image/png' as const, bytes: 'AA==' }));
@@ -189,6 +194,6 @@ describe('icons', () => {
     expect(await faviconCache.get({ ...p, hasFavicon: false }, load)).toBeNull();
     const q = { ...p, id: 'q' };
     expect(await faviconCache.get(q, async () => Promise.reject(lost()))).toBeNull();
-    expect(await faviconCache.get(q, load)).toContain('data:');
+    expect(await faviconCache.get(q, load)).toMatchObject({ kind: 'image' });
   });
 });
