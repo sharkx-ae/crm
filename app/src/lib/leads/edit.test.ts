@@ -98,6 +98,30 @@ describe('edit a lead (M24 S8)', () => {
     expect(showsSent({ projectId: 'p', phone: typed }, lead, zone)).toBe(true);
   });
 
+  // V1-3: the api stores the number without its extension.
+  it.each([
+    '050 123 4567 ext 5',
+    '050 123 4567 ext. 12#',
+    '050 123 4567x5',
+    '050 123 4567 Extension: 123.',
+    '+971 50 123 4567;123',
+    '050 123 4567,,9',
+    '050 123 4567 #5',
+    '050 123 4567 - 503#',
+    '+971501234567;ext=7',
+    '050 123 4567 \u0434\u043e\u0431 5',
+    '\u0660\u0665\u0660 \u0661\u0662\u0663 \u0664\u0665\u0666\u0667 x\u0665',
+  ])('knows the saved phone when it was typed as %s', (typed) => {
+    expect(showsSent({ projectId: 'p', phone: typed }, lead, zone)).toBe(true);
+  });
+
+  it.each(['050 123 4568 ext 5', '050 123 4567 5', '050 123 4567#', '050 123 45 ext 67'])(
+    'does not take %s for the saved number',
+    (typed) => {
+      expect(showsSent({ projectId: 'p', phone: typed }, lead, zone)).toBe(false);
+    },
+  );
+
   it('knows a Moroccan number typed without its country code', () => {
     const morocco = { ...lead, phone: '+212612345678' };
     expect(showsSent({ projectId: 'p', phone: '0612-345678' }, morocco, zone)).toBe(true);
