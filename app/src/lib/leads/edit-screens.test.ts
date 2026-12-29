@@ -421,6 +421,16 @@ describe('the lead page', () => {
     leadStore.deleted(LEAD);
     await settle();
     expect(phone.router.back).toHaveBeenCalledTimes(1);
+    expect(phone.toast).not.toHaveBeenCalled(); // the delete sheet has said it
+  });
+
+  // R3-8: from a notification or a link.
+  it('says that the lead is gone when a deleted one is opened again', async () => {
+    leadStore.deleted(LEAD);
+    phone.show(LeadPage);
+    await settle();
+    expect(phone.toast.mock.calls).toEqual([[t('leads.toast.gone'), 'error']]);
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
   });
 
   it('a client user has no menu, and the three screens are not found', async () => {
