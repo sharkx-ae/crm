@@ -57,4 +57,6 @@ Commit `1de3a1a` uses the ids R-P10 to R-P12 for other faults: those are in the 
 
 ## Full check
 
-@@CHECK@@
+`node scripts/verify.mjs --all --to master` is green. Tests passed: api 3256, web 1586, app 1335. `pnpm bundle` builds for iPhone and Android.
+
+This review changed the app and two api test files. No file in `web/` and no working code in `api/` changed, so the browser tests of the web were not run again; their last result is in the [M16 to M20 report](M16-M20-report.md).
