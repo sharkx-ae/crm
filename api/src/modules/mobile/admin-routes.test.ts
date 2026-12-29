@@ -129,6 +129,39 @@ describe('creating and editing', () => {
     expect((await phone.as('otherClient', 'PATCH', path, body)).statusCode).toBe(404);
   });
 
+  it('a body for another client project than the path changes neither; a refused create leaves no trace', async () => {
+    const B = phone.world.b.projectId;
+    const names = async () =>
+      (await db.query('select id, name, city from projects order by id')).rows as unknown[];
+    const audits = async () =>
+      Number(
+        (
+          await db.query(
+            "select count(*) as n from audit_log where action in ('project.created', 'project.updated')",
+          )
+        ).rows[0].n,
+      );
+    const before = [await names(), await audits()];
+    const body = { projectId: A, name: 'Swapped', city: 'Dubai', industry: 'Travel' };
+    expect((await phone.as('manager', 'PATCH', `/projects/${B}/details`, body)).statusCode).toBe(
+      404,
+    );
+    for (const role of ['manager', 'client', 'otherClient'] as const)
+      expect((await phone.as(role, 'POST', '/projects', project('Refused'))).statusCode).toBe(403);
+    const same = { name: 'Taken', email: 'not an email' };
+    expect(
+      (
+        await phone.as(
+          'superAdmin',
+          'POST',
+          '/projects',
+          project(same.name, { firstUser: { email: same.email } }),
+        )
+      ).statusCode,
+    ).toBe(422);
+    expect([await names(), await audits()]).toEqual(before);
+  });
+
   it('deleting a client project or a manager has no phone route (it stays on the web)', async () => {
     for (const path of [`/projects/${A}`, `/users/${phone.world.manager}`]) {
       const res = await phone.as('superAdmin', 'DELETE', path);
