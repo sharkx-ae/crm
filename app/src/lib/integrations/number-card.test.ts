@@ -14,7 +14,7 @@ const { ConnectorCard } = await import('../../components/integrations/connector-
 
 const number = (patch: Partial<WaNumber> = {}): WaNumber => ({
   id: '00000000-0000-4000-8000-0000000000b1',
-  phoneE164: '+971587656498',
+  phoneE164: '+971500000200',
   label: 'Old line',
   syncState: 'none',
   syncPct: 0,
@@ -94,20 +94,20 @@ describe('the WhatsApp number card', () => {
     const words = s.words();
     expect(words.indexOf('Old line')).toBeLessThan(words.indexOf(t('integrations.health.broken')));
     expect(words.indexOf(t('integrations.health.broken'))).toBeLessThan(
-      words.indexOf(shownPhone('+971587656498')),
+      words.indexOf(shownPhone('+971500000200')),
     );
   });
 
   it('writes the number grouped and left to right, once', () => {
-    expect(shownPhone('+971587656498')).toBe('\u2066+971 58 765 6498\u2069');
+    expect(shownPhone('+971500000200')).toBe('\u2066+971 50 000 0200\u2069');
     const unnamed = show(number({ label: null }));
-    expect(unnamed.words().filter((w) => w.includes('765'))).toHaveLength(1);
+    expect(unnamed.words().filter((w) => w.includes('0200'))).toHaveLength(1);
   });
 
   it('puts the reason under the number and the progress bar under the history line', () => {
     const s = show(number({ syncState: 'syncing', syncPct: 64, healthReason: 'token_expiring' }));
     const text = s.text();
-    expect(text.indexOf('765')).toBeLessThan(
+    expect(text.indexOf('0200')).toBeLessThan(
       text.indexOf(t('integrations.whatsapp.healthReason.token_expiring')),
     );
     const bar = s.all().findIndex((e) => e.props.accessibilityRole === 'progressbar');
