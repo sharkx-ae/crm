@@ -8,6 +8,7 @@ import { Icon } from '../components/ui/icon.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { clock, useCountdown } from '../lib/a11y/use-countdown.ts';
 import { t } from '../lib/i18n/index.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { codeError } from '../lib/session/auth-errors.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 import { colors, fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../theme/theme.ts';
@@ -24,6 +25,8 @@ export default function Code() {
   const [code, setCode] = useState('');
   const [trust, setTrust] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [once] = useState(onceAtATime);
+  const [onceResend] = useState(onceAtATime);
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [needNew, setNeedNew] = useState(false);
 
@@ -36,7 +39,7 @@ export default function Code() {
   if (state.status !== 'code') return <Redirect href="/sign-in" />;
 
   const submit = async (value: string) => {
-    if (busy || value.length !== LENGTH) return;
+    if (value.length !== LENGTH) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -55,7 +58,7 @@ export default function Code() {
   const onChange = (raw: string) => {
     const digits = raw.replace(/\D/g, '').slice(0, LENGTH);
     setCode(digits);
-    if (digits.length === LENGTH) void submit(digits); // a pasted or autofilled code goes straight in
+    if (digits.length === LENGTH) void once(() => submit(digits)); // a pasted or autofilled code goes straight in
   };
 
   const resend = async () => {
@@ -81,7 +84,7 @@ export default function Code() {
             label={busy ? t('auth.code.checking') : t('auth.code.submit')}
             loading={busy}
             disabled={code.length !== LENGTH}
-            onPress={() => submit(code)}
+            onPress={() => void once(() => submit(code))}
           />
           <Button label={t('auth.code.startOver')} onPress={() => void signOut()} />
         </>
@@ -133,7 +136,11 @@ export default function Code() {
       {timer.left > 0 && !needNew ? (
         <Text tone="muted">{t('auth.code.resendIn', { time: clock(timer.left) })}</Text>
       ) : (
-        <Pressable accessibilityRole="button" onPress={resend} style={styles.resend}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void onceResend(resend)}
+          style={styles.resend}
+        >
           <Text tone="link">{t('auth.code.resend')}</Text>
         </Pressable>
       )}

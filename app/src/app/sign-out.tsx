@@ -1,14 +1,17 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { t } from '../lib/i18n/index.ts';
+import { once } from '../lib/nav/once.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 
 function SignOutSheet() {
   const router = useRouter();
   const { signOut } = useSession();
+  const [first] = useState(once);
 
   // Close this sheet and the Account screen first, then end the session: a native sheet cannot be replaced from
   // underneath, so ending the session while it is open left it on screen on a phone.
@@ -22,7 +25,7 @@ function SignOutSheet() {
       compact
       footer={
         <>
-          <Button variant="danger" label={t('account.signOut')} onPress={confirm} />
+          <Button variant="danger" label={t('account.signOut')} onPress={() => first(confirm)} />
           <Button label={t('account.stay')} onPress={() => router.back()} />
         </>
       }

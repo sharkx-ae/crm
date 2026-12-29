@@ -11,6 +11,7 @@ import { ticketStore } from '../../lib/data/ticket-store.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { newRequestId } from '../../lib/inbox/composer.ts';
 import { alertGone } from '../../lib/nav/alert-gone.ts';
+import { onceAtATime } from '../../lib/nav/once.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { saveThen } from '../../lib/nav/save-then.ts';
 import { useLeaveGuard } from '../../lib/nav/use-leave-guard.ts';
@@ -40,6 +41,7 @@ function NewTicket({ projectId }: { projectId: string }) {
   const [message, setMessage] = useState('');
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [once] = useState(onceAtATime);
   const [error, setError] = useState<string | null>(null);
   const sender = useRef(ticketSender((body) => api.createTicket(body), newRequestId)).current;
 
@@ -91,7 +93,7 @@ function NewTicket({ projectId }: { projectId: string }) {
             label={busy ? t('support.form.sending') : t('support.form.send')}
             loading={busy}
             disabled={offline}
-            onPress={send}
+            onPress={() => void once(send)}
           />
         </>
       }

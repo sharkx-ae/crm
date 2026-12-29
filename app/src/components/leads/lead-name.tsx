@@ -6,6 +6,7 @@ import { inboxStore } from '../../lib/data/inbox-store.ts';
 import { leadStore } from '../../lib/data/lead-store.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { nameEdit } from '../../lib/leads/name-edit.ts';
+import { onceAtATime } from '../../lib/nav/once.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { colors, MAX_FONT_SCALE, MIN_TARGET, space } from '../../theme/theme.ts';
@@ -35,6 +36,7 @@ export function LeadName({
   const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const [once] = useState(onceAtATime);
   const [error, setError] = useState<string | null>(null);
 
   const open = () => {
@@ -48,7 +50,6 @@ export function LeadName({
   };
 
   const save = async () => {
-    if (busy) return;
     const edit = nameEdit(name, typed);
     if (edit.kind === 'empty') return;
     if (edit.kind === 'unchanged') return close();
@@ -99,7 +100,7 @@ export function LeadName({
           selectTextOnFocus
           value={typed}
           onChangeText={setTyped}
-          onSubmitEditing={() => void save()}
+          onSubmitEditing={() => void once(save)}
           returnKeyType="done"
           maxLength={120}
           editable={!busy}
@@ -113,7 +114,7 @@ export function LeadName({
           accessibilityLabel={t('leads.detail.saveName')}
           accessibilityState={{ disabled: empty || busy }}
           disabled={empty || busy}
-          onPress={() => void save()}
+          onPress={() => void once(save)}
           style={[styles.target, (empty || busy) && styles.off]}
         >
           <Icon name="check" size={22} color={colors.accent} />

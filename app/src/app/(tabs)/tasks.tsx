@@ -19,6 +19,7 @@ import { taskStore, useTaskVersion } from '../../lib/data/task-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { type TaskGroup, taskGroup } from '../../lib/format/due.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { onceAtATimeFor } from '../../lib/nav/once.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { space } from '../../theme/theme.ts';
 
@@ -40,6 +41,7 @@ function TasksBody({ projectId }: { projectId: string }) {
   const toast = useToast();
   const [status, setStatus] = useState<'open' | 'done'>('open');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [once] = useState(onceAtATimeFor);
   const [refreshing, setRefreshing] = useState(false);
   const data = useResource(`${projectId}|${status}`, () => api.tasks(projectId, status));
 
@@ -79,6 +81,10 @@ function TasksBody({ projectId }: { projectId: string }) {
       }
     },
     [api, projectId, toast, data.refresh],
+  );
+  const finishOnce = useCallback(
+    (task: Task) => void once(task.id, () => finish(task)),
+    [once, finish],
   );
   const open = useCallback(
     (task: Task) => router.push({ pathname: '/task/[id]', params: { id: task.id, projectId } }),
@@ -133,7 +139,7 @@ function TasksBody({ projectId }: { projectId: string }) {
               timeZone={zone}
               busy={busyId === task.id}
               onOpen={open}
-              onDone={finish}
+              onDone={finishOnce}
             />
           ))}
         </View>

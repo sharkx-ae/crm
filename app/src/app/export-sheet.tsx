@@ -22,6 +22,8 @@ import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { RequireSession } from '../lib/session/require-session.tsx';
+import { onceAtATime } from '../lib/nav/once.ts';
+import { count } from '../lib/reports/numbers.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 import { space } from '../theme/theme.ts';
 
@@ -43,6 +45,7 @@ function ExportSheet() {
   const offline = useOffline();
   const { filters } = useLeadsQuery();
   const [phase, setPhase] = useState<Phase>({ name: 'idle' });
+  const [once] = useState(onceAtATime);
   const cancelled = useRef(false);
   const file = useRef<ExportFile | null>(null);
   const alive = useRef(true);
@@ -69,7 +72,7 @@ function ExportSheet() {
   };
 
   const run = async () => {
-    if (!current || phase.name === 'working') return;
+    if (!current) return;
     cancelled.current = false;
     setPhase({ name: 'working', rows: kind === 'leads' ? 0 : null });
     const day = dayIn(current.timezone, new Date());
@@ -156,7 +159,7 @@ function ExportSheet() {
               icon="share"
               label={t('reports.export.csv')}
               disabled={offline || !current || (kind === 'report' && !answer)}
-              onPress={() => void run()}
+              onPress={() => void once(run)}
             />
             <Button
               label={t('reports.export.web')}
@@ -178,7 +181,7 @@ function ExportSheet() {
             <Text tone="muted">
               {phase.rows === 1
                 ? t('reports.export.progressOne')
-                : t('reports.export.progressOther', { n: phase.rows })}
+                : t('reports.export.progressOther', { n: count(phase.rows) })}
             </Text>
           ) : null}
         </View>

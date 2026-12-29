@@ -19,6 +19,7 @@ import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
+import { count } from '../lib/reports/numbers.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 import { fetchStages, stagesSaved } from '../lib/stages/actions.ts';
 import {
@@ -134,7 +135,7 @@ function Confirm({
         ? t('stages.moveRequired')
         : n === 1
           ? t('stages.deleteWithLeadsOne')
-          : t('stages.deleteWithLeads', { n });
+          : t('stages.deleteWithLeads', { n: count(n) });
 
   return (
     <SheetContent

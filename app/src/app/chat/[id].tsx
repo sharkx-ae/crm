@@ -27,6 +27,7 @@ import { composerBlock } from '../../lib/inbox/composer.ts';
 import { numberName } from '../../lib/inbox/numbers.ts';
 import { dayLabel, withDaySeparators } from '../../lib/inbox/thread-days.ts';
 import { incomingCount, THREAD_POLL_MS } from '../../lib/inbox/thread-watch.ts';
+import { onceAtATime, onceAtATimeFor } from '../../lib/nav/once.ts';
 import { usePoll } from '../../lib/net/use-poll.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
@@ -97,6 +98,8 @@ function ChatScreen() {
   // the app is in the foreground (M23-22).
   usePoll(() => void catchUp(), THREAD_POLL_MS, state.status === 'ready');
 
+  const [onceStar] = useState(onceAtATime);
+  const [onceRetry] = useState(onceAtATimeFor);
   const retry = useCallback(
     async (messageId: string) => {
       try {
@@ -108,6 +111,11 @@ function ChatScreen() {
       await catchUp();
     },
     [api, projectId, catchUp],
+  );
+
+  const retryOnce = useCallback(
+    (messageId: string) => void onceRetry(messageId, () => retry(messageId)),
+    [onceRetry, retry],
   );
 
   // R9: the star is per person. The server's answer is the truth: it is shown at once and put back if saving fails.
@@ -192,7 +200,7 @@ function ChatScreen() {
                 accessibilityLabel={starred ? t('inbox.unstar') : t('inbox.star')}
                 accessibilityState={{ selected: starred }}
                 hitSlop={6}
-                onPress={toggleStar}
+                onPress={() => void onceStar(toggleStar)}
                 style={styles.star}
               >
                 <Icon
@@ -229,7 +237,7 @@ function ChatScreen() {
                 message={item.message}
                 projectId={projectId}
                 timeZone={timeZone}
-                onRetry={retry}
+                onRetry={retryOnce}
               />
             )
           }

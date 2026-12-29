@@ -139,6 +139,64 @@ describe('the list is read again while the person works (R-M6)', () => {
     await settle();
     expect(chosen()).toBe('new');
   });
+
+  it('a request that fails takes nothing away, and the list is asked for again until it comes (R-M17)', async () => {
+    vi.useFakeTimers();
+    try {
+      api.projects.mockRejectedValue(new Error('offline'));
+      project.reload();
+      tree.all();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(chosen()).toBe(PROJECT);
+      api.projects.mockResolvedValue({
+        options: [{ ...option(PROJECT), name: 'New name' }, option(OTHER_PROJECT)],
+      });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(project.status === 'ready' && project.project?.name).toBe('New name');
+      const asked = api.projects.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(api.projects).toHaveBeenCalledTimes(asked); // it came: no more asking
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('failed reads make one chain of tries, a project taken away meanwhile goes at the next 404, and a sign-out ends it', async () => {
+    vi.useFakeTimers();
+    try {
+      api.projects.mockRejectedValue(new Error('offline'));
+      for (let i = 0; i < 3; i++) {
+        project.reload();
+        tree.all();
+        await vi.advanceTimersByTimeAsync(5_000);
+      }
+      const asked = api.projects.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(api.projects.mock.calls.length - asked).toBe(4); // one each 15 s, not three
+      // Between two tries the api answers 404 for the open one: the list is read at once, not after 15 s.
+      api.projects.mockResolvedValue({ options: [option(OTHER_PROJECT)] });
+      notFound();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(chosen()).toBe(OTHER_PROJECT);
+      expect(leadStore.get('lead-1')).toBeUndefined();
+      api.projects.mockRejectedValue(new Error('offline'));
+      await vi.advanceTimersByTimeAsync(16_000);
+      session.status = 'signedOut'; // by the person, or by a 401
+      tree.render();
+      const before = api.projects.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(api.projects).toHaveBeenCalledTimes(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a new client project whose list fails still gets the error page with Retry', async () => {
+    api.projects.mockRejectedValue(new Error('offline'));
+    project.reload('new');
+    await settle();
+    expect(project.status).toBe('error');
+  });
 });
 
 describe('answers that come in another order than they were asked for', () => {

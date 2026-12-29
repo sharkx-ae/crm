@@ -11,6 +11,7 @@ import { leadStore } from '../lib/data/lead-store.ts';
 import { useSheetLead } from '../lib/data/use-sheet-lead.ts';
 import { t } from '../lib/i18n/index.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { saveThen } from '../lib/nav/save-then.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
@@ -27,6 +28,7 @@ function AssignSheet() {
   const { lead: data, failed, error: loadError, reload } = useSheetLead('assign', id, projectId);
   const [owner, setOwner] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [once] = useState(onceAtATime);
   const [error, setError] = useState<string | null>(null);
 
   if (!data) {
@@ -66,7 +68,7 @@ function AssignSheet() {
           label={busy ? t('leads.assign.saving') : t('leads.assign.save')}
           loading={busy}
           disabled={!changed}
-          onPress={save}
+          onPress={() => void once(save)}
         />
       }
     >

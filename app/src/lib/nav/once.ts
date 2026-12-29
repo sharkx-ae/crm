@@ -11,6 +11,20 @@ export function once(): (run: () => void) => void {
   };
 }
 
+/** As `onceAtATime`, for a list: one call at a time for each row, and a row never waits for another. */
+export function onceAtATimeFor() {
+  const busy = new Set<string>();
+  return async (key: string, run: () => Promise<void>): Promise<void> => {
+    if (busy.has(key)) return;
+    busy.add(key);
+    try {
+      await run();
+    } finally {
+      busy.delete(key);
+    }
+  };
+}
+
 /** One call at a time: two fast taps on one button send one request. */
 export function onceAtATime() {
   let busy = false;

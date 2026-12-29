@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Share } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { Notice } from '../components/states/notice.tsx';
@@ -7,6 +8,7 @@ import { Text } from '../components/ui/text.tsx';
 import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
 import { computerLink } from '../lib/integrations/website.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 
@@ -17,11 +19,12 @@ function ComputerSheet() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
   const stillOpen = useStillOpen();
+  const [once] = useState(onceAtATime);
   const webUrl = getEnv().webUrl;
-  const send = () => {
+  const send = async () => {
     if (!webUrl) return;
     const url = computerLink(webUrl, projectId);
-    void Share.share({
+    await Share.share({
       message: t('integrations.whatsapp.computer.shareMessage', { url }),
     })
       .then(() => {
@@ -39,7 +42,7 @@ function ComputerSheet() {
             icon="share"
             label={t('integrations.whatsapp.computer.send')}
             disabled={!webUrl}
-            onPress={send}
+            onPress={() => void once(send)}
           />
           <Button label={t('integrations.whatsapp.computer.close')} onPress={() => router.back()} />
         </>

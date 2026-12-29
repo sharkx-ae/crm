@@ -78,3 +78,12 @@ describe('the export file does not stay on the phone (M23-46)', () => {
     expect([...disk.files]).toEqual([]);
   });
 });
+
+it('two fast taps on Export make one file (R-M16)', async () => {
+  const s = await open(async () => Promise.reject(server));
+  const ask = vi.fn(() => new Promise<never>(() => undefined));
+  phone.api.exportLeads = ask;
+  s.pressTwice(EXPORT);
+  await settle();
+  expect(ask).toHaveBeenCalledTimes(1);
+});

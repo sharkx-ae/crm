@@ -13,6 +13,7 @@ import type { PushPrefs } from '../contracts/push.ts';
 import { isSessionOver } from '../lib/api/error.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { currentStatus, disablePush, enablePush } from '../lib/push/device.ts';
 import { PUSH_ENABLED } from '../lib/push/flag.ts';
 import {
@@ -35,6 +36,7 @@ function NotificationsScreen() {
   const prefs = useResource('notification-prefs', () => api.notificationPrefs());
   const [status, setStatus] = useState<PushStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [once] = useState(onceAtATime);
 
   useEffect(() => {
     void currentStatus()
@@ -86,8 +88,8 @@ function NotificationsScreen() {
                 variant={action === 'turnOn' ? 'primary' : 'secondary'}
                 loading={busy}
                 onPress={() => {
-                  if (action === 'turnOn') void run(() => enablePush(api));
-                  else if (action === 'turnOff') void run(() => disablePush(api));
+                  if (action === 'turnOn') void once(() => run(() => enablePush(api)));
+                  else if (action === 'turnOff') void once(() => run(() => disablePush(api)));
                   else void Linking.openSettings();
                 }}
               />

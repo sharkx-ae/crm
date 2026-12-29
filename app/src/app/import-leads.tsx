@@ -37,6 +37,7 @@ import { useSizeClass } from '../lib/layout/use-size-class.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
+import { count } from '../lib/reports/numbers.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 import { space } from '../theme/theme.ts';
 
@@ -53,7 +54,7 @@ type Phase =
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const rows = (n: number) =>
-  n === 1 ? t('integrations.import.rowsOne') : t('integrations.import.rowsOther', { n });
+  n === 1 ? t('integrations.import.rowsOne') : t('integrations.import.rowsOther', { n: count(n) });
 
 // Import (M18 S3): choose a CSV or Excel file, check it (nothing is added), tap Start import, then watch it run. The
 // file is sent as it is and removed from the phone's cache after the upload, also when the upload fails. The import
@@ -237,7 +238,7 @@ function Import({ projectId }: { projectId: string }) {
             <Text variant="bodyStrong">
               {phase.stage.rowCount === 1
                 ? t('integrations.import.runningRowsOne')
-                : t('integrations.import.runningRowsOther', { n: phase.stage.rowCount })}
+                : t('integrations.import.runningRowsOther', { n: count(phase.stage.rowCount) })}
             </Text>
           ) : null}
           <Text tone="muted">
