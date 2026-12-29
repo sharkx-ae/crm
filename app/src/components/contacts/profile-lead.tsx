@@ -54,21 +54,25 @@ export function ProfileLead({
       onPress={onPress}
       style={({ pressed }) => [styles.box, pressed && styles.pressed]}
     >
-      <View style={styles.body}>
-        <View style={[styles.facts, large && styles.whole]}>
-          <View style={styles.wrap}>
-            <SourceTag source={lead.source} answers={lead.answers} />
-            <Text tone="muted">{when}</Text>
-          </View>
+      {/* The status is top end, on the first line with the source (M24 S2); everything else has the whole width under
+          them. With large text the status goes under the source, so neither is cut. */}
+      <View style={[styles.head, large && styles.stack]}>
+        <View style={large ? undefined : styles.source}>
+          <SourceTag source={lead.source} answers={lead.answers} />
+        </View>
+        <StatusLabel status={lead.status} />
+      </View>
+      <View style={styles.rest}>
+        <View style={styles.facts}>
+          <Text tone="muted">{when}</Text>
           {lines.map((line) => (
             <Text key={line} tone="muted">
               {line}
             </Text>
           ))}
         </View>
-        <StatusLabel status={lead.status} />
+        <Icon name="forward" size={20} color={colors.inkMuted} />
       </View>
-      <Icon name="forward" size={20} color={colors.inkMuted} />
     </Pressable>
   );
   return (
@@ -82,27 +86,16 @@ export function ProfileLead({
 // A row of its card, never a box inside it (M24 S2): one hairline where the text starts, no second frame.
 const useStyles = themed((colors) =>
   StyleSheet.create({
-    box: {
-      minHeight: MIN_TARGET,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: layout.icon,
-    },
-    outer: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
+    box: { minHeight: MIN_TARGET, justifyContent: 'center', gap: layout.line },
+    // No gap beside the pencil: its 48 pt box already keeps the icon clear, and the source's name needs the room.
+    outer: { flexDirection: 'row', alignItems: 'center' },
     open: { flex: 1 },
     line: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: layout.group },
     pressed: { backgroundColor: colors.hover },
-    // The pill sits at the end; with large text it moves under the facts instead of squeezing them.
-    body: {
-      flex: 1,
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'flex-start',
-      gap: layout.icon,
-    },
-    facts: { flexGrow: 1, flexShrink: 1, flexBasis: 150, gap: layout.line },
-    // With large text the facts take the whole line and the pill goes under them.
-    whole: { flexBasis: '100%' },
-    wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: layout.icon },
+    head: { flexDirection: 'row', alignItems: 'flex-start', gap: layout.icon },
+    stack: { flexDirection: 'column' },
+    source: { flex: 1, flexDirection: 'row' },
+    rest: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
+    facts: { flex: 1, gap: layout.line },
   }),
 );
