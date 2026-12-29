@@ -8,37 +8,32 @@ import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { ApiError, isSessionOver } from '../lib/api/error.ts';
 import { saveErrorMessage } from '../lib/api/error-message.ts';
-import { profileAfterDelete } from '../lib/contacts/view.ts';
-import { contactStore, useDeleteTarget } from '../lib/data/contact-store.ts';
-import { inboxStore } from '../lib/data/inbox-store.ts';
-import { leadStore } from '../lib/data/lead-store.ts';
-import { taskStore } from '../lib/data/task-store.ts';
+import { personGone } from '../lib/contacts/gone.ts';
+import { isolated, profileAfterDelete } from '../lib/contacts/view.ts';
+import { contactStore, type DeleteTarget, useDeleteTarget } from '../lib/data/contact-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 import type { ToastKind } from '../lib/ui/toast-kind.ts';
+import { onceAtATime } from '../lib/users/write.ts';
 
 // Delete one person (M15 S4), with the web's words and Cancel first. Their leads, chats and tasks go with them, so every
 // list that could show one asks again. A person who is already gone ends the same way, with its own sentence.
-function DeleteSheet() {
+function DeleteSheet({ target }: { target: DeleteTarget }) {
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
-  const target = useDeleteTarget();
   const stillOpen = useStillOpen();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!target) return null;
+  const [once] = useState(onceAtATime);
 
   const done = (message: string, kind?: ToastKind) => {
     toast(message, kind);
-    contactStore.deleted(target.id);
-    leadStore.clear();
-    inboxStore.clear();
-    taskStore.clear();
+    personGone(target.id);
     if (!stillOpen()) return; // swiped away while deleting: the profile decides for itself where to go
     // A company's profile stays open while someone is left in it.
     if (profileAfterDelete(target.people, target.id, target.id)) router.back();
@@ -46,7 +41,6 @@ function DeleteSheet() {
   };
 
   const confirm = async () => {
-    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -56,6 +50,8 @@ function DeleteSheet() {
       if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell the next person
       if (e instanceof ApiError && e.code === 'NOT_FOUND')
         return done(t('contacts.toast.gone'), 'error');
+      // It may have worked with only the answer lost: the profile and the list ask again when they are next shown.
+      contactStore.bump();
       if (!stillOpen())
         return Alert.alert(
           t('contacts.delete.title'),
@@ -82,22 +78,41 @@ function DeleteSheet() {
             label={t('contacts.delete.confirm')}
             loading={busy}
             disabled={offline}
-            onPress={() => void confirm()}
+            onPress={() => void once(confirm)}
           />
         </>
       }
     >
-      <Text>{t('contacts.delete.body', { name: target.name })}</Text>
+      <Text>{t('contacts.delete.body', { name: isolated(target.name) })}</Text>
       {offline ? <Notice icon="offline" text={t('contacts.delete.offline')} /> : null}
       {error ? <Notice icon="alert" text={error} /> : null}
     </SheetContent>
   );
 }
 
+/** Nobody to ask about: opened by a link, or the client project changed under the sheet. */
+function NobodySheet() {
+  const router = useRouter();
+  return (
+    <SheetContent
+      title={t('contacts.toast.gone')}
+      compact
+      footer={<Button label={t('common.close')} onPress={() => router.back()} />}
+    >
+      {null}
+    </SheetContent>
+  );
+}
+
+function Sheet() {
+  const target = useDeleteTarget();
+  return target ? <DeleteSheet target={target} /> : <NobodySheet />;
+}
+
 export default function ContactDelete() {
   return (
     <RequireRoute path="/contacts">
-      <DeleteSheet />
+      <Sheet />
     </RequireRoute>
   );
 }

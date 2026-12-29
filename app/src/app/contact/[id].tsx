@@ -15,8 +15,10 @@ import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import type { ContactProfile } from '../../contracts/contacts.ts';
 import { ApiError } from '../../lib/api/error.ts';
+import { personGone } from '../../lib/contacts/gone.ts';
 import {
   contactName,
+  isolated,
   type ProfilePerson,
   peopleOf,
   profileAfterDelete,
@@ -26,7 +28,7 @@ import {
   useContactVersion,
   useDeletedContact,
 } from '../../lib/data/contact-store.ts';
-import { useLeadVersion } from '../../lib/data/lead-store.ts';
+import { useLeadVersion, useNotesVersion } from '../../lib/data/lead-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { appointmentLabel } from '../../lib/leads/appointment.ts';
@@ -46,30 +48,48 @@ function ProfileScreen() {
   // A company is opened by one person's id. When that person is deleted, a colleague's id takes its place.
   const [id, setId] = useState(params.id);
   const profile = useResource(`${id}|${projectId}`, () => api.contact(id, projectId));
-  const data = profile.status === 'ready' ? profile.data : null;
+  // The header names the open client project. When that became another one meanwhile (a tapped notification), this person
+  // is not shown under its name: back to that client project's own list.
+  const project = useProject();
+  const open = project.status === 'ready' ? project.project?.id : undefined;
+  const elsewhere = open !== undefined && open !== projectId;
+  useFocusEffect(
+    useCallback(() => {
+      if (elsewhere) router.dismissTo('/contacts');
+    }, [elsewhere, router]),
+  );
+  const data = profile.status === 'ready' && !elsewhere ? profile.data : null;
 
-  const version = `${useContactVersion()}|${useLeadVersion()}`;
+  // Also a note written on a lead that was opened from here: it stands in Internal notes.
+  const version = `${useContactVersion()}|${useLeadVersion()}|${useNotesVersion()}`;
   const deleted = useDeletedContact();
   const seen = useRef(version);
   useFocusEffect(
     useCallback(() => {
-      if (seen.current === version) return;
+      if (seen.current === version || elsewhere) return;
       seen.current = version;
       const next = data && deleted ? profileAfterDelete(peopleOf(data), id, deleted) : id;
       if (next === null) return router.dismissTo('/contacts'); // no one remains (the sheet was closed while deleting)
       if (next !== id) setId(next);
       else void profile.refresh();
-    }, [version, deleted, data, id, profile.refresh, router]),
+    }, [version, elsewhere, deleted, data, id, profile.refresh, router]),
   );
 
   // Gone (deleted elsewhere, or a link to another client project's contact): back to the list, which asks again.
-  const gone = profile.status === 'error' && isNotFound(profile.error);
+  const gone = profile.status === 'error' && isNotFound(profile.error) && !elsewhere;
   useEffect(() => {
     if (!gone) return;
     toast(t('contacts.toast.gone'), 'error');
-    contactStore.bump();
+    personGone(id);
     router.dismissTo('/contacts');
-  }, [gone, toast, router]);
+  }, [gone, id, toast, router]);
+
+  const [refreshing, setRefreshing] = useState(false);
+  const pull = async () => {
+    setRefreshing(true);
+    await profile.refresh();
+    setRefreshing(false);
+  };
 
   return (
     <>
@@ -81,9 +101,9 @@ function ProfileScreen() {
         }}
       />
       <OfflineBanner />
-      <Screen edges={['bottom']} onRefresh={profile.refresh}>
-        {profile.status === 'loading' || gone ? <LoadingState rows={3} /> : null}
-        {profile.status === 'error' && !gone ? (
+      <Screen edges={['bottom']} onRefresh={() => void pull()} refreshing={refreshing}>
+        {profile.status === 'loading' || gone || elsewhere ? <LoadingState rows={3} /> : null}
+        {profile.status === 'error' && !gone && !elsewhere ? (
           <ErrorState error={profile.error} onRetry={profile.reload} />
         ) : null}
         {data ? <ProfileBody profile={data} projectId={projectId} /> : null}
@@ -157,7 +177,7 @@ function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectI
               key={note.id}
               text={note.text}
               meta={[
-                note.authorName ?? t('contacts.profile.someone'),
+                isolated(note.authorName ?? t('contacts.profile.someone')),
                 appointmentLabel(note.createdAt, timeZone),
               ]}
             />

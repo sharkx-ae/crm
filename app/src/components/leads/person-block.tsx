@@ -5,6 +5,7 @@ import { t } from '../../lib/i18n/index.ts';
 import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
 import { Icon, type IconName } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
+import { useToast } from '../ui/toast.tsx';
 
 // The person, shown as the web shows them everywhere they appear as a contact (M10 S9): initials in a circle at the
 // start, then the phone and the email under each other with their icon, muted. The name is in the header above, so it
@@ -81,12 +82,15 @@ function Line({
   /** Drawn as a link and never cut, on a profile; muted on a lead (M10 S9). */
   linked: boolean;
 }) {
+  const toast = useToast();
+  // A tablet has no phone app, and mail may not be set up: the tap says so instead of doing nothing.
+  const open = () => Linking.openURL(url).catch(() => toast(t('leads.detail.openFailed'), 'error'));
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={label}
-      onPress={() => void Linking.openURL(url)}
-      style={styles.line}
+      onPress={() => void open()}
+      style={[styles.line, linked && styles.target]}
     >
       <Icon name={icon} size={18} color={linked ? colors.link : colors.inkMuted} />
       <Text
@@ -112,5 +116,6 @@ const styles = StyleSheet.create({
   top: { alignItems: 'flex-start' },
   lines: { flex: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 40 },
+  target: { minHeight: MIN_TARGET },
   flex: { flex: 1 },
 });

@@ -65,6 +65,7 @@
     "contact": "Contact",
     "call": "Call {phone}",
     "emailTo": "Email {email}",
+    "openFailed": "This phone has no app for that.",
     "noContact": "No phone or email",
     "answers": "Form answers",
     "campaign": "Campaign",
