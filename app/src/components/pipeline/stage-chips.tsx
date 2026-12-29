@@ -6,14 +6,13 @@ import { useLargeText } from '../../lib/layout/use-large-text.ts';
 import { count } from '../../lib/reports/numbers.ts';
 import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
-import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
 export const leadCount = (n: number) =>
   t(n === 1 ? 'pipeline.leadOne' : 'pipeline.leadMany', { n: count(n) });
 
-// The stages in pipeline order, each with its total (M14 S2). The chosen chip has a check as well as the highlight
-// colours, and scrolls into view. At normal text size a long name is cut, its total never is; with large text the name
+// The stages in pipeline order, each with its total (M14 S2). The chosen chip has a thicker edge as well as the highlight
+// colours, at the same size (the padding gives up what the edge takes), and scrolls into view. At normal text size a long name is cut, its total never is; with large text the name
 // wraps instead (M24 S2: nothing cut at 200 %).
 export function StageChips({
   columns,
@@ -62,7 +61,6 @@ export function StageChips({
               onPress={() => onSelect(stage.id)}
               style={[styles.chip, on && styles.on]}
             >
-              {on ? <Icon name="check" size={18} /> : null}
               <Text numberOfLines={large ? undefined : 1} style={styles.name}>
                 {stage.name}
               </Text>
@@ -85,6 +83,7 @@ const useStyles = themed((colors) =>
       minHeight: MIN_TARGET,
       maxWidth: 280,
       paddingHorizontal: space[4],
+      paddingVertical: 1,
       borderRadius: radius.control,
       borderWidth: 1,
       borderColor: colors.lineStrong,
@@ -92,7 +91,13 @@ const useStyles = themed((colors) =>
       alignItems: 'center',
       gap: space[2],
     },
-    on: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+    on: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accent,
+      borderWidth: 2,
+      paddingHorizontal: space[4] - 1,
+      paddingVertical: 0,
+    },
     name: { flexShrink: 1 },
     total: { flexShrink: 0 },
   }),
