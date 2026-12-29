@@ -15,6 +15,7 @@ import { Fact } from '../../components/ui/fact.tsx';
 import { Icon } from '../../components/ui/icon.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
 import { Text } from '../../components/ui/text.tsx';
+import { useToast } from '../../components/ui/toast.tsx';
 import type { LeadNote } from '../../contracts/leads.ts';
 import type { Task } from '../../contracts/tasks.ts';
 import {
@@ -60,11 +61,18 @@ function LeadScreen() {
   // Deleted (M24 S8): the page closes as soon as it is in front, and shows nothing of the lead meanwhile.
   const deleted = useLeadDeleted(id);
   const [leaveOnce] = useState(once);
+  // Deleted before this page was opened (a notification or a link): then it says why it closes again.
+  const [openedGone] = useState(() => leadStore.isDeleted(id));
+  const toast = useToast();
   useFocusEffect(
     useCallback(() => {
       if (!deleted) return;
-      leaveOnce(() => (router.canGoBack() ? router.back() : router.replace('/leads')));
-    }, [deleted, router, leaveOnce]),
+      leaveOnce(() => {
+        if (openedGone) toast(t('leads.toast.gone'), 'error');
+        if (router.canGoBack()) router.back();
+        else router.replace('/leads');
+      });
+    }, [deleted, openedGone, toast, router, leaveOnce]),
   );
 
   const data = deleted ? null : (stored ?? (detail.status === 'ready' ? detail.data : null));

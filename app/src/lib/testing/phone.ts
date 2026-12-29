@@ -206,7 +206,8 @@ export function fakePhone() {
       Redirect: 'Redirect',
       Stack: { Screen: 'StackScreen' },
       Tabs: { Screen: 'TabsScreen' },
-      useFocusEffect: (run: () => void) => useEffect(run, [run]),
+      // Run again when a test brings the screen back to the front and draws it (`phone.focused`).
+      useFocusEffect: (run: () => void) => useEffect(run, [run, it.focused]),
       useIsFocused: () => true,
       useLocalSearchParams: () => it.params,
       usePathname: () => '/',

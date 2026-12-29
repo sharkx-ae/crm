@@ -1,6 +1,6 @@
 import type { StaffLeadRow, UpdateLeadRequest } from '../../contracts/leads.ts';
 import { ApiError } from '../api/error.ts';
-import { wallClock } from './appointment.ts';
+import { instantOf, wallClock } from './appointment.ts';
 
 // The rules of the Edit lead screen (M24 S8), the web's lead-edit-form.tsx without the screen: what the form starts
 // with, what is sent (only what changed), what the api refused and whether a lost answer was a save after all.
@@ -45,15 +45,29 @@ export function changedFields(start: EditForm, form: EditForm): EditField[] {
 }
 
 /**
- * The body of the save: the changed fields only, an emptied one as null (which clears it). Null when a day or a time is
- * chosen without the other: that cannot be saved.
+ * What a save would send: what changed, and the `unsure` fields. Those went with a save whose answer was lost and could
+ * not be checked: the new value may be stored by now, so even the old one typed back is a change.
+ */
+export function fieldsToSave(
+  start: EditForm,
+  form: EditForm,
+  unsure: readonly EditField[] = [],
+): EditField[] {
+  const changed = changedFields(start, form);
+  return [...changed, ...unsure.filter((f) => !changed.includes(f))];
+}
+
+/**
+ * The body of the save: the fields of `fieldsToSave` only, an emptied one as null (which clears it). Null when a day or a
+ * time is chosen without the other: that cannot be saved.
  */
 export function updateOf(
   projectId: string,
   start: EditForm,
   form: EditForm,
+  unsure: readonly EditField[] = [],
 ): UpdateLeadRequest | null {
-  const changed = changedFields(start, form);
+  const changed = fieldsToSave(start, form, unsure);
   if (changed.includes('appointment') && half(form)) return null;
   const body: UpdateLeadRequest = { projectId };
   for (const field of changed) {
@@ -88,10 +102,33 @@ export function fieldErrors(error: unknown): Partial<Record<TextFieldName, Field
 export const answerLost = (error: unknown): boolean =>
   !(error instanceof ApiError) || error.kind !== 'api' || error.status >= 500;
 
-// The api writes a phone as E.164: what was typed as "050 123 4567" is read back as +971501234567.
+// The api takes Arabic, Persian and full-width digits too. In each of their rows the digit is the code's last four bits.
+const latinDigits = (text: string) =>
+  text.replace(/[\u0660-\u0669\u06F0-\u06F9\uFF10-\uFF19]/g, (d) => String(d.charCodeAt(0) & 0xf));
+
+// The countries the api reads a number without a country code in (its modules/leads/phone.ts): the UAE and Morocco.
+const HOME_CODES = ['971', '212'];
+
+/**
+ * The api writes a phone as E.164: what was typed as "050 123 4567" or "+971 (0)50 123 4567" is read back as
+ * +971501234567. The whole number must match, never only its end: a cut-off number was not saved.
+ */
 function samePhone(stored: string | null, typed: string): boolean {
-  const digits = typed.replace(/\D/g, '').replace(/^0+/, '');
-  return digits.length >= 6 && (stored ?? '').replace(/\D/g, '').endsWith(digits);
+  const saved = (stored ?? '').replace(/\D/g, '');
+  const text = latinDigits(typed);
+  const all = text.replace(/\D/g, '');
+  const plus = /^\D*[+\uFF0B]/.test(text);
+  const digits = !plus && all.startsWith('00') ? all.slice(2) : all;
+  if (!saved || !digits) return false;
+  const international = plus || all.startsWith('00');
+  const national = digits.replace(/^0/, '');
+  const readings = international ? [digits] : [digits, ...HOME_CODES.map((c) => c + national)];
+  // The api drops the 0 that some write after the country code (one to three digits).
+  return readings.some(
+    (n) =>
+      saved === n ||
+      [1, 2, 3].some((at) => n[at] === '0' && saved === n.slice(0, at) + n.slice(at + 1)),
+  );
 }
 
 /** Does the lead, read again, show what was sent? Then the save worked and only its answer was lost. */
@@ -112,7 +149,10 @@ export function showsSent(body: UpdateLeadRequest, lead: StaffLeadRow, timeZone:
 function showsAppointment(body: UpdateLeadRequest, lead: StaffLeadRow, timeZone: string): boolean {
   if (body.appointment === undefined) return true;
   if (!body.appointment) return lead.appointmentAt === null;
+  if (lead.appointmentAt === null) return false;
   return (
-    lead.appointmentAt !== null && wallClock(lead.appointmentAt, timeZone) === body.appointment
+    wallClock(lead.appointmentAt, timeZone) === body.appointment ||
+    // A time the clocks skip reads back an hour later.
+    Date.parse(lead.appointmentAt) === instantOf(body.appointment, timeZone)
   );
 }

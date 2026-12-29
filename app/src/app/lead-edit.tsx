@@ -22,10 +22,10 @@ import { dayIn } from '../lib/format/day-range.ts';
 import { t } from '../lib/i18n/index.ts';
 import {
   answerLost,
-  changedFields,
   type EditField,
   type EditForm,
   fieldErrors,
+  fieldsToSave,
   formOf,
   LIMITS,
   showsSent,
@@ -38,6 +38,7 @@ import { leadSaved } from '../lib/leads/lead-saved.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireLead } from '../lib/nav/require-lead.tsx';
 import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
+import { useLeaveInFront } from '../lib/nav/use-leave-in-front.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
@@ -47,8 +48,8 @@ import { useSession } from '../lib/session/session-context.tsx';
 // Fresh values are read each time it opens. Only what changed is sent, and nothing is ever sent again by itself.
 function EditLead() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
-  const router = useRouter();
   const toast = useToast();
+  const goBack = useLeaveInFront('/leads');
   const { api } = useSession();
   const project = useProject();
   // The appointment is shown and typed in the zone of the lead's client project: no form before it is known.
@@ -70,7 +71,7 @@ function EditLead() {
     if (!gone) return;
     toast(t('leads.toast.gone'), 'error');
     leadGone(id, leadStore.epoch());
-    router.back();
+    goBack();
   }, [gone]);
 
   const lead =
@@ -113,14 +114,16 @@ function Form({
   const toast = useToast();
   const offline = useOffline();
   const stillOpen = useStillOpen();
+  const goBack = useLeaveInFront('/leads');
   const [start] = useState(() => formOf(lead, zone));
   const [form, setForm] = useState<EditForm>(start);
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [unsure, setUnsure] = useState<readonly EditField[]>([]);
   const [once] = useState(onceAtATime);
   const saved = useRef(false); // nothing is sent again while the screen slides away
-  const dirty = changedFields(start, form).length > 0;
+  const dirty = fieldsToSave(start, form, unsure).length > 0;
   const leave = useLeaveGuard(dirty);
   const inputs = useRef<Partial<Record<TextFieldName, { focus: () => void } | null>>>({});
 
@@ -154,19 +157,20 @@ function Form({
   const close = () => {
     if (!stillOpen()) return;
     leave();
-    router.back();
+    goBack();
   };
 
   /** Saved, as the api said or as the lead shows when it is read again. */
   const done = (message: string, next: StaffLeadRow, epoch: number) => {
     saved.current = true;
-    toast(message);
+    // After a change of client project or a sign-out nothing of before is said.
+    if (epoch === leadStore.epoch()) toast(message);
     leadSaved(api, id, projectId, next, epoch);
     close();
   };
   const gone = (epoch: number) => {
     saved.current = true;
-    toast(t('leads.toast.gone'), 'error');
+    if (epoch === leadStore.epoch()) toast(t('leads.toast.gone'), 'error');
     leadGone(id, epoch);
     close();
   };
@@ -185,6 +189,8 @@ function Form({
     } catch (again) {
       if (isSessionOver(again)) return;
       if (again instanceof ApiError && again.code === 'NOT_FOUND') return gone(epoch);
+      const sent = Object.keys(body).filter((key) => key !== 'projectId');
+      setUnsure(sent as EditField[]);
     }
     // It may still be saved: the lists ask again when they are next shown.
     contactStore.bump();
@@ -195,7 +201,7 @@ function Form({
 
   const save = async () => {
     if (saved.current) return;
-    const body = updateOf(projectId, start, form);
+    const body = updateOf(projectId, start, form, unsure);
     if (!body) {
       setErrors({ appointment: t('leads.edit.errors.appointment_invalid') });
       return;
