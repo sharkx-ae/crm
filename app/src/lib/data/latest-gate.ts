@@ -7,3 +7,27 @@ export function latestGate() {
     isLatest: (ticket: number) => ticket === last,
   };
 }
+
+/**
+ * "Never an older answer after a newer one": unlike `latestGate`, an answer counts while nothing asked for later has been
+ * used, so a newer request that fails or is still on its way does not throw it away.
+ */
+export function newestOnly() {
+  let asked = 0;
+  let used = 0;
+  return {
+    /** At the request; what it returns is called with the answer, and says whether to use it. */
+    ask() {
+      const mine = ++asked;
+      return () => {
+        if (mine <= used) return false;
+        used = mine;
+        return true;
+      };
+    },
+    /** Nothing asked for until now counts any more. */
+    dropAsked() {
+      used = asked;
+    },
+  };
+}

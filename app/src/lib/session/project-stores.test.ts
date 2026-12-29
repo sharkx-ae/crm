@@ -140,3 +140,56 @@ describe('the list is read again while the person works (R-M6)', () => {
     expect(chosen()).toBe('new');
   });
 });
+
+describe('answers that come in another order than they were asked for', () => {
+  const answers = () => {
+    const given: ((ids: string[]) => void)[] = [];
+    api.projects.mockImplementation(
+      () => new Promise((r) => given.push((ids) => r({ options: ids.map(option) }))),
+    );
+    return given;
+  };
+
+  it('an older list does not take away the new client project that was opened since', async () => {
+    const given = answers();
+    project.reload();
+    tree.all();
+    const opened = project.open('new');
+    given[1]?.([PROJECT, 'new']);
+    expect(await opened).toBe(true);
+    await settle();
+    expect(chosen()).toBe('new');
+    given[0]?.([PROJECT]);
+    await settle();
+    expect(chosen()).toBe('new');
+  });
+
+  it('nor shows the first one while the new one is waited for', async () => {
+    const given = answers();
+    notFound(); // a re-check is on its way
+    project.reload('new');
+    tree.all();
+    given[0]?.([OTHER_PROJECT]);
+    await settle();
+    expect(project.status).toBe('loading');
+    given[1]?.([PROJECT, 'new']);
+    await settle();
+    expect(chosen()).toBe('new');
+  });
+
+  it('a tap of the person who signed out chooses nothing for the next one', async () => {
+    const given = answers();
+    const opened = project.open('new');
+    session.status = 'signedOut';
+    tree.render();
+    session.status = 'signedIn';
+    tree.render();
+    given[0]?.([PROJECT, 'new']);
+    expect(await opened).toBe(false);
+    await settle();
+    expect(project.status).toBe('loading');
+    given[1]?.([OTHER_PROJECT]);
+    await settle();
+    expect(chosen()).toBe(OTHER_PROJECT);
+  });
+});
