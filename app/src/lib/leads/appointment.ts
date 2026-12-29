@@ -46,6 +46,17 @@ export function wallClock(iso: string, timeZone: string): string {
   return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}`;
 }
 
+/**
+ * The instant the api stores for "2026-12-01T09:30" in `timeZone` (its tasks/time.ts, the same two passes). A time the
+ * clocks skip, at the change to summer time, is stored as one that reads an hour later.
+ */
+export function instantOf(local: string, timeZone: string): number {
+  const asUtc = Date.parse(`${local}:00Z`);
+  const ahead = (ms: number) =>
+    Date.parse(`${wallClock(new Date(ms).toISOString(), timeZone)}:00Z`) - ms;
+  return asUtc - ahead(asUtc - ahead(asUtc));
+}
+
 export const daysInMonth = (year: number, month: number): number =>
   new Date(Date.UTC(year, month, 0)).getUTCDate();
 

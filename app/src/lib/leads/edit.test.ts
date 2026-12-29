@@ -83,4 +83,39 @@ describe('edit a lead (M24 S8)', () => {
     expect(showsSent({ projectId: 'p', campaign: null }, lead, zone)).toBe(false);
     expect(showsSent({ projectId: 'p', appointment: null }, lead, zone)).toBe(false);
   });
+
+  // R3-2: the formats the api takes and writes as +971501234567.
+  it.each([
+    '+971 (0)50 123 4567',
+    '+971 (050) 123-4567',
+    '00971 (0)50 123 4567',
+    '971501234567',
+    '(050) 123-4567',
+    '50 123 4567',
+    '\u0660\u0665\u0660 \u0661\u0662\u0663 \u0664\u0665\u0666\u0667',
+    '+\u06F9\u06F7\u06F1 \u06F5\u06F0 \u06F1\u06F2\u06F3 \u06F4\u06F5\u06F6\u06F7',
+  ])('knows the saved phone when it was typed as %s', (typed) => {
+    expect(showsSent({ projectId: 'p', phone: typed }, lead, zone)).toBe(true);
+  });
+
+  it('knows a Moroccan number typed without its country code', () => {
+    const morocco = { ...lead, phone: '+212612345678' };
+    expect(showsSent({ projectId: 'p', phone: '0612-345678' }, morocco, zone)).toBe(true);
+  });
+
+  it.each(['234567', '1234567', '501234567 8', '+1 501 234 567', '+501234567', '050 123 456'])(
+    'does not take %s, a part or another number, for the saved one',
+    (typed) => {
+      expect(showsSent({ projectId: 'p', phone: typed }, lead, zone)).toBe(false);
+    },
+  );
+
+  it('knows a time that the clocks skip, which the api stores an hour later', () => {
+    // London, 29 March 2026: 01:00 becomes 02:00, so 01:30 is stored as the instant that reads 02:30.
+    const stored = { ...lead, appointmentAt: '2026-03-29T01:30:00.000Z' };
+    const sent = (appointment: string) => ({ projectId: 'p', appointment });
+    expect(showsSent(sent('2026-03-29T01:30'), stored, 'Europe/London')).toBe(true);
+    expect(showsSent(sent('2026-03-29T02:30'), stored, 'Europe/London')).toBe(true);
+    expect(showsSent(sent('2026-03-29T03:30'), stored, 'Europe/London')).toBe(false);
+  });
 });
