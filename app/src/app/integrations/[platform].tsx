@@ -223,7 +223,6 @@ function Loaded({ projectId, platform }: { projectId: string; platform: HubCard[
           <Card>
             <ConnectorHead
               platform={card.platform}
-              markSize={48}
               name={t(`integrations.platform.${card.platform}`)}
               status={card.status}
             >

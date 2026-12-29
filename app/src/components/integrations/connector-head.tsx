@@ -7,41 +7,38 @@ import { CardHead } from '../ui/card-head.tsx';
 import { HealthPill } from './health-pill.tsx';
 
 /**
- * The head of a connector's card and of a row in Connections (M24 S6): the mark, then the name with its health at the
- * end of the same line, and under them what the card says about it.
+ * The head of a connector's card and of a row in Connections (M24 S6): the name with its health at the end of the same
+ * line, over the card's whole width so no word of a name is broken beside "Needs attention" at 360. Under it the
+ * platform's small mark (in Connections the client project's picture too) and what the card says about it.
  */
 export function ConnectorHead({
   platform,
-  markSize,
-  belowMark,
+  picture,
   name,
   status,
   children,
 }: {
   platform: string;
-  markSize: number;
-  /** A second picture under the mark, so that it takes no room from the name. */
-  belowMark?: ReactNode;
+  /** A second small picture beside the mark: the client project's, in Connections. */
+  picture?: ReactNode;
   name: string;
   status: HealthState;
   children?: ReactNode;
 }) {
   return (
-    <View style={styles.row}>
-      <View style={styles.marks}>
-        <SourceMark source={platform} size={markSize} />
-        {belowMark}
-      </View>
-      <View style={styles.text}>
-        <CardHead title={name} end={<HealthPill status={status} />} lines={0} />
-        {children}
+    <View style={styles.head}>
+      <CardHead title={name} end={<HealthPill status={status} />} lines={0} />
+      <View style={styles.row}>
+        <SourceMark source={platform} />
+        {picture}
+        <View style={styles.text}>{children}</View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: layout.picture },
-  marks: { alignItems: 'center', gap: layout.line },
+  head: { gap: layout.line },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: layout.icon },
   text: { flex: 1, gap: layout.line },
 });

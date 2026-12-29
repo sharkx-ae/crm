@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { WaNumber } from '../../contracts/whatsapp.ts';
+import { cardShell, layout, themes, typography } from '../../theme/theme.ts';
 import { shownPhone } from '../format/phone.ts';
 import { t } from '../i18n/index.ts';
+import { fontWidth } from '../testing/font-width.ts';
 import type { El } from '../testing/hooks.ts';
 import { fakePhone } from '../testing/phone.ts';
 
@@ -126,14 +128,18 @@ describe('the WhatsApp number card', () => {
 });
 
 describe('the head of a connector and of a Connections row', () => {
-  it('has the name and the health on one line, and the line with the arrow under them', () => {
-    const s = phone.show(ConnectorCard, {
+  const card = (patch: Record<string, unknown> = {}) =>
+    phone.show(ConnectorCard, {
       platform: 'google',
       name: 'Palm Fitness',
       line: 'Google · Last lead 2 h ago',
       status: 'needs_attention',
       onPress: () => {},
+      ...patch,
     });
+
+  it('has the name and the health on one line, and the line with the arrow under them', () => {
+    const s = card();
     const words = s.words();
     const at = (w: string) => words.indexOf(w);
     expect(at('Palm Fitness')).toBeLessThan(at(t('integrations.health.needs_attention')));
@@ -142,4 +148,49 @@ describe('the head of a connector and of a Connections row', () => {
     );
     expect(head(s).props.children).toBeDefined();
   });
+
+  it('gives the name line the whole card: the marks stand on the line under it', () => {
+    const s = card({ projectPicture: 'PICTURE' });
+    // nothing is drawn before the name: no mark takes a column beside it
+    const tree = s.all();
+    const name = tree.findIndex((e) => e.props.children === 'Palm Fitness');
+    const mark = tree.findIndex((e) => e.props['aria-hidden'] === true);
+    expect(mark).toBeGreaterThan(name);
+    expect(s.words().indexOf('PICTURE')).toBeGreaterThan(
+      s.words().indexOf(t('integrations.health.needs_attention')),
+    );
+  });
+
+  // At 360 wide, normal text size: the widest words a connector or a client project puts beside a health. Measured with
+  // the app's own font files, and with the pill's own padding, gap, edge and icon as drawn.
+  const bold = fontWidth('node_modules/@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf');
+  const regular = fontWidth(
+    'node_modules/@expo-google-fonts/manrope/400Regular/Manrope_400Regular.ttf',
+  );
+  it.each(['connected', 'needs_attention', 'broken', 'not_connected'] as const)(
+    'no word of a name is broken beside %s at 360',
+    (status) => {
+      const words = t(`integrations.health.${status}`);
+      const s = card({ status, line: null });
+      const pill = s.find('View').find((v) => v.props.accessibilityLabel === words) as El;
+      const style = flat(pill.props.style);
+      const icon = s.find('Svg').find((e) => e.props.width === 16) as El;
+      const pillWidth =
+        2 * Number(style.paddingHorizontal) +
+        2 * Number(style.borderWidth) +
+        Number(icon.props.width) +
+        Number(style.gap) +
+        regular(words, typography.body.fontSize);
+      const shell = cardShell(themes.light);
+      const room =
+        360 -
+        2 * layout.screen -
+        2 * shell.padding -
+        2 * shell.borderWidth -
+        pillWidth -
+        layout.picture;
+      for (const word of ['WhatsApp', 'Snapchat', 'Dermatology', 'International', 'Orthodontics'])
+        expect(bold(word, typography.bodyStrong.fontSize), word).toBeLessThanOrEqual(room);
+    },
+  );
 });
