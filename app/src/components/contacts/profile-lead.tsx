@@ -3,7 +3,8 @@ import type { ContactProfile } from '../../contracts/contacts.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { appointmentLabel } from '../../lib/leads/appointment.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { SourceTag, sourceName } from '../leads/source-tag.tsx';
 import { StatusLabel } from '../leads/status-label.tsx';
 import { Icon } from '../ui/icon.tsx';
@@ -19,6 +20,8 @@ export function ProfileLead({
   timeZone: string;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const when = timeAgo(lead.createdAt);
   const extras = [
     ['services', lead.services],
@@ -61,19 +64,21 @@ export function ProfileLead({
   );
 }
 
-const styles = StyleSheet.create({
-  box: {
-    minHeight: MIN_TARGET,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    padding: space[3],
-    borderRadius: radius.control,
-    backgroundColor: colors.hover,
-  },
-  pressed: { backgroundColor: colors.raised },
-  // The pill sits at the end; with large text it moves under the facts instead of squeezing them.
-  body: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
-  facts: { flexGrow: 1, flexShrink: 1, flexBasis: 150, gap: space[1] },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    box: {
+      minHeight: MIN_TARGET,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+      padding: space[3],
+      borderRadius: radius.control,
+      backgroundColor: colors.hover,
+    },
+    pressed: { backgroundColor: colors.raised },
+    // The pill sits at the end; with large text it moves under the facts instead of squeezing them.
+    body: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
+    facts: { flexGrow: 1, flexShrink: 1, flexBasis: 150, gap: space[1] },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
+  }),
+);

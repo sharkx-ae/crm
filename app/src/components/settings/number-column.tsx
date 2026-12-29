@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { twoDigits } from '../../lib/settings/hours.ts';
 import { WHEEL_ROWS, wheelOffset, wheelRow } from '../../lib/settings/wheel.ts';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
 
 /** One wheel of the time sheet: tap a number. It opens with the chosen one in the middle. */
@@ -17,6 +18,7 @@ export function NumberColumn({
   value: number;
   onChange: (value: number) => void;
 }) {
+  const styles = useStyles();
   const row = wheelRow(useWindowDimensions().fontScale);
   // Only where it opens: a tap must not move the wheel under the finger.
   const [start] = useState(() => ({ x: 0, y: wheelOffset(value, count, row) }));
@@ -46,13 +48,15 @@ export function NumberColumn({
   );
 }
 
-const styles = StyleSheet.create({
-  column: { minWidth: 96, flexGrow: 0 },
-  item: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.control,
-    paddingHorizontal: space[4],
-  },
-  on: { backgroundColor: colors.accentSoft },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    column: { minWidth: 96, flexGrow: 0 },
+    item: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.control,
+      paddingHorizontal: space[4],
+    },
+    on: { backgroundColor: colors.accentSoft },
+  }),
+);

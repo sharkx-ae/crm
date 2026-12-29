@@ -11,7 +11,8 @@ import { t } from '../lib/i18n/index.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { codeError } from '../lib/session/auth-errors.ts';
 import { useSession } from '../lib/session/session-context.tsx';
-import { colors, fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../theme/theme.ts';
+import { fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../theme/theme.ts';
+import { themed, useTheme } from '../theme/theme-context.tsx';
 
 const LENGTH = 6;
 const RESEND_AFTER_S = 30;
@@ -19,6 +20,8 @@ const RESEND_AFTER_S = 30;
 // The emailed code (M2): six digits, one-time-code autofill, a numeric keypad, paste, a resend timer, and "Trust this
 // device" with the web's wording. The boxes are drawn; one real input sits over them so autofill and paste work.
 export default function Code() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { state, verifyCode, resendCode, signOut } = useSession();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const timer = useCountdown(RESEND_AFTER_S);
@@ -148,37 +151,39 @@ export default function Code() {
   );
 }
 
-const styles = StyleSheet.create({
-  boxes: { flexDirection: 'row', gap: space[2] },
-  box: {
-    flex: 1,
-    height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.page,
-  },
-  current: { borderColor: colors.focus, borderWidth: 3 },
-  digit: { fontSize: 26, lineHeight: 32 },
-  hidden: {
-    ...StyleSheet.absoluteFill,
-    color: 'transparent',
-    fontFamily: fonts.text,
-    fontSize: 16,
-  },
-  trust: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: MIN_TARGET },
-  trustText: { flex: 1 },
-  check: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: colors.lineStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checked: { backgroundColor: colors.accent, borderColor: colors.accent },
-  resend: { minHeight: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    boxes: { flexDirection: 'row', gap: space[2] },
+    box: {
+      flex: 1,
+      height: 56,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      backgroundColor: colors.field,
+    },
+    current: { borderColor: colors.focus, borderWidth: 3 },
+    digit: { fontSize: 26, lineHeight: 32 },
+    hidden: {
+      ...StyleSheet.absoluteFill,
+      color: 'transparent',
+      fontFamily: fonts.text,
+      fontSize: 16,
+    },
+    trust: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: MIN_TARGET },
+    trustText: { flex: 1 },
+    check: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      borderWidth: 1.5,
+      borderColor: colors.lineStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checked: { backgroundColor: colors.accent, borderColor: colors.accent },
+    resend: { minHeight: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
+  }),
+);

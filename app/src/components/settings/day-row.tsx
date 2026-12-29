@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import type { BusinessHoursDay } from '../../contracts/projects.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { badDay, dayName } from '../../lib/settings/hours.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -20,6 +21,8 @@ export function DayRow({
   onOpen: (open: boolean) => void;
   onTime: (field: 'from' | 'to') => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const name = dayName(day.day);
   const bad = badDay(day);
   const time = (field: 'from' | 'to') => (
@@ -54,8 +57,8 @@ export function DayRow({
         onValueChange={onOpen}
         disabled={disabled}
         accessibilityLabel={t('projectSettings.hours.openToggle', { day: name })}
-        trackColor={{ false: colors.raised, true: colors.accent }}
-        thumbColor={colors.ink}
+        trackColor={{ false: colors.switchOff, true: colors.accent }}
+        thumbColor={colors.switchThumb}
       />
       {bad ? (
         <View accessibilityRole="alert" accessible style={styles.error}>
@@ -67,30 +70,32 @@ export function DayRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: space[2],
-    paddingHorizontal: space[3],
-    paddingVertical: space[2],
-    minHeight: 56,
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.line },
-  name: { flexGrow: 1, minWidth: 82 },
-  times: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[1] },
-  time: {
-    minHeight: MIN_TARGET,
-    minWidth: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space[2],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-  },
-  bad: { borderColor: colors.danger },
-  error: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  flex: { flex: 1 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: space[2],
+      paddingHorizontal: space[3],
+      paddingVertical: space[2],
+      minHeight: 56,
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.line },
+    name: { flexGrow: 1, minWidth: 82 },
+    times: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[1] },
+    time: {
+      minHeight: MIN_TARGET,
+      minWidth: 60,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: space[2],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+    },
+    bad: { borderColor: colors.danger },
+    error: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    flex: { flex: 1 },
+  }),
+);

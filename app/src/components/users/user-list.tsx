@@ -11,7 +11,8 @@ import { cardColumns, chunk } from '../../lib/layout/size-class.ts';
 import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { contentColumn } from '../layout/column.ts';
 import { GridRow } from '../layout/grid-row.tsx';
 import { Screen } from '../layout/screen.tsx';
@@ -39,6 +40,7 @@ function useMinuteClock() {
  * one project is never shown under another.
  */
 export function UserList({ projectId }: { projectId: string | null }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const { api } = useSession();
   const offline = useOffline();

@@ -35,3 +35,14 @@ describe('what the built app asks the phone for (M23-47)', () => {
     );
   });
 });
+
+describe('the system follows the app, not the phone (M24 S1)', () => {
+  it('lets the app set the style, and starts Android in Light as the app does', () => {
+    const { userInterfaceStyle, android } = config as typeof config & {
+      userInterfaceStyle: string;
+      android: { userInterfaceStyle?: string };
+    };
+    expect(userInterfaceStyle).toBe('automatic');
+    expect(android.userInterfaceStyle).toBe('light');
+  });
+});

@@ -27,7 +27,8 @@ import {
   TICKET_TABS,
   type TicketTab,
 } from '../../lib/support/status.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 
 type Counts = Record<TicketTab, number>;
 
@@ -63,6 +64,7 @@ function SupportList({
   projectId: string | undefined;
   role: 'client' | 'manager' | 'super_admin';
 }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const { api } = useSession();
   const offline = useOffline();

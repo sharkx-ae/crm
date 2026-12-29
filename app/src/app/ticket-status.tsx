@@ -18,11 +18,12 @@ import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
 import { TICKET_STATUSES } from '../lib/support/status.ts';
-import { colors } from '../theme/theme.ts';
+import { useTheme } from '../theme/theme-context.tsx';
 
 // Change status (M11 S3): three choices with the current one ticked. A tap saves, closes the sheet and says "Marked as
 // resolved" (or the other status). If it fails the sheet stays open with a notice and the status does not change.
 function StatusSheet() {
+  const { colors } = useTheme();
   const { id, projectId, current } = useLocalSearchParams<{
     id: string;
     projectId: string;

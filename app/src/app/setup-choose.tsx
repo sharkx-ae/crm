@@ -55,7 +55,8 @@ import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
-import { colors, MIN_TARGET, radius, space } from '../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../theme/theme.ts';
+import { themed, useTheme } from '../theme/theme-context.tsx';
 
 // Step 1 and 2 of setting up a signed-in connection (M16 S3): the account (a Page, an ad account) and then its forms, or
 // for Google the customer ID. Same rules as the web's wizard. A connection started on the web opens here at the step it
@@ -114,6 +115,8 @@ function Pick({
   hint?: string;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole={radio ? 'radio' : 'checkbox'}
@@ -147,6 +150,8 @@ function AccountThenForms({
   accountSaved: boolean;
   first?: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
@@ -561,27 +566,29 @@ function Customer({ projectId, first }: { projectId: string; first?: string }) {
 const connector = (platform: SetupPlatform, projectId: string) =>
   ({ pathname: '/integrations/[platform]', params: { platform, projectId } }) as const;
 
-const styles = StyleSheet.create({
-  list: { gap: space[2] },
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[3],
-  },
-  all: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: MIN_TARGET },
-  pick: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-  },
-  pickOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  pickLocked: { opacity: 0.8 },
-  pickText: { flex: 1, gap: 2 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    list: { gap: space[2] },
+    bar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space[3],
+    },
+    all: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: MIN_TARGET },
+    pick: {
+      minHeight: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      paddingHorizontal: space[4],
+      paddingVertical: space[3],
+    },
+    pickOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+    pickLocked: { opacity: 0.8 },
+    pickText: { flex: 1, gap: 2 },
+  }),
+);

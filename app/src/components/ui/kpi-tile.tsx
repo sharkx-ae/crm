@@ -1,15 +1,16 @@
 import { StyleSheet, View } from 'react-native';
 import type { TileLine } from '../../lib/format/overview-tiles.ts';
-import { colors, fonts, space } from '../../theme/theme.ts';
+import { type Colors, fonts, space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { Card } from './card.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
 
-const LINE: Record<TileLine, string> = {
+const lines = (colors: Colors): Record<TileLine, string> => ({
   blue: colors.yan.blue,
   violet: colors.yan.violet,
-  rose: colors.yan.rose,
-};
+  rose: colors.accent,
+});
 
 // One of at most six overview numbers, two per row on a phone and three from 600 pt (M9): a small icon and a mono caps
 // label over a light Sora numeral, with a 3 pt top line in blue, violet or rose (M10 S5). The numeral is in the accent
@@ -35,6 +36,7 @@ export function KpiTile({
   /** What a screen reader says for the caption, when it needs more than the printed words (the direction). */
   captionSpoken?: string;
 }) {
+  const { colors } = useTheme();
   return (
     <View
       style={[styles.tile, columns === 3 ? styles.third : styles.half]}
@@ -44,7 +46,7 @@ export function KpiTile({
       }
     >
       <Card>
-        <View style={[styles.line, { backgroundColor: LINE[line] }]} />
+        <View style={[styles.line, { backgroundColor: lines(colors)[line] }]} />
         <View style={styles.head}>
           {icon ? <Icon name={icon} size={16} color={colors.inkMuted} /> : null}
           <Text variant="label" tone="muted" numberOfLines={3} style={styles.label}>

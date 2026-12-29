@@ -14,7 +14,8 @@ import { t } from '../../lib/i18n/index.ts';
 import { DIALOG_MAX_WIDTH } from '../../lib/layout/size-class.ts';
 import { toastBus } from '../../lib/ui/toast-bus.ts';
 import { hasText, type ToastKind, toastLook } from '../../lib/ui/toast-kind.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Icon } from './icon.tsx';
 import { Text } from './text.tsx';
 
@@ -27,6 +28,7 @@ const FLICK = 0.6; // pt per ms
 const Ctx = createContext<(text: string, kind?: ToastKind) => void>(() => undefined);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   const [toast, setToast] = useState<{ id: number; text: string; kind: ToastKind } | null>(null);
   const counter = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,6 +77,7 @@ function ToastCard({
   kind: ToastKind;
   onDismiss: () => void;
 }) {
+  const styles = useStyles();
   const look = toastLook(kind);
   const { width } = useWindowDimensions();
   const x = useRef(new Animated.Value(0)).current;
@@ -125,29 +128,31 @@ function ToastCard({
 
 export const useToast = () => useContext(Ctx);
 
-const styles = StyleSheet.create({
-  // M9: centred and no wider than a dialog, so on a tablet it is a toast, not a banner across the screen.
-  host: {
-    position: 'absolute',
-    start: space[4],
-    end: space[4],
-    zIndex: 100,
-    elevation: 24,
-    alignItems: 'center',
-  },
-  toast: {
-    width: '100%',
-    maxWidth: DIALOG_MAX_WIDTH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    backgroundColor: colors.raised,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-  },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.yan.blue },
-  text: { flex: 1 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    // M9: centred and no wider than a dialog, so on a tablet it is a toast, not a banner across the screen.
+    host: {
+      position: 'absolute',
+      start: space[4],
+      end: space[4],
+      zIndex: 100,
+      elevation: 24,
+      alignItems: 'center',
+    },
+    toast: {
+      width: '100%',
+      maxWidth: DIALOG_MAX_WIDTH,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      backgroundColor: colors.raised,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      paddingHorizontal: space[4],
+      paddingVertical: space[3],
+    },
+    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.yan.blue },
+    text: { flex: 1 },
+  }),
+);

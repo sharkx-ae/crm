@@ -36,8 +36,8 @@ import { kpiColumns } from '../lib/layout/size-class.ts';
 import { useSizeClass } from '../lib/layout/use-size-class.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useOffline } from '../lib/net/use-offline.ts';
-import { useProject } from '../lib/session/project-context.tsx';
 import { count } from '../lib/reports/numbers.ts';
+import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { space } from '../theme/theme.ts';
 

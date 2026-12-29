@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet } from 'react-native';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon, type IconName } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -18,6 +19,8 @@ export function ActionRow({
   /** A danger icon; the words stay in ink (brand). */
   danger?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -33,18 +36,20 @@ export function ActionRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    paddingHorizontal: space[4],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  pressed: { backgroundColor: colors.raised },
-  off: { opacity: 0.4 },
-  title: { flex: 1 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      paddingHorizontal: space[4],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    pressed: { backgroundColor: colors.raised },
+    off: { opacity: 0.4 },
+    title: { flex: 1 },
+  }),
+);

@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Text } from './text.tsx';
 
 export type Segment<T extends string> = { id: T; label: string; count?: number };
@@ -18,6 +19,7 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (id: T) => void;
 }) {
+  const styles = useStyles();
   return (
     <ScrollView
       horizontal
@@ -59,28 +61,30 @@ export function Segmented<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { flexGrow: 0 },
-  content: { flexGrow: 1 },
-  track: {
-    flex: 1,
-    flexDirection: 'row',
-    padding: space[1],
-    gap: space[1],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-  },
-  segment: {
-    flex: 1,
-    minHeight: MIN_TARGET - 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[1],
-    paddingHorizontal: space[3],
-    borderRadius: radius.control - 4,
-  },
-  on: { backgroundColor: colors.raised },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    scroll: { flexGrow: 0 },
+    content: { flexGrow: 1 },
+    track: {
+      flex: 1,
+      flexDirection: 'row',
+      padding: space[1],
+      gap: space[1],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.panel,
+    },
+    segment: {
+      flex: 1,
+      minHeight: MIN_TARGET - 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space[1],
+      paddingHorizontal: space[3],
+      borderRadius: radius.control - 4,
+    },
+    on: { backgroundColor: colors.raised },
+  }),
+);

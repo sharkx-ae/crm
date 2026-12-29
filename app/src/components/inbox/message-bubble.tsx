@@ -5,7 +5,8 @@ import { t } from '../../lib/i18n/index.ts';
 import { bubbleKind } from '../../lib/inbox/bubble.ts';
 import { canRetry } from '../../lib/inbox/composer.ts';
 import { clockIn } from '../../lib/inbox/thread-days.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { ThemeScope, themed } from '../../theme/theme-context.tsx';
 import { Button } from '../ui/button.tsx';
 import { Text } from '../ui/text.tsx';
 import { MessageFile } from './message-file.tsx';
@@ -40,6 +41,7 @@ export const MessageBubble = memo(function MessageBubble({
   timeZone: string;
   onRetry?: (messageId: string) => void;
 }) {
+  const styles = useStyles();
   const mine = message.direction === 'out';
   const kind = bubbleKind(message);
   const note = sendNote(message);
@@ -54,7 +56,7 @@ export const MessageBubble = memo(function MessageBubble({
       : mine
         ? t('inbox.thread.sentFromApp')
         : null;
-  return (
+  const bubble = (
     <View
       // A bubble with a Retry button is not one spoken group: the button must stay reachable.
       accessible={kind !== 'photo' && !retryable}
@@ -99,39 +101,44 @@ export const MessageBubble = memo(function MessageBubble({
       ) : null}
     </View>
   );
+  // Our side is Indigo in both themes, so everything inside it (ticks, files, Retry) takes the dark theme's colours,
+  // as on the web (M24 S1).
+  return mine ? <ThemeScope name="dark">{bubble}</ThemeScope> : bubble;
 });
 
 // M10 S3: corner radius 18, with a 6 pt corner at the bottom on the sender's side.
 const BUBBLE_RADIUS = 18;
 const TAIL_RADIUS = 6;
 
-const styles = StyleSheet.create({
-  bubble: {
-    maxWidth: '82%',
-    borderRadius: BUBBLE_RADIUS,
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-    gap: space[1],
-  },
-  in: {
-    alignSelf: 'flex-start',
-    borderBottomStartRadius: TAIL_RADIUS,
-    backgroundColor: colors.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  out: {
-    alignSelf: 'flex-end',
-    backgroundColor: colors.raised,
-    borderBottomEndRadius: TAIL_RADIUS,
-  },
-  time: {
-    alignSelf: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[1],
-    flexShrink: 1,
-    maxWidth: '100%',
-  },
-  timeText: { letterSpacing: 0, flexShrink: 1 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    bubble: {
+      maxWidth: '82%',
+      borderRadius: BUBBLE_RADIUS,
+      paddingHorizontal: space[4],
+      paddingVertical: space[3],
+      gap: space[1],
+    },
+    in: {
+      alignSelf: 'flex-start',
+      borderBottomStartRadius: TAIL_RADIUS,
+      backgroundColor: colors.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    out: {
+      alignSelf: 'flex-end',
+      backgroundColor: colors.yan.indigo,
+      borderBottomEndRadius: TAIL_RADIUS,
+    },
+    time: {
+      alignSelf: 'flex-end',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[1],
+      flexShrink: 1,
+      maxWidth: '100%',
+    },
+    timeText: { letterSpacing: 0, flexShrink: 1 },
+  }),
+);

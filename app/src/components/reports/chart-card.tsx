@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Card } from '../ui/card.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -28,6 +29,7 @@ export function ChartCard({
   children: ReactNode;
   table?: ChartTable;
 }) {
+  const styles = useStyles();
   const [asTable, setAsTable] = useState(false);
   const [all, setAll] = useState(false);
   const shown = table ? (all ? table.rows : table.rows.slice(0, FIRST_ROWS)) : [];
@@ -88,6 +90,7 @@ export function ChartCard({
 }
 
 function Toggle({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -100,19 +103,21 @@ function Toggle({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: { gap: space[3] },
-  head: { gap: space[1] },
-  // sentence text, not mono caps: it is a sentence
-  caption: { textTransform: 'none', letterSpacing: 0 },
-  toggle: { minHeight: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
-  tableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    paddingVertical: space[2],
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.line },
-  first: { flex: 2 },
-  num: { flex: 1, alignItems: 'flex-end' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: { gap: space[3] },
+    head: { gap: space[1] },
+    // sentence text, not mono caps: it is a sentence
+    caption: { textTransform: 'none', letterSpacing: 0 },
+    toggle: { minHeight: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
+    tableRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+      paddingVertical: space[2],
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.line },
+    first: { flex: 2 },
+    num: { flex: 1, alignItems: 'flex-end' },
+  }),
+);

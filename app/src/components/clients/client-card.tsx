@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { ProjectHomeRow } from '../../contracts/projects.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { count } from '../../lib/reports/numbers.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { IconButton } from '../ui/icon-button.tsx';
 import { Text } from '../ui/text.tsx';
@@ -24,6 +25,8 @@ export const ClientCard = memo(function ClientCard({
   onOpen: (id: string) => void;
   onActions: (id: string) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const toFix = row.integrations.filter(
     (i) => i.status === 'needs_attention' || i.status === 'broken',
   ).length;
@@ -83,37 +86,39 @@ export const ClientCard = memo(function ClientCard({
   );
 });
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.panel,
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    overflow: 'hidden',
-  },
-  body: { padding: space[4], gap: space[3] },
-  pressed: { backgroundColor: colors.hover },
-  head: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    paddingEnd: MIN_TARGET - space[2],
-  },
-  flex: { flex: 1 },
-  numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-  // As wide as its number, so a large text size moves it to the next line instead of breaking "12,400" in two.
-  number: { flexGrow: 1, minWidth: 80 },
-  fix: {
-    alignSelf: 'flex-start',
-    minHeight: 26,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    paddingHorizontal: space[3],
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.accent,
-  },
-  actions: { position: 'absolute', top: space[2], end: space[2] },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.panel,
+      borderRadius: radius.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+      overflow: 'hidden',
+    },
+    body: { padding: space[4], gap: space[3] },
+    pressed: { backgroundColor: colors.hover },
+    head: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      paddingEnd: MIN_TARGET - space[2],
+    },
+    flex: { flex: 1 },
+    numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
+    // As wide as its number, so a large text size moves it to the next line instead of breaking "12,400" in two.
+    number: { flexGrow: 1, minWidth: 80 },
+    fix: {
+      alignSelf: 'flex-start',
+      minHeight: 26,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+      paddingHorizontal: space[3],
+      paddingVertical: 2,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.accent,
+    },
+    actions: { position: 'absolute', top: space[2], end: space[2] },
+  }),
+);

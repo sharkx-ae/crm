@@ -1,6 +1,8 @@
 import { type ComponentProps, useState } from 'react';
 import { StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
-import { colors, fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
+import { ErrorText } from './error-text.tsx';
 import { Text } from './text.tsx';
 
 // A labelled field: radius 14, a 3 px focus ring from the `focus` role, the error as a danger border plus a line of
@@ -22,6 +24,8 @@ export function TextField({
   ref,
   ...rest
 }: TextFieldProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.wrap}>
@@ -32,7 +36,7 @@ export function TextField({
         <TextInput
           ref={ref}
           accessibilityLabel={label}
-          placeholderTextColor={colors.inkFaint}
+          placeholderTextColor={colors.inkMuted}
           selectionColor={colors.accent}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           multiline={multiline}
@@ -48,32 +52,29 @@ export function TextField({
           {...rest}
         />
       </View>
-      {error ? (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
+      {error ? <ErrorText text={error} /> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { gap: space[2] },
-  ring: { borderRadius: radius.control + 3, borderWidth: 3, borderColor: 'transparent' },
-  ringOn: { borderColor: colors.focus },
-  input: {
-    minHeight: MIN_TARGET,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.page,
-    color: colors.ink,
-    fontFamily: fonts.text,
-    fontSize: 16,
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-  },
-  multi: { minHeight: 120, textAlignVertical: 'top' },
-  err: { borderColor: colors.danger },
-  error: {},
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    wrap: { gap: space[2] },
+    ring: { borderRadius: radius.control + 3, borderWidth: 3, borderColor: 'transparent' },
+    ringOn: { borderColor: colors.focus },
+    input: {
+      minHeight: MIN_TARGET,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      backgroundColor: colors.field,
+      color: colors.ink,
+      fontFamily: fonts.text,
+      fontSize: 16,
+      paddingHorizontal: space[4],
+      paddingVertical: space[3],
+    },
+    multi: { minHeight: 120, textAlignVertical: 'top' },
+    err: { borderColor: colors.danger },
+  }),
+);

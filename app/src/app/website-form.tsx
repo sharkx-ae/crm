@@ -35,7 +35,8 @@ import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { colors, fonts, MIN_TARGET, space } from '../theme/theme.ts';
+import { fonts, MIN_TARGET, space } from '../theme/theme.ts';
+import { useTheme } from '../theme/theme-context.tsx';
 
 // Website form (M16 S4): the script to send to whoever runs the site, the site addresses that may send the form, and a new
 // key. The script is the web's, character for character, and is plain text that can be selected.
@@ -67,6 +68,7 @@ function Gate() {
 }
 
 function Form({ projectId }: { projectId: string }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();

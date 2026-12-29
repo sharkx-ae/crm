@@ -8,7 +8,8 @@ import { t } from '../../lib/i18n/index.ts';
 import { cardColumns, chunk } from '../../lib/layout/size-class.ts';
 import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { contentColumn } from '../layout/column.ts';
 import { GridRow } from '../layout/grid-row.tsx';
 import { EmptyState } from '../states/empty-state.tsx';
@@ -31,6 +32,7 @@ export function EventLog({
   timeZone: string;
   filter: StateFilter;
 }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const { api } = useSession();
   const { sizeClass } = useSizeClass();

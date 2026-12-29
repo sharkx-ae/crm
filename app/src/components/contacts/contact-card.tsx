@@ -5,7 +5,8 @@ import { leadsText, peopleText, rowTitle } from '../../lib/contacts/view.ts';
 import { initials, personColor } from '../../lib/design/avatar.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { StatusLabel } from '../leads/status-label.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
@@ -19,6 +20,7 @@ export const ContactCard = memo(function ContactCard({
   row: ContactRow;
   onPress: (row: ContactRow) => void;
 }) {
+  const styles = useStyles();
   const title = rowTitle(row);
   const phone = !row.company && row.name ? row.phoneDisplay : null;
   const email = row.company ? null : row.email;
@@ -69,6 +71,8 @@ export const ContactCard = memo(function ContactCard({
 
 /** Initials in the person's colour; a building for a company; a dashed circle for someone with no name. */
 function ContactAvatar({ row }: { row: ContactRow }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   if (row.company) {
     return (
       <View style={[styles.avatar, styles.company]}>
@@ -78,8 +82,12 @@ function ContactAvatar({ row }: { row: ContactRow }) {
   }
   if (!row.name) return <View style={[styles.avatar, styles.unnamed]} />;
   return (
-    <View style={[styles.avatar, { backgroundColor: personColor(row.id) }]}>
-      <Text variant="bodyStrong" tone="onAccent" allowFontScaling={false}>
+    <View style={[styles.avatar, { backgroundColor: personColor(row.id, colors).fill }]}>
+      <Text
+        variant="bodyStrong"
+        allowFontScaling={false}
+        style={{ color: personColor(row.id, colors).ink }}
+      >
         {initials(row.name)}
       </Text>
     </View>
@@ -87,35 +95,37 @@ function ContactAvatar({ row }: { row: ContactRow }) {
 }
 
 const SIZE = 40;
-const styles = StyleSheet.create({
-  card: {
-    flexGrow: 1,
-    backgroundColor: colors.panel,
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-    gap: space[2],
-  },
-  pressed: { backgroundColor: colors.hover },
-  top: { flexDirection: 'row', gap: space[3] },
-  flex: { flex: 1, justifyContent: 'center' },
-  line: { height: 1, backgroundColor: colors.line },
-  bottom: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[2],
-  },
-  avatar: {
-    width: SIZE,
-    height: SIZE,
-    borderRadius: SIZE / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  company: { borderRadius: 12, backgroundColor: colors.yan.mist },
-  unnamed: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineStrong },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      flexGrow: 1,
+      backgroundColor: colors.panel,
+      borderRadius: radius.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+      paddingHorizontal: space[4],
+      paddingVertical: space[3],
+      gap: space[2],
+    },
+    pressed: { backgroundColor: colors.hover },
+    top: { flexDirection: 'row', gap: space[3] },
+    flex: { flex: 1, justifyContent: 'center' },
+    line: { height: 1, backgroundColor: colors.line },
+    bottom: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space[2],
+    },
+    avatar: {
+      width: SIZE,
+      height: SIZE,
+      borderRadius: SIZE / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    company: { borderRadius: 12, backgroundColor: colors.yan.mist },
+    unnamed: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineStrong },
+  }),
+);

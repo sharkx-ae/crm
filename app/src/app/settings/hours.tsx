@@ -34,7 +34,8 @@ import {
   patchDay,
 } from '../../lib/settings/hours.ts';
 import { websiteChanged } from '../../lib/settings/website.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 
 // Business hours and website (M17 S4). Two forms, each with its own unsaved values and its own Save.
 function BusinessHours({ projectId }: { projectId: string }) {
@@ -47,6 +48,7 @@ function BusinessHours({ projectId }: { projectId: string }) {
 }
 
 function HoursScreen({ projectId, initial }: { projectId: string; initial: ProjectDetail }) {
+  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const project = useProject();
@@ -186,19 +188,21 @@ export default function HoursRoute() {
   );
 }
 
-const styles = StyleSheet.create({
-  zone: { gap: space[2] },
-  select: {
-    minHeight: MIN_TARGET,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.page,
-  },
-  flex: { flex: 1 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    zone: { gap: space[2] },
+    select: {
+      minHeight: MIN_TARGET,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      paddingHorizontal: space[4],
+      paddingVertical: space[3],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      backgroundColor: colors.field,
+    },
+    flex: { flex: 1 },
+  }),
+);

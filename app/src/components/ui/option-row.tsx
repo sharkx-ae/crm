@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon } from './icon.tsx';
 import { Text } from './text.tsx';
 
@@ -20,6 +21,8 @@ export function OptionRow({
   leading?: ReactNode;
   disabled?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="radio"
@@ -45,19 +48,21 @@ export function OptionRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-  },
-  on: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  off: { opacity: 0.5 },
-  text: { flex: 1, gap: 0 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      minHeight: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      paddingHorizontal: space[4],
+      paddingVertical: space[3],
+    },
+    on: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+    off: { opacity: 0.5 },
+    text: { flex: 1, gap: 0 },
+  }),
+);

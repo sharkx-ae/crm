@@ -5,7 +5,7 @@
     "version": "0.1.0",
     "scheme": "yancrm",
     "orientation": "default",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#07081F",
     "icon": "./assets/icon.png",
     "plugins": [
@@ -49,6 +49,7 @@
     },
     "android": {
       "package": "ae.sharkx.yancrm",
+      "userInterfaceStyle": "light",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

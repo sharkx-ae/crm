@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon } from './icon.tsx';
 
 export function SearchField({
@@ -12,6 +13,8 @@ export function SearchField({
   onChangeText: (v: string) => void;
   placeholder: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.box}>
       <Icon name="search" size={22} color={colors.inkMuted} />
@@ -20,7 +23,7 @@ export function SearchField({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.inkFaint}
+        placeholderTextColor={colors.inkMuted}
         selectionColor={colors.accent}
         returnKeyType="search"
         autoCapitalize="none"
@@ -42,24 +45,26 @@ export function SearchField({
   );
 }
 
-const styles = StyleSheet.create({
-  box: {
-    flex: 1,
-    minHeight: MIN_TARGET,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.page,
-    paddingHorizontal: space[3],
-  },
-  input: {
-    flex: 1,
-    color: colors.ink,
-    fontFamily: fonts.text,
-    fontSize: 16,
-    paddingVertical: space[2],
-  },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    box: {
+      flex: 1,
+      minHeight: MIN_TARGET,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      backgroundColor: colors.field,
+      paddingHorizontal: space[3],
+    },
+    input: {
+      flex: 1,
+      color: colors.ink,
+      fontFamily: fonts.text,
+      fontSize: 16,
+      paddingVertical: space[2],
+    },
+  }),
+);

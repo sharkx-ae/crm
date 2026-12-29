@@ -17,15 +17,21 @@ const tokens = JSON.parse(readFileSync(join(skill, 'tokens.json'), 'utf8'));
 const text = (s) => s.replace(/\r\n/g, '\n');
 const json = (v) => JSON.stringify(v, null, 2);
 
-const dark = tokens.color.roles.dark;
-const pairs = (list) => list.filter((p) => p.theme === 'dark');
+const { dark, light } = tokens.color.roles;
+const chart = JSON.parse(readFileSync(join(skill, 'chart-theme.json'), 'utf8'));
+const pairs = (list, theme) => list.filter((p) => p.theme === theme);
 const tokensTs = `${HEADER}
 export const palette = ${json(tokens.color.palette)} as const;
 
 export const gradients = ${json(tokens.color.gradient)} as const;
 
-/** Dark theme roles: the only theme in v1 (docs/specs/M1 D6). Components use these, never a hex. */
+/** The roles of the two themes (docs/specs/M24 S1). Components reach them through useTheme() or themed(), never a hex. */
 export const darkRoles = ${json(dark)} as const;
+
+export const lightRoles = ${json(light)} as const;
+
+/** The colours a chart takes per theme (chart-theme.json). */
+export const chartTheme = ${json({ axis: chart.axis, grid: chart.grid })} as const;
 
 export const radius = ${json({ control: tokens.radius.control, panel: tokens.radius.panel })} as const;
 
@@ -40,10 +46,10 @@ export const motion = ${json({ maxMs: tokens.motion.maxMs })} as const;
 
 export const iconRules = ${json({ grid: tokens.icon.grid, stroke: tokens.icon.stroke })} as const;
 
-/** Pairs the contrast test asserts (dark theme only). */
-export const textPairs = ${json(pairs(tokens.color.textPairs))} as const;
-export const focusPairs = ${json(pairs(tokens.color.focusPairs))} as const;
-export const nonTextPairs = ${json(pairs(tokens.color.nonTextPairs))} as const;
+/** Pairs the contrast test asserts, for each theme. */
+export const textPairs = ${json({ dark: pairs(tokens.color.textPairs, 'dark'), light: pairs(tokens.color.textPairs, 'light') })} as const;
+export const focusPairs = ${json({ dark: pairs(tokens.color.focusPairs, 'dark'), light: pairs(tokens.color.focusPairs, 'light') })} as const;
+export const nonTextPairs = ${json({ dark: pairs(tokens.color.nonTextPairs, 'dark'), light: pairs(tokens.color.nonTextPairs, 'light') })} as const;
 `;
 
 const svgPart = (file) => {

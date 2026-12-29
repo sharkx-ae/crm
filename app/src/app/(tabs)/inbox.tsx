@@ -29,7 +29,8 @@ import {
   rowsNameTheirNumber,
 } from '../../lib/inbox/numbers.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 
 type Row = InboxChat & { id: string };
 
@@ -51,6 +52,8 @@ export default function InboxTab() {
 }
 
 function InboxList({ projectId }: { projectId: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const [tab, setTab] = useState<Tab>('all');
@@ -154,7 +157,7 @@ function InboxList({ projectId }: { projectId: string }) {
         />
       </View>
     ),
-    [search, tab, stacked, numbers, buttonName, unreadCount],
+    [search, tab, stacked, numbers, buttonName, unreadCount, styles],
   );
   // Notices about the numbers scroll with the list.
   const header = useMemo(
@@ -164,7 +167,7 @@ function InboxList({ projectId }: { projectId: string }) {
         <ImportStrip numbers={numbers} />
       </View>
     ),
-    [numbers],
+    [numbers, styles],
   );
 
   let empty: React.ReactNode = null;
@@ -222,13 +225,15 @@ function InboxList({ projectId }: { projectId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.page },
-  content: { paddingHorizontal: space[4], paddingBottom: space[8] },
-  pinned: { gap: space[3], paddingHorizontal: space[4], paddingBottom: space[3] },
-  header: { gap: space[3], paddingBottom: space[2] },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  stack: { gap: space[2] },
-  grow: { flex: 1 },
-  footer: { gap: space[3], paddingVertical: space[4] },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    page: { flex: 1, backgroundColor: colors.page },
+    content: { paddingHorizontal: space[4], paddingBottom: space[8] },
+    pinned: { gap: space[3], paddingHorizontal: space[4], paddingBottom: space[3] },
+    header: { gap: space[3], paddingBottom: space[2] },
+    searchRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    stack: { gap: space[2] },
+    grow: { flex: 1 },
+    footer: { gap: space[3], paddingVertical: space[4] },
+  }),
+);

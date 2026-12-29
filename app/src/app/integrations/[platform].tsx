@@ -38,7 +38,8 @@ import { useClose } from '../../lib/nav/use-close.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useMe, useSession } from '../../lib/session/session-context.tsx';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 
 // One connector (M16 S1): its health and note, the facts, and Disconnect. WhatsApp lists its numbers, each with its own
 // Disconnect and, for staff, Delete. A signed-in connection offers its setup steps here (M16 S3). Connect and Reconnect
@@ -111,6 +112,7 @@ function WrongProject() {
 }
 
 function Loaded({ projectId, platform }: { projectId: string; platform: HubCard['platform'] }) {
+  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const offline = useOffline();
@@ -308,6 +310,7 @@ function Setup({
   entry: SetupEntry;
   onOpen: (screen: '/setup-choose' | '/setup-webhook') => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.actions}>
       <Button
@@ -332,6 +335,7 @@ function Note({ card }: { card: HubCard }) {
 
 /** The mockup's facts: Account, Last lead, and what one sign-in covers (Meta, Google). */
 function Facts({ card }: { card: HubCard }) {
+  const styles = useStyles();
   const covers = card.platform === 'meta' || card.platform === 'google' ? card.platform : null;
   const rows: { key: string; label: string; value: string }[] = [
     ...(card.accountLabel
@@ -389,6 +393,7 @@ function Numbers({
   onReconnect: () => void;
   onDelete: (n: WaNumber) => void;
 }) {
+  const styles = useStyles();
   if (state.status === 'loading') return <LoadingState rows={2} />;
   if (state.status === 'error') return <ErrorState error={state.error} onRetry={state.reload} />;
   const list = state.data?.numbers ?? [];
@@ -458,22 +463,24 @@ function Numbers({
   );
 }
 
-const styles = StyleSheet.create({
-  head: { gap: space[3] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  flex: { flex: 1, gap: space[1] },
-  facts: { paddingVertical: space[2] },
-  fact: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: space[3],
-    paddingVertical: space[3],
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.line },
-  value: { flexShrink: 1, flexBasis: '60%' },
-  list: { gap: space[3] },
-  number: { gap: space[3] },
-  actions: { gap: space[2] },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.hover, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    head: { gap: space[3] },
+    row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+    flex: { flex: 1, gap: space[1] },
+    facts: { paddingVertical: space[2] },
+    fact: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: space[3],
+      paddingVertical: space[3],
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.line },
+    value: { flexShrink: 1, flexBasis: '60%' },
+    list: { gap: space[3] },
+    number: { gap: space[3] },
+    actions: { gap: space[2] },
+    track: { height: 8, borderRadius: 4, backgroundColor: colors.hover, overflow: 'hidden' },
+    fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+  }),
+);

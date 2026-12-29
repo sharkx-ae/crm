@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Animated, type DimensionValue, StyleSheet } from 'react-native';
-import { motion } from '../../theme/tokens.generated.ts';
-import { colors, radius } from '../../theme/theme.ts';
 import { useReduceMotion } from '../../lib/a11y/use-reduce-motion.ts';
+import { radius } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
+import { motion } from '../../theme/tokens.generated.ts';
 
 // A loading placeholder: a calm pulse that stands still when the person asked for Reduce Motion.
 export function Skeleton({
@@ -14,6 +15,7 @@ export function Skeleton({
   height?: number;
   rounded?: number;
 }) {
+  const styles = useStyles();
   const reduce = useReduceMotion();
   const opacity = useRef(new Animated.Value(0.6)).current;
   useEffect(() => {
@@ -43,4 +45,6 @@ export function Skeleton({
   );
 }
 
-const styles = StyleSheet.create({ base: { backgroundColor: colors.raised } });
+const useStyles = themed((colors) =>
+  StyleSheet.create({ base: { backgroundColor: colors.skeleton } }),
+);

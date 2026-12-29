@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { initials, personColor } from '../../lib/design/avatar.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
 
 const SIZE = 24;
@@ -15,6 +16,8 @@ export function OwnerChip({
   ownerId: string | null;
   ownerName: string | null;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const named = ownerId !== null && ownerName !== null;
   return (
     <View
@@ -23,8 +26,11 @@ export function OwnerChip({
       style={styles.row}
     >
       {named ? (
-        <View style={[styles.circle, { backgroundColor: personColor(ownerId) }]}>
-          <Text variant="label" tone="onAccent" style={styles.letters}>
+        <View style={[styles.circle, { backgroundColor: personColor(ownerId, colors).fill }]}>
+          <Text
+            variant="label"
+            style={[styles.letters, { color: personColor(ownerId, colors).ink }]}
+          >
             {initials(ownerName)}
           </Text>
         </View>
@@ -38,22 +44,24 @@ export function OwnerChip({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    flexShrink: 1,
-    maxWidth: '60%',
-  },
-  circle: {
-    width: SIZE,
-    height: SIZE,
-    borderRadius: SIZE / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dashed: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.inkFaint },
-  letters: { letterSpacing: 0, fontSize: 10 },
-  name: { flexShrink: 1 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+      flexShrink: 1,
+      maxWidth: '60%',
+    },
+    circle: {
+      width: SIZE,
+      height: SIZE,
+      borderRadius: SIZE / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dashed: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.inkFaint },
+    letters: { letterSpacing: 0, fontSize: 10 },
+    name: { flexShrink: 1 },
+  }),
+);

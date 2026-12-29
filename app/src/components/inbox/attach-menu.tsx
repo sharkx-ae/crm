@@ -1,7 +1,8 @@
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { contentColumn } from '../layout/column.ts';
 import { Icon, type IconName } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
@@ -14,11 +15,11 @@ export type AttachChoice = 'gallery' | 'document';
 const CHOICES: {
   id: AttachChoice;
   icon: IconName;
-  color: string;
+  color: 'blue' | 'violet';
   label: 'inbox.attach.document' | 'inbox.attach.gallery';
 }[] = [
-  { id: 'document', icon: 'file', color: colors.yan.violet, label: 'inbox.attach.document' },
-  { id: 'gallery', icon: 'image', color: colors.yan.blue, label: 'inbox.attach.gallery' },
+  { id: 'document', icon: 'file', color: 'violet', label: 'inbox.attach.document' },
+  { id: 'gallery', icon: 'image', color: 'blue', label: 'inbox.attach.gallery' },
 ];
 
 export function AttachMenu({
@@ -30,6 +31,8 @@ export function AttachMenu({
   onChoose: (choice: AttachChoice) => void;
   onClose: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <Modal
@@ -61,7 +64,7 @@ export function AttachMenu({
                   onPress={() => onChoose(c.id)}
                   style={({ pressed }) => [styles.choice, pressed && styles.pressed]}
                 >
-                  <View style={[styles.circle, { backgroundColor: c.color }]}>
+                  <View style={[styles.circle, { backgroundColor: colors.yan[c.color] }]}>
                     <Icon name={c.icon} size={26} color={colors.onAccent} />
                   </View>
                   <Text variant="label" tone="muted" numberOfLines={2} style={styles.name}>
@@ -77,34 +80,36 @@ export function AttachMenu({
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
-  panel: {
-    backgroundColor: colors.panel,
-    borderTopStartRadius: radius.panel,
-    borderTopEndRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingTop: space[3],
-    paddingHorizontal: space[5],
-  },
-  column: { gap: space[5] },
-  grabber: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.lineStrong,
-  },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[6] },
-  choice: { width: 84, alignItems: 'center', gap: space[2], minHeight: MIN_TARGET },
-  pressed: { opacity: 0.7 },
-  circle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  name: { textAlign: 'center', letterSpacing: 0, textTransform: 'none' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    root: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
+    panel: {
+      backgroundColor: colors.panel,
+      borderTopStartRadius: radius.panel,
+      borderTopEndRadius: radius.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+      paddingTop: space[3],
+      paddingHorizontal: space[5],
+    },
+    column: { gap: space[5] },
+    grabber: {
+      alignSelf: 'center',
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.lineStrong,
+    },
+    row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[6] },
+    choice: { width: 84, alignItems: 'center', gap: space[2], minHeight: MIN_TARGET },
+    pressed: { opacity: 0.7 },
+    circle: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    name: { textAlign: 'center', letterSpacing: 0, textTransform: 'none' },
+  }),
+);

@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { peakIndex } from '../../lib/reports/charts.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
 
 const HEIGHT = 84;
-/** The brand's quiet bar: Mist at low opacity (chart-theme.json: ranked bars), the busiest in the accent. */
-const QUIET = `${colors.yan.mist}52`;
 
 /**
  * Leads by hour of the day or by weekday: one column per value, the busiest one in the accent colour and every column
@@ -25,6 +24,7 @@ export function ColumnChart({
   axis: (i: number) => string;
   every?: number;
 }) {
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
   const max = Math.max(1, ...values);
@@ -55,7 +55,7 @@ export function ColumnChart({
                   width={bar}
                   height={h}
                   rx={Math.min(3, bar / 2)}
-                  fill={peak === i ? colors.accent : QUIET}
+                  fill={peak === i ? colors.accent : colors.quiet}
                 />
               );
             })}

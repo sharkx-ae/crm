@@ -26,11 +26,13 @@ import {
 import { actionFor, type PushStatus } from '../lib/push/status.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { colors, space } from '../theme/theme.ts';
+import { space } from '../theme/theme.ts';
+import { useTheme } from '../theme/theme-context.tsx';
 
 // M4.4: this phone's notifications. Turn them on or off for this phone, pause all, and pick quiet hours from a few
 // windows. A notification never carries a name or a message (the api builds it from a kind and ids).
 function NotificationsScreen() {
+  const { colors } = useTheme();
   const { api } = useSession();
   const toast = useToast();
   const prefs = useResource('notification-prefs', () => api.notificationPrefs());
@@ -105,8 +107,8 @@ function NotificationsScreen() {
                 value={prefs.data.muted}
                 onValueChange={(muted) => void save({ ...prefs.data, muted })}
                 accessibilityLabel={t('notifications.pause')}
-                trackColor={{ false: colors.raised, true: colors.accent }}
-                thumbColor={colors.ink}
+                trackColor={{ false: colors.switchOff, true: colors.accent }}
+                thumbColor={colors.switchThumb}
               />
             </View>
           </Card>

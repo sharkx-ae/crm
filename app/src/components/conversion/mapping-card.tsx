@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import type { LeadStatus } from '../../contracts/common.ts';
 import type { Draft } from '../../lib/conversion/mapping.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { StatusLabel } from '../leads/status-label.tsx';
 import { Card } from '../ui/card.tsx';
 import { TextField } from '../ui/text-field.tsx';
@@ -21,6 +22,7 @@ export function MappingCard({
   disabled: boolean;
   onChange: (patch: Partial<Draft>) => void;
 }) {
+  const { colors } = useTheme();
   const name = t(`conversion.status.${status}`);
   return (
     <Card style={styles.card}>
@@ -41,8 +43,8 @@ export function MappingCard({
           <Switch
             value={draft.enabled}
             disabled={disabled}
-            trackColor={{ false: colors.raised, true: colors.accent }}
-            thumbColor={colors.ink}
+            trackColor={{ false: colors.switchOff, true: colors.accent }}
+            thumbColor={colors.switchThumb}
           />
         </View>
       </Pressable>

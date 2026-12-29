@@ -10,7 +10,8 @@ import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import type { TabId } from '../../lib/session/role-tabs.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, fonts, space } from '../../theme/theme.ts';
+import { fonts, space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 
 const TAB_BAR_HEIGHT = 49; // the navigation library's own default, without the bottom inset
 
@@ -57,6 +58,7 @@ function useInboxBadge() {
 }
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
   const unread = useInboxBadge();
   // A little air under the tab labels, above the phone's own navigation bar or home indicator.
   const insets = useSafeAreaInsets();

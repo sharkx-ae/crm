@@ -2,7 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import type { Stage } from '../../contracts/pipeline.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { leadCountText } from '../../lib/stages/stages.ts';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { IconButton } from '../ui/icon-button.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -18,6 +19,7 @@ export function StageRow({
   disabled: boolean;
   onMenu: (id: string) => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <View
@@ -43,21 +45,23 @@ export function StageRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    paddingStart: space[4],
-    paddingEnd: space[2],
-    paddingVertical: space[2],
-    backgroundColor: colors.panel,
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  what: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  number: { minWidth: 20, fontVariant: ['tabular-nums'] },
-  text: { flex: 1 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      minHeight: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+      paddingStart: space[4],
+      paddingEnd: space[2],
+      paddingVertical: space[2],
+      backgroundColor: colors.panel,
+      borderRadius: radius.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    what: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3] },
+    number: { minWidth: 20, fontVariant: ['tabular-nums'] },
+    text: { flex: 1 },
+  }),
+);

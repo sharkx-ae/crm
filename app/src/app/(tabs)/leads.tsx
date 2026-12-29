@@ -35,7 +35,8 @@ import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { boxAfterQuery, needsQuery, searchWords } from '../../lib/leads/search-box.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 
 type Row = ClientLeadRow | StaffLeadRow;
 type Meta = {
@@ -79,6 +80,7 @@ export default function LeadsTab() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <SafeAreaView edges={withSides(['top'])} style={styles.page}>
       <View style={[styles.pad, contentColumn]}>
@@ -90,6 +92,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const { api, state: session } = useSession();
   const forClient = session.status === 'signedIn' && session.me.role === 'client';
@@ -347,39 +351,41 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
 
 const Gap = () => <View style={{ height: space[2] }} />;
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.page },
-  pad: { paddingHorizontal: space[4], gap: space[4] },
-  content: { paddingHorizontal: space[4], paddingBottom: space[8] },
-  headerBox: { gap: space[3] },
-  pinned: { paddingHorizontal: space[4], paddingBottom: space[3] },
-  row: { flexDirection: 'row' },
-  searchRow: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
-  chips: { gap: space[2], paddingVertical: space[1] },
-  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingVertical: space[1] },
-  filterBtn: {
-    width: MIN_TARGET,
-    height: MIN_TARGET,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.panel,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  badge: {
-    position: 'absolute',
-    top: -6,
-    end: -6,
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { color: colors.onFill, lineHeight: 16 },
-  footer: { gap: space[3], paddingVertical: space[4] },
-  center: { textAlign: 'center' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    page: { flex: 1, backgroundColor: colors.page },
+    pad: { paddingHorizontal: space[4], gap: space[4] },
+    content: { paddingHorizontal: space[4], paddingBottom: space[8] },
+    headerBox: { gap: space[3] },
+    pinned: { paddingHorizontal: space[4], paddingBottom: space[3] },
+    row: { flexDirection: 'row' },
+    searchRow: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
+    chips: { gap: space[2], paddingVertical: space[1] },
+    chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingVertical: space[1] },
+    filterBtn: {
+      width: MIN_TARGET,
+      height: MIN_TARGET,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      backgroundColor: colors.panel,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    filterOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    badge: {
+      position: 'absolute',
+      top: -6,
+      end: -6,
+      minWidth: 20,
+      height: 20,
+      borderRadius: 10,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeText: { color: colors.onFill, lineHeight: 16 },
+    footer: { gap: space[3], paddingVertical: space[4] },
+    center: { textAlign: 'center' },
+  }),
+);

@@ -35,7 +35,8 @@ import { appointmentLabel } from '../../lib/leads/appointment.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 
 // The contact profile (M15 S3): a person, or for a company everyone in it, with their leads, chats, internal notes and
 // status changes. Read only, apart from deleting one person (S4).
@@ -115,6 +116,7 @@ function ProfileScreen() {
 const isNotFound = (e: unknown) => e instanceof ApiError && e.code === 'NOT_FOUND';
 
 function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectId: string }) {
+  const styles = useStyles();
   const project = useProject();
   const timeZone =
     (project.status === 'ready'
@@ -212,6 +214,7 @@ function ProfileBody({ profile, projectId }: { profile: ContactProfile; projectI
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text variant="label" tone="muted" accessibilityRole="header">
@@ -241,6 +244,7 @@ function PersonCard({
   projectId: string;
   children?: ReactNode;
 }) {
+  const styles = useStyles();
   const router = useRouter();
   const name = contactName(person);
   return (
@@ -317,18 +321,20 @@ export default function Contact() {
   );
 }
 
-const styles = StyleSheet.create({
-  section: { gap: space[2] },
-  card: { gap: space[2] },
-  entries: { gap: space[3] },
-  chat: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  flex: { flex: 1 },
-  delete: {
-    width: MIN_TARGET,
-    height: MIN_TARGET,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: MIN_TARGET / 2,
-    backgroundColor: colors.panel,
-  },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    section: { gap: space[2] },
+    card: { gap: space[2] },
+    entries: { gap: space[3] },
+    chat: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+    flex: { flex: 1 },
+    delete: {
+      width: MIN_TARGET,
+      height: MIN_TARGET,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: MIN_TARGET / 2,
+      backgroundColor: colors.panel,
+    },
+  }),
+);

@@ -1,13 +1,15 @@
 import { StyleSheet, View } from 'react-native';
 import type { PhoneAuditEntry } from '../../contracts/audit.ts';
 import { actionIcon, actionText, whoLine } from '../../lib/audit/present.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { Card } from '../ui/card.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
 /** One audit entry: what happened, who and for which client project, and the time. Read only. */
 export function EntryCard({ entry, time }: { entry: PhoneAuditEntry; time: string }) {
+  const { colors } = useTheme();
   const what = actionText(entry.action);
   const who = whoLine(entry);
   return (

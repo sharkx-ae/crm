@@ -3,7 +3,8 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { type Edge, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { keyboardPadding } from '../../lib/a11y/keyboard-padding.ts';
 import { useKeyboardHeight } from '../../lib/a11y/use-keyboard-height.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { contentColumn, formColumn } from './column.ts';
 
 // The container of every screen: safe areas (notch, island, home indicator, Android edge-to-edge), the page colour,
@@ -34,6 +35,8 @@ export function Screen({
   /** 'form' is the narrow column of sign-in and the emailed code. */
   width?: 'content' | 'form';
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const column = width === 'form' ? formColumn : contentColumn;
   // The keyboard lifts the footer (and shrinks the scrolling body) on both platforms, edge-to-edge or not.
   const insets = useSafeAreaInsets();
@@ -80,13 +83,15 @@ export function Screen({
 /** The sides are always safe: a phone in landscape, a foldable, a display cutout. */
 export const withSides = (edges: Edge[]): Edge[] => [...new Set<Edge>([...edges, 'left', 'right'])];
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.page },
-  flex: { flex: 1 },
-  content: { flexGrow: 1, gap: space[4] },
-  padded: { paddingHorizontal: space[4], paddingBottom: space[6] },
-  headerPad: { gap: space[3], paddingBottom: space[3] },
-  padded0: { paddingHorizontal: space[4] },
-  footerBar: { alignItems: 'center' },
-  footer: { paddingHorizontal: space[4], paddingVertical: space[3], gap: space[2] },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    page: { flex: 1, backgroundColor: colors.page },
+    flex: { flex: 1 },
+    content: { flexGrow: 1, gap: space[4] },
+    padded: { paddingHorizontal: space[4], paddingBottom: space[6] },
+    headerPad: { gap: space[3], paddingBottom: space[3] },
+    padded0: { paddingHorizontal: space[4] },
+    footerBar: { alignItems: 'center' },
+    footer: { paddingHorizontal: space[4], paddingVertical: space[3], gap: space[2] },
+  }),
+);

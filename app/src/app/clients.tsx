@@ -26,7 +26,8 @@ import { useOffline } from '../lib/net/use-offline.ts';
 import { count } from '../lib/reports/numbers.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useMe, useSession } from '../lib/session/session-context.tsx';
-import { colors, space } from '../theme/theme.ts';
+import { space } from '../theme/theme.ts';
+import { useTheme } from '../theme/theme-context.tsx';
 
 const TILES = [
   { key: 'newToday', line: 'blue' },
@@ -38,6 +39,7 @@ const TILES = [
 // Every client project of the agency (M19 S1): four totals that ignore the search, then a card each. Opening one makes it
 // the client project of the whole app.
 function Clients() {
+  const { colors } = useTheme();
   const router = useRouter();
   const { api } = useSession();
   const me = useMe();

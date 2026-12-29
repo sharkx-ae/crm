@@ -1,8 +1,8 @@
-import { colors } from '../../theme/theme.ts';
+import type { Colors } from '../../theme/theme.ts';
 
 // Ported from web/src/lib/design/avatar.ts so a contact has the same letters and the same colour on web and on the
-// phone (M10 S3). Only palette colours; the letters are always Deep Void, which reads on all three.
-const PERSON_COLORS = [colors.yan.blue, colors.yan.violet, colors.yan.rose] as const;
+// phone (M10 S3). Only palette colours. The third colour is the theme's highlight: Rose in Dark, Indigo in Light,
+// because Rose is never put on a light panel (M24 S1). The letters are Deep Void, and White on Indigo.
 
 /** First letters of the first two words ("Nova Skin" → "NS"); one word gives one letter, nothing gives "?". */
 export function initials(name: string): string {
@@ -14,9 +14,14 @@ export function initials(name: string): string {
   return letters.length === 0 ? '?' : letters.join('').toLocaleUpperCase();
 }
 
-/** The colour of a chat contact's circle: always the same one for the same id (Blue, Violet or Rose). */
-export function personColor(id: string): string {
+/** The circle of a chat contact and its letters: always the same one for the same id (Blue, Violet or the highlight). */
+export function personColor(id: string, colors: Colors): { fill: string; ink: string } {
   let sum = 0;
   for (const ch of id) sum = (sum * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
-  return PERSON_COLORS[sum % PERSON_COLORS.length] ?? colors.yan.blue;
+  const looks = [
+    { fill: colors.yan.blue, ink: colors.onAccent },
+    { fill: colors.yan.violet, ink: colors.onAccent },
+    { fill: colors.accent, ink: colors.onFill },
+  ];
+  return looks[sum % looks.length] as { fill: string; ink: string };
 }

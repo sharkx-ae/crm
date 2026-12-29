@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   findColorLiteral,
   findConsole,
+  findFixedColors,
   findHardcoded,
   findPhysical,
   findUseMeOutsideGuard,
@@ -106,5 +107,31 @@ function Body() {
     expect(
       findUseMeOutsideGuard('function Sheet() { const me = useMe(); return <View />; }'),
     ).toEqual([]);
+  });
+});
+
+describe('findFixedColors (M24 S1)', () => {
+  it.each([
+    "import { colors } from '../theme/theme.ts';",
+    "import { colors as c, space } from '../../theme/theme.ts';",
+    "import { space, themes } from '../theme/theme.ts';",
+    "import { darkRoles } from '../theme/tokens.generated.ts';",
+    "import { lightRoles, gradients } from '../../theme/tokens.generated.ts';",
+    "import { palette } from '../theme/tokens.generated.ts';",
+    "import * as theme from '../theme/theme.ts';",
+    "export { colors } from '../theme/theme.ts';",
+    "export * from '../theme/theme.ts';",
+  ])('refuses %s', (line) => {
+    expect(findFixedColors(line)).toHaveLength(1);
+  });
+
+  it.each([
+    "import { radius, space, type Colors } from '../theme/theme.ts';",
+    "import { themed, useTheme } from '../theme/theme-context.tsx';",
+    "import { gradients, logoRules } from '../theme/tokens.generated.ts';",
+    "import { colors } from './palette-of-something-else.ts';",
+    "// import { colors } from '../theme/theme.ts';",
+  ])('allows %s', (line) => {
+    expect(findFixedColors(line)).toEqual([]);
   });
 });

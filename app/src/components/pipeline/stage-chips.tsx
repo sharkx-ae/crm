@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { BoardColumn } from '../../contracts/pipeline.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { count } from '../../lib/reports/numbers.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
 
 export const leadCount = (n: number) =>
@@ -20,6 +21,7 @@ export function StageChips({
   selected: string | null;
   onSelect: (stageId: string) => void;
 }) {
+  const styles = useStyles();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const places = useRef(new Map<string, number>());
   const reveal = (id: string | null, animated: boolean) => {
@@ -70,21 +72,23 @@ export function StageChips({
   );
 }
 
-const styles = StyleSheet.create({
-  scroller: { flexGrow: 0 },
-  row: { gap: space[2], paddingHorizontal: space[4] },
-  chip: {
-    minHeight: MIN_TARGET,
-    maxWidth: 280,
-    paddingHorizontal: space[4],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-  },
-  on: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  name: { flexShrink: 1 },
-  total: { flexShrink: 0 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    scroller: { flexGrow: 0 },
+    row: { gap: space[2], paddingHorizontal: space[4] },
+    chip: {
+      minHeight: MIN_TARGET,
+      maxWidth: 280,
+      paddingHorizontal: space[4],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+    },
+    on: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+    name: { flexShrink: 1 },
+    total: { flexShrink: 0 },
+  }),
+);

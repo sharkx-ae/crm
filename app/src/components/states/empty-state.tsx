@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { Button } from '../ui/button.tsx';
 import { Icon, type IconName } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
@@ -18,6 +19,7 @@ export function EmptyState({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const { colors } = useTheme();
   return (
     <View style={styles.wrap}>
       <Icon name={icon} size={32} color={colors.inkMuted} />

@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
 
 /** A panel of rows with a hairline between them. */
 export function ListCard({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return <View style={styles.card}>{children}</View>;
 }
 
@@ -34,6 +36,8 @@ export function ListRow({
   /** A second line in muted ink. */
   hint?: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole={link ? 'link' : 'button'}
@@ -57,23 +61,25 @@ export function ListRow({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.panel,
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    overflow: 'hidden',
-  },
-  row: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    paddingHorizontal: space[4],
-    paddingVertical: space[2],
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.line },
-  pressed: { backgroundColor: colors.raised },
-  title: { flex: 1 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.panel,
+      borderRadius: radius.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+      overflow: 'hidden',
+    },
+    row: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      paddingHorizontal: space[4],
+      paddingVertical: space[2],
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.line },
+    pressed: { backgroundColor: colors.raised },
+    title: { flex: 1 },
+  }),
+);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { type LayoutChangeEvent, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
-import { colors } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 
 /**
  * Leads per day as one bar per day (M10 S5): muted accent bars, the best day in full accent. The chart is one picture to
@@ -16,6 +16,7 @@ export function DayBars({
   label: string;
   height?: number;
 }) {
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
   const max = Math.max(1, ...values);
@@ -45,7 +46,7 @@ export function DayBars({
                 width={bar}
                 height={h}
                 rx={Math.min(3, bar / 2)}
-                fill={hasBest && i === best ? colors.accent : colors.accentMid}
+                fill={hasBest && i === best ? colors.accent : colors.dayBar}
               />
             );
           })}

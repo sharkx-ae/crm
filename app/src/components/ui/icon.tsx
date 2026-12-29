@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { type ColorValue, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { colors } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
+
 import { iconRules } from '../../theme/tokens.generated.ts';
 
 // Stroke icons on a 24 grid, 1.5 stroke, round joins, no emoji (brand). Decorative: the label next to the icon,
@@ -175,7 +176,7 @@ export type IconName = keyof typeof ICONS;
 export function Icon({
   name,
   size = 24,
-  color = colors.ink,
+  color,
   filled = false,
 }: {
   name: IconName;
@@ -183,6 +184,7 @@ export function Icon({
   color?: ColorValue;
   filled?: boolean;
 }) {
+  const { colors } = useTheme();
   return (
     <View aria-hidden>
       <Svg
@@ -190,7 +192,7 @@ export function Icon({
         height={size}
         viewBox={`0 0 ${iconRules.grid} ${iconRules.grid}`}
         fill={filled ? colors.accentMid : 'none'}
-        stroke={color}
+        stroke={color ?? colors.ink}
         strokeWidth={iconRules.stroke}
         strokeLinecap="round"
         strokeLinejoin="round"

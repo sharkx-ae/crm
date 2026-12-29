@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
-
-/** The brand's quiet bar: Mist at low opacity; the top row (or a status) takes a stronger colour. */
-export const QUIET_BAR = `${colors.yan.mist}52`;
 
 export type BarRow = {
   key: string;
@@ -26,6 +24,7 @@ export type BarRow = {
  * 48 high.
  */
 export function BarRows({ rows }: { rows: readonly BarRow[] }) {
+  const styles = useStyles();
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <View style={styles.list}>
@@ -82,19 +81,21 @@ export function BarRows({ rows }: { rows: readonly BarRow[] }) {
   );
 }
 
-const styles = StyleSheet.create({
-  list: { gap: space[3] },
-  row: { gap: space[2] },
-  press: { minHeight: MIN_TARGET, justifyContent: 'center' },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[3],
-  },
-  label: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
-  labelText: { flexShrink: 1 },
-  value: { flexShrink: 0 },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.hover, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    list: { gap: space[3] },
+    row: { gap: space[2] },
+    press: { minHeight: MIN_TARGET, justifyContent: 'center' },
+    top: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space[3],
+    },
+    label: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
+    labelText: { flexShrink: 1 },
+    value: { flexShrink: 0 },
+    track: { height: 8, borderRadius: 4, backgroundColor: colors.hover, overflow: 'hidden' },
+    fill: { height: 8, borderRadius: 4 },
+  }),
+);

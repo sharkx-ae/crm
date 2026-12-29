@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { initials, personColor } from '../../lib/design/avatar.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { Icon, type IconName } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 import { useToast } from '../ui/toast.tsx';
@@ -31,13 +32,14 @@ export function PersonBlock({
   /** A control at the end of the block. */
   trailing?: ReactNode;
 }) {
+  const look = personColor(seed, useTheme().colors);
   return (
     <View style={[styles.block, title ? styles.top : null]}>
       <View
-        style={[styles.avatar, { backgroundColor: personColor(seed) }]}
+        style={[styles.avatar, { backgroundColor: look.fill }]}
         importantForAccessibility="no-hide-descendants"
       >
-        <Text variant="bodyStrong" tone="onAccent" allowFontScaling={false}>
+        <Text variant="bodyStrong" style={{ color: look.ink }} allowFontScaling={false}>
           {initials(name ?? phoneLabel ?? email ?? '')}
         </Text>
       </View>
@@ -82,6 +84,7 @@ function Line({
   /** Drawn as a link and never cut, on a profile; muted on a lead (M10 S9). */
   linked: boolean;
 }) {
+  const { colors } = useTheme();
   const toast = useToast();
   // A tablet has no phone app, and mail may not be set up: the tap says so instead of doing nothing.
   const open = () => Linking.openURL(url).catch(() => toast(t('leads.detail.openFailed'), 'error'));

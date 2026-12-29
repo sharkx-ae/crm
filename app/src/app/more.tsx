@@ -19,11 +19,13 @@ import { useAccess } from '../lib/nav/use-access.ts';
 import { PUSH_ENABLED } from '../lib/push/flag.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { RequireSession } from '../lib/session/require-session.tsx';
-import { colors, MIN_TARGET, radius, space } from '../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../theme/theme.ts';
+import { themed } from '../theme/theme-context.tsx';
 
 // The Menu (M13 S1): who is signed in and which client project the app shows, then everything that is not a tab, by
 // group (the rows come from lib/nav/menu.ts), then this phone's notifications, the privacy policy and sign out.
 function MenuScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const project = useProject();
   const { me, projectId } = useAccess();
@@ -132,22 +134,24 @@ export default function More() {
   );
 }
 
-const styles = StyleSheet.create({
-  card: { gap: space[3] },
-  person: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  flex: { flex: 1 },
-  project: {
-    minHeight: MIN_TARGET,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    paddingHorizontal: space[3],
-    paddingVertical: space[2],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.page,
-  },
-  group: { gap: space[2] },
-  center: { textAlign: 'center' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: { gap: space[3] },
+    person: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+    flex: { flex: 1 },
+    project: {
+      minHeight: MIN_TARGET,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      paddingHorizontal: space[3],
+      paddingVertical: space[2],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      backgroundColor: colors.field,
+    },
+    group: { gap: space[2] },
+    center: { textAlign: 'center' },
+  }),
+);

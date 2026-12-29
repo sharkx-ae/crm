@@ -1,10 +1,11 @@
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { logoRules } from '../../theme/tokens.generated.ts';
-import { colors } from '../../theme/theme.ts';
+
 import { lockup, monogram } from './logo.generated.ts';
 
-// Logos only through these two, drawn from the real brand files (never redrawn). Pure White on the dark theme.
+// Logos only through these two, drawn from the real brand files (never redrawn). Text colour: Indigo in light, White in dark.
 // Minimum sizes come from the brand tokens: lockup 96, monogram 24. Never both on one screen.
 type Part = { viewBox: string; paths: readonly string[] };
 
@@ -19,6 +20,7 @@ function Mark({
   height: number;
   label: string;
 }) {
+  const { colors } = useTheme();
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ width, height }}>
       <Svg width={width} height={height} viewBox={part.viewBox}>

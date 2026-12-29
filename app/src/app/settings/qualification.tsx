@@ -34,7 +34,8 @@ import {
   qualificationRequest,
   removeReason,
 } from '../../lib/settings/qualification.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 
 // Lead qualification (M17 S2): what MQL and SQL mean and the reasons for Not qualified, saved together.
 function Qualification({ projectId }: { projectId: string }) {
@@ -53,6 +54,7 @@ function QualificationForm({
   projectId: string;
   initial: QualificationSettings;
 }) {
+  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
@@ -199,19 +201,21 @@ export default function QualificationRoute() {
   );
 }
 
-const styles = StyleSheet.create({
-  tight: { gap: space[2] },
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
-  flex: { flex: 1 },
-  reason: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    paddingStart: space[4],
-    paddingEnd: space[1],
-    paddingVertical: space[1],
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.line },
-  addRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: space[2] },
-  field: { flexGrow: 1, flexBasis: 180 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    tight: { gap: space[2] },
+    head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
+    flex: { flex: 1 },
+    reason: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+      paddingStart: space[4],
+      paddingEnd: space[1],
+      paddingVertical: space[1],
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.line },
+    addRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: space[2] },
+    field: { flexGrow: 1, flexBasis: 180 },
+  }),
+);

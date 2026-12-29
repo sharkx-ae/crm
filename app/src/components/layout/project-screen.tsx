@@ -3,7 +3,8 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { t } from '../../lib/i18n/index.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { EmptyState } from '../states/empty-state.tsx';
 import { ErrorState } from '../states/error-state.tsx';
 import { LoadingState } from '../states/loading-state.tsx';
@@ -24,6 +25,7 @@ export function ProjectGate({
   title: string;
   children: (p: Ready) => ReactNode;
 }) {
+  const { colors } = useTheme();
   const project = useProject();
   if (project.status === 'ready' && project.project) {
     return <>{children({ projectId: project.project.id, timeZone: project.project.timezone })}</>;

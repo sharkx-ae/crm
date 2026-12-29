@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { HealthState } from '../../contracts/common.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { SourceMark } from '../leads/source-mark.tsx';
 import { Card } from '../ui/card.tsx';
 import { Icon } from '../ui/icon.tsx';
@@ -31,6 +32,7 @@ export function ConnectorCard({
   hint?: string;
   extra?: ReactNode;
 }) {
+  const { colors } = useTheme();
   const body = (
     <Card style={muted ? styles.cardMuted : styles.card}>
       <View style={styles.row}>

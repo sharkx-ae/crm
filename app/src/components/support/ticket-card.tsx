@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { TicketRow } from '../../contracts/tickets.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
 import { TicketStatusPill } from './ticket-status.tsx';
 
@@ -18,6 +19,7 @@ export const TicketCard = memo(function TicketCard({
   showProject: boolean;
   onPress: (row: TicketRow) => void;
 }) {
+  const styles = useStyles();
   const who = row.createdByName ?? t('support.formerUser');
   const when = timeAgo(row.createdAt);
   return (
@@ -49,16 +51,18 @@ export const TicketCard = memo(function TicketCard({
   );
 });
 
-const styles = StyleSheet.create({
-  card: {
-    minHeight: MIN_TARGET,
-    gap: space[2],
-    padding: space[4],
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-  },
-  pressed: { backgroundColor: colors.hover },
-  meta: { flexDirection: 'row' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      minHeight: MIN_TARGET,
+      gap: space[2],
+      padding: space[4],
+      borderRadius: radius.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.panel,
+    },
+    pressed: { backgroundColor: colors.hover },
+    meta: { flexDirection: 'row' },
+  }),
+);

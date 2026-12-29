@@ -38,11 +38,13 @@ import {
   swipeStep,
 } from '../lib/pipeline/board.ts';
 import { count } from '../lib/reports/numbers.ts';
-import { colors, space } from '../theme/theme.ts';
+import { space } from '../theme/theme.ts';
+import { useTheme } from '../theme/theme-context.tsx';
 
 // Pipeline (M14 S2, S3): one stage at a time, staff only. Chips choose the stage, a sideways swipe goes to the next one.
 // The api sends the newest 50 leads of a stage; the end of the list says how many more there are.
 function PipelineBoard({ projectId }: { projectId: string }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const { state, refresh, refreshing } = useBoard(projectId);
   const { board, stageId, notice, filters } = state;

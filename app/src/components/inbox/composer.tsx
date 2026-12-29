@@ -25,9 +25,11 @@ import { pickDocument, pickPhotoOrVideo, readFile } from '../../lib/inbox/pick.t
 import { messageRequestIds } from '../../lib/inbox/request-ids.ts';
 import { onceAtATime } from '../../lib/nav/once.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { fonts, MAX_FONT_SCALE, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { contentColumn } from '../layout/column.ts';
 import { Button } from '../ui/button.tsx';
+import { ErrorText } from '../ui/error-text.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 import { type AttachChoice, AttachMenu } from './attach-menu.tsx';
@@ -50,6 +52,8 @@ export function Composer({
   block: ComposerBlock;
   onSent: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { api } = useSession();
   const insets = useSafeAreaInsets();
   const keyboard = keyboardPadding(useKeyboardHeight(), insets.bottom);
@@ -142,11 +146,7 @@ export function Composer({
   return (
     <View style={[styles.bar, { paddingBottom: keyboard }]}>
       <View style={[styles.col, contentColumn]}>
-        {error ? (
-          <Text accessibilityLiveRegion="polite" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
+        {error ? <ErrorText text={error} /> : null}
         {file ? (
           <View style={styles.chip}>
             <Icon name="file" size={20} color={colors.inkMuted} />
@@ -190,7 +190,7 @@ export function Composer({
             placeholder={
               file ? t('inbox.attach.captionPlaceholder') : t('inbox.composer.placeholder')
             }
-            placeholderTextColor={colors.inkFaint}
+            placeholderTextColor={colors.inkMuted}
             selectionColor={colors.accent}
             accessibilityLabel={t('inbox.composer.label', { name })}
             maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -219,49 +219,50 @@ export function Composer({
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  bar: { borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.panel },
-  note: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] },
-  col: { gap: space[2], padding: space[3] },
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: space[2] },
-  input: {
-    flex: 1,
-    minHeight: MIN_TARGET,
-    maxHeight: 132,
-    paddingHorizontal: space[3],
-    paddingTop: space[3],
-    paddingBottom: space[3],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.page,
-    color: colors.ink,
-    fontFamily: fonts.text,
-    fontSize: 16,
-    lineHeight: 22,
-    textAlignVertical: 'top',
-  },
-  error: { color: colors.ink },
-  clip: {
-    width: MIN_TARGET,
-    height: MIN_TARGET,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.panel,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    padding: space[3],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.raised,
-  },
-  remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    bar: { borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.panel },
+    note: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] },
+    col: { gap: space[2], padding: space[3] },
+    row: { flexDirection: 'row', alignItems: 'flex-end', gap: space[2] },
+    input: {
+      flex: 1,
+      minHeight: MIN_TARGET,
+      maxHeight: 132,
+      paddingHorizontal: space[3],
+      paddingTop: space[3],
+      paddingBottom: space[3],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      backgroundColor: colors.field,
+      color: colors.ink,
+      fontFamily: fonts.text,
+      fontSize: 16,
+      lineHeight: 22,
+      textAlignVertical: 'top',
+    },
+    clip: {
+      width: MIN_TARGET,
+      height: MIN_TARGET,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      backgroundColor: colors.panel,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      padding: space[3],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.raised,
+    },
+    remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  }),
+);

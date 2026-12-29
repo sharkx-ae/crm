@@ -11,9 +11,10 @@ import {
 } from '../../lib/format/overview-panels.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { SourceTag, sourceName } from '../leads/source-tag.tsx';
-import { StatusLabel, statusColor } from '../leads/status-label.tsx';
+import { StatusLabel, statusColors } from '../leads/status-label.tsx';
 import { Card } from '../ui/card.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
@@ -24,6 +25,8 @@ type Recent = OverviewResponse['recent'][number];
 // own empty line, never a blank card. Counts only, no per-manager data, no funnel (PRD hide list).
 
 function Counter({ label, value, onPress }: { label: string; value: number; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -52,6 +55,7 @@ export function NeedsAttention({
   onSlowReplies: () => void;
   onOverdueTasks: () => void;
 }) {
+  const styles = useStyles();
   const a = attention(data);
   if (!a) return null;
   return (
@@ -81,6 +85,8 @@ export function StageSnapshot({
   by: OverviewResponse['byStatus'];
   onOpen: (status: LeadStatus) => void;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { total, rows } = stageRows(by);
   return (
     <Card style={styles.panel}>
@@ -101,7 +107,7 @@ export function StageSnapshot({
               .map((r) => (
                 <View
                   key={r.status}
-                  style={{ flex: r.count, backgroundColor: statusColor[r.status] }}
+                  style={{ flex: r.count, backgroundColor: statusColors(colors)[r.status] }}
                 />
               ))}
           </View>
@@ -115,6 +121,7 @@ export function StageSnapshot({
 }
 
 function StageLine({ row, onPress }: { row: StageRow; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -143,6 +150,7 @@ export function SourcesPanel({
   quality: OverviewResponse['sourceQuality'];
   onOpen: (source: string) => void;
 }) {
+  const styles = useStyles();
   const rows = foldSourceRows(sourceRows(quality));
   const max = Math.max(1, ...rows.map((r) => r.leads));
   return (
@@ -173,6 +181,7 @@ function SourceLine({
   max: number;
   onPress?: () => void;
 }) {
+  const styles = useStyles();
   const name =
     row.kind === 'other' ? t('overview.sources.other', { n: row.sources }) : sourceName(row.source);
   const label = t('overview.sources.row', {
@@ -219,6 +228,7 @@ export function RecentLeads({
   onOpen: (id: string) => void;
   onAll: () => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.panel}>
       <Text variant="section">{t('overview.recent.title')}</Text>
@@ -244,6 +254,7 @@ export function RecentLeads({
 }
 
 function RecentCard({ row, onPress }: { row: Recent; onPress: () => void }) {
+  const styles = useStyles();
   const name = row.name ?? t('leads.detail.unnamed');
   const when = timeAgo(row.createdAt);
   return (
@@ -282,55 +293,57 @@ function RecentCard({ row, onPress }: { row: Recent; onPress: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  panel: { gap: space[3] },
-  pressed: { backgroundColor: colors.hover },
-  counters: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-  counter: {
-    flexGrow: 1,
-    flexBasis: 140,
-    minHeight: MIN_TARGET,
-    gap: space[1],
-    padding: space[4],
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-  },
-  counterLabel: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  bar: {
-    flexDirection: 'row',
-    height: 12,
-    borderRadius: 6,
-    overflow: 'hidden',
-    gap: 2,
-    backgroundColor: colors.raised,
-  },
-  line: {
-    minHeight: MIN_TARGET,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-  },
-  share: { minWidth: 44, textAlign: 'end' },
-  source: { gap: space[1] },
-  sourceTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[3],
-  },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.raised, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
-  card: {
-    gap: space[2],
-    padding: space[4],
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-  },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
-  all: { minHeight: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    panel: { gap: space[3] },
+    pressed: { backgroundColor: colors.hover },
+    counters: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
+    counter: {
+      flexGrow: 1,
+      flexBasis: 140,
+      minHeight: MIN_TARGET,
+      gap: space[1],
+      padding: space[4],
+      borderRadius: radius.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.panel,
+    },
+    counterLabel: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    bar: {
+      flexDirection: 'row',
+      height: 12,
+      borderRadius: 6,
+      overflow: 'hidden',
+      gap: 2,
+      backgroundColor: colors.raised,
+    },
+    line: {
+      minHeight: MIN_TARGET,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+    },
+    share: { minWidth: 44, textAlign: 'end' },
+    source: { gap: space[1] },
+    sourceTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space[3],
+    },
+    track: { height: 8, borderRadius: 4, backgroundColor: colors.raised, overflow: 'hidden' },
+    fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+    card: {
+      gap: space[2],
+      padding: space[4],
+      borderRadius: radius.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.panel,
+    },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
+    all: { minHeight: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
+  }),
+);

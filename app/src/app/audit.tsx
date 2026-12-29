@@ -20,10 +20,12 @@ import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { colors, space } from '../theme/theme.ts';
+import { space } from '../theme/theme.ts';
+import { useTheme } from '../theme/theme-context.tsx';
 
 // The audit log (M19 S3): super admin only, read only, newest first, 50 at a time while scrolling.
 function AuditLog() {
+  const { colors } = useTheme();
   const { api } = useSession();
   const project = useProject();
   const filters = useAuditStore();

@@ -5,10 +5,12 @@ import {
   DEVICE_KEY,
   PUSH_OFF_KEY,
   type SecureStorage,
+  THEME_KEY,
 } from './token-store.ts';
 
 // Keychain (iOS) / Keystore (Android). Readable only while the phone is unlocked, never backed up or moved to
-// another device. The session token, the trusted-device token and the push-off flag are all the app writes to disk.
+// another device. The session token, the trusted-device token, the push-off flag and the theme are all the app writes
+// to disk.
 const native: SecureStorage = {
   getItemAsync: (key) => SecureStore.getItemAsync(key),
   setItemAsync: (key, value) =>
@@ -39,3 +41,4 @@ const storage = guarded(Platform.OS === 'web' ? web : native);
 export const secureTokenStore = createSecureTokenStore(storage);
 export const secureDeviceStore = createSecureTokenStore(storage, DEVICE_KEY);
 export const securePushOffStore = createSecureTokenStore(storage, PUSH_OFF_KEY);
+export const secureThemeStore = createSecureTokenStore(storage, THEME_KEY);

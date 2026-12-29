@@ -7,19 +7,21 @@ import { t } from '../lib/i18n/index.ts';
 import { dotTone, numberName, showsPhoneUnderName } from '../lib/inbox/numbers.ts';
 import { useClose } from '../lib/nav/use-close.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
-import { colors, space } from '../theme/theme.ts';
+import { type Colors, space } from '../theme/theme.ts';
+import { useTheme } from '../theme/theme-context.tsx';
 
-const TONE = {
+const tones = (colors: Colors) => ({
   blue: colors.yan.blue,
-  rose: colors.yan.rose,
+  rose: colors.accent,
   danger: colors.danger,
   faint: colors.inkFaint,
-} as const;
+});
 
 // The WhatsApp numbers of the client project (M10 S2): "All numbers" first, then each number with its phone number and
 // its connection in words (the dot never carries the meaning alone), and its unread chats at the end. Disconnected
 // numbers stay in the list: their old chats can still be read. The choice lives in memory only.
 function NumbersSheet() {
+  const { colors } = useTheme();
   const close = useClose();
   const numbers = useNumbers();
   const chosen = useChosenNumber();
@@ -51,7 +53,9 @@ function NumbersSheet() {
             }
             selected={chosen === n.id}
             onPress={() => pick(n.id)}
-            leading={<View style={[styles.dot, { backgroundColor: TONE[dotTone(n.health)] }]} />}
+            leading={
+              <View style={[styles.dot, { backgroundColor: tones(colors)[dotTone(n.health)] }]} />
+            }
           />
         );
       })}

@@ -3,7 +3,8 @@ import { AccessibilityInfo, Animated, Easing, I18nManager, StyleSheet, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { gradients, logoRules } from '../../theme/tokens.generated.ts';
 import { Text } from '../ui/text.tsx';
 import {
@@ -32,6 +33,7 @@ export function AnimatedSplash({
   onShown: () => void;
   onDone: () => void;
 }) {
+  const styles = useStyles();
   const [reduce, setReduce] = useState<boolean | null>(null); // null until the system has answered
   const [entranceDone, setEntranceDone] = useState(false);
   const [held, setHeld] = useState(false);
@@ -233,21 +235,23 @@ function Hairline({ id, width }: { id: string; width: number }) {
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.page,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  line: { position: 'absolute', width: splashMotion.lineWidth, height: splashMotion.lineHeight },
-  track: { width: splashMotion.lineWidth, height: splashMotion.lineHeight, overflow: 'hidden' },
-  sweep: {
-    position: 'absolute',
-    top: 0,
-    start: 0,
-    width: sweep.width,
-    height: splashMotion.lineHeight,
-  },
-  footer: { position: 'absolute', bottom: 0, start: 0, end: 0, alignItems: 'center' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    root: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: colors.page,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    line: { position: 'absolute', width: splashMotion.lineWidth, height: splashMotion.lineHeight },
+    track: { width: splashMotion.lineWidth, height: splashMotion.lineHeight, overflow: 'hidden' },
+    sweep: {
+      position: 'absolute',
+      top: 0,
+      start: 0,
+      width: sweep.width,
+      height: splashMotion.lineHeight,
+    },
+    footer: { position: 'absolute', bottom: 0, start: 0, end: 0, alignItems: 'center' },
+  }),
+);

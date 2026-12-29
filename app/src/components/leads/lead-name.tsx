@@ -9,7 +9,9 @@ import { nameEdit } from '../../lib/leads/name-edit.ts';
 import { onceAtATime } from '../../lib/nav/once.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, MAX_FONT_SCALE, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MAX_FONT_SCALE, MIN_TARGET, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
+import { ErrorText } from '../ui/error-text.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 import { useToast } from '../ui/toast.tsx';
@@ -30,6 +32,8 @@ export function LeadName({
   name: string | null;
   canEdit: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -129,34 +133,32 @@ export function LeadName({
           <Icon name="close" size={22} color={colors.inkMuted} />
         </Pressable>
       </View>
-      {error ? (
-        <Text accessibilityLiveRegion="polite" tone="muted">
-          {error}
-        </Text>
-      ) : null}
+      {error ? <ErrorText text={error} /> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
-  flex: { flex: 1 },
-  target: {
-    minWidth: MIN_TARGET,
-    minHeight: MIN_TARGET,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  off: { opacity: 0.4 },
-  // Same place and size as the heading, only a thin line under it and no box.
-  input: {
-    flex: 1,
-    minHeight: MIN_TARGET,
-    color: colors.ink,
-    fontSize: 22,
-    paddingVertical: space[1],
-    paddingHorizontal: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.accent,
-  },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    row: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+    flex: { flex: 1 },
+    target: {
+      minWidth: MIN_TARGET,
+      minHeight: MIN_TARGET,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    off: { opacity: 0.4 },
+    // Same place and size as the heading, only a thin line under it and no box.
+    input: {
+      flex: 1,
+      minHeight: MIN_TARGET,
+      color: colors.ink,
+      fontSize: 22,
+      paddingVertical: space[1],
+      paddingHorizontal: 0,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.accent,
+    },
+  }),
+);

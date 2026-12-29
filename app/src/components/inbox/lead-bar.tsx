@@ -9,9 +9,11 @@ import { t } from '../../lib/i18n/index.ts';
 import { onceAtATime } from '../../lib/nav/once.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { StatusLabel } from '../leads/status-label.tsx';
 import { Button } from '../ui/button.tsx';
+import { ErrorText } from '../ui/error-text.tsx';
 import { Text } from '../ui/text.tsx';
 import { useToast } from '../ui/toast.tsx';
 
@@ -28,6 +30,7 @@ export function LeadBar({
   /** The chat changed on the server: load it again so this row shows the lead. */
   onChanged: () => void;
 }) {
+  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
@@ -96,29 +99,31 @@ export function LeadBar({
           {t('leads.detail.offlineReason')}
         </Text>
       ) : null}
-      {error ? <Text tone="muted">{error}</Text> : null}
+      {error ? <ErrorText text={error} /> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    paddingHorizontal: space[4],
-    paddingVertical: space[2],
-    gap: space[1],
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
-  grow: { flexShrink: 0 },
-  status: {
-    minHeight: MIN_TARGET,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.panel,
-    paddingHorizontal: space[4],
-    justifyContent: 'center',
-  },
-  off: { opacity: 0.5 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    bar: {
+      paddingHorizontal: space[4],
+      paddingVertical: space[2],
+      gap: space[1],
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+    },
+    row: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
+    grow: { flexShrink: 0 },
+    status: {
+      minHeight: MIN_TARGET,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      backgroundColor: colors.panel,
+      paddingHorizontal: space[4],
+      justifyContent: 'center',
+    },
+    off: { opacity: 0.5 },
+  }),
+);

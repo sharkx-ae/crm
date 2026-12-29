@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
 
@@ -19,6 +20,7 @@ export function Chip({
   /** Something before the label, such as a source mark (decorative: the label carries the meaning). */
   leading?: ReactNode;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -37,18 +39,20 @@ export function Chip({
   );
 }
 
-const styles = StyleSheet.create({
-  chip: {
-    minHeight: 36,
-    maxWidth: '100%', // a long client project name ends in an ellipsis instead of leaving the screen
-    paddingHorizontal: space[3],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-  },
-  label: { flexShrink: 1 },
-  selected: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    chip: {
+      minHeight: 36,
+      maxWidth: '100%', // a long client project name ends in an ellipsis instead of leaving the screen
+      paddingHorizontal: space[3],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+    },
+    label: { flexShrink: 1 },
+    selected: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  }),
+);

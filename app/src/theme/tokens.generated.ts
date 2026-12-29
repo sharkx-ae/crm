@@ -38,7 +38,7 @@ export const gradients = {
   }
 } as const;
 
-/** Dark theme roles: the only theme in v1 (docs/specs/M1 D6). Components use these, never a hex. */
+/** The roles of the two themes (docs/specs/M24 S1). Components reach them through useTheme() or themed(), never a hex. */
 export const darkRoles = {
   "page": "#07081F",
   "panel": "#16172C",
@@ -58,6 +58,39 @@ export const darkRoles = {
   "inkFaint": "#7A7CA8",
   "scrim": "rgba(7, 8, 31, 0.64)",
   "onFill": "#07081F"
+} as const;
+
+export const lightRoles = {
+  "page": "#E6E5FF",
+  "panel": "#FFFEFF",
+  "raised": "#E6E5FF",
+  "line": "rgba(41, 43, 111, 0.14)",
+  "ink": "#292B6F",
+  "inkMuted": "#5A5B8E",
+  "link": "#292B6F",
+  "accent": "#292B6F",
+  "danger": "#E0526E",
+  "focus": "#292B6F",
+  "onAccent": "#07081F",
+  "hover": "rgba(41, 43, 111, 0.06)",
+  "lineStrong": "rgba(41, 43, 111, 0.55)",
+  "accentSoft": "#E6E5FF",
+  "accentMid": "#C9BDF7",
+  "inkFaint": "#6F70A0",
+  "scrim": "rgba(41, 43, 111, 0.45)",
+  "onFill": "#FFFEFF"
+} as const;
+
+/** The colours a chart takes per theme (chart-theme.json). */
+export const chartTheme = {
+  "axis": {
+    "dark": "#A3A5CC",
+    "light": "#5A5B8E"
+  },
+  "grid": {
+    "dark": "rgba(255, 254, 255, 0.10)",
+    "light": "rgba(41, 43, 111, 0.14)"
+  }
 } as const;
 
 export const radius = {
@@ -85,127 +118,207 @@ export const iconRules = {
   "stroke": 1.5
 } as const;
 
-/** Pairs the contrast test asserts (dark theme only). */
-export const textPairs = [
-  {
-    "theme": "dark",
-    "fg": "ink",
-    "bg": "page",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "ink",
-    "bg": "panel",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "ink",
-    "bg": "raised",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "inkMuted",
-    "bg": "page",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "inkMuted",
-    "bg": "panel",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "link",
-    "bg": "page",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "link",
-    "bg": "panel",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "accent",
-    "bg": "page",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "accent",
-    "bg": "panel",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "accent",
-    "bg": "raised",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "ink",
-    "bg": "accentSoft",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "ink",
-    "bg": "hover",
-    "min": 4.5
-  },
-  {
-    "theme": "dark",
-    "fg": "onFill",
-    "bg": "accent",
-    "min": 4.5
-  }
-] as const;
-export const focusPairs = [
-  {
-    "theme": "dark",
-    "bg": [
-      "page",
-      "panel",
-      "raised"
-    ],
-    "min": 3
-  }
-] as const;
-export const nonTextPairs = [
-  {
-    "theme": "dark",
-    "fg": "lineStrong",
-    "bg": "panel",
-    "min": 3
-  },
-  {
-    "theme": "dark",
-    "fg": "lineStrong",
-    "bg": "page",
-    "min": 3
-  },
-  {
-    "theme": "dark",
-    "fg": "inkFaint",
-    "bg": "panel",
-    "min": 3
-  },
-  {
-    "theme": "dark",
-    "fg": "inkFaint",
-    "bg": "page",
-    "min": 3
-  },
-  {
-    "theme": "dark",
-    "fg": "accent",
-    "bg": "panel",
-    "min": 3
-  }
-] as const;
+/** Pairs the contrast test asserts, for each theme. */
+export const textPairs = {
+  "dark": [
+    {
+      "theme": "dark",
+      "fg": "ink",
+      "bg": "page",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "ink",
+      "bg": "panel",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "ink",
+      "bg": "raised",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "inkMuted",
+      "bg": "page",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "inkMuted",
+      "bg": "panel",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "link",
+      "bg": "page",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "link",
+      "bg": "panel",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "accent",
+      "bg": "page",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "accent",
+      "bg": "panel",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "accent",
+      "bg": "raised",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "ink",
+      "bg": "accentSoft",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "ink",
+      "bg": "hover",
+      "min": 4.5
+    },
+    {
+      "theme": "dark",
+      "fg": "onFill",
+      "bg": "accent",
+      "min": 4.5
+    }
+  ],
+  "light": [
+    {
+      "theme": "light",
+      "fg": "ink",
+      "bg": "page",
+      "min": 4.5
+    },
+    {
+      "theme": "light",
+      "fg": "ink",
+      "bg": "panel",
+      "min": 4.5
+    },
+    {
+      "theme": "light",
+      "fg": "inkMuted",
+      "bg": "panel",
+      "min": 4.5
+    },
+    {
+      "theme": "light",
+      "fg": "inkMuted",
+      "bg": "page",
+      "min": 4.5
+    },
+    {
+      "theme": "light",
+      "fg": "link",
+      "bg": "panel",
+      "min": 4.5
+    },
+    {
+      "theme": "light",
+      "fg": "link",
+      "bg": "page",
+      "min": 4.5
+    },
+    {
+      "theme": "light",
+      "fg": "ink",
+      "bg": "accentSoft",
+      "min": 4.5
+    },
+    {
+      "theme": "light",
+      "fg": "onFill",
+      "bg": "accent",
+      "min": 4.5
+    }
+  ]
+} as const;
+export const focusPairs = {
+  "dark": [
+    {
+      "theme": "dark",
+      "bg": [
+        "page",
+        "panel",
+        "raised"
+      ],
+      "min": 3
+    }
+  ],
+  "light": [
+    {
+      "theme": "light",
+      "bg": [
+        "page",
+        "panel"
+      ],
+      "min": 3
+    }
+  ]
+} as const;
+export const nonTextPairs = {
+  "dark": [
+    {
+      "theme": "dark",
+      "fg": "lineStrong",
+      "bg": "panel",
+      "min": 3
+    },
+    {
+      "theme": "dark",
+      "fg": "lineStrong",
+      "bg": "page",
+      "min": 3
+    },
+    {
+      "theme": "dark",
+      "fg": "inkFaint",
+      "bg": "panel",
+      "min": 3
+    },
+    {
+      "theme": "dark",
+      "fg": "inkFaint",
+      "bg": "page",
+      "min": 3
+    },
+    {
+      "theme": "dark",
+      "fg": "accent",
+      "bg": "panel",
+      "min": 3
+    }
+  ],
+  "light": [
+    {
+      "theme": "light",
+      "fg": "lineStrong",
+      "bg": "panel",
+      "min": 3
+    },
+    {
+      "theme": "light",
+      "fg": "inkFaint",
+      "bg": "panel",
+      "min": 3
+    }
+  ]
+} as const;

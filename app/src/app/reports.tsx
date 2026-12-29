@@ -7,7 +7,7 @@ import { ProjectTitle } from '../components/layout/project-title.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { SourceMark } from '../components/leads/source-mark.tsx';
 import { sourceName } from '../components/leads/source-tag.tsx';
-import { BarRows, QUIET_BAR } from '../components/reports/bar-rows.tsx';
+import { BarRows } from '../components/reports/bar-rows.tsx';
 import { ChartCard } from '../components/reports/chart-card.tsx';
 import { ColumnChart } from '../components/reports/column-chart.tsx';
 import { DimensionCard } from '../components/reports/dimension-card.tsx';
@@ -57,7 +57,8 @@ import { filterCount, RANGE_PRESETS, toApiQuery } from '../lib/reports/query.ts'
 import { reportTiles } from '../lib/reports/tiles.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { colors, MIN_TARGET, space } from '../theme/theme.ts';
+import { MIN_TARGET, space } from '../theme/theme.ts';
+import { themed, useTheme } from '../theme/theme-context.tsx';
 
 // Reports (M18 S1): the same report as the web's Reports page, as one scrolling screen: range, filters, six totals,
 // leads per day, status funnel, response time, leads by platform, when leads arrive, then the breakdown as cards. The
@@ -109,6 +110,7 @@ function ReportsGate() {
 }
 
 function ReportsBody({ projectId, timeZone }: { projectId: string; timeZone: string }) {
+  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const offline = useOffline();
@@ -263,6 +265,7 @@ function FilterButton({
   onPress: () => void;
   disabled: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -298,6 +301,8 @@ function Report({
   columns: { tiles: 2 | 3; cards: 1 | 2 };
   onOpen: (open: DimOpen) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [showAll, setShowAll] = useState(false);
   const { dim, sort } = useReportsStore();
   const zone = timeZone;
@@ -323,7 +328,7 @@ function Report({
 
   const funnel = funnelParts(data.totals);
   const funnelFill = {
-    new: colors.yan.mist,
+    new: colors.neutral,
     mql: colors.yan.blue,
     sql: colors.yan.violet,
     not_qualified: colors.danger,
@@ -419,7 +424,7 @@ function Report({
             label: t(`reports.response.bucket.${k}`),
             value: data.response.buckets[k],
             valueText: count(data.response.buckets[k]),
-            fill: i === 0 ? colors.accent : QUIET_BAR,
+            fill: i === 0 ? colors.accent : colors.quiet,
           }))}
         />
       </ChartCard>
@@ -446,7 +451,7 @@ function Report({
                 : t('reports.platform.other', { n: r.sources }),
             value: r.count,
             valueText: count(r.count),
-            fill: r === peakSource ? colors.accent : QUIET_BAR,
+            fill: r === peakSource ? colors.accent : colors.quiet,
             leading: r.kind === 'source' ? <SourceMark source={r.source} size={20} /> : undefined,
             onPress:
               r.kind === 'source' ? () => onOpen({ kind: 'source', value: r.source }) : undefined,
@@ -549,6 +554,7 @@ const previousLegend = (days: number) =>
   days === 1 ? t('reports.perDay.previousOne') : t('reports.perDay.previous', { days });
 
 function Figure({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
   return (
     <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.figure}>
       <Text variant="numeral" numberOfLines={1} adjustsFontSizeToFit>
@@ -562,6 +568,8 @@ function Figure({ label, value }: { label: string; value: string }) {
 }
 
 function SortButton({ column }: { column: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   return (
     <Pressable
@@ -578,47 +586,49 @@ function SortButton({ column }: { column: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  headerButtons: { flexDirection: 'row', alignItems: 'center' },
-  chips: { flexDirection: 'row', gap: space[2], paddingVertical: space[1] },
-  sentence: { textTransform: 'none', letterSpacing: 0 },
-  body: { gap: space[4] },
-  dim: { opacity: 0.5 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-  figures: { flexDirection: 'row', gap: space[6] },
-  figure: { flexShrink: 1, gap: space[1] },
-  dimHead: { gap: space[3] },
-  sortRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[3],
-  },
-  sort: {
-    minHeight: MIN_TARGET,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[1],
-    flexShrink: 1,
-  },
-  sortText: { flexShrink: 1 },
-  filterButton: {
-    width: MIN_TARGET,
-    height: MIN_TARGET,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badge: {
-    position: 'absolute',
-    top: 4,
-    end: 2,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 4,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { fontSize: 11, lineHeight: 14, letterSpacing: 0 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    headerButtons: { flexDirection: 'row', alignItems: 'center' },
+    chips: { flexDirection: 'row', gap: space[2], paddingVertical: space[1] },
+    sentence: { textTransform: 'none', letterSpacing: 0 },
+    body: { gap: space[4] },
+    dim: { opacity: 0.5 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
+    figures: { flexDirection: 'row', gap: space[6] },
+    figure: { flexShrink: 1, gap: space[1] },
+    dimHead: { gap: space[3] },
+    sortRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space[3],
+    },
+    sort: {
+      minHeight: MIN_TARGET,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[1],
+      flexShrink: 1,
+    },
+    sortText: { flexShrink: 1 },
+    filterButton: {
+      width: MIN_TARGET,
+      height: MIN_TARGET,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badge: {
+      position: 'absolute',
+      top: 4,
+      end: 2,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      paddingHorizontal: 4,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeText: { fontSize: 11, lineHeight: 14, letterSpacing: 0 },
+  }),
+);

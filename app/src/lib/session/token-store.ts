@@ -1,6 +1,6 @@
 // Where the session token lives. The only things the app keeps on the device (M0 decision 5): in Keychain /
-// Keystore through expo-secure-store (secure-token-store.ts), the session token, the trusted-device token and the
-// "notifications off" flag. Everything else stays in memory.
+// Keystore through expo-secure-store (secure-token-store.ts), the session token, the trusted-device token, the
+// "notifications off" flag and the chosen theme. Everything else stays in memory.
 export type TokenStore = {
   get(): Promise<string | null>;
   set(token: string): Promise<void>;
@@ -32,6 +32,8 @@ export const TOKEN_KEY = 'yan.session';
 export const DEVICE_KEY = 'yan.device';
 /** "Notifications off on this phone" (M4.4): a flag, never the token or anything about a message. Without it the next launch would register the phone again. */
 export const PUSH_OFF_KEY = 'yan.push.off';
+/** Light or Dark (M24 S1): the phone's choice, kept through sign-out. Not a secret. */
+export const THEME_KEY = 'yan.theme';
 
 export function createSecureTokenStore(
   storage: SecureStorage,

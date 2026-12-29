@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Task } from '../../contracts/tasks.ts';
 import { dueLabel } from '../../lib/format/due.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -22,6 +23,8 @@ export const TaskRow = memo(function TaskRow({
   onOpen: (task: Task) => void;
   onDone: (task: Task) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const done = task.doneAt !== null;
   return (
     <View style={styles.row}>
@@ -70,40 +73,42 @@ export const TaskRow = memo(function TaskRow({
   );
 });
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[1],
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-    minHeight: 72,
-  },
-  control: {
-    width: MIN_TARGET,
-    height: MIN_TARGET,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  circle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.lineStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  circleDone: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  main: {
-    flex: 1,
-    minHeight: MIN_TARGET,
-    justifyContent: 'center',
-    gap: 2,
-    paddingVertical: space[2],
-  },
-  pressed: { backgroundColor: colors.hover },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  metaText: { flexShrink: 1 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[1],
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+      minHeight: 72,
+    },
+    control: {
+      width: MIN_TARGET,
+      height: MIN_TARGET,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    circle: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 1.5,
+      borderColor: colors.lineStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    circleDone: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    main: {
+      flex: 1,
+      minHeight: MIN_TARGET,
+      justifyContent: 'center',
+      gap: 2,
+      paddingVertical: space[2],
+    },
+    pressed: { backgroundColor: colors.hover },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    metaText: { flexShrink: 1 },
+    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
+  }),
+);

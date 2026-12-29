@@ -6,11 +6,13 @@ import {
   stepNumber,
   stepsOf,
 } from '../../lib/integrations/setup.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Text } from '../ui/text.tsx';
 
 /** The mockup's head of a setup step: one bar per step, filled up to this one, and "Step {n} of {total}". */
 export function StepHead({ platform, step }: { platform: SetupPlatform; step: SetupStep }) {
+  const styles = useStyles();
   const n = stepNumber(platform, step);
   const steps = stepsOf(platform);
   return (
@@ -25,9 +27,11 @@ export function StepHead({ platform, step }: { platform: SetupPlatform; step: Se
   );
 }
 
-const styles = StyleSheet.create({
-  box: { gap: space[2] },
-  bars: { flexDirection: 'row', gap: 6 },
-  bar: { flex: 1, height: 4, borderRadius: 4, backgroundColor: colors.lineStrong },
-  on: { backgroundColor: colors.accent },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    box: { gap: space[2] },
+    bars: { flexDirection: 'row', gap: 6 },
+    bar: { flex: 1, height: 4, borderRadius: 4, backgroundColor: colors.lineStrong },
+    on: { backgroundColor: colors.accent },
+  }),
+);

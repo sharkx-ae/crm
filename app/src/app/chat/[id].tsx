@@ -32,13 +32,16 @@ import { usePoll } from '../../lib/net/use-poll.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 
 type Row = WaChatMessage & { id: string };
 
 // A chat: read, star, and reply with text (R8, decision 7b). Newest at the bottom: the list is inverted, so older messages
 // load when the person scrolls up. Opening it stores the per-user "read up to" marker, as the web does.
 function ChatScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const { api } = useSession();
   // Times and days follow the client project's zone, as the web does, not the phone's (M10 S3).
@@ -290,11 +293,13 @@ export default function Chat() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.page },
-  pad: { padding: space[4] },
-  star: { width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: space[4] },
-  flip: { transform: [{ scaleY: -1 }] },
-  earlier: { paddingVertical: space[4] },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    page: { flex: 1, backgroundColor: colors.page },
+    pad: { padding: space[4] },
+    star: { width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
+    content: { padding: space[4] },
+    flip: { transform: [{ scaleY: -1 }] },
+    earlier: { paddingVertical: space[4] },
+  }),
+);

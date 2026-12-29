@@ -5,7 +5,8 @@ import { initials, personColor } from '../../lib/design/avatar.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { previewText } from '../../lib/inbox/preview.ts';
-import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -29,6 +30,8 @@ export const ChatRow = memo(function ChatRow({
   /** The WhatsApp number this chat is on, shown as a third line while "All numbers" is chosen (M10 S2). */
   numberName?: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const unread = chat.unreadCount > 0;
   const when = chat.lastMessageAt ? timeAgo(chat.lastMessageAt) : '';
   return (
@@ -48,10 +51,10 @@ export const ChatRow = memo(function ChatRow({
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View
-        style={[styles.avatar, { backgroundColor: personColor(chat.contactId) }]}
+        style={[styles.avatar, { backgroundColor: personColor(chat.contactId, colors).fill }]}
         importantForAccessibility="no-hide-descendants"
       >
-        <Text variant="bodyStrong" tone="onAccent">
+        <Text variant="bodyStrong" style={{ color: personColor(chat.contactId, colors).ink }}>
           {initials(chatName(chat))}
         </Text>
       </View>
@@ -94,41 +97,43 @@ export const ChatRow = memo(function ChatRow({
   );
 });
 
-const styles = StyleSheet.create({
-  row: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    paddingVertical: space[3],
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
-  pressed: { backgroundColor: colors.hover },
-  avatar: {
-    width: MIN_TARGET,
-    height: MIN_TARGET,
-    borderRadius: MIN_TARGET / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  main: { flex: 1, gap: 2 },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[3],
-  },
-  name: { flex: 1 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
-  badge: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    paddingHorizontal: space[1],
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { color: colors.onFill, lineHeight: 16, letterSpacing: 0 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      minHeight: 72,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      paddingVertical: space[3],
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+    },
+    pressed: { backgroundColor: colors.hover },
+    avatar: {
+      width: MIN_TARGET,
+      height: MIN_TARGET,
+      borderRadius: MIN_TARGET / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    main: { flex: 1, gap: 2 },
+    top: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space[3],
+    },
+    name: { flex: 1 },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+    badge: {
+      minWidth: 22,
+      height: 22,
+      borderRadius: 11,
+      paddingHorizontal: space[1],
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeText: { color: colors.onFill, lineHeight: 16, letterSpacing: 0 },
+  }),
+);

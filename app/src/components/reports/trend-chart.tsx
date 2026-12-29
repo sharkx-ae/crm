@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg, { Defs, Line, LinearGradient, Polyline, Stop } from 'react-native-svg';
 import type { DayPoint } from '../../lib/reports/charts.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 import { gradients } from '../../theme/tokens.generated.ts';
 import { Text } from '../ui/text.tsx';
 
@@ -27,6 +28,7 @@ export function TrendChart({
   /** Absent when the period before had no leads: then no dashed line is drawn. */
   previousLegend: string | null;
 }) {
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
 
@@ -78,7 +80,7 @@ export function TrendChart({
                 x2={width}
                 y1={yy}
                 y2={yy}
-                stroke={colors.line}
+                stroke={colors.chartGrid}
                 strokeWidth={1}
               />
             ))}
@@ -86,7 +88,7 @@ export function TrendChart({
               <Polyline
                 points={lines.previous}
                 fill="none"
-                stroke={colors.inkMuted}
+                stroke={colors.chartAxis}
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
                 strokeLinejoin="round"
@@ -126,7 +128,7 @@ export function TrendChart({
                 x2={28}
                 y1={4}
                 y2={4}
-                stroke={colors.inkMuted}
+                stroke={colors.chartAxis}
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
               />

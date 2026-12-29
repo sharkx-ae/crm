@@ -21,7 +21,8 @@ import { useLeaveGuard } from '../../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 
 // Client type (M17 S4, R16): B2B or B2C. It only changes how Contacts groups people.
 function ClientType({ projectId }: { projectId: string }) {
@@ -34,6 +35,8 @@ function ClientType({ projectId }: { projectId: string }) {
 }
 
 function ClientTypeForm({ projectId, initial }: { projectId: string; initial: BusinessType }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
@@ -121,18 +124,20 @@ export default function ClientTypeRoute() {
   );
 }
 
-const styles = StyleSheet.create({
-  option: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-  },
-  on: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  flex: { flex: 1 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    option: {
+      minHeight: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      paddingHorizontal: space[4],
+      paddingVertical: space[3],
+    },
+    on: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+    flex: { flex: 1 },
+  }),
+);

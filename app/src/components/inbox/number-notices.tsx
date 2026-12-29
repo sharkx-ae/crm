@@ -2,7 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import type { InboxNumber } from '../../contracts/inbox.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { attentionLines, importing } from '../../lib/inbox/notices.ts';
-import { colors, radius, space } from '../../theme/theme.ts';
+import { radius, space } from '../../theme/theme.ts';
+import { themed } from '../../theme/theme-context.tsx';
 import { Notice } from '../states/notice.tsx';
 import { Text } from '../ui/text.tsx';
 
@@ -11,6 +12,7 @@ const MAX_IMPORTING = 2;
 // Under the tabs while a number imports its history (M10 S3): "Importing chats from {number}", the percentage and a thin
 // bar. Hidden at 100%. Follows web/src/components/inbox/sync-bar.tsx.
 export function ImportStrip({ numbers }: { numbers: readonly InboxNumber[] }) {
+  const styles = useStyles();
   const list = importing(numbers);
   if (list.length === 0) return null;
   return (
@@ -74,21 +76,25 @@ export function AttentionNotice({ numbers }: { numbers: readonly InboxNumber[] }
   return <Notice icon="alert" text={text} />;
 }
 
-const styles = StyleSheet.create({
-  strip: {
-    gap: space[2],
-    padding: space[3],
-    borderRadius: radius.control,
-    backgroundColor: colors.accentSoft,
-  },
-  item: { gap: space[1] },
-  line: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[3],
-  },
-  grow: { flex: 1 },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    strip: {
+      gap: space[2],
+      padding: space[3],
+      borderRadius: radius.control,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.pillEdge,
+    },
+    item: { gap: space[1] },
+    line: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space[3],
+    },
+    grow: { flex: 1 },
+    track: { height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' },
+    fill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
+  }),
+);

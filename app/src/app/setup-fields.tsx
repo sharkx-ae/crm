@@ -38,7 +38,8 @@ import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
-import { colors, MIN_TARGET, space } from '../theme/theme.ts';
+import { MIN_TARGET, space } from '../theme/theme.ts';
+import { themed, useTheme } from '../theme/theme-context.tsx';
 
 // The last step of setting up a connection (M16 S3): one card per form, each question a row that opens a sheet of targets.
 // "Skip for now" is allowed. Everything is saved with one press, one form after another; each form that could not be saved
@@ -78,6 +79,8 @@ function Fields({
   platform: SetupPlatform;
   first: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
   const toast = useToast();
@@ -312,16 +315,18 @@ function Fields({
   );
 }
 
-const styles = StyleSheet.create({
-  card: { gap: space[2] },
-  row: {
-    minHeight: MIN_TARGET,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    paddingVertical: space[2],
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-  },
-  rowText: { flex: 1, gap: 2 },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: { gap: space[2] },
+    row: {
+      minHeight: MIN_TARGET,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      paddingVertical: space[2],
+      borderTopWidth: 1,
+      borderTopColor: colors.line,
+    },
+    rowText: { flex: 1, gap: 2 },
+  }),
+);

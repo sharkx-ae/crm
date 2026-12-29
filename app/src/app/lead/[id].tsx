@@ -28,7 +28,8 @@ import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
-import { colors, MIN_TARGET, space } from '../../theme/theme.ts';
+import { MIN_TARGET, space } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
 
 // The lead as a pushed screen (swipe back on iOS, system Back on Android). A client user gets the client allowlist
 // (the api decides, not this screen); both see the owner and can change it (R16); staff also get notes and activity.
@@ -275,6 +276,7 @@ function OwnerCard({
   id: string;
   projectId: string;
 }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const owner = ownerName ?? t('leads.unassigned');
   return (

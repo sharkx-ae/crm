@@ -31,11 +31,13 @@ import { useSizeClass } from '../lib/layout/use-size-class.ts';
 import { boxAfterQuery } from '../lib/leads/search-box.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
-import { colors, space } from '../theme/theme.ts';
+import { space } from '../theme/theme.ts';
+import { useTheme } from '../theme/theme-context.tsx';
 
 // Contacts (M15 S2): the people and companies of the chosen client project, staff only. Search, a filter and sort sheet,
 // 20 at a time as the person scrolls; the paged list drops a contact that is already shown and an answer that is late.
 function ContactsList({ projectId }: { projectId: string }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const { api } = useSession();
   const filters = useContactFilters();

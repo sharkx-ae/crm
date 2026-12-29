@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
-import { statusColor } from '../components/leads/status-label.tsx';
+import { statusColors } from '../components/leads/status-label.tsx';
 import { ErrorState } from '../components/states/error-state.tsx';
 import { LoadingState } from '../components/states/loading-state.tsx';
 import { Notice } from '../components/states/notice.tsx';
@@ -21,6 +21,7 @@ import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { space } from '../theme/theme.ts';
+import { useTheme } from '../theme/theme-context.tsx';
 
 type Choice = 'mql' | 'sql' | 'not_qualified';
 const DOT = { width: 12, height: 12, borderRadius: 6 } as const;
@@ -28,6 +29,7 @@ const DOT = { width: 12, height: 12, borderRadius: 6 } as const;
 // Marking is a bottom sheet with three large choices (M0d). "Not qualified" asks for the reason in the same sheet,
 // from the client project's own list. The api checks it again; the phone only makes it hard to get wrong.
 function MarkSheet() {
+  const dot = statusColors(useTheme().colors);
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();
   const stillOpen = useStillOpen();
@@ -103,21 +105,21 @@ function MarkSheet() {
         hint={t('leads.mark.mqlHint')}
         selected={choice === 'mql'}
         onPress={() => pick('mql')}
-        leading={<View style={[DOT, { backgroundColor: statusColor.mql }]} />}
+        leading={<View style={[DOT, { backgroundColor: dot.mql }]} />}
       />
       <OptionRow
         title={t('leads.mark.sql')}
         hint={t('leads.mark.sqlHint')}
         selected={choice === 'sql'}
         onPress={() => pick('sql')}
-        leading={<View style={[DOT, { backgroundColor: statusColor.sql }]} />}
+        leading={<View style={[DOT, { backgroundColor: dot.sql }]} />}
       />
       <OptionRow
         title={t('leads.mark.notQualified')}
         hint={choice === 'not_qualified' ? undefined : t('leads.mark.notQualifiedHint')}
         selected={choice === 'not_qualified'}
         onPress={() => pick('not_qualified')}
-        leading={<View style={[DOT, { backgroundColor: statusColor.not_qualified }]} />}
+        leading={<View style={[DOT, { backgroundColor: dot.not_qualified }]} />}
       />
       {choice === 'not_qualified' ? (
         <View style={styles.reasons}>

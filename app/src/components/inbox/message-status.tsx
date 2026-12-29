@@ -1,6 +1,7 @@
 import Svg, { Path } from 'react-native-svg';
 import type { WaMessageStatus } from '../../contracts/whatsapp.ts';
-import { colors } from '../../theme/theme.ts';
+import { useTheme } from '../../theme/theme-context.tsx';
+
 import { iconRules } from '../../theme/tokens.generated.ts';
 import { Icon } from '../ui/icon.tsx';
 
@@ -32,6 +33,7 @@ function Ticks({ double, color }: { double: boolean; color: string }) {
 }
 
 export function MessageStatus({ status }: { status: WaMessageStatus }) {
+  const { colors } = useTheme();
   if (status === 'pending') return <Icon name="clock" size={16} color={colors.inkMuted} />;
   if (status === 'failed') return <Icon name="alert" size={16} color={colors.danger} />;
   if (status === 'read') return <Ticks double color={colors.accent} />;

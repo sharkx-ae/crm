@@ -7,7 +7,6 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (s: unknown) => s },
   View: 'View',
 }));
-vi.mock('../../theme/theme.ts', () => ({ colors: {}, radius: {}, space: [], MIN_TARGET: 48 }));
 vi.mock('../ui/text.tsx', () => ({ Text: 'Text' }));
 
 it('R-P9: a large number is written as on the web', () => {

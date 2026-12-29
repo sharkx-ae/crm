@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { gradients } from '../../theme/tokens.generated.ts';
 import { Icon, type IconName } from './icon.tsx';
 import { Text } from './text.tsx';
@@ -33,10 +34,17 @@ export function Button({
   /** A 1.5 stroke icon before the label; the label still carries the meaning. */
   icon?: IconName;
 }) {
+  const { name, colors } = useTheme();
+  const styles = useStyles();
   const [pressed, setPressed] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const inactive = disabled || loading;
   const primary = variant === 'primary';
+  const danger = variant === 'danger';
+  // In Light, Ember is too weak as text on White: a dangerous button has an Ember border and icon, and an Indigo label
+  // (M24 S1). So it always has an icon there.
+  const shownIcon = icon ?? (danger && name === 'light' ? 'alert' : undefined);
+  const iconColor = primary ? colors.onAccent : danger ? colors.dangerIcon : colors.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -65,9 +73,7 @@ export function Button({
       {primary && size ? <SpectrumFill width={size.width} height={size.height} /> : null}
       <View style={styles.row}>
         {loading ? <ActivityIndicator color={primary ? colors.onAccent : colors.ink} /> : null}
-        {icon && !loading ? (
-          <Icon name={icon} size={20} color={primary ? colors.onAccent : colors.ink} />
-        ) : null}
+        {shownIcon && !loading ? <Icon name={shownIcon} size={20} color={iconColor} /> : null}
         <Text variant="bodyStrong" tone={primary ? 'onAccent' : 'ink'} numberOfLines={1}>
           {label}
         </Text>
@@ -80,6 +86,7 @@ export function Button({
 // on a solid first-stop Blue, so if the drawing ever fails the button is still a button with a Deep Void label.
 // (The first phone test showed an absolute-fill SVG inside a clipping container cut the label in half on Android.)
 function SpectrumFill({ width, height }: { width: number; height: number }) {
+  const styles = useStyles();
   const [from, via, to] = gradients.spectrum.stops;
   return (
     <Svg width={width} height={height} style={styles.fill} pointerEvents="none">
@@ -102,20 +109,22 @@ function SpectrumFill({ width, height }: { width: number; height: number }) {
   );
 }
 
-const styles = StyleSheet.create({
-  base: {
-    minHeight: MIN_TARGET,
-    borderRadius: radius.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space[5],
-    paddingVertical: space[3],
-  },
-  primary: { backgroundColor: gradients.spectrum.stops[0] },
-  fill: { position: 'absolute', top: 0, start: 0 },
-  full: { alignSelf: 'stretch' },
-  auto: { alignSelf: 'flex-start' },
-  secondary: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.panel },
-  danger: { borderWidth: 1.5, borderColor: colors.danger, backgroundColor: colors.panel },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    base: {
+      minHeight: MIN_TARGET,
+      borderRadius: radius.control,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: space[5],
+      paddingVertical: space[3],
+    },
+    primary: { backgroundColor: gradients.spectrum.stops[0] },
+    fill: { position: 'absolute', top: 0, start: 0 },
+    full: { alignSelf: 'stretch' },
+    auto: { alignSelf: 'flex-start' },
+    secondary: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.panel },
+    danger: { borderWidth: 1.5, borderColor: colors.danger, backgroundColor: colors.panel },
+    row: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  }),
+);

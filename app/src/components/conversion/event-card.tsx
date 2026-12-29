@@ -4,7 +4,8 @@ import type { ConversionEventRow } from '../../contracts/conversion.ts';
 import { leadTitle, reasonText, stateIcon } from '../../lib/conversion/log.ts';
 import { dueLabel } from '../../lib/format/due.ts';
 import { t } from '../../lib/i18n/index.ts';
-import { colors, MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { MIN_TARGET, radius, space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { SourceMark } from '../leads/source-mark.tsx';
 import { StatusLabel } from '../leads/status-label.tsx';
 import { Icon } from '../ui/icon.tsx';
@@ -14,6 +15,8 @@ const MARK = { meta: 'meta', google: 'googleAds' } as const;
 
 // A mark AND the word, never colour alone (brand).
 function StatePill({ state }: { state: ConversionEventRow['state'] }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const icon = stateIcon(state);
   return (
     <View style={styles.pill}>
@@ -37,6 +40,7 @@ export const EventCard = memo(function EventCard({
   timeZone: string;
   onOpen: (leadId: string) => void;
 }) {
+  const styles = useStyles();
   const name = leadTitle(row);
   const reason = reasonText(row.error);
   const attempts = t('conversion.attempts', { count: row.attempts });
@@ -76,31 +80,38 @@ export const EventCard = memo(function EventCard({
   );
 });
 
-const styles = StyleSheet.create({
-  card: {
-    minHeight: MIN_TARGET,
-    gap: space[2],
-    padding: space[4],
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-  },
-  pressed: { backgroundColor: colors.hover },
-  head: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space[2] },
-  name: { flexShrink: 1 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
-  pill: {
-    minHeight: 26,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    paddingHorizontal: space[3],
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: colors.raised,
-  },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  waiting: { backgroundColor: colors.yan.blue },
-  off: { borderWidth: 1.5, borderColor: colors.yan.mist },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      minHeight: MIN_TARGET,
+      gap: space[2],
+      padding: space[4],
+      borderRadius: radius.panel,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.panel,
+    },
+    pressed: { backgroundColor: colors.hover },
+    head: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      gap: space[2],
+    },
+    name: { flexShrink: 1 },
+    line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
+    pill: {
+      minHeight: 26,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+      paddingHorizontal: space[3],
+      paddingVertical: 2,
+      borderRadius: radius.pill,
+      backgroundColor: colors.raised,
+    },
+    dot: { width: 10, height: 10, borderRadius: 5 },
+    waiting: { backgroundColor: colors.yan.blue },
+    off: { borderWidth: 1.5, borderColor: colors.neutral },
+  }),
+);

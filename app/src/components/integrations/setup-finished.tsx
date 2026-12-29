@@ -1,13 +1,16 @@
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../lib/i18n/index.ts';
 import type { SetupPlatform } from '../../lib/integrations/setup.ts';
-import { colors, space } from '../../theme/theme.ts';
+import { space } from '../../theme/theme.ts';
+import { themed, useTheme } from '../../theme/theme-context.tsx';
 import { SourceMark } from '../leads/source-mark.tsx';
 import { Icon } from '../ui/icon.tsx';
 import { Text } from '../ui/text.tsx';
 
 /** The end of a first setup (the mockup's "done", the web's `wizard.done`). */
 export function SetupFinished({ platform }: { platform: SetupPlatform }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.box}>
       <View>
@@ -28,18 +31,20 @@ export function SetupFinished({ platform }: { platform: SetupPlatform }) {
   );
 }
 
-const styles = StyleSheet.create({
-  box: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[4] },
-  badge: {
-    position: 'absolute',
-    end: -10,
-    bottom: -10,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accent,
-  },
-  centre: { textAlign: 'center' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    box: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[4] },
+    badge: {
+      position: 'absolute',
+      end: -10,
+      bottom: -10,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.accent,
+    },
+    centre: { textAlign: 'center' },
+  }),
+);

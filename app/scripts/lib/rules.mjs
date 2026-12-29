@@ -136,3 +136,44 @@ export function findUseMeOutsideGuard(source) {
   visit(sf);
   return hits;
 }
+
+// What holds the colours of one theme, or of none: a component takes them from useTheme() or themed() (M24 S1).
+const FIXED_COLORS = new Set([
+  'colors',
+  'themes',
+  'darkRoles',
+  'lightRoles',
+  'palette',
+  'chartTheme',
+]);
+const THEME_MODULE = /(^|\/)theme\/(theme|tokens\.generated)(\.ts)?$/;
+
+/** Fixed colour imports in one source, `[{ line, name }]`: named, `* as`, or passed on with `export … from`. */
+export function findFixedColors(source, fileName = 'file.tsx') {
+  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const hits = [];
+  const report = (node, name) =>
+    hits.push({ line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1, name });
+  const from = (node) =>
+    node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)
+      ? node.moduleSpecifier.text
+      : '';
+  for (const node of sf.statements) {
+    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
+    if (!THEME_MODULE.test(from(node))) continue;
+    const bound = ts.isImportDeclaration(node)
+      ? node.importClause?.namedBindings
+      : node.exportClause;
+    if (ts.isExportDeclaration(node) && !bound) {
+      report(node, '*');
+    } else if (bound && (ts.isNamedImports(bound) || ts.isNamedExports(bound))) {
+      for (const el of bound.elements) {
+        const name = (el.propertyName ?? el.name).text;
+        if (FIXED_COLORS.has(name)) report(el, name);
+      }
+    } else if (bound) {
+      report(node, '*');
+    }
+  }
+  return hits;
+}
