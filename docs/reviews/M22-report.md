@@ -6,7 +6,7 @@
 |---|---|---|
 | S1 The guard | Dev A (Claude Code) | Read, findings below. **Alex still has to read it** |
 | S2 Phone routes, files of Dev B | Dev A (Claude Code) | Done, findings below |
-| S2 Phone routes, files of Dev A (`contacts-routes`, `pipeline-routes`, `admin-routes`) | Dev B | Not started |
+| S2 Phone routes, files of Dev A (`contacts-routes`, `pipeline-routes`, `admin-routes`) | Claude Code agents that did not build them | Done on 2026-12-29: [report](M13-M15-M19-report.md) |
 | S3 Push | Dev A (Claude Code) | Done, findings below |
 | S4 The live web | Dev A (Claude Code) | Read, findings below. Dev B reads Dev A's lines, then Alex and John. **The full gate and the web tests are still to run** |
 

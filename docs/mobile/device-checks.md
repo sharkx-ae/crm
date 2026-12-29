@@ -19,6 +19,12 @@ Use a test client project, never a real client's data.
 
 - [ ] A client user, a manager and the super admin each see exactly their rows.
 - [ ] Changing the client project in the Menu changes it on every tab and screen. (Seen in a browser build.)
+- [ ] Type in Invite a client user, or in any form, while the connection is slow: the text stays when the project list is read again.
+- [ ] Take the last client project away from a client user with the app open: every tab says there is none, and nothing old is left.
+- [ ] Two fast taps on Save, New key, Disconnect, Cancel, and on a project in the picker: one result, one screen closed.
+- [ ] The setup steps, Website form and Import show the client project under the title, also at the largest text.
+- [ ] On a tablet: type a note, tap outside the dialog, choose Stay, tap outside again: it asks again.
+- [ ] Add a note to a lead: type, then swipe down or press Android Back: it asks first, and Stay keeps the text.
 
 ## M14 · Pipeline
 
@@ -30,6 +36,10 @@ Use a test client project, never a real client's data.
 - [ ] A move with the network switched off puts the card and both totals back. (Seen in a browser build with invented data.)
 - [ ] With a screen reader, a lead can be moved and the result is heard.
 - [ ] A pipeline with 20 stages, and one with a single stage.
+- [ ] Move one lead twice within a second on a slow connection: after a refresh it is in the second stage, on the web too.
+- [ ] Flight mode just after tapping a stage: it says the lead may have been moved; online again, the stage is right after a refresh.
+- [ ] A stage with more than 50 leads: move three out; new cards fill the list and the total stays right.
+- [ ] VoiceOver and TalkBack: the result of a move is read aloud, and the chips say the stage and its total.
 
 ## M15 · Contacts
 
@@ -40,6 +50,10 @@ Use a test client project, never a real client's data.
 - [ ] Call and Email open the phone's own apps, on both phones.
 - [ ] After deleting a person, no tab still shows their lead, chat or task.
 - [ ] Deleting one person of a company leaves the others.
+- [ ] Network off just after tapping Delete, then Cancel: once online, the person does not stay on the profile.
+- [ ] Delete a person with a card in Pipeline, then open Pipeline on a slow connection: the card never shows.
+- [ ] Tap a phone number on a tablet without a phone app: a message appears.
+- [ ] Delete a contact with an Arabic name: the sentence reads normally.
 
 ## M17 · Client project settings
 
@@ -86,6 +100,7 @@ All settings screens:
 - [ ] Opening one from the list changes every tab to it.
 - [ ] Leaving the form with something typed asks first: header arrow, iPhone swipe and Android Back. (Seen in a browser build for the header arrow.)
 - [ ] Closing the edit form, the new form or the contact delete sheet while it saves, on a slow connection: the screen under it stays open, and a failure is still told. (Seen in a browser build.)
+- [ ] Create a client project on the web while the app is open, pull down in Client projects and tap it: its own Overview opens.
 
 ## M19 S2, S3 · Team and audit log
 

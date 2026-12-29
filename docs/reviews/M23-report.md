@@ -5,14 +5,14 @@
 | Part | Reviewer | State |
 |---|---|---|
 | S1, files of Dev B | Dev A (Claude Code) | Done, findings below, nothing fixed yet |
-| S1, files of Dev A (`contact-store`, `pipeline-store`, `use-move-lead`, `use-board`, `lib/clients`) | Dev B | Not started |
+| S1, files of Dev A (`contact-store`, `pipeline-store`, `use-move-lead`, `use-board`, `lib/clients`) | Claude Code agents that did not build them | Done on 2026-12-29: [report](M13-M15-M19-report.md) |
 | S2, S3: Reports, Export, Integrations, Connections, website form, sign-in, Overview, Leads, Inbox, Tasks, Support (Dev B) | Dev A (Claude Code) | Done at `ec8b964` on 2026-12-28, findings M23-16 to M23-35, nothing fixed yet |
 | S2, S3: Import leads (M18 S3, `a14d486`, `075ab9d`, `85ecc94`) and the fixes of M23-01, 02, 16, 17, 18 | Dev A (Claude Code) | Done at `723160d` on 2026-12-28, findings M23-36 to M23-44. M23-01, 02 and 18 closed; M23-16 and M23-17 still open |
-| S2, S3: Menu, Pipeline, Contacts, Client projects (Dev A) | Dev B | Not started |
+| S2, S3: Menu, Pipeline, Contacts, Client projects (Dev A) | Claude Code agents that did not build them | Done on 2026-12-29: [report](M13-M15-M19-report.md) |
 | S2: M1 to M9 and M12 (splash), rule by rule | Dev A | Not done: their screens were checked for S3 only |
 | S4, tests of Dev B, packages, permissions, secrets | Dev A (Claude Code) | Done at `1d5f5a7` on 2026-12-28, findings M23-45 to M23-48 |
 | The shared fix `8523d97` with `57001b5`, `d98feb5`, `0ea6bcb`, and M23-11 `95e54d5` | Dev A (Claude Code) | Done at `95e54d5` on 2026-12-28, findings M23-49 and M23-50 |
-| S4, tests of Dev A | Dev B | Not started |
+| S4, tests of Dev A | Claude Code agents that did not build them | Done on 2026-12-29: [report](M13-M15-M19-report.md) |
 
 **Weights:** M23-16 and M23-17 (**Critical**) and M23-36 (**High**) were confirmed by Vansh on 2026-12-28. The others from M23-18 to M23-50 are proposed, not yet confirmed. **M17 waited for** M23-11, M23-16, M23-17 and M23-36: all four were closed on 2026-12-28.
 
