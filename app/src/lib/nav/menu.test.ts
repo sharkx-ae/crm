@@ -61,7 +61,9 @@ describe('the Menu rows', () => {
   it('Client users is a row for staff, after Integrations, of the chosen client project (M24)', () => {
     const path = '/settings/client-users';
     for (const staff of [manager, superAdmin]) {
-      const setup = menuFor(staff, P1).find((g) => g.group === 'setup')?.rows.map((r) => r.key);
+      const setup = menuFor(staff, P1)
+        .find((g) => g.group === 'setup')
+        ?.rows.map((r) => r.key);
       expect(setup?.indexOf('clientUsers')).toBe((setup?.indexOf('integrations') ?? -1) + 1);
       expect(shown(staff, null).flat()).not.toContain('clientUsers');
       expect(mayOpen(staff, path, P1)).toBe(true);

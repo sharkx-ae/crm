@@ -11,12 +11,7 @@ export type SettingsRow = {
   /** The muted second line of the mockup, for a row whose line is the same for every client project. */
   hint?: 'projectSettings.hint.conversion' | 'projectSettings.hint.qualification';
 };
-export type SettingsKey =
-  | 'qualification'
-  | 'conversion'
-  | 'clientType'
-  | 'hours'
-  | 'stages';
+export type SettingsKey = 'qualification' | 'conversion' | 'clientType' | 'hours' | 'stages';
 
 export const SETTINGS: readonly SettingsRow[] = [
   {
