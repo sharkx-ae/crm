@@ -71,6 +71,8 @@ beforeEach(() => {
   appointmentStore.clear();
   phone.me = person('manager');
   phone.offline = false;
+  phone.focused = true;
+  phone.router.canGoBack = () => true;
   phone.params = { id: LEAD, projectId: PROJECT };
   phone.api = { lead: vi.fn(async () => detail()) };
 });
@@ -516,5 +518,77 @@ describe('the contact profile', () => {
     await settle();
     expect(phone.router.dismissTo).toHaveBeenCalledWith('/contacts');
     expect(phone.api.contact).toHaveBeenCalledTimes(1);
+  });
+});
+
+// R3-3: another screen (a tapped link or notification) may be on top when the answer arrives. R3-7: a screen opened by a
+// link has nothing behind it.
+describe('leaving after a save or a delete', () => {
+  const save = async () => {
+    const call = held<{ lead: object; changed: boolean }>();
+    const s = await edit();
+    s.type('Layla H', t('leads.edit.name'));
+    phone.api.updateLead = call.call;
+    s.press(t('leads.edit.save'));
+    return { s, answer: () => call.resolve({ lead: { ...row, name: 'Layla H' }, changed: true }) };
+  };
+  const remove = async () => {
+    const call = held<{ ok: true }>();
+    phone.api.deleteLead = call.call;
+    const s = await sheet();
+    s.press(t('leads.delete.confirm'));
+    return { s, answer: () => call.resolve({ ok: true }) };
+  };
+  const both = [
+    ['a save', save],
+    ['a delete', remove],
+  ] as const;
+
+  it.each(both)('another screen on top during %s: waits, then closes itself', async (_n, start) => {
+    const { s, answer } = await start();
+    phone.focused = false;
+    answer();
+    await settle();
+    expect(phone.router.back).not.toHaveBeenCalled();
+    phone.focused = true;
+    s.render();
+    expect(phone.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(both)(
+    'another client project during %s: no message, and no other screen is closed',
+    async (_n, start) => {
+      const { answer } = await start();
+      clearForProjectChange();
+      phone.focused = false;
+      answer();
+      await settle();
+      expect(phone.toast).not.toHaveBeenCalled();
+      expect(phone.router.back).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(both)('nothing to go back to after %s: Leads', async (_n, start) => {
+    phone.router.canGoBack = () => false;
+    const { answer } = await start();
+    answer();
+    await settle();
+    expect(phone.router.replace).toHaveBeenCalledExactlyOnceWith('/leads');
+    expect(phone.router.back).not.toHaveBeenCalled();
+  });
+
+  it('nothing to go back to and the lead is gone: Leads', async () => {
+    phone.router.canGoBack = () => false;
+    phone.api.lead = vi.fn(async () => Promise.reject(notFound()));
+    await edit();
+    await settle();
+    expect(phone.router.replace).toHaveBeenCalledExactlyOnceWith('/leads');
+  });
+
+  it('Cancel on a delete sheet with nothing behind it goes to Leads', async () => {
+    phone.router.canGoBack = () => false;
+    const s = await sheet();
+    s.press(t('leads.delete.cancel'));
+    expect(phone.router.replace).toHaveBeenCalledExactlyOnceWith('/leads');
   });
 });

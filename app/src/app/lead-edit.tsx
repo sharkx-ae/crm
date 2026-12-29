@@ -38,6 +38,7 @@ import { leadSaved } from '../lib/leads/lead-saved.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireLead } from '../lib/nav/require-lead.tsx';
 import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
+import { useLeaveInFront } from '../lib/nav/use-leave-in-front.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
@@ -47,8 +48,8 @@ import { useSession } from '../lib/session/session-context.tsx';
 // Fresh values are read each time it opens. Only what changed is sent, and nothing is ever sent again by itself.
 function EditLead() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
-  const router = useRouter();
   const toast = useToast();
+  const goBack = useLeaveInFront('/leads');
   const { api } = useSession();
   const project = useProject();
   // The appointment is shown and typed in the zone of the lead's client project: no form before it is known.
@@ -70,7 +71,7 @@ function EditLead() {
     if (!gone) return;
     toast(t('leads.toast.gone'), 'error');
     leadGone(id, leadStore.epoch());
-    router.back();
+    goBack();
   }, [gone]);
 
   const lead =
@@ -113,6 +114,7 @@ function Form({
   const toast = useToast();
   const offline = useOffline();
   const stillOpen = useStillOpen();
+  const goBack = useLeaveInFront('/leads');
   const [start] = useState(() => formOf(lead, zone));
   const [form, setForm] = useState<EditForm>(start);
   const [errors, setErrors] = useState<Errors>({});
@@ -154,19 +156,20 @@ function Form({
   const close = () => {
     if (!stillOpen()) return;
     leave();
-    router.back();
+    goBack();
   };
 
   /** Saved, as the api said or as the lead shows when it is read again. */
   const done = (message: string, next: StaffLeadRow, epoch: number) => {
     saved.current = true;
-    toast(message);
+    // After a change of client project or a sign-out nothing of before is said.
+    if (epoch === leadStore.epoch()) toast(message);
     leadSaved(api, id, projectId, next, epoch);
     close();
   };
   const gone = (epoch: number) => {
     saved.current = true;
-    toast(t('leads.toast.gone'), 'error');
+    if (epoch === leadStore.epoch()) toast(t('leads.toast.gone'), 'error');
     leadGone(id, epoch);
     close();
   };

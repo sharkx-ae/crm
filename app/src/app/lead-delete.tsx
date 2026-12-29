@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
@@ -20,6 +20,7 @@ import { leadGone } from '../lib/leads/lead-gone.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireLead } from '../lib/nav/require-lead.tsx';
 import { useClose } from '../lib/nav/use-close.ts';
+import { useLeaveInFront } from '../lib/nav/use-leave-in-front.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -30,8 +31,8 @@ const isNotFound = (e: unknown) => e instanceof ApiError && e.code === 'NOT_FOUN
 // that is already gone (a read says so too) ends the same way; the lead's page closes when it sees that.
 function DeleteSheet() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
-  const router = useRouter();
-  const close = useClose();
+  const close = useClose('/leads');
+  const goBack = useLeaveInFront('/leads');
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -44,9 +45,10 @@ function DeleteSheet() {
 
   const removed = (epoch: number) => {
     sent.current = true;
-    toast(t('leads.toast.deleted'));
+    // After a change of client project or a sign-out nothing of before is said.
+    if (epoch === leadStore.epoch()) toast(t('leads.toast.deleted'));
     leadGone(id, epoch);
-    if (stillOpen()) router.back();
+    if (stillOpen()) goBack();
   };
 
   // Deleted elsewhere before the sheet could read it.
