@@ -30,6 +30,7 @@ export function EntryCard({ entry, time }: { entry: PhoneAuditEntry; time: strin
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: layout.icon },
+  // The time is top end, on the line of what happened (M24 S2).
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: layout.icon },
   text: { flex: 1, gap: layout.line },
 });

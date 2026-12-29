@@ -68,7 +68,13 @@ export function TextField({
 const useStyles = themed((colors) =>
   StyleSheet.create({
     wrap: { gap: space[2] },
-    ring: { borderRadius: radius.control + 3, borderWidth: 3, borderColor: 'transparent' },
+    // The ring's room lies outside the field, so the field's edges stand in line with everything else (M24 S2).
+    ring: {
+      borderRadius: radius.control + 3,
+      borderWidth: 3,
+      borderColor: 'transparent',
+      marginHorizontal: -3,
+    },
     ringOn: { borderColor: colors.focus },
     input: {
       minHeight: MIN_TARGET,

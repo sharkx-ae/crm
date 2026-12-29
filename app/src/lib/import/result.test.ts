@@ -26,6 +26,12 @@ describe('the import result (M23-43)', () => {
     ]);
   });
 
+  it('writes a large number as the step before does, with its separator (M24)', () => {
+    const big = result(0);
+    big.summary.created = 1100;
+    expect(resultTiles(big)[0]?.value).toBe('1,100');
+  });
+
   it('counts the skipped rows the list could not show', () => {
     expect(skippedNotListed(result(0))).toBe(2);
   });

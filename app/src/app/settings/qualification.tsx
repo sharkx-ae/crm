@@ -179,12 +179,15 @@ function QualificationForm({
             onSubmitEditing={add}
           />
         </View>
-        <Button
-          label={t('qualification.add')}
-          fullWidth={false}
-          disabled={busy || !draft.trim()}
-          onPress={add}
-        />
+        {/* A button of its own width aligns itself to the top: this box sets it level with the field, not the label. */}
+        <View style={styles.add}>
+          <Button
+            label={t('qualification.add')}
+            fullWidth={false}
+            disabled={busy || !draft.trim()}
+            onPress={add}
+          />
+        </View>
       </View>
     </Screen>
   );
@@ -215,4 +218,5 @@ const styles = StyleSheet.create({
   },
   addRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: space[2] },
   field: { flexGrow: 1, flexBasis: 180 },
+  add: { paddingBottom: 3 }, // the field's focus ring under its box
 });

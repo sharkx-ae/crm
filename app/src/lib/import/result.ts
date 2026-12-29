@@ -1,5 +1,6 @@
 import type { CsvImportResponse } from '../../contracts/csv.ts';
 import { t } from '../i18n/index.ts';
+import { count } from '../reports/numbers.ts';
 
 // The finished import as the screen shows it (M23-43): number tiles and a list of the skipped rows, as the mockup has.
 
@@ -16,20 +17,20 @@ export function resultTiles(result: CsvImportResponse): ResultTile[] {
     {
       key: 'created',
       label: t('integrations.import.tile.created'),
-      value: String(summary.created),
+      value: count(summary.created),
     },
-    { key: 'merged', label: t('integrations.import.tile.merged'), value: String(summary.merged) },
+    { key: 'merged', label: t('integrations.import.tile.merged'), value: count(summary.merged) },
     {
       key: 'skipped',
       label: t('integrations.import.tile.skipped'),
-      value: String(summary.skipped),
+      value: count(summary.skipped),
     },
   ];
   if (summary.already > 0)
     tiles.push({
       key: 'already',
       label: t('integrations.import.tile.already'),
-      value: String(summary.already),
+      value: count(summary.already),
     });
   return tiles;
 }
