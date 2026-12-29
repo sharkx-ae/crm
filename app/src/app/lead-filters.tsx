@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { SourceMark } from '../components/leads/source-mark.tsx';
@@ -8,6 +7,7 @@ import { Chip } from '../components/ui/chip.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { type LeadFilters, NO_FILTERS, useLeadsQuery } from '../lib/data/leads-query.tsx';
 import { t } from '../lib/i18n/index.ts';
+import { useClose } from '../lib/nav/use-close.ts';
 import { count } from '../lib/reports/numbers.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useMe } from '../lib/session/session-context.tsx';
@@ -23,7 +23,7 @@ const PRESET_LABEL = {
 // Filters apply as they are chosen (the list behind the sheet follows); the one primary button just closes it and
 // says how many leads the filters give.
 function FiltersSheet() {
-  const router = useRouter();
+  const close = useClose();
   const me = useMe();
   const { filters, set, page } = useLeadsQuery();
   const staff = me.role !== 'client';
@@ -36,7 +36,7 @@ function FiltersSheet() {
         <Button
           variant="primary"
           label={t('leads.filters.show', { n: count(page.total) })}
-          onPress={() => router.back()}
+          onPress={close}
         />
       }
     >

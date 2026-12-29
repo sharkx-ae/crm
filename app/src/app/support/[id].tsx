@@ -14,6 +14,7 @@ import { useTicketVersion } from '../../lib/data/ticket-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
+import { useClose } from '../../lib/nav/use-close.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { RequireSession } from '../../lib/session/require-session.tsx';
 import { useMe, useSession } from '../../lib/session/session-context.tsx';
@@ -25,6 +26,7 @@ import { space } from '../../theme/theme.ts';
 function TicketScreen() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();
+  const close = useClose();
   const me = useMe();
   const { api } = useSession();
   const offline = useOffline();
@@ -68,7 +70,7 @@ function TicketScreen() {
         />
       </>
     ) : missing ? (
-      <Button label={t('support.detail.back')} onPress={() => router.back()} />
+      <Button label={t('support.detail.back')} onPress={close} />
     ) : undefined;
 
   return (

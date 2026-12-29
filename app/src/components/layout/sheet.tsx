@@ -1,5 +1,4 @@
 import type { NativeStackNavigationOptions } from 'expo-router';
-import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +8,7 @@ import { t } from '../../lib/i18n/index.ts';
 import { dialogMaxHeight } from '../../lib/layout/dialog.ts';
 import { DIALOG_MAX_WIDTH, isWide, type SizeClass } from '../../lib/layout/size-class.ts';
 import { useSizeClass } from '../../lib/layout/use-size-class.ts';
+import { useClose } from '../../lib/nav/use-close.ts';
 import { colors, radius, space } from '../../theme/theme.ts';
 import { Text } from '../ui/text.tsx';
 
@@ -58,7 +58,7 @@ export function SheetContent({
   /** Pair with `compactSheetOptionsFor` on the route: the body takes its content's height instead of filling the sheet. */
   compact?: boolean;
 }) {
-  const router = useRouter();
+  const close = useClose();
   const insets = useSafeAreaInsets();
   const keyboard = keyboardPadding(useKeyboardHeight(), insets.bottom);
   const { sizeClass, height } = useSizeClass();
@@ -91,7 +91,7 @@ export function SheetContent({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('common.close')}
-          onPress={() => router.back()}
+          onPress={close}
           style={StyleSheet.absoluteFill}
         />
       ) : null}

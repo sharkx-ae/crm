@@ -11,6 +11,7 @@ import { alertGone } from '../lib/nav/alert-gone.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
+import { useClose } from '../lib/nav/use-close.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -19,6 +20,7 @@ import { useSession } from '../lib/session/session-context.tsx';
 function KeySheet() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
+  const close = useClose();
   const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
@@ -54,11 +56,7 @@ function KeySheet() {
       compact
       footer={
         <>
-          <Button
-            label={t('integrations.snippet.rotateCancel')}
-            disabled={busy}
-            onPress={() => router.back()}
-          />
+          <Button label={t('integrations.snippet.rotateCancel')} disabled={busy} onPress={close} />
           <Button
             variant="danger"
             label={

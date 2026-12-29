@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
@@ -13,6 +12,7 @@ import { leadStatus, source } from '../contracts/common.ts';
 import { NO_CAMPAIGN } from '../contracts/reports.ts';
 import { reportsStore, useReportsStore } from '../lib/data/reports-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { useClose } from '../lib/nav/use-close.ts';
 import { campaignLabel } from '../lib/reports/campaign.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { space } from '../theme/theme.ts';
@@ -31,7 +31,7 @@ const labelOf = (value: string) =>
   });
 
 function FiltersSheet() {
-  const router = useRouter();
+  const close = useClose();
   const { choice, campaigns } = useReportsStore();
   const [draft, setDraft] = useState({
     source: choice.source,
@@ -50,7 +50,7 @@ function FiltersSheet() {
 
   const apply = () => {
     reportsStore.setFilters(draft);
-    router.back();
+    close();
   };
 
   return (

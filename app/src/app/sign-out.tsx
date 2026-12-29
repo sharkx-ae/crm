@@ -5,11 +5,13 @@ import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { t } from '../lib/i18n/index.ts';
 import { once } from '../lib/nav/once.ts';
+import { useClose } from '../lib/nav/use-close.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 
 function SignOutSheet() {
   const router = useRouter();
+  const close = useClose();
   const { signOut } = useSession();
   const [first] = useState(once);
 
@@ -26,7 +28,7 @@ function SignOutSheet() {
       footer={
         <>
           <Button variant="danger" label={t('account.signOut')} onPress={() => first(confirm)} />
-          <Button label={t('account.stay')} onPress={() => router.back()} />
+          <Button label={t('account.stay')} onPress={close} />
         </>
       }
     >

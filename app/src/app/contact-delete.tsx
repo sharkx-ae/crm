@@ -14,6 +14,7 @@ import { contactStore, type DeleteTarget, useDeleteTarget } from '../lib/data/co
 import { t } from '../lib/i18n/index.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useClose } from '../lib/nav/use-close.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useSession } from '../lib/session/session-context.tsx';
@@ -23,6 +24,7 @@ import type { ToastKind } from '../lib/ui/toast-kind.ts';
 // list that could show one asks again. A person who is already gone ends the same way, with its own sentence.
 function DeleteSheet({ target }: { target: DeleteTarget }) {
   const router = useRouter();
+  const close = useClose();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -68,11 +70,7 @@ function DeleteSheet({ target }: { target: DeleteTarget }) {
       compact
       footer={
         <>
-          <Button
-            label={t('contacts.delete.cancel')}
-            disabled={busy}
-            onPress={() => router.back()}
-          />
+          <Button label={t('contacts.delete.cancel')} disabled={busy} onPress={close} />
           <Button
             variant="danger"
             label={t('contacts.delete.confirm')}
@@ -92,12 +90,12 @@ function DeleteSheet({ target }: { target: DeleteTarget }) {
 
 /** Nobody to ask about: opened by a link, or the client project changed under the sheet. */
 function NobodySheet() {
-  const router = useRouter();
+  const close = useClose();
   return (
     <SheetContent
       title={t('contacts.toast.gone')}
       compact
-      footer={<Button label={t('common.close')} onPress={() => router.back()} />}
+      footer={<Button label={t('common.close')} onPress={close} />}
     >
       {null}
     </SheetContent>

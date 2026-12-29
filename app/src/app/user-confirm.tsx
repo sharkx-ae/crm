@@ -11,6 +11,7 @@ import { type UserTarget, useUserStore } from '../lib/data/user-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useClose } from '../lib/nav/use-close.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
@@ -23,6 +24,7 @@ import { userWrite } from '../lib/users/write.ts';
 // depends on whether they are in another client project.
 function ConfirmSheet({ target, kind }: { target: UserTarget; kind: 'disable' | 'delete' }) {
   const router = useRouter();
+  const close = useClose();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -70,7 +72,7 @@ function ConfirmSheet({ target, kind }: { target: UserTarget; kind: 'disable' | 
       compact
       footer={
         <>
-          <Button label={t('common.cancel')} disabled={busy} onPress={() => router.back()} />
+          <Button label={t('common.cancel')} disabled={busy} onPress={close} />
           <Button
             variant="danger"
             label={t(kind === 'disable' ? 'users.disable.confirm' : `users.${del}.confirm`)}

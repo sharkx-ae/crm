@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { OptionRow } from '../components/ui/option-row.tsx';
@@ -6,6 +5,7 @@ import { Text } from '../components/ui/text.tsx';
 import { numberFilter, useChosenNumber, useNumbers } from '../lib/data/number-filter.ts';
 import { t } from '../lib/i18n/index.ts';
 import { dotTone, numberName, showsPhoneUnderName } from '../lib/inbox/numbers.ts';
+import { useClose } from '../lib/nav/use-close.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { colors, space } from '../theme/theme.ts';
 
@@ -20,12 +20,12 @@ const TONE = {
 // its connection in words (the dot never carries the meaning alone), and its unread chats at the end. Disconnected
 // numbers stay in the list: their old chats can still be read. The choice lives in memory only.
 function NumbersSheet() {
-  const router = useRouter();
+  const close = useClose();
   const numbers = useNumbers();
   const chosen = useChosenNumber();
   const pick = (id: string | null) => {
     numberFilter.choose(id);
-    router.back();
+    close();
   };
   return (
     <SheetContent title={t('inbox.numbers.title')}>

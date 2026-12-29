@@ -15,6 +15,7 @@ import { type UserTarget, useUserStore } from '../lib/data/user-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useClose } from '../lib/nav/use-close.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { RequireSession } from '../lib/session/require-session.tsx';
@@ -35,6 +36,7 @@ const ICONS: Record<UserAction, IconName> = {
 // client user, ask first, as on the web.
 function ActionsSheet({ target }: { target: UserTarget }) {
   const router = useRouter();
+  const close = useClose();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -104,7 +106,7 @@ function ActionsSheet({ target }: { target: UserTarget }) {
     <SheetContent
       title={user.name}
       compact
-      footer={<Button label={t('common.cancel')} onPress={() => router.back()} />}
+      footer={<Button label={t('common.cancel')} onPress={close} />}
     >
       <Text tone="muted">
         {projectId === null ? user.email : [words.status, words.detail].filter(Boolean).join('. ')}

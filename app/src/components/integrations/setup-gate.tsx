@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
 import { Fragment, type ReactNode, useState } from 'react';
 import { t } from '../../lib/i18n/index.ts';
 import { connectorView } from '../../lib/integrations/open-connection.ts';
+import { useClose } from '../../lib/nav/use-close.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { Screen } from '../layout/screen.tsx';
 import { EmptyState } from '../states/empty-state.tsx';
@@ -9,7 +9,7 @@ import { ProjectGate } from './project-gate.tsx';
 
 /** Another client project is open than the one a screen was opened for: say so, and the way back. */
 function WrongProject() {
-  const router = useRouter();
+  const close = useClose('/integrations');
   return (
     <Screen edges={['bottom']}>
       <EmptyState
@@ -17,7 +17,7 @@ function WrongProject() {
         title={t('integrations.wrongProject.title')}
         body={t('integrations.wrongProject.body')}
         actionLabel={t('integrations.wrongProject.back')}
-        onAction={() => (router.canGoBack() ? router.back() : router.replace('/integrations'))}
+        onAction={close}
       />
     </Screen>
   );

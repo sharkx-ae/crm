@@ -34,6 +34,7 @@ import {
 } from '../../lib/integrations/setup.ts';
 import { canSignInHere, signInOffer } from '../../lib/integrations/sign-in.ts';
 import { RequireRoute } from '../../lib/nav/require-route.tsx';
+import { useClose } from '../../lib/nav/use-close.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useMe, useSession } from '../../lib/session/session-context.tsx';
@@ -95,7 +96,7 @@ function Detail({ platform, wanted }: { platform: HubCard['platform']; wanted?: 
 }
 
 function WrongProject() {
-  const router = useRouter();
+  const close = useClose('/integrations');
   return (
     <Screen edges={['bottom']}>
       <EmptyState
@@ -103,7 +104,7 @@ function WrongProject() {
         title={t('integrations.wrongProject.title')}
         body={t('integrations.wrongProject.body')}
         actionLabel={t('integrations.wrongProject.back')}
-        onAction={() => (router.canGoBack() ? router.back() : router.replace('/integrations'))}
+        onAction={close}
       />
     </Screen>
   );

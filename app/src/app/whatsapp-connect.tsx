@@ -10,6 +10,7 @@ import { t } from '../lib/i18n/index.ts';
 import { computerLink } from '../lib/integrations/website.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useClose } from '../lib/nav/use-close.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 
 // Connect or reconnect a WhatsApp number (M16 S5). Meta's QR pop-up has to be scanned by the WhatsApp Business app, which
@@ -18,6 +19,7 @@ import { useStillOpen } from '../lib/nav/use-still-open.ts';
 function ComputerSheet() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
+  const close = useClose();
   const stillOpen = useStillOpen();
   const [once] = useState(onceAtATime);
   const webUrl = getEnv().webUrl;
@@ -44,7 +46,7 @@ function ComputerSheet() {
             disabled={!webUrl}
             onPress={() => void once(send)}
           />
-          <Button label={t('integrations.whatsapp.computer.close')} onPress={() => router.back()} />
+          <Button label={t('integrations.whatsapp.computer.close')} onPress={close} />
         </>
       }
     >

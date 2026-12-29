@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SelectField } from '../components/audit/select-field.tsx';
@@ -16,6 +15,7 @@ import { type AuditFilters, auditStore } from '../lib/data/audit-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useClose } from '../lib/nav/use-close.ts';
 import { cleanDay } from '../lib/reports/query.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { useMe, useSession } from '../lib/session/session-context.tsx';
@@ -24,7 +24,7 @@ import { space } from '../theme/theme.ts';
 // The filters of the audit log (M19 S3): person, action, client project, from and to. Nothing changes until "Show
 // results". There is no date picker in the app (it would be a new package), so a day is typed, as in Reports.
 function FiltersSheet() {
-  const router = useRouter();
+  const close = useClose();
   const { api } = useSession();
   const me = useMe();
   const project = useProject();
@@ -66,7 +66,7 @@ function FiltersSheet() {
       to: b || undefined,
     };
     auditStore.set(Object.values(next).some(Boolean) ? next : null);
-    router.back();
+    close();
   };
 
   return (
@@ -77,7 +77,7 @@ function FiltersSheet() {
           label={t('audit.clear')}
           onPress={() => {
             auditStore.set(null);
-            router.back();
+            close();
           }}
         />
       }

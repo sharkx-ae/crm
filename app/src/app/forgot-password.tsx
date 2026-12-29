@@ -7,10 +7,12 @@ import { Text } from '../components/ui/text.tsx';
 import { getEnv } from '../lib/env.ts';
 import { t } from '../lib/i18n/index.ts';
 import { once } from '../lib/nav/once.ts';
+import { useClose } from '../lib/nav/use-close.ts';
 
 // Reset happens on the web page (M1 spec D6): the same code, the same limits, no extra public route on the phone.
 export default function ForgotPassword() {
   const router = useRouter();
+  const cancel = useClose();
   const [first] = useState(once);
   const webUrl = getEnv().webUrl;
   return (
@@ -30,7 +32,7 @@ export default function ForgotPassword() {
               }
             />
           ) : null}
-          <Button label={t('auth.forgot.cancel')} onPress={() => router.back()} />
+          <Button label={t('auth.forgot.cancel')} onPress={cancel} />
         </>
       }
     >

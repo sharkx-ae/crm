@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { Button } from '../components/ui/button.tsx';
@@ -16,6 +15,7 @@ import {
 } from '../lib/data/contact-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useClose } from '../lib/nav/use-close.ts';
 import { space } from '../theme/theme.ts';
 
 const STATUSES: LeadStatus[] = ['new', 'mql', 'sql', 'not_qualified'];
@@ -23,7 +23,7 @@ const STATUSES: LeadStatus[] = ['new', 'mql', 'sql', 'not_qualified'];
 // Filter and sort (M15 S2). A choice applies at once and the list behind follows, as in the Leads filters; the one
 // primary button closes the sheet and says how many contacts there are.
 function ContactFilterSheet() {
-  const router = useRouter();
+  const close = useClose();
   const { status, sort } = useContactFilters();
   const total = useContactTotal();
   const dirty = status !== null || sort !== NO_CONTACT_FILTERS.sort;
@@ -48,7 +48,7 @@ function ContactFilterSheet() {
                   n: total,
                 })
           }
-          onPress={() => router.back()}
+          onPress={close}
         />
       }
     >

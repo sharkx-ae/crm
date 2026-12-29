@@ -12,6 +12,7 @@ import { isSessionOver } from '../lib/api/error.ts';
 import { useStages } from '../lib/data/stage-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useClose } from '../lib/nav/use-close.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useProject } from '../lib/session/project-context.tsx';
@@ -24,6 +25,7 @@ import { isGone, movedOrder, stageError, stageReason } from '../lib/stages/stage
 function ActionsSheet() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId: string }>();
   const router = useRouter();
+  const close = useClose();
   const { api } = useSession();
   const project = useProject();
   const toast = useToast();
@@ -66,7 +68,7 @@ function ActionsSheet() {
     <SheetContent
       title={stage.name}
       compact
-      footer={<Button label={t('common.cancel')} onPress={() => router.back()} />}
+      footer={<Button label={t('common.cancel')} onPress={close} />}
     >
       <ActionRow
         icon="edit"

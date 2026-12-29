@@ -9,7 +9,8 @@ import { ListCard, ListRow } from '../components/ui/list-row.tsx';
 import { isTakenAway } from '../lib/data/refresh-failure.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
-import { once, onceAtATime } from '../lib/nav/once.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
+import { useClose } from '../lib/nav/use-close.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useProject } from '../lib/session/project-context.tsx';
@@ -77,13 +78,12 @@ function Actions({ id, name }: { id: string; name: string }) {
 }
 
 function Sheet({ title, children }: { title: string; children: React.ReactNode }) {
-  const router = useRouter();
-  const [close] = useState(once);
+  const close = useClose();
   return (
     <SheetContent
       title={title}
       compact
-      footer={<Button label={t('common.cancel')} onPress={() => close(() => router.back())} />}
+      footer={<Button label={t('common.cancel')} onPress={close} />}
     >
       {children}
     </SheetContent>

@@ -16,10 +16,11 @@ import { stageStore } from '../lib/data/stage-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
+import { useClose } from '../lib/nav/use-close.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
-import { useProject } from '../lib/session/project-context.tsx';
 import { count } from '../lib/reports/numbers.ts';
+import { useProject } from '../lib/session/project-context.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { fetchStages, stagesSaved } from '../lib/stages/actions.ts';
 import {
@@ -41,11 +42,11 @@ function DeleteSheet() {
 }
 
 function Delete({ projectId, id }: { projectId: string; id: string }) {
-  const router = useRouter();
+  const close = useClose();
   const { api } = useSession();
   const fresh = useResource(`${projectId}|${id}`, () => fetchStages(api, projectId));
   const [required, setRequired] = useState(false);
-  const cancel = <Button label={t('common.cancel')} onPress={() => router.back()} />;
+  const cancel = <Button label={t('common.cancel')} onPress={close} />;
 
   if (fresh.status !== 'ready')
     return (
@@ -87,6 +88,7 @@ function Confirm({
   onRequired: () => void;
 }) {
   const router = useRouter();
+  const close = useClose();
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
@@ -144,7 +146,7 @@ function Confirm({
         <>
           {offline ? <Notice icon="offline" text={t('common.offlineSave')} /> : null}
           {error ? <Notice icon="alert" text={error} /> : null}
-          <Button label={t('common.cancel')} disabled={busy} onPress={() => router.back()} />
+          <Button label={t('common.cancel')} disabled={busy} onPress={close} />
           <Button
             variant="danger"
             label={t('stages.confirmDelete')}

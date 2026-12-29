@@ -58,6 +58,8 @@ export function fakePhone() {
     devBypass: false,
     params: {} as Record<string, string>,
     offline: false,
+    /** Whether the drawn screen is the one in front. */
+    focused: true,
     /** The window; swap the two for a phone on its side. */
     size: { width: 390, height: 844 },
     /** How large the person has set the phone's text. */
@@ -213,7 +215,7 @@ export function fakePhone() {
         guarded = on;
         return () => undefined;
       },
-      useNavigation: () => ({ dispatch() {} }),
+      useNavigation: () => ({ dispatch() {}, isFocused: () => it.focused }),
       useRouter: () => it.router,
     };
   });

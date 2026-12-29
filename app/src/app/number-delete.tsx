@@ -20,6 +20,7 @@ import { alertGone } from '../lib/nav/alert-gone.ts';
 import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
+import { useClose } from '../lib/nav/use-close.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { useMe, useSession } from '../lib/session/session-context.tsx';
@@ -29,6 +30,7 @@ import { useMe, useSession } from '../lib/session/session-context.tsx';
 function DeleteSheet() {
   const { projectId, numberId } = useLocalSearchParams<{ projectId: string; numberId: string }>();
   const router = useRouter();
+  const close = useClose();
   const stillOpen = useStillOpen();
   const { api } = useSession();
   const toast = useToast();
@@ -82,7 +84,7 @@ function DeleteSheet() {
           <Button
             label={t('integrations.whatsapp.delete.cancel')}
             disabled={busy}
-            onPress={() => router.back()}
+            onPress={close}
           />
           <Button
             variant="danger"

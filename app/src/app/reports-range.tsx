@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { Notice } from '../components/states/notice.tsx';
@@ -7,6 +6,7 @@ import { Text } from '../components/ui/text.tsx';
 import { TextField } from '../components/ui/text-field.tsx';
 import { reportsStore, useReportsStore } from '../lib/data/reports-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { useClose } from '../lib/nav/use-close.ts';
 import { cleanDay, dateProblem } from '../lib/reports/query.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { RequireSession } from '../lib/session/require-session.tsx';
@@ -15,7 +15,7 @@ import { RequireSession } from '../lib/session/require-session.tsx';
 // in the app (it would be a new package), so each day is typed as year-month-day; the sheet says so and reads dots,
 // slashes and spaces too.
 function RangeSheet() {
-  const router = useRouter();
+  const close = useClose();
   const project = useProject();
   const { choice, last } = useReportsStore();
   const zone = project.status === 'ready' && project.project ? project.project.timezone : '';
@@ -32,7 +32,7 @@ function RangeSheet() {
       return;
     }
     reportsStore.setRange({ kind: 'custom', from: a, to: b });
-    router.back();
+    close();
   };
 
   return (
