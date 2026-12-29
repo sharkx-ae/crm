@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { CreateProjectRequest } from '../../contracts/projects.ts';
 import { createApiClient } from '../api/client.ts';
 import { ApiError } from '../api/error.ts';
-import { createClient, findCreated } from './create.ts';
+import { createClient, findCreated, NO_TRIES } from './create.ts';
 import { faviconCache, iconUri } from './favicon.ts';
 import {
   conflictField,
@@ -55,6 +55,24 @@ describe('creating a client project', () => {
     });
     const clients = async () => ({ rows });
     expect(await createClient({ createProject, clients }, body)).toEqual({ kind: 'nameTaken' });
+  });
+  it('nor when the form was sent with another name before', async () => {
+    const createProject = vi.fn(async () => {
+      throw lost();
+    });
+    const api = { createProject, clients: async () => ({ rows }) };
+    const tries = NO_TRIES();
+    await createClient(api, { ...body, name: 'Someone else' }, tries);
+    expect(await createClient(api, body, tries)).toEqual({ kind: 'nameTaken' });
+  });
+  it('an error of the server at the look before it is shown as it is, and nothing is sent', async () => {
+    const down = new ApiError('INTERNAL', 500);
+    const createProject = vi.fn();
+    const clients = async () => {
+      throw down;
+    };
+    await expect(createClient({ createProject, clients }, body)).rejects.toBe(down);
+    expect(createProject).not.toHaveBeenCalled();
   });
   it('without a connection nothing is sent, and it says so', async () => {
     const createProject = vi.fn();

@@ -100,3 +100,29 @@ it('someone deleted is still among the rows: the last person is asked for all th
   await next(s);
   expect(load).toHaveBeenCalledTimes(asked); // and then it stops
 });
+
+it('someone deleted who was not loaded yet: one empty page, and it stops', async () => {
+  people = [...'abcdefgh'];
+  const s = open();
+  await settle();
+  people = people.filter((p) => p !== 'h');
+  for (let i = 0; i < 4; i++) await next(s);
+  expect(ids(s)).toBe('abcdefg');
+  const asked = load.mock.calls.length;
+  for (let i = 0; i < 3; i++) await next(s);
+  expect(load).toHaveBeenCalledTimes(asked);
+});
+
+it('after a refresh the deleted ones are no longer counted: nothing is asked for past the end', async () => {
+  people = [...'abcdef'];
+  const s = open();
+  await settle();
+  people = people.filter((p) => p !== 'b');
+  await next(s);
+  await s.now().refresh();
+  await next(s);
+  expect(ids(s)).toBe('acdef');
+  const asked = load.mock.calls.length;
+  await next(s);
+  expect(load).toHaveBeenCalledTimes(asked);
+});
