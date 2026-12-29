@@ -77,6 +77,7 @@ function SystemTheme({ splash, children }: { splash: boolean; children: React.Re
           card: colors.panel,
           text: colors.ink,
           border: colors.line,
+          notification: colors.accent, // the library's own badges: never its red
         },
       }}
     >

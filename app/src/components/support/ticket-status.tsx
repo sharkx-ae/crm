@@ -16,8 +16,12 @@ export function TicketStatusPill({ status }: { status: TicketStatus }) {
       style={[
         styles.pill,
         status === 'open' && { borderWidth: 1, borderColor: colors.neutral },
-        status === 'in_progress' && { backgroundColor: colors.raised },
-        status === 'resolved' && { backgroundColor: colors.raised },
+        // In Light `raised` is the page colour, so the filled ones have the same hairline edge as a New lead's pill.
+        status !== 'open' && {
+          backgroundColor: colors.raised,
+          borderWidth: 1,
+          borderColor: colors.pillEdge,
+        },
       ]}
     >
       {status === 'resolved' ? (
