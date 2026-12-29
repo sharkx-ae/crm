@@ -36,6 +36,7 @@
     "pipeline": "Pipeline",
     "reports": "Reports",
     "integrations": "Integrations",
+    "clientUsers": "Client users",
     "settings": "Settings",
     "support": "Support",
     "clients": "Client projects",

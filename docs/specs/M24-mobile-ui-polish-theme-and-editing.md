@@ -209,11 +209,12 @@ Leads by source
 | Group | Rows | Who |
 |---|---|---|
 | **App** (first) | Theme: Light, Dark · Time zone · Last updated | Everyone |
-| **{client project name}** | The six rows of today (M17) | Staff, with a client project |
+| **{client project name}** | The six rows of today (M17); five since 2026-12-29 | Staff, with a client project |
 
 - **Theme:** two choices side by side, the chosen one marked with a check as well as colour. One tap changes it.
 - **Time zone:** the zone of the client project, in words: "Dubai (GMT+4)". For staff the row opens Business hours, where it is changed. A client user only reads it. Left out without a client project.
 - **Last updated:** when this phone last got the numbers of Overview or Reports, in that zone. "Not yet" before that.
+- **2026-12-29:** Client users left this list and is a Menu row in Setup, after Integrations, for staff (M13).
 - A client user opens only `/settings` itself. The six project screens still refuse them, by link too, and the api still answers 403.
 
 **Overview and Reports:** the line with time zone and "Updated" goes. Pulling down still refreshes. When a refresh fails, the notice that the numbers are old stays (M23-21).

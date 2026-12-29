@@ -104,6 +104,7 @@ describe('icons as on the web (M24 S4)', () => {
       pipeline: 'board',
       reports: 'chart',
       integrations: 'plug',
+      clientUsers: 'users',
       // The web's gear, as M24 asks. (The web's rail draws `sliders` for this place.)
       settings: 'cog',
       support: 'support',
@@ -114,7 +115,6 @@ describe('icons as on the web (M24 S4)', () => {
       audit: 'shieldcheck',
     });
     expect(Object.fromEntries(SETTINGS.map((row) => [row.key, SAME[row.icon]]))).toEqual({
-      clientUsers: 'users',
       qualification: 'shieldcheck',
       conversion: 'zap',
       clientType: 'briefcase',

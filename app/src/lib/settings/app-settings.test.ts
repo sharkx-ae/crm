@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../i18n/index.ts';
 import { fakePhone, PROJECT, person, settle } from '../testing/phone.ts';
 
-// Settings for everyone (M24 S4): the App group, and for staff the six screens of the chosen client project.
+// Settings for everyone (M24 S4): the App group, and for staff the five screens of the chosen client project.
 const phone = fakePhone();
 const { default: Settings } = await import('../../app/settings/index.tsx');
 const { ThemeProvider } = await import('../../theme/theme-context.tsx');
@@ -16,7 +16,7 @@ const { TabHeader } = await import('../../components/layout/tab-header.tsx');
 const { LeadsQueryProvider } = await import('../data/leads-query.tsx');
 const { zoneWords, updatedWords } = await import('../format/zone.ts');
 
-const ROWS = ['clientUsers', 'qualification', 'conversion', 'clientType', 'hours', 'stages'] as const;
+const ROWS = ['qualification', 'conversion', 'clientType', 'hours', 'stages'] as const;
 const ready = phone.project;
 const none = { ...ready, options: [], project: null, canChoose: false };
 
@@ -36,7 +36,7 @@ const settings = () =>
   });
 
 describe('Settings for everyone (M24 S4)', () => {
-  it('a client user changes the theme with one tap and sees none of the six project rows', () => {
+  it('a client user changes the theme with one tap and sees none of the five project rows', () => {
     phone.me = person('client');
     const s = settings();
     for (const row of ROWS) expect(s.text()).not.toContain(t(`projectSettings.row.${row}`));
@@ -67,8 +67,9 @@ describe('Settings for everyone (M24 S4)', () => {
     expect(phone.router.push).toHaveBeenCalledWith('/settings/hours');
   });
 
-  it('staff see the six rows under the name of the client project', () => {
+  it('staff see the five rows under the name of the client project, and no Client users', () => {
     const words = settings().words();
+    expect(words).not.toContain(t('shell.nav.clientUsers')); // a Menu row, not a Settings one
     expect(words.indexOf('App')).toBeLessThan(words.indexOf('Palm Fitness'));
     for (const row of ROWS) expect(words).toContain(t(`projectSettings.row.${row}`));
   });

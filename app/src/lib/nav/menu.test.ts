@@ -49,13 +49,28 @@ describe('the Menu rows', () => {
     for (const staff of [manager, superAdmin])
       expect(shown(staff, P1)).toEqual([
         ['workspace', 'contacts', 'pipeline', 'reports'],
-        ['setup', 'integrations', 'settings'],
+        ['setup', 'integrations', 'clientUsers', 'settings'],
         ['agency', 'clients', 'connections', 'tickets'],
         ...(staff.role === 'super_admin' ? [['admin', 'team', 'audit']] : []),
       ]);
     expect(mayOpen(client, '/contacts', P1)).toBe(false);
     expect(mayOpen(client, '/pipeline', P1)).toBe(false);
     expect(mayOpen(client, '/clients', P1)).toBe(false);
+  });
+
+  it('Client users is a row for staff, after Integrations, of the chosen client project (M24)', () => {
+    const path = '/settings/client-users';
+    for (const staff of [manager, superAdmin]) {
+      const setup = menuFor(staff, P1).find((g) => g.group === 'setup')?.rows.map((r) => r.key);
+      expect(setup?.indexOf('clientUsers')).toBe((setup?.indexOf('integrations') ?? -1) + 1);
+      expect(shown(staff, null).flat()).not.toContain('clientUsers');
+      expect(mayOpen(staff, path, P1)).toBe(true);
+      expect(mayOpen(staff, path, null)).toBe(true); // by a link while the projects load
+    }
+    expect(shown(client, P1).flat()).not.toContain('clientUsers');
+    expect(mayOpen(client, path, P1)).toBe(false);
+    expect(mayOpen(client, path, null)).toBe(false);
+    expect(menuLabel('clientUsers', 'manager')).toBe('Client users');
   });
 
   it('each role sees exactly its rows, groups in order, no empty group', () => {

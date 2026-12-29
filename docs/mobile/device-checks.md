@@ -65,7 +65,7 @@ The titles were measured with the app's own font and the cards drawn in tests an
 
 ## M24 S4 · Settings, menu button, icons
 
-- [ ] A client user opens Menu, Settings: Theme, Time zone and Last updated, none of the six project rows. One tap on Dark changes the whole app; it is still dark after closing the app.
+- [ ] A client user opens Menu, Settings: Theme, Time zone and Last updated, none of the project rows. No "Client users" in their Menu; staff have it under Integrations. One tap on Dark changes the whole app; it is still dark after closing the app.
 - [ ] A client user's link to `yancrm://settings/users` shows "not found".
 - [ ] Staff: Time zone opens Business hours. With no client project, Settings is still in the Menu, without the time zone.
 - [ ] Open Overview, then Settings: Last updated has a time in the client project's zone. After sign-out and sign-in it says "Not yet".

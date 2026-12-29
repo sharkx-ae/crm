@@ -15,7 +15,7 @@ import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 
 // Settings (M24 S4): for everyone, the App group (theme, time zone, last updated); for staff with a client project also
-// that project's six screens (M17): the web's tabs as a list. A client user sees only the App group.
+// that project's five screens (M17): the web's tabs as a list. A client user sees only the App group.
 export default function SettingsRoute() {
   return (
     <RequireRoute path="/settings">
@@ -33,7 +33,7 @@ function SettingsList() {
   const project = useProject();
   const { me, projectId } = useAccess();
   const open = project.status === 'ready' ? project.project : null;
-  // The six screens are about one client project, so there is no group without one.
+  // The five screens are about one client project, so there is no group without one.
   const rows = open ? SETTINGS.filter((row) => mayOpen(me, row.path, projectId)) : [];
   return (
     <Screen edges={['bottom']} header={offline ? <OfflineNotice /> : undefined}>

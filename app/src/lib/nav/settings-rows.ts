@@ -12,7 +12,6 @@ export type SettingsRow = {
   hint?: 'projectSettings.hint.conversion' | 'projectSettings.hint.qualification';
 };
 export type SettingsKey =
-  | 'clientUsers'
   | 'qualification'
   | 'conversion'
   | 'clientType'
@@ -20,7 +19,6 @@ export type SettingsKey =
   | 'stages';
 
 export const SETTINGS: readonly SettingsRow[] = [
-  { key: 'clientUsers', icon: 'leads', path: '/settings/client-users' },
   {
     key: 'qualification',
     icon: 'shield',

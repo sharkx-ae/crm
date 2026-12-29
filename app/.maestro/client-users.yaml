@@ -5,7 +5,6 @@ appId: ae.sharkx.yancrm
 # Written, not run yet (M7.2).
 - launchApp
 - tapOn: "Open menu"
-- tapOn: "Settings"
 - tapOn: "Client users"
 - tapOn: "Invite client user"
 - tapOn: "Full name"

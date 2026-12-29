@@ -9,6 +9,7 @@ export type MenuKey =
   | 'pipeline'
   | 'reports'
   | 'integrations'
+  | 'clientUsers'
   | 'settings'
   | 'support'
   | 'clients'
@@ -47,6 +48,7 @@ export const MENU: readonly MenuRow[] = [
   { key: 'pipeline', group: 'workspace', icon: 'board', path: '/pipeline', roles: STAFF, action: 'pipeline.manage', perProject: true },
   { key: 'reports', group: 'workspace', icon: 'chart', path: '/reports', roles: [...STAFF, ...CLIENT], action: 'report.read', perProject: true },
   { key: 'integrations', group: 'setup', icon: 'plug', path: '/integrations', roles: [...STAFF, ...CLIENT], action: 'integration.manage', perProject: true },
+  { key: 'clientUsers', group: 'setup', icon: 'leads', path: '/settings/client-users', roles: STAFF, action: 'clientuser.manage', perProject: true },
   { key: 'settings', group: 'setup', icon: 'gear', path: '/settings', roles: [...STAFF, ...CLIENT], action: null, perProject: false },
   { key: 'support', group: 'setup', icon: 'help', path: '/support', roles: CLIENT, action: 'ticket.read', perProject: true },
   { key: 'clients', group: 'agency', icon: 'briefcase', path: '/clients', roles: STAFF, action: 'agency.read', perProject: false },
@@ -63,7 +65,6 @@ export const MENU: readonly MenuRow[] = [
 export type Guarded = Pick<MenuRow, 'path' | 'roles' | 'action' | 'perProject'>;
 // biome-ignore format: one row, one line
 export const GUARDED: readonly Guarded[] = [
-  { path: '/settings/client-users', roles: STAFF, action: 'clientuser.manage', perProject: true },
   { path: '/settings/qualification', roles: STAFF, action: 'qualification.manage', perProject: true },
   { path: '/settings/conversion', roles: STAFF, action: 'conversion.manage', perProject: true },
   { path: '/settings/client-type', roles: STAFF, action: 'project.update', perProject: true },

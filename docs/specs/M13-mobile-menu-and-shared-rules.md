@@ -69,10 +69,11 @@ Top to bottom:
 | Group | Rows for staff | Rows for a client user |
 |---|---|---|
 | Workspace | Contacts, Pipeline, Reports | Reports |
-| Setup | Integrations, Settings | Connectors, Settings (M24 S4), Support (M11) |
+| Setup | Integrations, Client users, Settings | Connectors, Settings (M24 S4), Support (M11) |
 | Agency | Client projects, Connections, Support tickets (M11) | None |
 | Admin (super admin only) | Team, Audit log | None |
 
+- **Client users** (2026-12-29) is a Menu row after Integrations, for staff (`clientuser.manage`, per client project); until then it was a row of Settings (M17 S1).
 - Names come from the web's `shell.json` (`nav`, `navClient`, `group`). A client user reads "Connectors", as on the web.
 - Use one route table, like `web/src/lib/nav/routes.ts`: each row has its action, and `can()` decides. Hide a row the person may not open. Never show it disabled.
 - Add a row only when its screen is built. No "Coming soon" rows.
