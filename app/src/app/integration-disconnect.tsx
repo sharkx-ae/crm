@@ -6,12 +6,14 @@ import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
+import { inboxStore } from '../lib/data/inbox-store.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
 import { t } from '../lib/i18n/index.ts';
 import { platformOf } from '../lib/integrations/cards.ts';
 import { disconnectProjectName } from '../lib/integrations/open-connection.ts';
 import { useWaNumber } from '../lib/integrations/use-wa-number.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
@@ -43,6 +45,7 @@ function DisconnectSheet() {
     project.status === 'ready' ? disconnectProjectName(project.options, params.projectId) : null;
   // A number's label and digits are read by its id, never passed through the address (M23-13).
   const number = useWaNumber(params.projectId, params.numberId || undefined);
+  const [once] = useState(onceAtATime); // a second tap before the screen is drawn again
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!platform) return null;
@@ -72,12 +75,17 @@ function DisconnectSheet() {
       save: async () => {
         await api.disconnectIntegration(params.projectId, platform, params.numberId || undefined);
         integrationsStore.bump(); // the cards and the list ask again
+        if (platform === 'whatsapp') inboxStore.bump(); // and the Inbox, which says which numbers work
         toast(t('integrations.disconnect.done', { platform: name }));
       },
       stillOpen,
       leave: () => router.back(),
       failed: t('integrations.disconnect.failed'),
       inSheet: setError,
+      missing: (text) => {
+        integrationsStore.bump();
+        toast(text, 'error');
+      },
       gone: alertGone(t('states.error.title')),
       end: () => setBusy(false),
     });
@@ -99,7 +107,7 @@ function DisconnectSheet() {
               busy ? t('integrations.disconnect.working') : t('integrations.disconnect.confirm')
             }
             disabled={offline || busy || !projectName || !number.ready}
-            onPress={() => void confirm()}
+            onPress={() => void once(confirm)}
           />
         </>
       }

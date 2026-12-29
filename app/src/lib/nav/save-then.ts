@@ -1,4 +1,4 @@
-import { isSessionOver } from '../api/error.ts';
+import { ApiError, isSessionOver } from '../api/error.ts';
 import { saveErrorMessage } from '../api/error-message.ts';
 
 /**
@@ -18,6 +18,8 @@ export async function saveThen<T>(o: {
   inSheet: (message: string) => void;
   /** Tells the message when the sheet was closed before the answer came. */
   gone: (message: string) => void;
+  /** What it was about is not there any more (404): tells it where it outlives the sheet, which then closes (M13 S2). */
+  missing?: (message: string) => void;
   /** Takes the busy state off. Only called while the sheet is open. */
   end: () => void;
 }): Promise<void> {
@@ -27,7 +29,10 @@ export async function saveThen<T>(o: {
   } catch (e) {
     if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell
     const message = saveErrorMessage(e, o.failed);
-    if (o.stillOpen()) o.inSheet(message);
+    if (o.missing && e instanceof ApiError && e.code === 'NOT_FOUND') {
+      o.missing(message);
+      if (o.stillOpen()) o.leave();
+    } else if (o.stillOpen()) o.inSheet(message);
     else o.gone(message);
   } finally {
     if (o.stillOpen()) o.end();

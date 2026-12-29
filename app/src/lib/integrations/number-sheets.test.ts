@@ -7,6 +7,11 @@ const phone = fakePhone();
 const { default: Disconnect } = await import('../../app/integration-disconnect.tsx');
 const { default: DeleteNumber } = await import('../../app/number-delete.tsx');
 
+const { inboxStore } = await import('../data/inbox-store.ts');
+const { contactStore } = await import('../data/contact-store.ts');
+const { leadStore } = await import('../data/lead-store.ts');
+const { taskStore } = await import('../data/task-store.ts');
+
 const NUMBER = 'n1';
 const numbers = [
   { id: NUMBER, label: 'Front desk', phoneE164: '+971500000001' },
@@ -106,4 +111,53 @@ describe('the Delete number sheet (M23-46)', () => {
     expect(() => s.press(DELETE)).toThrow('nothing to press');
     expect(phone.api.waNumberDeleteCounts).not.toHaveBeenCalled();
   });
+});
+
+describe('the lists behind the sheet ask again (R-M9)', () => {
+  it('a deleted number takes its chats, contacts, leads and tasks off every list', async () => {
+    const asked = [inboxStore, contactStore, leadStore, taskStore].map((store) => {
+      const heard = vi.fn();
+      store.subscribe(heard);
+      return heard;
+    });
+    phone.me = person('manager');
+    api();
+    phone.params = { projectId: PROJECT, numberId: NUMBER };
+    const s = phone.show(DeleteNumber);
+    await settle();
+    s.press(t('integrations.whatsapp.delete.confirm'));
+    await settle();
+    for (const heard of asked) expect(heard).toHaveBeenCalled();
+  });
+
+  it('a disconnected number: the Inbox asks which numbers work', async () => {
+    const heard = vi.fn();
+    inboxStore.subscribe(heard);
+    phone.me = person('manager');
+    api();
+    phone.params = { projectId: PROJECT, platform: 'whatsapp', numberId: NUMBER };
+    const s = phone.show(Disconnect);
+    await settle();
+    s.press(t('integrations.disconnect.confirm'));
+    await settle();
+    expect(heard).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Disconnect', Disconnect, 'disconnectIntegration', 'integrations.disconnect.confirm'],
+    ['Delete', DeleteNumber, 'deleteWaNumber', 'integrations.whatsapp.delete.confirm'],
+  ] as const)(
+    '%s of one that somebody else has just removed: back to the list with a word',
+    async (_n, Sheet, call, button) => {
+      phone.me = person('manager');
+      api({ [call]: vi.fn(async () => Promise.reject(new ApiError('NOT_FOUND', 404))) });
+      phone.params = { projectId: PROJECT, platform: 'whatsapp', numberId: NUMBER };
+      const s = phone.show(Sheet);
+      await settle();
+      s.press(t(button));
+      await settle();
+      expect(phone.toast).toHaveBeenCalledWith(t('states.error.notFound'), 'error');
+      expect(phone.router.back).toHaveBeenCalledTimes(1);
+    },
+  );
 });

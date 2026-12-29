@@ -7,12 +7,17 @@ import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
+import { contactStore } from '../lib/data/contact-store.ts';
+import { inboxStore } from '../lib/data/inbox-store.ts';
 import { integrationsStore } from '../lib/data/integrations-store.ts';
+import { leadStore } from '../lib/data/lead-store.ts';
+import { taskStore } from '../lib/data/task-store.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
 import { deleteSentence } from '../lib/integrations/cards.ts';
 import { useWaNumber } from '../lib/integrations/use-wa-number.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
@@ -33,6 +38,7 @@ function DeleteSheet() {
   );
   // The number's label and digits are read by its id, never passed through the address (M23-13).
   const number = useWaNumber(projectId, numberId);
+  const [once] = useState(onceAtATime); // a second tap before the screen is drawn again
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,12 +50,21 @@ function DeleteSheet() {
       save: async () => {
         await api.deleteWaNumber(projectId, numberId);
         integrationsStore.bump();
+        // Its chats and people are gone: no list may go on showing them (as after deleting a contact).
+        inboxStore.clear();
+        contactStore.bump();
+        leadStore.clear();
+        taskStore.clear();
         toast(t('integrations.whatsapp.delete.done'));
       },
       stillOpen,
       leave: () => router.back(),
       failed: t('integrations.whatsapp.delete.failed'),
       inSheet: setError,
+      missing: (text) => {
+        integrationsStore.bump();
+        toast(text, 'error');
+      },
       gone: alertGone(t('states.error.title')),
       end: () => setBusy(false),
     });
@@ -77,7 +92,7 @@ function DeleteSheet() {
                 : t('integrations.whatsapp.delete.confirm')
             }
             disabled={offline || busy || counts.status !== 'ready' || !number.ready}
-            onPress={() => void confirm()}
+            onPress={() => void once(confirm)}
           />
         </>
       }

@@ -1,6 +1,7 @@
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { ProjectTitle } from '../components/layout/project-title.tsx';
 import { Screen } from '../components/layout/screen.tsx';
 import { ErrorState } from '../components/states/error-state.tsx';
 import { LoadingState } from '../components/states/loading-state.tsx';
@@ -26,6 +27,7 @@ import {
   sitesToEdit,
 } from '../lib/integrations/website.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
 import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
@@ -40,6 +42,9 @@ import { colors, fonts, MIN_TARGET, space } from '../theme/theme.ts';
 export default function WebsiteFormRoute() {
   return (
     <RequireRoute path="/integrations">
+      <Stack.Screen
+        options={{ headerTitle: () => <ProjectTitle title={t('integrations.snippet.title')} /> }}
+      />
       <Gate />
     </RequireRoute>
   );
@@ -73,6 +78,7 @@ function Form({ projectId }: { projectId: string }) {
   // What the server has: leaving with anything else on screen asks first (M23-25).
   const [saved, setSaved] = useState<string[]>([]);
   const [error, setError] = useState<{ index: number; text: string } | null>(null);
+  const [once] = useState(onceAtATime); // a second tap before the screen is drawn again
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const loaded = useRef(false);
@@ -171,7 +177,7 @@ function Form({ projectId }: { projectId: string }) {
               variant="primary"
               label={saving ? t('integrations.snippet.saving') : t('integrations.snippet.save')}
               disabled={offline || saving}
-              onPress={() => void save()}
+              onPress={() => void once(save)}
             />
           </>
         ) : undefined

@@ -8,6 +8,7 @@ import { useToast } from '../components/ui/toast.tsx';
 import { t } from '../lib/i18n/index.ts';
 import { newFormKey } from '../lib/integrations/new-form-key.ts';
 import { alertGone } from '../lib/nav/alert-gone.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { saveThen } from '../lib/nav/save-then.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
@@ -22,6 +23,7 @@ function KeySheet() {
   const { api } = useSession();
   const toast = useToast();
   const offline = useOffline();
+  const [once] = useState(onceAtATime); // a second tap before the screen is drawn again
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +40,9 @@ function KeySheet() {
       leave: () => router.back(),
       failed: t('integrations.snippet.rotateFailed'),
       inSheet: setError,
+      missing: (text) => {
+        toast(text, 'error');
+      },
       gone: alertGone(t('states.error.title')),
       end: () => setBusy(false),
     });
@@ -60,7 +65,7 @@ function KeySheet() {
               busy ? t('integrations.snippet.rotating') : t('integrations.snippet.rotateConfirm')
             }
             disabled={offline || busy}
-            onPress={() => void confirm()}
+            onPress={() => void once(confirm)}
           />
         </>
       }
