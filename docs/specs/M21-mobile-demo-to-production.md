@@ -71,7 +71,7 @@ git grep -nIiE "dev.?login|dev.?bypass|devSignIn|__DEV__|states-demo|sheet-demo|
 **So it cannot come back:** add `app/scripts/check-no-demo.mjs` to `pnpm lint`. It fails on the words above in `app/src` and `app/messages`, on a `REPLACE-WITH` in `eas.json`, and on an `http://` address in the `preview` or `production` profile.
 
 **Done when**
-- [ ] The search finds nothing outside the "Keep" list, and each thing kept has a reason.
+- [x] The search finds nothing outside the "Keep" list, and each thing kept has a reason.
 - [x] The new check fails when one demo word is put back, and passes without it.
 - [ ] A person signs in locally with email, password and code.
 - [ ] `pnpm db:seed` with `APP_ENV=production` refuses, with a test.
