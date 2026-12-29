@@ -11,7 +11,7 @@ import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { isSessionOver } from '../lib/api/error.ts';
 import { saveErrorMessage } from '../lib/api/error-message.ts';
-import { type CreateResult, createClient, findCreated, NONE_LOST } from '../lib/clients/create.ts';
+import { type CreateResult, createClient, findCreated, NO_TRIES } from '../lib/clients/create.ts';
 import {
   type ClientForm,
   conflictField,
@@ -48,8 +48,7 @@ function NewClient() {
   const [notice, setNotice] = useState<string | null>(null);
   /** The answer was lost and the list could not be read: the button only looks again. */
   const [unsure, setUnsure] = useState(false);
-  const before = useRef<string[] | null>(null);
-  const lost = useRef(NONE_LOST()).current;
+  const tries = useRef(NO_TRIES()).current;
   const leave = useLeaveGuard(JSON.stringify(form) !== JSON.stringify(EMPTY_CLIENT));
   const stillOpen = useStillOpen();
   /** The answer came after the form was closed: there is no form to show it in. */
@@ -93,14 +92,11 @@ function NewClient() {
     if (!hasBasics(form) || !websiteOk(form.website) || !emailOk(form.email)) return;
     setBusy(true);
     setNotice(null);
-    // The ones that were there before the first try: a lost answer never takes one of those for the new one.
-    if (project.status === 'ready') before.current ??= project.options.map((o) => o.id);
-    const known = before.current ?? [];
     try {
       finish(
         unsure
-          ? await findCreated(api, form.name, known)
-          : await createClient(api, toCreateRequest(form), known, lost),
+          ? await findCreated(api, form.name, tries.known)
+          : await createClient(api, toCreateRequest(form), tries),
       );
     } catch (e) {
       if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell the next person

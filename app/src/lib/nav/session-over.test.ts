@@ -82,7 +82,10 @@ const screens = {
   },
   'a new client project': (error: ApiError) => {
     phone.me = person('super_admin');
-    phone.api = { createProject: vi.fn(async () => Promise.reject(error)), clients: vi.fn() };
+    phone.api = {
+      createProject: vi.fn(async () => Promise.reject(error)),
+      clients: vi.fn(async () => ({ rows: [] })),
+    };
     const s = phone.show(NewClient);
     s.type(NAME, t('clients.form.name'));
     s.type('Clinic', t('clients.form.industry'));
@@ -130,7 +133,9 @@ describe.each(Object.entries(screens))('%s', (_name, open) => {
       if (!closed) expect(s.all().filter((e) => e.props.icon === 'alert')).toEqual([]);
       s.unmount();
     }
-    expect(phone.api.clients ?? vi.fn()).not.toHaveBeenCalled(); // no look with the next session
+    // No look with the next person's session: a new client project asks once, before it is sent.
+    const looks = vi.mocked(phone.api.clients as () => unknown)?.mock.calls.length ?? 0;
+    expect(looks).toBe('createProject' in phone.api ? 1 : 0);
   });
 
   it('a server error after it was closed is still told', async () => {

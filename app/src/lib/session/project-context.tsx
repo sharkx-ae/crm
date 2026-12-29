@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import type { ProjectOption } from '../../contracts/projects.ts';
+import { newestOnly } from '../data/latest-gate.ts';
 import { clearForProjectChange, clearForSignOut } from '../data/store-registry.ts';
 import { removeLeftovers } from '../files/leftovers.ts';
 import { canChoose, openProject, resolveProject, sameOptionIds } from './project-choice.ts';
@@ -67,6 +68,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const options = loaded && 'options' in loaded ? loaded.options : null;
   const optionsRef = useRef<ProjectOption[] | null>(null);
   optionsRef.current = options;
+  // The list is asked for from four places at once (here, `reload`, `open`, after a 404) and the answers can come in any
+  // order. One asked for before the list in use is dropped: it could be without the client project that is on screen.
+  const lists = useRef(newestOnly()).current;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `nonce` is the manual reload trigger
   useEffect(() => {
@@ -80,9 +84,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       return;
     }
     let live = true;
+    const use = lists.ask();
     let again: ReturnType<typeof setTimeout> | undefined;
     api.projects().then(
-      (res) => live && setLoaded({ options: res.options }),
+      (res) => live && use() && setLoaded({ options: res.options }),
       (error) => {
         if (!live) return;
         // What is on screen stays, with a form the person is typing in. It may hold an old name or time zone, so the
@@ -95,7 +100,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       live = false;
       clearTimeout(again);
     };
-  }, [signedIn, api, nonce]);
+  }, [signedIn, api, nonce, lists]);
 
   // Access to the open project can be taken away while the app is open: the api then answers 404. Ask for the options
   // again, quietly (no loading state); when the project is gone, the first one left takes its place.
@@ -109,10 +114,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       if (busy || now - last < RECHECK_MS) return;
       busy = true;
       last = now;
+      const use = lists.ask();
       api
         .projects()
         .then((res) => {
-          if (!live) return;
+          if (!live || !use()) return;
           setLoaded((cur) =>
             cur && 'options' in cur && sameOptionIds(cur.options, res.options)
               ? cur
@@ -128,16 +134,23 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       live = false;
       stop();
     };
-  }, [signedIn, api, onNotFound]);
+  }, [signedIn, api, onNotFound, lists]);
 
-  const reload = useCallback((id?: string) => {
-    const wanted = typeof id === 'string' ? id : null; // as an onPress handler it gets an event
-    if (wanted) setChosen(wanted);
-    // Without a list, or for a project that is not in it yet, there is nothing right to show: loading.
-    const known = optionsRef.current;
-    if (!known || (wanted && !known.some((o) => o.id === wanted))) setLoaded(null);
-    setNonce((n) => n + 1);
-  }, []);
+  const reload = useCallback(
+    (id?: string) => {
+      const wanted = typeof id === 'string' ? id : null; // as an onPress handler it gets an event
+      if (wanted) setChosen(wanted);
+      // Without a list, or for a project that is not in it yet, there is nothing right to show: loading.
+      const known = optionsRef.current;
+      if (!known || (wanted && !known.some((o) => o.id === wanted))) {
+        setLoaded(null);
+        optionsRef.current = null;
+      }
+      if (wanted) lists.dropAsked(); // what was asked before may be without it
+      setNonce((n) => n + 1);
+    },
+    [lists],
+  );
   // Moves on at every sign-in and sign-out, so an answer asked for by an earlier session is never used.
   const sessionEpoch = useRef(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `signedIn` is the trigger
@@ -148,20 +161,29 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     async (id: string, isCurrent: () => boolean = () => true) => {
       const epoch = sessionEpoch.current;
       const current = () => epoch === sessionEpoch.current && isCurrent();
+      let use = () => true;
       const res = await openProject(
         optionsRef.current,
         id,
-        async () => (await api.projects()).options,
+        async () => {
+          use = lists.ask();
+          return (await api.projects()).options;
+        },
         current,
       );
       if (res.options) {
-        optionsRef.current = res.options;
-        setLoaded({ options: res.options });
+        // A newer list came first, or is on its way: that one says whether the client project is there.
+        if (!use()) {
+          if (!optionsRef.current?.some((o) => o.id === id)) return false;
+        } else {
+          optionsRef.current = res.options;
+          setLoaded({ options: res.options });
+        }
       }
       if (res.ok) setChosen(id);
       return res.ok;
     },
-    [api],
+    [api, lists],
   );
   const select = useCallback((id: string) => {
     const known = optionsRef.current;

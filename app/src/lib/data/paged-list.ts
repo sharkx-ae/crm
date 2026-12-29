@@ -7,6 +7,11 @@ export type PagedState<Row, Extra> = {
   rows: Row[];
   page: number;
   total: number;
+  /**
+   * How many the total went down by while the pages were loaded. Those people may still stand among the rows, so the rows
+   * can reach the total before the last ones were asked for.
+   */
+  gone: number;
   extra: Extra | null;
   /** `loading` = nothing to show yet; `refreshing` = showing rows, replacing them. */
   status: 'loading' | 'ready' | 'error' | 'refreshing';
@@ -37,6 +42,7 @@ export function initialPaged<Row, Extra>(key: string): PagedState<Row, Extra> {
     rows: [],
     page: 0,
     total: 0,
+    gone: 0,
     extra: null,
     status: 'loading',
     more: 'idle',
@@ -63,13 +69,16 @@ export function pagedReducer<Row extends { id: string }, Extra>(
       // With cursors the api says itself whether more follows. Its "total" counts only the pages, not the rows folded in
       // since (a message that arrived in an open chat), so with it the older messages could no longer be reached.
       const total = e.more === undefined ? e.total : rows.length + (e.more ? 1 : 0);
+      const end = e.page > 1 && e.rows.length === 0;
       return {
         ...s,
         rows,
         page: e.page,
+        gone:
+          e.page === 1 || end || e.more !== undefined ? 0 : s.gone + Math.max(0, s.total - e.total),
         // Rows shift while the person scrolls, and one seen twice is dropped, so the count can end below the api's total.
         // An empty page is the end, whatever the total says: without this the list would ask for more forever.
-        total: e.page > 1 && e.rows.length === 0 ? s.rows.length : total,
+        total: end ? s.rows.length : total,
         extra: e.extra,
         status: 'ready',
         more: 'idle',
@@ -112,4 +121,4 @@ export const isFailedRefresh = <R, E>(s: PagedState<R, E>, e: { key: string; pag
   e.key === s.key && e.page === 1 && s.rows.length > 0;
 
 export const hasMore = <R, E>(s: PagedState<R, E>) =>
-  s.status !== 'loading' && s.rows.length < s.total;
+  s.status !== 'loading' && s.rows.length < s.total + s.gone;

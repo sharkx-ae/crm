@@ -161,10 +161,93 @@ describe('the list is read again while the person works (R-M6)', () => {
     }
   });
 
+  it('failed reads make one chain of tries, a project taken away meanwhile goes at the next 404, and a sign-out ends it', async () => {
+    vi.useFakeTimers();
+    try {
+      api.projects.mockRejectedValue(new Error('offline'));
+      for (let i = 0; i < 3; i++) {
+        project.reload();
+        tree.all();
+        await vi.advanceTimersByTimeAsync(5_000);
+      }
+      const asked = api.projects.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(api.projects.mock.calls.length - asked).toBe(4); // one each 15 s, not three
+      // Between two tries the api answers 404 for the open one: the list is read at once, not after 15 s.
+      api.projects.mockResolvedValue({ options: [option(OTHER_PROJECT)] });
+      notFound();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(chosen()).toBe(OTHER_PROJECT);
+      expect(leadStore.get('lead-1')).toBeUndefined();
+      api.projects.mockRejectedValue(new Error('offline'));
+      await vi.advanceTimersByTimeAsync(16_000);
+      session.status = 'signedOut'; // by the person, or by a 401
+      tree.render();
+      const before = api.projects.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(api.projects).toHaveBeenCalledTimes(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a new client project whose list fails still gets the error page with Retry', async () => {
     api.projects.mockRejectedValue(new Error('offline'));
     project.reload('new');
     await settle();
     expect(project.status).toBe('error');
+  });
+});
+
+describe('answers that come in another order than they were asked for', () => {
+  const answers = () => {
+    const given: ((ids: string[]) => void)[] = [];
+    api.projects.mockImplementation(
+      () => new Promise((r) => given.push((ids) => r({ options: ids.map(option) }))),
+    );
+    return given;
+  };
+
+  it('an older list does not take away the new client project that was opened since', async () => {
+    const given = answers();
+    project.reload();
+    tree.all();
+    const opened = project.open('new');
+    given[1]?.([PROJECT, 'new']);
+    expect(await opened).toBe(true);
+    await settle();
+    expect(chosen()).toBe('new');
+    given[0]?.([PROJECT]);
+    await settle();
+    expect(chosen()).toBe('new');
+  });
+
+  it('nor shows the first one while the new one is waited for', async () => {
+    const given = answers();
+    notFound(); // a re-check is on its way
+    project.reload('new');
+    tree.all();
+    given[0]?.([OTHER_PROJECT]);
+    await settle();
+    expect(project.status).toBe('loading');
+    given[1]?.([PROJECT, 'new']);
+    await settle();
+    expect(chosen()).toBe('new');
+  });
+
+  it('a tap of the person who signed out chooses nothing for the next one', async () => {
+    const given = answers();
+    const opened = project.open('new');
+    session.status = 'signedOut';
+    tree.render();
+    session.status = 'signedIn';
+    tree.render();
+    given[0]?.([PROJECT, 'new']);
+    expect(await opened).toBe(false);
+    await settle();
+    expect(project.status).toBe('loading');
+    given[1]?.([OTHER_PROJECT]);
+    await settle();
+    expect(chosen()).toBe(OTHER_PROJECT);
   });
 });
