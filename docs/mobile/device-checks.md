@@ -73,6 +73,19 @@ The titles were measured with the app's own font and the cards drawn in tests an
 - [ ] TalkBack and VoiceOver: the two theme choices say which one is selected.
 - [ ] Top right on every tab is the three-line button; it says "Open menu". The Menu, the tabs and Settings look like the web's icons.
 
+## M24 S8 · Edit and delete a lead
+
+- [ ] Edit lead with the keyboard up, iPhone and Android: every field can be reached and typed in, Save stays above the keyboard, and after a refused save the field with the error is on screen.
+- [ ] Phone and email open their own keyboards and read from left to right, also with the app in right-to-left.
+- [ ] Change something and leave with the header Back, the iPhone swipe and Android Back: each asks first. With nothing changed, none asks.
+- [ ] Appointment: choose a day and a time on the wheels, save, and the web shows the same clock time (client project in another zone than the phone). Clear and save empties it on the web.
+- [ ] Each of the seven fields changed on the phone shows the same on the web, with one audit row and one line in the activity. A number another contact has is refused under Phone.
+- [ ] Delete from the lead page: the sheet shows Cancel and the red button (light: Ember border and icon, Indigo label), the page closes, and the lead is gone from Leads, Pipeline, Contacts, Overview, Tasks and the chat's lead row. The contact and chat are still on the web.
+- [ ] Edit from a contact profile with one lead and with several. Delete a person's only lead from there: the profile closes.
+- [ ] Aeroplane mode in the middle of a save and of a delete: nothing is sent twice, and the screen says what happened.
+- [ ] Signed in as a client user: no menu on the lead page.
+- [ ] 200 % text and a screen reader on Edit lead, the appointment sheets and the delete sheet.
+
 ## M13 · Menu
 
 - [ ] A client user, a manager and the super admin each see exactly their rows.

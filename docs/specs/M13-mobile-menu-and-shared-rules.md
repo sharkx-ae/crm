@@ -128,7 +128,7 @@ Pipeline, contacts, reports, settings, client projects, team and audit log need 
 
 - Connecting a WhatsApp number by QR code, and saving a report as PDF (reasons in M16 and M18).
 - Automation: hidden on the web today, so the app does not show it either (M17).
-- Outside this request, and still as M0 and M10 say: adding and editing tasks, the full lead edit form, deleting a lead or a chat, and sending a file in a chat.
+- Outside this request, and still as M0 and M10 say: adding and editing tasks, deleting a chat, and sending a file in a chat (M24 S8 brought the full lead edit form and deleting a lead to the phone).
 
 ## Tests
 
