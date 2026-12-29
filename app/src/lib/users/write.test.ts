@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/error.ts';
 import { t } from '../i18n/index.ts';
-import { inviteFailure, onceAtATime, userWrite, type WriteKind, writeFailure } from './write.ts';
+import { onceAtATime } from '../nav/once.ts';
+import { inviteFailure, userWrite, type WriteKind, writeFailure } from './write.ts';
 
 const api = (code: ApiError['code'], status: number) => new ApiError(code, status);
 const lost = new ApiError('INTERNAL', 0, { kind: 'timeout' });

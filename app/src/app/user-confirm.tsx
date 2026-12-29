@@ -9,6 +9,7 @@ import { useToast } from '../components/ui/toast.tsx';
 import { GoneSheet } from '../components/users/gone-sheet.tsx';
 import { type UserTarget, useUserStore } from '../lib/data/user-store.ts';
 import { t } from '../lib/i18n/index.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
@@ -16,7 +17,7 @@ import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { afterUserChange } from '../lib/users/changed.ts';
 import { deleteTexts, disableBody, usersPath } from '../lib/users/view.ts';
-import { onceAtATime, userWrite } from '../lib/users/write.ts';
+import { userWrite } from '../lib/users/write.ts';
 
 // Disable or delete one person (M17 S1, M19 S2), with the web's words and Cancel first. Which delete words are used
 // depends on whether they are in another client project.

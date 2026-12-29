@@ -10,12 +10,13 @@ import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { type ProjectDetail, projectCity } from '../contracts/projects.ts';
-import { isSessionOver } from '../lib/api/error.ts';
+import { ApiError, isSessionOver } from '../lib/api/error.ts';
 import { saveErrorMessage } from '../lib/api/error-message.ts';
 import { conflictField, hasBasics } from '../lib/clients/form.ts';
 import { clientsChanged } from '../lib/data/signal.ts';
 import { useResource } from '../lib/data/use-resource.ts';
 import { t } from '../lib/i18n/index.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
@@ -54,6 +55,7 @@ function EditForm({ project: saved }: { project: ProjectDetail }) {
   const toast = useToast();
   const offline = useOffline();
   const [form, setForm] = useState(() => basicsOf(saved));
+  const [once] = useState(onceAtATime); // a second tap before the screen is drawn again
   const [busy, setBusy] = useState(false);
   const [taken, setTaken] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -62,7 +64,7 @@ function EditForm({ project: saved }: { project: ProjectDetail }) {
   const stillOpen = useStillOpen();
 
   const save = async () => {
-    if (busy || !hasBasics(form)) return;
+    if (!hasBasics(form)) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -74,12 +76,20 @@ function EditForm({ project: saved }: { project: ProjectDetail }) {
       });
       toast(t('clients.edit.saved', { name: next.name }));
       clientsChanged.bump();
-      if (project.status === 'ready') project.reload(); // the name is shown on every screen
+      project.reload(); // the name is shown on every screen
       if (!stillOpen()) return;
       leave();
       router.back();
     } catch (e) {
       if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell the next person
+      if (e instanceof ApiError && e.code === 'NOT_FOUND') {
+        // Deleted on the web meanwhile: nothing left to edit, so back to the list, which asks again (M13 S2).
+        toast(t('clients.gone'), 'error');
+        clientsChanged.bump();
+        if (!stillOpen()) return;
+        leave();
+        return router.back();
+      }
       if (!stillOpen())
         return Alert.alert(
           t('clients.edit.title', { name: saved.name }),
@@ -105,7 +115,7 @@ function EditForm({ project: saved }: { project: ProjectDetail }) {
             label={t(busy ? 'common.saving' : 'common.saveChanges')}
             loading={busy}
             disabled={offline || !dirty || !hasBasics(form)}
-            onPress={() => void save()}
+            onPress={() => void once(save)}
           />
         </>
       }

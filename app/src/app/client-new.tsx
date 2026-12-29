@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { BasicsFields } from '../components/clients/basics-fields.tsx';
 import { Screen } from '../components/layout/screen.tsx';
@@ -11,7 +11,7 @@ import { TextField } from '../components/ui/text-field.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { isSessionOver } from '../lib/api/error.ts';
 import { saveErrorMessage } from '../lib/api/error-message.ts';
-import { type CreateResult, createClient, findCreated } from '../lib/clients/create.ts';
+import { type CreateResult, createClient, findCreated, NONE_LOST } from '../lib/clients/create.ts';
 import {
   type ClientForm,
   conflictField,
@@ -23,6 +23,7 @@ import {
 } from '../lib/clients/form.ts';
 import { clientsChanged } from '../lib/data/signal.ts';
 import { t } from '../lib/i18n/index.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
@@ -41,11 +42,14 @@ function NewClient() {
   const offline = useOffline();
   const [form, setForm] = useState<ClientForm>(EMPTY_CLIENT);
   const [touched, setTouched] = useState(false);
+  const [once] = useState(onceAtATime); // a second tap before the screen is drawn again
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<'name' | 'email' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** The answer was lost and the list could not be read: the button only looks again. */
   const [unsure, setUnsure] = useState(false);
+  const before = useRef<string[] | null>(null);
+  const lost = useRef(NONE_LOST()).current;
   const leave = useLeaveGuard(JSON.stringify(form) !== JSON.stringify(EMPTY_CLIENT));
   const stillOpen = useStillOpen();
   /** The answer came after the form was closed: there is no form to show it in. */
@@ -65,6 +69,8 @@ function NewClient() {
     }
     setUnsure(false);
     if (res.kind === 'notCreated') return say(t('clients.form.notCreated'));
+    if (res.kind === 'nameTaken')
+      return stillOpen() ? setConflict('name') : say(t('clients.form.nameTaken'));
     const params = { name: form.name.trim(), email: form.email.trim() };
     toast(
       res.firstUser
@@ -76,7 +82,7 @@ function NewClient() {
     );
     clientsChanged.bump();
     // Someone who left the form stays where they are, in the client project they are in.
-    if (project.status === 'ready') project.reload(stillOpen() ? res.id : undefined);
+    project.reload(stillOpen() ? res.id : undefined);
     if (!stillOpen()) return;
     leave();
     router.dismissTo('/overview');
@@ -84,12 +90,17 @@ function NewClient() {
 
   const submit = async () => {
     setTouched(true);
-    if (busy || !hasBasics(form) || !websiteOk(form.website) || !emailOk(form.email)) return;
+    if (!hasBasics(form) || !websiteOk(form.website) || !emailOk(form.email)) return;
     setBusy(true);
     setNotice(null);
+    // The ones that were there before the first try: a lost answer never takes one of those for the new one.
+    if (project.status === 'ready') before.current ??= project.options.map((o) => o.id);
+    const known = before.current ?? [];
     try {
       finish(
-        unsure ? await findCreated(api, form.name) : await createClient(api, toCreateRequest(form)),
+        unsure
+          ? await findCreated(api, form.name, known)
+          : await createClient(api, toCreateRequest(form), known, lost),
       );
     } catch (e) {
       if (isSessionOver(e)) return; // the session changed meanwhile: nothing to tell the next person
@@ -121,7 +132,7 @@ function NewClient() {
             )}
             loading={busy}
             disabled={offline || !hasBasics(form)}
-            onPress={() => void submit()}
+            onPress={() => void once(submit)}
           />
         </>
       }

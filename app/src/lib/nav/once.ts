@@ -10,3 +10,17 @@ export function once(): (run: () => void) => void {
     run();
   };
 }
+
+/** One call at a time: two fast taps on one button send one request. */
+export function onceAtATime() {
+  let busy = false;
+  return async (run: () => Promise<void>): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    try {
+      await run();
+    } finally {
+      busy = false;
+    }
+  };
+}

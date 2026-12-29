@@ -2,9 +2,12 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { SheetContent } from '../components/layout/sheet.tsx';
 import { EmptyState } from '../components/states/empty-state.tsx';
+import { ErrorState } from '../components/states/error-state.tsx';
+import { LoadingState } from '../components/states/loading-state.tsx';
 import { OptionRow } from '../components/ui/option-row.tsx';
 import { SearchField } from '../components/ui/search-field.tsx';
 import { t } from '../lib/i18n/index.ts';
+import { once } from '../lib/nav/once.ts';
 import { useProject } from '../lib/session/project-context.tsx';
 import { RequireSession } from '../lib/session/require-session.tsx';
 
@@ -14,12 +17,22 @@ function PickerSheet() {
   const router = useRouter();
   const project = useProject();
   const [q, setQ] = useState('');
+  const [first] = useState(once); // a second fast tap would also close the screen under the sheet
   const options = project.status === 'ready' ? project.options : [];
   const shown = useMemo(
     () => options.filter((o) => o.name.toLowerCase().includes(q.trim().toLowerCase())),
     [options, q],
   );
-  if (project.status !== 'ready') return null;
+  if (project.status !== 'ready')
+    return (
+      <SheetContent title={t('leads.picker.title')}>
+        {project.status === 'error' ? (
+          <ErrorState error={project.error} onRetry={project.reload} />
+        ) : (
+          <LoadingState rows={3} />
+        )}
+      </SheetContent>
+    );
   return (
     <SheetContent title={t('leads.picker.title')}>
       {options.length === 0 ? (
@@ -40,10 +53,12 @@ function PickerSheet() {
               title={o.name}
               hint={[o.city, o.industry].filter(Boolean).join(' · ') || undefined}
               selected={project.project?.id === o.id}
-              onPress={() => {
-                if (project.project?.id !== o.id) project.select(o.id); // filters and held data reset with it
-                router.back();
-              }}
+              onPress={() =>
+                first(() => {
+                  if (project.project?.id !== o.id) project.select(o.id); // filters and held data reset with it
+                  router.back();
+                })
+              }
             />
           ))}
         </>

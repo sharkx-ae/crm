@@ -1,5 +1,5 @@
-import { Stack, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { ClientCard } from '../components/clients/client-card.tsx';
 import { contentColumn } from '../components/layout/column.ts';
@@ -12,7 +12,9 @@ import { OfflineBanner } from '../components/states/offline-banner.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { KpiTile } from '../components/ui/kpi-tile.tsx';
 import { SearchField } from '../components/ui/search-field.tsx';
+import { useToast } from '../components/ui/toast.tsx';
 import { can } from '../contracts/session.ts';
+import { latestGate } from '../lib/data/latest-gate.ts';
 import { clientsChanged } from '../lib/data/signal.ts';
 import { useKeptResource } from '../lib/data/use-kept-resource.ts';
 import { useRefreshOnReturn } from '../lib/data/use-list-refresh.ts';
@@ -39,7 +41,8 @@ function Clients() {
   const router = useRouter();
   const { api } = useSession();
   const me = useMe();
-  const project = useProject();
+  const toast = useToast();
+  const openProject = useProject().open;
   const offline = useOffline();
   const { sizeClass } = useSizeClass();
   const columns = cardColumns(sizeClass);
@@ -56,13 +59,19 @@ function Clients() {
 
   const data = state.status === 'ready' ? state.data : null;
   const rows = useMemo(() => chunk(data?.rows ?? [], columns), [data, columns]);
-  const select = project.status === 'ready' ? project.select : null;
+  // One made after sign-in is in this list but not yet in the app's own: that list is asked for again first, and Overview
+  // opens only when the tapped client project is the chosen one (M23-17). Only the latest tap counts, and none after leaving.
+  const taps = useRef(latestGate()).current;
+  useFocusEffect(useCallback(() => () => void taps.next(), [taps]));
   const open = useCallback(
-    (id: string) => {
-      select?.(id);
-      router.dismissTo('/overview');
+    async (id: string) => {
+      const mine = taps.next();
+      const ok = await openProject(id, () => taps.isLatest(mine));
+      if (!taps.isLatest(mine)) return;
+      if (ok) router.dismissTo('/overview');
+      else toast(t('clients.openFailed'), 'error');
     },
-    [select, router],
+    [openProject, router, taps, toast],
   );
   const actions = useCallback(
     (id: string) => router.push({ pathname: '/client-actions', params: { id } }),

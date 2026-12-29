@@ -13,6 +13,7 @@ import { useToast } from '../components/ui/toast.tsx';
 import { isSessionOver } from '../lib/api/error.ts';
 import { usersChanged } from '../lib/data/signal.ts';
 import { t } from '../lib/i18n/index.ts';
+import { onceAtATime } from '../lib/nav/once.ts';
 import { RequireRoute } from '../lib/nav/require-route.tsx';
 import { useLeaveGuard } from '../lib/nav/use-leave-guard.ts';
 import { useStillOpen } from '../lib/nav/use-still-open.ts';
@@ -21,7 +22,7 @@ import { useProject } from '../lib/session/project-context.tsx';
 import { RequireSession } from '../lib/session/require-session.tsx';
 import { useSession } from '../lib/session/session-context.tsx';
 import { canSend, emailOk, inviteBody, inviteDone, usersPath } from '../lib/users/view.ts';
-import { inviteFailure, onceAtATime } from '../lib/users/write.ts';
+import { inviteFailure } from '../lib/users/write.ts';
 import { space } from '../theme/theme.ts';
 
 // Invite a manager (`projectId` null) or a client user (M17 S1, M19 S2). A lost answer is told, never sent again by
