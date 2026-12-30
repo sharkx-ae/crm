@@ -31,8 +31,8 @@ export function Button({
   accessibilityHint?: string;
   /** What a screen reader says when the label alone does not say which item it is for. */
   accessibilityLabel?: string;
-  /** A 1.5 stroke icon before the label; the label still carries the meaning. */
-  icon?: IconName;
+  /** A 1.5 stroke icon before the label; the label still carries the meaning. null: no icon, also on a danger button. */
+  icon?: IconName | null;
 }) {
   const { name, colors } = useTheme();
   const styles = useStyles();
@@ -43,7 +43,7 @@ export function Button({
   const danger = variant === 'danger';
   // In Light, Ember is too weak as text on White: a dangerous button has an Ember border and icon, and an Indigo label
   // (M24 S1). So it always has an icon there.
-  const shownIcon = icon ?? (danger && name === 'light' ? 'alert' : undefined);
+  const shownIcon = icon === undefined && danger && name === 'light' ? 'alert' : icon;
   const iconColor = primary ? colors.onAccent : danger ? colors.dangerIcon : colors.ink;
   return (
     <Pressable

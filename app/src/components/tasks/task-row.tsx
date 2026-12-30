@@ -41,7 +41,8 @@ export const TaskRow = memo(function TaskRow({
         style={styles.control}
       >
         <View style={[styles.circle, done && styles.circleDone]}>
-          {done ? <Icon name="check" size={18} color={colors.accent} /> : null}
+          {/* A check in an open task too, so the circle reads as "mark done". */}
+          <Icon name="check" size={18} color={done ? colors.accent : colors.inkMuted} />
         </View>
       </Pressable>
       <Pressable
@@ -57,9 +58,7 @@ export const TaskRow = memo(function TaskRow({
         onPress={() => onOpen(task)}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
       >
-        <Text variant="bodyStrong" numberOfLines={large ? undefined : 2}>
-          {task.title}
-        </Text>
+        <Text variant="bodyStrong">{task.title}</Text>
         <View style={styles.meta}>
           {task.overdue && !done ? <View style={styles.dot} /> : null}
           <Text tone="muted" numberOfLines={large ? undefined : 2} style={styles.metaText}>
@@ -95,8 +94,8 @@ const useStyles = themed((colors) =>
       width: 28,
       height: 28,
       borderRadius: 14,
-      borderWidth: 1.5,
-      borderColor: colors.lineStrong,
+      borderWidth: 2,
+      borderColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },

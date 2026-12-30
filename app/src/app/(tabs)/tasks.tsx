@@ -9,6 +9,7 @@ import { EmptyState } from '../../components/states/empty-state.tsx';
 import { ErrorState } from '../../components/states/error-state.tsx';
 import { LoadingState } from '../../components/states/loading-state.tsx';
 import { TaskRow } from '../../components/tasks/task-row.tsx';
+import { Button } from '../../components/ui/button.tsx';
 import { Chip } from '../../components/ui/chip.tsx';
 import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
@@ -93,6 +94,13 @@ function TasksBody({ projectId }: { projectId: string }) {
 
   return (
     <Screen
+      footer={
+        <Button
+          variant="primary"
+          label={t('tasks.new.add')}
+          onPress={() => router.push({ pathname: '/task-new', params: { projectId } })}
+        />
+      }
       header={
         <>
           <TabHeader title={t('shell.tabs.tasks')} />

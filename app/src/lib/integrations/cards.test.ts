@@ -46,7 +46,9 @@ describe('the cards', () => {
     expect(cardLine(card({ connectEnabled: false, reasonKey: 'awaiting' }), ago)).toBe(
       'Coming soon.',
     );
-    expect(cardLine(card(), ago)).toBe('Skyline Residences · Last lead 4 min ago');
+    expect(cardLine(card(), ago)).toBe(
+      `Skyline Residences · ${'Last lead 4 min ago'.replaceAll(' ', '\u00a0')}`,
+    );
     expect(cardLine(card({ accountLabel: null, lastDataAt: null }), ago)).toBeNull();
   });
 

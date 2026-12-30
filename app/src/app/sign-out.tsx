@@ -27,7 +27,12 @@ function SignOutSheet() {
       compact
       footer={
         <>
-          <Button variant="danger" label={t('account.signOut')} onPress={() => first(confirm)} />
+          <Button
+            variant="danger"
+            icon={null}
+            label={t('account.signOut')}
+            onPress={() => first(confirm)}
+          />
           <Button label={t('account.stay')} onPress={close} />
         </>
       }

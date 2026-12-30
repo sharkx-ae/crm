@@ -151,7 +151,7 @@ function RootStack() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="sign-in" />
-      <Stack.Screen name="code" options={{ ...header, title: t('auth.code.title') }} />
+      <Stack.Screen name="code" />
       <Stack.Screen name="forgot-password" options={sheet} />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="sign-out" options={compactSheet} />
@@ -163,6 +163,7 @@ function RootStack() {
       <Stack.Screen name="appointment-pick" options={compactSheet} />
       <Stack.Screen name="lead-delete" options={compactSheet} />
       <Stack.Screen name="chat/[id]" options={{ ...header, title: t('inbox.thread.title') }} />
+      <Stack.Screen name="task-new" options={{ ...header, title: t('tasks.new.title') }} />
       <Stack.Screen name="task/[id]" options={{ ...header, title: t('tasks.detail.title') }} />
       <Stack.Screen name="support/index" options={{ ...header, title: t('support.title') }} />
       <Stack.Screen name="support/new" options={{ ...header, title: t('support.form.title') }} />

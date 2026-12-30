@@ -28,6 +28,7 @@ export const person = (role: Me['role'] = 'manager'): Me => ({
 });
 
 /** A list draws its header, its rows and its footer. */
+const noStatusBar = () => null;
 const drawList = (p: Record<string, unknown>) => {
   const rows = (p.data ?? []) as unknown[];
   const row = p.renderItem as (o: { item: unknown; index: number }) => unknown;
@@ -235,6 +236,7 @@ export function fakePhone() {
     setItemAsync: async () => undefined,
     deleteItemAsync: async () => undefined,
   }));
+  vi.doMock('expo-status-bar', () => ({ StatusBar: noStatusBar }));
   vi.doMock('expo-device', () => ({ isDevice: true }));
   vi.doMock('expo-file-system', async () => (await import('./files.ts')).fakeFileSystem);
   vi.doMock('../env.ts', () => ({

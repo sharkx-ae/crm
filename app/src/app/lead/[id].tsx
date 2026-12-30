@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Screen } from '../../components/layout/screen.tsx';
 import { PersonBlock } from '../../components/leads/person-block.tsx';
@@ -24,7 +24,7 @@ import {
   useNotesVersion,
   useStoredLead,
 } from '../../lib/data/lead-store.ts';
-import { taskStore } from '../../lib/data/task-store.ts';
+import { taskStore, useTaskVersion } from '../../lib/data/task-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { dueLabel } from '../../lib/format/due.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
@@ -52,6 +52,15 @@ function LeadScreen() {
   const { api } = useSession();
   const offline = useOffline();
   const detail = useResource(`${id}|${projectId}`, () => api.lead(id, projectId));
+  // A task added or finished elsewhere: the lead's own list asks again, quietly.
+  const taskVersion = useTaskVersion();
+  const seenTasks = useRef(taskVersion);
+  const refreshLead = detail.refresh;
+  useEffect(() => {
+    if (seenTasks.current === taskVersion) return;
+    seenTasks.current = taskVersion;
+    void refreshLead();
+  }, [taskVersion, refreshLead]);
   const stored = useStoredLead(id);
 
   useEffect(() => {
@@ -192,6 +201,7 @@ function LeadBody({
           phoneLabel={lead.phoneDisplay}
           email={lead.email}
         />
+        <OpenChat leadId={id} projectId={projectId} phone={lead.phone} />
         {data.view === 'staff' ? (
           <Fact
             label={t('leads.detail.whatsapp')}
@@ -253,15 +263,54 @@ function LeadBody({
       ) : null}
 
       <OwnerCard ownerName={lead.ownerName} id={id} projectId={projectId} />
-      <LeadTasks tasks={data.tasks} projectId={projectId} />
+      <LeadTasks tasks={data.tasks} projectId={projectId} leadId={id} leadName={lead.name} />
       {data.view === 'staff' ? <StaffPart data={data} id={id} projectId={projectId} /> : null}
     </>
   );
 }
 
-// The lead's own tasks (R16: the client's own users see them too), read only: adding and editing stay on the web. A
-// task opens the existing task screen, which reads it from the task store.
-function LeadTasks({ tasks, projectId }: { tasks: Task[]; projectId: string }) {
+// The WhatsApp chat with this lead, when there is one. The inbox is searched by the phone number and only the chat
+// that belongs to this very lead is offered. No chat, or no answer: no button.
+function OpenChat({
+  leadId,
+  projectId,
+  phone,
+}: {
+  leadId: string;
+  projectId: string;
+  phone: string | null;
+}) {
+  const router = useRouter();
+  const { api } = useSession();
+  const chats = useResource(`${projectId}|${leadId}|${phone ?? ''}`, async () =>
+    phone ? (await api.inboxChats(projectId, { q: phone })).chats : [],
+  );
+  const chat = chats.status === 'ready' ? chats.data.find((c) => c.lead?.id === leadId) : undefined;
+  if (!chat) return null;
+  return (
+    <Button
+      icon="inbox"
+      label={t('leads.detail.openChat')}
+      onPress={() =>
+        router.push({ pathname: '/chat/[id]', params: { id: chat.conversationId, projectId } })
+      }
+    />
+  );
+}
+
+// The lead's own tasks (R16: the client's own users see them too), with a button to add one; editing stays on the web.
+// A task opens the existing task screen, which reads it from the task store.
+function LeadTasks({
+  tasks,
+  projectId,
+  leadId,
+  leadName,
+}: {
+  tasks: Task[];
+  projectId: string;
+  leadId: string;
+  leadName: string | null;
+}) {
   const router = useRouter();
   const project = useProject();
   const timeZone =
@@ -304,6 +353,15 @@ function LeadTasks({ tasks, projectId }: { tasks: Task[]; projectId: string }) {
           </Text>
         </Pressable>
       ))}
+      <Button
+        label={t('tasks.new.add')}
+        onPress={() =>
+          router.push({
+            pathname: '/task-new',
+            params: { projectId, leadId, leadName: leadName ?? '' },
+          })
+        }
+      />
     </Card>
   );
 }

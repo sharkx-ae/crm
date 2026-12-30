@@ -73,7 +73,10 @@ export function cardLine(card: HubCard, ago: (iso: string) => string): string | 
   if (!card.connectEnabled) return reasonText(card.reasonKey);
   const parts = [
     card.accountLabel,
-    card.lastDataAt ? t('integrations.hub.lastLead', { time: ago(card.lastDataAt) }) : null,
+    // Kept together with non-breaking spaces, so no "h" is left alone on a line.
+    card.lastDataAt
+      ? t('integrations.hub.lastLead', { time: ago(card.lastDataAt) }).replaceAll(' ', '\u00a0')
+      : null,
   ].filter((p): p is string => Boolean(p));
   return parts.length > 0 ? parts.join(' · ') : null;
 }
