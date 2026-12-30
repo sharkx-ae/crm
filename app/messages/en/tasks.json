@@ -28,6 +28,8 @@
     "name": "What needs doing",
     "due": "Due",
     "dueHint": "In {zone} time",
+    "past": "Choose today or a later day.",
+    "doneShort": "Done",
     "assignee": "Assigned to",
     "forLead": "Lead: {name}",
     "save": "Create task",

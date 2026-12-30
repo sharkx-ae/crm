@@ -49,7 +49,8 @@ function NewTaskForm({
   const toast = useToast();
   const offline = useOffline();
   const [title, setTitle] = useState('');
-  // It opens at tomorrow 09:00 in the client project's zone.
+  // It opens at tomorrow 09:00 in the client project's zone. A day before today cannot be saved, as on the web.
+  const today = dayIn(timezone, new Date());
   const [start] = useState(() => {
     const tomorrow = dayIn(timezone, new Date(Date.now() + 24 * 60 * 60 * 1000));
     const [year = 2027, month = 1, day = 1] = tomorrow.split('-').map(Number);
@@ -57,16 +58,23 @@ function NewTaskForm({
   });
   const [date, setDate] = useState(start);
   const [time, setTime] = useState({ hour: 9, minute: 0 });
-  const [assigneeId, setAssigneeId] = useState<string | null>(
-    assignees.length === 1 ? (assignees[0]?.id ?? null) : null,
-  );
+  const [first] = useState(() => (assignees.length === 1 ? (assignees[0]?.id ?? null) : null));
+  const [assigneeId, setAssigneeId] = useState<string | null>(first);
   const [busy, setBusy] = useState(false);
   const [once] = useState(onceAtATime);
   const [error, setError] = useState<string | null>(null);
-  const leave = useLeaveGuard(title.trim() !== '');
+  const changed =
+    title.trim() !== '' ||
+    date !== start ||
+    time.hour !== 9 ||
+    time.minute !== 0 ||
+    assigneeId !== first;
+  const leave = useLeaveGuard(changed);
   // A day that this month does not have becomes its last one.
   const days = daysInMonth(date.year, date.month);
   const day = Math.min(date.day, days);
+  const dueDay = dayValue(date.year, date.month, day);
+  const past = dueDay < today;
 
   const save = async () => {
     setBusy(true);
@@ -79,7 +87,7 @@ function NewTaskForm({
             ...(leadId ? { leadId } : {}),
             title: title.trim(),
             assigneeId,
-            due: `${dayValue(date.year, date.month, day)}T${timeValue(time.hour, time.minute)}`,
+            due: `${dueDay}T${timeValue(time.hour, time.minute)}`,
           }),
         );
         toast(t('tasks.new.saved'));
@@ -107,7 +115,7 @@ function NewTaskForm({
             variant="primary"
             label={busy ? t('tasks.new.saving') : t('tasks.new.save')}
             loading={busy}
-            disabled={offline || title.trim() === ''}
+            disabled={offline || past || title.trim() === ''}
             onPress={() => void once(save)}
           />
         </>
@@ -147,7 +155,7 @@ function NewTaskForm({
           />
           <NumberColumn
             label={t('leads.edit.year')}
-            first={start.year}
+            first={Number(today.slice(0, 4))}
             count={3}
             format={String}
             value={date.year}
@@ -170,6 +178,7 @@ function NewTaskForm({
           />
         </View>
         <Text tone="muted">{t('tasks.new.dueHint', { zone: timezone })}</Text>
+        {past ? <Notice icon="alert" text={t('tasks.new.past')} /> : null}
       </View>
       <View style={styles.group}>
         <Text variant="label" tone="muted">

@@ -33,6 +33,7 @@ import { anchorRow } from '../../lib/layout/dialog.ts';
 import { cardColumns, chunk } from '../../lib/layout/size-class.ts';
 import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { boxAfterQuery, needsQuery, searchWords } from '../../lib/leads/search-box.ts';
+import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { layout, MIN_TARGET, radius, space } from '../../theme/theme.ts';
@@ -96,6 +97,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
   const styles = useStyles();
   const router = useRouter();
   const { api, state: session } = useSession();
+  const offline = useOffline();
   const forClient = session.status === 'signedIn' && session.me.role === 'client';
   const project = useProject();
   const { filters, set, clear, reportPage } = useLeadsQuery();
@@ -305,6 +307,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
                   forClient && row.status === 'new' ? (
                     <Button
                       label={t('leads.detail.mark')}
+                      disabled={offline}
                       accessibilityLabel={`${t('leads.detail.mark')}: ${row.name ?? t('leads.detail.unnamed')}`}
                       onPress={() =>
                         router.push({

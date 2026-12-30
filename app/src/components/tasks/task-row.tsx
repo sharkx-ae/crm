@@ -41,9 +41,14 @@ export const TaskRow = memo(function TaskRow({
         style={styles.control}
       >
         <View style={[styles.circle, done && styles.circleDone]}>
-          {/* A check in an open task too, so the circle reads as "mark done". */}
-          <Icon name="check" size={18} color={done ? colors.accent : colors.inkMuted} />
+          {done ? <Icon name="check" size={18} color={colors.accent} /> : null}
         </View>
+        {/* The word says what the empty circle does; the row's own label says it to a screen reader. */}
+        {done ? null : (
+          <Text variant="label" tone="muted" numberOfLines={1}>
+            {t('tasks.new.doneShort')}
+          </Text>
+        )}
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -85,8 +90,8 @@ const useStyles = themed((colors) =>
       minHeight: 72,
     },
     control: {
-      width: MIN_TARGET,
-      height: MIN_TARGET,
+      minWidth: MIN_TARGET,
+      minHeight: MIN_TARGET,
       alignItems: 'center',
       justifyContent: 'center',
     },

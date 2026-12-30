@@ -42,7 +42,7 @@ export function Button({
   const primary = variant === 'primary';
   const danger = variant === 'danger';
   // In Light, Ember is too weak as text on White: a dangerous button has an Ember border and icon, and an Indigo label
-  // (M24 S1). So it always has an icon there.
+  // (M24 S1). So it has an icon there unless the caller passes null (sign out: the word says it).
   const shownIcon = icon === undefined && danger && name === 'light' ? 'alert' : icon;
   const iconColor = primary ? colors.onAccent : danger ? colors.dangerIcon : colors.ink;
   return (

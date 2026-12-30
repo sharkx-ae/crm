@@ -18,6 +18,8 @@ import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import type { LeadNote } from '../../contracts/leads.ts';
 import type { Task } from '../../contracts/tasks.ts';
+import { isSessionOver } from '../../lib/api/error.ts';
+import { saveErrorMessage } from '../../lib/api/error-message.ts';
 import {
   leadStore,
   useLeadDeleted,
@@ -31,7 +33,8 @@ import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { appointmentLabel } from '../../lib/leads/appointment.ts';
 import { timelineLine } from '../../lib/leads/timeline.ts';
-import { once } from '../../lib/nav/once.ts';
+import { once, onceAtATime } from '../../lib/nav/once.ts';
+import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
@@ -201,7 +204,10 @@ function LeadBody({
           phoneLabel={lead.phoneDisplay}
           email={lead.email}
         />
-        <OpenChat leadId={id} projectId={projectId} phone={lead.phone} />
+        {/* Staff are told whether there were messages at all; a client user is not, so the button asks on the tap. */}
+        {lead.phone && (data.view !== 'staff' || data.whatsappState !== 'none') ? (
+          <OpenChat projectId={projectId} phone={lead.phone} />
+        ) : null}
         {data.view === 'staff' ? (
           <Fact
             label={t('leads.detail.whatsapp')}
@@ -269,31 +275,41 @@ function LeadBody({
   );
 }
 
-// The WhatsApp chat with this lead, when there is one. The inbox is searched by the phone number and only the chat
-// that belongs to this very lead is offered. No chat, or no answer: no button.
-function OpenChat({
-  leadId,
-  projectId,
-  phone,
-}: {
-  leadId: string;
-  projectId: string;
-  phone: string | null;
-}) {
+// Opens the WhatsApp chat with this person. The inbox is searched by the phone number only on the tap (it counts
+// against the search limit), and the chat is matched by that number, so an older or Not qualified lead finds it too.
+function OpenChat({ projectId, phone }: { projectId: string; phone: string }) {
   const router = useRouter();
   const { api } = useSession();
-  const chats = useResource(`${projectId}|${leadId}|${phone ?? ''}`, async () =>
-    phone ? (await api.inboxChats(projectId, { q: phone })).chats : [],
-  );
-  const chat = chats.status === 'ready' ? chats.data.find((c) => c.lead?.id === leadId) : undefined;
-  if (!chat) return null;
+  const toast = useToast();
+  const offline = useOffline();
+  const stillOpen = useStillOpen();
+  const [busy, setBusy] = useState(false);
+  const [onlyOnce] = useState(onceAtATime);
+  const open = async () => {
+    setBusy(true);
+    try {
+      const { chats } = await api.inboxChats(projectId, { q: phone });
+      if (!stillOpen()) return;
+      const chat = chats.find((c) => c.contactPhone === phone);
+      if (chat) {
+        router.push({ pathname: '/chat/[id]', params: { id: chat.conversationId, projectId } });
+      } else {
+        toast(t('leads.detail.noChat'));
+      }
+    } catch (error) {
+      if (!isSessionOver(error))
+        toast(saveErrorMessage(error, t('leads.detail.chatFailed')), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Button
       icon="inbox"
       label={t('leads.detail.openChat')}
-      onPress={() =>
-        router.push({ pathname: '/chat/[id]', params: { id: chat.conversationId, projectId } })
-      }
+      loading={busy}
+      disabled={offline}
+      onPress={() => void onlyOnce(open)}
     />
   );
 }

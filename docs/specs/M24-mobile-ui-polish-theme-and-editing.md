@@ -16,7 +16,7 @@ The app looks made for a phone: short titles, tidy cards, sheets as tall as thei
 | D2 | Two themes, Light and Dark. **The app starts in Light.** The web does not change and still starts in Dark |
 | D3 | Theme, time zone and "last updated" go in today's **Settings** page. Client users get a Settings page with only these |
 | D4 | Lead editing as on the web, from Leads and from Contacts, and **Delete a lead** |
-| D5 | Not added: creating and editing tasks, deleting a chat. Deleting a client project stays on the web |
+| D5 | Not added: editing tasks, deleting a chat. Deleting a client project stays on the web. Creating a task was added after phone feedback (Vansh, 2026-12-30): `POST /m/v1/projects/:projectId/tasks`, the web's service |
 
 ## Sub-features
 
@@ -51,7 +51,7 @@ The app looks made for a phone: short titles, tidy cards, sheets as tall as thei
 
 **Rules for light**
 - Page Mist, panels White, text Indigo, highlight Indigo. Rose is a dark-theme colour: never on a light panel.
-- Ember (`danger`) is too weak as text on White. In light, a dangerous button has an Ember border and icon with an Indigo label. An error text is Indigo with the alert icon.
+- Ember (`danger`) is too weak as text on White. In light, a dangerous button has an Ember border and icon with an Indigo label (Sign out has no icon: phone feedback, 2026-12-30). An error text is Indigo with the alert icon.
 - Our own chat bubbles stay Indigo with light text in both themes, as on the web.
 - The monogram is Indigo on light and White on dark, from the real logo files.
 - The status pills use 20 and 25 % tints of the palette: check them on White as well.
@@ -343,7 +343,7 @@ This changes the rule in M19 S1 ("for SVG and ICO keep the initials"). Update it
 | Contact: name, phone, email | With this spec, through the lead, as on the web. Delete is there |
 | Client project: name, city, industry | There: the menu on its card, **Edit details**. S2 makes that menu easier to see |
 | Client project: website, type, hours, stages, users, conversion | There, in Settings |
-| Tasks: create and edit | **No** (D5). Finish only |
+| Tasks: create and edit | Create and finish (create: phone feedback, 2026-12-30). Edit: **no** (D5) |
 | Chat: delete | **No** (D5) |
 | Client project: delete | **No**, stays on the web |
 
@@ -377,6 +377,6 @@ This changes the rule in M19 S1 ("for SVG and ICO keep the initials"). Update it
 ## Out of scope
 
 - "Same as phone" as a third theme, and any change to the web's themes, labels or stat cards.
-- Creating or editing tasks, deleting a chat, deleting a client project.
+- Editing tasks, deleting a chat, deleting a client project.
 - Editing a lead's source, answers or date (the web cannot either).
 - The round grey button with a gear in the test pictures: it belongs to Expo Go and is not in the real app.
