@@ -7,12 +7,12 @@ A person can export up to 10,000 leads, a corrected chat reply is never lost wit
 ## Sub-features
 | # | Sub-feature | Where | Est. |
 |---|---|---|---|
-| S1 | Export more than 1,000 leads | api | 0.25 d (fix already written) |
+| S1 | Export more than 1,000 leads | api | released (tests completed here) |
 | S2 | A corrected chat reply is not lost | web | 0.5 d |
 | S3 | No email for "no leads in 14 days" | api | 0.75 d |
 
 ## Shared by all sub-features
-- These are faults of the **live web**, not of the phone app. Build from `origin/master`, not from `app-changes`. The local branch `hotfix-lead-export` already sits on top of `master` and holds S1: continue there.
+- These are faults of the **live web**, not of the phone app. Build from `origin/master`, not from `app-changes`. S1's fix is released (on `master`: `73e7995f`, `6a153f26`); S2 and S3 are built on `r20-web-fixes`.
 - No migration, no new dependency, no new environment variable, no change in `contracts/`, no new route or permission.
 - One commit per sub-feature, prefix `R20:`. Each fix has a test that fails without it.
 - **Nothing is pushed or released until Vansh says so.** Then the normal route applies: `node scripts/verify.mjs`, push to `master`, check on staging, release. This spec does not bring `app-changes` to `master` or `main`.
@@ -24,19 +24,19 @@ A person can export up to 10,000 leads, a corrected chat reply is never lost wit
 
 **What goes wrong today:** The web asks the api for 1,000 leads at a time. With more than 1,000, the api sends a "continue from here" date that ends in `+00:00`. The api's own response check accepts only a date that ends in `Z`, so the first request fails and there is no file. With 1,000 or fewer there is no such date, which is why small exports work.
 
-**Fix:** In `api/src/modules/leads/export.ts` the date is written in UTC with microseconds and a `Z`. Done on `hotfix-lead-export`: `696a1ff` (fix) and `1d973ef` (test).
+**Fix (released):** In `api/src/modules/leads/export.ts` the date is written in UTC with microseconds and a `Z`. It is on `master`: `73e7995f`, and `6a153f26` also checks the 10,000 limit on every page.
 
 **Rules**
 - Microseconds stay. Without them, leads created in the same millisecond could be skipped or repeated.
 - The limit of 10,000 leads, the audit rows and who may export do not change.
 
 **Done when**
-- [ ] A filter with 2,500 leads gives one file with 2,500 leads: each exactly once, newest first.
-- [ ] Exactly 1,000 and 1,001 leads both work.
-- [ ] More than 10,000 leads still gives today's "too many" message, not half a file.
-- [ ] A client user's file holds only its own client project.
+- [x] A filter with 2,500 leads gives one file with 2,500 leads: each exactly once, newest first.
+- [x] Exactly 1,000 and 1,001 leads both work.
+- [x] More than 10,000 leads still gives today's "too many" message, not half a file.
+- [x] A client user's file holds only its own client project.
 
-**Tests:** api: the paged export test from `1d973ef`, including leads with the same creation time. web: `GET /api/export/leads` with three pages gives one file with one header line (this route has no test today).
+**Tests:** api: `leads/export.test.ts`, the pages of 2,500 leads (leads with the same creation time included), 1,000 and 1,001, the limit and the client user. web: `app/api/export/[kind]/route.test.ts`, three pages give one file with one header line, and the "too many" message gives no file.
 
 ---
 
@@ -138,7 +138,7 @@ A second fault in the same place: if the call itself breaks (no network), `submi
 - [ ] No test uses a real client project, a real customer number or production.
 
 ## Dependencies
-None. `app-changes` already has the S1 fix together with a stricter limit check (M22-04). When `master` is next merged into `app-changes`, keep the `app-changes` version of `leads/export.ts` and both sets of tests.
+None. S1 and its stricter limit check (M22-04) are on both `master` and `app-changes`. When `master` is next merged into `app-changes`, keep both sets of tests.
 
 ## Out of scope
 - An on/off setting for emails, another number of days, or a daily summary email.

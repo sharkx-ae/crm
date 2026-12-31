@@ -210,6 +210,17 @@ describe('too many rows', () => {
     expect(res.json().error.details).toMatchObject({ reason: 'too_many' });
   });
 
+  it("the web's first page of more than 10 000 is refused too, so no half file starts (R20 S1)", async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/leads/export',
+      headers: asSession(managerToken),
+      payload: { projectId: big, limit: 1_000 },
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.details).toMatchObject({ reason: 'too_many' });
+  });
+
   it('narrowing the filter brings it back under the cap', async () => {
     const res = await exportOf({ q: 'Person 10001' }, managerToken, big);
     expect(res.statusCode, res.body).toBe(200);
@@ -275,6 +286,71 @@ describe('an export in pages', () => {
       payload: { projectId: paged, limit: 1, q: 'Person 2500' },
     });
     expect(leadExportRows.parse(narrowed.json()).nextCursor ?? null).toBeNull();
+  });
+
+  // R20 S1: the rest of its "Done when" lines.
+  const walk = async (projectId: string, token = managerToken, limit = 1_000) => {
+    const rows: { phone: string | null }[] = [];
+    const sizes: number[] = [];
+    let cursor: unknown;
+    do {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/leads/export',
+        headers: asSession(token),
+        payload: { projectId, limit, ...(cursor ? { cursor } : {}) },
+      });
+      expect(res.statusCode, res.body.slice(0, 300)).toBe(200);
+      const page = leadExportRows.parse(res.json());
+      sizes.push(page.rows.length);
+      rows.push(...page.rows);
+      cursor = page.nextCursor;
+    } while (cursor && sizes.length < 100);
+    return { sizes, phones: rows.map((r) => r.phone) };
+  };
+
+  it('keeps newest first across the page breaks', async () => {
+    const { rows } = await db.query<{ phone: string }>(
+      `select c.phone_e164 phone from leads l join contacts c on c.id = l.contact_id
+       where l.project_id = $1 order by l.created_at desc, l.id desc`,
+      [paged],
+    );
+    expect((await walk(paged)).phones).toEqual(rows.map((r) => r.phone));
+  });
+
+  it.each([
+    [1_000, [1_000]],
+    [1_001, [1_000, 1]],
+  ])('exactly %i leads all arrive', async (total, expected) => {
+    const id = randomUUID();
+    await db.query('insert into projects (id, name) values ($1, $2)', [id, `Edge ${id}`]);
+    try {
+      await db.query(
+        `insert into contacts (project_id, name, phone_e164)
+         select $1, 'Edge ' || g, '+9715' || lpad(g::text, 8, '0') from generate_series(1, $2::int) g`,
+        [id, total],
+      );
+      await db.query(
+        "insert into leads (project_id, contact_id, source) select $1, id, 'website' from contacts where project_id = $1",
+        [id],
+      );
+      const { sizes, phones } = await walk(id);
+      expect(sizes).toEqual(expected);
+      expect(new Set(phones).size).toBe(total);
+    } finally {
+      await db.query('delete from projects where id = $1', [id]);
+    }
+  });
+
+  it("a client user's pages hold only its own client project", async () => {
+    const mine = await walk(project.lum as string, clientToken, 5);
+    const { rows } = await db.query<{ phone: string | null }>(
+      `select c.phone_e164 phone from leads l join contacts c on c.id = l.contact_id
+       where l.project_id = $1 and not l.is_test order by l.created_at desc, l.id desc`,
+      [project.lum],
+    );
+    expect(mine.sizes.length).toBeGreaterThan(1);
+    expect(mine.phones).toEqual(rows.map((r) => r.phone));
   });
 });
 
