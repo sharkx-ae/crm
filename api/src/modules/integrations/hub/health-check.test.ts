@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { seedUser } from '../../../../tests/helpers/http.ts';
 import { getPool } from '../../../db/index.ts';
 import { withSystem } from '../../../lib/tenant/index.ts';
+import { notifications } from '../../notifications/schema.ts';
 import { projects } from '../../projects/schema.ts';
 import { webhookEvents } from '../../webhooks/schema.ts';
 import { healthNote } from '../../whatsapp/health.ts';
@@ -331,5 +332,186 @@ describe('integration health', () => {
       status: 'connected',
       note: null,
     });
+  });
+});
+
+// R20 S3: "no leads in 14 days" stays on the card and in the bell, and emails nobody. A real reason still does.
+describe('a quiet connection (R20 S3)', () => {
+  const now = new Date('2026-06-01T12:00:00.000Z');
+  const INBOX = 'alerts@sharkx.test';
+  const daysAgo = (n: number) => new Date(now.getTime() - n * DAY);
+
+  type Conn = Awaited<ReturnType<typeof clientWithMeta>>;
+
+  /** A Meta connection whose last lead is 20 days old and whose token is fine. */
+  const quietConnection = (expiresInDays = 30) =>
+    clientWithMeta({
+      expiresAt: new Date(now.getTime() + expiresInDays * DAY),
+      lastDataAt: daysAgo(20),
+    });
+
+  async function check(c: Conn, at: Date = now) {
+    const { sent, enqueue } = capture();
+    await checkIntegrationHealth({
+      now: at,
+      cfg,
+      enqueue,
+      refresh: false,
+      alertTo: INBOX,
+      only: { projectId: c.projectId },
+    });
+    return sent;
+  }
+
+  /** How many connection bells this client user and this manager have for the connection. */
+  async function bells(c: Conn) {
+    const rows = await withSystem(c.projectId, (tx) =>
+      tx
+        .select({ userId: notifications.userId, kind: notifications.kind })
+        .from(notifications)
+        .where(eq(notifications.refId, c.integrationId)),
+    );
+    const of = (userId: string) =>
+      rows.filter((r) => r.userId === userId && r.kind === 'connection_issue').length;
+    return { client: of(c.client.id), manager: of(c.manager.id) };
+  }
+
+  const setExpiry = (c: Conn, days: number) =>
+    withSystem(c.projectId, (tx) =>
+      tx
+        .update(integrationTokens)
+        .set({ expiresAt: new Date(now.getTime() + days * DAY) })
+        .where(eq(integrationTokens.integrationId, c.integrationId)),
+    );
+
+  const webhookFailure = (c: Conn) =>
+    withSystem(null, (tx) =>
+      tx.insert(webhookEvents).values({
+        provider: 'meta',
+        externalId: randomUUID(),
+        projectId: c.projectId,
+        payload: { ok: true },
+        error: 'signature_rejected',
+        receivedAt: daysAgo(0),
+      }),
+    );
+
+  /** One alert bundle: the alert inbox and the client user, once each, with this reason. */
+  function expectOneEmail(c: Conn, sent: Sent[], reason: string) {
+    expect(sent.map((s) => s.to).sort()).toEqual([c.client.email, INBOX].sort());
+    for (const s of sent) expect(s.data).toMatchObject({ reason });
+  }
+
+  it('reaching 14 days shows needs attention and rings the bell, with no email', async () => {
+    const c = await clientWithMeta({
+      expiresAt: new Date(now.getTime() + 60 * DAY),
+      lastDataAt: daysAgo(13),
+    });
+    expect(await check(c)).toEqual([]);
+    expect(await statusOf(c.projectId, c.integrationId)).toMatchObject({ status: 'connected' });
+    const later = new Date(now.getTime() + 2 * DAY);
+    expect(await check(c, later)).toEqual([]);
+    expect(await statusOf(c.projectId, c.integrationId)).toEqual({
+      status: 'needs_attention',
+      note: 'no_leads_14_days',
+    });
+    expect(await bells(c)).toEqual({ client: 1, manager: 1 });
+    expect(await check(c, later)).toEqual([]);
+    expect(await bells(c)).toEqual({ client: 1, manager: 1 });
+  });
+
+  it('a new connection that never had a lead: the same', async () => {
+    const c = await quietConnection();
+    await withSystem(c.projectId, (tx) =>
+      tx
+        .update(integrations)
+        .set({ lastDataAt: null, createdAt: daysAgo(15) })
+        .where(eq(integrations.id, c.integrationId)),
+    );
+    expect(await check(c)).toEqual([]);
+    expect(await statusOf(c.projectId, c.integrationId)).toEqual({
+      status: 'needs_attention',
+      note: 'no_leads_14_days',
+    });
+    expect(await bells(c)).toEqual({ client: 1, manager: 1 });
+    expect(await check(c)).toEqual([]);
+  });
+
+  it('a quiet connection whose token is about to expire sends one email with the expiry', async () => {
+    const c = await quietConnection();
+    expect(await check(c)).toEqual([]);
+    await setExpiry(c, 5);
+    expectOneEmail(c, await check(c), 'expires_in_5_days');
+    expect(await bells(c)).toEqual({ client: 2, manager: 2 });
+    expect(await check(c)).toEqual([]);
+    // The next day's count, and going back to merely quiet, send nothing.
+    expect(await check(c, new Date(now.getTime() + DAY))).toEqual([]);
+    await setExpiry(c, 30);
+    expect(await check(c)).toEqual([]);
+    expect(await statusOf(c.projectId, c.integrationId)).toMatchObject({
+      note: 'no_leads_14_days',
+    });
+    expect(await bells(c)).toEqual({ client: 2, manager: 2 });
+  });
+
+  it('a quiet connection with webhook errors shows webhook_errors and sends one email', async () => {
+    // Both at the first check: "no leads" must not hide the real reason.
+    const fresh = await quietConnection();
+    await webhookFailure(fresh);
+    expectOneEmail(fresh, await check(fresh), 'webhook_errors');
+    expect(await statusOf(fresh.projectId, fresh.integrationId)).toEqual({
+      status: 'needs_attention',
+      note: 'webhook_errors',
+    });
+    expect(await check(fresh)).toEqual([]);
+
+    // Already quiet when the errors start: the state does not change, the reason does.
+    const c = await quietConnection();
+    expect(await check(c)).toEqual([]);
+    await webhookFailure(c);
+    expectOneEmail(c, await check(c), 'webhook_errors');
+    expect(await bells(c)).toEqual({ client: 2, manager: 2 });
+    expect(await check(c)).toEqual([]);
+  });
+
+  it('a quiet connection that breaks sends one email', async () => {
+    const c = await quietConnection();
+    expect(await check(c)).toEqual([]);
+    await setExpiry(c, -1);
+    expectOneEmail(c, await check(c), 'token_expired');
+    expect(await statusOf(c.projectId, c.integrationId)).toMatchObject({ status: 'broken' });
+    expect(await check(c)).toEqual([]);
+  });
+
+  it('WhatsApp still emails about the app not opened for 14 days', async () => {
+    const c = await clientWithMeta({
+      expiresAt: new Date(now.getTime() + 30 * DAY),
+      lastDataAt: daysAgo(20),
+      platform: 'whatsapp',
+    });
+    const adapter = {
+      platform: 'whatsapp',
+      release: 'fixture',
+      steps: [],
+      connectEnabled: () => false,
+      reasonKey: null,
+      health: async () => ({ status: 'needs_attention' as const, note: healthNote('inactivity') }),
+    } as LeadAdapter;
+    const { sent, enqueue } = capture();
+    const run = () =>
+      checkIntegrationHealth({
+        now,
+        cfg,
+        enqueue,
+        refresh: false,
+        alertTo: INBOX,
+        only: { projectId: c.projectId },
+        adapters: [adapter],
+      });
+    await run();
+    expectOneEmail(c, sent, 'connection_changed');
+    sent.length = 0;
+    await run();
+    expect(sent).toEqual([]);
   });
 });

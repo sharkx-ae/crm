@@ -73,7 +73,7 @@ The hub ribbon "Test mode" is the adapter's release flag. Meta and Google are st
 
 ### A connection looks broken
 
-Open the client's Integrations card. The note is a short code such as `token_expired`, `no_leads_14_days`, or `webhook_errors`, not a person's name or a token. Reconnect from that card (the platform's own login). One alert email is sent per state change, and a connection that flaps is limited to three alerts an hour. A return to Connected updates the card and does not send an email. WhatsApp number health is on the same card; the hourly probe is separate from the five-minute read.
+Open the client's Integrations card. The note is a short code such as `token_expired`, `no_leads_14_days`, or `webhook_errors`, not a person's name or a token. Reconnect from that card (the platform's own login). One alert (bell and email) is sent per state change, and a connection that flaps is limited to three alerts an hour. `no_leads_14_days` is the exception: it shows "Needs attention" on the card and rings the bell, but emails nobody, because a quiet campaign is not a fault. When a real reason takes over from it (an expiry warning, `webhook_errors`), the alert is sent although the state stays "Needs attention". (WhatsApp's own email about the Business app not being opened for about 14 days is a real fault and is still sent.) A return to Connected updates the card and does not send an email. WhatsApp number health is on the same card; the hourly probe is separate from the five-minute read.
 
 ### A job failed
 

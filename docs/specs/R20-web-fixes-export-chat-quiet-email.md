@@ -116,13 +116,13 @@ A second fault in the same place: if the call itself breaks (no network), `submi
 - Emails already sent or already in the queue are not touched.
 
 **Done when**
-- [ ] A connection that reaches 14 days without a lead shows "Needs attention" on the Integrations page and in the bell, and no email is queued for anyone.
-- [ ] The same for a new connection that never had a lead.
-- [ ] A quiet connection whose token is about to expire sends one email, with the expiry as its reason.
-- [ ] A quiet connection with webhook errors shows `webhook_errors` and sends one email.
-- [ ] A quiet connection that breaks (`broken`) sends one email.
-- [ ] A second check right after any of these sends nothing.
-- [ ] The WhatsApp emails are the same as before.
+- [x] A connection that reaches 14 days without a lead shows "Needs attention" on the Integrations page and in the bell, and no email is queued for anyone.
+- [x] The same for a new connection that never had a lead.
+- [x] A quiet connection whose token is about to expire sends one email, with the expiry as its reason.
+- [x] A quiet connection with webhook errors shows `webhook_errors` and sends one email.
+- [x] A quiet connection that breaks (`broken`) sends one email.
+- [x] A second check right after any of these sends nothing.
+- [x] The WhatsApp emails are the same as before.
 
 **Tests:** `hub/health-check.test.ts`, one per line above, checking the queued emails and the bell rows. `_shared/shared.test.ts` for `isQuietNote` and the order in `worstOf`. `tiktok/health.test.ts` for the refused webhook on a quiet account.
 
@@ -133,7 +133,7 @@ A second fault in the same place: if the call itself breaks (no network), `submi
 ---
 
 ## Final check before release
-- [ ] `node scripts/verify.mjs` passes.
+- [x] `node scripts/verify.mjs` passes.
 - [ ] On staging: export more than 1,000 leads, send a reply and a corrected reply, and open the Integrations page of a quiet connection.
 - [ ] No test uses a real client project, a real customer number or production.
 

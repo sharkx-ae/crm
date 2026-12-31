@@ -33,11 +33,28 @@ export function quietHealth(
     : { status: 'connected', note: null };
 }
 
+/**
+ * Pure: the note `quietHealth` writes, for any number of days (R20 S3). A quiet campaign is not a fault: it shows on the
+ * card and in the bell, and is never emailed.
+ */
+export function isQuietNote(note: string | null | undefined): boolean {
+  return /^no_leads_\d+_days$/.test(note ?? '');
+}
+
 const RANK = { broken: 0, needs_attention: 1, not_connected: 2, connected: 3 } as const;
 
-/** The worst of several health results (broken before needs_attention before not_connected before connected). */
-export function worstOf<T extends { status: keyof typeof RANK }>(candidates: T[]): T {
+// "No leads" comes after every other needs-attention reason, so it never hides a real one.
+const rankOf = (r: { status: keyof typeof RANK; note?: string | null }): number =>
+  RANK[r.status] + (r.status === 'needs_attention' && isQuietNote(r.note) ? 0.5 : 0);
+
+/**
+ * The worst of several health results (broken before needs_attention before not_connected before connected). Among equals
+ * the first wins, except that "no leads" comes last.
+ */
+export function worstOf<T extends { status: keyof typeof RANK; note?: string | null }>(
+  candidates: T[],
+): T {
   const first = candidates[0];
   if (!first) throw new Error('worstOf needs at least one result');
-  return candidates.reduce((a, b) => (RANK[b.status] < RANK[a.status] ? b : a), first);
+  return candidates.reduce((a, b) => (rankOf(b) < rankOf(a) ? b : a), first);
 }

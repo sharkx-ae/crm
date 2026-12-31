@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { EXPIRY_WARN_DAYS, healthOfExpiry, QUIET_DAYS, quietHealth } from './health.ts';
+import {
+  EXPIRY_WARN_DAYS,
+  healthOfExpiry,
+  isQuietNote,
+  QUIET_DAYS,
+  quietHealth,
+  worstOf,
+} from './health.ts';
 import { fetcher, type HttpFailure, jsonFetch, parseJsonExact } from './http.ts';
 
 // F9a: the pure parts of _shared. (The database helpers in leads.ts are proven through the adapter contract test.)
@@ -108,5 +115,26 @@ describe('quietHealth and healthOfExpiry', () => {
       'needs_attention',
     );
     expect(healthOfExpiry(daysAgo(1), now)).toEqual({ status: 'broken', note: 'token_expired' });
+  });
+});
+
+describe('a quiet connection (R20 S3)', () => {
+  it('knows its own note, whatever the number of days', () => {
+    expect(isQuietNote('no_leads_14_days')).toBe(true);
+    expect(isQuietNote('no_leads_30_days')).toBe(true);
+    for (const note of [null, 'webhook_errors', 'expires_in_5_days', 'no_leads__days']) {
+      expect(isQuietNote(note)).toBe(false);
+    }
+  });
+
+  it('comes last among the needs-attention reasons, and still before connected', () => {
+    const quiet = { status: 'needs_attention' as const, note: 'no_leads_14_days' };
+    const hooks = { status: 'needs_attention' as const, note: 'webhook_errors' };
+    const fine = { status: 'connected' as const, note: null };
+    const broken = { status: 'broken' as const, note: 'token_expired' };
+    expect(worstOf([quiet, hooks])).toBe(hooks);
+    expect(worstOf([hooks, quiet])).toBe(hooks);
+    expect(worstOf([fine, quiet])).toBe(quiet);
+    expect(worstOf([quiet, broken])).toBe(broken);
   });
 });

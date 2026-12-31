@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { HealthState } from '../../../contracts/common.ts';
 import { withSystem } from '../../../lib/tenant/index.ts';
 import type { AdapterHealth } from '../_shared/adapter.ts';
-import { healthOfExpiry, quietHealth } from '../_shared/health.ts';
+import { healthOfExpiry, quietHealth, worstOf } from '../_shared/health.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { getToken } from '../connect/store.ts';
 import { integrations } from '../hub/schema.ts';
@@ -14,15 +14,6 @@ import { NOTE_WEBHOOK_OFF, OAUTH_REF, openSecret } from './service.ts';
 // asks TikTok whether the token still works, about once an hour. F14a's job calls both and writes the result.
 
 type Result = { status: HealthState; note: string | null };
-
-const RANK: Record<HealthState, number> = {
-  broken: 0,
-  needs_attention: 1,
-  not_connected: 2,
-  connected: 3,
-};
-const worst = (candidates: Result[]): Result =>
-  candidates.reduce((a, b) => (RANK[b.status] < RANK[a.status] ? b : a));
 
 export async function tiktokHealth(
   ref: { projectId: string; integrationId: string },
@@ -69,7 +60,7 @@ export async function tiktokHealth(
   if (integration.note === NOTE_WEBHOOK_OFF) {
     candidates.push({ status: 'needs_attention', note: NOTE_WEBHOOK_OFF });
   }
-  return worst(candidates);
+  return worstOf(candidates);
 }
 
 /**

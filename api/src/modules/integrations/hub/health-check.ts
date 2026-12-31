@@ -12,14 +12,15 @@ import { notifyTx } from '../../notifications/index.ts';
 import { projects } from '../../projects/schema.ts';
 import { healthNote } from '../../whatsapp/health.ts';
 import type { LeadAdapter } from '../_shared/adapter.ts';
-import { quietHealth, worstOf } from '../_shared/health.ts';
+import { isQuietNote, quietHealth, worstOf } from '../_shared/health.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { adapters as registryAdapters } from './registry.ts';
 import { integrations } from './schema.ts';
 
 // F14a: every 5 minutes, each adapter's health() becomes integrations.status and note.
 // A change is one feed row. A move to needs attention or broken also rings the bell and sends one
-// email bundle (alert inbox + that client's users, no personal data). refresh() is the platform
+// email bundle (alert inbox + that client's users, no personal data). "No leads in N days" only rings
+// the bell (R20 S3); going from it to a real reason alerts although the state stays needs attention. refresh() is the platform
 // probe, about once an hour. WhatsApp's refresh already writes and alerts; this job alerts only
 // when the value it is about to write is not the value already stored after that probe.
 
@@ -127,6 +128,9 @@ async function alertConnection(
         ),
       );
   });
+
+  // A quiet connection is not a fault: the bell above is all it gets.
+  if (isQuietNote(result.note)) return false;
 
   const data = {
     state: result.status as 'needs_attention' | 'broken',
@@ -299,5 +303,11 @@ async function checkOne(
   const current = probed ? ((await readRow(projectId, row.id)) ?? row) : row;
   if (current.status === result.status && (current.note ?? null) === result.note) return null;
   const worse = result.status === 'needs_attention' || result.status === 'broken';
-  return { ...result, from: current.status, alert: worse && current.status !== result.status };
+  // A real reason taking over from "no leads" is news too, although the state may not change (R20 S3).
+  const unquiet = isQuietNote(current.note) && !isQuietNote(result.note);
+  return {
+    ...result,
+    from: current.status,
+    alert: worse && (current.status !== result.status || unquiet),
+  };
 }

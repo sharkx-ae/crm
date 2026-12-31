@@ -10,7 +10,7 @@ import type { ResolvedSession } from '../../../lib/http/route.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { PATHS, setTiktokFetch } from './api.ts';
 import { tiktokHealth, tiktokRefresh } from './health.ts';
-import { tiktokCallback, tiktokSaveChoices, tiktokStart } from './service.ts';
+import { NOTE_WEBHOOK_OFF, tiktokCallback, tiktokSaveChoices, tiktokStart } from './service.ts';
 
 // F9a T7: TikTok health. `tiktokHealth` reads our own tables (no network); `tiktokRefresh` probes TikTok with the token.
 const fixture = <T = unknown>(name: string): T =>
@@ -156,6 +156,18 @@ describe('F9a TikTok health (database read)', () => {
     expect(await tiktokHealth(ref(), cfg, now)).toEqual({
       status: 'broken',
       note: 'tiktok_access',
+    });
+  });
+
+  it('a quiet account does not hide a refused webhook subscription (R20 S3)', async () => {
+    await base();
+    await set(`update integrations set last_data_at = $2, note = $3 where id = $1`, [
+      new Date(now.getTime() - 15 * DAY),
+      NOTE_WEBHOOK_OFF,
+    ]);
+    expect(await tiktokHealth(ref(), cfg, now)).toEqual({
+      status: 'needs_attention',
+      note: NOTE_WEBHOOK_OFF,
     });
   });
 
