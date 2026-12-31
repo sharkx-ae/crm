@@ -100,6 +100,7 @@ function MenuScreen() {
       ) : null}
       <Button
         variant="danger"
+        icon={null}
         label={t('account.signOut')}
         onPress={() => router.push('/sign-out')}
       />

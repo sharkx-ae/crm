@@ -28,6 +28,8 @@ import {
   numberName,
   rowsNameTheirNumber,
 } from '../../lib/inbox/numbers.ts';
+import { mayOpen } from '../../lib/nav/menu.ts';
+import { useAccess } from '../../lib/nav/use-access.ts';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { space } from '../../theme/theme.ts';
 import { themed, useTheme } from '../../theme/theme-context.tsx';
@@ -56,6 +58,9 @@ function InboxList({ projectId }: { projectId: string }) {
   const styles = useStyles();
   const router = useRouter();
   const { api } = useSession();
+  // Whoever may open the integrations is taken there from the broken-number notice.
+  const { me } = useAccess();
+  const mayFix = mayOpen(me, '/integrations', projectId);
   const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -163,11 +168,14 @@ function InboxList({ projectId }: { projectId: string }) {
   const header = useMemo(
     () => (
       <View style={styles.header}>
-        <AttentionNotice numbers={numbers} />
+        <AttentionNotice
+          numbers={numbers}
+          onOpen={mayFix ? () => router.push('/integrations/whatsapp') : undefined}
+        />
         <ImportStrip numbers={numbers} />
       </View>
     ),
-    [numbers, styles],
+    [numbers, styles, mayFix, router],
   );
 
   let empty: React.ReactNode = null;

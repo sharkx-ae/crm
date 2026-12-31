@@ -53,7 +53,7 @@ import {
 } from '../../contracts/projects.ts';
 import { type PushPrefs, pushPrefs } from '../../contracts/push.ts';
 import { overviewResponse, reportsBreakdown } from '../../contracts/reports.ts';
-import { task, tasksResponse } from '../../contracts/tasks.ts';
+import { type CreateTaskRequest, task, tasksResponse } from '../../contracts/tasks.ts';
 import {
   type CreateTicketRequest,
   type SetTicketStatusRequest,
@@ -313,6 +313,8 @@ export function createEndpoints(client: ApiClient) {
 
     tasks: (projectId: string, status: 'open' | 'done' = 'open') =>
       client.request(tasksResponse, `/projects/${projectId}/tasks${queryString({ status })}`),
+    createTask: (body: CreateTaskRequest) =>
+      client.request(task, `/projects/${body.projectId}/tasks`, { body }),
     completeTask: (projectId: string, id: string) =>
       client.request(task, `/projects/${projectId}/tasks/${id}/done`, { body: { projectId } }),
 

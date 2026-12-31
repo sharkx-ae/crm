@@ -170,9 +170,10 @@ function ExportSheet() {
         )
       }
     >
-      <Text>
-        {t(kind === 'report' ? 'reports.export.leavesReport' : 'reports.export.leavesLeads')}
-      </Text>
+      <Notice
+        icon="info"
+        text={t(kind === 'report' ? 'reports.export.leavesReport' : 'reports.export.leavesLeads')}
+      />
       {kind === 'report' ? <Text tone="muted">{t('reports.export.pdfOnWeb')}</Text> : null}
       {working ? (
         <View style={styles.progress} accessibilityLiveRegion="polite">
