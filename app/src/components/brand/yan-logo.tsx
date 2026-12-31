@@ -14,18 +14,21 @@ function Mark({
   width,
   height,
   label,
+  color,
 }: {
   part: Part;
   width: number;
   height: number;
   label: string;
+  /** Instead of the text colour: White on the Indigo cover of sign-in. */
+  color?: string;
 }) {
   const { colors } = useTheme();
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ width, height }}>
       <Svg width={width} height={height} viewBox={part.viewBox}>
         {part.paths.map((d) => (
-          <Path key={d} d={d} fill={colors.ink} fillRule="evenodd" />
+          <Path key={d} d={d} fill={color ?? colors.ink} fillRule="evenodd" />
         ))}
       </Svg>
     </View>
@@ -33,9 +36,18 @@ function Mark({
 }
 
 /** The wordmark lockup (sign-in and splash). `width` is clamped to the 96 minimum. */
-export function YanLogo({ width = 220, label }: { width?: number; label: string }) {
+export function YanLogo({
+  width = 220,
+  label,
+  color,
+}: {
+  width?: number;
+  label: string;
+  color?: string;
+}) {
   const w = Math.max(width, logoRules.minLockupPx);
-  return <Mark part={lockup} width={w} height={w / logoRules.lockupRatio} label={label} />;
+  const height = w / logoRules.lockupRatio;
+  return <Mark part={lockup} width={w} height={height} label={label} color={color} />;
 }
 
 /** The Y monogram (header of every tab). `size` is clamped to the 24 minimum. */

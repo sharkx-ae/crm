@@ -98,6 +98,7 @@ const EVERYONE = [
   'sign-in',
   'sign-out',
   'support/[id]',
+  'task-new',
   'task/[id]',
 ];
 const ROLES: Role[] = ['super_admin', 'manager', 'client'];

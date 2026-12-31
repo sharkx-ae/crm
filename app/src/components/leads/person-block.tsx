@@ -10,7 +10,7 @@ import { Text } from '../ui/text.tsx';
 import { useToast } from '../ui/toast.tsx';
 
 // The person, shown as the web shows them everywhere they appear as a contact (M10 S9): initials in a circle at the
-// start, then the phone and the email under each other with their icon, muted. The name is in the header above, so it
+// start, then the phone and the email under each other with their icon, as links. The name is in the header above, so it
 // is not repeated here. A missing line is left out; with neither, "No phone or email". Phone calls, email opens mail.
 export function PersonBlock({
   seed,
@@ -54,7 +54,6 @@ export function PersonBlock({
           text={phoneLabel ?? phone}
           label={t('leads.detail.call', { phone: phoneLabel ?? phone })}
           url={`tel:${phone}`}
-          linked={Boolean(title)}
         />
       ) : null}
       {email ? (
@@ -63,7 +62,6 @@ export function PersonBlock({
           text={email}
           label={t('leads.detail.emailTo', { email })}
           url={`mailto:${email}`}
-          linked={Boolean(title)}
         />
       ) : null}
       {!phone && !email ? <Text tone="muted">{t('leads.detail.noContact')}</Text> : null}
@@ -90,23 +88,20 @@ export function PersonBlock({
   );
 }
 
+// A link in link colour, on a lead as on a profile, and never cut: it has to look like something to tap.
 function Line({
   icon,
   text,
   label,
   url,
-  linked,
 }: {
   icon: IconName;
   text: string;
   label: string;
   url: string;
-  /** Drawn as a link and never cut, on a profile; muted on a lead (M10 S9). */
-  linked: boolean;
 }) {
   const { colors } = useTheme();
   const toast = useToast();
-  const large = useLargeText();
   // A tablet has no phone app, and mail may not be set up: the tap says so instead of doing nothing.
   const open = () => Linking.openURL(url).catch(() => toast(t('leads.detail.openFailed'), 'error'));
   return (
@@ -114,14 +109,10 @@ function Line({
       accessibilityRole="link"
       accessibilityLabel={label}
       onPress={() => void open()}
-      style={[styles.line, linked && styles.target]}
+      style={styles.line}
     >
-      <Icon name={icon} size={18} color={linked ? colors.link : colors.inkMuted} />
-      <Text
-        tone={linked ? 'link' : 'muted'}
-        numberOfLines={linked || large ? undefined : 2}
-        style={styles.flex}
-      >
+      <Icon name={icon} size={18} color={colors.link} />
+      <Text tone="link" style={styles.flex}>
         {text}
       </Text>
     </Pressable>
@@ -141,7 +132,6 @@ const styles = StyleSheet.create({
   },
   top: { alignItems: 'flex-start' },
   lines: { flex: 1 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: layout.icon, minHeight: 40 },
-  target: { minHeight: MIN_TARGET },
+  line: { flexDirection: 'row', alignItems: 'center', gap: layout.icon, minHeight: MIN_TARGET },
   flex: { flex: 1 },
 });

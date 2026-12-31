@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Screen } from '../../components/layout/screen.tsx';
 import { PersonBlock } from '../../components/leads/person-block.tsx';
@@ -18,20 +18,23 @@ import { Text } from '../../components/ui/text.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import type { LeadNote } from '../../contracts/leads.ts';
 import type { Task } from '../../contracts/tasks.ts';
+import { isSessionOver } from '../../lib/api/error.ts';
+import { saveErrorMessage } from '../../lib/api/error-message.ts';
 import {
   leadStore,
   useLeadDeleted,
   useNotesVersion,
   useStoredLead,
 } from '../../lib/data/lead-store.ts';
-import { taskStore } from '../../lib/data/task-store.ts';
+import { taskStore, useTaskVersion } from '../../lib/data/task-store.ts';
 import { useResource } from '../../lib/data/use-resource.ts';
 import { dueLabel } from '../../lib/format/due.ts';
 import { timeAgo } from '../../lib/format/time-ago.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { appointmentLabel } from '../../lib/leads/appointment.ts';
 import { timelineLine } from '../../lib/leads/timeline.ts';
-import { once } from '../../lib/nav/once.ts';
+import { once, onceAtATime } from '../../lib/nav/once.ts';
+import { useStillOpen } from '../../lib/nav/use-still-open.ts';
 import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { RequireSession } from '../../lib/session/require-session.tsx';
@@ -52,6 +55,15 @@ function LeadScreen() {
   const { api } = useSession();
   const offline = useOffline();
   const detail = useResource(`${id}|${projectId}`, () => api.lead(id, projectId));
+  // A task added or finished elsewhere: the lead's own list asks again, quietly.
+  const taskVersion = useTaskVersion();
+  const seenTasks = useRef(taskVersion);
+  const refreshLead = detail.refresh;
+  useEffect(() => {
+    if (seenTasks.current === taskVersion) return;
+    seenTasks.current = taskVersion;
+    void refreshLead();
+  }, [taskVersion, refreshLead]);
   const stored = useStoredLead(id);
 
   useEffect(() => {
@@ -192,6 +204,10 @@ function LeadBody({
           phoneLabel={lead.phoneDisplay}
           email={lead.email}
         />
+        {/* Staff are told whether there were messages at all; a client user is not, so the button asks on the tap. */}
+        {lead.phone && (data.view !== 'staff' || data.whatsappState !== 'none') ? (
+          <OpenChat projectId={projectId} phone={lead.phone} />
+        ) : null}
         {data.view === 'staff' ? (
           <Fact
             label={t('leads.detail.whatsapp')}
@@ -253,15 +269,64 @@ function LeadBody({
       ) : null}
 
       <OwnerCard ownerName={lead.ownerName} id={id} projectId={projectId} />
-      <LeadTasks tasks={data.tasks} projectId={projectId} />
+      <LeadTasks tasks={data.tasks} projectId={projectId} leadId={id} leadName={lead.name} />
       {data.view === 'staff' ? <StaffPart data={data} id={id} projectId={projectId} /> : null}
     </>
   );
 }
 
-// The lead's own tasks (R16: the client's own users see them too), read only: adding and editing stay on the web. A
-// task opens the existing task screen, which reads it from the task store.
-function LeadTasks({ tasks, projectId }: { tasks: Task[]; projectId: string }) {
+// Opens the WhatsApp chat with this person. The inbox is searched by the phone number only on the tap (it counts
+// against the search limit), and the chat is matched by that number, so an older or Not qualified lead finds it too.
+function OpenChat({ projectId, phone }: { projectId: string; phone: string }) {
+  const router = useRouter();
+  const { api } = useSession();
+  const toast = useToast();
+  const offline = useOffline();
+  const stillOpen = useStillOpen();
+  const [busy, setBusy] = useState(false);
+  const [onlyOnce] = useState(onceAtATime);
+  const open = async () => {
+    setBusy(true);
+    try {
+      const { chats } = await api.inboxChats(projectId, { q: phone });
+      if (!stillOpen()) return;
+      const chat = chats.find((c) => c.contactPhone === phone);
+      if (chat) {
+        router.push({ pathname: '/chat/[id]', params: { id: chat.conversationId, projectId } });
+      } else {
+        toast(t('leads.detail.noChat'));
+      }
+    } catch (error) {
+      if (!isSessionOver(error))
+        toast(saveErrorMessage(error, t('leads.detail.chatFailed')), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button
+      icon="inbox"
+      label={t('leads.detail.openChat')}
+      loading={busy}
+      disabled={offline}
+      onPress={() => void onlyOnce(open)}
+    />
+  );
+}
+
+// The lead's own tasks (R16: the client's own users see them too), with a button to add one; editing stays on the web.
+// A task opens the existing task screen, which reads it from the task store.
+function LeadTasks({
+  tasks,
+  projectId,
+  leadId,
+  leadName,
+}: {
+  tasks: Task[];
+  projectId: string;
+  leadId: string;
+  leadName: string | null;
+}) {
   const router = useRouter();
   const project = useProject();
   const timeZone =
@@ -304,6 +369,15 @@ function LeadTasks({ tasks, projectId }: { tasks: Task[]; projectId: string }) {
           </Text>
         </Pressable>
       ))}
+      <Button
+        label={t('tasks.new.add')}
+        onPress={() =>
+          router.push({
+            pathname: '/task-new',
+            params: { projectId, leadId, leadName: leadName ?? '' },
+          })
+        }
+      />
     </Card>
   );
 }

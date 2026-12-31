@@ -22,6 +22,21 @@
     "tomorrow": "Tomorrow {time}",
     "yesterday": "Yesterday {time}"
   },
+  "new": {
+    "title": "New task",
+    "add": "Add task",
+    "name": "What needs doing",
+    "due": "Due",
+    "dueHint": "In {zone} time",
+    "past": "Choose today or a later day.",
+    "doneShort": "Done",
+    "assignee": "Assigned to",
+    "forLead": "Lead: {name}",
+    "save": "Create task",
+    "saving": "Creating",
+    "saved": "Task created.",
+    "failed": "We could not create the task. Check your connection and try again."
+  },
   "detail": {
     "title": "Task",
     "due": "Due",

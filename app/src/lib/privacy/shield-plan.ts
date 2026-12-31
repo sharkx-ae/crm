@@ -1,14 +1,11 @@
-export type ShieldPlan = 'ios-blur' | 'android-secure' | 'off';
+export type ShieldPlan = 'ios-blur' | 'off';
 
 /**
- * How the app hides its content in the system's app switcher (M0d: "the app hides its content in the app switcher
- * snapshot"). iOS blurs the snapshot. Android's only way to blank the recents thumbnail is the secure-window flag,
- * which also blocks screenshots: that is the price of the protection, so it is applied to release builds only and a
- * developer can still take screenshots of a development build. The web preview has no app switcher.
+ * How the app hides its content in the system's app switcher. iOS blurs the snapshot, which leaves screenshots alone.
+ * Android's only way to blank the recents thumbnail is the secure-window flag, which also blocks screenshots; people
+ * need screenshots (Vansh, 2026-12-30), so Android is not shielded. Off in development and in the web preview.
  */
 export function shieldPlan(platform: string, dev: boolean): ShieldPlan {
   if (dev) return 'off';
-  if (platform === 'ios') return 'ios-blur';
-  if (platform === 'android') return 'android-secure';
-  return 'off';
+  return platform === 'ios' ? 'ios-blur' : 'off';
 }

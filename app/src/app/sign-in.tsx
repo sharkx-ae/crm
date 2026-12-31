@@ -1,8 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Pressable, StyleSheet, type TextInput, View } from 'react-native';
-import { YanLogo } from '../components/brand/yan-logo.tsx';
-import { Screen } from '../components/layout/screen.tsx';
+import { Pressable, StyleSheet, type TextInput } from 'react-native';
+import { AuthScreen } from '../components/layout/auth-screen.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Text } from '../components/ui/text.tsx';
@@ -11,7 +10,6 @@ import { t } from '../lib/i18n/index.ts';
 import { useOffline } from '../lib/net/use-offline.ts';
 import { signInError } from '../lib/session/auth-errors.ts';
 import { useSession } from '../lib/session/session-context.tsx';
-import { space } from '../theme/theme.ts';
 
 const looksLikeEmail = (v: string) => /^\S+@\S+\.\S+$/.test(v);
 
@@ -54,26 +52,7 @@ export default function SignIn() {
   };
 
   return (
-    <Screen
-      width="form"
-      edges={['top', 'bottom']}
-      footer={
-        <>
-          <Button
-            variant="primary"
-            label={busy ? t('auth.signIn.submitting') : t('auth.signIn.submit')}
-            loading={busy}
-            onPress={submit}
-          />
-          <Text variant="label" tone="muted" style={styles.center}>
-            {t('common.poweredBy')}
-          </Text>
-        </>
-      }
-    >
-      <View style={styles.logo}>
-        <YanLogo width={200} label={t('common.appName')} />
-      </View>
+    <AuthScreen title={t('auth.signIn.title')} subtitle={t('auth.signIn.subtitle')}>
       {state.status === 'signedOut' && state.notice === 'expired' ? (
         <Notice text={t('auth.signIn.expired')} />
       ) : null}
@@ -106,6 +85,12 @@ export default function SignIn() {
         onSubmitEditing={submit}
       />
       {error?.field === 'form' ? <Notice icon="alert" text={error.text} /> : null}
+      <Button
+        variant="primary"
+        label={busy ? t('auth.signIn.submitting') : t('auth.signIn.submit')}
+        loading={busy}
+        onPress={submit}
+      />
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={t('auth.signIn.forgot')}
@@ -114,12 +99,10 @@ export default function SignIn() {
       >
         <Text tone="link">{t('auth.signIn.forgot')}</Text>
       </Pressable>
-    </Screen>
+    </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  logo: { alignItems: 'center', paddingVertical: space[6] },
-  center: { textAlign: 'center' },
   link: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
 });

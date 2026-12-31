@@ -5,7 +5,6 @@ import {
   type FlatListProps,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
@@ -31,9 +30,10 @@ import { usePagedList } from '../../lib/data/use-paged-list.ts';
 import { receivedRange } from '../../lib/format/day-range.ts';
 import { t } from '../../lib/i18n/index.ts';
 import { anchorRow } from '../../lib/layout/dialog.ts';
-import { cardColumns, chunk, isWide } from '../../lib/layout/size-class.ts';
+import { cardColumns, chunk } from '../../lib/layout/size-class.ts';
 import { useSizeClass } from '../../lib/layout/use-size-class.ts';
 import { boxAfterQuery, needsQuery, searchWords } from '../../lib/leads/search-box.ts';
+import { useOffline } from '../../lib/net/use-offline.ts';
 import { useProject } from '../../lib/session/project-context.tsx';
 import { useSession } from '../../lib/session/session-context.tsx';
 import { layout, MIN_TARGET, radius, space } from '../../theme/theme.ts';
@@ -97,6 +97,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
   const styles = useStyles();
   const router = useRouter();
   const { api, state: session } = useSession();
+  const offline = useOffline();
   const forClient = session.status === 'signedIn' && session.me.role === 'client';
   const project = useProject();
   const { filters, set, clear, reportPage } = useLeadsQuery();
@@ -104,7 +105,6 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
   // M9: one card per row on a phone, two from 600 pt; chips wrap instead of scrolling off a wide screen.
   const { sizeClass } = useSizeClass();
   const columns = cardColumns(sizeClass);
-  const wide = isWide(sizeClass);
 
   // The search box types freely; the list follows 400 ms after the last key.
   useEffect(() => {
@@ -255,17 +255,7 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
           <Icon name="share" size={22} />
         </Pressable>
       </View>
-      {wide ? (
-        <View style={styles.chipsWrap}>{tabChips}</View>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-        >
-          {tabChips}
-        </ScrollView>
-      )}
+      <View style={styles.chipsWrap}>{tabChips}</View>
     </View>
   );
 
@@ -287,7 +277,9 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
       />
     );
   } else if (state.rows.length === 0) {
-    empty = <EmptyState icon="userplus" title={t('leads.empty.title')} body={t('leads.empty.body')} />;
+    empty = (
+      <EmptyState icon="userplus" title={t('leads.empty.title')} body={t('leads.empty.body')} />
+    );
   }
 
   return (
@@ -306,7 +298,28 @@ function LeadsList({ projectId, timeZone }: { projectId: string; timeZone: strin
           <GridRow
             items={item}
             columns={columns}
-            render={(row) => <LeadCard row={row} onPress={open} forClient={forClient} />}
+            render={(row) => (
+              <LeadCard
+                row={row}
+                onPress={open}
+                forClient={forClient}
+                action={
+                  forClient && row.status === 'new' ? (
+                    <Button
+                      label={t('leads.detail.mark')}
+                      disabled={offline}
+                      accessibilityLabel={`${t('leads.detail.mark')}: ${row.name ?? t('leads.detail.unnamed')}`}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/lead-mark',
+                          params: { id: row.id, projectId },
+                        })
+                      }
+                    />
+                  ) : undefined
+                }
+              />
+            )}
           />
         )}
         ItemSeparatorComponent={Gap}
@@ -362,7 +375,6 @@ const useStyles = themed((colors) =>
     pinned: { paddingHorizontal: space[4], paddingBottom: space[3] },
     row: { flexDirection: 'row' },
     searchRow: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
-    chips: { gap: space[2], paddingVertical: space[1] },
     chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingVertical: space[1] },
     filterBtn: {
       width: MIN_TARGET,

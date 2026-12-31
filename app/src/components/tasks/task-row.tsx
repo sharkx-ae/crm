@@ -43,6 +43,12 @@ export const TaskRow = memo(function TaskRow({
         <View style={[styles.circle, done && styles.circleDone]}>
           {done ? <Icon name="check" size={18} color={colors.accent} /> : null}
         </View>
+        {/* The word says what the empty circle does; the row's own label says it to a screen reader. */}
+        {done ? null : (
+          <Text variant="label" tone="muted" numberOfLines={1}>
+            {t('tasks.new.doneShort')}
+          </Text>
+        )}
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -57,9 +63,7 @@ export const TaskRow = memo(function TaskRow({
         onPress={() => onOpen(task)}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
       >
-        <Text variant="bodyStrong" numberOfLines={large ? undefined : 2}>
-          {task.title}
-        </Text>
+        <Text variant="bodyStrong">{task.title}</Text>
         <View style={styles.meta}>
           {task.overdue && !done ? <View style={styles.dot} /> : null}
           <Text tone="muted" numberOfLines={large ? undefined : 2} style={styles.metaText}>
@@ -86,8 +90,8 @@ const useStyles = themed((colors) =>
       minHeight: 72,
     },
     control: {
-      width: MIN_TARGET,
-      height: MIN_TARGET,
+      minWidth: MIN_TARGET,
+      minHeight: MIN_TARGET,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -95,8 +99,8 @@ const useStyles = themed((colors) =>
       width: 28,
       height: 28,
       borderRadius: 14,
-      borderWidth: 1.5,
-      borderColor: colors.lineStrong,
+      borderWidth: 2,
+      borderColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },
