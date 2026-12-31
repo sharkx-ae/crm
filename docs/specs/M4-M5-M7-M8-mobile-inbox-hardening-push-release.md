@@ -33,7 +33,7 @@ One pass over four of the remaining mobile specs, in this order: **M5** (the scr
 
 ## M7 · Hardening and beta
 **Built and checked here:**
-1. **App switcher privacy:** the app hides its content in the system's app switcher (`expo-screen-capture`; on Android this also blocks screenshots, which is the price of hiding the recents thumbnail; noted for the owner to confirm).
+1. **App switcher privacy:** the app hides its content in the system's app switcher (`expo-screen-capture`; iOS only). Android is not shielded: hiding the recents thumbnail there also blocks screenshots, and the owner decided for screenshots (Vansh, 2026-12-30), so customers' names and numbers can show in both.
 2. **No console output in app code** (a fourth lint check, `check-no-console`): no token, no body, no PII can reach a log or a crash report; no crash-reporting SDK is installed.
 3. **Security review (`docs/security/mobile-review.md`):** what is stored (two keystore entries and the language), what the token can do (the web session's rules), TLS (release builds refuse a non-https api and refuse the development bypass), rate limits, logs, what a lost phone means (disable the user on the web), and the findings.
 4. **Smoke flows** (`app/.maestro/*.yaml`: sign-in, mark a lead, read a chat) written for Maestro; **not run here** (Maestro and a device are not installed).
