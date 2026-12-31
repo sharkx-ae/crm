@@ -61,6 +61,7 @@
       "sending": "Sending",
       "attach": "Attach a file",
       "removeFile": "Remove",
+      "earlierSent": "An earlier version of this message was already sent. Check the chat, then press Send if you still want to send this one.",
       "captionLabel": "Caption (optional)",
       "captionPlaceholder": "Add a caption",
       "captionTooLong": "The caption is {n} characters. WhatsApp allows {max}. Shorten it to send the file.",

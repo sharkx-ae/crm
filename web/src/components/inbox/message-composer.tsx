@@ -50,12 +50,38 @@ export function MessageComposer({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [earlierSent, setEarlierSent] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const fileSize = useFileSize();
   // One id per message being written: a double click sends the same id, which the api treats as one message.
+  // The id stays after a failed send, also when the text changes: the api may have the first try (R20 S2).
   const requestId = useRef<string>(crypto.randomUUID());
+  /** Every text or caption tried with the current id, as sent. */
+  const tried = useRef(new Set<string>());
+
+  function newRequestId(): void {
+    requestId.current = crypto.randomUUID();
+    tried.current.clear();
+  }
+
+  /**
+   * The api accepted a send. `duplicate` means it kept an earlier message with this id and ignored this one; if the
+   * text changed in between, what is in the box never went out, so it stays and the next Send is a new message.
+   */
+  function accepted(duplicate: boolean): void {
+    const unsent = duplicate && tried.current.size > 1;
+    newRequestId();
+    if (unsent) {
+      setEarlierSent(true);
+    } else {
+      setFile(null);
+      setText('');
+      if (box.current) box.current.style.height = '';
+    }
+    onSent();
+  }
 
   /** The box grows with the text, up to its max height (then it scrolls); empty, it is one line again. */
   function grow(el: HTMLTextAreaElement | null): void {
@@ -77,6 +103,7 @@ export function MessageComposer({
     const chosen = e.target.files?.[0] ?? null;
     e.target.value = '';
     if (!chosen) return;
+    setEarlierSent(false);
     const problem = checkFile(chosen);
     if (problem) {
       setFile(null);
@@ -86,12 +113,14 @@ export function MessageComposer({
     setError(null);
     setFile(chosen);
     // A new file is a new message: a double click on the old one must not swallow it.
-    requestId.current = crypto.randomUUID();
+    newRequestId();
   }
 
   async function submitFile(chosen: File): Promise<void> {
     setBusy(true);
     setError(null);
+    setEarlierSent(false);
+    tried.current.add(text.trim());
     const res = await uploadWhatsAppFile({
       projectId,
       conversationId,
@@ -101,11 +130,7 @@ export function MessageComposer({
     });
     setBusy(false);
     if (res.ok) {
-      setFile(null);
-      setText('');
-      if (box.current) box.current.style.height = '';
-      requestId.current = crypto.randomUUID();
-      onSent();
+      accepted(res.duplicate);
       return;
     }
     // The file stays in the box so the person can try again.
@@ -132,18 +157,18 @@ export function MessageComposer({
     if (!body) return;
     setBusy(true);
     setError(null);
+    setEarlierSent(false);
+    tried.current.add(body);
+    // A call that breaks (no network) is a failed send like any other: the text stays and the box works again.
     const res = await sendWhatsAppMessage({
       projectId,
       conversationId,
       text: body,
       clientRequestId: requestId.current,
-    });
+    }).catch(() => ({ ok: false as const, error: { details: undefined } }));
     setBusy(false);
     if (res.ok) {
-      setText('');
-      if (box.current) box.current.style.height = '';
-      requestId.current = crypto.randomUUID();
-      onSent();
+      accepted(res.data.duplicate);
       return;
     }
     const reason = res.error.details?.reason;
@@ -195,9 +220,10 @@ export function MessageComposer({
               onClick={() => {
                 setFile(null);
                 setError(null);
+                setEarlierSent(false);
                 // The file may have reached the api before the answer got lost. The next message needs its own id, or
                 // the api would treat it as that same message and drop it.
-                requestId.current = crypto.randomUUID();
+                newRequestId();
               }}
             >
               {t('removeFile')}
@@ -238,6 +264,7 @@ export function MessageComposer({
             className="focus-ring block max-h-40 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto rounded-field border border-role-line-strong bg-role-panel px-3.5 py-[9px] text-body text-role-ink leading-6 transition-[border-color] duration-150 placeholder:text-role-ink-muted hover:border-role-ink-faint focus-visible:border-role-ink disabled:cursor-not-allowed disabled:opacity-60"
             onChange={(e) => {
               setText(e.target.value);
+              setEarlierSent(false);
               grow(e.target);
             }}
             onKeyDown={onKeyDown}
@@ -263,6 +290,10 @@ export function MessageComposer({
               : t('counter', { n: text.length, max: limit })}
           </small>
         ) : null}
+        {/* Always in the page, so a screen reader hears the notice when it is filled. */}
+        <p role="status" className={earlierSent ? 'mt-1 text-label text-role-ink' : 'sr-only'}>
+          {earlierSent ? t('earlierSent') : null}
+        </p>
         {error ? (
           <p className="mt-1 text-label text-role-danger" role="alert">
             {error}

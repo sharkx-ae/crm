@@ -30,7 +30,10 @@ export function checkFile(file: { name: string; size: number }): FileProblem | n
   return null;
 }
 
-export type UploadResult = { ok: true } | { ok: false; reason: string | null; status: number };
+/** `duplicate`: the api already had a message with this request id, and kept that one (R20 S2). */
+export type UploadResult =
+  | { ok: true; duplicate: boolean }
+  | { ok: false; reason: string | null; status: number };
 
 export async function uploadWhatsAppFile(o: {
   projectId: string;
@@ -53,7 +56,8 @@ export async function uploadWhatsAppFile(o: {
     return { ok: false, reason: null, status: 0 };
   }
   const json: unknown = await res.json().catch(() => undefined);
-  if (res.ok && waSendResponse.safeParse(json).success) return { ok: true };
+  const sent = res.ok ? waSendResponse.safeParse(json) : null;
+  if (sent?.success) return { ok: true, duplicate: sent.data.duplicate };
   const details = (json as { error?: { details?: { reason?: unknown } } } | undefined)?.error
     ?.details;
   return {

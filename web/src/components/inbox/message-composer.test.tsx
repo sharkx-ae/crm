@@ -319,3 +319,194 @@ describe('MessageBubble delivery (R8)', () => {
     expect(screen.getByText(/not on WhatsApp/)).toBeTruthy();
   });
 });
+
+// R20 S2: a reply whose answer was lost and was then corrected is never reported as sent when only the first text went
+// out. The fake api below does what the real one does: one message per request id, `duplicate: true` for a second try.
+describe('MessageComposer corrected reply (R20 S2)', () => {
+  const NOTICE = inbox.thread.composer.earlierSent;
+  type Outcome = 'ok' | 'answer lost' | 'never arrived';
+  let delivered: string[];
+  let ids: Set<string>;
+  let outcomes: Outcome[];
+
+  function api(id: string, text: string) {
+    const outcome = outcomes.shift() ?? 'ok';
+    if (outcome === 'never arrived') return null;
+    const duplicate = ids.has(id);
+    if (!duplicate) {
+      ids.add(id);
+      delivered.push(text);
+    }
+    return outcome === 'answer lost' ? null : { messageId: C, status: 'pending', duplicate };
+  }
+
+  beforeEach(() => {
+    delivered = [];
+    ids = new Set();
+    outcomes = [];
+    send.mockReset();
+    send.mockImplementation(async (input: { clientRequestId: string; text: string }) => {
+      const data = api(input.clientRequestId, input.text);
+      return data ? { ok: true, data } : { ok: false, error: { code: 'INTERNAL' } };
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const q = new URL(url, 'http://x').searchParams;
+        const data = api(q.get('clientRequestId') as string, q.get('caption') ?? '');
+        if (!data) throw new Error('offline');
+        return Response.json(data);
+      }),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const mount = () => {
+    const onSent = vi.fn();
+    wrap(
+      <MessageComposer projectId={P} conversationId={C} name="Ada" block={null} onSent={onSent} />,
+    );
+    return onSent;
+  };
+  const box = () => screen.getByRole('textbox') as HTMLTextAreaElement;
+  const type = (value: string) => fireEvent.change(box(), { target: { value } });
+  const button = () => screen.getByRole('button', { name: /Send|Sending/ }) as HTMLButtonElement;
+  const notice = () => screen.getByRole('status').textContent;
+  /** Press Send and wait until the box can be used again. */
+  const press = async () => {
+    fireEvent.click(button());
+    await waitFor(() => expect(box().disabled).toBe(false));
+  };
+
+  it('first answer lost, text corrected: the text stays with the notice; the next Send delivers it once', async () => {
+    outcomes = ['answer lost'];
+    const onSent = mount();
+    type('Price is 500');
+    await press();
+    type('Price is 550');
+    await press();
+    expect(box().value).toBe('Price is 550');
+    expect(notice()).toBe(NOTICE);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onSent).toHaveBeenCalledTimes(1); // the chat is refreshed, to show what did go out
+    expect(delivered).toEqual(['Price is 500']); // nothing is sent again by itself
+    await press();
+    expect(delivered).toEqual(['Price is 500', 'Price is 550']);
+    expect(box().value).toBe('');
+    expect(notice()).toBe('');
+  });
+
+  it('the notice goes away on the next edit', async () => {
+    outcomes = ['answer lost'];
+    mount();
+    type('Price is 500');
+    await press();
+    type('Price is 550');
+    await press();
+    type('Price is 560');
+    expect(notice()).toBe('');
+  });
+
+  it('first answer lost, same text again (trimmed): one message and an empty box', async () => {
+    outcomes = ['answer lost'];
+    mount();
+    type('Price is 500');
+    await press();
+    type('  Price is 500 ');
+    await press();
+    expect(delivered).toEqual(['Price is 500']);
+    expect(box().value).toBe('');
+    expect(notice()).toBe('');
+  });
+
+  it('first send never reached the api, text corrected: only the correction goes out, no notice', async () => {
+    outcomes = ['never arrived'];
+    mount();
+    type('Price is 500');
+    await press();
+    type('Price is 550');
+    await press();
+    expect(delivered).toEqual(['Price is 550']);
+    expect(box().value).toBe('');
+    expect(notice()).toBe('');
+  });
+
+  it('A, then B, then B again, with two answers lost: the notice appears', async () => {
+    outcomes = ['answer lost', 'answer lost'];
+    mount();
+    type('A');
+    await press();
+    type('B');
+    await press();
+    await press();
+    expect(box().value).toBe('B');
+    expect(notice()).toBe(NOTICE);
+    expect(delivered).toEqual(['A']);
+  });
+
+  it('in a right-to-left page the notice is a polite live region that is there before it is filled', async () => {
+    outcomes = ['answer lost'];
+    renderIntl(
+      <ProjectProvider value={project}>
+        <MessageComposer
+          projectId={P}
+          conversationId={C}
+          name="Ada"
+          block={null}
+          onSent={vi.fn()}
+        />
+      </ProjectProvider>,
+      { locale: 'ar', extra: { inbox } },
+    );
+    expect(document.documentElement.dir).toBe('rtl');
+    // A screen reader announces a change inside a region it already knows, not a region that appears with its text.
+    const region = screen.getByRole('status');
+    expect(region.textContent).toBe('');
+    type('Price is 500');
+    await press();
+    type('Price is 550');
+    await press();
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region.textContent).toBe(NOTICE);
+    // Logical spacing only, and no error colour: it reads as a notice in either direction.
+    expect(region.className).not.toMatch(/danger|\b(ml|mr|pl|pr)-|text-(left|right)/);
+  });
+
+  it('a changed caption follows the same rule, and the file stays in the box', async () => {
+    outcomes = ['answer lost'];
+    mount();
+    fireEvent.change(screen.getByTestId('file-input'), {
+      target: { files: [new File(['%PDF-1.7'], 'Offer.pdf', { type: 'application/pdf' })] },
+    });
+    type('Price is 500');
+    await press();
+    type('Price is 550');
+    await press();
+    expect(box().value).toBe('Price is 550');
+    expect(screen.getByText('Offer.pdf')).toBeTruthy();
+    expect(notice()).toBe(NOTICE);
+    await press();
+    expect(delivered).toEqual(['Price is 500', 'Price is 550']);
+    expect(screen.queryByText('Offer.pdf')).toBeNull();
+  });
+
+  it('with no network the box does not stay on "Sending"', async () => {
+    send.mockRejectedValue(new Error('offline'));
+    mount();
+    type('Hi');
+    await press();
+    expect(button().textContent).toBe('Send');
+    expect(button().disabled).toBe(false);
+    expect(box().value).toBe('Hi');
+    expect(screen.getByRole('alert').textContent).toBe(inbox.thread.composer.error.generic);
+  });
+
+  it('a double click still sends one message', async () => {
+    mount();
+    type('Hi');
+    fireEvent.click(button());
+    fireEvent.click(button());
+    await waitFor(() => expect(box().value).toBe(''));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});

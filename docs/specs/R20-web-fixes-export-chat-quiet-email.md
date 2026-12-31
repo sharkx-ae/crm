@@ -73,13 +73,13 @@ A second fault in the same place: if the call itself breaks (no network), `submi
 - Nothing is ever sent again by itself.
 
 **Done when**
-- [ ] First answer lost, text corrected, Send: the corrected text stays in the box with the notice. The next Send delivers it once.
-- [ ] First answer lost, same text sent again: the customer gets one message and the box empties.
-- [ ] The first send never reached the api, text corrected, Send: only the corrected text is sent, with no notice.
-- [ ] Texts A, then B, then B again, with the first two answers lost: the notice appears.
-- [ ] A changed caption follows the same rule.
-- [ ] With no network the box does not stay on "Sending".
-- [ ] A double click still sends one message.
+- [x] First answer lost, text corrected, Send: the corrected text stays in the box with the notice. The next Send delivers it once.
+- [x] First answer lost, same text sent again: the customer gets one message and the box empties.
+- [x] The first send never reached the api, text corrected, Send: only the corrected text is sent, with no notice.
+- [x] Texts A, then B, then B again, with the first two answers lost: the notice appears.
+- [x] A changed caption follows the same rule.
+- [x] With no network the box does not stay on "Sending".
+- [x] A double click still sends one message.
 
 **Tests:** `message-composer.test.tsx`, one per line above. The existing api tests in `whatsapp/send.test.ts` stay as they are.
 
