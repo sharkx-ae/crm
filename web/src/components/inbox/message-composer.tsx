@@ -1,7 +1,14 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type ChangeEvent, type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
+import {
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { WA_MAX_CAPTION, WA_MAX_TEXT, WA_WINDOW_MS } from '../../contracts/whatsapp.ts';
 import { sendWhatsAppMessage } from '../../lib/actions/inbox.ts';
 import { checkFile, FILE_ACCEPT, uploadWhatsAppFile } from '../../lib/whatsapp-upload.ts';
@@ -18,6 +25,19 @@ const NEAR_LIMIT = 3500;
 export function isTouchScreen(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 }
+
+/** What one chat's reply box holds. */
+type Draft = {
+  text: string;
+  file: File | null;
+  busy: boolean;
+  error: string | null;
+  earlierSent: boolean;
+};
+const EMPTY: Draft = { text: '', file: null, busy: false, error: null, earlierSent: false };
+
+/** The id of the message being written in one chat, and every text or caption tried with it, as sent. */
+type Attempt = { id: string; tried: Set<string> };
 
 export type ComposerBlock = 'window' | 'number' | null;
 
@@ -47,39 +67,43 @@ export function MessageComposer({
   onSent: () => void;
 }) {
   const t = useTranslations('inbox.thread.composer');
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [earlierSent, setEarlierSent] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
+  // The pane keeps one composer while the person moves between chats, so everything is held per chat: a text, a file or
+  // a notice never shows (or sends) under another customer, and a late answer lands on the chat it was sent from.
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const { text, file, busy, error, earlierSent } = drafts[conversationId] ?? EMPTY;
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const fileSize = useFileSize();
   // One id per message being written: a double click sends the same id, which the api treats as one message.
   // The id stays after a failed send, also when the text changes: the api may have the first try (R20 S2).
-  const requestId = useRef<string>(crypto.randomUUID());
-  /** Every text or caption tried with the current id, as sent. */
-  const tried = useRef(new Set<string>());
+  const attempts = useRef(new Map<string, Attempt>());
 
-  function newRequestId(): void {
-    requestId.current = crypto.randomUUID();
-    tried.current.clear();
+  function patch(chat: string, change: Partial<Draft>): void {
+    setDrafts((all) => ({ ...all, [chat]: { ...(all[chat] ?? EMPTY), ...change } }));
+  }
+
+  function attemptOf(chat: string): Attempt {
+    let attempt = attempts.current.get(chat);
+    if (!attempt) {
+      attempt = { id: crypto.randomUUID(), tried: new Set() };
+      attempts.current.set(chat, attempt);
+    }
+    return attempt;
+  }
+
+  /** The next send from this chat is a new message. */
+  function newRequestId(chat: string): void {
+    attempts.current.delete(chat);
   }
 
   /**
    * The api accepted a send. `duplicate` means it kept an earlier message with this id and ignored this one; if the
    * text changed in between, what is in the box never went out, so it stays and the next Send is a new message.
    */
-  function accepted(duplicate: boolean): void {
-    const unsent = duplicate && tried.current.size > 1;
-    newRequestId();
-    if (unsent) {
-      setEarlierSent(true);
-    } else {
-      setFile(null);
-      setText('');
-      if (box.current) box.current.style.height = '';
-    }
+  function accepted(chat: string, duplicate: boolean): void {
+    const unsent = duplicate && attemptOf(chat).tried.size > 1;
+    newRequestId(chat);
+    patch(chat, unsent ? { busy: false, earlierSent: true } : EMPTY);
     onSent();
   }
 
@@ -89,6 +113,10 @@ export function MessageComposer({
     el.style.height = 'auto';
     if (el.value) el.style.height = `${el.scrollHeight}px`;
   }
+
+  // The one text box is shared by all chats: fit it again when the chat or its text changes (also when a send empties it).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the height follows what the box shows
+  useLayoutEffect(() => grow(box.current), [conversationId, text]);
 
   if (block) {
     return (
@@ -103,34 +131,30 @@ export function MessageComposer({
     const chosen = e.target.files?.[0] ?? null;
     e.target.value = '';
     if (!chosen) return;
-    setEarlierSent(false);
     const problem = checkFile(chosen);
     if (problem) {
-      setFile(null);
-      setError(t(`error.${problem}`));
+      patch(conversationId, { file: null, error: t(`error.${problem}`), earlierSent: false });
       return;
     }
-    setError(null);
-    setFile(chosen);
+    patch(conversationId, { file: chosen, error: null, earlierSent: false });
     // A new file is a new message: a double click on the old one must not swallow it.
-    newRequestId();
+    newRequestId(conversationId);
   }
 
   async function submitFile(chosen: File): Promise<void> {
-    setBusy(true);
-    setError(null);
-    setEarlierSent(false);
-    tried.current.add(text.trim());
+    const chat = conversationId;
+    patch(chat, { busy: true, error: null, earlierSent: false });
+    const attempt = attemptOf(chat);
+    attempt.tried.add(text.trim());
     const res = await uploadWhatsAppFile({
       projectId,
-      conversationId,
+      conversationId: chat,
       file: chosen,
       caption: text,
-      clientRequestId: requestId.current,
+      clientRequestId: attempt.id,
     });
-    setBusy(false);
     if (res.ok) {
-      accepted(res.duplicate);
+      accepted(chat, res.duplicate);
       return;
     }
     // The file stays in the box so the person can try again.
@@ -141,9 +165,11 @@ export function MessageComposer({
       'type_not_allowed',
       'empty',
     ];
-    setError(
-      res.reason && known.includes(res.reason) ? t(`error.${res.reason}`) : t('error.generic'),
-    );
+    patch(chat, {
+      busy: false,
+      error:
+        res.reason && known.includes(res.reason) ? t(`error.${res.reason}`) : t('error.generic'),
+    });
   }
 
   async function submit(e?: FormEvent): Promise<void> {
@@ -155,28 +181,29 @@ export function MessageComposer({
     }
     const body = text.trim();
     if (!body) return;
-    setBusy(true);
-    setError(null);
-    setEarlierSent(false);
-    tried.current.add(body);
+    const chat = conversationId;
+    patch(chat, { busy: true, error: null, earlierSent: false });
+    const attempt = attemptOf(chat);
+    attempt.tried.add(body);
     // A call that breaks (no network) is a failed send like any other: the text stays and the box works again.
     const res = await sendWhatsAppMessage({
       projectId,
-      conversationId,
+      conversationId: chat,
       text: body,
-      clientRequestId: requestId.current,
+      clientRequestId: attempt.id,
     }).catch(() => ({ ok: false as const, error: { details: undefined } }));
-    setBusy(false);
     if (res.ok) {
-      accepted(res.data.duplicate);
+      accepted(chat, res.data.duplicate);
       return;
     }
     const reason = res.error.details?.reason;
-    setError(
-      reason === 'window_closed' || reason === 'number_not_connected'
-        ? t(`error.${reason}`)
-        : t('error.generic'),
-    );
+    patch(chat, {
+      busy: false,
+      error:
+        reason === 'window_closed' || reason === 'number_not_connected'
+          ? t(`error.${reason}`)
+          : t('error.generic'),
+    });
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>): void {
@@ -218,12 +245,10 @@ export function MessageComposer({
               size="sm"
               disabled={busy}
               onClick={() => {
-                setFile(null);
-                setError(null);
-                setEarlierSent(false);
+                patch(conversationId, { file: null, error: null, earlierSent: false });
                 // The file may have reached the api before the answer got lost. The next message needs its own id, or
                 // the api would treat it as that same message and drop it.
-                newRequestId();
+                newRequestId(conversationId);
               }}
             >
               {t('removeFile')}
@@ -263,9 +288,7 @@ export function MessageComposer({
             rows={1}
             className="focus-ring block max-h-40 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto rounded-field border border-role-line-strong bg-role-panel px-3.5 py-[9px] text-body text-role-ink leading-6 transition-[border-color] duration-150 placeholder:text-role-ink-muted hover:border-role-ink-faint focus-visible:border-role-ink disabled:cursor-not-allowed disabled:opacity-60"
             onChange={(e) => {
-              setText(e.target.value);
-              setEarlierSent(false);
-              grow(e.target);
+              patch(conversationId, { text: e.target.value, earlierSent: false });
             }}
             onKeyDown={onKeyDown}
             disabled={busy}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import inbox from '../../../messages/en/inbox.json';
 import type { WaChatMessage } from '../../contracts/whatsapp.ts';
@@ -320,6 +321,26 @@ describe('MessageBubble delivery (R8)', () => {
   });
 });
 
+// The thread pane keeps one composer while the person moves between chats.
+const OTHER = '33333333-3333-4333-8333-333333333333';
+function TwoChats() {
+  const [chat, setChat] = useState(C);
+  return (
+    <>
+      <button type="button" onClick={() => setChat(chat === C ? OTHER : C)}>
+        switch chat
+      </button>
+      <MessageComposer
+        projectId={P}
+        conversationId={chat}
+        name="Ada"
+        block={null}
+        onSent={vi.fn()}
+      />
+    </>
+  );
+}
+
 // R20 S2: a reply whose answer was lost and was then corrected is never reported as sent when only the first text went
 // out. The fake api below does what the real one does: one message per request id, `duplicate: true` for a second try.
 describe('MessageComposer corrected reply (R20 S2)', () => {
@@ -499,6 +520,73 @@ describe('MessageComposer corrected reply (R20 S2)', () => {
     expect(button().disabled).toBe(false);
     expect(box().value).toBe('Hi');
     expect(screen.getByRole('alert').textContent).toBe(inbox.thread.composer.error.generic);
+  });
+
+  const switchChat = () => fireEvent.click(screen.getByRole('button', { name: 'switch chat' }));
+  const alert = () => screen.queryByRole('alert');
+
+  it('a draft and its file stay with their own chat', () => {
+    wrap(<TwoChats />);
+    fireEvent.change(screen.getByTestId('file-input'), {
+      target: { files: [new File(['%PDF-1.7'], 'Offer.pdf', { type: 'application/pdf' })] },
+    });
+    type('Price is 500');
+    switchChat();
+    expect(box().value).toBe('');
+    expect(screen.queryByText('Offer.pdf')).toBeNull();
+    switchChat();
+    expect(box().value).toBe('Price is 500');
+    expect(screen.getByText('Offer.pdf')).toBeTruthy();
+  });
+
+  it('the kept text and the notice do not follow into another chat', async () => {
+    outcomes = ['answer lost'];
+    wrap(<TwoChats />);
+    type('Price is 500');
+    await press();
+    switchChat();
+    expect(alert()).toBeNull();
+    switchChat();
+    expect(alert()).toBeTruthy();
+    // Back in its own chat the id is still the first one, so the correction is caught.
+    type('Price is 550');
+    await press();
+    expect(notice()).toBe(NOTICE);
+    switchChat();
+    expect(box().value).toBe('');
+    expect(notice()).toBe('');
+    switchChat();
+    expect(box().value).toBe('Price is 550');
+    expect(notice()).toBe(NOTICE);
+  });
+
+  it('an answer that arrives after switching lands on the chat it was sent from', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    send.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    wrap(<TwoChats />);
+    type('For Ada');
+    fireEvent.click(button());
+    switchChat();
+    expect(box().disabled).toBe(false);
+    type('For Bea');
+    await act(async () => answer({ ok: false, error: { code: 'INTERNAL' } }));
+    expect(box().value).toBe('For Bea');
+    expect(alert()).toBeNull();
+    switchChat();
+    expect(box().value).toBe('For Ada');
+    expect(alert()?.textContent).toBe(inbox.thread.composer.error.generic);
+    fireEvent.click(button());
+    await act(async () =>
+      answer({ ok: true, data: { messageId: C, status: 'pending', duplicate: false } }),
+    );
+    expect(box().value).toBe('');
+    switchChat();
+    expect(box().value).toBe('For Bea');
   });
 
   it('a double click still sends one message', async () => {

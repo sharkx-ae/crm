@@ -71,6 +71,7 @@ A second fault in the same place: if the call itself breaks (no network), `submi
 - Choosing another file or pressing Remove keeps giving a new id, as today. The remembered texts are emptied with it.
 - A call that breaks counts as a failed send: "The message was not sent. Try again.", the text stays and the box can be used again.
 - Nothing is ever sent again by itself.
+- Each chat keeps its own text, file, id and notice. None of them shows, or sends, under another chat.
 
 **Done when**
 - [x] First answer lost, text corrected, Send: the corrected text stays in the box with the notice. The next Send delivers it once.
@@ -112,6 +113,8 @@ A second fault in the same place: if the call itself breaks (no network), `submi
 - A daily change such as `expires_in_6_days` to `expires_in_5_days` still sends nothing.
 - The limit of three alerts an hour per connection stays.
 - It covers every platform that uses this check: Meta, Google, TikTok, LinkedIn and Snapchat, and any added later.
+- The Integrations card says in words why it needs attention, also for `no_leads_14_days` and `webhook_errors`.
+- The quiet note does not stop TikTok from recording an unreadable form file (`zip_skipped`).
 - **WhatsApp does not change.** Its email "The WhatsApp Business app was not opened for about 14 days" also mentions 14 days, but there WhatsApp has really dropped the link and new messages may not arrive. That email stays.
 - Emails already sent or already in the queue are not touched.
 
