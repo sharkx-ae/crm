@@ -518,6 +518,26 @@ describe('TikTok card (F9a)', () => {
     ).toBeTruthy();
   });
 
+  it.each(['no_leads_14_days', 'webhook_errors'] as const)(
+    'says why a connection needs attention: %s (R20 S3)',
+    (code) => {
+      showCards([
+        tiktok({
+          release: 'fixture',
+          status: 'needs_attention',
+          connectEnabled: true,
+          reasonKey: null,
+          note: code,
+        }),
+      ]);
+      const words: Record<string, string> = integrations.note;
+      expect(words[code]).toBeTruthy();
+      expect(
+        within(itemOf(integrations.platform.tiktok)).getByText(words[code] as string),
+      ).toBeTruthy();
+    },
+  );
+
   it('a broken TikTok says to reconnect, and an unknown note stays silent', () => {
     showCards([
       tiktok({
