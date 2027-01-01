@@ -6,6 +6,7 @@ import { useLargeText } from '../../lib/layout/use-large-text.ts';
 import { radius, space } from '../../theme/theme.ts';
 import { themed } from '../../theme/theme-context.tsx';
 import { Notice } from '../states/notice.tsx';
+import { Button } from '../ui/button.tsx';
 import { Text } from '../ui/text.tsx';
 
 const MAX_IMPORTING = 2;
@@ -52,9 +53,16 @@ export function ImportStrip({ numbers }: { numbers: readonly InboxNumber[] }) {
   );
 }
 
-// Above the list when a number needs attention: one Notice with the number and the reason. The app cannot reconnect a
-// number, so it says where to fix it and has no button.
-export function AttentionNotice({ numbers }: { numbers: readonly InboxNumber[] }) {
+// Above the list when a number needs attention: one Notice with the number and the reason. Whoever may open the
+// integrations gets a button to the WhatsApp screen (reconnect, disconnect); others are told where to fix it.
+export function AttentionNotice({
+  numbers,
+  onOpen,
+}: {
+  numbers: readonly InboxNumber[];
+  onOpen?: () => void;
+}) {
+  const styles = useStyles();
   const { lines, overflow } = attentionLines(numbers, {
     missed: (number) => t('inbox.banner.missed', { number }),
     declined: (number) => t('inbox.banner.declined', { number }),
@@ -71,15 +79,22 @@ export function AttentionNotice({ numbers }: { numbers: readonly InboxNumber[] }
   const text = [
     ...lines,
     overflow > 0 ? t('inbox.banner.more', { n: overflow }) : null,
-    t('inbox.banner.fix'),
+    onOpen ? null : t('inbox.banner.fix'),
   ]
     .filter(Boolean)
     .join('\n');
-  return <Notice icon="alert" text={text} />;
+  if (!onOpen) return <Notice icon="alert" text={text} />;
+  return (
+    <View style={styles.attention}>
+      <Notice icon="alert" text={text} />
+      <Button label={t('inbox.banner.open')} onPress={onOpen} />
+    </View>
+  );
 }
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
+    attention: { gap: space[2] },
     strip: {
       gap: space[2],
       padding: space[3],

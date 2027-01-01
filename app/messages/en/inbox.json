@@ -80,7 +80,8 @@
     "declined": "History not shared for {number}. New messages still appear.",
     "unhealthy": "{number}: {reason}",
     "more": "and {n} more",
-    "fix": "Fix it on the web portal."
+    "fix": "Fix it on the web portal.",
+    "open": "Open WhatsApp settings"
   },
   "list": {
     "you": "You: {preview}"

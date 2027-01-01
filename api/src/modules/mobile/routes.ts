@@ -40,7 +40,13 @@ import {
 import { projectOptionsResponse } from '../../contracts/projects.ts';
 import { pushPrefs, registerDeviceRequest, removeDeviceRequest } from '../../contracts/push.ts';
 import { overviewResponse } from '../../contracts/reports.ts';
-import { completeTaskRequest, task, tasksQuery, tasksResponse } from '../../contracts/tasks.ts';
+import {
+  completeTaskRequest,
+  createTaskRequest,
+  task,
+  tasksQuery,
+  tasksResponse,
+} from '../../contracts/tasks.ts';
 import {
   createTicketRequest,
   setTicketStatusRequest,
@@ -72,7 +78,7 @@ import {
 import { listProjectOptions } from '../projects/index.ts';
 import { getPrefs, registerDevice, removeDevice, savePrefs } from '../push/index.ts';
 import { getOverview, limitReports } from '../reports/index.ts';
-import { completeTask, listTasks } from '../tasks/index.ts';
+import { completeTask, createTask, listTasks } from '../tasks/index.ts';
 import { createTicket, getTicket, listTickets, setTicketStatus } from '../tickets/index.ts';
 import {
   getInboxSummary,
@@ -587,6 +593,27 @@ export const mobileRoutes: FastifyPluginAsync<{ appUrl: string }> = async (app, 
     },
     async ({ params, query, session }) =>
       listTasks(session, { ...query, projectId: params.projectId }),
+  );
+
+  defineRoute(
+    app,
+    {
+      method: 'POST',
+      url: '/m/v1/projects/:projectId/tasks',
+      channel: 'mobile',
+      access: 'session',
+      params: projectParams,
+      body: createTaskRequest,
+      action: ({ params }) => ({ action: 'task.manage', projectId: params.projectId }),
+      response: task,
+      audit: 'one',
+    },
+    async ({ params, body, session }) => {
+      if (params.projectId !== body.projectId) {
+        throw new AppError('VALIDATION', { details: { path: 'projectId' } });
+      }
+      return createTask(session, params.projectId, body);
+    },
   );
 
   defineRoute(

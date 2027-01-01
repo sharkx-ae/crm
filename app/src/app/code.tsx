@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Screen } from '../components/layout/screen.tsx';
+import { AuthScreen } from '../components/layout/auth-screen.tsx';
 import { Notice } from '../components/states/notice.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Icon } from '../components/ui/icon.tsx';
@@ -77,23 +77,10 @@ export default function Code() {
   };
 
   return (
-    <Screen
-      width="form"
-      edges={['bottom']}
-      footer={
-        <>
-          <Button
-            variant="primary"
-            label={busy ? t('auth.code.checking') : t('auth.code.submit')}
-            loading={busy}
-            disabled={code.length !== LENGTH}
-            onPress={() => void once(() => submit(code))}
-          />
-          <Button label={t('auth.code.startOver')} onPress={() => void signOut()} />
-        </>
-      }
+    <AuthScreen
+      title={t('auth.code.title')}
+      subtitle={t('auth.code.body', { email: state.maskedEmail })}
     >
-      <Text>{t('auth.code.body', { email: state.maskedEmail })}</Text>
       <View style={styles.boxes}>
         {Array.from({ length: LENGTH }, (_, i) => (
           <View
@@ -136,6 +123,13 @@ export default function Code() {
         </View>
         <Text style={styles.trustText}>{t('auth.code.trust')}</Text>
       </Pressable>
+      <Button
+        variant="primary"
+        label={busy ? t('auth.code.checking') : t('auth.code.submit')}
+        loading={busy}
+        disabled={code.length !== LENGTH}
+        onPress={() => void once(() => submit(code))}
+      />
       {timer.left > 0 && !needNew ? (
         <Text tone="muted">{t('auth.code.resendIn', { time: clock(timer.left) })}</Text>
       ) : (
@@ -147,7 +141,8 @@ export default function Code() {
           <Text tone="link">{t('auth.code.resend')}</Text>
         </Pressable>
       )}
-    </Screen>
+      <Button label={t('auth.code.startOver')} onPress={() => void signOut()} />
+    </AuthScreen>
   );
 }
 
@@ -166,8 +161,11 @@ const useStyles = themed((colors) =>
     },
     current: { borderColor: colors.focus, borderWidth: 3 },
     digit: { fontSize: 26, lineHeight: 32 },
+    // The real input covers the boxes and must never be seen: some Android phones draw typed or autofilled text in it
+    // despite a transparent colour, over the first box. Not 0: iOS gives no touches to a view below 0.01.
     hidden: {
       ...StyleSheet.absoluteFill,
+      opacity: 0.02,
       color: 'transparent',
       fontFamily: fonts.text,
       fontSize: 16,

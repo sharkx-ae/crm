@@ -535,6 +535,7 @@ describe('parity with the web routes (D10)', () => {
         'GET /m/v1/projects/:projectId/inbox/chats/:conversationId/messages',
         'GET /m/v1/projects/:projectId/inbox/summary',
         'GET /m/v1/projects/:projectId/tasks',
+        'POST /m/v1/projects/:projectId/tasks',
         'GET /m/v1/reports/overview',
         'GET /m/v1/reports/breakdown',
         'POST /m/v1/leads/export',
@@ -1002,6 +1003,23 @@ describe('M5: inbox, tasks and overview on the phone', () => {
     expect(mismatch.statusCode).toBe(422);
   });
 
+  it('a task is created by staff and by a client user on its own project, for a lead too', async () => {
+    for (const token of [staff, client]) {
+      const made = await call('POST', `/m/v1/projects/${project}/tasks`, {
+        token,
+        body: { projectId: project, leadId, title: 'Call back', due: '2027-01-01T09:00' },
+      });
+      expect(made.statusCode).toBe(200);
+      expect(made.json()).toMatchObject({ leadId, title: 'Call back', due: '2027-01-01T09:00' });
+    }
+    // the body's project must be the path's
+    const mismatch = await call('POST', `/m/v1/projects/${project}/tasks`, {
+      token: staff,
+      body: { projectId: other, title: 'x', due: '2027-01-01T09:00' },
+    });
+    expect(mismatch.statusCode).toBe(422);
+  });
+
   it('the overview is the client shape for a client user, the staff shape for staff, and 404 for a foreign project', async () => {
     const mine = await call('GET', `/m/v1/reports/overview?projectId=${project}`, {
       token: client,
@@ -1351,6 +1369,7 @@ describe('M22-05: a client user of another client project is never given anythin
       ['POST', `${at}/whatsapp/conversations/${id}/lead`, { projectId: other }],
       ['POST', `${at}/whatsapp/messages/${id}/retry`, { projectId: other }],
       ['GET', `${at}/tasks`],
+      ['POST', `${at}/tasks`, { projectId: other, title: 'x', due: '2027-01-01T09:00' }],
       ['POST', `${at}/tasks/${id}/done`, { projectId: other }],
       ['GET', `/m/v1/tickets${q}`],
       ['GET', `/m/v1/tickets/${id}${q}`],
