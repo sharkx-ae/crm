@@ -5,6 +5,7 @@ import { emitChange, withSystem } from '../../../lib/tenant/index.ts';
 import { ingestLead } from '../../leads/index.ts';
 import { leadForms } from '../../leads/schema.ts';
 import type { AdapterLog, WebhookEvent } from '../_shared/adapter.ts';
+import { isQuietNote } from '../_shared/health.ts';
 import { markBroken, touchLastData } from '../_shared/leads.ts';
 import type { ConnectConfig } from '../connect/config.ts';
 import { getToken } from '../connect/store.ts';
@@ -323,7 +324,8 @@ async function rememberZip(projectId: string, integrationId: string, zip: boolea
       .where(eq(integrations.id, integrationId));
     if (!row || row.status === 'broken' || row.status === 'not_connected') return;
     if (zip) {
-      if (row.note !== null && row.note !== NOTE_ZIP) return;
+      // "No leads" is no reason to hide the file we cannot read: it may be why there are none (R20 S3).
+      if (row.note !== null && row.note !== NOTE_ZIP && !isQuietNote(row.note)) return;
       if (row.note === NOTE_ZIP && row.status === 'needs_attention') return;
       await tx
         .update(integrations)

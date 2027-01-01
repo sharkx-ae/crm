@@ -663,7 +663,16 @@ describe('F9a lead.poll and lead.poll.sweep', () => {
     expect(await leadsOf('7300000000000000094')).toHaveLength(0);
   });
 
-  it('a zip on one form is skipped and the next form still ingests', async () => {
+  it.each([
+    ['nothing else on the card', null],
+    ['a quiet card, which must not hide it (R20 S3)', 'no_leads_14_days'],
+  ])('a zip on one form is skipped and the next form still ingests: %s', async (_label, held) => {
+    if (held) {
+      await raw.query(
+        `update integrations set status = 'needs_attention', note = $2 where id = $1`,
+        [integrationId, held],
+      );
+    }
     const formB = '7200000000000000099';
     await raw.query(
       `insert into lead_forms (project_id, integration_id, external_form_id, name, mapping)
